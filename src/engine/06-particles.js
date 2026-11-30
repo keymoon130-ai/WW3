@@ -74,6 +74,14 @@ const FX = {
     for (let i = 0; i < 18 * s; i++) particle({ x: p.x, y: p.y + 0.3, z: p.z, vx: rand(-10, 10) * s, vy: rand(5, 16) * s, vz: rand(-10, 10) * s, life: rand(1, 2), size: rand(0.1, 0.3) * s, alpha: 1, color: [0.15, 0.13, 0.12], grav: 18, drag: 0.3 });
     for (let i = 0; i < 16 * s; i++) particle({ add: true, x: p.x, y: p.y + 0.4, z: p.z, vx: rand(-14, 14) * s, vy: rand(4, 14) * s, vz: rand(-14, 14) * s, life: rand(0.4, 1.1), size: 0.12, alpha: 1, color: [1, 0.7, 0.3], color1: [1, 0.2, 0], grav: 14, drag: 0.6 });
   },
+  /* the thick trail an artillery shell, a naval round or a missile leaves across the sky: dense puffs laid along the path it flew
+     this frame (from a to b), lingering for seconds and swelling, so the whole arc stays drawn in the air */
+  heavyTrail(a, b, s = 1, step = 2.2) {
+    const L = a.distanceTo(b), n = Math.min(14, Math.max(1, Math.ceil(L / step)));
+    for (let i = 0; i < n; i++) { const t = (i + Math.random()) / n, x = a.x + (b.x - a.x) * t, y = a.y + (b.y - a.y) * t, z = a.z + (b.z - a.z) * t, g = rand(0.72, 0.86);
+      particle({ x: x + rand(-0.3, 0.3), y: y + rand(-0.3, 0.3), z: z + rand(-0.3, 0.3), vx: rand(-0.25, 0.25) + (G.env.wind || 0) * 0.2, vy: rand(0.05, 0.35), vz: rand(-0.25, 0.25), life: rand(5, 8.5), size: 0.9 * s, size1: rand(4.5, 6.5) * s, alpha: 0.62, color: [g, g, g - 0.02], color1: [g - 0.12, g - 0.12, g - 0.13], drag: 0.9 }); }
+    particle({ add: true, x: b.x, y: b.y, z: b.z, life: 0.07, size: 0.9 * s, color: [1, 0.75, 0.35] });
+  },
   smokeTrail(p, s = 1) { particle({ x: p.x, y: p.y, z: p.z, vx: rand(-0.3, 0.3), vy: rand(0.2, 0.6), vz: rand(-0.3, 0.3), life: rand(1.2, 2.2), size: 0.25 * s, size1: 1.4 * s, alpha: 0.45, color: [0.75, 0.75, 0.74], drag: 1.2 }); particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.08, size: 0.35 * s, color: [1, 0.7, 0.3] }); },
   fire(p, s = 1) {
     particle({ add: true, x: p.x + rand(-0.6, 0.6) * s, y: p.y + rand(0, 0.4), z: p.z + rand(-0.6, 0.6) * s, vy: rand(1.5, 3.5) * s, life: rand(0.4, 0.9), size: rand(0.6, 1.2) * s, size1: 0.2, alpha: 0.9, color: [1, 0.6, 0.2], color1: [0.8, 0.15, 0.02], drag: 1 });

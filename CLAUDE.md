@@ -83,7 +83,7 @@
 | 6 | m6 | 공백 | 01.08 폐광산 | act2/m6.js |
 | 7 | m7 | 남쪽으로 | 02.11 서울 세종대로 → 노량진역 (철수) | act2/m7.js, m7-systems.js, m7-noryangjin.js |
 | 8 | m8 | 잠룡 | 03.10 평택 연합군 기지 | act2/m8.js |
-| 9 | m9 | 작전명 쌍룡-인천 | 03.15 인천항 상륙 (ACV) | act3/m9-incheon.js |
+| 9 | m9 | 작전명 쌍룡-인천 | 03.15 용유도 해변 상륙 → 인천공항 → 청라하늘대교 → 청라 | act3/m9-world.js(맵), m9-yongyu.js(진행) |
 | 10 | m9b | 작전명 쌍룡-고성 | 03.15 강원 고성 해안 (미 해병, 함포 유도) | act3/m9b-goseong.js |
 | 11 | m10a | 수도 | 03.20 경인고속도로 서인천IC → 신월IC → 국회대로 → 여의도 | act3/m10a-capital.js |
 | 12 | m10 | 북쪽으로 | 03.28 노량진역 → 한강대교 → 서울역 → 광화문 | act3/m10-north.js, m10-plan.js, m10-shelter.js |

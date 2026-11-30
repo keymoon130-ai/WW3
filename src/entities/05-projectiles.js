@@ -22,7 +22,7 @@ class Proj {
     else if (k === 'shell') explode(at, { radius: 5, dmg: 140, vdmg: 150, size: 1.2, src: this.owner, water });
     else if (k === 'ac') explode(at, { radius: 2.6, dmg: 55, vdmg: 25, size: 0.55, src: this.owner, water, noShake: true });
     else if (k === 'grenade') explode(at, { radius: 7, dmg: 230, vdmg: 80, size: 0.9, src: this.team === 'player' ? PT : this.owner, water });
-    else if (k === 'naval') explode(at, { radius: 12, dmg: 400, vdmg: 900, size: 2.6, src: this.o.src || null, water });
+    else if (k === 'naval') explode(at, { radius: 12, dmg: 400, vdmg: 900, size: 2.6, src: this.o.src || null, water, noPlayer: !!this.o.noPlayer, noAlly: !!this.o.noAlly });
     else if (k === 'gl') explode(at, { radius: 4.5, dmg: 220, vdmg: 230, size: 0.9, src: PT, noPlayer: true, noAlly: true, water });
     else if (k === 'mortar') explode(at, { radius: 8, dmg: this.o.dmg ?? 160, vdmg: 200, size: 1.6, src: null, water, noAlly: !!this.o.noAlly });
     else if (k === 'flak') { FX.explosion(at, 0.3); SFX.explosion(at, 0.3); for (const v of G.vehicles) if (v.alive && v.air && v.pos.distanceTo(at) < 6) v.hurt(60, 'explosive', PT); }
@@ -48,7 +48,10 @@ class Proj {
     if (this.kind === 'naval' || this.kind === 'mortar') this.vel.y -= (this.kind === 'mortar' ? 9.8 : 4) * dt;
     this.pos.addScaledVector(this.vel, dt);
     if (this.mesh) { this.mesh.position.copy(this.pos); this.mesh.lookAt(this.pos.clone().add(this.vel)); }
-    if (this.kind === 'rocket' || this.kind === 'missile') { FX.smokeTrail(this.pos, 1); if (Math.random() < 0.5) flashLight(this.pos, 0xff9040, 3, 8, 0.05); }
+    const heavy = this.kind === 'naval' || this.kind === 'mortar' || ((this.kind === 'missile' || this.kind === 'rocket') && this.owner !== PT); // everyone else's shells and missiles draw a thick arc across the sky; our own keep the light trail
+    if (heavy && this.age > 0.05) FX.heavyTrail(prev, this.pos, this.kind === 'rocket' ? 0.6 : this.kind === 'naval' ? 1.3 : 1);
+    if ((this.kind === 'rocket' || this.kind === 'missile') && !heavy) { FX.smokeTrail(this.pos, 1); if (Math.random() < 0.5) flashLight(this.pos, 0xff9040, 3, 8, 0.05); }
+    else if (heavy && Math.random() < 0.4) flashLight(this.pos, 0xff9040, 3, 8, 0.05);
     if (this.kind === 'shell') particle({ add: true, x: this.pos.x, y: this.pos.y, z: this.pos.z, life: 0.05, size: 0.5, color: [1, 0.6, 0.3] });
     if (this.kind === 'naval' || this.kind === 'mortar') { if (this.age > 0.3) particle({ add: true, x: this.pos.x, y: this.pos.y, z: this.pos.z, life: 0.08, size: 0.6, color: [1, 0.5, 0.2] }); }
     if (this.kind === 'flak') { particle({ add: true, x: this.pos.x, y: this.pos.y, z: this.pos.z, life: 0.04, size: 0.25, color: [1, 0.8, 0.4] }); for (const v of G.vehicles) if (v.alive && v.air && v.pos.distanceTo(this.pos) < 4.5) { this.boom(this.pos.clone()); return; } if (this.age > (this.o.fuse ?? 1.4)) { this.boom(this.pos.clone()); return; } }

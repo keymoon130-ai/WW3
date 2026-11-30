@@ -15,7 +15,7 @@ function crushable(x, z, kind, o = {}) {
   const it = { g, col, x, z, r: Math.max(rx, 1), kind, alive: true }; (G.crush = G.crush || []).push(it); if (kind !== 'wire') G.covers.push(v3(x, 0, z + 1.4));
   if (!G.crushOn) { G.crushOn = true; let acc = 0; G.updaters.push((dt) => { acc += dt; if (acc < 0.1) return; acc = 0;
     const movers = [...G.vehicles.filter((v) => v.alive && v.team === 'ally' && !v.air && !v.stopped && v.path && v.pi < v.path.length).map((v) => v.pos), ...(G.crushers || []).filter((c) => c.moving).map((c) => c.root.position)];
-    for (const it of G.crush) { if (!it.alive) continue; for (const p of movers) { const dx = p.x - it.x, dz = p.z - it.z; if (Math.abs(dz) < 4.5 && Math.abs(dx) < it.r + 2.2) { crushIt(it, p); break; } } } }); }
+    for (const it of G.crush) { if (!it.alive) continue; for (const p of movers) { const dx = p.x - it.x, dz = p.z - it.z; if (Math.abs(dz) < 6.8 && Math.abs(dx) < it.r + 4.8) { crushIt(it, p); break; } /* knocked down before the hull reaches it, never driven through standing */ } } }); }
   return it;
 }
 function crushIt(it, by) {
