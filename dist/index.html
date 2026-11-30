@@ -11174,6 +11174,7 @@ function ygBase(x, z) {
   if (z > YG.beachTop) return lerp(1.2, -0.45, smooth((z - YG.beachTop) / (YG.water - YG.beachTop)));
   if (z < YG.br0 - 30 && z > YG.br1 + 20) { const shore = Math.min(z - (YG.br1 + 20), (YG.br0 - 30) - z); return Math.max(-8, YG.land - Math.min(shore, 60) * 0.18); } // the strait
   let y = YG.land;
+  { const hd = Math.hypot(x - 235, (z + 650) * 0.85); if (hd < 175) y += 68 * Math.pow(0.5 + 0.5 * Math.cos(Math.PI * hd / 175), 1.3) * (1 + 0.1 * Math.sin(x * 0.05) * Math.sin(z * 0.04)); } // the little wooded mountain behind the landing beach, as on the map
   if (z > -760 && ax > 210) y += Math.min(26, (ax - 210) * 0.16) * smooth(clamp((-z - 380) / 120, 0, 1)) * (1 + 0.25 * Math.sin(x * 0.02 + z * 0.015)); // the low wooded hills either side of the beach
   return y;
 }
@@ -11437,6 +11438,58 @@ function ygBoat(x, z, rot, heel = 0.12) {
   addCollider(x - 2.2, g.position.y - 0.2, z - 4.2, x + 2.2, g.position.y + 1.6, z + 4.2);
 }
 
+/* ---------------- the country either side of the road: so the near ground is never an empty field ----------------
+   kept clear of the lanes, the verge where the ambushes wait (up to ~36 m out) and the airport fence on the left */
+function ygCountry() {
+  const R = (z) => ygCx(z); // road centre
+  // power poles along the right verge with three sagging wires; a 송전탑 line striding across the fields
+  { const pts = []; for (let z = YG.road0 - 24; z > YG.air1; z -= 34) { if ([-660, -800, -960, -1120, -1330].some((az) => Math.abs(z - (az + 8)) < 10)) continue; pts.push(v3(R(z) + 17, 0, z)); } /* not where the ambush wrecks lie */
+    const pm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.17, 10, 6), MT.concreteD(), pts.length), am = new THREE.InstancedMesh(boxGeo(2.4, 0.14, 0.14), MT.metal(), pts.length), wm = new THREE.InstancedMesh(boxGeo(0.035, 0.035, 1), MT.dark(), pts.length * 3), o = new THREE.Object3D();
+    pts.forEach((p, i) => { p.y = G.groundAt(p.x, p.z); o.position.set(p.x, p.y + 5, p.z); o.rotation.set(0, 0, 0); o.scale.set(1, 1, 1); o.updateMatrix(); pm.setMatrixAt(i, o.matrix); o.position.y = p.y + 9.3; o.rotation.y = ygYaw(p.z); o.updateMatrix(); am.setMatrixAt(i, o.matrix);
+      const q = pts[i + 1]; for (let k = 0; k < 3; k++) { if (!q) { o.scale.set(0, 0, 0); o.updateMatrix(); wm.setMatrixAt(i * 3 + k, o.matrix); continue; } const off = (k - 1) * 1.0, a = v3(p.x + off, p.y + 9.4, p.z), b = v3(q.x + off, G.groundAt(q.x, q.z) + 9.4, q.z), L = a.distanceTo(b);
+        o.position.set((a.x + b.x) / 2, (a.y + b.y) / 2 - 0.35, (a.z + b.z) / 2); o.rotation.set(0, 0, 0); o.scale.set(1, 1, L); o.lookAt(b.x, b.y - 0.35, b.z); o.updateMatrix(); wm.setMatrixAt(i * 3 + k, o.matrix); } });
+    for (const im of [pm, am, wm]) { im.castShadow = true; G.world.add(im); } }
+  { const leg = mat('ygpylon', { color: 0x9aa0a4, rough: 0.6, metal: 0.4 }), tw = [];
+    for (let z = -760; z > -1520; z -= 250) { const x = R(z) + 250, y = G.groundAt(x, z), H = 46, g = new THREE.Group(); g.position.set(x, y, z); G.world.add(g); tw.push(v3(x, y + H - 2, z));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = new THREE.Mesh(boxGeo(0.4, H + 1, 0.4), leg); l.position.set(sx * 2.6, H / 2, sz * 2.6); l.rotation.set(sz * 0.055, 0, -sx * 0.055); g.add(l); }
+      for (let k = 1; k < 7; k++) { const hy = k * H / 7, wd = 5.2 * (1 - hy / H * 0.62); for (const r of [0, Math.PI / 2]) { const b = new THREE.Mesh(boxGeo(wd + 0.4, 0.2, 0.2), leg); b.position.y = hy; b.rotation.y = r; g.add(b); const b2 = b.clone(); b2.rotation.set(0, r, 0.75); b2.scale.x = 1.25; b2.position.y = hy - H / 14; g.add(b2); } }
+      for (const [ay, aw] of [[H - 2, 18], [H - 9, 14]]) { const a = new THREE.Mesh(boxGeo(aw, 0.5, 0.6), leg); a.position.y = ay; g.add(a); } }
+    for (let i = 0; i < tw.length - 1; i++) for (const ox of [-8.5, 8.5]) { const a = tw[i].clone().add(v3(ox, 0, 0)), b = tw[i + 1].clone().add(v3(ox, 0, 0)), m = a.clone().lerp(b, 0.5); m.y -= 9; G.world.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, m, b), 16, 0.08, 4, false), MT.dark())); } }
+  // a filling station at the edge of the beach town, its canopy, pumps and the price pole
+  { const z = -575, x = R(z) + 50, y = G.groundAt(x, z), red = mat('ygoil', { color: 0xd12a26, rough: 0.5 }), wht = mat('ygoilw', { color: 0xf2f2f0, rough: 0.5 });
+    addBox(x, y - 0.02, z, 34, 0.06, 30, mat('ygoilpad', { map: 'concrete', color: 0xb8b6b0 }), { collide: false, cast: false, tile: 4 });
+    addBox(x, y + 5.2, z, 22, 1.1, 14, wht, { collide: false }); addBox(x, y + 5.9, z, 22.2, 0.35, 14.2, red, { collide: false });
+    for (const sx of [-7, 7]) for (const sz of [-4, 4]) addBox(x + sx, y, z + sz, 0.5, 5.2, 0.5, wht, { collide: true });
+    for (const sx of [-7, 7]) for (const sz of [-1.2, 1.2]) { addBox(x + sx, y, z + sz * 2.4, 1.1, 1.9, 0.8, wht, { collide: true }); addBox(x + sx, y + 1.0, z + sz * 2.4 + Math.sign(sz) * 0.41, 0.8, 0.5, 0.02, red, { collide: false }); }
+    building(x + 13, z - 1, 9, 12, 4, { hue: 200, lit: 0.05, broken: 0.6 }); signBoard(x + 8.45, y + 3, z - 1, '주유소 · 편의점', { w: 6, bg: '#d12a26', size: 56, ry: -Math.PI / 2 });
+    addBox(x - 15, y, z + 12, 0.5, 9, 0.5, MT.metal(), { collide: true }); signBoard(x - 15, y + 8, z + 12, '휘발유 1,989', { w: 4, bg: '#1b3f7a', size: 50, ry: -Math.PI / 2 });
+    carProp(x - 2, z + 3, 0.1, 0xf2f2f2, true, true); addEmitter(v3(x + 4, y + 7, z), 'smoke', 3, 2.2); }
+  // the farmland on the sea side past the town: plots of turned earth, rows of 비닐하우스, farmhouses with coloured roofs, a warehouse or two
+  const soil = mat('ygsoil', { map: 'dirt', color: 0x9a8a74, rough: 1 }), film = mat('ygfilm', { color: 0xeef2f2, rough: 0.35, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: true }), torn = mat('ygfilmt', { color: 0xd8dcdc, rough: 0.5, transparent: true, opacity: 0.55, side: THREE.DoubleSide }), hoop = MT.metal();
+  const ghGeo = new THREE.CylinderGeometry(3.2, 3.2, 1, 14, 1, true, -Math.PI / 2, Math.PI); ghGeo.rotateX(-Math.PI / 2); ghGeo.rotateY(Math.PI / 2); // a half tube lying along x, open side down
+  const house = (x, z) => { const w = rand(8, 11), d = rand(7, 9), h = rand(2.8, 3.4), y = G.groundAt(x, z); building(x, z, w, d, h, { hue: pick([30, 40, 20]), lit: 0.02, broken: 0.35 });
+    const sh = new THREE.Shape(); sh.moveTo(-w / 2 - 0.5, 0); sh.lineTo(w / 2 + 0.5, 0); sh.lineTo(0, 2.2); sh.closePath(); const rg = new THREE.ExtrudeGeometry(sh, { depth: d + 1, bevelEnabled: false }); rg.translate(0, 0, -(d + 1) / 2);
+    const rc = pick([0x2f5f9a, 0xa83a2a, 0x3f7a4a, 0x2f5f9a, 0xc86a2a]); addMesh(rg, mat('ygroof' + rc, { color: rc, rough: 0.6 }), x, y + h + 0.6, z); if (Math.random() < 0.15) { addEmitter(v3(x, y + h + 1, z), 'fire', 1.4, 14); addEmitter(v3(x, y + h + 3, z), 'smoke', 2.5, 2.2); } };
+  for (let z = -850; z > -1480; z -= rand(38, 52)) { if (Math.abs(z - YG.para) < 140) continue; // (from the mountain's foot on; 파라다이스시티 keeps its grounds)
+    const x0 = R(z) + 52; // past the pine belt
+    if (Math.random() < 0.75) { const w = rand(30, 60), d = rand(26, 50); addBox(x0 + 20 + w / 2, G.groundAt(x0 + 20 + w / 2, z) - 0.02, z, w, 0.12, d, soil, { collide: false, cast: false, tile: 3 }); }
+    const n = randi(3, 6), gx = x0 + rand(90, 120); for (let k = 0; k < n; k++) { const gz = z - 10 + k * 7.4, L = rand(26, 36), y = G.groundAt(gx, gz); const m = new THREE.Mesh(ghGeo, Math.random() < 0.15 ? torn : film); m.scale.set(L, 1, 1); m.position.set(gx, y, gz); G.world.add(m);
+      for (let j = 0; j <= 4; j++) { const a = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.04, 4, 12, Math.PI), hoop); a.rotation.y = Math.PI / 2; a.position.set(gx - L / 2 + j * L / 4, y, gz); G.world.add(a); } }
+    if (Math.random() < 0.7) house(x0 + rand(8, 26), z - rand(14, 22)); house(x0 + rand(140, 200), z + rand(-15, 15)); if (Math.random() < 0.4) house(x0 + rand(210, 260), z + rand(-15, 15));
+    if (Math.random() < 0.3) { const wx = x0 + rand(60, 80), wz = z + 30; building(wx, wz, 24, 16, 7, { hue: 210, lit: 0, broken: 0.3 }); addBox(wx, G.groundAt(wx, wz) + 7, wz, 25, 0.5, 17, mat('ygshed', { color: 0x5f7f9a, rough: 0.5, metal: 0.4 }), { collide: false }); }
+    for (let k = 0; k < 7; k++) { const tx = x0 + rand(0, 280), tz = z + rand(-20, 20); pine(tx, tz, rand(1, 1.6), false); }
+    if (Math.random() < 0.5) { const cx = x0 + rand(20, 160), cz = z + rand(-30, 30), y = G.groundAt(cx, cz); addMesh(new THREE.CylinderGeometry(3.2, 2.2, 0.4, 12), mat('ygcrater', { color: 0x3a342c, rough: 1 }), cx, y + 0.05, cz, { cast: false }); addEmitter(v3(cx, y + 1, cz), 'smoke', 1.5, 2); } }
+  // inside the airport fence: the ground equipment caught in the open, approach-light masts and antenna rows, burnt-out fuel bowsers
+  { const red = mat('ygant', { color: 0xc8382a, rough: 0.6 });
+    for (let z = YG.air0 - 40; z > YG.air1 + 40; z -= rand(55, 85)) { const x = rand(R(z) - 90, YG.rx + 45), y = G.groundAt(x, z), k = Math.random();
+      if (k < 0.35) truckProp(x, z, rand(-0.6, 0.6), 0xd8d8d0, true);
+      else if (k < 0.6) { for (let j = 0; j < 4; j++) addBox(x + j * 2.6, y, z, 1.4, 0.9, 2.8, mat('ygcart', { color: 0x4a6a8a, rough: 0.6 }), { collide: false, rotY: rand(-0.2, 0.2) }); }
+      else if (k < 0.8) { for (let j = 0; j < 8; j++) addBox(x + j * 3, y, z, 0.25, 3.2, 0.25, j % 2 ? red : MT.metal(), { collide: false }); addBox(x + 10.5, y + 3.2, z, 22, 0.3, 0.3, MT.metal(), { collide: false }); }
+      else { addBox(x, y, z, 6, 2.4, 3, mat('ygtug', { color: 0xe0b020, rough: 0.6 }), { collide: false }); addEmitter(v3(x, y + 2, z), 'smoke', 1.5, 2); } } }  // the wooded mountain behind the beach: thick with pines, a few bare rocks
+  for (let i = 0; i < 150; i++) { const a = rand(0, Math.PI * 2), r = 150 * Math.sqrt(Math.random()), x = 235 + Math.cos(a) * r, z = -650 + Math.sin(a) * r / 0.85; if (x - R(z) < 42) continue; pine(x, z, rand(1.2, 1.9), false); }
+  for (let i = 0; i < 14; i++) { const x = 235 + rand(-90, 90), z = -650 + rand(-90, 90); if (x - R(z) < 50) continue; addMesh(new THREE.DodecahedronGeometry(rand(1.5, 3.5), 0), mat('ygrock', { color: 0x7a766e, rough: 1 }), x, G.groundAt(x, z) + 0.6, z, { rot: [rand(0, 3), rand(0, 3), 0] }); }
+}
+
 /* ---------------- the whole map ---------------- */
 function buildYongyu() {
   ygTex(); G.groundAt = ygBase;
@@ -11488,7 +11541,7 @@ function buildYongyu() {
   for (const s of [-1, 1]) roadRibbon((z) => ygCx(z) + s * 6.5, () => 11, YG.br0 - 4, YG.road0 + 4, { lift: 0.06, step: 5 });
   for (let z = YG.road0 - 10; z > YG.br0 + 10; z -= 20) addBox(ygCx(z - 10), YG.land, z - 10, 0.6, 0.8, 20.4, MT.concrete(), { collide: false, tile: 3, rotY: ygYaw(z - 10) });
   for (let z = YG.road0 - 20; z > YG.br0; z -= 36) for (const s of [-1, 1]) addBox(ygCx(z) + s * 13.5, YG.land, z, 0.22, 9, 0.22, MT.metal(), { collide: false });
-  ygRunway(); ygTerminal(); ygParadise(ygCx(YG.para) + 92, YG.para);
+  ygRunway(); ygTerminal(); ygParadise(ygCx(YG.para) + 92, YG.para); ygCountry();
   // pine belts and low scrub off the road
   for (let i = 0; i < 160; i++) { const z = rand(YG.air1, YG.road0 - 30), s = Math.random() < 0.6 ? 1 : -1, x = ygCx(z) + (s > 0 ? rand(20, 34) : -rand(30, 40)); if (Math.random() < 0.7) pine(x, z, rand(0.9, 1.3), false); } // the right verge, and beyond the fence on the left
   // 영종국제도시: white towers in blocks either side of the bending boulevard, its paved verges
