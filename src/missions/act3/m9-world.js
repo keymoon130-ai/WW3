@@ -103,7 +103,6 @@ function ygRunway() {
   const len = YG.air0 - YG.air1 + 200, cz = (YG.air0 + YG.air1) / 2;
   const rw = addMesh(boxGeo(60, 0.05, len), mat('ygrunway', { map: 'ygRunway', color: 0xffffff, rough: 0.8 }), YG.rx, YG.land + 0.03, cz, { cast: false }); { const uv = rw.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * len / 60); }
   addBox(YG.rx - 110, YG.land - 0.01, cz, 23, 0.04, len, mat('ygtaxi', { map: 'asphalt', color: 0x8a8a88 }), { collide: false, cast: false, tile: 6 });
-  addBox(YG.rx - 45, YG.land - 0.015, cz, 400, 0.02, len, mat('yggrass', { color: 0x6b6a4e, rough: 1 }), { collide: false, cast: false });
   const lamp = mat('ygedge', { color: 0xfff3d0, emissive: 0xffe2a0, ei: 0.6 }); for (let z = YG.air0 + 40; z > YG.air1 - 60; z -= 30) for (const s of [-1, 1]) addBox(YG.rx + s * 31, YG.land, z, 0.4, 0.4, 0.4, lamp, { collide: false, cast: false });
   ygAirliner(YG.rx - 8, -820, 0.25, { burnt: true, fire: true, broken: true, tilt: 0.12 }); ygAirliner(YG.rx + 14, -1180, -0.4, { burnt: true, fire: true });
   // the perimeter: concrete-footed security fence with a barbed top along the road
@@ -175,32 +174,151 @@ function ygYeongjongBridge() {
   const white = haze(0xe8e8e2), grey = haze(0x9a9a96, 0.5), x = YG.yjx, za = -2050, zb = -3550, zt1 = -2600, zt2 = -3000, H = 26, TH = 105;
   const deck = (z0, z1) => { const m = new THREE.Mesh(boxGeo(30, 6, z0 - z1), grey); m.position.set(x, H, (z0 + z1) / 2); G.world.add(m); const t = new THREE.Mesh(boxGeo(30, 1, z0 - z1), white); t.position.set(x, H + 3.4, (z0 + z1) / 2); G.world.add(t); };
   deck(za, zt1 + 40); deck(zt2 - 40, zb); // the approaches still stand
-  // the broken ends: deck sections hanging down into the water
-  for (const [z, s] of [[zt1 + 40, -1], [zt2 - 40, 1]]) { const m = new THREE.Mesh(boxGeo(30, 6, 90), grey); m.position.set(x, H - 20, z + s * 40); m.rotation.x = s * 0.55; G.world.add(m); }
+  const dark = haze(0x4a4846, 0.45), rust = haze(0x6a4a36, 0.45), add = (geo, m, px, py, pz, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.rotation.set(rx, ry, rz); G.world.add(me); return me; };
+  /* the broken ends: not one slab but the deck torn into sections still hinged to each other, each steeper than the last, the
+     last one's end in the sea; girders and their webs sticking out of the torn edge, bent down; the asphalt layer peeled off */
+  for (const [z0, s] of [[zt1 + 40, -1], [zt2 - 40, 1]]) {
+    let pz = z0, py = H, ang = 0; const segs = s < 0 ? [[26, 0.22, 0.04], [24, 0.55, -0.07], [30, 1.05, 0.11]] : [[22, 0.3, -0.05], [34, 0.8, 0.08]];
+    for (const [len, a, roll] of segs) { ang = a; const dz = Math.cos(ang) * len, dy = Math.sin(ang) * len, cz = pz + s * dz / 2, cy = py - dy / 2;
+      add(boxGeo(30 - Math.random() * 4, 5, len), grey, x + rand(-1.5, 1.5), cy - 1, cz, s * ang, 0, roll); // its far end lower
+      add(boxGeo(26, 0.6, len * 0.9), dark, x, cy + 1.7, cz, s * ang, 0, roll * 1.5); // the road surface on it
+      pz += s * dz; py -= dy; if (py < -2) break; }
+    for (let k = 0; k < 9; k++) { const gx = x - 13 + k * 3.25, gl = rand(5, 16), ga = rand(0.15, 1.1); add(boxGeo(0.5, 1.6, gl), rust, gx, H - 2 - Math.sin(ga) * gl / 2, z0 + s * Math.cos(ga) * gl / 2, s * ga, rand(-0.15, 0.15), rand(-0.2, 0.2)); }
+    for (let k = 0; k < 24; k++) add(boxGeo(0.12, 0.12, rand(2, 5)), rust, x + rand(-14, 14), H + rand(-1, 2), z0 + s * rand(0.5, 2), s * rand(0.2, 1.3), rand(-0.4, 0.4), 0); // rebar
+    addEmitter(v3(x + rand(-6, 6), H, z0), 'smoke', 6, 1.8); }
+  // what came down: deck pieces stood on end or lying half under the water, a truss panel, scattered smaller lumps, oil smoke
+  for (let i = 0; i < 16; i++) { const zz = rand(zt2 - 20, zt1 + 20), big = i < 8, l = big ? rand(16, 40) : rand(4, 10);
+    add(boxGeo(big ? rand(14, 30) : rand(3, 8), big ? 5 : rand(1.5, 3), l), Math.random() < 0.7 ? grey : dark, x + rand(-30, 30), big ? rand(-3, 2) : rand(-1, 0.6), zz, rand(-0.7, 0.7) + (big && Math.random() < 0.4 ? 1.2 : 0), rand(-0.6, 0.6), rand(-0.4, 0.4)); }
+  for (let k = 0; k < 2; k++) { const tz = rand(zt1 - 60, zt2 + 60); for (let j = 0; j < 6; j++) add(boxGeo(0.6, 0.6, 9), rust, x + 18 - k * 34 + rand(-1, 1), 1 + Math.sin(j) * 2, tz + j * 4, 0.9 * (j % 2 ? 1 : -1), 0.3, 0.2); }
+  for (let i = 0; i < 4; i++) addEmitter(v3(x + rand(-20, 20), 2, rand(zt2, zt1)), 'smoke', rand(4, 7), 2);
+  addEmitter(v3(x + 6, 3, (zt1 + zt2) / 2), 'fire', 2.5, 18);
+  // one tower took a hit: its cross-beam broken, half of it hanging
+  add(boxGeo(16, 4, 6), white, x - 8, TH - 6, zt2, 0, 0, 0); add(boxGeo(14, 3.6, 5.6), white, x + 9, TH - 14, zt2, 0, 0, -0.95);
   for (let z = za; z > zb; z -= 70) { if (z < zt1 + 30 && z > zt2 - 30) continue; const p = new THREE.Mesh(boxGeo(6, H + 8, 6), white); p.position.set(x, (H - 8) / 2, z); G.world.add(p); }
   for (const zt of [zt1, zt2]) for (const s of [-1, 1]) { const t = new THREE.Mesh(boxGeo(5, TH + 8, 6), white); t.position.set(x + s * 13, (TH - 8) / 2, zt); G.world.add(t); }
-  for (const zt of [zt1, zt2]) { const b = new THREE.Mesh(boxGeo(32, 4, 6), white); b.position.set(x, TH - 6, zt); G.world.add(b); }
+  { const b = new THREE.Mesh(boxGeo(32, 4, 6), white); b.position.set(x, TH - 6, zt1); G.world.add(b); } // (zt2's beam is the broken one below)
   // main cables: from each tower top back to the deck anchors still in place; across the gone middle only a snapped length trailing into the sea
-  const cable = (pts) => { const curve = new THREE.CatmullRomCurve3(pts); const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.9, 6, false), white); G.world.add(m); };
+  /* each main cable with its hangers down to the deck; over the gap the hangers are torn: short lengths swinging off the cable */
+  const hangers = []; const cable = (pts, torn) => { const curve = new THREE.CatmullRomCurve3(pts); const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.9, 6, false), white); G.world.add(m);
+    for (let i = 1; i < 34; i++) { const p = curve.getPoint(i / 34); if (torn || (p.z < zt1 + 40 && p.z > zt2 - 40)) { if (Math.random() < 0.6) hangers.push([p.x + rand(-1, 1), p.y, p.z, rand(4, 14), rand(-0.3, 0.3)]); } else if (p.y > H + 5) hangers.push([p.x, p.y, p.z, p.y - (H + 3.4), 0]); } };
   for (const s of [-1, 1]) { cable([v3(x + s * 13, TH, zt1), v3(x + s * 13, H + 30, (zt1 + za) / 2 + 120), v3(x + s * 13, H + 4, za + 40)]); cable([v3(x + s * 13, TH, zt2), v3(x + s * 13, H + 30, (zt2 + zb) / 2 - 120), v3(x + s * 13, H + 4, zb - 40)]);
-    cable([v3(x + s * 13, TH, zt1), v3(x + s * 13 + s * 8, 50, zt1 - 90), v3(x + s * 13 + s * 14, 2, zt1 - 150)]); }
+    cable([v3(x + s * 13, TH, zt1), v3(x + s * 13 + s * 8, 50, zt1 - 90), v3(x + s * 13 + s * 14, 2, zt1 - 150)], true);
+    cable([v3(x + s * 13, TH, zt2), v3(x + s * 13 - s * 5, 62, zt2 + 70), v3(x + s * 13 - s * 10, 4, zt2 + 110)], true); } // the far tower's cable snapped too, its end in the sea
+  { const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.16, 1, 4), white, hangers.length), o = new THREE.Object3D();
+    hangers.forEach(([hx, hy, hz, len, tilt], i) => { o.position.set(hx, hy - len / 2, hz); o.rotation.set(tilt, 0, tilt * 0.5); o.scale.set(1, len, 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); G.world.add(im); }
   for (const zt of [zt1, zt2]) addEmitter(v3(x, H + 4, zt + (zt === zt1 ? 30 : -30)), 'smoke', 8, 1.6);
 }
 
 /* ---------------- 용유도 해변 ---------------- */
-/* a beach-front pension: two or three floors of render, a coloured roof, a sign for the raw-fish restaurant on the ground floor */
-function ygPension(x, z, o = {}) {
-  const w = o.w ?? rand(10, 15), d = o.d ?? rand(9, 12), fl = o.fl ?? randi(2, 3), h = fl * 3.1;
-  building(x, z, w, d, h, { hue: pick([30, 40, 200, 20]), lit: 0.02, broken: 0.5 });
-  addBox(x, G.groundAt(x, z) + h + 0.6, z, w + 0.8, 0.5, d + 0.8, mat('ygroofc' + (o.col ?? 0), { color: pick([0x3d6e8c, 0xa04434, 0x4e7a46, 0x8a6a3a]), rough: 0.7 }), { collide: false });
-  signBoard(x, G.groundAt(x, z) + 2.4, z + d / 2 + 0.06, o.sign ?? pick(['바다횟집', '용유펜션', '조개구이', '해변식당', '갯벌체험', '노을펜션']), { w: Math.min(w - 1, 7), bg: pick(['#c8282a', '#1e5aa0', '#e0a020', '#2a8a4a']), size: 60 });
+/* a Korean seaside restaurant: two or three floors of render facing the beach, the ground floor all glass with the fish tanks
+   behind it and more tanks out on the pavement, a big lit sign across the front in loud colours, a striped awning, a tall
+   vertical sign on the corner, a billboard on the roof, red parasols and plastic tables out front. War has been through: the
+   odd window blown out, a sign hanging off one bracket, a few of them burning */
+const YG_SHOPS = [['바다향 횟집', '활어회 · 매운탕', '#d42a2a'], ['용유 조개구이', '조개구이 · 조개찜', '#1f5fb8'], ['갯벌 칼국수', '바지락 칼국수 · 해물파전', '#e8a21a'], ['선녀바위 회센타', '자연산 활어 · 단체석', '#1b8a4c'],
+  ['왕산 조개찜', '조개찜 · 가리비', '#c2185b'], ['해돋이 횟집', '산지직송 활어', '#e05a14'], ['은빛 수산', '회 · 대게 · 킹크랩', '#0d7c9c'], ['노을 조개구이', '무한리필 조개구이', '#7b2fa8'],
+  ['마시안 회타운', '활어회 · 물회', '#d42a2a'], ['대박 조개구이', '조개구이 · 장어구이', '#f0c020'], ['파도 횟집', '광어 · 우럭 · 도다리', '#1f5fb8'], ['용유 해물탕', '해물탕 · 해물찜', '#1b8a4c']];
+let ygShopN = 0;
+function ygShopTex(name, sub, col, fl) {
+  return canvasTex(512, 160 * fl, (c, w, h) => {
+    const wall = pick(['#ece6da', '#f2efe8', '#e4dccb', '#dfe4e6']); c.fillStyle = wall; c.fillRect(0, 0, w, h);
+    const gH = 160; // the ground floor: dark glass, the lit fish tanks behind it, the door
+    c.fillStyle = '#1d2428'; c.fillRect(0, h - gH + 50, w, gH - 50);
+    for (let k = 0; k < 3; k++) { const x = 20 + k * 120; c.fillStyle = '#4fb7c9'; c.fillRect(x, h - 70, 100, 52); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x, h - 70, 100, 6); c.fillStyle = '#2d7f92'; for (let f = 0; f < 6; f++) c.fillRect(x + rand(6, 86), h - rand(26, 62), rand(10, 18), 4); }
+    c.fillStyle = '#9aa2a6'; c.fillRect(392, h - gH + 54, 4, gH - 54); c.fillStyle = '#2a3236'; c.fillRect(400, h - gH + 58, 90, gH - 58); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(404, h - gH + 62, 40, gH - 66);
+    for (let x = 0; x < w; x += 128) { c.fillStyle = '#9aa2a6'; c.fillRect(x, h - gH + 50, 4, gH - 50); }
+    // the floors above: windows with frames, a balcony rail on some, the odd one blown in; a second sign on the first floor up
+    for (let f = 1; f < fl; f++) { const y0 = h - gH - f * 160; c.fillStyle = 'rgba(0,0,0,.06)'; c.fillRect(0, y0 + 150, w, 10);
+      for (let k = 0; k < 3; k++) { const x = 30 + k * 160; const broke = Math.random() < 0.22; c.fillStyle = '#c8ccce'; c.fillRect(x - 5, y0 + 30, 130, 90); c.fillStyle = broke ? '#0e0c0b' : `rgb(${randi(60, 90)},${randi(80, 104)},${randi(100, 124)})`; c.fillRect(x, y0 + 35, 120, 80); if (!broke) { c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(x, y0 + 35, 120, 5); c.fillStyle = '#c8ccce'; c.fillRect(x + 58, y0 + 35, 4, 80); } else { c.fillStyle = 'rgba(20,18,16,.5)'; c.fillRect(x - 10, y0 + 10, 140, 26); } }
+      if (f === 1 && Math.random() < 0.6) { c.fillStyle = pick(['#fff3c4', '#ffffff', '#ffe0e0']); c.fillRect(20, y0 + 122, 300, 26); c.fillStyle = '#c21818'; c.font = 'bold 22px "Noto Sans KR",sans-serif'; c.fillText(pick(['2층 단체석 완비', '주차 가능 · 단체 환영', '오션뷰 2층 홀', '포장 · 택배 가능']), 30, y0 + 143); } }
+  });
+}
+function ygSignTex(name, sub, col) {
+  return canvasTex(1024, 192, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8);
+    const light = col === '#f0c020' || col === '#e8a21a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 112px "Noto Sans KR",sans-serif';
+    const s = Math.min(1, 900 / c.measureText(name).width); c.save(); c.translate(w / 2, 82); c.scale(s, 1); c.lineWidth = 10; c.strokeStyle = light ? '#7a1010' : 'rgba(0,0,0,.35)'; c.strokeText(name, 0, 0); c.fillStyle = light ? '#b01010' : '#ffffff'; c.fillText(name, 0, 0); c.restore();
+    c.font = 'bold 34px "Noto Sans KR",sans-serif'; c.fillStyle = light ? '#3a1a00' : '#fff6a0'; c.fillText(sub, w / 2, 160); });
+}
+function ygVertTex(name, col) {
+  const ch = name.replace(/\s/g, '').slice(0, 5);
+  return canvasTex(128, 512, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = col; c.fillRect(8, 8, w - 16, h - 16); c.fillStyle = '#ffffff'; c.font = 'bold 84px "Noto Sans KR",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const n = ch.length; for (let i = 0; i < n; i++) c.fillText(ch[i], w / 2, 20 + (h - 40) * (i + 0.5) / n); });
+}
+function ygShop(x, z, o = {}) {
+  const [name, sub, col] = YG_SHOPS[ygShopN++ % YG_SHOPS.length];
+  const w = o.w ?? rand(11, 15), d = o.d ?? rand(9, 11.5), fl = o.fl ?? (Math.random() < 0.6 ? 3 : 2), h = fl * 3.3, y = G.groundAt(x, z), fz = z + d / 2, id = 'ygshop' + ygShopN;
+  const sideM = mat('ygshopside' + (ygShopN % 3), { color: pick([0xe8e2d4, 0xdcd6c8, 0xe6e8e6]), rough: 0.9, map: 'concrete' });
+  addBox(x, y, z, w, h, d, sideM, { tile: 3 });
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: ygShopTex(name, sub, col, fl), roughness: 0.75 })); front.position.set(x, y + h / 2, fz + 0.03); front.receiveShadow = true; G.world.add(front);
+  // roof: a parapet and the water tank, maybe a rooftop billboard
+  addBox(x, y + h, z, w + 0.3, 0.7, d + 0.3, MT.concreteD(), { collide: false, tile: 2 });
+  addBox(x - w / 4, y + h + 0.7, z - d / 5, 1.6, 1.3, 1.6, mat('ygtank', { color: 0x3b7fb0, rough: 0.6 }), { collide: false });
+  const signT = ygSignTex(name, sub, col), signM = new THREE.MeshStandardMaterial({ map: signT, emissive: 0xffffff, emissiveMap: signT, emissiveIntensity: 0.45, roughness: 0.5 });
+  if (Math.random() < 0.5) { const bw = Math.min(w - 1, 9), bb = new THREE.Mesh(new THREE.PlaneGeometry(bw, bw * 0.1875), signM); bb.position.set(x, y + h + 1.9, z + d / 4); G.world.add(bb); for (const s of [-1, 1]) addBox(x + s * bw * 0.4, y + h + 0.35, z + d / 4 - 0.3, 0.12, 1.6, 0.12, MT.metal(), { collide: false }); }
+  // the big sign across the front over the ground floor, sticking out from the wall; one in four hangs off a bracket
+  const sw = w - 0.4, sh = Math.min(1.9, sw * 0.1875 * 1.25), sign = new THREE.Group(); sign.position.set(x, y + 3.75, fz + 0.3); G.world.add(sign);
+  const box = new THREE.Mesh(boxGeo(sw, sh, 0.45), mat('ygsignbox', { color: 0xf4f4f2, rough: 0.6 })); sign.add(box);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(sw - 0.1, sh - 0.1), signM); face.position.z = 0.235; sign.add(face);
+  if (Math.random() < 0.25) { sign.rotation.z = pick([-1, 1]) * rand(0.12, 0.3); sign.position.y -= 0.5; }
+  // a striped awning under it
+  const awT = canvasTex(256, 64, (c, aw, ah) => { const a = pick([col, '#d42a2a', '#1f5fb8']); for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#ffffff' : a; c.fillRect(i * 16, 0, 16, ah); } c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, ah - 10, aw, 10); });
+  const aw = new THREE.Mesh(boxGeo(sw, 0.06, 2.2), new THREE.MeshStandardMaterial({ map: awT, roughness: 0.8 })); aw.position.set(x, y + 2.65, fz + 1.15); aw.rotation.x = 0.32; aw.castShadow = true; G.world.add(aw);
+  // the tall vertical sign on the corner
+  const vT = ygVertTex(name, col), vM = new THREE.MeshStandardMaterial({ map: vT, emissive: 0xffffff, emissiveMap: vT, emissiveIntensity: 0.35, roughness: 0.5 });
+  const vx = x + (Math.random() < 0.5 ? -1 : 1) * (w / 2 - 0.2), vs = new THREE.Mesh(boxGeo(0.35, Math.min(h - 1, 6), 1.3), [vM, vM, MT.metal(), MT.metal(), MT.metal(), MT.metal()]); vs.position.set(vx, y + 1 + Math.min(h - 1, 6) / 2 + 0.6, fz + 0.75); /* sticks straight out from the wall: read from along the street */ G.world.add(vs);
+  // fish tanks out on the pavement, red parasols and plastic tables
+  const tankM = mat('ygaqua', { color: 0x7fd4e0, rough: 0.05, metal: 0.1, transparent: true, opacity: 0.55 }), frameM = mat('ygaquaf', { color: 0x8a9296, rough: 0.4, metal: 0.6 });
+  for (let k = 0; k < randi(1, 2); k++) { const tx = x - w / 2 + 1.4 + k * 2.1; addBox(tx, y, fz + 0.7, 1.9, 0.5, 1, frameM, { collide: false }); addBox(tx, y + 0.5, fz + 0.7, 1.8, 0.95, 0.9, tankM, { collide: false }); }
+  const uc = pick([0xd42a2a, 0xc81e1e, 0xd42a2a, 0x1f5fb8]), umM = mat('ygumb' + uc, { color: uc, rough: 0.7, side: THREE.DoubleSide }), tabM = mat('ygtable', { color: 0xf2f2ee, rough: 0.6 }), chM = mat('ygchair', { color: 0xd8382a, rough: 0.6 });
+  for (let k = 0; k < randi(2, 3); k++) { const ux = x - w / 2 + 3 + k * (w - 4) / 2.5 + rand(-0.6, 0.6), uz = fz + rand(3.2, 4.6); if (Math.random() < 0.2) { addMesh(new THREE.ConeGeometry(1.4, 0.55, 10, 1, true), umM, ux + 1, y + 0.3, uz, { rot: [1.5, rand(0, 3), 0.3] }); continue; } // knocked over
+    addMesh(new THREE.CylinderGeometry(0.03, 0.03, 2.3, 5), MT.metal(), ux, y + 1.15, uz); addMesh(new THREE.ConeGeometry(1.45, 0.55, 10, 1, true), umM, ux, y + 2.3, uz);
+    addBox(ux, y + 0.7, uz, 0.9, 0.05, 0.9, tabM, { collide: false }); addBox(ux, y, uz, 0.06, 0.7, 0.06, tabM, { collide: false });
+    for (const [cx, cz] of [[0.75, 0], [-0.75, 0], [0, 0.75]]) addBox(ux + cx + rand(-0.1, 0.1), y, uz + cz, 0.42, 0.42, 0.42, chM, { collide: false, rotY: rand(-0.4, 0.4) }); }
+  if (o.fire || Math.random() < 0.18) { addEmitter(v3(x + rand(-w / 3, w / 3), y + 4.8, fz + 0.5), 'fire', 1.2, 14); addEmitter(v3(x, y + h + 1, fz), 'smoke', 2, 2.2); }
+}
+/* a small fishing boat left on the sand at low water: blue hull, white wheelhouse, a mast and the net drum */
+function ygBoat(x, z, rot, heel = 0.12) {
+  const g = new THREE.Group(); g.position.set(x, G.groundAt(x, z) + 0.2, z); g.rotation.set(0, rot, heel); G.world.add(g);
+  const hull = mat('ygboathull', { color: 0x2a5fa8, rough: 0.6 }), white = mat('ygboatw', { color: 0xf0eeea, rough: 0.6 }), red = mat('ygboatr', { color: 0xb82a22, rough: 0.7 });
+  const shape = new THREE.Shape(); shape.moveTo(-1.4, 0); shape.lineTo(1.4, 0); shape.lineTo(1.6, 1.4); shape.lineTo(-1.6, 1.4); shape.closePath();
+  const hg = new THREE.ExtrudeGeometry(shape, { depth: 7, bevelEnabled: false }); hg.translate(0, 0, -3.5);
+  const h = new THREE.Mesh(hg, hull); h.castShadow = true; g.add(h);
+  const bow = new THREE.Mesh(new THREE.ConeGeometry(1.6, 3, 4, 1), hull); bow.rotation.set(-Math.PI / 2, Math.PI / 4, 0); bow.scale.set(1, 1, 0.62); bow.position.set(0, 0.85, -5); g.add(bow);
+  const strip = new THREE.Mesh(boxGeo(3.3, 0.2, 7.05), red); strip.position.set(0, 1.35, 0); g.add(strip);
+  const wh = new THREE.Mesh(boxGeo(2.2, 1.8, 2.2), white); wh.position.set(0, 2.3, 1.2); wh.castShadow = true; g.add(wh);
+  const win = new THREE.Mesh(boxGeo(2.25, 0.5, 1.6), MT.glass()); win.position.set(0, 2.8, 1.0); g.add(win);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 5, 6), white); mast.position.set(0, 4, -0.6); g.add(mast);
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 1.6, 10), mat('ygdrum', { color: 0xd88a1a, rough: 0.7 })); drum.rotation.z = Math.PI / 2; drum.position.set(0, 1.9, -2.2); g.add(drum);
+  addCollider(x - 2.2, g.position.y - 0.2, z - 4.2, x + 2.2, g.position.y + 1.6, z + 4.2);
 }
 
 /* ---------------- the whole map ---------------- */
 function buildYongyu() {
   ygTex(); G.groundAt = ygBase;
-  buildTerrain(5200, 470, 'sand', 6, 0xc4bca6, 0, -1500);
-  waterPlane(0, -1500, 6000, 5200, 0, 0x3a5866, true); G.waterY = 0;
+  const terr = buildTerrain(5200, 470, 'sand', 6, 0xc4bca6, 0, -1500);
+  /* the ground: sand only on the beach; inland it turns to March grass, dead and brown in patches, with bare earth showing through.
+     one mesh, blended in its own shader by a per-vertex weight (x = inland, y = how much bare earth) */
+  { const g = terr.geometry, p = g.attributes.position, bl = new Float32Array(p.count * 2);
+    for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); bl[i * 2] = smooth(clamp((YG.beachTop - 22 - z) / 34, 0, 1)); bl[i * 2 + 1] = clamp(0.35 + 0.45 * Math.sin(x * 0.013 + z * 0.021) * Math.sin(x * 0.031 - z * 0.017) + 0.2 * Math.sin(x * 0.11 + z * 0.07), 0, 0.85); }
+    g.setAttribute('aBl', new THREE.BufferAttribute(bl, 2));
+    const mt = terr.material.clone(), gT = tex('grass'), dT = tex('dirt'); mt.customProgramCacheKey = () => 'ygground';
+    mt.onBeforeCompile = (sh) => { sh.uniforms.gMap = { value: gT }; sh.uniforms.dMap = { value: dT };
+      sh.vertexShader = 'attribute vec2 aBl;\nvarying vec2 vBl;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvBl = aBl;');
+      sh.fragmentShader = 'uniform sampler2D gMap;\nuniform sampler2D dMap;\nvarying vec2 vBl;\n' + sh.fragmentShader.replace('#include <map_fragment>', [
+        'vec4 sC = texture2D( map, vMapUv );',
+        'vec3 gC = texture2D( gMap, vMapUv * 0.62 ).rgb * vec3( 4.0, 3.5, 2.3 );',
+        'vec3 dC = texture2D( dMap, vMapUv * 0.8 ).rgb * vec3( 3.3, 3.0, 2.6 );',
+        'diffuseColor.rgb = mix( diffuseColor.rgb * sC.rgb, mix( gC, dC, vBl.y ), vBl.x );'].join('\n')); };
+    terr.material = mt; }
+  /* the sea: one calm grey-green sheet that catches the sky, its surface broken by two layers of ripples drifting different ways */
+  { const rip = (n, a, b) => canvasTex(256, 256, (c, w, h) => { c.fillStyle = 'rgb(128,128,255)'; c.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = randi(a, b); c.fillStyle = `rgba(${v},${randi(a, b)},255,.55)`; c.beginPath(); c.ellipse(rand(0, w), rand(0, h), rand(4, 22), rand(1, 3), rand(-0.3, 0.3), 0, Math.PI * 2); c.fill(); } }, false);
+    const n1 = rip(1100, 100, 156), n2 = rip(500, 112, 144); n1.repeat.set(420, 360); n2.repeat.set(90, 80);
+    const wm = new THREE.MeshStandardMaterial({ color: 0x7d969a, roughness: 0.22, metalness: 0.06, normalMap: n1, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: null });
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 5200), wm); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0, -1500); sea.receiveShadow = true; G.world.add(sea);
+    wm.onBeforeCompile = (sh) => { sh.uniforms.n2 = { value: n2 }; sh.uniforms.n2o = { value: n2.offset }; sh.fragmentShader = 'uniform sampler2D n2;\nuniform vec2 n2o;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', [
+      'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN2 = texture2D( n2, vNormalMapUv * 0.2143 + n2o ).xyz * 2.0 - 1.0;', /* a second, broader swell under the ripples */
+      'mapN = normalize( vec3( mapN.xy + mapN2.xy * 0.8, mapN.z ) ); mapN.xy *= normalScale;', 'normal = normalize( tbn * mapN );'].join('\n')); };
+    wm.customProgramCacheKey = () => 'ygsea';
+    G.updaters.push((dt) => { n1.offset.x += dt * 0.006; n1.offset.y += dt * 0.003; n2.offset.x -= dt * 0.002; n2.offset.y += dt * 0.004; }); }
+  G.waterY = 0;
   buildMountains(2600, 30, 0x5a6458, 60, 160, false, 0, -1500);
   { const base = G.groundAt; G.groundAt = (x, z) => { const d = ygDeckY(z); return d !== null && Math.abs(x) < 14.4 ? d : base(x, z); }; } // the bridge deck is the ground for whoever is on it
   // the beach: wet sand, foam, the junk of a fight; the dune line where the defenders dug in
@@ -211,7 +329,13 @@ function buildYongyu() {
   for (let i = 0; i < 12; i++) crushable(-130 + i * 23, -398, 'wire', { len: 18 });
   // the pension strip along the coast road
   roadStrip(0, YG.road0, 10, 360, Math.PI / 2);
-  for (let x = -150; x < 160; x += rand(17, 24)) { if (Math.abs(x) < 16 || (x > 64 && x < 98)) continue; ygPension(x, YG.road0 - 16 - rand(0, 4), { col: Math.round(x) }); } // (the gap at x 64..98 is the pension that comes down in the fight)
+  // the restaurant row facing the beach across the coast road (the gap at x 64..98 is the pension that comes down in the fight)
+  for (let x = -150; x < 160; x += rand(17, 22)) { if (Math.abs(x) < 16 || (x > 64 && x < 98)) continue; const d = rand(9, 11.5); ygShop(x, YG.road0 - 15 - d / 2 - rand(0, 2), { d });
+    if (Math.random() < 0.55) carProp(x + rand(-4, 4), YG.road0 - 9.8, rand(-0.12, 0.12), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94, 0x6e1e1e, 0xf2f2f2]), Math.random() < 0.25, Math.random() < 0.1); } // nose-in at the kerb
+  // behind them a white condo hotel either side of the road, balconies all the way up; the wooded hills round the bay
+  for (const [x, w] of [[-92, 50], [96, 56]]) { ygApt(x, -522, 27, 0, { w, d: 14 }); for (let f = 1; f < 9; f++) addBox(x, YG.land + f * 2.9, -522 + 7.4, w, 0.18, 1.3, mat('ygbalc', { color: 0xf4f4f0, rough: 0.7 }), { collide: false }); }
+  for (let i = 0; i < 90; i++) { const s = Math.random() < 0.5 ? -1 : 1, x = s * rand(222, 420), z = rand(-380, -740); pine(x, z, rand(1.1, 1.7), false); }
+  ygBoat(-154, -380, 0.5, 0.16); ygBoat(170, -376, -0.35, -0.12); ygBoat(-162, -396, 1.3, 0.2); // out at the ends of the beach, clear of every boat's lane
   for (let x = -160; x < 170; x += 40) addBox(x, G.groundAt(x, YG.road0 - 6.5), YG.road0 - 6.5, 0.2, 7, 0.2, MT.metal(), { collide: false }); // lamps on the town side of the coast road, clear of the lanes the armour comes up
   // the main road north-east, bending after the map: two carriageways and a median, lamps both sides
   for (const s of [-1, 1]) roadRibbon((z) => ygCx(z) + s * 6.5, () => 11, YG.br0 - 4, YG.road0 + 4, { lift: 0.06, step: 5 });

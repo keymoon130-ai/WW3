@@ -114,10 +114,14 @@ class Vehicle {
     const m = this.m, r = m.root; if (r.rotation.order !== 'YXZ') r.rotation.order = 'YXZ';
     const cs = this.cs || 0, heavy = this.type === 'tank' ? 0.55 : this.type === 'bmp' || this.type === 'acv' || this.type === 'apc' ? 0.8 : 1;
     const a = dt > 0 ? (cs - (this.swCs ?? cs)) / dt : 0, yr = dt > 0 ? angDiff(this.swYaw ?? this.yaw, this.yaw) / dt : 0; this.swCs = cs; this.swYaw = this.yaw;
-    const tp = clamp(a * 0.016 * heavy, -0.055, 0.03), tr = clamp(-yr * cs * 0.011 * heavy, -0.06, 0.06);
+    const K = G.swayMul || 1; /* per mission: how hard the weight shows (1 = as everywhere) */
+    const tp = clamp(a * 0.016 * heavy * K, -0.055 * K, 0.03 * K), tr = clamp(-yr * cs * 0.011 * heavy * K, -0.06 * K, 0.06 * K);
     this.swP = damp(this.swP || 0, tp, a < 0 ? 7 : 4, dt); this.swR = damp(this.swR || 0, tr, 3.5, dt);
-    const hum = Math.min(1, cs / 9), t = G.time + (this.vid || this.pos.x * 0.37);
-    const p = this.swP + (Math.sin(t * 21.7) * 0.0016 + Math.sin(t * 13.1) * 0.0012) * hum * heavy, rl = this.swR + Math.sin(t * 17.3) * 0.0014 * hum * heavy;
+    // per mission: the hull follows the slope under it (off a landing craft's ramp, up a beach), sampled nose and tail
+    if (G.vehSlope) { const L = Math.max(1.5, this.size[2] * 0.8), fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), gy = (x, z) => this.o.yFn ? this.o.yFn(x, z) : G.groundAt(x, z);
+      const sl = clamp(Math.atan2(gy(this.pos.x + fx * L, this.pos.z + fz * L) - gy(this.pos.x - fx * L, this.pos.z - fz * L), 2 * L), -0.4, 0.4); this.swS = damp(this.swS ?? sl, sl, 5, dt); }
+    const hum = Math.min(1, cs / 9) * Math.sqrt(K), t = G.time + (this.vid || this.pos.x * 0.37);
+    const p = this.swP + (this.swS || 0) + (Math.sin(t * 21.7) * 0.0016 + Math.sin(t * 13.1) * 0.0012) * hum * heavy, rl = this.swR + Math.sin(t * 17.3) * 0.0014 * hum * heavy;
     r.rotation.x += p - (this.swAp || 0); r.rotation.z += rl - (this.swAr || 0); this.swAp = p; this.swAr = rl;
     if (moving || cs > 0.2) r.position.y += (Math.sin(t * 29) * 0.012 + Math.sin(t * 11.3) * 0.008) * hum;
   }
