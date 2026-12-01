@@ -172,7 +172,7 @@ function makeS() {
       let v;
       if (kind === 'heli') v = new Vehicle('aheli', o.x ?? -300, o.z ?? -300, { path: o.path, loop: true, speed: o.speed ?? 22, armed: true, hp: o.hp ?? 520 });
       else if (kind === 'bmp' || kind === 'tank') v = new Vehicle(kind, o.x, o.z, { path: o.path, speed: kind === 'tank' ? 3 : 4.2, hp: o.hp, reload: o.reload, yFn: o.yFn });
-      if (v) { G.threatV = v; if (o.mark !== false) { const mk = S.every(0.2, () => { if (!v.alive) return; const noAT = (kind === 'bmp' || kind === 'tank') && G.atBox && !['rpg', 'atgm'].some((w) => P.weapons.includes(w)); G.objPos = noAT ? G.atBox.clone() : v.pos.clone().add(v3(0, 2, 0)); }); await S.until(() => !v.alive || (o.timeout && 0)); S.stop(mk); } else await S.until(() => !v.alive); }
+      if (v) { G.threatV = v; if (o.mark !== false) { let mine = null; const mk = S.every(0.2, () => { if (!v.alive) return; const noAT = (kind === 'bmp' || kind === 'tank') && G.atBox && !['rpg', 'atgm'].some((w) => P.weapons.includes(w)); G.objPos = mine = noAT ? G.atBox.clone() : v.pos.clone().add(v3(0, 2, 0)); }); await S.until(() => !v.alive || (o.timeout && 0)); S.stop(mk); if (G.objPos && G.objPos === mine) G.objPos = null; } /* the marker goes with the kill */ else await S.until(() => !v.alive); }
       G.threatV = null; if (o.done !== false) S.sayBg(who, pick(['격파 확인!', '처리했습니다!', '좋습니다, 제거됐습니다!']), { dur: 1.8 });
       return v;
     },

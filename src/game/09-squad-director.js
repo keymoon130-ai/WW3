@@ -143,7 +143,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
     /* the title card no longer holds the start: the mission opens straight into its own scenes; the card types itself over the play
        in every mission at the moment the opening black lifts (after any film or map briefing; cutscenes included) */
     G.cardShown = phase > 0 || m.card === false;
-    if (phase === 0) { S.fade(0, 1.8); if (!G.cardShown) autoCard(S, m); }
+    if (phase === 0) { S.fade(0, 1.8); if (!G.cardShown && m.cardAt !== 'manual') autoCard(S, m); } // cardAt 'manual': the mission calls S.missionCard() at its own moment
     else toast('체크포인트');
     for (let i = phase; i < m.phases.length; i++) {
       const ph = m.phases[i];
