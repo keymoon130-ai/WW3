@@ -52,7 +52,7 @@ function makeOpsMap() {
 }
 defMission({
   id: 'm8', act: '2막 · 대후퇴', num: '미션 8', title: '잠룡(潛龍)',
-  dateText: '2032년 3월 10일 07:00', dateShort: '2032.03.10', place: '평택 연합군 기지', placeShort: '평택 기지', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
+  dateText: '2032년 3월 10일 07:00', dateShort: '2032.03.10', place: '평택 · 캠프 험프리스', placeShort: '캠프 험프리스', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x6a8098, 0xb8b0a0, 0xc8b8a0], glow: 0xf0c080, glowDir: [1, 0.08, 0.2], fog: 0xb0aca4, fogD: 0.003, hemi: [0xd8dce4, 0x5a5448, 0.9], sun: [0xffe0c0, 1.1], sunDir: [1, 0.4, 0.3], snow: 0, viewDist: 140, battle: 0, windSnd: 0.25, exposure: 1 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 0, noFire: true },
   bounds: [-245, -190, 245, 135],
@@ -83,13 +83,13 @@ defMission({
           { t: '2월 11일, 서울 함락.' },
           { t: '중·러 연합군은 한강을 넘었지만, 서울과 경기도 경계에서 멈춰 섰다.', grow: [], fade: true, growT: 1.6, map: { view: { lo: 127.3, la: 37.55, z: 3.2 }, frontAt: [127.6, 37.36], occAt: [126.75, 37.95] } },
           { t: '한국군은 그 바로 아래에서 한 달째 전선을 붙잡고 있다.' },
-          { t: '그사이 미군과 UN군이 평택으로 모여들었다.', map: { hot: 'pyeong', labels: [{ at: [127.15, 36.93], text: '연합군 집결', col: '#7fd6ff' }] } },
+          { t: '반격 거점은 평택, 주한미군 캠프 험프리스. 미 본토 증원군과 UN군, 살아남은 한국군 부대가 그곳에 모였다.', map: { hot: 'pyeong', labels: [{ at: [127.15, 36.93], text: '캠프 험프리스', col: '#7fd6ff' }] } },
           { t: '이제, 반격을 준비한다.' }] });
         S.fade(0, 1.5);
         // fighters launching off the runway
         const launch = S.every(14, () => jetPass([300, 2, -160], [-500, 120, -160], { speed: 120 }));
         S.later(3, () => new Vehicle('heli', 300, 200, { team: 'ally', armed: false, invuln: true, path: [[100, 40, 0], [-150, 35, -40], [-400, 60, -100]], speed: 30 }));
-        await S.say('서한준', '(평택. 남은 군대가 전부 여기 모였다.)', { dur: 3 });
+        await S.say('서한준', '(캠프 험프리스. 살아남은 부대는 전부 여기로 왔다.)', { dur: 3 });
         // a breather before the briefing: the squad, one by one
         let go = false;
         const cY = S.chat('yoon', [['them', '서한준. 무전기 예비 배터리 몇 개 챙겼어?'], ['me', '두 개 챙겼습니다.'], ['them', '네 개 챙겨. 서울 들어가면 보급 없다.'], ['them', '배터리 죽으면 포병도 항공도 못 부른다. 회령에서 무전 끊긴 2소대, 어떻게 됐는지 봤지?'], ['me', '…예. 네 개 챙기겠습니다.']]);
@@ -98,7 +98,7 @@ defMission({
         S.obj('분대원들과 이야기하기 · 준비되면 리선우 병장에게', S.sq.lee.pos.clone().add(v3(0, 1.6, 0)));
         { const t0 = G.time; await S.until(() => go || G.time - t0 > 75); }
         await S.lead('lee', [
-          [150, 60, { say: ['리선우 병장', '미군 들어오면서 기지가 두 배 됐슴다.'], bg: true }],
+          [150, 60, { say: ['리선우 병장', '여기가 험프리스임다. 해외 미군 기지 중에 제일 크다지비.'], bg: true }],
           [100, 50], [60, 54, { say: ['서한준', '저기 K2 좀 보십시오… 전부 새 겁니다!'], bg: true }],
           [20, 60], [-10, 66, { say: ['윤하린 중사', '브리핑은 저 천막입니다. 다들 모였습니다.'], bg: true }],
           [-24, 70],
