@@ -51,7 +51,7 @@ function makeOpsMap() {
   return { tex: t, S: S_, draw };
 }
 defMission({
-  id: 'm8', act: '2막 · 대후퇴', num: '미션 8', title: '잠룡(潛龍)',
+  cardAt: 'manual', id: 'm8', act: '2막 · 대후퇴', num: '미션 8', title: '잠룡(潛龍)',
   dateText: '2032년 3월 10일 07:00', dateShort: '2032.03.10', place: '평택 연합군 기지', placeShort: '평택 기지', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x6a8098, 0xb8b0a0, 0xc8b8a0], glow: 0xf0c080, glowDir: [1, 0.08, 0.2], fog: 0xb0aca4, fogD: 0.003, hemi: [0xd8dce4, 0x5a5448, 0.9], sun: [0xffe0c0, 1.1], sunDir: [1, 0.4, 0.3], snow: 0, viewDist: 140, battle: 0, windSnd: 0.25, exposure: 1 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 0, noFire: true },
@@ -85,7 +85,7 @@ defMission({
           { t: '한국군은 그 바로 아래에서 한 달째 전선을 붙잡고 있다.' },
           { t: '그사이 미군과 UN군이 평택으로 모여들었다.', map: { hot: 'pyeong', labels: [{ at: [127.15, 36.93], text: '연합군 집결', col: '#7fd6ff' }] } },
           { t: '이제, 반격을 준비한다.' }] });
-        S.fade(0, 1.5);
+        S.fade(0, 1.5); S.missionCard(2); // the title two seconds after the map
         // fighters launching off the runway
         const launch = S.every(14, () => jetPass([300, 2, -160], [-500, 120, -160], { speed: 120 }));
         S.later(3, () => new Vehicle('heli', 300, 200, { team: 'ally', armed: false, invuln: true, path: [[100, 40, 0], [-150, 35, -40], [-400, 60, -100]], speed: 30 }));

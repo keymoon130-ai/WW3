@@ -125,7 +125,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   P.bounds = m.bounds || null; P.yawLim = null; P.pitchLim = null; P.locked = false; P.hideVM = false;
   G.time = 0; G.timeScale = 1; G.airMode = false; G.navalShip = null; G.navalGun = null; G.bossMusic = null; G.musicMin = 0; G.noMusic = false; G.mInt = 0;
   if (phase === 0) G.stats = { kills: 0, heads: 0, shots: 0, hits: 0, t0: 0 };
-  const S = makeS(); G.S = S;
+  const S = makeS(); G.S = S; S.missionCard = (delay = 0) => S.later(delay, () => { missionCard(S, m); }); // a mission's own moment for the title card
   const wkey = m.phases[phase].world || 'A'; G.worldKey = wkey;
   if (wkey !== 'A') { const W = m.worlds[wkey]; G.allyStyle = W.allyStyle || G.allyStyle; applyEnv(W.env || m.env); resetPlayer(W.loadout || m.loadout || {}); W.build(S); }
   else m.build(S);
@@ -139,9 +139,13 @@ async function startMission(idx, phase = 0, keepSub = false) {
   try {
     const ph0 = m.phases[phase];
     if (ph0.setup) ph0.setup(S);
-    if (phase === 0 && m.introVideo) await runVideo(S, m.introVideo.file, m.introVideo); // the opening film comes before everything, the title card included
-    if (phase === 0 && m.card !== false) await missionCard(S, m);
-    else if (phase > 0) toast('체크포인트');
+    if (phase === 0 && m.introVideo) await runVideo(S, m.introVideo.file, m.introVideo); // the opening film comes before everything
+    /* the title card no longer holds the start: the mission opens straight into its own scenes; the card types itself over the play
+       about two seconds after the player first has control (films, maps and cutscenes over) — or, where a mission names its moment
+       (cardAt: 'manual'), exactly then, through S.missionCard() */
+    G.cardShown = phase > 0 || m.card === false;
+    if (phase === 0) { S.fade(0, 1.8); if (!G.cardShown && m.cardAt !== 'manual') autoCard(S, m); }
+    else toast('체크포인트');
     for (let i = phase; i < m.phases.length; i++) {
       const ph = m.phases[i];
       if (i > phase) { G.phaseI = i; if ((ph.world || 'A') !== G.worldKey) await rebuildWorld(m, ph.world || 'A', S); else S.checkpoint(); }
@@ -152,21 +156,28 @@ async function startMission(idx, phase = 0, keepSub = false) {
     if (!(e instanceof Abort)) { console.error(e); window.__err = String(e && e.stack || e); }
   }
 }
+function autoCard(S, m) {
+  const tok = G.token; let ok = 0, t = 0;
+  G.updaters.push((dt) => { if (G.token !== tok || G.cardShown) return true; t += dt;
+    const br = $('brief'), ready = G.mode === 'play' && !G.paused && !G.cut && !G.inVideo && !P.frozen && (!br || br.hidden || !br.classList.contains('on')) && +getComputedStyle($('fade')).opacity < 0.15;
+    ok = ready ? ok + dt : 0; if (ok >= 2 || t > 120) { missionCard(S, m); return true; } });
+}
 async function missionCard(S, m) {
+  if (G.cardShown) return; G.cardShown = true;
   const c = $('card'); c.hidden = false;
   const lines = [`"${m.title}"`, m.dateText, m.place, m.who, m.foeText ? '적 · ' + m.foeText : ''];
   const els = [$('cardTitle'), $('cardDate'), $('cardPlace'), $('cardWho'), $('cardFoe')];
   els.forEach((e) => (e.textContent = ''));
   $('cardNum').textContent = m.num;
-  P.frozen = true;
-  for (let i = 0; i < lines.length; i++) {
-    const L = lines[i] || '';
-    for (let k = 0; k <= L.length; k++) { els[i].textContent = L.slice(0, k); if (k % 2 === 0 && k) SFX.type(); await S.wait(i === 0 ? 0.06 : 0.035); }
-    await S.wait(0.25);
-  }
-  await S.wait(1.6);
-  c.classList.add('out'); S.fade(0, 2.2); await S.wait(0.8); c.hidden = true; c.classList.remove('out');
-  P.frozen = false;
+  try { // over the play: nothing is frozen or faded; the lines type themselves out, hang a moment and fade
+    for (let i = 0; i < lines.length; i++) {
+      const L = lines[i] || '';
+      for (let k = 0; k <= L.length; k++) { els[i].textContent = L.slice(0, k); if (k % 2 === 0 && k) SFX.type(); await S.wait(i === 0 ? 0.055 : 0.032); }
+      await S.wait(0.22);
+    }
+    await S.wait(3.2);
+    c.classList.add('out'); await S.wait(1.3);
+  } finally { c.hidden = true; c.classList.remove('out'); }
 }
 function missionComplete() {
   G.inCredits = false;

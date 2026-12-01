@@ -39,9 +39,9 @@ defMission({
         await S.wait(1.5);
         await S.say('서한준', '(일 년. 같은 초소, 같은 강. 이번엔 내가 선임이다.)', { dur: 4 });
         await S.say('서한준', '(새로 온 신병은 아까 교대했다. 춥다고 울상이었다.)', { dur: 4 });
-        S.obj('초소 앞으로 나가 보기', [2, -28]);
+        S.obj('초소 앞으로 나가 보기', [0.6, -28]); // straight out of the door (x 0.6), not at an angle into the wall
         moveSq(S, 'ji', 2.5, -27); moveSq(S, 'lee', 4.5, -27.5);
-        await S.reach([2, -29], 2.5);
+        await S.reach([0.6, -29.2], 2.5);
         S.sq.ji.yaw = Math.atan2(-(P.pos.x - S.sq.ji.pos.x), -(P.pos.z - S.sq.ji.pos.z)); S.sq.lee.yaw = S.sq.ji.yaw;
         await S.say('한지운 중사', '서한준. 순찰 돌다가 들렀다.');
         await S.say('서한준', '중사님! 하사님! 여긴 어쩐 일로…');

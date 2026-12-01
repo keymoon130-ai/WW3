@@ -1,5 +1,5 @@
 defMission({
-  id: 'm9b', act: '3막 · 반격', num: '미션 10', title: '작전명 쌍룡-고성',
+  cardAt: 'manual', id: 'm9b', act: '3막 · 반격', num: '미션 10', title: '작전명 쌍룡-고성',
   dateText: '2032년 3월 15일 04:40', dateShort: '2032.03.15', place: '동해 · 강원도 고성 해안', placeShort: '고성', who: '에단 콜 하사 · 미 해병대', whoShort: '에단 콜',
   env: { sky: [0x3a4250, 0x7c8088, 0x989490], glow: 0xe0b080, glowDir: [0, 0.06, 1], fog: 0x7c8088, fogD: 0.0045, hemi: [0xa8b0bc, 0x484846, 0.72], sun: [0xf0d0b0, 0.6], sunDir: [0.1, 0.3, 1], snow: 0, viewDist: 120, battle: 0.4, windSnd: 0.6 },
   allyStyle: 'usmc', loadout: { weapons: ['usrifle', 'pistol'], nades: 4 },
@@ -57,6 +57,7 @@ defMission({
           { key: 'brooks', name: '브룩스 하사', x: P.pos.x - 1, z: P.pos.z + 2.5, o: { style: 'usmc' } },
         ]);
         for (let i = 0; i < 16; i++) { const a = ally(rand(-70, 90), rand(-325, -312), { style: 'usmc', hp: 120 }); beachRun(a, -346); }
+        S.missionCard(1.5); // the title as we run for the shore
         // LCACs beach alongside the AAVs and put Marine tanks ashore
         const gHov = (G.gHov && G.gHov.token === G.token ? G.gHov.list : [-52, 38, 96].map((x) => { const h = makeHover(); h.position.x = x; G.world.add(h); return h; })).map((h) => { h.position.set(h.position.x, G.groundAt(h.position.x, -306) + 0.3, -306); for (const t of h.userData.tanks || []) t.root.visible = false; if (h.userData.ramp) h.userData.ramp.rotation.x = -1.2; return h; });
         G.goseongTanks = [[-52, -44], [38, 30], [96, 84]].flatMap(([hx, tx]) => [-2.6, 2.6].map((dx) => [hx + dx, tx + dx * 2.4])).map(([hx, tx]) => new Vehicle('tank', hx, -308, { team: 'ally', armed: true, invuln: true, speed: 3, path: [[tx, -330], [tx, -342]], color: 0x8c7d5a, reload: 5, range: 170, accurate: true, yieldPeople: false }));
