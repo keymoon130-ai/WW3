@@ -51,15 +51,11 @@ defMission({
         S.give('binoc');
         S.obj('쌍안경으로 강 건너편 관측');
         S.hint('<kbd>우클릭</kbd> 쌍안경 보기 · 북쪽 강 건너를 살펴보세요', 6);
-        /* the columns are already strung across the far bank in front of the post (not driving in from off-screen), each truck
-           throwing a cone of headlight down the road so it reads side-on; the marker sits on the nearest column; the line only comes
-           once a truck's lights have actually been held in the binoculars */
-        const cars = [...convoyLights(-150, 70, 300, 22, 7), ...convoyLights(-175, -40, -280, 18, 6), ...convoyLights(-200, 110, 300, 14, 5)];
-        { const beamM = new THREE.MeshBasicMaterial({ color: 0xffc46a, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), bg = new THREE.ConeGeometry(2.6, 16, 12, 1, true); bg.translate(0, -8, 0);
-          for (const g of cars) { const dir = g.userData.dir || 1, b = new THREE.Mesh(bg, beamM); b.rotation.z = dir > 0 ? Math.PI / 2 : -Math.PI / 2; b.position.set(dir * 3.2, 1.0, 0); g.add(b); } }
-        S.later(8, () => { if (P.ads < 0.5) S.hint('강 건너 <b>움직이는 불빛</b>에 쌍안경을 맞춰 보세요', 5); });
+        // the columns drive in along the far bank as they always did; the line only comes once the player actually has a truck in the binoculars
+        const cars = [...convoyLights(-150, -260, 300, 22, 7), ...convoyLights(-175, 320, -280, 18, 6), ...convoyLights(-200, -300, 300, 14, 5)];
+        S.later(14, () => { if (P.ads < 0.5) S.hint('강 건너 <b>움직이는 불빛</b>에 쌍안경을 맞춰 보세요', 5); });
         { let seen = 0, lt = G.time; await S.until(() => { const dt = G.time - lt; lt = G.time; const f = camera.getWorldDirection(v3()), c = camera.position;
-          const hit = P.ads > 0.9 && cars.some((g) => g.position.clone().add(v3(0, 1.2, 0)).sub(c).normalize().dot(f) > 0.9945); seen = hit ? seen + dt : 0; return seen >= 1.2; }); } // a truck within ~6° of the centre for 1.2 s
+          const hit = P.ads > 0.9 && cars.some((g) => g.position.clone().add(v3(0, 1.2, 0)).sub(c).normalize().dot(f) > 0.9976); seen = hit ? seen + dt : 0; return seen >= 1; }); } // a truck within ~4° of the centre for a second
         await S.say('서한준', '…병장님. 강 건너에 차량 불빛이 계속 움직입니다.', { dur: 3 });
         await S.say('최민석 병장', '이 시간에? 어디 봐.', { dur: 2 });
         moveSq(S, 'choi', 0.6, -33.9);
