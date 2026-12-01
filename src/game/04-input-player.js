@@ -113,7 +113,7 @@ function updatePlayer(dt) {
   // regen
   if (G.time - P.lastHit > 4.5 && P.hp < 100) P.hp = Math.min(100, P.hp + 28 * dt);
   // camera
-  const eyeH = lerp(1.62, 1.0, P.crouch);
+  const eyeH = P.prone ? lerp(1.0, 0.42, P.prone) : lerp(1.62, 1.0, P.crouch); // P.prone (0..1, set by scripted crawls): flat on the ground
   P.bob += dt * P.speed * (P.sprinting ? 1.45 : 1.75) * (P.onGround ? 1 : 0);
   const bobA = Math.min(P.speed / 4.4, 1.6) * (1 - P.ads * 0.85);
   const bx = Math.sin(P.bob) * 0.035 * bobA, by = Math.abs(Math.cos(P.bob)) * 0.05 * bobA * (P.sprinting ? 1.6 : 1);

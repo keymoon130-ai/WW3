@@ -37,7 +37,7 @@ const curW = () => WD[P.weapons[P.cur]] || WD.rifle;
 const curId = () => P.weapons[P.cur];
 
 function resetPlayer(lo = {}) {
-  Object.assign(P, { hp: 100, alive: true, lastHit: -9, crouch: 0, crouchOn: false, ads: 0, sprintK: 0, reloadT: 0, switchT: 0, fireCd: 0, kick: 0, frozen: false, ride: null, noFire: !!lo.noFire, noSprint: false, speedMul: 1, god: false, ghost: false, throwT: 0, meleeT: 0, pitch: 0, punchP: 0, punchY: 0, adsOn: false });
+  Object.assign(P, { hp: 100, alive: true, lastHit: -9, crouch: 0, crouchOn: false, ads: 0, sprintK: 0, reloadT: 0, switchT: 0, fireCd: 0, kick: 0, frozen: false, ride: null, noFire: !!lo.noFire, noSprint: false, speedMul: 1, god: false, ghost: false, throwT: 0, meleeT: 0, pitch: 0, punchP: 0, punchY: 0, adsOn: false, prone: 0 });
   P.vel.set(0, 0, 0);
   P.weapons = (lo.weapons || ['rifle', 'pistol']).slice(); P.cur = 0; P.ammo = {};
   if (typeof tut === 'function') for (const w of P.weapons) if (TUTW[w]) setTimeout(() => tut('w_' + w, TUTW[w], null, 9), 0);

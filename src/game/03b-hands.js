@@ -29,9 +29,9 @@ function handsUpdate(dt) {
     else if (m === 'push') { // both hands flat on the hatch above, shoving; it gives at k → 1
       const shove = Math.max(0, Math.sin(t * 7)) * 0.025 * (1 - HANDS.k); at.set(s * 0.15, 0.1 + HANDS.k * 0.18 + shove, -0.28); r.set(-1.3, 0, s * 0.1); }
     else if (m === 'crawl') { // forearms down, one hand reaching forward to pull while the other drags back
-      ph = t * 2.6 + (s > 0 ? Math.PI : 0); const reach = 0.5 + 0.5 * Math.sin(ph); at.set(s * 0.2, -0.34 + Math.max(0, Math.cos(ph)) * 0.05, -0.3 - reach * 0.22); r.set(0.5, 0, s * 0.3); }
+      ph = t * 2.6 + (s > 0 ? Math.PI : 0); const reach = 0.5 + 0.5 * Math.sin(ph); at.set(s * 0.19, -0.17 + Math.max(0, Math.cos(ph)) * 0.04, -0.36 - reach * 0.2); r.set(0.5, 0, s * 0.3); }
     else if (m === 'brace') { // after a blast: a hand on the ground, the other brushing dust off the sleeve, then pushing up
-      if (s < 0) { at.set(-0.14, -0.42 + HANDS.k * 0.15, -0.34); r.set(1.1, 0, 0.2); } else { const b = Math.sin(t * 9) * 0.06 * (1 - HANDS.k); at.set(0.05 + b, -0.26, -0.3); r.set(0.2, -0.6, -0.6); } }
+      if (s < 0) { at.set(-0.15, -0.2 + HANDS.k * 0.06, -0.38); r.set(1.1, 0, 0.2); } else { const b = Math.sin(t * 9) * 0.06 * (1 - HANDS.k); at.set(0.06 + b, -0.15, -0.34); r.set(0.2, -0.6, -0.6); } }
     // place the hand and stretch the sleeve from the shoulder to the wrist
     a.hand.position.copy(at); a.hand.rotation.set(r.x, r.y, r.z);
     const d = v3().subVectors(at, a.sh), L = d.length(); a.fore.position.copy(a.sh).addScaledVector(d, 0.5); a.fore.scale.set(1, 1, L); a.fore.quaternion.setFromUnitVectors(v3(0, 0, 1), d.normalize()); }

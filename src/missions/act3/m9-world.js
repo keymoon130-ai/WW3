@@ -184,13 +184,17 @@ function ygApt(x, z, h, rot = 0, o = {}) {
 
 /* ---------------- 청라하늘대교 ---------------- */
 /* white portal towers with their fans of stays, the single leaning pylon at the 영종 end, the deck on round piers, crash barriers */
-function ygSkyBridge() {
+/* one run of bridge parapet: a concrete kerb wall, steel posts every 2.5 m, a round top rail and a mid rail */
+function ygPar(s, y, za, zb, parM, posts) { const L = za - zb, zc = (za + zb) / 2;
+  addBox(s * 14.3, y, zc, 0.5, 0.45, L + 0.1, parM, { collide: true, tile: 2 }); addBox(s * 14.4, y + 0.45, zc, 0.3, 0.35, L + 0.1, parM, { collide: true, tile: 2 });
+  addBox(s * 14.45, y + 1.25, zc, 0.12, 0.1, L + 0.1, MT.metal(), { collide: false }); addBox(s * 14.45, y + 0.98, zc, 0.06, 0.06, L + 0.1, MT.metal(), { collide: false });
+  for (let zz = za - 0.3; zz > zb; zz -= 2.5) posts.push([s * 14.45, y + 0.8, zz]); addCollider(s * 14.45 - 0.2, y, zb, s * 14.45 + 0.2, y + 1.3, za); }function ygSkyBridge() {
   const white = mat('ygbw', { color: 0xf2f2ee, rough: 0.5 }), deckM = mat('ygdeck', { map: 'road', color: 0xffffff }), cab = mat('ygcab', { color: 0xe8ebee, rough: 0.4, metal: 0.4 }), under = mat('ygdecku', { color: 0xbdbdb8, rough: 0.7 });
   const z0 = YG.br0, z1 = YG.br1, W = 29; const posts = [], parM = mat('ygparapet', { map: 'concrete', color: 0xd8d8d2, rough: 0.85 });
   // the deck as ribbons that follow its profile; the girder under it
   for (const sd of [-1, 1]) roadRibbon(() => sd * 7, () => 13, z1, z0, { y: undefined, lift: 0.06, step: 6, mat: MT.roadDiv(sd < 0) });
   for (let z = z0; z > z1; z -= 20) { const y = ygDeckY(z - 10); addMesh(boxGeo(W, 2.4, 20.2), under, 0, y - 1.25, z - 10, { cast: true, rot: [Math.atan2((ygDeckY(z - 20) ?? y) - (ygDeckY(z) ?? y), 20), 0, 0] });
-    for (const s of [-1, 1]) { /* parapet: a concrete kerb wall, steel posts every 2.5 m, a round top rail and a mid rail */ addBox(s * 14.3, y, z - 10, 0.5, 0.45, 20.2, parM, { collide: true, tile: 2 }); addBox(s * 14.4, y + 0.45, z - 10, 0.3, 0.35, 20.2, parM, { collide: true, tile: 2 }); addBox(s * 14.45, y + 1.25, z - 10, 0.12, 0.1, 20.2, MT.metal(), { collide: false }); addBox(s * 14.45, y + 0.98, z - 10, 0.06, 0.06, 20.2, MT.metal(), { collide: false }); for (let k = 0; k < 8; k++) posts.push([s * 14.45, y + 0.8, z - k * 2.5]); addCollider(s * 14.45 - 0.2, y, z - 20, s * 14.45 + 0.2, y + 1.3, z); } // barriers: nobody walks off
+    for (const s of [-1, 1]) { if (s > 0 && z - 20 < YG_UD.lz && z > YG_UD.lz) { ygPar(s, y, z, YG_UD.lz + 0.8, parM, posts); ygPar(s, y, YG_UD.lz - 0.8, z - 20, parM, posts); } else ygPar(s, y, z, z - 20, parM, posts); } // (a gap in the right-hand parapet where the inspection ladder goes over the side)
     addBox(0, y, z - 10, 0.82, 0.32, 20.2, parM, { collide: false, tile: 2 }); addBox(0, y + 0.32, z - 10, 0.38, 0.6, 20.2, parM, { collide: false, tile: 2 }); addBox(0, y + 0.92, z - 10, 0.06, 0.5, 20.2, mat('ygglare', { color: 0x4a5a4a, rough: 0.8 }), { collide: false }); } // the median: a jersey-profile concrete wall with a glare screen on top
   { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), MT.metal(), posts.length), o = new THREE.Object3D(); posts.forEach(([px, py, pz], i) => { o.position.set(px, py, pz); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = true; G.world.add(im); }
   // round piers down to the water every 60 m away from the towers
@@ -253,8 +257,10 @@ function ygYjCollapse(S) {
   const at = (z, y = B.H) => v3(B.x + rand(-10, 10), y, z);
   const column = (p, big = 1) => { FX.splash(p, 6 * big); for (let i = 0; i < 60 * big; i++) particle({ x: p.x + rand(-12, 12) * big, y: 1, z: p.z + rand(-12, 12) * big, vx: rand(-4, 4), vy: rand(22, 48) * big, vz: rand(-4, 4), life: rand(3, 5), size: rand(6, 12), size1: rand(14, 26), alpha: 0.75, color: [0.9, 0.93, 0.95], grav: 9, drag: 0.4 }); SFX.explosion(p, 3); };
   // the charges go along the span, the flash of each before its sound
-  for (let k = 0; k < 9; k++) S.later(k * 0.22, () => { const p = at(B.zt1 + 40 - k * 45); explode(p, { noPlayer: true, size: 9, dmg: 0, vdmg: 0 }); flashLight(p, 0xffa050, 900, 2400, 0.7); for (let i = 0; i < 30; i++) particle({ add: i < 12, x: p.x, y: p.y, z: p.z, vx: rand(-20, 20), vy: rand(-5, 20), vz: rand(-20, 20), life: rand(2, 4), size: rand(14, 24), size1: rand(40, 70), alpha: 0.85, color: i < 12 ? [1, 0.6, 0.2] : [0.12, 0.1, 0.09], color1: [0.15, 0.14, 0.13], drag: 1, grav: -1 }); });
-  S.later(1.6, () => { G.shake += 1.4; SFX.explosion(camera.position.clone().add(v3(-60, 0, 0)), 4); }); // the shock reaches us a moment later
+  /* a wall of fire along the whole span at once, then the rest of the charges rippling through it: huge, bright enough to light the strait */
+  for (let k = 0; k < 9; k++) S.later(k * 0.16, () => { const p = at(B.zt1 + 40 - k * 45); explode(p, { noPlayer: true, size: 18, dmg: 0, vdmg: 0 }); flashLight(p, 0xffa050, 1800, 3200, 0.9); if (k === 0) { G.shake += 1.4; SFX.explosion(camera.position.clone().add(v3(-40, 0, -20)), 4); } for (let i = 0; i < 70; i++) particle({ add: i < 30, x: p.x, y: p.y, z: p.z, vx: rand(-34, 34), vy: rand(-4, 34), vz: rand(-34, 34), life: rand(3, 6), size: rand(24, 40), size1: rand(70, 120), alpha: 0.9, color: i < 30 ? [1, 0.6, 0.2] : [0.12, 0.1, 0.09], color1: [0.15, 0.14, 0.13], drag: 1, grav: -1 }); });
+  S.later(1.3, () => { G.shake += 2.4; SFX.explosion(camera.position.clone().add(v3(-30, 0, 0)), 4); SFX.explosion(camera.position.clone().add(v3(-60, 4, -30)), 4); }); // the shock wave arrives: the whole bridge we are on shudders
+  S.later(1.9, () => { G.shake += 1.2; }); ygSmoke(B.x, B.H, (B.zt1 + B.zt2) / 2, { w: 90, h: 560, flames: 14, speed: 14 }); // one great fireball climbing off the middle of the span
   S.later(0.5, () => { B.mid.children.filter((c) => !c.isGroup).forEach((c) => (c.visible = false)); B.broken.visible = true; }); // the main cables part; the torn ends are what is left
   // the six sections of the span drop one after another, tipping as they go, and hit the sea
   B.midSecs.forEach((sec, i) => { const d = rand(0.3, 1.6) + i * 0.25, tilt = rand(-0.6, 0.6), roll = rand(-0.25, 0.25); let t = 0, hit = false; S.later(d, () => G.updaters.push((dt) => { t += dt; const fall = 0.5 * 9.8 * t * t; sec.position.y = B.H - Math.min(fall, B.H + 14); sec.rotation.x = Math.min(1, t / 2.4) * tilt; sec.rotation.z = Math.min(1, t / 2.4) * roll;
@@ -268,26 +274,33 @@ function ygYjCollapse(S) {
 
 /* ---------------- under 청라하늘대교 at the first tower: the inspection hatch and ladder off the shoulder, the grated catwalk under
    the girders, the pier cap and bearings — and the charges the enemy's engineers have strapped to it ---------------- */
-const YG_UD = { lx: 12.6, lz: -2652, cz0: -2647, cz1: -2694, cx0: 2.8, cx1: 13.9 };
+const YG_UD = { lx: 15.0, lz: -2652, x0: -13.6, x1: 15.7, z0: -2645, z1: -2694 };
+/* under 청라하늘대교 at the first tower: the ladder over the side through a gap in the parapet, outside the deck's edge; below, a
+   cramped space between the deck's underside and a grated floor, cut up by the girder webs and the cross-diaphragms into narrow
+   passages with low doorways; the pier cap at the far end — and somewhere in there, the charges, its red light and its beeping
+   the only way to find them. Dark: the work lamps are out */
 function ygUnderDeck() {
-  const D = YG.deck, y = D - 4.6, U = YG_UD; U.y = y; U.top = D + 0.08;
-  const steel = mat('ygudsteel', { color: 0x6c7176, rough: 0.5, metal: 0.5 }), grate = mat('ygudgrate', { color: 0x4a4d50, rough: 0.6, metal: 0.4 }), yel = mat('ygudyel', { color: 0xd8b028, rough: 0.6 }), conc = mat('ygudconc', { map: 'concrete', color: 0xb8b6b0 });
-  // the hatch in the shoulder: a yellow frame, the lid standing open, dark below
-  addBox(U.lx, D + 0.05, U.lz, 1.4, 0.06, 1.4, yel, { collide: false, cast: false }); addBox(U.lx, D + 0.07, U.lz, 1.1, 0.04, 1.1, MT.dark(), { collide: false, cast: false });
-  addMesh(boxGeo(1.1, 0.05, 1.1), steel, U.lx, D + 0.6, U.lz + 0.55, { rot: [1.35, 0, 0] });
-  // the ladder down
-  for (const s of [-1, 1]) addBox(U.lx + s * 0.25, y, U.lz - 0.45, 0.05, D - y + 1.0, 0.05, yel, { collide: false });
-  for (let h = y + 0.3; h < D; h += 0.3) addBox(U.lx, h, U.lz - 0.45, 0.5, 0.035, 0.035, yel, { collide: false });
-  // the catwalk: grating on stringers, rails all round, cross-girders overhead
-  addBox((U.cx0 + U.cx1) / 2, y - 0.12, (U.cz0 + U.cz1) / 2, U.cx1 - U.cx0, 0.12, U.cz0 - U.cz1, grate, { tile: 2 });
-  for (const [x0, z0, x1, z1] of [[U.cx1, U.cz0, U.cx1, U.cz1], [U.cx0, U.cz0, U.cx0, U.cz1 + 2], [U.cx0, U.cz0, U.cx1 - 2, U.cz0]]) { const w = Math.max(0.08, Math.abs(x1 - x0)), d = Math.max(0.08, Math.abs(z1 - z0)); addBox((x0 + x1) / 2, y, (z0 + z1) / 2, w, 1.1, d, steel, { collide: true }); }
-  for (let z = U.cz0; z > U.cz1; z -= 6) addBox(0, D - 2.9, z, 28, 0.45, 0.35, steel, { collide: false });
+  const D = YG.deck, y = D - 4.6, U = YG_UD, top = D - 2.45; U.y = y; U.top = D + 0.08;
+  const steel = mat('ygudsteel', { color: 0x5e6266, rough: 0.55, metal: 0.5 }), rustM = mat('ygudrust', { color: 0x6a4a36, rough: 0.8 }), grate = mat('ygudgrate', { color: 0x44474a, rough: 0.6, metal: 0.4 }), yel = mat('ygudyel', { color: 0xd8b028, rough: 0.6 }), conc = mat('ygudconc', { map: 'concrete', color: 0x9a9890 });
+  // the ladder down the outside of the deck edge
+  for (const s of [-1, 1]) addBox(U.lx, y, U.lz + s * 0.28, 0.06, D - y + 1.3, 0.06, yel, { collide: false });
+  for (let h = y + 0.3; h < D + 1.2; h += 0.3) addBox(U.lx, h, U.lz, 0.04, 0.035, 0.56, yel, { collide: false });
+  addBox(U.lx - 0.35, D - 0.05, U.lz, 0.7, 0.1, 1.2, grate, { collide: false }); // the little landing at the top
+  // the floor: grating right across, a rail along the open outer edge
+  addBox((U.x0 + U.x1) / 2, y - 0.12, (U.z0 + U.z1) / 2, U.x1 - U.x0, 0.12, U.z0 - U.z1, grate, { tile: 2 });
+  addBox(U.x1, y, (U.z0 + U.z1) / 2, 0.08, 1.1, U.z0 - U.z1, steel, { collide: true }); addBox((U.x0 + U.x1) / 2, y, U.z0, U.x1 - U.x0, 1.1, 0.08, steel, { collide: true }); addBox(U.x0, y, (U.z0 + U.z1) / 2, 0.08, 1.1, U.z0 - U.z1, steel, { collide: true });
+  // the girder webs running along the bridge, floor to deck, each with two low gaps; the cross-diaphragms, each with one
+  const h = top - y, web = (x, za, zb) => addBox(x, y, (za + zb) / 2, 0.3, h, za - zb, steel, { collide: true });
+  for (const [x, gaps] of [[9.5, [-2652, -2683]], [3.5, [-2667, -2690]], [-2.5, [-2650, -2675]], [-8.5, [-2662, -2688]]]) { let za = U.z0; for (const gz of gaps) { web(x, za, gz + 0.65); za = gz - 0.65; } web(x, za, U.z1); }
+  const dia = (z, xa, xb) => addBox((xa + xb) / 2, y, z, xa - xb, h, 0.3, steel, { collide: true });
+  for (const [z, gx] of [[-2661, 6.5], [-2672, -5.5], [-2682, 0.5]]) { dia(z, U.x1 - 0.1, gx + 0.65); dia(z, gx - 0.65, U.x0 + 0.1); }
+  for (let z = U.z0; z > U.z1; z -= 3) addBox(0.5, top - 0.35, z, U.x1 - U.x0, 0.35, 0.25, steel, { collide: false }); // the stiffeners overhead
+  // clutter: cable trays, pipes, a dead lamp, rust streaks
+  for (let i = 0; i < 18; i++) addBox(rand(U.x0 + 1, U.x1 - 1), top - rand(0.5, 0.8), rand(U.z1 + 1, U.z0 - 1), rand(0.2, 0.4), 0.12, rand(2, 5), i % 2 ? rustM : steel, { collide: false });
   // the pier cap at the tower and its bearings
-  addBox(0, y - 3, -2697, 28, 5.6, 6, conc, { tile: 3 }); for (const x of [-9, -3, 3, 9]) addBox(x, y + 2.6, -2697, 1.6, 0.5, 1.6, steel, { collide: false });
-  // a work lamp on the rail
-  addBox(U.cx1 - 0.2, y + 1.1, -2670, 0.3, 0.25, 0.3, mat('ygudlamp', { color: 0xfff0c0, emissive: 0xffe0a0, ei: 1.2 }), { collide: false });
-  // the charges: blocks of explosive taped in rows on the cap's face, det cord between them, the timer box with its display and a red light
-  const g = new THREE.Group(); g.position.set(4.6, y + 1.1, -2693.85); G.world.add(g);
+  addBox(0, y - 3, -2697, 29, 5.6, 6, conc, { tile: 3 }); for (const x of [-9, -3, 3, 9]) addBox(x, y + 2.6, -2697, 1.6, 0.5, 1.6, steel, { collide: false });
+  // the charges, far in on the cap's face behind the last web: blocks taped in rows, det cord, the timer box, a red beacon
+  const g = new THREE.Group(); g.position.set(-11.2, y + 1.1, -2693.85); G.world.add(g);
   const c4 = mat('ygc4', { color: 0xc8b890, rough: 0.9 }), tape = mat('ygtape', { color: 0x2a2a28, rough: 0.8 });
   for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const b = new THREE.Mesh(boxGeo(0.26, 0.09, 0.12), c4); b.position.set(-0.45 + c * 0.3, -0.15 + r * 0.13, 0); g.add(b); const tb = new THREE.Mesh(boxGeo(0.03, 0.1, 0.13), tape); tb.position.set(-0.45 + c * 0.3, -0.15 + r * 0.13, 0); g.add(tb); }
   const box = new THREE.Mesh(boxGeo(0.28, 0.2, 0.1), mat('ygdet', { color: 0x30332c, rough: 0.6 })); box.position.set(0.05, 0.28, 0.03); g.add(box);
@@ -297,7 +310,6 @@ function ygUnderDeck() {
   const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2010 })); beacon.position.set(-0.55, 0.32, 0.05); g.add(beacon);
   G.ygBomb = { g, led, lcd, beacon, pos: g.position.clone() };
 }
-
 /* ---------------- 용유도 해변 ---------------- */
 /* a Korean seaside restaurant: two or three floors of render facing the beach, the ground floor all glass with the fish tanks
    behind it and more tanks out on the pavement, a big lit sign across the front in loud colours, a striped awning, a tall
@@ -552,7 +564,7 @@ function buildYongyu() {
     G.updaters.push((dt) => { n1.offset.x += dt * 0.006; n1.offset.y += dt * 0.003; n2.offset.x -= dt * 0.002; n2.offset.y += dt * 0.004; }); }
   G.waterY = 0;
   buildMountains(2600, 30, 0x5a6458, 60, 160, false, 0, -1500);
-  { const base = G.groundAt; G.groundAt = (x, z) => { const d = ygDeckY(z); return d !== null && Math.abs(x) < 14.4 && !(G.ygUnder && x > 2.4 && z < -2645 && z > -2700) ? d : base(x, z); }; } // under the deck (G.ygUnder) the catwalk's grating is the floor // the bridge deck is the ground for whoever is on it
+  { const base = G.groundAt; G.groundAt = (x, z) => { const d = ygDeckY(z); return d !== null && Math.abs(x) < 14.4 && !(G.ygUnder && x > -13.8 && x < 15.9 && z < -2644 && z > -2700) ? d : base(x, z); }; } // under the deck (G.ygUnder) the catwalk's grating is the floor // the bridge deck is the ground for whoever is on it
   // the beach: wet sand, foam, the junk of a fight; the dune line where the defenders dug in
   landingDressing({ xMin: -150, xMax: 160, zWater: YG.water - 4, zWall: YG.beachTop, smokeZ: -440 });
   for (const [x, z] of [[-12, -410], [52, -410]]) { const y = G.groundAt(x, z); addBox(x, y, z - 2, 9, 2.6, 6, mat('ygpill', { map: 'concrete', color: 0x86827a }), { tile: 2 }); addBox(x, y + 1.3, z + 1.05, 6, 0.5, 0.1, MT.dark(), { collide: false }); } // two pillboxes on the dune
