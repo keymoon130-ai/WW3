@@ -365,12 +365,12 @@ defMission({
         (async () => {
           await S.wait(12); if (boarded >= NEED) return;
           const hp = [[-60, 45, -150], [10, 35, -60], [50, 38, 20], [-30, 40, 0], [-60, 42, -90]].map(([x, y, z]) => { const p = L(x, z); return [p.x, y, p.z]; }); const h0 = L(-300, -300);
-          /* the attack helicopter is not ours to fight (one launcher: the RPG for the BMP): it makes its runs, then the 비호 at the head
-             of the column puts a missile into it, smoke trail across 세종대로 */
-          const ht = S.threat('heli', { x: h0.x, z: h0.z, path: hp, line: '공격 헬기다! 엎드려! 비호, 저놈 잡아!', done: false, mark: false, noTut: true });
-          S.later(9, () => { const v = G.threatV; if (!v || !v.alive || !v.air) return; const f0 = L(8, 60), from = v3(f0.x, 4, f0.z); S.radio('비호 1호차', '비호, 표적 획득. 발사!', { dur: 2.2 });
+          /* the attack helicopter is not ours to fight (one launcher: the RPG for the BMP): it makes its runs, then the battalion's air-defence company
+             (a 비호 at the head of the column) puts a missile into it on our call, smoke trail across 세종대로 */
+          const ht = S.threat('heli', { x: h0.x, z: h0.z, path: hp, line: '방공 2중대, 여기 국경 3-3. 세종대로 북쪽 상공, 적 공격헬기 1대 확인된다. 격추 바란다!', done: false, mark: false, noTut: true });
+          S.later(9, () => { const v = G.threatV; if (!v || !v.alive || !v.air) return; const f0 = L(8, 60), from = v3(f0.x, 4, f0.z); S.radio('방공 2중대', '국경 3-3, 여기 방공 2중대. 표적 포착, 발사한다.', { dur: 2.8 });
             new Proj('missile', from, v.pos.clone().sub(from).normalize().multiplyScalar(120), { team: 'ally', guide: () => v.pos, turn: 5, accel: 120, vmax: 300, prox: true, life: 6 });
-            S.later(2.2, () => { if (v.alive) v.die(); S.sayBg('한지운 하사', '헬기 떨어진다! 좋았어!', { dur: 2 }); }); });
+            S.later(2.2, () => { if (v.alive) v.die(); S.radio('방공 2중대', '적 헬기 격추 확인.', { dur: 2 }); S.later(1.4, () => S.sayBg('한지운 하사', '헬기 떨어진다!', { dur: 1.8 })); }); });
           await ht;
           if (boarded >= NEED) return; await S.wait(4); if (boarded >= NEED) return;
           const b0 = L(0, -230); await S.threat('bmp', { x: b0.x, z: b0.z, path: [Ls(0, -150), Ls(-3, -70)], line: '서한준! 정면 BMP! 로켓 쏴!', done: false });
