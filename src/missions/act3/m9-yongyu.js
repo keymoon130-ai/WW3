@@ -9,6 +9,8 @@ function ygShipShot(from, target, T = 6) {
   const g = 4, vel = v3((target.x - from.x) / T, (target.y - from.y + 0.5 * g * T * T) / T, (target.z - from.z) / T);
   return new Proj('naval', from.clone(), vel, { target, life: T + 3, noPlayer: true, noAlly: true }); // our own ships' fire never lands on us
 }
+/* where the fleet's shells land: the dune line while the boats run in; once we are ashore, only well inland, ahead of us and off the road */
+function ygShipAim(z0, z1, xr) { if (!G.ygShipIn) return v3(rand(-xr, xr), YG.land + 2, rand(z0, z1)); const z = rand(-700, -600); let x = rand(-220, 220); if (Math.abs(x - ygCx(z)) < 70) x = ygCx(z) + Math.sign(x - ygCx(z) || 1) * rand(70, 160); return v3(x, G.groundAt(x, z) + 1, z); }
 /* a beach-front pension that the attack helicopters bring down: kept whole until then, it lurches, sags and drops in a cloud of dust */
 function ygFallingPension(x, z) {
   const grp = new THREE.Group(); grp.position.set(x, G.groundAt(x, z), z); G.world.add(grp); const w = 14, d = 11, h = 9.3;
@@ -88,7 +90,7 @@ defMission({
   env: { sky: [0x7d858e, 0xa5a9ae, 0xc0beb8], glow: 0xd8a878, glowDir: [0.3, 0.05, 1], fog: 0x9a9fa5, fogD: 0.0021, hemi: [0xc8ccd2, 0x6a665e, 1.0], sun: [0xf0d8c0, 0.95], sunDir: [0.3, 0.35, 1], snow: 0, viewDist: 220, battle: 0.45, windSnd: 0.6, exposure: 1.12, flashes: 0.25, flashDir: [0, -1] }, // an overcast grey morning, as in the reference photos
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
   bounds: [-170, YG.end - 60, 180, 900],
-  build(S) { buildYongyu(); G.inY = G.groundAt; G.ygPension = ygFallingPension(80, YG.road0 - 18); G.ygCol = null; G.vehWalls = true; G.swayMul = 2.4; G.vehSlope = true; },
+  build(S) { buildYongyu(); G.inY = G.groundAt; G.ygPension = ygFallingPension(80, YG.road0 - 18); G.ygCol = null; G.ygShipIn = false; G.ddFire = null; G.vehWalls = true; G.swayMul = 2.4; G.vehSlope = true; },
   phases: [
     /* --- 1. 서해: 상륙함에서 해안까지 --- */
     {
@@ -97,7 +99,7 @@ defMission({
         const LX = -20, LZ = 430; const lhd = makeLHD(); lhd.position.set(LX, 0, LZ); G.world.add(lhd); const STERN = LZ - lhd.userData.L / 2;
         const dds = []; for (const [x, z] of [[-260, 720], [-140, 800], [140, 760], [280, 700], [420, 820]]) { const d = makeShip(150, 18, 12); d.position.set(x, 0, z); d.rotation.y = rand(-0.3, 0.3) + Math.PI / 2; G.world.add(d); dds.push(d); }
         // the fleet's guns: every shot a real round arcing in over the beach, its smoke left hanging across the sky
-        const navalFire = S.every(1.4, () => { const d = pick(dds); const p = d.position.clone().add(v3(rand(-40, 40), 14, 0)); ygShipShot(p, v3(rand(-200, 200), YG.land + 2, rand(-560, -420)), rand(5, 7)); });
+        const navalFire = S.every(1.4, () => { const d = pick(dds); const p = d.position.clone().add(v3(rand(-40, 40), 14, 0)); ygShipShot(p, ygShipAim(-560, -420, 200), rand(5, 7)); });
         const acvs = []; G.crushers = [];
         for (let i = 0; i < 12; i++) { const col = (i % 3) - 1, row = Math.floor(i / 3); const a = makeACV(0x5b6150, `${3}-${String(i + 1).padStart(2, '0')}`); a.root.position.set(LX + col * 6.6, -0.35, STERN + 9 + row * 11.5); G.world.add(a.root);
           { const base = [-128, -96, -64, -36, -12, 6, 30, 54, 80, 104, 128, 150][i], c = base + rand(-9, 9); /* not a parade: each boat its own line, speed, landfall and angle — never into a hovercraft's lane */
@@ -149,7 +151,7 @@ defMission({
             const bow = v3(p.x, 0.3, p.z - 148); if (R.v > 2 && Math.random() < 0.7) for (const sx of [-1, 1]) particle({ x: bow.x + sx * rand(2, 9), y: 0.4, z: bow.z + rand(0, 12), vx: sx * rand(3, 8), vy: rand(1.5, 4), vz: rand(0, 4), life: 1.6, size: 1.5, size1: 5, alpha: 0.55, color: [0.9, 0.93, 0.95], grav: 3 });
             if (!horned && p.z < 690) { horned = true; tone({ dur: 3.2, f: 82, type: 'sawtooth', gain: 0.18, att: 0.15, wet: 0.7 }); tone({ dur: 3.2, f: 123, type: 'sawtooth', gain: 0.1, att: 0.15, wet: 0.7 }); } });
           const dd = makeDestroyer('992'); dd.position.set(205, 0, 250); G.world.add(dd); dds.push(dd);
-          const ddShot = () => ygShipShot(dd.localToWorld(dd.userData.gun.clone()), v3(rand(-130, 150), YG.land + 2, rand(-470, -420)), 4.5);
+          const ddShot = () => ygShipShot(dd.localToWorld(dd.userData.gun.clone()), ygShipAim(-470, -420, 140), 4.5);
           G.updaters.push((dt) => { if (G.mode !== 'play') return true; const p = dd.position; if (p.z > -110) p.z -= 11 * dt; else if (dd.rotation.y > -Math.PI / 2) dd.rotation.y = Math.max(-Math.PI / 2, dd.rotation.y - dt * 0.15); });
           G.ddFire = S.every(2.6, ddShot);
           S.fade(0, 0.6);
@@ -226,10 +228,15 @@ defMission({
         if (!S.sq.park || !S.sq.park.alive) squad(S, [{ key: 'park', name: names.park, x: P.pos.x + 0.5, z: P.pos.z - 2.5 }, { key: 'lee', name: names.lee, x: P.pos.x - 1.5, z: P.pos.z - 1 }, { key: 'yoon', name: names.yoon, x: P.pos.x + 1.5, z: P.pos.z - 1 }, { key: 'han', name: names.han, x: P.pos.x, z: P.pos.z + 1 }]);
         // defenders: the two pillboxes on the dune, riflemen in the trench line, more coming down between the pensions
         for (const bx of [-12, 52]) for (let i = 0; i < 3; i++) enemy(bx - 1.5 + i * 1.5, -413, { tag: 'pill' + bx, kind: i === 1 ? 'heavy' : 'rifle', hold: true, view: 140, hp: 160, acc: 1.1 });
-        for (let i = 0; i < 18; i++) enemy(rand(-125, 145), -414 + rand(-1.5, 1.5), { tag: 'dune', hold: true, view: 130, crouch: Math.random() < 0.6, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
-        const pr = S.pressure({ from: [[-130, -500], [-70, -505], [-25, -500], [30, -505], [110, -500], [150, -495]], ahead: 25, to: () => [rand(-110, 130), rand(-430, -415)], tag: 'dune', max: 18, every: 1.2, heavy: 0.25 });
+        for (let i = 0; i < 30; i++) enemy(rand(-125, 145), -414 + rand(-1.5, 1.5), { tag: 'dune', hold: true, view: 130, crouch: Math.random() < 0.6, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
+        const pr = S.pressure({ from: [[-130, -500], [-70, -505], [-25, -500], [30, -505], [110, -500], [150, -495]], ahead: 25, to: () => [rand(-110, 130), rand(-430, -415)], tag: 'dune', max: 28, every: 0.8, heavy: 0.3 });
+        // riflemen and MG teams on the restaurant roofs along the coast road, firing down over the dune line
+        for (const s of G.ygShopPos || []) { if (Math.abs(s.x) < 26) continue; for (let k = 0; k < (Math.random() < 0.45 ? 2 : 1); k++) enemy(s.x + rand(-s.w / 3, s.w / 3), s.z + rand(-s.d / 4, s.d / 4), { y: s.y, tag: 'roof', hold: true, view: 170, crouch: Math.random() < 0.4, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', acc: 0.9 }); }
+        // two of their IFVs dug in on the coast road at either end of the beach, until our tanks find them
+        const ifvs = [[-112, -455], [136, -455]].map(([x, z]) => new Vehicle('bmp', x, z, { team: 'enemy', armed: true, hp: 500, yaw: Math.PI, reload: 2.2, range: 160 }));
+        ifvs.forEach((v, i) => S.later(20 + i * 6, () => { if (!v.alive) return; v.die(); S.sayBg('기갑 소대', i ? '우측 해안도로 장갑차 격파!' : '좌측 해안도로 장갑차 격파!', { dur: 2 }); }));
         for (let i = 0; i < 26; i++) { const a = ally(rand(-110, 120), rand(-352, -338), { hp: 90 }); beachRun(a, -392); }
-        G.hitMul = 0.7;
+        G.hitMul = 0.7; G.ygShipIn = true; // we are ashore: the fleet lifts its fire inland
         // the hovercraft: tanks off first, up through the gaps in the trench line onto the coast road; then the K808s we ride on
         let hovers = G.boats && G.boats.token === G.token ? G.boats.hovers.filter((h) => h.parent === G.world) : [];
         if (hovers.length < 4) { for (const h of hovers) G.world.remove(h); hovers = [67, 116, -50, -112].map((x, i) => { const h = makeHover(); h.userData.stopZ = [-344, -338, -348, -341][i]; h.rotation.y = rand(-0.08, 0.08); h.position.set(x, Math.max(0.2, G.groundAt(x, h.userData.stopZ) + 0.3), h.userData.stopZ); G.world.add(h); return h; }); }
@@ -241,10 +248,14 @@ defMission({
         const tank = (d, path) => new Vehicle('tank', d.s.x, d.s.z, { team: 'ally', armed: true, invuln: true, speed: 3.2, path: [[d.o.x, d.o.z], ...path], color: 0x4f5539, reload: 5, range: 170, accurate: true, yieldPeople: false, yFn: d.yFn, yaw: d.yaw });
         const k808 = (d, path) => { const v = S.allyBMP(d.s.x, d.s.z, d.yaw, { k808: true, invuln: true, speed: 3.2, sam: false, rpg: false, path: [[d.o.x, d.o.z], ...path] }); v.o.yieldPeople = false; v.o.yFn = d.yFn; v.pos.y = d.yFn(v.pos.x, v.pos.z); v.m.root.position.copy(v.pos); return v; };
         const [hA, hB, hC, hD] = hovers; // x 67, 116, -50, -112
+        /* through the middle of each gap in the dune line (trenches and pillboxes either side), lined up well before it so the hull
+           never swings wide into a pillbox: x 39 between the trench and the right pillbox, x -24 between the left pillbox and the trench */
         const col = [
-          tank(offDeck(hA, -3), [[40, -380], [40, -455], [6.5, -458], [ygCx(-490) + 6.5, -490], [ygCx(-515) + 6.5, -515]]),
-          tank(offDeck(hC, 3), [[-20, -380], [-20, -455], [-6.5, -458], [ygCx(-500) - 6.5, -500], [ygCx(-530) - 6.5, -530]]),
+          tank(offDeck(hA, -3), [[46, -376], [39, -390], [39, -455], [6.5, -458], [ygCx(-490) + 6.5, -490], [ygCx(-515) + 6.5, -515]]),
+          tank(offDeck(hC, 3), [[-30, -374], [-24, -388], [-24, -455], [-6.5, -458], [ygCx(-500) - 6.5, -500], [ygCx(-530) - 6.5, -530]]),
         ];
+        // the second tank on each craft follows it off and stays on the sand, firing up the beach
+        S.later(6, () => { for (const [h, lx, tx] of [[hA, 3, 74], [hC, -3, -58]]) { const d = offDeck(h, lx); const v = tank(d, [[tx, -382]]); v.o.anchor = true; } });
         for (const h of [hB, hD]) for (const t of h.userData.tanks) t.root.visible = false; /* these two brought the K808s: on deck from the start, they wait their turn */
         const kk = [k808(offDeck(hB, 0), [[100, -380], [100, -455], [6.5, -456], [ygCx(-490) + 6.5, -490]]), k808(offDeck(hD, 0), [[-80, -380], [-80, -455], [-6.5, -456], [ygCx(-480) - 6.5, -480]])]; for (const v of kk) v.speed = 0;
         S.later(4, () => { for (const v of kk) { v.speed = 3.2; col.push(v); } S.later(3, () => { for (const v of col) v.speed = 6.5; }); G.ygCol = col; });
@@ -263,6 +274,9 @@ defMission({
           [-14, -448, { run: true }],
         ], { follow: ['lee', 'yoon', 'han'], label: '박도현 중위를 따라 해안도로로', waitDist: 16 });
         pr.stop(); S.stop(mgFire);
+        // beach secured: the ships cease fire (the 율곡이이 and the fleet were still shelling)
+        if (G.boats && G.boats.token === G.token && G.boats.navalFire) S.stop(G.boats.navalFire); if (G.ddFire) { S.stop(G.ddFire); G.ddFire = null; }
+        S.later(1, () => S.radio('함포 통제', '해안 확보 확인. 함포 사격 중지, 사격 중지.', { dur: 2.6 }));
         for (const a of aliveEnemies()) if (hiddenFromView(a.pos)) a.remove();
         await S.say('박도현 중위', '해안도로 확보! K808 탑승! 공항 남쪽 도로로 영종까지 밀고 간다!', { dur: 3.2 });
       },

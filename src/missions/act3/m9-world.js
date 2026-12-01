@@ -237,29 +237,29 @@ function ygShopTex(name, sub, col, fl) {
     // the floors above: windows with frames, a balcony rail on some, the odd one blown in; a second sign on the first floor up
     for (let f = 1; f < fl; f++) { const y0 = h - gH - f * 160; c.fillStyle = 'rgba(0,0,0,.06)'; c.fillRect(0, y0 + 150, w, 10);
       for (let k = 0; k < 3; k++) { const x = 30 + k * 160; const broke = Math.random() < 0.22; c.fillStyle = '#c8ccce'; c.fillRect(x - 5, y0 + 30, 130, 90); c.fillStyle = broke ? '#0e0c0b' : `rgb(${randi(60, 90)},${randi(80, 104)},${randi(100, 124)})`; c.fillRect(x, y0 + 35, 120, 80); if (!broke) { c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(x, y0 + 35, 120, 5); c.fillStyle = '#c8ccce'; c.fillRect(x + 58, y0 + 35, 4, 80); } else { c.fillStyle = 'rgba(20,18,16,.5)'; c.fillRect(x - 10, y0 + 10, 140, 26); } }
-      if (f === 1 && Math.random() < 0.6) { c.fillStyle = pick(['#fff3c4', '#ffffff', '#ffe0e0']); c.fillRect(20, y0 + 122, 300, 26); c.fillStyle = '#c21818'; c.font = 'bold 22px "Noto Sans KR",sans-serif'; c.fillText(pick(['2층 단체석 완비', '주차 가능 · 단체 환영', '오션뷰 2층 홀', '포장 · 택배 가능']), 30, y0 + 143); } }
+      if (f === 1 && Math.random() < 0.6) { c.fillStyle = pick(['#fff3c4', '#ffffff', '#ffe0e0']); c.fillRect(20, y0 + 122, 300, 26); c.fillStyle = '#c21818'; c.font = signFont(24, 1); c.fillText(pick(['2층 단체석 완비', '주차 가능 · 단체 환영', '오션뷰 2층 홀', '포장 · 택배 가능']), 30, y0 + 143); } }
   });
 }
-function ygSignTex(name, sub, col) {
+function ygSignTex(name, sub, col, fi = randi(0, 2)) {
   return canvasTex(1024, 192, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8);
-    const light = col === '#f0c020' || col === '#e8a21a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 112px "Noto Sans KR",sans-serif';
+    const light = col === '#f0c020' || col === '#e8a21a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = signFont(118, fi);
     const s = Math.min(1, 900 / c.measureText(name).width); c.save(); c.translate(w / 2, 82); c.scale(s, 1); c.lineWidth = 10; c.strokeStyle = light ? '#7a1010' : 'rgba(0,0,0,.35)'; c.strokeText(name, 0, 0); c.fillStyle = light ? '#b01010' : '#ffffff'; c.fillText(name, 0, 0); c.restore();
-    c.font = 'bold 34px "Noto Sans KR",sans-serif'; c.fillStyle = light ? '#3a1a00' : '#fff6a0'; c.fillText(sub, w / 2, 160); });
+    c.font = signFont(36, 1); c.fillStyle = light ? '#3a1a00' : '#fff6a0'; c.fillText(sub, w / 2, 160); });
 }
-function ygVertTex(name, col) {
+function ygVertTex(name, col, fi = 0) {
   const ch = name.replace(/\s/g, '').slice(0, 5);
-  return canvasTex(128, 512, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = col; c.fillRect(8, 8, w - 16, h - 16); c.fillStyle = '#ffffff'; c.font = 'bold 84px "Noto Sans KR",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const n = ch.length; for (let i = 0; i < n; i++) c.fillText(ch[i], w / 2, 20 + (h - 40) * (i + 0.5) / n); });
+  return canvasTex(128, 512, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = col; c.fillRect(8, 8, w - 16, h - 16); c.fillStyle = '#ffffff'; c.font = signFont(88, fi); c.textAlign = 'center'; c.textBaseline = 'middle'; const n = ch.length; for (let i = 0; i < n; i++) c.fillText(ch[i], w / 2, 20 + (h - 40) * (i + 0.5) / n); });
 }
 function ygShop(x, z, o = {}) {
   const [name, sub, col] = YG_SHOPS[ygShopN++ % YG_SHOPS.length];
   const w = o.w ?? rand(11, 15), d = o.d ?? rand(9, 11.5), fl = o.fl ?? (Math.random() < 0.6 ? 3 : 2), h = fl * 3.3, y = G.groundAt(x, z), fz = z + d / 2, id = 'ygshop' + ygShopN;
   const sideM = mat('ygshopside' + (ygShopN % 3), { color: pick([0xe8e2d4, 0xdcd6c8, 0xe6e8e6]), rough: 0.9, map: 'concrete' });
-  addBox(x, y, z, w, h, d, sideM, { tile: 3 });
+  addBox(x, y, z, w, h, d, sideM, { tile: 3 }); (G.ygShopPos ||= []).push({ x, z, y: y + h, w, d });
   const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: ygShopTex(name, sub, col, fl), roughness: 0.75 })); front.position.set(x, y + h / 2, fz + 0.03); front.receiveShadow = true; G.world.add(front);
   // roof: a parapet and the water tank, maybe a rooftop billboard
   addBox(x, y + h, z, w + 0.3, 0.7, d + 0.3, MT.concreteD(), { collide: false, tile: 2 });
   addBox(x - w / 4, y + h + 0.7, z - d / 5, 1.6, 1.3, 1.6, mat('ygtank', { color: 0x3b7fb0, rough: 0.6 }), { collide: false });
-  const signT = ygSignTex(name, sub, col), signM = new THREE.MeshStandardMaterial({ map: signT, emissive: 0xffffff, emissiveMap: signT, emissiveIntensity: 0.45, roughness: 0.5 });
+  const fi = randi(0, 2), signT = ygSignTex(name, sub, col, fi), signM = new THREE.MeshStandardMaterial({ map: signT, emissive: 0xffffff, emissiveMap: signT, emissiveIntensity: 0.45, roughness: 0.5 });
   if (Math.random() < 0.5) { const bw = Math.min(w - 1, 9), bb = new THREE.Mesh(new THREE.PlaneGeometry(bw, bw * 0.1875), signM); bb.position.set(x, y + h + 1.9, z + d / 4); G.world.add(bb); for (const s of [-1, 1]) addBox(x + s * bw * 0.4, y + h + 0.35, z + d / 4 - 0.3, 0.12, 1.6, 0.12, MT.metal(), { collide: false }); }
   // the big sign across the front over the ground floor, sticking out from the wall; one in four hangs off a bracket
   const sw = w - 0.4, sh = Math.min(1.9, sw * 0.1875 * 1.25), sign = new THREE.Group(); sign.position.set(x, y + 3.75, fz + 0.3); G.world.add(sign);
@@ -270,7 +270,7 @@ function ygShop(x, z, o = {}) {
   const awT = canvasTex(256, 64, (c, aw, ah) => { const a = pick([col, '#d42a2a', '#1f5fb8']); for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#ffffff' : a; c.fillRect(i * 16, 0, 16, ah); } c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, ah - 10, aw, 10); });
   const aw = new THREE.Mesh(boxGeo(sw, 0.06, 2.2), new THREE.MeshStandardMaterial({ map: awT, roughness: 0.8 })); aw.position.set(x, y + 2.65, fz + 1.15); aw.rotation.x = 0.32; aw.castShadow = true; G.world.add(aw);
   // the tall vertical sign on the corner
-  const vT = ygVertTex(name, col), vM = new THREE.MeshStandardMaterial({ map: vT, emissive: 0xffffff, emissiveMap: vT, emissiveIntensity: 0.35, roughness: 0.5 });
+  const vT = ygVertTex(name, col, fi), vM = new THREE.MeshStandardMaterial({ map: vT, emissive: 0xffffff, emissiveMap: vT, emissiveIntensity: 0.35, roughness: 0.5 });
   const vx = x + (Math.random() < 0.5 ? -1 : 1) * (w / 2 - 0.2), vs = new THREE.Mesh(boxGeo(0.35, Math.min(h - 1, 6), 1.3), [vM, vM, MT.metal(), MT.metal(), MT.metal(), MT.metal()]); vs.position.set(vx, y + 1 + Math.min(h - 1, 6) / 2 + 0.6, fz + 0.75); /* sticks straight out from the wall: read from along the street */ G.world.add(vs);
   // fish tanks out on the pavement, red parasols and plastic tables
   const tankM = mat('ygaqua', { color: 0x7fd4e0, rough: 0.05, metal: 0.1, transparent: true, opacity: 0.55 }), frameM = mat('ygaquaf', { color: 0x8a9296, rough: 0.4, metal: 0.6 });
@@ -376,7 +376,7 @@ const YG_STORES = ['하늘도시 약국', '편의점 24시', '영종 부동산',
 const YG_SIGNC = ['#1e5aa0', '#c8282a', '#2a8a4a', '#e0a020', '#7b2fa8', '#e05a14', '#0d7c9c', '#c2185b'];
 const YG_SIGNM = {}; /* sign materials cached by name: a city of signs from a couple of dozen textures */
 function ygSign(x, y, z, w, ry) { const name = pick(YG_STORES), bg = YG_SIGNC[(YG_STORES.indexOf(name) + (Math.random() < 0.5 ? 0 : 3)) % YG_SIGNC.length], key = name + bg;
-  if (!YG_SIGNM[key]) { const t = canvasTex(512, 128, (g, cw, ch) => { g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = '#fff'; g.font = 'bold 64px \"Noto Sans KR\",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const k = Math.min(1, 480 / g.measureText(name).width); g.save(); g.translate(cw / 2, ch / 2 + 4); g.scale(k, 1); g.fillText(name, 0, 0); g.restore(); }); YG_SIGNM[key] = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide }); }
+  if (!YG_SIGNM[key]) { const t = canvasTex(512, 128, (g, cw, ch) => { g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = '#fff'; g.font = signFont(66, YG_STORES.indexOf(name)); g.textAlign = 'center'; g.textBaseline = 'middle'; const k = Math.min(1, 480 / g.measureText(name).width); g.save(); g.translate(cw / 2, ch / 2 + 4); g.scale(k, 1); g.fillText(name, 0, 0); g.restore(); }); YG_SIGNM[key] = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide }); }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), YG_SIGNM[key]); m.position.set(x, y, z); m.rotation.y = ry; G.world.add(m); }
 function ygStoreBlock(x, z, s, w, d) {
   // a low commercial block facing the boulevard: four or five floors, every floor's front hung with signs, one burnt out
@@ -410,7 +410,7 @@ function ygCheongnaFill() {
 
 /* ---------------- the whole map ---------------- */
 function buildYongyu() {
-  ygTex(); G.groundAt = ygBase;
+  ygTex(); G.groundAt = ygBase; G.ygShopPos = [];
   const terr = buildTerrain(5200, 470, 'sand', 6, 0xc4bca6, 0, -1500);
   /* the ground: sand only on the beach; inland it turns to March grass, dead and brown in patches, with bare earth showing through.
      one mesh, blended in its own shader by a per-vertex weight (x = inland, y = how much bare earth) */

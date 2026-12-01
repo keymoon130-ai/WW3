@@ -7,7 +7,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Mono:wght@400;600&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Do+Hyeon&family=Jua&family=IBM+Plex+Mono:wght@400;600&family=Share+Tech+Mono&family=Nanum+Gothic+Coding:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
 <style>
 /* Layout: full-bleed canvas; HUD pinned to corners like a field instrument; menus are left-aligned dossier panels over the live scene */
 :root{
@@ -148,9 +148,9 @@ body.cine #hud>*:not(#subs):not(#flash):not(#ringfx):not(#dmgvig){opacity:0!impo
 /* mission card */
 #card{position:fixed;left:max(8vw,16px);bottom:18vh;z-index:8;pointer-events:none;transition:opacity 1.2s}
 #card.out{opacity:0}
-#cardNum{font-family:var(--f-mono);font-size:12px;letter-spacing:.3em;color:var(--amber)}
-#cardTitle{font-family:var(--f-display);font-size:clamp(44px,7vw,84px);line-height:1.05;margin:6px 0 14px;min-height:1em}
-#card div.l{font-family:var(--f-mono);font-size:15px;line-height:1.75;color:var(--snow);min-height:1.75em}
+#card{--f-term:"Share Tech Mono","Nanum Gothic Coding",ui-monospace,monospace}#cardNum{font-family:var(--f-term);font-size:15px;letter-spacing:.2em;color:#9fd890;text-shadow:0 0 6px rgba(140,255,120,.35),0 2px 3px #000;margin-bottom:6px}
+#cardTitle{font-family:var(--f-term);font-size:clamp(26px,2.6vw,36px);line-height:1.3;margin:0 0 4px;min-height:1.3em;color:#d6f5c8;text-shadow:0 0 8px rgba(140,255,120,.4),0 2px 3px #000;font-weight:700}
+#card div.l{font-family:var(--f-term);font-size:clamp(20px,2vw,28px);line-height:1.38;color:#c8efb8;min-height:1.38em;text-shadow:0 0 7px rgba(140,255,120,.35),0 2px 3px #000;font-weight:700}
 #cardWho{color:var(--khaki)!important}
 #cardFoe{color:#e0705a!important}
 #mDetail{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);padding:16px}
@@ -4086,6 +4086,13 @@ function undither(g, w, h, px = 2) {
   const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h; tmp.getContext('2d').drawImage(g.canvas, 0, 0);
   g.save(); g.clearRect(0, 0, w, h); g.filter = `blur(${px}px)`; for (const dx of [-w, 0, w]) g.drawImage(tmp, dx, 0); g.restore();
 }
+/* sign lettering: the heavy display faces Korean shop signs are set in (loaded from Google Fonts by the page) */
+const SIGN_FONTS = ['"Black Han Sans"', '"Do Hyeon"', '"Jua"'];
+const signFont = (px, i) => `${px}px ${i === undefined ? pick(SIGN_FONTS) : SIGN_FONTS[i % SIGN_FONTS.length]},"Noto Sans KR",sans-serif`;
+let FONTS_P = null;
+function fontsReady() { if (FONTS_P) return FONTS_P; if (!document.fonts || !document.fonts.load) return (FONTS_P = Promise.resolve());
+  FONTS_P = Promise.all([...SIGN_FONTS.map((f) => `64px ${f}`), '20px "Share Tech Mono"', '20px "Nanum Gothic Coding"', 'bold 20px "Nanum Gothic Coding"'].map((f) => document.fonts.load(f, '가나다 Aa1').catch(() => null))); return FONTS_P; }
+fontsReady();
 function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'); draw(g, w, h);
@@ -8270,6 +8277,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   if (idx === 0 && phase === 0) setTimeout(() => tut('marker', '화면의 <b>노란 마름모 ◆</b>를 따라가세요! 지금 가야 할 곳, 노려야 할 목표를 항상 가리켜요. 처음 나오는 기능은 이 노란 창이 하나씩 알려 줄 거예요.', null, 9), 0);
   hideScreens(); $('loading').hidden = false; $('loadTitle').textContent = m.title; $('loadSub').textContent = `${m.num} · ${m.place}`;
   await new Promise((r) => setTimeout(r, 60));
+  await Promise.race([fontsReady(), new Promise((r) => setTimeout(r, 2500))]); if (tok !== G.token) return; // signs are painted on canvases at build time: their fonts must be in first
   newWorld(); G.trail = []; G.allyStyle = m.allyStyle || 'rok';
   applyEnv(m.env);
   G.onExplode = null; G.stealth = !!m.stealth; G.hitMul = m.hitMul ?? 1; G.enemyNades = m.nades !== false; G.nvg = false; G.nvgAvail = false; G.markAll = false; G.mmScale = m.mmScale || 1.4; G.mmExtra = null; G.timerEnd = null; G.timerText = null; G.navalCd = 0; G.navalMark = null; G.onDeck = null; G.cut = null; G.shake = 0; G.ringT = 0;
@@ -8307,7 +8315,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
 }
 async function missionCard(S, m) {
   const c = $('card'); c.hidden = false;
-  const lines = [m.title, m.dateText, m.place, m.who, m.foeText ? '적 · ' + m.foeText : ''];
+  const lines = [`"${m.title}"`, m.dateText, m.place, m.who, m.foeText ? '적 · ' + m.foeText : ''];
   const els = [$('cardTitle'), $('cardDate'), $('cardPlace'), $('cardWho'), $('cardFoe')];
   els.forEach((e) => (e.textContent = ''));
   $('cardNum').textContent = m.num;
@@ -9887,7 +9895,7 @@ const RX = (x, z) => x + srx(z) + Math.sign(x) * srBump(z) * 15;
 function srPath(x, z0, z1, step = 12) { const out = []; for (let z = z0; z < z1; z += step) out.push(v3(RX(x, z), 0, z)); out.push(v3(RX(x, z1), 0, z1)); return out; }
 const routeY = (x, z) => (Math.abs(x) < 11 && z > SR.river0 - 20 && z < SR.river1 + 20 ? 0 : G.groundAt(x, z));
 function signBoard(x, y, z, text, o = {}) {
-  const t = canvasTex(512, 128, (g, w, h) => { g.fillStyle = o.bg || '#1b3f7a'; g.fillRect(0, 0, w, h); g.fillStyle = o.fg || '#fff'; g.font = `bold ${o.size || 64}px "Noto Sans KR",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 4); if (o.sub) { g.font = '26px sans-serif'; g.fillText(o.sub, w / 2, h - 18); } });
+  const t = canvasTex(512, 128, (g, w, h) => { g.fillStyle = o.bg || '#1b3f7a'; g.fillRect(0, 0, w, h); g.fillStyle = o.fg || '#fff'; g.font = signFont(o.size || 64, o.font); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 4); if (o.sub) { g.font = '26px sans-serif'; g.fillText(o.sub, w / 2, h - 18); } });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(o.w || 4, (o.w || 4) / 4), new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = o.ry || 0; G.world.add(m); return m;
 }
 /* traditional gate (숭례문/광화문 style): stone base with an arch, two-tier tiled roof */
@@ -11384,29 +11392,29 @@ function ygShopTex(name, sub, col, fl) {
     // the floors above: windows with frames, a balcony rail on some, the odd one blown in; a second sign on the first floor up
     for (let f = 1; f < fl; f++) { const y0 = h - gH - f * 160; c.fillStyle = 'rgba(0,0,0,.06)'; c.fillRect(0, y0 + 150, w, 10);
       for (let k = 0; k < 3; k++) { const x = 30 + k * 160; const broke = Math.random() < 0.22; c.fillStyle = '#c8ccce'; c.fillRect(x - 5, y0 + 30, 130, 90); c.fillStyle = broke ? '#0e0c0b' : `rgb(${randi(60, 90)},${randi(80, 104)},${randi(100, 124)})`; c.fillRect(x, y0 + 35, 120, 80); if (!broke) { c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(x, y0 + 35, 120, 5); c.fillStyle = '#c8ccce'; c.fillRect(x + 58, y0 + 35, 4, 80); } else { c.fillStyle = 'rgba(20,18,16,.5)'; c.fillRect(x - 10, y0 + 10, 140, 26); } }
-      if (f === 1 && Math.random() < 0.6) { c.fillStyle = pick(['#fff3c4', '#ffffff', '#ffe0e0']); c.fillRect(20, y0 + 122, 300, 26); c.fillStyle = '#c21818'; c.font = 'bold 22px "Noto Sans KR",sans-serif'; c.fillText(pick(['2층 단체석 완비', '주차 가능 · 단체 환영', '오션뷰 2층 홀', '포장 · 택배 가능']), 30, y0 + 143); } }
+      if (f === 1 && Math.random() < 0.6) { c.fillStyle = pick(['#fff3c4', '#ffffff', '#ffe0e0']); c.fillRect(20, y0 + 122, 300, 26); c.fillStyle = '#c21818'; c.font = signFont(24, 1); c.fillText(pick(['2층 단체석 완비', '주차 가능 · 단체 환영', '오션뷰 2층 홀', '포장 · 택배 가능']), 30, y0 + 143); } }
   });
 }
-function ygSignTex(name, sub, col) {
+function ygSignTex(name, sub, col, fi = randi(0, 2)) {
   return canvasTex(1024, 192, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8);
-    const light = col === '#f0c020' || col === '#e8a21a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = 'bold 112px "Noto Sans KR",sans-serif';
+    const light = col === '#f0c020' || col === '#e8a21a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = signFont(118, fi);
     const s = Math.min(1, 900 / c.measureText(name).width); c.save(); c.translate(w / 2, 82); c.scale(s, 1); c.lineWidth = 10; c.strokeStyle = light ? '#7a1010' : 'rgba(0,0,0,.35)'; c.strokeText(name, 0, 0); c.fillStyle = light ? '#b01010' : '#ffffff'; c.fillText(name, 0, 0); c.restore();
-    c.font = 'bold 34px "Noto Sans KR",sans-serif'; c.fillStyle = light ? '#3a1a00' : '#fff6a0'; c.fillText(sub, w / 2, 160); });
+    c.font = signFont(36, 1); c.fillStyle = light ? '#3a1a00' : '#fff6a0'; c.fillText(sub, w / 2, 160); });
 }
-function ygVertTex(name, col) {
+function ygVertTex(name, col, fi = 0) {
   const ch = name.replace(/\s/g, '').slice(0, 5);
-  return canvasTex(128, 512, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = col; c.fillRect(8, 8, w - 16, h - 16); c.fillStyle = '#ffffff'; c.font = 'bold 84px "Noto Sans KR",sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; const n = ch.length; for (let i = 0; i < n; i++) c.fillText(ch[i], w / 2, 20 + (h - 40) * (i + 0.5) / n); });
+  return canvasTex(128, 512, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = col; c.fillRect(8, 8, w - 16, h - 16); c.fillStyle = '#ffffff'; c.font = signFont(88, fi); c.textAlign = 'center'; c.textBaseline = 'middle'; const n = ch.length; for (let i = 0; i < n; i++) c.fillText(ch[i], w / 2, 20 + (h - 40) * (i + 0.5) / n); });
 }
 function ygShop(x, z, o = {}) {
   const [name, sub, col] = YG_SHOPS[ygShopN++ % YG_SHOPS.length];
   const w = o.w ?? rand(11, 15), d = o.d ?? rand(9, 11.5), fl = o.fl ?? (Math.random() < 0.6 ? 3 : 2), h = fl * 3.3, y = G.groundAt(x, z), fz = z + d / 2, id = 'ygshop' + ygShopN;
   const sideM = mat('ygshopside' + (ygShopN % 3), { color: pick([0xe8e2d4, 0xdcd6c8, 0xe6e8e6]), rough: 0.9, map: 'concrete' });
-  addBox(x, y, z, w, h, d, sideM, { tile: 3 });
+  addBox(x, y, z, w, h, d, sideM, { tile: 3 }); (G.ygShopPos ||= []).push({ x, z, y: y + h, w, d });
   const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: ygShopTex(name, sub, col, fl), roughness: 0.75 })); front.position.set(x, y + h / 2, fz + 0.03); front.receiveShadow = true; G.world.add(front);
   // roof: a parapet and the water tank, maybe a rooftop billboard
   addBox(x, y + h, z, w + 0.3, 0.7, d + 0.3, MT.concreteD(), { collide: false, tile: 2 });
   addBox(x - w / 4, y + h + 0.7, z - d / 5, 1.6, 1.3, 1.6, mat('ygtank', { color: 0x3b7fb0, rough: 0.6 }), { collide: false });
-  const signT = ygSignTex(name, sub, col), signM = new THREE.MeshStandardMaterial({ map: signT, emissive: 0xffffff, emissiveMap: signT, emissiveIntensity: 0.45, roughness: 0.5 });
+  const fi = randi(0, 2), signT = ygSignTex(name, sub, col, fi), signM = new THREE.MeshStandardMaterial({ map: signT, emissive: 0xffffff, emissiveMap: signT, emissiveIntensity: 0.45, roughness: 0.5 });
   if (Math.random() < 0.5) { const bw = Math.min(w - 1, 9), bb = new THREE.Mesh(new THREE.PlaneGeometry(bw, bw * 0.1875), signM); bb.position.set(x, y + h + 1.9, z + d / 4); G.world.add(bb); for (const s of [-1, 1]) addBox(x + s * bw * 0.4, y + h + 0.35, z + d / 4 - 0.3, 0.12, 1.6, 0.12, MT.metal(), { collide: false }); }
   // the big sign across the front over the ground floor, sticking out from the wall; one in four hangs off a bracket
   const sw = w - 0.4, sh = Math.min(1.9, sw * 0.1875 * 1.25), sign = new THREE.Group(); sign.position.set(x, y + 3.75, fz + 0.3); G.world.add(sign);
@@ -11417,7 +11425,7 @@ function ygShop(x, z, o = {}) {
   const awT = canvasTex(256, 64, (c, aw, ah) => { const a = pick([col, '#d42a2a', '#1f5fb8']); for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#ffffff' : a; c.fillRect(i * 16, 0, 16, ah); } c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, ah - 10, aw, 10); });
   const aw = new THREE.Mesh(boxGeo(sw, 0.06, 2.2), new THREE.MeshStandardMaterial({ map: awT, roughness: 0.8 })); aw.position.set(x, y + 2.65, fz + 1.15); aw.rotation.x = 0.32; aw.castShadow = true; G.world.add(aw);
   // the tall vertical sign on the corner
-  const vT = ygVertTex(name, col), vM = new THREE.MeshStandardMaterial({ map: vT, emissive: 0xffffff, emissiveMap: vT, emissiveIntensity: 0.35, roughness: 0.5 });
+  const vT = ygVertTex(name, col, fi), vM = new THREE.MeshStandardMaterial({ map: vT, emissive: 0xffffff, emissiveMap: vT, emissiveIntensity: 0.35, roughness: 0.5 });
   const vx = x + (Math.random() < 0.5 ? -1 : 1) * (w / 2 - 0.2), vs = new THREE.Mesh(boxGeo(0.35, Math.min(h - 1, 6), 1.3), [vM, vM, MT.metal(), MT.metal(), MT.metal(), MT.metal()]); vs.position.set(vx, y + 1 + Math.min(h - 1, 6) / 2 + 0.6, fz + 0.75); /* sticks straight out from the wall: read from along the street */ G.world.add(vs);
   // fish tanks out on the pavement, red parasols and plastic tables
   const tankM = mat('ygaqua', { color: 0x7fd4e0, rough: 0.05, metal: 0.1, transparent: true, opacity: 0.55 }), frameM = mat('ygaquaf', { color: 0x8a9296, rough: 0.4, metal: 0.6 });
@@ -11523,7 +11531,7 @@ const YG_STORES = ['하늘도시 약국', '편의점 24시', '영종 부동산',
 const YG_SIGNC = ['#1e5aa0', '#c8282a', '#2a8a4a', '#e0a020', '#7b2fa8', '#e05a14', '#0d7c9c', '#c2185b'];
 const YG_SIGNM = {}; /* sign materials cached by name: a city of signs from a couple of dozen textures */
 function ygSign(x, y, z, w, ry) { const name = pick(YG_STORES), bg = YG_SIGNC[(YG_STORES.indexOf(name) + (Math.random() < 0.5 ? 0 : 3)) % YG_SIGNC.length], key = name + bg;
-  if (!YG_SIGNM[key]) { const t = canvasTex(512, 128, (g, cw, ch) => { g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = '#fff'; g.font = 'bold 64px \"Noto Sans KR\",sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; const k = Math.min(1, 480 / g.measureText(name).width); g.save(); g.translate(cw / 2, ch / 2 + 4); g.scale(k, 1); g.fillText(name, 0, 0); g.restore(); }); YG_SIGNM[key] = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide }); }
+  if (!YG_SIGNM[key]) { const t = canvasTex(512, 128, (g, cw, ch) => { g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = '#fff'; g.font = signFont(66, YG_STORES.indexOf(name)); g.textAlign = 'center'; g.textBaseline = 'middle'; const k = Math.min(1, 480 / g.measureText(name).width); g.save(); g.translate(cw / 2, ch / 2 + 4); g.scale(k, 1); g.fillText(name, 0, 0); g.restore(); }); YG_SIGNM[key] = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide }); }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), YG_SIGNM[key]); m.position.set(x, y, z); m.rotation.y = ry; G.world.add(m); }
 function ygStoreBlock(x, z, s, w, d) {
   // a low commercial block facing the boulevard: four or five floors, every floor's front hung with signs, one burnt out
@@ -11557,7 +11565,7 @@ function ygCheongnaFill() {
 
 /* ---------------- the whole map ---------------- */
 function buildYongyu() {
-  ygTex(); G.groundAt = ygBase;
+  ygTex(); G.groundAt = ygBase; G.ygShopPos = [];
   const terr = buildTerrain(5200, 470, 'sand', 6, 0xc4bca6, 0, -1500);
   /* the ground: sand only on the beach; inland it turns to March grass, dead and brown in patches, with bare earth showing through.
      one mesh, blended in its own shader by a per-vertex weight (x = inland, y = how much bare earth) */
@@ -11630,6 +11638,8 @@ function ygShipShot(from, target, T = 6) {
   const g = 4, vel = v3((target.x - from.x) / T, (target.y - from.y + 0.5 * g * T * T) / T, (target.z - from.z) / T);
   return new Proj('naval', from.clone(), vel, { target, life: T + 3, noPlayer: true, noAlly: true }); // our own ships' fire never lands on us
 }
+/* where the fleet's shells land: the dune line while the boats run in; once we are ashore, only well inland, ahead of us and off the road */
+function ygShipAim(z0, z1, xr) { if (!G.ygShipIn) return v3(rand(-xr, xr), YG.land + 2, rand(z0, z1)); const z = rand(-700, -600); let x = rand(-220, 220); if (Math.abs(x - ygCx(z)) < 70) x = ygCx(z) + Math.sign(x - ygCx(z) || 1) * rand(70, 160); return v3(x, G.groundAt(x, z) + 1, z); }
 /* a beach-front pension that the attack helicopters bring down: kept whole until then, it lurches, sags and drops in a cloud of dust */
 function ygFallingPension(x, z) {
   const grp = new THREE.Group(); grp.position.set(x, G.groundAt(x, z), z); G.world.add(grp); const w = 14, d = 11, h = 9.3;
@@ -11709,7 +11719,7 @@ defMission({
   env: { sky: [0x7d858e, 0xa5a9ae, 0xc0beb8], glow: 0xd8a878, glowDir: [0.3, 0.05, 1], fog: 0x9a9fa5, fogD: 0.0021, hemi: [0xc8ccd2, 0x6a665e, 1.0], sun: [0xf0d8c0, 0.95], sunDir: [0.3, 0.35, 1], snow: 0, viewDist: 220, battle: 0.45, windSnd: 0.6, exposure: 1.12, flashes: 0.25, flashDir: [0, -1] }, // an overcast grey morning, as in the reference photos
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
   bounds: [-170, YG.end - 60, 180, 900],
-  build(S) { buildYongyu(); G.inY = G.groundAt; G.ygPension = ygFallingPension(80, YG.road0 - 18); G.ygCol = null; G.vehWalls = true; G.swayMul = 2.4; G.vehSlope = true; },
+  build(S) { buildYongyu(); G.inY = G.groundAt; G.ygPension = ygFallingPension(80, YG.road0 - 18); G.ygCol = null; G.ygShipIn = false; G.ddFire = null; G.vehWalls = true; G.swayMul = 2.4; G.vehSlope = true; },
   phases: [
     /* --- 1. 서해: 상륙함에서 해안까지 --- */
     {
@@ -11718,7 +11728,7 @@ defMission({
         const LX = -20, LZ = 430; const lhd = makeLHD(); lhd.position.set(LX, 0, LZ); G.world.add(lhd); const STERN = LZ - lhd.userData.L / 2;
         const dds = []; for (const [x, z] of [[-260, 720], [-140, 800], [140, 760], [280, 700], [420, 820]]) { const d = makeShip(150, 18, 12); d.position.set(x, 0, z); d.rotation.y = rand(-0.3, 0.3) + Math.PI / 2; G.world.add(d); dds.push(d); }
         // the fleet's guns: every shot a real round arcing in over the beach, its smoke left hanging across the sky
-        const navalFire = S.every(1.4, () => { const d = pick(dds); const p = d.position.clone().add(v3(rand(-40, 40), 14, 0)); ygShipShot(p, v3(rand(-200, 200), YG.land + 2, rand(-560, -420)), rand(5, 7)); });
+        const navalFire = S.every(1.4, () => { const d = pick(dds); const p = d.position.clone().add(v3(rand(-40, 40), 14, 0)); ygShipShot(p, ygShipAim(-560, -420, 200), rand(5, 7)); });
         const acvs = []; G.crushers = [];
         for (let i = 0; i < 12; i++) { const col = (i % 3) - 1, row = Math.floor(i / 3); const a = makeACV(0x5b6150, `${3}-${String(i + 1).padStart(2, '0')}`); a.root.position.set(LX + col * 6.6, -0.35, STERN + 9 + row * 11.5); G.world.add(a.root);
           { const base = [-128, -96, -64, -36, -12, 6, 30, 54, 80, 104, 128, 150][i], c = base + rand(-9, 9); /* not a parade: each boat its own line, speed, landfall and angle — never into a hovercraft's lane */
@@ -11770,7 +11780,7 @@ defMission({
             const bow = v3(p.x, 0.3, p.z - 148); if (R.v > 2 && Math.random() < 0.7) for (const sx of [-1, 1]) particle({ x: bow.x + sx * rand(2, 9), y: 0.4, z: bow.z + rand(0, 12), vx: sx * rand(3, 8), vy: rand(1.5, 4), vz: rand(0, 4), life: 1.6, size: 1.5, size1: 5, alpha: 0.55, color: [0.9, 0.93, 0.95], grav: 3 });
             if (!horned && p.z < 690) { horned = true; tone({ dur: 3.2, f: 82, type: 'sawtooth', gain: 0.18, att: 0.15, wet: 0.7 }); tone({ dur: 3.2, f: 123, type: 'sawtooth', gain: 0.1, att: 0.15, wet: 0.7 }); } });
           const dd = makeDestroyer('992'); dd.position.set(205, 0, 250); G.world.add(dd); dds.push(dd);
-          const ddShot = () => ygShipShot(dd.localToWorld(dd.userData.gun.clone()), v3(rand(-130, 150), YG.land + 2, rand(-470, -420)), 4.5);
+          const ddShot = () => ygShipShot(dd.localToWorld(dd.userData.gun.clone()), ygShipAim(-470, -420, 140), 4.5);
           G.updaters.push((dt) => { if (G.mode !== 'play') return true; const p = dd.position; if (p.z > -110) p.z -= 11 * dt; else if (dd.rotation.y > -Math.PI / 2) dd.rotation.y = Math.max(-Math.PI / 2, dd.rotation.y - dt * 0.15); });
           G.ddFire = S.every(2.6, ddShot);
           S.fade(0, 0.6);
@@ -11847,10 +11857,15 @@ defMission({
         if (!S.sq.park || !S.sq.park.alive) squad(S, [{ key: 'park', name: names.park, x: P.pos.x + 0.5, z: P.pos.z - 2.5 }, { key: 'lee', name: names.lee, x: P.pos.x - 1.5, z: P.pos.z - 1 }, { key: 'yoon', name: names.yoon, x: P.pos.x + 1.5, z: P.pos.z - 1 }, { key: 'han', name: names.han, x: P.pos.x, z: P.pos.z + 1 }]);
         // defenders: the two pillboxes on the dune, riflemen in the trench line, more coming down between the pensions
         for (const bx of [-12, 52]) for (let i = 0; i < 3; i++) enemy(bx - 1.5 + i * 1.5, -413, { tag: 'pill' + bx, kind: i === 1 ? 'heavy' : 'rifle', hold: true, view: 140, hp: 160, acc: 1.1 });
-        for (let i = 0; i < 18; i++) enemy(rand(-125, 145), -414 + rand(-1.5, 1.5), { tag: 'dune', hold: true, view: 130, crouch: Math.random() < 0.6, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
-        const pr = S.pressure({ from: [[-130, -500], [-70, -505], [-25, -500], [30, -505], [110, -500], [150, -495]], ahead: 25, to: () => [rand(-110, 130), rand(-430, -415)], tag: 'dune', max: 18, every: 1.2, heavy: 0.25 });
+        for (let i = 0; i < 30; i++) enemy(rand(-125, 145), -414 + rand(-1.5, 1.5), { tag: 'dune', hold: true, view: 130, crouch: Math.random() < 0.6, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
+        const pr = S.pressure({ from: [[-130, -500], [-70, -505], [-25, -500], [30, -505], [110, -500], [150, -495]], ahead: 25, to: () => [rand(-110, 130), rand(-430, -415)], tag: 'dune', max: 28, every: 0.8, heavy: 0.3 });
+        // riflemen and MG teams on the restaurant roofs along the coast road, firing down over the dune line
+        for (const s of G.ygShopPos || []) { if (Math.abs(s.x) < 26) continue; for (let k = 0; k < (Math.random() < 0.45 ? 2 : 1); k++) enemy(s.x + rand(-s.w / 3, s.w / 3), s.z + rand(-s.d / 4, s.d / 4), { y: s.y, tag: 'roof', hold: true, view: 170, crouch: Math.random() < 0.4, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', acc: 0.9 }); }
+        // two of their IFVs dug in on the coast road at either end of the beach, until our tanks find them
+        const ifvs = [[-112, -455], [136, -455]].map(([x, z]) => new Vehicle('bmp', x, z, { team: 'enemy', armed: true, hp: 500, yaw: Math.PI, reload: 2.2, range: 160 }));
+        ifvs.forEach((v, i) => S.later(20 + i * 6, () => { if (!v.alive) return; v.die(); S.sayBg('기갑 소대', i ? '우측 해안도로 장갑차 격파!' : '좌측 해안도로 장갑차 격파!', { dur: 2 }); }));
         for (let i = 0; i < 26; i++) { const a = ally(rand(-110, 120), rand(-352, -338), { hp: 90 }); beachRun(a, -392); }
-        G.hitMul = 0.7;
+        G.hitMul = 0.7; G.ygShipIn = true; // we are ashore: the fleet lifts its fire inland
         // the hovercraft: tanks off first, up through the gaps in the trench line onto the coast road; then the K808s we ride on
         let hovers = G.boats && G.boats.token === G.token ? G.boats.hovers.filter((h) => h.parent === G.world) : [];
         if (hovers.length < 4) { for (const h of hovers) G.world.remove(h); hovers = [67, 116, -50, -112].map((x, i) => { const h = makeHover(); h.userData.stopZ = [-344, -338, -348, -341][i]; h.rotation.y = rand(-0.08, 0.08); h.position.set(x, Math.max(0.2, G.groundAt(x, h.userData.stopZ) + 0.3), h.userData.stopZ); G.world.add(h); return h; }); }
@@ -11862,10 +11877,14 @@ defMission({
         const tank = (d, path) => new Vehicle('tank', d.s.x, d.s.z, { team: 'ally', armed: true, invuln: true, speed: 3.2, path: [[d.o.x, d.o.z], ...path], color: 0x4f5539, reload: 5, range: 170, accurate: true, yieldPeople: false, yFn: d.yFn, yaw: d.yaw });
         const k808 = (d, path) => { const v = S.allyBMP(d.s.x, d.s.z, d.yaw, { k808: true, invuln: true, speed: 3.2, sam: false, rpg: false, path: [[d.o.x, d.o.z], ...path] }); v.o.yieldPeople = false; v.o.yFn = d.yFn; v.pos.y = d.yFn(v.pos.x, v.pos.z); v.m.root.position.copy(v.pos); return v; };
         const [hA, hB, hC, hD] = hovers; // x 67, 116, -50, -112
+        /* through the middle of each gap in the dune line (trenches and pillboxes either side), lined up well before it so the hull
+           never swings wide into a pillbox: x 39 between the trench and the right pillbox, x -24 between the left pillbox and the trench */
         const col = [
-          tank(offDeck(hA, -3), [[40, -380], [40, -455], [6.5, -458], [ygCx(-490) + 6.5, -490], [ygCx(-515) + 6.5, -515]]),
-          tank(offDeck(hC, 3), [[-20, -380], [-20, -455], [-6.5, -458], [ygCx(-500) - 6.5, -500], [ygCx(-530) - 6.5, -530]]),
+          tank(offDeck(hA, -3), [[46, -376], [39, -390], [39, -455], [6.5, -458], [ygCx(-490) + 6.5, -490], [ygCx(-515) + 6.5, -515]]),
+          tank(offDeck(hC, 3), [[-30, -374], [-24, -388], [-24, -455], [-6.5, -458], [ygCx(-500) - 6.5, -500], [ygCx(-530) - 6.5, -530]]),
         ];
+        // the second tank on each craft follows it off and stays on the sand, firing up the beach
+        S.later(6, () => { for (const [h, lx, tx] of [[hA, 3, 74], [hC, -3, -58]]) { const d = offDeck(h, lx); const v = tank(d, [[tx, -382]]); v.o.anchor = true; } });
         for (const h of [hB, hD]) for (const t of h.userData.tanks) t.root.visible = false; /* these two brought the K808s: on deck from the start, they wait their turn */
         const kk = [k808(offDeck(hB, 0), [[100, -380], [100, -455], [6.5, -456], [ygCx(-490) + 6.5, -490]]), k808(offDeck(hD, 0), [[-80, -380], [-80, -455], [-6.5, -456], [ygCx(-480) - 6.5, -480]])]; for (const v of kk) v.speed = 0;
         S.later(4, () => { for (const v of kk) { v.speed = 3.2; col.push(v); } S.later(3, () => { for (const v of col) v.speed = 6.5; }); G.ygCol = col; });
@@ -11884,6 +11903,9 @@ defMission({
           [-14, -448, { run: true }],
         ], { follow: ['lee', 'yoon', 'han'], label: '박도현 중위를 따라 해안도로로', waitDist: 16 });
         pr.stop(); S.stop(mgFire);
+        // beach secured: the ships cease fire (the 율곡이이 and the fleet were still shelling)
+        if (G.boats && G.boats.token === G.token && G.boats.navalFire) S.stop(G.boats.navalFire); if (G.ddFire) { S.stop(G.ddFire); G.ddFire = null; }
+        S.later(1, () => S.radio('함포 통제', '해안 확보 확인. 함포 사격 중지, 사격 중지.', { dur: 2.6 }));
         for (const a of aliveEnemies()) if (hiddenFromView(a.pos)) a.remove();
         await S.say('박도현 중위', '해안도로 확보! K808 탑승! 공항 남쪽 도로로 영종까지 밀고 간다!', { dur: 3.2 });
       },

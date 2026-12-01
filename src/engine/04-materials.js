@@ -5,6 +5,13 @@ function undither(g, w, h, px = 2) {
   const tmp = document.createElement('canvas'); tmp.width = w; tmp.height = h; tmp.getContext('2d').drawImage(g.canvas, 0, 0);
   g.save(); g.clearRect(0, 0, w, h); g.filter = `blur(${px}px)`; for (const dx of [-w, 0, w]) g.drawImage(tmp, dx, 0); g.restore();
 }
+/* sign lettering: the heavy display faces Korean shop signs are set in (loaded from Google Fonts by the page) */
+const SIGN_FONTS = ['"Black Han Sans"', '"Do Hyeon"', '"Jua"'];
+const signFont = (px, i) => `${px}px ${i === undefined ? pick(SIGN_FONTS) : SIGN_FONTS[i % SIGN_FONTS.length]},"Noto Sans KR",sans-serif`;
+let FONTS_P = null;
+function fontsReady() { if (FONTS_P) return FONTS_P; if (!document.fonts || !document.fonts.load) return (FONTS_P = Promise.resolve());
+  FONTS_P = Promise.all([...SIGN_FONTS.map((f) => `64px ${f}`), '20px "Share Tech Mono"', '20px "Nanum Gothic Coding"', 'bold 20px "Nanum Gothic Coding"'].map((f) => document.fonts.load(f, '가나다 Aa1').catch(() => null))); return FONTS_P; }
+fontsReady();
 function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const g = c.getContext('2d'); draw(g, w, h);

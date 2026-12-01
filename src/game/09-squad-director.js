@@ -116,6 +116,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   if (idx === 0 && phase === 0) setTimeout(() => tut('marker', '화면의 <b>노란 마름모 ◆</b>를 따라가세요! 지금 가야 할 곳, 노려야 할 목표를 항상 가리켜요. 처음 나오는 기능은 이 노란 창이 하나씩 알려 줄 거예요.', null, 9), 0);
   hideScreens(); $('loading').hidden = false; $('loadTitle').textContent = m.title; $('loadSub').textContent = `${m.num} · ${m.place}`;
   await new Promise((r) => setTimeout(r, 60));
+  await Promise.race([fontsReady(), new Promise((r) => setTimeout(r, 2500))]); if (tok !== G.token) return; // signs are painted on canvases at build time: their fonts must be in first
   newWorld(); G.trail = []; G.allyStyle = m.allyStyle || 'rok';
   applyEnv(m.env);
   G.onExplode = null; G.stealth = !!m.stealth; G.hitMul = m.hitMul ?? 1; G.enemyNades = m.nades !== false; G.nvg = false; G.nvgAvail = false; G.markAll = false; G.mmScale = m.mmScale || 1.4; G.mmExtra = null; G.timerEnd = null; G.timerText = null; G.navalCd = 0; G.navalMark = null; G.onDeck = null; G.cut = null; G.shake = 0; G.ringT = 0;
@@ -153,7 +154,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
 }
 async function missionCard(S, m) {
   const c = $('card'); c.hidden = false;
-  const lines = [m.title, m.dateText, m.place, m.who, m.foeText ? '적 · ' + m.foeText : ''];
+  const lines = [`"${m.title}"`, m.dateText, m.place, m.who, m.foeText ? '적 · ' + m.foeText : ''];
   const els = [$('cardTitle'), $('cardDate'), $('cardPlace'), $('cardWho'), $('cardFoe')];
   els.forEach((e) => (e.textContent = ''));
   $('cardNum').textContent = m.num;

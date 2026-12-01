@@ -1,0 +1,3 @@
+﻿module.exports = [
+  { name: 'p_col', when: `(() => { if (G.phaseI < 1) return false; G._pt = G._pt || 0; if (G.time - G._pt > 4) { G._pt = G.time; const vs = G.vehicles.filter((v) => v.team === 'ally' && !v.air); console.log('PROBE t=' + G.time.toFixed(0) + ' ph=' + G.phaseI + ' obj=' + (document.querySelector('#obj')||{}).textContent + ' ' + vs.map((v) => v.type[0] + '(' + v.pos.x.toFixed(0) + ',' + v.pos.z.toFixed(0) + ' pi' + v.pi + '/' + (v.path ? v.path.length : 0) + ' cs' + (v.cs||0).toFixed(1) + ' sp' + v.speed + (v.blkBy ? ' BLK' : '') + ')').join(' ')); } return G.phaseI === 2 && P.ride; })()`, cam: null },
+];

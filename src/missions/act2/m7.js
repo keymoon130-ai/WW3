@@ -78,7 +78,7 @@ const RX = (x, z) => x + srx(z) + Math.sign(x) * srBump(z) * 15;
 function srPath(x, z0, z1, step = 12) { const out = []; for (let z = z0; z < z1; z += step) out.push(v3(RX(x, z), 0, z)); out.push(v3(RX(x, z1), 0, z1)); return out; }
 const routeY = (x, z) => (Math.abs(x) < 11 && z > SR.river0 - 20 && z < SR.river1 + 20 ? 0 : G.groundAt(x, z));
 function signBoard(x, y, z, text, o = {}) {
-  const t = canvasTex(512, 128, (g, w, h) => { g.fillStyle = o.bg || '#1b3f7a'; g.fillRect(0, 0, w, h); g.fillStyle = o.fg || '#fff'; g.font = `bold ${o.size || 64}px "Noto Sans KR",sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 4); if (o.sub) { g.font = '26px sans-serif'; g.fillText(o.sub, w / 2, h - 18); } });
+  const t = canvasTex(512, 128, (g, w, h) => { g.fillStyle = o.bg || '#1b3f7a'; g.fillRect(0, 0, w, h); g.fillStyle = o.fg || '#fff'; g.font = signFont(o.size || 64, o.font); g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 4); if (o.sub) { g.font = '26px sans-serif'; g.fillText(o.sub, w / 2, h - 18); } });
   const m = new THREE.Mesh(new THREE.PlaneGeometry(o.w || 4, (o.w || 4) / 4), new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide })); m.position.set(x, y, z); m.rotation.y = o.ry || 0; G.world.add(m); return m;
 }
 /* traditional gate (숭례문/광화문 style): stone base with an arch, two-tier tiled roof */
