@@ -85,6 +85,7 @@ function updateWeapon(dt) {
   VM.root.position.set(px, py, pz); VM.root.rotation.set(rx, ry, rz);
   const overlay = w.overlay && ads > 0.85;
   VM.root.visible = !G.cut && P.alive && !overlay && !P.hideVM;
+  handsUpdate(dt);
   vmFlash.intensity = damp(vmFlash.intensity, 0, 30, dt);
   if (VM.flash) { VM.flashT -= dt; if (VM.flashT <= 0) VM.flash.visible = false; }
 }

@@ -28,6 +28,7 @@ world/props.js
 game/01-weapons-player.js
 game/02-tutorial.js
 game/03-viewmodel.js
+game/03b-hands.js
 game/04-input-player.js
 game/05-weapons-damage.js
 game/06-hud-pressure.js

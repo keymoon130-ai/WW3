@@ -210,46 +210,92 @@ function ygSkyBridge() {
   // lamp posts along the median
   for (let z = z0 - 10; z > z1; z -= 40) { const y = ygDeckY(z); addBox(0, y + 0.9, z, 0.22, 8.5, 0.22, MT.metal(), { collide: false }); for (const s of [-1, 1]) addBox(s * 1.6, y + 9.2, z, 3.2, 0.1, 0.1, MT.metal(), { collide: false }); }
 }
-/* 영종대교 across the water to the north: a self-anchored suspension span and its truss approaches; the middle has gone into the
-   strait — the deck torn off at both ends, a main cable hanging in the sea. Far off, so it is drawn through a haze of its own */
+/* 영종대교 across the water to the north: a self-anchored suspension span and its truss approaches. It stands whole until the
+   enemy blows it as we come onto 청라하늘대교 (G.yjCollapse): charges ripple along the main span, the deck breaks into sections that
+   drop into the strait, the cables part and their pull drags the second tower over into the sea, great columns of water and smoke.
+   After that the torn ends, the debris and the trailing cables (built now, hidden) are what is left. Far off, so drawn in its own haze */
 function ygYeongjongBridge() {
   const fogC = new THREE.Color(G.env.fog), haze = (c, k = 0.42) => new THREE.MeshStandardMaterial({ color: new THREE.Color(c).lerp(fogC, k), roughness: 0.7, fog: false });
   const white = haze(0xe8e8e2), grey = haze(0x9a9a96, 0.5), x = YG.yjx, za = -2050, zb = -3550, zt1 = -2600, zt2 = -3000, H = 26, TH = 105;
-  const deck = (z0, z1) => { const m = new THREE.Mesh(boxGeo(30, 6, z0 - z1), grey); m.position.set(x, H, (z0 + z1) / 2); G.world.add(m); const t = new THREE.Mesh(boxGeo(30, 1, z0 - z1), white); t.position.set(x, H + 3.4, (z0 + z1) / 2); G.world.add(t); };
-  deck(za, zt1 + 40); deck(zt2 - 40, zb); // the approaches still stand
-  const dark = haze(0x4a4846, 0.45), rust = haze(0x6a4a36, 0.45), add = (geo, m, px, py, pz, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.rotation.set(rx, ry, rz); G.world.add(me); return me; };
-  /* the broken ends: not one slab but the deck torn into sections still hinged to each other, each steeper than the last, the
-     last one's end in the sea; girders and their webs sticking out of the torn edge, bent down; the asphalt layer peeled off */
+  const broken = new THREE.Group(); broken.visible = false; G.world.add(broken); const mid = new THREE.Group(); G.world.add(mid);
+  const t2 = new THREE.Group(); t2.position.set(x, 0, zt2); G.world.add(t2); // the second tower, pivoting at its foot
+  const deck = (z0, z1, par = G.world) => { const g = new THREE.Group(); const m = new THREE.Mesh(boxGeo(30, 6, z0 - z1), grey); m.position.set(x, H, (z0 + z1) / 2); g.add(m); const t = new THREE.Mesh(boxGeo(30, 1, z0 - z1), white); t.position.set(x, H + 3.4, (z0 + z1) / 2); g.add(t); par.add(g); return g; };
+  deck(za, zt1 + 40); deck(zt2 - 40, zb); // the approaches
+  const midSecs = []; for (let k = 0; k < 6; k++) { const z0 = zt1 + 40 - k * 80, z1 = Math.max(zt2 - 40, z0 - 80), g = new THREE.Group(); g.position.set(x, H, (z0 + z1) / 2); const m = new THREE.Mesh(boxGeo(30, 6, z0 - z1), grey); g.add(m); const t = new THREE.Mesh(boxGeo(30, 1, z0 - z1), white); t.position.y = 3.4; g.add(t); mid.add(g); midSecs.push(g); } // the main span in six sections, each pivoting on its own centre
+  const dark = haze(0x4a4846, 0.45), rust = haze(0x6a4a36, 0.45), add = (geo, m, px, py, pz, rx = 0, ry = 0, rz = 0, par = broken) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.rotation.set(rx, ry, rz); par.add(me); return me; };
+  // the torn ends that will be left: sections hinged off each approach, girders and rebar out of the break
   for (const [z0, s] of [[zt1 + 40, -1], [zt2 - 40, 1]]) {
-    let pz = z0, py = H, ang = 0; const segs = s < 0 ? [[26, 0.22, 0.04], [24, 0.55, -0.07], [30, 1.05, 0.11]] : [[22, 0.3, -0.05], [34, 0.8, 0.08]];
-    for (const [len, a, roll] of segs) { ang = a; const dz = Math.cos(ang) * len, dy = Math.sin(ang) * len, cz = pz + s * dz / 2, cy = py - dy / 2;
-      add(boxGeo(30 - Math.random() * 4, 5, len), grey, x + rand(-1.5, 1.5), cy - 1, cz, s * ang, 0, roll); // its far end lower
-      add(boxGeo(26, 0.6, len * 0.9), dark, x, cy + 1.7, cz, s * ang, 0, roll * 1.5); // the road surface on it
-      pz += s * dz; py -= dy; if (py < -2) break; }
+    let pz = z0, py = H; const segs = s < 0 ? [[26, 0.22, 0.04], [24, 0.55, -0.07], [30, 1.05, 0.11]] : [[22, 0.3, -0.05], [34, 0.8, 0.08]];
+    for (const [len, a, roll] of segs) { const dz = Math.cos(a) * len, dy = Math.sin(a) * len, cz = pz + s * dz / 2, cy = py - dy / 2; add(boxGeo(30 - Math.random() * 4, 5, len), grey, x + rand(-1.5, 1.5), cy - 1, cz, s * a, 0, roll); add(boxGeo(26, 0.6, len * 0.9), dark, x, cy + 1.7, cz, s * a, 0, roll * 1.5); pz += s * dz; py -= dy; if (py < -2) break; }
     for (let k = 0; k < 9; k++) { const gx = x - 13 + k * 3.25, gl = rand(5, 16), ga = rand(0.15, 1.1); add(boxGeo(0.5, 1.6, gl), rust, gx, H - 2 - Math.sin(ga) * gl / 2, z0 + s * Math.cos(ga) * gl / 2, s * ga, rand(-0.15, 0.15), rand(-0.2, 0.2)); }
-    for (let k = 0; k < 24; k++) add(boxGeo(0.12, 0.12, rand(2, 5)), rust, x + rand(-14, 14), H + rand(-1, 2), z0 + s * rand(0.5, 2), s * rand(0.2, 1.3), rand(-0.4, 0.4), 0); // rebar
-    addEmitter(v3(x + rand(-6, 6), H, z0), 'smoke', 6, 1.8); }
-  // what came down: deck pieces stood on end or lying half under the water, a truss panel, scattered smaller lumps, oil smoke
-  for (let i = 0; i < 16; i++) { const zz = rand(zt2 - 20, zt1 + 20), big = i < 8, l = big ? rand(16, 40) : rand(4, 10);
+    for (let k = 0; k < 24; k++) add(boxGeo(0.12, 0.12, rand(2, 5)), rust, x + rand(-14, 14), H + rand(-1, 2), z0 + s * rand(0.5, 2), s * rand(0.2, 1.3), rand(-0.4, 0.4), 0); }
+  // what came down: lumps of deck in the water, clear of the lane the ships take through the gap (z -2690..-2930)
+  for (let i = 0; i < 16; i++) { let zz = rand(zt2 - 20, zt1 + 20); if (zz < -2690 && zz > -2930) zz = zz > -2810 ? rand(-2690, zt1 + 20) : rand(zt2 - 20, -2930); const big = i < 8, l = big ? rand(16, 40) : rand(4, 10);
     add(boxGeo(big ? rand(14, 30) : rand(3, 8), big ? 5 : rand(1.5, 3), l), Math.random() < 0.7 ? grey : dark, x + rand(-30, 30), big ? rand(-3, 2) : rand(-1, 0.6), zz, rand(-0.7, 0.7) + (big && Math.random() < 0.4 ? 1.2 : 0), rand(-0.6, 0.6), rand(-0.4, 0.4)); }
-  for (let k = 0; k < 2; k++) { const tz = rand(zt1 - 60, zt2 + 60); for (let j = 0; j < 6; j++) add(boxGeo(0.6, 0.6, 9), rust, x + 18 - k * 34 + rand(-1, 1), 1 + Math.sin(j) * 2, tz + j * 4, 0.9 * (j % 2 ? 1 : -1), 0.3, 0.2); }
-  for (let i = 0; i < 4; i++) addEmitter(v3(x + rand(-20, 20), 2, rand(zt2, zt1)), 'smoke', rand(4, 7), 2);
-  addEmitter(v3(x + 6, 3, (zt1 + zt2) / 2), 'fire', 2.5, 18);
-  // one tower took a hit: its cross-beam broken, half of it hanging
-  add(boxGeo(16, 4, 6), white, x - 8, TH - 6, zt2, 0, 0, 0); add(boxGeo(14, 3.6, 5.6), white, x + 9, TH - 14, zt2, 0, 0, -0.95);
+  // piers and the first tower stand throughout; the second tower is its own piece
   for (let z = za; z > zb; z -= 70) { if (z < zt1 + 30 && z > zt2 - 30) continue; const p = new THREE.Mesh(boxGeo(6, H + 8, 6), white); p.position.set(x, (H - 8) / 2, z); G.world.add(p); }
-  for (const zt of [zt1, zt2]) for (const s of [-1, 1]) { const t = new THREE.Mesh(boxGeo(5, TH + 8, 6), white); t.position.set(x + s * 13, (TH - 8) / 2, zt); G.world.add(t); }
-  { const b = new THREE.Mesh(boxGeo(32, 4, 6), white); b.position.set(x, TH - 6, zt1); G.world.add(b); } // (zt2's beam is the broken one below)
-  // main cables: from each tower top back to the deck anchors still in place; across the gone middle only a snapped length trailing into the sea
-  /* each main cable with its hangers down to the deck; over the gap the hangers are torn: short lengths swinging off the cable */
-  const hangers = []; const cable = (pts, torn) => { const curve = new THREE.CatmullRomCurve3(pts); const m = new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.9, 6, false), white); G.world.add(m);
-    for (let i = 1; i < 34; i++) { const p = curve.getPoint(i / 34); if (torn || (p.z < zt1 + 40 && p.z > zt2 - 40)) { if (Math.random() < 0.6) hangers.push([p.x + rand(-1, 1), p.y, p.z, rand(4, 14), rand(-0.3, 0.3)]); } else if (p.y > H + 5) hangers.push([p.x, p.y, p.z, p.y - (H + 3.4), 0]); } };
-  for (const s of [-1, 1]) { cable([v3(x + s * 13, TH, zt1), v3(x + s * 13, H + 30, (zt1 + za) / 2 + 120), v3(x + s * 13, H + 4, za + 40)]); cable([v3(x + s * 13, TH, zt2), v3(x + s * 13, H + 30, (zt2 + zb) / 2 - 120), v3(x + s * 13, H + 4, zb - 40)]);
-    cable([v3(x + s * 13, TH, zt1), v3(x + s * 13 + s * 8, 50, zt1 - 90), v3(x + s * 13 + s * 14, 2, zt1 - 150)], true);
-    cable([v3(x + s * 13, TH, zt2), v3(x + s * 13 - s * 5, 62, zt2 + 70), v3(x + s * 13 - s * 10, 4, zt2 + 110)], true); } // the far tower's cable snapped too, its end in the sea
-  { const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.16, 1, 4), white, hangers.length), o = new THREE.Object3D();
-    hangers.forEach(([hx, hy, hz, len, tilt], i) => { o.position.set(hx, hy - len / 2, hz); o.rotation.set(tilt, 0, tilt * 0.5); o.scale.set(1, len, 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); G.world.add(im); }
-  for (const zt of [zt1, zt2]) addEmitter(v3(x, H + 4, zt + (zt === zt1 ? 30 : -30)), 'smoke', 8, 1.6);
+  for (const s of [-1, 1]) { const t = new THREE.Mesh(boxGeo(5, TH + 8, 6), white); t.position.set(x + s * 13, (TH - 8) / 2, zt1); G.world.add(t); const u = new THREE.Mesh(boxGeo(5, TH + 8, 6), white); u.position.set(s * 13, (TH - 8) / 2, 0); t2.add(u); }
+  { const b = new THREE.Mesh(boxGeo(32, 4, 6), white); b.position.set(x, TH - 6, zt1); G.world.add(b); const c = new THREE.Mesh(boxGeo(32, 4, 6), white); c.position.set(0, TH - 6, 0); t2.add(c); }
+  // main cables and hangers: over the approaches (stay), over the main span (go with it), and the snapped lengths left trailing (hidden till then)
+  const hang = { keep: [], mid: [], torn: [] };
+  const cable = (pts, kind, par) => { const curve = new THREE.CatmullRomCurve3(pts); par.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 40, 0.9, 6, false), white));
+    for (let i = 1; i < 34; i++) { const p = curve.getPoint(i / 34); if (kind === 'torn') { if (Math.random() < 0.6) hang.torn.push([p.x + rand(-1, 1), p.y, p.z, rand(4, 14), rand(-0.3, 0.3)]); } else if (p.y > H + 5) hang[kind].push([p.x, p.y, p.z, p.y - (H + 3.4), 0]); } };
+  for (const s of [-1, 1]) { cable([v3(x + s * 13, TH, zt1), v3(x + s * 13, H + 30, (zt1 + za) / 2 + 120), v3(x + s * 13, H + 4, za + 40)], 'keep', G.world); cable([v3(x + s * 13, TH, zt2), v3(x + s * 13, H + 30, (zt2 + zb) / 2 - 120), v3(x + s * 13, H + 4, zb - 40)], 'keep', G.world);
+    cable([v3(x + s * 13, TH, zt1), v3(x + s * 13, H + 8, (zt1 + zt2) / 2), v3(x + s * 13, TH, zt2)], 'mid', mid);
+    cable([v3(x + s * 13, TH, zt1), v3(x + s * 13 + s * 8, 50, zt1 - 90), v3(x + s * 13 + s * 14, 2, zt1 - 150)], 'torn', broken); }
+  const inst = (list, par) => { const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.16, 0.16, 1, 4), white, Math.max(1, list.length)), o = new THREE.Object3D(); list.forEach(([hx, hy, hz, len, tilt], i) => { o.position.set(hx, hy - len / 2, hz); o.rotation.set(tilt, 0, tilt * 0.5); o.scale.set(1, len, 1); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); par.add(im); };
+  inst(hang.keep, G.world); inst(hang.mid, mid); inst(hang.torn, broken);
+  G.yjBridge = { x, zt1, zt2, H, TH, mid, midSecs, broken, t2 };
+}
+/* the blowing of 영종대교 */
+function ygYjCollapse(S) {
+  const B = G.yjBridge; if (!B || B.down) return; B.down = true; G.yjDownT = G.time;
+  const at = (z, y = B.H) => v3(B.x + rand(-10, 10), y, z);
+  const column = (p, big = 1) => { FX.splash(p, 6 * big); for (let i = 0; i < 60 * big; i++) particle({ x: p.x + rand(-12, 12) * big, y: 1, z: p.z + rand(-12, 12) * big, vx: rand(-4, 4), vy: rand(22, 48) * big, vz: rand(-4, 4), life: rand(3, 5), size: rand(6, 12), size1: rand(14, 26), alpha: 0.75, color: [0.9, 0.93, 0.95], grav: 9, drag: 0.4 }); SFX.explosion(p, 3); };
+  // the charges go along the span, the flash of each before its sound
+  for (let k = 0; k < 9; k++) S.later(k * 0.22, () => { const p = at(B.zt1 + 40 - k * 45); explode(p, { noPlayer: true, size: 9, dmg: 0, vdmg: 0 }); flashLight(p, 0xffa050, 900, 2400, 0.7); for (let i = 0; i < 30; i++) particle({ add: i < 12, x: p.x, y: p.y, z: p.z, vx: rand(-20, 20), vy: rand(-5, 20), vz: rand(-20, 20), life: rand(2, 4), size: rand(14, 24), size1: rand(40, 70), alpha: 0.85, color: i < 12 ? [1, 0.6, 0.2] : [0.12, 0.1, 0.09], color1: [0.15, 0.14, 0.13], drag: 1, grav: -1 }); });
+  S.later(1.6, () => { G.shake += 1.4; SFX.explosion(camera.position.clone().add(v3(-60, 0, 0)), 4); }); // the shock reaches us a moment later
+  S.later(0.5, () => { B.mid.children.filter((c) => !c.isGroup).forEach((c) => (c.visible = false)); B.broken.visible = true; }); // the main cables part; the torn ends are what is left
+  // the six sections of the span drop one after another, tipping as they go, and hit the sea
+  B.midSecs.forEach((sec, i) => { const d = rand(0.3, 1.6) + i * 0.25, tilt = rand(-0.6, 0.6), roll = rand(-0.25, 0.25); let t = 0, hit = false; S.later(d, () => G.updaters.push((dt) => { t += dt; const fall = 0.5 * 9.8 * t * t; sec.position.y = B.H - Math.min(fall, B.H + 14); sec.rotation.x = Math.min(1, t / 2.4) * tilt; sec.rotation.z = Math.min(1, t / 2.4) * roll;
+      if (!hit && B.H - fall < 1) { hit = true; const mz = sec.position.z; column(v3(B.x, 0, mz), 1); ygSmoke(B.x + rand(-8, 8), 2, mz, { w: 40, h: 380, fire: false, alpha: 0.7 }); } if (fall > B.H + 14) return true; })); });
+  // the pull of the parted cables brings the second tower over, slowly then fast, into the strait
+  let tt = 0, down = false; S.later(2.4, () => G.updaters.push((dt) => { tt += dt; const k = Math.min(1, tt / 7), e = k * k * k; B.t2.rotation.x = e * 1.42; B.t2.position.y = -e * 6;
+    if (!down && e > 0.9) { down = true; column(v3(B.x, 0, B.zt2 + 70), 1.6); G.shake += 0.5; ygSmoke(B.x, 2, B.zt2 + 60, { w: 60, h: 460, fire: false, alpha: 0.75 }); }
+    if (k >= 1) return true; }));
+  ygSmoke(B.x, B.H, B.zt1 + 40, { w: 34, h: 420, flames: 6 }); ygSmoke(B.x, B.H, B.zt2 - 40, { w: 30, h: 400, flames: 5 });
+}
+
+/* ---------------- under 청라하늘대교 at the first tower: the inspection hatch and ladder off the shoulder, the grated catwalk under
+   the girders, the pier cap and bearings — and the charges the enemy's engineers have strapped to it ---------------- */
+const YG_UD = { lx: 12.6, lz: -2652, cz0: -2647, cz1: -2694, cx0: 2.8, cx1: 13.9 };
+function ygUnderDeck() {
+  const D = YG.deck, y = D - 4.6, U = YG_UD; U.y = y; U.top = D + 0.08;
+  const steel = mat('ygudsteel', { color: 0x6c7176, rough: 0.5, metal: 0.5 }), grate = mat('ygudgrate', { color: 0x4a4d50, rough: 0.6, metal: 0.4 }), yel = mat('ygudyel', { color: 0xd8b028, rough: 0.6 }), conc = mat('ygudconc', { map: 'concrete', color: 0xb8b6b0 });
+  // the hatch in the shoulder: a yellow frame, the lid standing open, dark below
+  addBox(U.lx, D + 0.05, U.lz, 1.4, 0.06, 1.4, yel, { collide: false, cast: false }); addBox(U.lx, D + 0.07, U.lz, 1.1, 0.04, 1.1, MT.dark(), { collide: false, cast: false });
+  addMesh(boxGeo(1.1, 0.05, 1.1), steel, U.lx, D + 0.6, U.lz + 0.55, { rot: [1.35, 0, 0] });
+  // the ladder down
+  for (const s of [-1, 1]) addBox(U.lx + s * 0.25, y, U.lz - 0.45, 0.05, D - y + 1.0, 0.05, yel, { collide: false });
+  for (let h = y + 0.3; h < D; h += 0.3) addBox(U.lx, h, U.lz - 0.45, 0.5, 0.035, 0.035, yel, { collide: false });
+  // the catwalk: grating on stringers, rails all round, cross-girders overhead
+  addBox((U.cx0 + U.cx1) / 2, y - 0.12, (U.cz0 + U.cz1) / 2, U.cx1 - U.cx0, 0.12, U.cz0 - U.cz1, grate, { tile: 2 });
+  for (const [x0, z0, x1, z1] of [[U.cx1, U.cz0, U.cx1, U.cz1], [U.cx0, U.cz0, U.cx0, U.cz1 + 2], [U.cx0, U.cz0, U.cx1 - 2, U.cz0]]) { const w = Math.max(0.08, Math.abs(x1 - x0)), d = Math.max(0.08, Math.abs(z1 - z0)); addBox((x0 + x1) / 2, y, (z0 + z1) / 2, w, 1.1, d, steel, { collide: true }); }
+  for (let z = U.cz0; z > U.cz1; z -= 6) addBox(0, D - 2.9, z, 28, 0.45, 0.35, steel, { collide: false });
+  // the pier cap at the tower and its bearings
+  addBox(0, y - 3, -2697, 28, 5.6, 6, conc, { tile: 3 }); for (const x of [-9, -3, 3, 9]) addBox(x, y + 2.6, -2697, 1.6, 0.5, 1.6, steel, { collide: false });
+  // a work lamp on the rail
+  addBox(U.cx1 - 0.2, y + 1.1, -2670, 0.3, 0.25, 0.3, mat('ygudlamp', { color: 0xfff0c0, emissive: 0xffe0a0, ei: 1.2 }), { collide: false });
+  // the charges: blocks of explosive taped in rows on the cap's face, det cord between them, the timer box with its display and a red light
+  const g = new THREE.Group(); g.position.set(4.6, y + 1.1, -2693.85); G.world.add(g);
+  const c4 = mat('ygc4', { color: 0xc8b890, rough: 0.9 }), tape = mat('ygtape', { color: 0x2a2a28, rough: 0.8 });
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const b = new THREE.Mesh(boxGeo(0.26, 0.09, 0.12), c4); b.position.set(-0.45 + c * 0.3, -0.15 + r * 0.13, 0); g.add(b); const tb = new THREE.Mesh(boxGeo(0.03, 0.1, 0.13), tape); tb.position.set(-0.45 + c * 0.3, -0.15 + r * 0.13, 0); g.add(tb); }
+  const box = new THREE.Mesh(boxGeo(0.28, 0.2, 0.1), mat('ygdet', { color: 0x30332c, rough: 0.6 })); box.position.set(0.05, 0.28, 0.03); g.add(box);
+  const lcd = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.06), new THREE.MeshBasicMaterial({ color: 0x9cff7a })); lcd.position.set(0.05, 0.3, 0.085); g.add(lcd);
+  const led = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff1a10 })); led.position.set(0.16, 0.34, 0.085); g.add(led);
+  for (const [cl, x0] of [[0xd02020, -0.3], [0x2050d0, 0], [0xe0d020, 0.3]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.32, 4), mat('ygwire' + cl, { color: cl })); w.position.set(x0 * 0.5, 0.12, 0.08); w.rotation.z = x0 * 1.4; g.add(w); }
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2010 })); beacon.position.set(-0.55, 0.32, 0.05); g.add(beacon);
+  G.ygBomb = { g, led, lcd, beacon, pos: g.position.clone() };
 }
 
 /* ---------------- 용유도 해변 ---------------- */
@@ -506,7 +552,7 @@ function buildYongyu() {
     G.updaters.push((dt) => { n1.offset.x += dt * 0.006; n1.offset.y += dt * 0.003; n2.offset.x -= dt * 0.002; n2.offset.y += dt * 0.004; }); }
   G.waterY = 0;
   buildMountains(2600, 30, 0x5a6458, 60, 160, false, 0, -1500);
-  { const base = G.groundAt; G.groundAt = (x, z) => { const d = ygDeckY(z); return d !== null && Math.abs(x) < 14.4 ? d : base(x, z); }; } // the bridge deck is the ground for whoever is on it
+  { const base = G.groundAt; G.groundAt = (x, z) => { const d = ygDeckY(z); return d !== null && Math.abs(x) < 14.4 && !(G.ygUnder && x > 2.4 && z < -2645 && z > -2700) ? d : base(x, z); }; } // under the deck (G.ygUnder) the catwalk's grating is the floor // the bridge deck is the ground for whoever is on it
   // the beach: wet sand, foam, the junk of a fight; the dune line where the defenders dug in
   landingDressing({ xMin: -150, xMax: 160, zWater: YG.water - 4, zWall: YG.beachTop, smokeZ: -440 });
   for (const [x, z] of [[-12, -410], [52, -410]]) { const y = G.groundAt(x, z); addBox(x, y, z - 2, 9, 2.6, 6, mat('ygpill', { map: 'concrete', color: 0x86827a }), { tile: 2 }); addBox(x, y + 1.3, z + 1.05, 6, 0.5, 0.1, MT.dark(), { collide: false }); } // two pillboxes on the dune
@@ -537,5 +583,5 @@ function buildYongyu() {
   // 청라 across the strait: towers along the shore, the city lit by fires
   for (let i = 0; i < 70; i++) { const x = rand(-420, 420), z = rand(YG.ch0 - 60, YG.ch0 - 520); if (Math.abs(x) < 62 || [YG.end - 140, YG.end - 520, YG.end - 900].some((zc) => Math.abs(z - zc) < 36)) continue; ygApt(x, z, rand(60, 150), 0, { fire: Math.random() < 0.25, w: rand(28, 40) }); }
   for (const s of [-1, 1]) roadStrip(s * 6.5, (YG.br1 + YG.end - 1300) / 2, 11, YG.br1 - YG.end + 1300, 0, undefined, { mat: MT.roadDiv(s < 0) }); // on through 청라 out of sight
-  ygCheongnaFill(); ygSkyBridge(); ygYeongjongBridge();
+  ygCheongnaFill(); ygSkyBridge(); ygUnderDeck(); ygYeongjongBridge(); G.ygUnder = false;
 }

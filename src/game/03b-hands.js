@@ -1,0 +1,38 @@
+/* ---------------- first-person hands: the arms and gloves for everything that is not shooting ----------------
+   climbing a ladder hand over hand, working a detonator's wiring with cutters, shoving a jammed hatch open, crawling on the
+   forearms, bracing on the ground after a blast and brushing the dust off. They live in the viewmodel scene beside the gun,
+   which is hidden while they are up. handsSet(mode) shows them (null hides them); HANDS.k is a 0..1 progress some modes use */
+const HANDS = { g: new THREE.Group(), mode: null, t: 0, k: 0, arms: [] };
+vmScene.add(HANDS.g); HANDS.g.visible = false;
+(function buildHands() {
+  const sleeve = mat('hsleeve', { map: 'rok' }), glove = mat('hglove', { color: 0x2a2b26, rough: 0.9 }), steel = mat('hsteel', { color: 0x6a6e72, rough: 0.4, metal: 0.6 }), red = mat('hred', { color: 0xb0231c, rough: 0.6 });
+  for (const s of [-1, 1]) {
+    const arm = new THREE.Group(); HANDS.g.add(arm);
+    const fore = new THREE.Mesh(boxGeo(0.085, 0.085, 1), sleeve); arm.add(fore); // stretched shoulder → wrist each frame
+    const hand = new THREE.Group(); arm.add(hand);
+    hand.add(new THREE.Mesh(boxGeo(0.075, 0.035, 0.09), glove)); // palm
+    for (let f = 0; f < 4; f++) { const fg = new THREE.Mesh(boxGeo(0.015, 0.018, 0.055), glove); fg.position.set(-0.027 + f * 0.018, -0.006, -0.07); hand.add(fg); }
+    const th = new THREE.Mesh(boxGeo(0.02, 0.02, 0.05), glove); th.position.set(s * -0.045, -0.004, -0.03); th.rotation.y = s * 0.6; hand.add(th);
+    let tool = null; if (s > 0) { tool = new THREE.Group(); const j = new THREE.Mesh(boxGeo(0.012, 0.012, 0.07), steel); j.position.z = -0.1; tool.add(j); for (const h of [-1, 1]) { const g = new THREE.Mesh(boxGeo(0.016, 0.016, 0.09), red); g.position.set(h * 0.012, 0, -0.02); g.rotation.y = h * 0.12; tool.add(g); } hand.add(tool); tool.visible = false; }
+    HANDS.arms.push({ s, arm, fore, hand, tool, sh: v3(s * 0.27, -0.5, 0.14), at: v3(), rot: v3() });
+  }
+})();
+function handsSet(mode) { HANDS.mode = mode; HANDS.t = 0; HANDS.k = 0; HANDS.g.visible = !!mode; P.hideVM = !!mode; for (const a of HANDS.arms) if (a.tool) a.tool.visible = mode === 'defuse'; }
+function handsUpdate(dt) {
+  if (!HANDS.mode) return; const t = (HANDS.t += dt), m = HANDS.mode;
+  for (const a of HANDS.arms) { const s = a.s, at = a.at, r = a.rot; let ph;
+    if (m === 'ladder') { // hand over hand on the rails: one reaches as the other pulls down; dir -1 climbs down
+      ph = t * 2.2 * (HANDS.dir || 1) + (s > 0 ? Math.PI : 0); const up = 0.5 + 0.5 * Math.sin(ph); at.set(s * 0.17, -0.22 + up * 0.32, -0.32); r.set(0.25, 0, s * -0.15); }
+    else if (m === 'defuse') { // left hand steadies the detonator, right works the cutters into the loom; at the end the snip
+      if (s < 0) { at.set(-0.09, -0.2 + Math.sin(t * 1.3) * 0.005, -0.36); r.set(-0.2, 0.3, 0.2); }
+      else { const snip = HANDS.k > 0.92 ? Math.min(1, (HANDS.k - 0.92) / 0.08) : 0; at.set(0.07 + Math.sin(t * 3.1) * 0.012, -0.17 + Math.sin(t * 4.7) * 0.01 - snip * 0.03, -0.34 + Math.sin(t * 2.3) * 0.015); r.set(-0.1, -0.4, -0.5 + snip * 0.4); } }
+    else if (m === 'push') { // both hands flat on the hatch above, shoving; it gives at k → 1
+      const shove = Math.max(0, Math.sin(t * 7)) * 0.025 * (1 - HANDS.k); at.set(s * 0.15, 0.1 + HANDS.k * 0.18 + shove, -0.28); r.set(-1.3, 0, s * 0.1); }
+    else if (m === 'crawl') { // forearms down, one hand reaching forward to pull while the other drags back
+      ph = t * 2.6 + (s > 0 ? Math.PI : 0); const reach = 0.5 + 0.5 * Math.sin(ph); at.set(s * 0.2, -0.34 + Math.max(0, Math.cos(ph)) * 0.05, -0.3 - reach * 0.22); r.set(0.5, 0, s * 0.3); }
+    else if (m === 'brace') { // after a blast: a hand on the ground, the other brushing dust off the sleeve, then pushing up
+      if (s < 0) { at.set(-0.14, -0.42 + HANDS.k * 0.15, -0.34); r.set(1.1, 0, 0.2); } else { const b = Math.sin(t * 9) * 0.06 * (1 - HANDS.k); at.set(0.05 + b, -0.26, -0.3); r.set(0.2, -0.6, -0.6); } }
+    // place the hand and stretch the sleeve from the shoulder to the wrist
+    a.hand.position.copy(at); a.hand.rotation.set(r.x, r.y, r.z);
+    const d = v3().subVectors(at, a.sh), L = d.length(); a.fore.position.copy(a.sh).addScaledVector(d, 0.5); a.fore.scale.set(1, 1, L); a.fore.quaternion.setFromUnitVectors(v3(0, 0, 1), d.normalize()); }
+}

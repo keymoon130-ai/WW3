@@ -107,11 +107,11 @@ function ygFleet(S, mine) {
   const ships = [], hand = [];
   /* the big ships each follow a gentle curve (a quadratic Bezier) from the west of the strait, through the gap in 영종대교, bending in towards
      the 청라 shore; how far along it they are is tied to how far the column has got, eased so they slow and settle as we come off the bridge */
-  const z0 = mine.pos.z, zEnd = YG.br1 + 30; const prog = () => clamp((z0 - mine.pos.z) / (z0 - zEnd), 0, 1);
+  const prog = () => (G.yjDownT ? clamp((G.time - G.yjDownT - 3) / 90, 0, 1) : 0); // they hold west of 영종대교 until it is down, then come through the gap
   const bez = (c, u) => { const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, d = u * u; return v3(a * c[0][0] + b * c[1][0] + d * c[2][0], 0, a * c[0][1] + b * c[1][1] + d * c[2][1]); };
   const add = (obj, curve, sp, kind, sc = 1) => { obj.scale.setScalar(sc); obj.position.copy(curve ? bez(curve, 0) : v3()); obj.rotation.order = 'YXZ'; obj.rotation.y = -Math.PI / 2; G.world.add(obj); const s = { obj, curve, sp, v: 0, kind, ph: rand(0, 9), wp: 0, sc, e: 0 }; ships.push(s); return s; };
-  const sj = makeDestroyer('991'); add(sj, [[-2650, -2790], [-900, -2800], [-250, -2985]], 16, 'dd', 1.5); // half again the size of life: this is the moment
-  const ffs = [[[-2800, -2700], [-1150, -2720], [-480, -2790]], [[-2900, -2880], [-1250, -2890], [-560, -3090]]].map((c) => add(makeShip(120, 15, 11), c, 15, 'ff', 1.2));
+  const sj = makeDestroyer('991'); add(sj, [[-1520, -2800], [-800, -2810], [-250, -2985]], 16, 'dd', 1.5); // half again the size of life: this is the moment
+  const ffs = [[[-1640, -2725], [-1000, -2735], [-480, -2790]], [[-1720, -2885], [-1050, -2895], [-560, -3090]]].map((c) => add(makeShip(120, 15, 11), c, 15, 'ff', 1.2));
   const loop = [v3(-150, 0, -2470), v3(-150, 0, -2930), v3(-640, 0, -2930), v3(-640, 0, -2470)];
   const pkgs = [0, 1, 2, 3].map((i) => { const s = add(makeShip(44, 7, 5), null, 25, 'pkg'); s.obj.position.set(-2300 - i * 70, 0, -2700 - i * 50); s.wp = i; return s; });
   // the 청라 waterfront positions the guns are laid on: sandbagged gun pits with men in them, along the shore beside the road
@@ -125,14 +125,14 @@ function ygFleet(S, mine) {
   G.updaters.push((dt) => { if (G.mode !== 'play') return true; t += dt; const cam = camera.position;
     for (const s of ships) { const o = s.obj, p = o.position;
       if (s.kind === 'pkg') { const w = loop[s.wp % 4]; if (p.x < -700) { p.x += s.sp * dt; o.rotation.y = -Math.PI / 2; } else { const want = Math.atan2(-(w.x - p.x), -(w.z - p.z)); o.rotation.y += clamp(angDiff(o.rotation.y, want), -1.2 * dt, 1.2 * dt); p.x -= Math.sin(o.rotation.y) * s.sp * dt; p.z -= Math.cos(o.rotation.y) * s.sp * dt; if (Math.hypot(w.x - p.x, w.z - p.z) < 40) s.wp++; } s.v = s.sp; }
-      else { const u = prog(), e = 1 - Math.pow(1 - u, 2.4); s.e = e; const np = bez(s.curve, e), ahead = bez(s.curve, Math.min(1, e + 0.01)), back = bez(s.curve, Math.max(0, e - 0.01)); s.v = np.distanceTo(p) / Math.max(dt, 1e-4); p.x = np.x; p.z = np.z;
+      else { const u = prog(), e = u * u * (3 - 2 * u); /* gather way, run in, ease to a stop */ s.e = e; const np = bez(s.curve, e), ahead = bez(s.curve, Math.min(1, e + 0.01)), back = bez(s.curve, Math.max(0, e - 0.01)); s.v = np.distanceTo(p) / Math.max(dt, 1e-4); p.x = np.x; p.z = np.z;
         const want = Math.atan2(-(ahead.x - back.x), -(ahead.z - back.z)); const turn = clamp(angDiff(o.rotation.y, want), -0.15 * dt, 0.15 * dt); o.rotation.y += turn; s.roll = lerp(s.roll || 0, -turn / Math.max(dt, 1e-4) * 0.6, Math.min(1, dt)); }
       p.y = Math.sin(t * 0.6 + s.ph) * (s.kind === 'pkg' ? 0.35 : 0.2); o.rotation.z = Math.sin(t * 0.45 + s.ph) * (s.kind === 'pkg' ? 0.04 : 0.012) + (s.roll || 0); o.rotation.x = Math.sin(t * 0.37 + s.ph * 2) * (s.kind === 'pkg' ? 0.02 : 0.006); // heel into the turns, pitch to the swell
       // bow wave and wake while under way, only where it can be seen
       if (s.v > 1.5 && p.distanceToSquared(cam) < 1400 * 1400 && Math.random() < (s.kind === 'pkg' ? 0.9 : 0.6)) { const L = (s.kind === 'dd' ? 80 : s.kind === 'ff' ? 60 : 22) * s.sc, fx = -Math.sin(o.rotation.y), fz = -Math.cos(o.rotation.y);
         for (const sx of [-1, 1]) particle({ x: p.x + fx * L + fz * sx * 3, y: 0.5, z: p.z + fz * L - fx * sx * 3, vx: fz * sx * rand(2, 5), vy: rand(1.5, 4), vz: -fx * sx * rand(2, 5), life: 1.4, size: L > 50 ? 2.5 : 1.2, size1: L > 50 ? 7 : 3, alpha: 0.55, color: [0.9, 0.93, 0.95], grav: 4 });
         particle({ x: p.x - fx * L + rand(-3, 3), y: 0.3, z: p.z - fz * L + rand(-3, 3), life: 5, size: L > 50 ? 5 : 2.5, size1: L > 50 ? 14 : 6, alpha: 0.4, color: [0.92, 0.95, 0.96], drag: 2 }); } }
-    if (!told && ships[0].e > 0.25 && mine.pos.z < YG.br0 + 260) { told = true; S.radio('구축함 세종대왕', '세종대왕, 해협 진입. 호위함 둘, 고속정 넷 동행. 청라 해안 적 진지 사격 개시한다.', { dur: 4 });
+    if (!told && ships[0].e > 0.08) { told = true; S.radio('구축함 세종대왕', '세종대왕, 해협 진입. 호위함 둘, 고속정 넷 동행. 청라 해안 적 진지 사격 개시한다.', { dur: 4 });
       S.later(9, () => S.sayBg('한지운 하사', '세종대왕이다… 바로 옆에 붙는다!', { dur: 2.4 })); }
     if (!firing && ships[0].e > 0.55) { firing = true;
       hand.push(S.every(2.2, () => { const g = sj.localToWorld(sj.userData.gun.clone()); shoot(g); flashLight(g, 0xffa050, 160, 320, 0.25); for (let i = 0; i < 10; i++) particle({ x: g.x, y: g.y, z: g.z, vx: rand(-3, 3), vy: rand(0, 3), vz: rand(-3, 3), life: rand(3, 5), size: 4, size1: 16, alpha: 0.45, color: [0.8, 0.8, 0.78], drag: 0.8 }); SFX.explosion(g, 1.2); }));
@@ -182,7 +182,7 @@ defMission({
   env: { sky: [0x7d858e, 0xa5a9ae, 0xc0beb8], glow: 0xd8a878, glowDir: [0.3, 0.05, 1], fog: 0x9a9fa5, fogD: 0.0021, hemi: [0xc8ccd2, 0x6a665e, 1.0], sun: [0xf0d8c0, 0.95], sunDir: [0.3, 0.35, 1], snow: 0, viewDist: 220, battle: 0.45, windSnd: 0.6, exposure: 1.12, flashes: 0.65, flashDir: [0, -1] }, // an overcast grey morning, as in the reference photos; the guns flickering under the cloud
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
   bounds: [-170, YG.end - 60, 180, 900],
-  build(S) { buildYongyu(); G.inY = G.groundAt; G.ygPension = ygFallingPension(80, YG.road0 - 18); G.ygCol = null; G.ygIl = ygTransportPark(); G.ygShipIn = false; G.ddFire = null; G.vehWalls = true; G.swayMul = 2.4; G.vehSlope = true; },
+  build(S) { buildYongyu(); G.inY = G.groundAt; G.ygPension = ygFallingPension(80, YG.road0 - 18); G.ygCol = null; G.yjDownT = 0; G.ygIl = ygTransportPark(); G.ygShipIn = false; G.ddFire = null; G.vehWalls = true; G.swayMul = 2.4; G.vehSlope = true; },
   phases: [
     /* --- 1. 서해: 상륙함에서 해안까지 --- */
     {
@@ -431,42 +431,102 @@ defMission({
         S.until(() => mine.pos.z < YG.br0 + 200).then(() => S.obj('청라하늘대교 돌파 — 청라로'));
         const fleet = ygFleet(S, mine), sj = fleet.sj; // 세종대왕 and her escorts sailing in through the strait
         S.until(() => mine.pos.z < YG.br0 + 60).then(() => S.env({ fogD: 0.0011 }));
-        const bridgeBar = ygBarricade(-2610);
-        S.until(() => mine.pos.z < YG.br0 - 120).then(() => { S.radio('윤하린 중사', '대대, 여기 3분대. 교량 상판 바리케이드, 화력 지원 요청!', { dur: 2.8 }); S.later(2.4, () => S.radio('대대 작전과', '3분대, 해군 함포 지원 연결됐다. 상판 바리케이드에 사격 들어간다. 머리 숙여.', { dur: 3.2 })); S.later(2.2, () => { const t = v3(0, YG.deck + 1, -2614); ygShipShot(sj.localToWorld(sj.userData.gun.clone()), t, 3.6); S.later(3.6, () => { bridgeBar.blow(); S.sayBg('한지운 하사', '바리케이드 날아갔다!', { dur: 1.8 }); }); }); });
+        const bridgeBar = ygBarricade(-2610); G.ygBridgeBar = bridgeBar;
         S.until(() => mine.pos.z < YG.pyl - 60).then(() => S.threat('heli', { x: 600, z: -3200, path: [[200, 70, -2900], [60, 60, -2700], [-120, 70, -2900], [40, 66, -3100]], line: '공격 헬기! 다리 오른쪽입니다!' }));
-        const amb3 = ambushRun(S, mine, [[12, -2520, 4], [-12, -2830, 5]].map(([x, z, n]) => { carProp(Math.sign(x) * 12.6, z + 6, 0.2, 0x777777, true); return { x, z, n, w: 1.2 }; }));
-        S.until(() => mine.pos.z < YG.t1 + 40).then(() => {
-          S.radio('사령부', '적 공병이 두 번째 주탑 상판에 폭약 설치 중! 아군 전투기 진입한다!', { dur: 3 });
-          const saps = []; for (let i = 0; i < 4; i++) saps.push(enemy(pick([-11, 11]) + rand(-1, 1), YG.t2 - 18 - rand(0, 8), { tag: 'sap', hold: true, view: 120, crouch: true }));
-          S.later(5, () => { jetPass([300, 40, YG.t2 + 400], [-300, 60, YG.t2 - 900], { speed: 300 }); for (let i = 0; i < 30; i++) S.later(0.8 + i * 0.03, () => { const t = v3(rand(-12, 12), YG.deck + 0.3, YG.t2 - 10 - i * 1.2); tracer(t.clone().add(v3(40, 40, 60)), t, [1, 0.7, 0.4], 600); FX.dust(t, 3, [0.6, 0.56, 0.5], 0.4); });
-            S.later(1.6, () => { for (const a of saps) if (a.alive) a.hurt(9999, null); S.sayBg('리선우 병장', '공병 정리됐슴다! 다리 안 무너진다!', { dur: 2.4 }); });
-            // one stay parts with a crack and whips across the sky
-            S.later(2.2, () => { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 60, 5), mat('ygcab', { color: 0xe8ebee })); c.position.set(17, YG.deck + 40, YG.t2 - 30); G.world.add(c); SFX.metal(c.position); G.shake += 0.4; let t = 0; G.updaters.push((dt) => { t += dt; c.rotation.x = Math.sin(t * 3) * 0.6 * Math.exp(-t * 0.6) + t * 0.1; c.position.y = YG.deck + 40 - t * 4; if (t > 6) { G.world.remove(c); return true; } }); }); }); });
-        S.until(() => mine.pos.z < YG.t2 - 80).then(() => S.sayBg('윤하린 중사', '청라 진입! 다리 다 건넜습니다!', { dur: 2.4 }));
-        await S.until(() => mine.pi >= mine.path.length || mine.pos.z < YG.end + 10);
-        S.stop(amb3); S.stop(regen); fleet.stop(); G.hitMul = 1;
-        for (const a of aliveEnemies()) if (hiddenFromView(a.pos) || a.pos.distanceTo(P.pos) > 60) a.remove();
-        await S.until(() => (mine.cs || 0) < 0.4);
-        S.take('k21mg'); await giDismount(S, mine);
+        const amb3 = ambushRun(S, mine, [[12, -2470, 4]].map(([x, z, n]) => { carProp(Math.sign(x) * 12.6, z + 6, 0.2, 0x777777, true); return { x, z, n, w: 1.2 }; }));
+        // the engineers' covering party already on the deck beyond the barricade, dug in round the first tower
+        const D = YG.deck; for (let i = 0; i < 16; i++) { const x = (i % 2 ? 1 : -1) * rand(2, 12.8), z = rand(-2622, -2690); enemy(x, z, { y: D + 0.05, tag: 'deck', hold: Math.random() < 0.75, view: 160, crouch: Math.random() < 0.5, kind: Math.random() < 0.3 ? 'heavy' : 'rifle' }); }
+        for (const [x, z] of [[-9, -2628], [6, -2632], [-4, -2660], [10, -2668]]) sandbags(x, z, 3.2, 0);
+        // as the column comes onto the bridge, 영종대교 off to the left goes up
+        await S.until(() => mine.pos.z < YG.br0 - 40);
+        ygYjCollapse(S);
+        await S.wait(3.4);
+        await S.say('한지운 하사', 'ㅁ...뭐야... 씨발...', { dur: 2.6 });
+        await S.radio('인천상륙작전사령부', '선봉 제대 수신하라! 퇴각 중인 적이 교량 폭파를 개시해 방금 영종대교가 완파되었다! 청라하늘대교 하부 거더에도 시한식 폭약이 확인된다! 즉시 하차해 폭약을 해체하거나, 불가능할 시 교량 밖으로 즉시 후퇴하라, 이상!', { dur: 9 });
+        driveTo(-2586, 9);
+        await S.until(() => mine.pos.z < -2540 && (mine.cs || 0) < 0.4 || mine.pi >= mine.path.length);
+        S.stop(amb3); S.take('k21mg'); await giDismount(S, mine);
+        { const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' }, b = mine.pos.clone().add(v3(Math.sin(mine.yaw) * 6, 0, Math.cos(mine.yaw) * 6));
+          squad(S, ['park', 'lee', 'yoon', 'han'].map((k, i) => ({ key: k, name: names[k], x: b.x + (i - 1.5) * 1.3, z: b.z + rand(-0.5, 0.5), o: { y: D + 0.05 } }))); followMode(S, ['park', 'han', 'lee', 'yoon']); }
+        await S.say('박도현 중위', '후퇴는 없다, 우리가 뚫는다! 상판 엄호 병력을 제압하겠다! 전원 엄폐하고 사격 개시!', { dur: 3.6 });
+        // nobody goes below until every one of them on the deck is down
+        const cnt = S.every(0.5, () => { const n = aliveEnemies('deck').length; S.obj(`상판 적 엄호 병력 제압 (남은 적 ${n})`); if (!n) return true; });
+        bridgeBar.blow(); /* the column's lead tank shoves the barricade aside as we dismount */
+        await S.until(() => aliveEnemies('deck').length === 0);
+        S.stop(cnt); S.stop(regen);
+        await S.say('박도현 중위', '상판 적 병력 제압 완료! 점검 계단을 타고 하부 거더 구조물로 하강한다, 이상!', { radio: true, dur: 3.6 });
+        // down the inspection ladder: both hands on the rails, hand under hand
+        const U = YG_UD; await S.use(v3(U.lx, U.top + 1, U.lz), '점검 사다리로 하강', 2.6);
+        await ygLadder(S, U.top, U.y, -1);
+        S.player(12.0, -2656, 0.19, U.y + 0.02);
+        // the charges: the beeping quickens as you close on them and as the clock runs down; hold E to work the wiring
+        await ygDefuse(S);
+        await S.say('박도현 중위', '하부 거더 및 교각 폭약 해체 완료! 기폭 회로 완전 차단했다! 교량 하중 이상 무, 후속 기갑여단 통과하라, 이상!', { radio: true, dur: 5.2 });
+        S.music('advance'); G.bossMusic = true; G.musicMin = 0.8;
+        await S.use(v3(U.lx, U.y + 1, U.lz - 0.2), '사다리로 상판 복귀', 2.2);
+        await ygLadder(S, U.y, U.top, 1);
+        S.player(13.2, -2648, Math.PI / 2 - 0.5, U.top); // the fleet keeps firing on 청라's shore through what follows
       },
     },
-    /* --- 4. 청라: 다음 목표는 경인고속도로 --- */
+    /* --- 4. 청라하늘대교 위: 기갑여단 통과 --- */
     {
-      setup(S) { S.player(-6, YG.end + 8, 0); },
+      setup(S) { S.player(13.2, -2648, Math.PI / 2 - 0.5, YG.deck + 0.1); },
       async run(S) {
-        await S.say('박도현 중위', '청라 확보. 전원 집결!', { dur: 2.4 });
-        await S.cut(async () => {
-          const fd = scene.fog.density; scene.fog.density = 0.0008;
-          await S.cam(v3(30, YG.land + 14, YG.end + 60), v3(0, 70, YG.t1), 0); S.camFov(52); S.music('sad');
-          await S.radio('사령부', '쌍룡-인천, 영종도 확보 확인. 인천공항 장악, 청라 교두보 확보.', { dur: 3.4 });
-          S.cam(v3(-20, YG.land + 20, YG.end + 40), v3(YG.yjx, 30, -2800), 7, (t) => t * t * (3 - 2 * t)); // round to the strait, 영종대교 broken in it, the airport smoke beyond
-          await S.say('윤하린 중사', '…영종대교가 끊어졌습니다.', { dur: 2.8 });
-          await S.say('리선우 병장', '공항이 아직도 타고 있슴다.', { dur: 2.6 });
-          await S.radio('수도방위사령부', '전 제대 재편성 후 5일 뒤 서인천IC 집결. 경인고속도로로 서울 진격한다.', { dur: 4 });
-          await S.say('박도현 중위', '서울까지 30킬로미터다. 오늘은 여기서 쉰다.', { dur: 3.2 });
-          await S.fade(1, 2.5); scene.fog.density = fd;
-        });
+        G.ygUnder = false; handsSet(null); if (G.ygBridgeBar) G.ygBridgeBar.blow();
+        { const B = G.yjBridge; if (B && !B.down) { B.down = true; B.mid.visible = false; B.broken.visible = true; B.t2.rotation.x = 1.42; B.t2.position.y = -6; G.yjDownT = G.time - 200; } } // restarted here: 영종대교 is already down
+        S.obj(''); G.hitMul = 1; for (const a of aliveEnemies()) a.remove();
+        // what is left of our column drives on to 청라 first, then the brigade comes over the bridge we kept: K2s, K9s, the K808s and K21s
+        for (const v of G.vehicles) if (v.alive && v.team === 'ally' && !v.air) { v.path = [v3(v.pos.x, 0, YG.end - 1200)]; v.pi = 0; v.speed = 12; v.stopped = false; v.o.noDetour = true; }
+        const lanes = [-10, -4, 4, 8.2], kinds = ['tank', 'k9', 'k808', 'tank', 'k21', 'tank'];
+        lanes.forEach((lx, li) => { for (let k = 0; k < 6; k++) S.later(k * 2.4 + li * 0.6, () => { const z = -2260 - rand(0, 10), kind = kinds[(k + li) % kinds.length], path = [[lx, YG.end - 600]];
+          const v = kind === 'k808' || kind === 'k21' ? S.allyBMP(lx, z, 0, { k808: kind === 'k808', invuln: true, speed: 12, sam: false, rpg: false, armed: false, path }) : new Vehicle('tank', lx, z, { team: 'ally', armed: false, invuln: true, speed: kind === 'k9' ? 11 : 12, path, color: kind === 'k9' ? 0x5c6046 : 0x4f5539, yieldPeople: false });
+          v.o.noDetour = true; v.o.yieldPeople = false; }); });
+        // and over it all the helicopters, flight after flight, low
+        for (let f = 0; f < 5; f++) S.later(4 + f * 3, () => { for (let k = 0; k < 4; k++) { const x = -120 + f * 50 + k * 14, y = 55 + k * 5 + f * 4; new Vehicle('heli', x, -2150 - k * 18, { team: 'ally', armed: false, invuln: true, y, path: [[x, y, -2700], [x * 0.6, y + 10, -4200]], speed: 42 }); } });
+        S.later(9, () => { for (let i = 0; i < 4; i++) S.later(i * 0.5, () => jetPass([-80 + i * 40, 110, -1900], [-40 + i * 40, 140, -4800], { speed: 260, noPlayer: true, dmg: 0 })); });
+        await S.wait(26);
+        await S.radio('인천상륙작전사령부', '전 제대 내륙 상륙 후 재정비하라. 다음 목표는 서울이다.', { dur: 4.4 });
+        await S.wait(1.5);
+        await S.fade(1, 3.5);
       },
     },
   ],
 });
+/* down or up the inspection ladder: hand over hand on the rails, the view going down (dir -1) or up (+1) the rungs */
+async function ygLadder(S, y0, y1, dir) {
+  const U = YG_UD, a = new THREE.Object3D(); a.position.set(U.lx, 0, U.lz - 0.05); G.world.add(a);
+  P.ride = { obj: a, off: [0, y0, 0] }; P.locked = true; P.noFire = true; P.yaw = 0; P.pitch = dir < 0 ? -0.35 : 0.35;
+  handsSet('ladder'); HANDS.dir = dir; SFX.metal(a.position.clone().add(v3(0, y0, 0)));
+  if (dir < 0) G.ygUnder = true;
+  await S.tween(Math.abs(y1 - y0) / 1.3, (k) => { P.ride.off[1] = lerp(y0, y1, k); if (Math.random() < 0.04) SFX.metal(a.position.clone().add(v3(0, P.ride.off[1], 0))); });
+  if (dir > 0) G.ygUnder = false;
+  handsSet(null); P.ride = null; P.locked = false; P.noFire = false; G.world.remove(a);
+}
+/* the defusal: a minute on the clock, the beeps quickening with distance and time, hold E at the device to cut the loom */
+async function ygDefuse(S) {
+  const B = G.ygBomb, T = 60; let prog = 0, holding = false, acc = 0, done = false, lt = G.time;
+  S.obj('기폭 장치 해체 — 장치 앞에서 E 길게 누르기', B.pos); G.timerEnd = G.time + T; G.timerLabel = '기폭까지';
+  const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:50%;bottom:26%;transform:translateX(-50%);width:280px;height:12px;border:1px solid rgba(255,255,255,.6);background:rgba(0,0,0,.4);z-index:9;display:none'; const fill = document.createElement('div'); fill.style.cssText = 'height:100%;width:0;background:#e8c040'; bar.appendChild(fill);
+  const lab = document.createElement('div'); lab.style.cssText = 'position:absolute;left:0;right:0;top:-22px;text-align:center;font:600 13px var(--f-mono);color:#fff;text-shadow:0 1px 2px #000'; lab.textContent = 'E 길게 눌러 배선 절단'; bar.appendChild(lab); document.body.appendChild(bar);
+  const lite = holdLight(); if (lite) { lite.position.copy(B.pos).add(v3(0, 0.6, 0.6)); lite.color.set(0xff2010); lite.distance = 7; lite.decay = 2; }
+  try {
+    await S.until(() => {
+      const dt = Math.max(0, G.time - lt), left = G.timerEnd - G.time; lt = G.time; const d = P.pos.distanceTo(B.pos), near = d < 2.4;
+      if (left <= 0) return true;
+      // the beeps and the red light: from a slow pip to a scream as you close in and as the clock runs out
+      const urg = clamp(1 - d / 40, 0, 1) * 0.6 + clamp(1 - left / T, 0, 1) * 0.4, iv = lerp(1.1, 0.09, urg); acc += dt;
+      if (acc >= iv) { acc = 0; tone({ dur: 0.06, f: 2400 + urg * 800, type: 'square', gain: 0.05 + urg * 0.04 }); B.led.visible = true; B.beacon.visible = true; if (lite) lite.intensity = 1.6; } else if (acc > 0.05) { B.led.visible = false; B.beacon.visible = false; if (lite) lite.intensity = 0.1; }
+      const want = near && (K.KeyE || G.testMode);
+      if (want && !holding) { holding = true; handsSet('defuse'); } if (!want && holding) { holding = false; handsSet(null); }
+      bar.style.display = near ? 'block' : 'none';
+      if (holding) { prog = Math.min(1, prog + dt / 4.5); HANDS.k = prog; if (Math.random() < 0.15) particle({ add: true, x: B.pos.x + rand(-0.1, 0.1), y: B.pos.y + 0.2, z: B.pos.z + 0.1, vx: rand(-1, 1), vy: rand(0, 1.5), vz: rand(0, 1), life: 0.25, size: 0.05, color: [0.6, 0.8, 1] }); }
+      fill.style.width = (prog * 100).toFixed(0) + '%';
+      if (prog >= 1) { done = true; return true; } });
+  } finally { bar.remove(); G.timerEnd = null; }
+  handsSet(null); if (lite) releaseLight(lite);
+  if (!done) { explode(B.pos.clone(), { size: 6, radius: 12, dmg: 999 }); S.fail('청라하늘대교 폭파 — 기폭 장치를 해체하지 못했습니다'); return; }
+  // the snip: a blue spark, the display dies, the beeping stops
+  for (let i = 0; i < 26; i++) particle({ add: true, x: B.pos.x, y: B.pos.y + 0.25, z: B.pos.z + 0.1, vx: rand(-2, 2), vy: rand(0, 3), vz: rand(-0.5, 2), life: rand(0.2, 0.5), size: 0.06, color: [0.5, 0.75, 1] });
+  flashLight(B.pos.clone().add(v3(0, 0.3, 0.3)), 0x80b0ff, 8, 6, 0.25); SFX.metal(B.pos); B.led.visible = false; B.beacon.visible = false; B.lcd.material.color.set(0x111111);
+  S.obj('');
+}
