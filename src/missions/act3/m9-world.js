@@ -175,8 +175,8 @@ function ygApt(x, z, h, rot = 0, o = {}) {
   if (cr < 0.3) addBox(x, roofY, z, hw * 0.8, 3, d * 0.6, MT.concreteD(), { collide: false });
   else if (cr < 0.55) { const fm = mat('ygcrown', { color: 0xe8e8e4, rough: 0.6 }); for (const s of [-1, 1]) addBox(x + s * hw * 0.25, roofY, z, hw * 0.62, 0.6, d + 0.6, fm, { collide: false, rotY: 0 }), addMesh(boxGeo(0.6, 6, d + 0.6), fm, x + s * hw * 0.55, roofY + 3, z, { rot: [0, 0, s * 0.5] }); }
   else if (cr < 0.8) { const fm = mat('ygcrown2', { color: 0xdfe3e6, rough: 0.5, metal: 0.3 }); for (let k = -2; k <= 2; k++) addBox(x + k * hw * 0.35, roofY, z + d / 2 - 0.3, 0.4, 7, 0.4, fm, { collide: false }); addBox(x, roofY + 7, z + d / 2 - 0.3, hw * 1.5, 0.5, 0.4, fm, { collide: false }); }
-  else { const name = pick(YG_BRANDS), t = YG_NUMT['b' + name] ||= canvasTex(512, 128, (c, cw, ch) => { c.fillStyle = 'rgba(0,0,0,0)'; c.clearRect(0, 0, cw, ch); c.fillStyle = '#ffffff'; c.font = signFont(88, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, cw / 2, ch / 2 + 4); });
-    const sm = new THREE.Mesh(new THREE.PlaneGeometry(hw * 1.4, hw * 0.35), new THREE.MeshStandardMaterial({ map: t, transparent: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.4 })); sm.position.set(x, roofY + 3, z + d / 2 + 0.2); G.world.add(sm); addBox(x, roofY, z, hw * 1.4, 1.2, 1, MT.concreteD(), { collide: false }); }
+  else { const name = ygUniq(['파크', '힐스', '시티', '타운', '리버뷰', '오션뷰', '하임', '마을', '센트럴', '포레'], YG_PRE, ''); if (name) { const t = YG_NUMT['b' + name] ||= canvasTex(512, 128, (c, cw, ch) => { c.clearRect(0, 0, cw, ch); c.fillStyle = '#ffffff'; c.font = signFont(88, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, cw / 2, ch / 2 + 4); });
+    const sm = new THREE.Mesh(new THREE.PlaneGeometry(hw * 1.4, hw * 0.35), new THREE.MeshStandardMaterial({ map: t, transparent: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.4 })); sm.position.set(x, roofY + 3, z + d / 2 + 0.2); G.world.add(sm); addBox(x, roofY, z, hw * 1.4, 1.2, 1, MT.concreteD(), { collide: false }); } }
   // a glass shop podium at the foot of some of them
   if (o.podium ?? Math.random() < 0.3) { addBox(x, y0, z, hw * 2 + 2, 6.4, d + 2, mat('ygpod', { map: 'ygGlass', color: 0xc8d4dc, rough: 0.2, metal: 0.3 }), { tile: 6 }); addBox(x, y0 + 6.4, z, hw * 2 + 2.4, 0.5, d + 2.4, MT.concreteD(), { collide: false }); }
   if (o.fire) { addEmitter(v3(x, y0 + h * rand(0.4, 0.8), z), 'fire', 2, 14); addEmitter(v3(x, y0 + h + 4, z), 'smoke', 4, 2); }
@@ -186,12 +186,13 @@ function ygApt(x, z, h, rot = 0, o = {}) {
 /* white portal towers with their fans of stays, the single leaning pylon at the 영종 end, the deck on round piers, crash barriers */
 function ygSkyBridge() {
   const white = mat('ygbw', { color: 0xf2f2ee, rough: 0.5 }), deckM = mat('ygdeck', { map: 'road', color: 0xffffff }), cab = mat('ygcab', { color: 0xe8ebee, rough: 0.4, metal: 0.4 }), under = mat('ygdecku', { color: 0xbdbdb8, rough: 0.7 });
-  const z0 = YG.br0, z1 = YG.br1, W = 29;
+  const z0 = YG.br0, z1 = YG.br1, W = 29; const posts = [], parM = mat('ygparapet', { map: 'concrete', color: 0xd8d8d2, rough: 0.85 });
   // the deck as ribbons that follow its profile; the girder under it
-  for (const sd of [-1, 1]) roadRibbon(() => sd * 7, () => 13, z1, z0, { y: undefined, lift: 0.06, step: 6 });
+  for (const sd of [-1, 1]) roadRibbon(() => sd * 7, () => 13, z1, z0, { y: undefined, lift: 0.06, step: 6, mat: MT.roadDiv(sd < 0) });
   for (let z = z0; z > z1; z -= 20) { const y = ygDeckY(z - 10); addMesh(boxGeo(W, 2.4, 20.2), under, 0, y - 1.25, z - 10, { cast: true, rot: [Math.atan2((ygDeckY(z - 20) ?? y) - (ygDeckY(z) ?? y), 20), 0, 0] });
-    for (const s of [-1, 1]) { addBox(s * 14.2, y, z - 10, 0.5, 1.1, 20.2, white, { collide: true, tile: 2 }); addBox(s * 14.2, y + 1.1, z - 10, 0.15, 0.12, 20.2, MT.metal(), { collide: false }); } // barriers: nobody walks off
-    addBox(0, y, z - 10, 0.7, 0.9, 20.2, MT.concrete(), { collide: false, tile: 2 }); }
+    for (const s of [-1, 1]) { /* parapet: a concrete kerb wall, steel posts every 2.5 m, a round top rail and a mid rail */ addBox(s * 14.3, y, z - 10, 0.5, 0.45, 20.2, parM, { collide: true, tile: 2 }); addBox(s * 14.4, y + 0.45, z - 10, 0.3, 0.35, 20.2, parM, { collide: true, tile: 2 }); addBox(s * 14.45, y + 1.25, z - 10, 0.12, 0.1, 20.2, MT.metal(), { collide: false }); addBox(s * 14.45, y + 0.98, z - 10, 0.06, 0.06, 20.2, MT.metal(), { collide: false }); for (let k = 0; k < 8; k++) posts.push([s * 14.45, y + 0.8, z - k * 2.5]); addCollider(s * 14.45 - 0.2, y, z - 20, s * 14.45 + 0.2, y + 1.3, z); } // barriers: nobody walks off
+    addBox(0, y, z - 10, 0.82, 0.32, 20.2, parM, { collide: false, tile: 2 }); addBox(0, y + 0.32, z - 10, 0.38, 0.6, 20.2, parM, { collide: false, tile: 2 }); addBox(0, y + 0.92, z - 10, 0.06, 0.5, 20.2, mat('ygglare', { color: 0x4a5a4a, rough: 0.8 }), { collide: false }); } // the median: a jersey-profile concrete wall with a glare screen on top
+  { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), MT.metal(), posts.length), o = new THREE.Object3D(); posts.forEach(([px, py, pz], i) => { o.position.set(px, py, pz); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = true; G.world.add(im); }
   // round piers down to the water every 60 m away from the towers
   for (let z = z0 - 60; z > z1 + 40; z -= 60) { if (Math.abs(z - YG.t1) < 60 || Math.abs(z - YG.t2) < 60 || Math.abs(z - YG.pyl) < 40) continue; const y = ygDeckY(z); for (const s of [-1, 1]) addMesh(new THREE.CylinderGeometry(2.2, 2.6, y + 8, 14), white, s * 8, (y - 8) / 2 - 1.3, z, { cast: true }); addBox(0, y - 4.4, z, 22, 1.8, 5, white, { collide: false }); }
   // the two portal towers: legs outside the deck, a deep cross beam at the top (where the observation deck sits on the first)
@@ -259,6 +260,11 @@ function ygYeongjongBridge() {
 const YG_SHOPS = [['바다향 횟집', '활어회 · 매운탕', '#d42a2a'], ['용유 조개구이', '조개구이 · 조개찜', '#1f5fb8'], ['갯벌 칼국수', '바지락 칼국수 · 해물파전', '#e8a21a'], ['선녀바위 회센타', '자연산 활어 · 단체석', '#1b8a4c'],
   ['왕산 조개찜', '조개찜 · 가리비', '#c2185b'], ['해돋이 횟집', '산지직송 활어', '#e05a14'], ['은빛 수산', '회 · 대게 · 킹크랩', '#0d7c9c'], ['노을 조개구이', '무한리필 조개구이', '#7b2fa8'],
   ['마시안 회타운', '활어회 · 물회', '#d42a2a'], ['대박 조개구이', '조개구이 · 장어구이', '#f0c020'], ['파도 횟집', '광어 · 우럭 · 도다리', '#1f5fb8'], ['용유 해물탕', '해물탕 · 해물찜', '#1b8a4c']];
+/* every sign on the map has its own name: a prefix and a trade, drawn without repeats (G.ygNames is reset per build) */
+const YG_PRE = ['하늘', '영종', '바다', '은하', '새솔', '한빛', '푸른', '큰길', '해오름', '솔빛', '다온', '미소', '새봄', '온누리', '가람', '늘봄', '소담', '다정', '용유', '마시안', '선녀', '을왕', '왕산', '노을', '파도', '갯벌', '등대', '갈매기', '은빛', '대박', '해돋이', '물빛', '섬마을', '삼목', '운서', '중산', '청라', '해든', '도담', '한울'];
+function ygUniq(types, pre = YG_PRE, sep = ' ') { const used = (G.ygNames ||= new Set()); for (let i = 0; i < 80; i++) { const n = pick(pre) + sep + pick(types); if (!used.has(n)) { used.add(n); return n; } } return null; }
+const YG_SEA = [['횟집', '활어회 · 매운탕'], ['조개구이', '조개구이 · 조개찜'], ['칼국수', '바지락 칼국수 · 해물파전'], ['회센타', '자연산 활어 · 단체석'], ['조개찜', '조개찜 · 가리비'], ['수산', '회 · 대게 · 킹크랩'], ['물회', '물회 · 회덮밥'], ['장어구이', '장어구이 · 조개구이'], ['해물탕', '해물탕 · 해물찜']];
+const YG_TRADES = ['약국', '내과', '치과', '부동산', '편의점', '치킨', '카페', '마트', '세탁소', '꽃집', '김밥', '분식', '안경원', '미용실', '헬스', '노래방', 'PC방', '정육점', '반찬가게', '베이커리', '태권도', '수학학원', '영어학원', '한의원', '소아과', '문구', '철물점', '떡집', '정형외과', '피자'];
 let ygShopN = 0;
 function ygShopTex(name, sub, col, fl) {
   return canvasTex(512, 160 * fl, (c, w, h) => {
@@ -285,7 +291,7 @@ function ygVertTex(name, col, fi = 0) {
   return canvasTex(128, 512, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = col; c.fillRect(8, 8, w - 16, h - 16); c.fillStyle = '#ffffff'; c.font = signFont(88, fi); c.textAlign = 'center'; c.textBaseline = 'middle'; const n = ch.length; for (let i = 0; i < n; i++) c.fillText(ch[i], w / 2, 20 + (h - 40) * (i + 0.5) / n); });
 }
 function ygShop(x, z, o = {}) {
-  const [name, sub, col] = YG_SHOPS[ygShopN++ % YG_SHOPS.length];
+  const kind = pick(YG_SEA), name = ygUniq([kind[0]]) || ygUniq(YG_SEA.map((k) => k[0])) || '횟집', sub = kind[1], col = pick(YG_SIGNC); ygShopN++;
   const w = o.w ?? rand(11, 15), d = o.d ?? rand(9, 11.5), fl = o.fl ?? (Math.random() < 0.6 ? 3 : 2), h = fl * 3.3, y = G.groundAt(x, z), fz = z + d / 2, id = 'ygshop' + ygShopN;
   const sideM = mat('ygshopside' + (ygShopN % 3), { color: pick([0xe8e2d4, 0xdcd6c8, 0xe6e8e6]), rough: 0.9, map: 'concrete' });
   addBox(x, y, z, w, h, d, sideM, { tile: 3 }); (G.ygShopPos ||= []).push({ x, z, y: y + h, w, d });
@@ -409,14 +415,14 @@ function ygSmoke(x, y, z, o = {}) {
 const YG_STORES = ['하늘도시 약국', '편의점 24시', '영종 부동산', '바른 치과', 'PC방', '하늘 치킨', '카페 바다', '영종 마트', '태권도장', '수학 학원', '김밥천국', '하나 내과', '세탁소', '헬스클럽', '노래방', '꽃집'];
 const YG_SIGNC = ['#1e5aa0', '#c8282a', '#2a8a4a', '#e0a020', '#7b2fa8', '#e05a14', '#0d7c9c', '#c2185b'];
 const YG_SIGNM = {}; /* sign materials cached by name: a city of signs from a couple of dozen textures */
-function ygSign(x, y, z, w, ry) { const name = pick(YG_STORES), bg = YG_SIGNC[(YG_STORES.indexOf(name) + (Math.random() < 0.5 ? 0 : 3)) % YG_SIGNC.length], key = name + bg;
-  if (!YG_SIGNM[key]) { const t = canvasTex(512, 128, (g, cw, ch) => { g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = '#fff'; g.font = signFont(66, YG_STORES.indexOf(name)); g.textAlign = 'center'; g.textBaseline = 'middle'; const k = Math.min(1, 480 / g.measureText(name).width); g.save(); g.translate(cw / 2, ch / 2 + 4); g.scale(k, 1); g.fillText(name, 0, 0); g.restore(); }); YG_SIGNM[key] = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide }); }
+function ygSign(x, y, z, w, ry) { const name = ygUniq(YG_TRADES); if (!name) return; const bg = pick(YG_SIGNC), key = name + bg;
+  if (!YG_SIGNM[key]) { const t = canvasTex(512, 128, (g, cw, ch) => { g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = '#fff'; g.font = signFont(66, name.length); g.textAlign = 'center'; g.textBaseline = 'middle'; const k = Math.min(1, 480 / g.measureText(name).width); g.save(); g.translate(cw / 2, ch / 2 + 4); g.scale(k, 1); g.fillText(name, 0, 0); g.restore(); }); YG_SIGNM[key] = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide }); }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), YG_SIGNM[key]); m.position.set(x, y, z); m.rotation.y = ry; G.world.add(m); }
 function ygStoreBlock(x, z, s, w, d) {
   // a low commercial block facing the boulevard: four or five floors, every floor's front hung with signs, one burnt out
   const fl = randi(3, 5), h = fl * 3.4, y = G.groundAt(x, z); building(x, z, d, w, h, { hue: pick([30, 200, 40, 210]), lit: 0.04, broken: 0.45 });
   const fx = x - s * (d / 2 + 0.08), ry = s > 0 ? -Math.PI / 2 : Math.PI / 2;
-  for (let f = 0; f < fl; f++) { const n = f === 0 ? 3 : randi(1, 2); for (let k = 0; k < n; k++) { const sw = w / n - 0.6, oz = -w / 2 + (k + 0.5) * w / n; ygSign(fx - s * 0.02, y + 2.6 + f * 3.4, z + oz, Math.min(sw, 7.5), ry); } }
+  for (let f = 0; f < fl; f++) { const n = f === 0 ? 2 : (Math.random() < 0.55 ? 1 : 0); /* fewer signs, none repeated */ for (let k = 0; k < n; k++) { const sw = w / n - 0.6, oz = -w / 2 + (k + 0.5) * w / n; ygSign(fx - s * 0.02, y + 2.6 + f * 3.4, z + oz, Math.min(sw, 7.5), ry); } }
   addBox(x - s * (d / 2 + 1.2), y + 3.2, z, 2.4, 0.15, w, MT.concreteD(), { collide: false }); // the canopy over the shop fronts
   if (Math.random() < 0.25) { addEmitter(v3(fx - s * 0.5, y + 4, z), 'fire', 1.4, 14); addEmitter(v3(x, y + h + 2, z), 'smoke', 3, 2.2); }
 }
@@ -434,10 +440,13 @@ function ygCityFill(rows) {
   ygSmoke(ygCx(-1700) + 150, YG.land + 60, -1700, { w: 24, h: 260 }); ygSmoke(ygCx(-2000) - 160, YG.land + 70, -2000, { w: 22, h: 240 });
 }
 function ygCheongnaFill() {
-  const z0 = YG.ch0 - 10, z1 = YG.end - 420;
+  const z0 = YG.ch0 - 10, z1 = YG.end - 1300; // the city runs on well past where the column stops, into the haze: no road ending in a field
   roadRibbon(() => 0, () => 90, z1, z0, { lift: 0.025, step: 8, mat: MT.concrete() }); // the paved city floor either side of the road
+  addBox(0, YG.land, (z0 + z1) / 2, 0.8, 0.85, z0 - z1, MT.concrete(), { collide: false, tile: 3 }); // the median
+  // cross streets at the blocks' ends, two-way, carrying on out of sight left and right
+  for (const zc of [YG.end - 140, YG.end - 520, YG.end - 900]) { roadStrip(0, zc, 22, 1200, Math.PI / 2, undefined, {}); for (const s of [-1, 1]) for (let x = 60; x < 600; x += rand(70, 95)) ygApt(s * x, zc - 40 - rand(0, 20), rand(50, 120), 0, { d: 14 }); }
   for (let z = z0 - 10; z > z1; z -= 18) for (const s of [-1, 1]) bareTree(s * 18.5, z + rand(-2, 2), rand(1.1, 1.4));
-  for (let z = z0 - 30; z > z1 + 20; z -= rand(44, 58)) for (const s of [-1, 1]) if (Math.random() < 0.8) ygStoreBlock(s * 33, z, s, rand(18, 26), 12);
+  for (let z = z0 - 30; z > z1 + 20; z -= rand(44, 58)) for (const s of [-1, 1]) { if ([YG.end - 140, YG.end - 520, YG.end - 900].some((zc) => Math.abs(z - zc) < 30)) continue; if (Math.random() < 0.8) ygStoreBlock(s * 33, z, s, rand(18, 26), 12); } // (not across the cross streets)
   for (let i = 0; i < 16; i++) { const z = rand(z1, z0), s = Math.random() < 0.5 ? -1 : 1; carProp(s * rand(14.5, 15.5), z, rand(-0.15, 0.15), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94]), Math.random() < 0.5, Math.random() < 0.15); }
   for (const [x, z] of [[-140, -3560], [190, -3640], [-60, -3800], [260, -3520]]) ygSmoke(x, YG.land + 50, z, { w: 22, h: 260 });
 }
@@ -469,7 +478,7 @@ function ygAirportTown() {
 
 /* ---------------- the whole map ---------------- */
 function buildYongyu() {
-  ygTex(); G.groundAt = ygBase; G.ygShopPos = [];
+  ygTex(); G.groundAt = ygBase; G.ygShopPos = []; G.ygNames = new Set();
   const terr = buildTerrain(5200, 470, 'sand', 6, 0xc4bca6, 0, -1500);
   /* the ground: sand only on the beach; inland it turns to March grass, dead and brown in patches, with bare earth showing through.
      one mesh, blended in its own shader by a per-vertex weight (x = inland, y = how much bare earth) */
@@ -488,7 +497,7 @@ function buildYongyu() {
   /* the sea: one calm grey-green sheet that catches the sky, its surface broken by two layers of ripples drifting different ways */
   { const rip = (n, a, b) => canvasTex(256, 256, (c, w, h) => { c.fillStyle = 'rgb(128,128,255)'; c.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = randi(a, b); c.fillStyle = `rgba(${v},${randi(a, b)},255,.55)`; c.beginPath(); c.ellipse(rand(0, w), rand(0, h), rand(4, 22), rand(1, 3), rand(-0.3, 0.3), 0, Math.PI * 2); c.fill(); } }, false);
     const n1 = rip(1100, 100, 156), n2 = rip(500, 112, 144); n1.repeat.set(420, 360); n2.repeat.set(90, 80);
-    const wm = new THREE.MeshStandardMaterial({ color: 0x7d969a, roughness: 0.22, metalness: 0.06, normalMap: n1, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: null });
+    const wm = new THREE.MeshStandardMaterial({ color: 0x1e3a5c, roughness: 0.2, metalness: 0.08, normalMap: n1, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: null });
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 5200), wm); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0, -1500); sea.receiveShadow = true; G.world.add(sea);
     wm.onBeforeCompile = (sh) => { sh.uniforms.n2 = { value: n2 }; sh.uniforms.n2o = { value: n2.offset }; sh.fragmentShader = 'uniform sampler2D n2;\nuniform vec2 n2o;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', [
       'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN2 = texture2D( n2, vNormalMapUv * 0.2143 + n2o ).xyz * 2.0 - 1.0;', /* a second, broader swell under the ripples */
@@ -515,7 +524,7 @@ function buildYongyu() {
   ygBoat(-154, -380, 0.5, 0.16); ygBoat(170, -376, -0.35, -0.12); ygBoat(-162, -396, 1.3, 0.2); // out at the ends of the beach, clear of every boat's lane
   for (let x = -160; x < 170; x += 40) addBox(x, G.groundAt(x, YG.road0 - 6.5), YG.road0 - 6.5, 0.2, 7, 0.2, MT.metal(), { collide: false }); // lamps on the town side of the coast road, clear of the lanes the armour comes up
   // the main road north-east, bending after the map: two carriageways and a median, lamps both sides
-  for (const s of [-1, 1]) roadRibbon((z) => ygCx(z) + s * 6.5, () => 11, YG.br0 - 4, YG.road0 + 4, { lift: 0.06, step: 5 });
+  for (const s of [-1, 1]) roadRibbon((z) => ygCx(z) + s * 6.5, () => 11, YG.br0 - 4, YG.road0 + 4, { lift: 0.06, step: 5, mat: MT.roadDiv(s < 0) });
   for (let z = YG.road0 - 10; z > YG.br0 + 10; z -= 20) addBox(ygCx(z - 10), YG.land, z - 10, 0.6, 0.8, 20.4, MT.concrete(), { collide: false, tile: 3, rotY: ygYaw(z - 10) });
   for (let z = YG.road0 - 20; z > YG.br0; z -= 36) for (const s of [-1, 1]) addBox(ygCx(z) + s * 13.5, YG.land, z, 0.22, 9, 0.22, MT.metal(), { collide: false });
   ygRunway(); ygTerminal(); ygParadise(ygCx(YG.para) + 92, YG.para); ygCountry(); ygAirportTown(); ygShoreTown();
@@ -526,7 +535,7 @@ function buildYongyu() {
   roadRibbon((z) => ygCx(z), () => 60, YG.city1, YG.city0, { lift: 0.03, step: 6, mat: MT.concrete() });
   ygCityFill(rows);
   // 청라 across the strait: towers along the shore, the city lit by fires
-  for (let i = 0; i < 70; i++) { const x = rand(-420, 420), z = rand(YG.ch0 - 60, YG.ch0 - 520); if (Math.abs(x) < 62) continue; ygApt(x, z, rand(60, 150), 0, { fire: Math.random() < 0.25, w: rand(28, 40) }); }
-  for (const s of [-1, 1]) roadStrip(s * 6.5, (YG.br1 + YG.end - 200) / 2, 11, YG.br1 - YG.end + 200);
+  for (let i = 0; i < 70; i++) { const x = rand(-420, 420), z = rand(YG.ch0 - 60, YG.ch0 - 520); if (Math.abs(x) < 62 || [YG.end - 140, YG.end - 520, YG.end - 900].some((zc) => Math.abs(z - zc) < 36)) continue; ygApt(x, z, rand(60, 150), 0, { fire: Math.random() < 0.25, w: rand(28, 40) }); }
+  for (const s of [-1, 1]) roadStrip(s * 6.5, (YG.br1 + YG.end - 1300) / 2, 11, YG.br1 - YG.end + 1300, 0, undefined, { mat: MT.roadDiv(s < 0) }); // on through 청라 out of sight
   ygCheongnaFill(); ygSkyBridge(); ygYeongjongBridge();
 }

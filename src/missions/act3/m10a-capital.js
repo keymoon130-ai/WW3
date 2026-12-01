@@ -40,7 +40,7 @@ function ambushRun(S, ride, groups, o = {}) {
 const GI = { start: 60, collapse: -600, ramp: -900, apt0: -1050, bank: -1440, // ramp: 신월IC, where its ramps peel off; bank: the end of the 경인고속도로, where it becomes 국회대로
   rt: [[0, -1440], [0, -1950], [170, -2280], [20, -2500], [-170, -2690]], sx: 125, sz0: -2240, sz1: -3300, han: -260, // 샛강 (x = sx, and its mouth along z = sz0), 한강 north of x = han
   nb: -1100, rail: 17.4, wall: 18.4, gapZ: -1252, xo0: -750, xo1: -812, // xo: the median crossover
-  rv: -222, rv0: -2240, rv1: -3300, x63: 70, z63: -2960 }; // rv: the riverside road along the 한강 (x = rv, from z = rv0 to rv1); 63빌딩 // nb: the 남부순환로 overpass; gapZ: a stretch of noise wall blown open (the side street the BMP uses)
+  rv: -222, rv0: -2100, rv1: -4300, x63: 70, z63: -2960 }; // rv: the riverside road along the 한강 (x = rv, from z = rv0 to rv1); 63빌딩 // nb: the 남부순환로 overpass; gapZ: a stretch of noise wall blown open (the side street the BMP uses)
 GI.amb5 = [[150, 1, 4], [290, -1, 5], [430, 1, 4], [600, -1, 5], [760, 1, 4], [1040, -1, 5], [1150, 1, 4]]; // 국회대로 ambushes: [distance, side, men]
 GI.snipers = [[-1, -1125, 24], [1, -1170, 30], [-1, -1240, 21], [1, -1305, 33], [-1, -1370, 27]];
 /* the 신월IC ramps: |x| of the ramp's centre line and its height, from where it leaves the carriageway (z = ramp + 40) up to the overpass deck */
@@ -144,7 +144,7 @@ function buildGyeongin() {
   for (const z of [-150, -380, -820, -1300]) overpass(z);
   overpass(GI.nb, { gaps: true }); // the 남부순환로, which the 신월IC ramps climb up to
   // the 신월IC ramps on their embankments: exit on the right, the opposite carriageway's entry on the left
-  for (const sx of [-1, 1]) { roadRibbon((z) => sx * giRampX(z), () => 8, GI.nb + 6, GI.ramp + 46, { lift: 0.07 });
+  for (const sx of [-1, 1]) { roadRibbon((z) => sx * giRampX(z), () => 8, GI.nb + 6, GI.ramp + 46, { lift: 0.07, mat: MT.roadDiv(sx > 0) }); // one-way ramps: no centre line
     const pts = []; for (let z = GI.ramp + 30; z >= GI.nb + 6; z -= 8) pts.push(z);
     for (let i = 0; i < pts.length - 1; i++) { giRail(sx * (giRampX(pts[i]) + 4.4), pts[i], sx * (giRampX(pts[i + 1]) + 4.4), pts[i + 1]); if (pts[i] < GI.ramp - 10) giRail(sx * (giRampX(pts[i]) - 4.4), pts[i], sx * (giRampX(pts[i + 1]) - 4.4), pts[i + 1]); } }
   // collapsed overpass: the left half dropped onto the road, a gap stays open on the right lane; rebar hangs out of the broken edges
@@ -198,15 +198,15 @@ function buildGukhoe() {
   const R = GI.rt;
   // the road: two carriageways and a median on every leg, a patch at each bend
   for (let i = 0; i < R.length - 1; i++) { const [ax, az] = R[i], [bx, bz] = R[i + 1], L = Math.hypot(bx - ax, bz - az), rot = Math.atan2(bx - ax, bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2, fx = (bx - ax) / L, fz = (bz - az) / L;
-    for (const sd of [-1, 1]) roadStrip(cx - fz * sd * 8, cz + fx * sd * 8, 14, L + 14, rot);
+    for (const sd of [-1, 1]) roadStrip(cx - fz * sd * 8, cz + fx * sd * 8, 14, L + 14, rot, undefined, { mat: MT.roadDiv(sd > 0) }); // divided: the yellow edge line by the median, no centre line in the lanes
     addBox(cx, 0, cz, 0.7, 0.9, L - 18, MT.concrete(), { tile: 3, rotY: rot, collide: false });
     for (const sd of [-1, 1]) addBox(cx - fz * sd * 26, -0.03, cz + fx * sd * 26, 22, 0.06, L + 22, MT.concrete(), { tile: 4, rotY: rot, collide: false, cast: false }); } // pavements and forecourts: this is a city, not a field
   addBox(-70, -0.03, -2780, 330, 0.06, 1010, MT.concrete(), { tile: 5, collide: false, cast: false }); // 여의도
   // the road does not just stop: the last leg runs on to a T with the riverside road (여의서로), which carries on along the 한강 both ways
   { const [ax, az] = R[R.length - 2], [bx, bz] = R[R.length - 1], l = Math.hypot(bx - ax, bz - az), fx = (bx - ax) / l, fz = (bz - az) / l, rot = Math.atan2(fx, fz), ext = Math.abs((GI.rv - bx) / fx) - 8;
-    for (const sd of [-1, 1]) roadStrip(bx + fx * ext / 2 - fz * sd * 8, bz + fz * ext / 2 + fx * sd * 8, 14, ext + 8, rot);
+    for (const sd of [-1, 1]) roadStrip(bx + fx * ext / 2 - fz * sd * 8, bz + fz * ext / 2 + fx * sd * 8, 14, ext + 8, rot, undefined, { mat: MT.roadDiv(sd > 0) });
     addBox(bx + fx * (ext / 2 - 4), 0, bz + fz * (ext / 2 - 4), 0.7, 0.9, ext - 14, MT.concrete(), { tile: 3, rotY: rot, collide: false });
-    for (const sd of [-1, 1]) roadStrip(GI.rv + sd * 4.6, (GI.rv0 + GI.rv1) / 2, 9, GI.rv0 - GI.rv1, 0, 0.03); // a touch higher than the leg's end, so the two never flicker where they meet
+    roadStrip(GI.rv, (GI.rv0 + GI.rv1) / 2, 18, GI.rv0 - GI.rv1, 0, 0.03); // the riverside road is two-way and undivided: one strip, its yellow centre line down the middle // a touch higher than the leg's end, so the two never flicker where they meet
     addBox(GI.rv - 9.7, 0, (GI.rv0 + GI.rv1) / 2, 0.3, 0.9, GI.rv0 - GI.rv1, MT.metal(), { collide: false }); // rail on the river kerb
     for (let z = GI.rv0 - 20; z > GI.rv1; z -= 36) addBox(GI.rv + 10.5, 0, z, 0.25, 9, 0.25, MT.metal(), { collide: false }); // lamps on the city side
     signBoard(bx + fx * (ext - 14) + fz * 19, 5.4, bz + fz * (ext - 14) - fx * 19, '여의서로', { w: 6, bg: '#1e6a3c', sub: '← 마포대교 · 국회의사당 →', ry: rot + Math.PI }); }

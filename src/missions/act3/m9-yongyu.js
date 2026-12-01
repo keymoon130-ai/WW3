@@ -105,11 +105,15 @@ function ygTransportRun(S) {
    round them strafing the waterfront */
 function ygFleet(S, mine) {
   const ships = [], hand = [];
-  const add = (obj, from, to, sp, kind) => { obj.position.copy(from); obj.rotation.order = 'YXZ'; obj.rotation.y = -Math.PI / 2; G.world.add(obj); const s = { obj, to, sp, v: sp, kind, ph: rand(0, 9), wp: 0 }; ships.push(s); return s; };
-  const sj = makeDestroyer('991'); add(sj, v3(-2550, 0, -2700), v3(-235, 0, -2700), 16, 'dd');
-  const ffs = [[-2720, -2545, -440], [-2800, -2870, -480]].map(([x, z, tx]) => add(makeShip(120, 15, 11), v3(x, 0, z), v3(tx, 0, z), 15, 'ff'));
+  /* the big ships each follow a gentle curve (a quadratic Bezier) from the west of the strait, through the gap in 영종대교, bending in towards
+     the 청라 shore; how far along it they are is tied to how far the column has got, eased so they slow and settle as we come off the bridge */
+  const z0 = mine.pos.z, zEnd = YG.br1 + 30; const prog = () => clamp((z0 - mine.pos.z) / (z0 - zEnd), 0, 1);
+  const bez = (c, u) => { const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, d = u * u; return v3(a * c[0][0] + b * c[1][0] + d * c[2][0], 0, a * c[0][1] + b * c[1][1] + d * c[2][1]); };
+  const add = (obj, curve, sp, kind, sc = 1) => { obj.scale.setScalar(sc); obj.position.copy(curve ? bez(curve, 0) : v3()); obj.rotation.order = 'YXZ'; obj.rotation.y = -Math.PI / 2; G.world.add(obj); const s = { obj, curve, sp, v: 0, kind, ph: rand(0, 9), wp: 0, sc, e: 0 }; ships.push(s); return s; };
+  const sj = makeDestroyer('991'); add(sj, [[-2650, -2790], [-900, -2800], [-250, -2985]], 16, 'dd', 1.5); // half again the size of life: this is the moment
+  const ffs = [[[-2800, -2700], [-1150, -2720], [-480, -2790]], [[-2900, -2880], [-1250, -2890], [-560, -3090]]].map((c) => add(makeShip(120, 15, 11), c, 15, 'ff', 1.2));
   const loop = [v3(-150, 0, -2470), v3(-150, 0, -2930), v3(-640, 0, -2930), v3(-640, 0, -2470)];
-  const pkgs = [0, 1, 2, 3].map((i) => { const s = add(makeShip(44, 7, 5), v3(-2300 - i * 70, 0, -2600 - i * 60), null, 25, 'pkg'); s.wp = i; return s; });
+  const pkgs = [0, 1, 2, 3].map((i) => { const s = add(makeShip(44, 7, 5), null, 25, 'pkg'); s.obj.position.set(-2300 - i * 70, 0, -2700 - i * 50); s.wp = i; return s; });
   // the 청라 waterfront positions the guns are laid on: sandbagged gun pits with men in them, along the shore beside the road
   const tgts = []; for (let k = 0; k < 7; k++) { const s = k % 2 ? 1 : -1, x = s * rand(70, 250), z = rand(-3285, -3264), y = G.groundAt(x, z);
     sandbags(x, z + 2.5, 5, 0); addBox(x, y, z, 2.4, 0.9, 2.4, MT.dark(), { collide: false }); addMesh(new THREE.CylinderGeometry(0.12, 0.12, 3.4, 6), MT.dark(), x, y + 1.6, z - 1.2, { rot: [-0.9, 0, 0] });
@@ -121,19 +125,20 @@ function ygFleet(S, mine) {
   G.updaters.push((dt) => { if (G.mode !== 'play') return true; t += dt; const cam = camera.position;
     for (const s of ships) { const o = s.obj, p = o.position;
       if (s.kind === 'pkg') { const w = loop[s.wp % 4]; if (p.x < -700) { p.x += s.sp * dt; o.rotation.y = -Math.PI / 2; } else { const want = Math.atan2(-(w.x - p.x), -(w.z - p.z)); o.rotation.y += clamp(angDiff(o.rotation.y, want), -1.2 * dt, 1.2 * dt); p.x -= Math.sin(o.rotation.y) * s.sp * dt; p.z -= Math.cos(o.rotation.y) * s.sp * dt; if (Math.hypot(w.x - p.x, w.z - p.z) < 40) s.wp++; } s.v = s.sp; }
-      else { const d = s.to.x - p.x; s.v = Math.min(s.sp, Math.max(0, d * 0.05)); p.x += s.v * dt; }
-      p.y = Math.sin(t * 0.6 + s.ph) * (s.kind === 'pkg' ? 0.35 : 0.2); o.rotation.z = Math.sin(t * 0.45 + s.ph) * (s.kind === 'pkg' ? 0.04 : 0.012);
+      else { const u = prog(), e = 1 - Math.pow(1 - u, 2.4); s.e = e; const np = bez(s.curve, e), ahead = bez(s.curve, Math.min(1, e + 0.01)), back = bez(s.curve, Math.max(0, e - 0.01)); s.v = np.distanceTo(p) / Math.max(dt, 1e-4); p.x = np.x; p.z = np.z;
+        const want = Math.atan2(-(ahead.x - back.x), -(ahead.z - back.z)); const turn = clamp(angDiff(o.rotation.y, want), -0.15 * dt, 0.15 * dt); o.rotation.y += turn; s.roll = lerp(s.roll || 0, -turn / Math.max(dt, 1e-4) * 0.6, Math.min(1, dt)); }
+      p.y = Math.sin(t * 0.6 + s.ph) * (s.kind === 'pkg' ? 0.35 : 0.2); o.rotation.z = Math.sin(t * 0.45 + s.ph) * (s.kind === 'pkg' ? 0.04 : 0.012) + (s.roll || 0); o.rotation.x = Math.sin(t * 0.37 + s.ph * 2) * (s.kind === 'pkg' ? 0.02 : 0.006); // heel into the turns, pitch to the swell
       // bow wave and wake while under way, only where it can be seen
-      if (s.v > 1.5 && p.distanceToSquared(cam) < 1400 * 1400 && Math.random() < (s.kind === 'pkg' ? 0.9 : 0.6)) { const L = s.kind === 'dd' ? 80 : s.kind === 'ff' ? 60 : 22, fx = -Math.sin(o.rotation.y), fz = -Math.cos(o.rotation.y);
+      if (s.v > 1.5 && p.distanceToSquared(cam) < 1400 * 1400 && Math.random() < (s.kind === 'pkg' ? 0.9 : 0.6)) { const L = (s.kind === 'dd' ? 80 : s.kind === 'ff' ? 60 : 22) * s.sc, fx = -Math.sin(o.rotation.y), fz = -Math.cos(o.rotation.y);
         for (const sx of [-1, 1]) particle({ x: p.x + fx * L + fz * sx * 3, y: 0.5, z: p.z + fz * L - fx * sx * 3, vx: fz * sx * rand(2, 5), vy: rand(1.5, 4), vz: -fx * sx * rand(2, 5), life: 1.4, size: L > 50 ? 2.5 : 1.2, size1: L > 50 ? 7 : 3, alpha: 0.55, color: [0.9, 0.93, 0.95], grav: 4 });
         particle({ x: p.x - fx * L + rand(-3, 3), y: 0.3, z: p.z - fz * L + rand(-3, 3), life: 5, size: L > 50 ? 5 : 2.5, size1: L > 50 ? 14 : 6, alpha: 0.4, color: [0.92, 0.95, 0.96], drag: 2 }); } }
-    if (!told && sj.position.x > -1600 && mine.pos.z < YG.br0 + 260) { told = true; S.radio('구축함 세종대왕', '세종대왕, 해협 진입. 호위함 둘, 고속정 넷 동행. 청라 해안 적 진지 사격 개시한다.', { dur: 4 });
+    if (!told && ships[0].e > 0.25 && mine.pos.z < YG.br0 + 260) { told = true; S.radio('구축함 세종대왕', '세종대왕, 해협 진입. 호위함 둘, 고속정 넷 동행. 청라 해안 적 진지 사격 개시한다.', { dur: 4 });
       S.later(9, () => S.sayBg('한지운 하사', '세종대왕이다… 바로 옆에 붙는다!', { dur: 2.4 })); }
-    if (!firing && sj.position.x > -1100) { firing = true;
-      hand.push(S.every(2.2, () => shoot(sj.localToWorld(sj.userData.gun.clone()))));
+    if (!firing && ships[0].e > 0.55) { firing = true;
+      hand.push(S.every(2.2, () => { const g = sj.localToWorld(sj.userData.gun.clone()); shoot(g); flashLight(g, 0xffa050, 160, 320, 0.25); for (let i = 0; i < 10; i++) particle({ x: g.x, y: g.y, z: g.z, vx: rand(-3, 3), vy: rand(0, 3), vz: rand(-3, 3), life: rand(3, 5), size: 4, size1: 16, alpha: 0.45, color: [0.8, 0.8, 0.78], drag: 0.8 }); SFX.explosion(g, 1.2); }));
       for (const f of ffs) hand.push(S.every(rand(3.2, 4), () => { if (f.obj.position.x > -1500) shoot(f.obj.localToWorld(v3(0, 7.8, -42))); }));
-      hand.push(S.every(13, () => { const from = sj.localToWorld(v3(rand(-2, 2), 10, -46)), far = v3(rand(-400, 400), 2, rand(-4300, -3800)); for (let i = 0; i < 10; i++) particle({ add: true, x: from.x, y: from.y, z: from.z, vx: rand(-3, 3), vy: rand(4, 12), vz: rand(-3, 3), life: 0.6, size: rand(3, 6), color: [1, 0.8, 0.5] });
-        SFX.shot('rpg', from); new Proj('missile', from, v3(0, 70, 0), { team: 'ally', guide: () => far, turn: 1.2, accel: 70, vmax: 280, life: 16, noPlayer: true }); }));
+      hand.push(S.every(12, () => { for (let q = 0; q < 3; q++) S.later(q * 0.45, () => { const from = sj.localToWorld(v3(rand(-3, 3), 10, -46 + q * 2.2)), far = v3(rand(-400, 400), 2, rand(-4300, -3800)); for (let i = 0; i < 14; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-4, 4), vy: rand(0, 4), vz: rand(-4, 4), life: rand(2, 4), size: 3, size1: 12, alpha: 0.6, color: [0.85, 0.85, 0.82], drag: 1 }); flashLight(from, 0xffc080, 80, 200, 0.3); for (let i = 0; i < 10; i++) particle({ add: true, x: from.x, y: from.y, z: from.z, vx: rand(-3, 3), vy: rand(4, 12), vz: rand(-3, 3), life: 0.6, size: rand(3, 6), color: [1, 0.8, 0.5] });
+        SFX.shot('rpg', from); new Proj('missile', from, v3(0, 70, 0), { team: 'ally', guide: () => far, turn: 1.2, accel: 70, vmax: 280, life: 16, noPlayer: true }); }); })); // a ripple of three from the VLS
       hand.push(S.every(1.6, () => { const b = pick(pkgs).obj.position; if (b.x < -700) return; const t2 = pick(tgts).p; for (let i = 0; i < 6; i++) S.later(i * 0.08, () => tracer(v3(b.x, 3, b.z), t2.clone().add(v3(rand(-8, 8), rand(0, 3), rand(-8, 8))), [1, 0.55, 0.3], 520)); })); } });
   return { sj, stop() { for (const h of hand) S.stop(h); } };
 }
@@ -174,7 +179,7 @@ function ygHeloWave(S, z0) {
 defMission({
   cardAt: 'manual', id: 'm9', act: '3막 · 반격', num: '미션 9', title: '작전명 쌍룡-인천',
   dateText: '2032년 3월 15일 05:40', dateShort: '2032.03.15', place: '영종도 · 용유도 해변 → 인천공항 → 청라하늘대교', placeShort: '영종도', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
-  env: { sky: [0x7d858e, 0xa5a9ae, 0xc0beb8], glow: 0xd8a878, glowDir: [0.3, 0.05, 1], fog: 0x9a9fa5, fogD: 0.0021, hemi: [0xc8ccd2, 0x6a665e, 1.0], sun: [0xf0d8c0, 0.95], sunDir: [0.3, 0.35, 1], snow: 0, viewDist: 220, battle: 0.45, windSnd: 0.6, exposure: 1.12, flashes: 0.25, flashDir: [0, -1] }, // an overcast grey morning, as in the reference photos
+  env: { sky: [0x7d858e, 0xa5a9ae, 0xc0beb8], glow: 0xd8a878, glowDir: [0.3, 0.05, 1], fog: 0x9a9fa5, fogD: 0.0021, hemi: [0xc8ccd2, 0x6a665e, 1.0], sun: [0xf0d8c0, 0.95], sunDir: [0.3, 0.35, 1], snow: 0, viewDist: 220, battle: 0.45, windSnd: 0.6, exposure: 1.12, flashes: 0.65, flashDir: [0, -1] }, // an overcast grey morning, as in the reference photos; the guns flickering under the cloud
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
   bounds: [-170, YG.end - 60, 180, 900],
   build(S) { buildYongyu(); G.inY = G.groundAt; G.ygPension = ygFallingPension(80, YG.road0 - 18); G.ygCol = null; G.ygIl = ygTransportPark(); G.ygShipIn = false; G.ddFire = null; G.vehWalls = true; G.swayMul = 2.4; G.vehSlope = true; },
@@ -246,7 +251,7 @@ defMission({
           S.later(0.6, () => S.say('상륙함 통제', '독도함, 증속. 제2제대 엄호 위치로.', { radio: true, dur: 2.8 }));
           await S.cam(v3(-150, 3.6, 392), v3(-190, 28, 470), 6.5, (t) => t);
           await S.cam(v3(292, 14, 236), v3(205, 10, 168), 0); S.camFov(50);
-          ddShot(); S.later(1.4, () => S.say('구축함 율곡이이', '율곡이이, 해안 사격 개시. 모래언덕 진지 제압한다.', { radio: true, dur: 3 }));
+          ddShot(); S.later(1.4, () => S.say('함포 통제', '전 상륙 제대, 함포 사격 개시. 해안선 모래언덕 진지에 떨어진다.', { radio: true, dur: 3.2 }));
           await S.cam(v3(286, 11, 168), v3(200, 10, 96), 4.5, (t) => t);
           await S.cam(v3(40, 30, 205), v3(0, 0, 60), 0); S.camFov(58);
           S.later(1.2, () => { for (let i = 0; i < 3; i++) S.later(i * 0.45, () => jetPass([-90 + i * 30, 40, 520], [-60 + i * 30, 60, -900], { speed: 260 })); });
@@ -264,12 +269,14 @@ defMission({
         await S.say('한지운 하사', '괜찮다. 내 등만 보고 뛰어.', { dur: 2.6 });
         await S.say('박도현 중위', '서한준! 해치 열고 바깥 봐라!', { dur: 2.2 });
         SFX.metal(mine.root.position.clone().add(v3(0, 2.4, 1)));
-        if (mine.turret) mine.turret.position.x = 1.05; { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(-1.05, -0.25, k); P.ride.off[1] = lerp(0.3, 1.32, k); P.ride.off[2] = lerp(3.75, 1.0, k); P.yaw = lerp(y0, 0.55, k); P.pitch = lerp(P.pitch, 0.02, k); }); } S.missionCard(0.8); // the title as 서한준 comes up through the hatch and sees it all
+        if (mine.turret) mine.turret.position.x = 1.05; { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(-1.05, -0.25, k); P.ride.off[1] = lerp(0.3, 1.32, k); P.ride.off[2] = lerp(3.75, 1.0, k); P.yaw = lerp(y0, 0.55, k); P.pitch = lerp(P.pitch, 0.02, k); }); } S.missionCard(3); // the title two seconds after 서한준 is up through the hatch and looking out
         P.hideVM = false; G.bossMusic = true; G.musicMin = 0.7;
         // the helicopters come in low over us: gunships for the dune line, the troop lift, one of them hit
         S.later(2, () => ygHeloWave(S, mine.root.position.z));
         const ping = S.every(0.35, () => { if (Math.random() < 0.55) { SFX.metal(mine.root.position.clone().add(v3(rand(-1.5, 1.5), 2, rand(-3, 3)))); if (Math.random() < 0.2) G.shake += 0.08; } });
-        const geysers = S.every(0.7, () => { const mp = mine.root.position; const p = v3(mp.x + rand(-60, 60), 0, mp.z + rand(-70, 20)); FX.splash(p, rand(2.5, 4.5)); SFX.explosion(p, 0.8); if (p.distanceTo(mp) < 22) G.shake += 0.4; });
+        /* the run in is not safe: shells walking through the boats, now and then one close enough to throw the sea over the hatch, each burst lighting the water */
+        const geysers = S.every(0.55, () => { const mp = mine.root.position; const near = Math.random() < 0.18; const p = near ? v3(mp.x + pick([-1, 1]) * rand(8, 16), 0, mp.z + rand(-14, 6)) : v3(mp.x + rand(-60, 60), 0, mp.z + rand(-70, 20)); FX.splash(p, near ? 6 : rand(2.5, 4.5)); SFX.explosion(p, near ? 1.6 : 0.8); flashLight(p.clone().add(v3(0, 2, 0)), 0xffb070, near ? 60 : 30, near ? 120 : 80, 0.2); if (p.distanceTo(mp) < 22) G.shake += near ? 0.7 : 0.4;
+          if (near) for (let i = 0; i < 40; i++) particle({ x: p.x, y: 1, z: p.z, vx: (mp.x - p.x) * rand(0.2, 0.5), vy: rand(6, 14), vz: (mp.z - p.z) * rand(0.2, 0.5), life: 1.6, size: 0.8, size1: 2.6, alpha: 0.7, color: [0.85, 0.9, 0.93], grav: 9 }); });
         const mg = S.every(0.12, () => { const mp = mine.root.position; const from = v3(pick([-12, 52]) + rand(-2, 2), YG.land + 2.6, -410); const to = v3(mp.x + rand(-14, 14), rand(0, 3), mp.z + rand(-25, 15)); tracer(from, to, [1, 0.5, 0.3], 450); if (Math.random() < 0.3) FX.splash(to, 0.2); });
         // shore batteries answering: their rounds arc out over us into the sea, trails and all
         const shore = S.every(2.2, () => { const mp = mine.root.position; const from = v3(rand(-200, 200), YG.land + 30, rand(-620, -540)); const t = v3(mp.x + rand(-80, 80), 0, mp.z + rand(-40, 60)); const T = 4.5; new Proj('naval', from, v3((t.x - from.x) / T, (t.y - from.y + 0.5 * 4 * T * T) / T, (t.z - from.z) / T), { target: t, life: T + 2, team: 'enemy', noPlayer: true }); });
@@ -282,6 +289,10 @@ defMission({
         await S.until(() => mine.root.position.z < -110);
         await S.say('박도현 중위', '모래언덕 위 적이다! 사격 개시!', { dur: 2 });
         P.noFire = false; P.locked = false; S.hint('해치 밖 · 모래언덕 위 적에게 사격할 수 있어요', 4);
+        // two more boats lost on the way in: one hit and burning, one stopped dead and sinking with men going over the side
+        const lose = (v, msg, who) => { if (!v || v.sunk || v === mine) return; v.sunk = true; v.moving = false; const vp = v.root.position.clone(); explode(vp.clone().add(v3(0, 2, 0)), { noPlayer: true, size: 3, dmg: 0, vdmg: 0 }); flashLight(vp.clone().add(v3(0, 4, 0)), 0xff9040, 90, 160, 0.5); addEmitter(vp.clone().add(v3(0, 1, 0)), 'fire', 1.8, 20, 18); addEmitter(vp.clone().add(v3(0, 3, 0)), 'smoke', 2.4, 3, 30); S.tween(7, (k) => { v.root.position.y = -0.35 - k * 3.2; v.root.rotation.z = k * -0.5; v.root.rotation.x = k * 0.2; }); G.shake += 0.4; S.radio(who, msg, { dur: 2.4 }); };
+        S.until(() => mine.root.position.z < -60).then(() => S.later(0.6, () => lose(acvs[2], '3-03 직격! 3-03 직격! 화재 발생!', '상륙장갑차 3-03')));
+        S.until(() => mine.root.position.z < -210).then(() => lose(acvs[10], '3-11 기동 불능! 침수 중! 전원 하차해서 해안까지 헤엄쳐라!', '상륙장갑차 3-11'));
         S.later(2, () => S.radio('상륙장갑차 3-06', '좌측 3-06, 피격! 침수된다!', { dur: 2.4 }));
         S.later(2.2, () => { const v = acvs[7]; v.sunk = true; v.moving = false; const vp = v.root.position.clone(); explode(vp.clone().add(v3(0, 2, 0)), { noPlayer: true, size: 2.6, dmg: 0, vdmg: 0 }); addEmitter(vp.clone().add(v3(0, 1, 0)), 'fire', 1.6, 20, 16); addEmitter(vp.clone().add(v3(0, 3, 0)), 'smoke', 2, 3, 30); S.tween(6, (k) => { v.root.position.y = -0.35 - k * 3.5; v.root.rotation.z = k * 0.6; }); G.shake += 0.6; });
         await S.until(() => mine.root.position.z < -290);
@@ -349,7 +360,10 @@ defMission({
         S.later(4, () => { for (const v of kk) { v.speed = 3.2; col.push(v); } S.later(3, () => { for (const v of col) v.speed = 6.5; }); G.ygCol = col; });
         S.later(1, () => S.radio('기갑 소대', '공기부양정 접안! 전차 하차, 모래언덕 틈으로 올라간다!', { dur: 3 }));
         // the dune MG keeps the beach pinned until the armour knocks the pillboxes out
-        const mgFire = S.every(0.08, () => { const nx = pick([-12, 52]); if (!aliveEnemies('pill' + nx).length) return; const from = v3(nx + rand(-1, 1), YG.land + 2.6, -411); const to = v3(rand(-80, 90), rand(0.2, 1.6), rand(-395, -350)); tracer(from, to, [1, 0.55, 0.3], 480); if (Math.random() < 0.15) FX.dust(to, 2, [0.6, 0.56, 0.5], 0.3); });
+        // mortars walking up and down the sand while we are on it: never right on top of us, often close enough to hurt, and they take our men
+        const mortars = S.every(2.3, () => { if (P.pos.z < -445) return; let p = null; for (let k = 0; k < 8; k++) { const q = v3(P.pos.x + rand(-40, 40), 0, P.pos.z + rand(-40, 25)); if (Math.hypot(q.x - P.pos.x, q.z - P.pos.z) > (Math.random() < 0.2 ? 6.5 : 10)) { p = q; break; } } if (!p) return; p.y = G.groundAt(p.x, p.z);
+          S.later(0.7, () => { explode(p.clone().add(v3(0, 0.4, 0)), { radius: 5, dmg: 45, size: 1.4 }); flashLight(p.clone().add(v3(0, 2, 0)), 0xffa050, 55, 90, 0.25); }); });
+        const mgFire = S.every(0.08, () => { const nx = pick([-12, 52]); if (!aliveEnemies('pill' + nx).length) return; const from = v3(nx + rand(-1, 1), YG.land + 2.6, -411); const to = v3(rand(-80, 90), rand(0.2, 1.6), rand(-395, -350)); tracer(from, to, [1, 0.55, 0.3], 480); if (Math.random() < 0.15) FX.dust(to, 2, [0.6, 0.56, 0.5], 0.3); if (Math.random() < 0.18) flashLight(from, 0xffc070, 14, 34, 0.06); }); // the pillbox guns' muzzle flash lights the dune
         S.later(16, () => { for (const nx of [-12, 52]) S.later(nx < 0 ? 0 : 2.2, () => { const p = v3(nx, YG.land + 1.5, -410); explode(p, { noPlayer: true, size: 2.6, radius: 6, dmg: 900, delayed: false }); addEmitter(p.clone().add(v3(0, 2, 0)), 'smoke', 3, 2.2); S.sayBg('기갑 소대', nx < 0 ? '좌측 토치카 격파!' : '우측 토치카 격파!', { dur: 2 }); }); });
         // the gunships' rockets bring the pension down in front of us
         S.later(24, () => { airPass('cobra', [140, 30, -150], [-200, 36, -700], { speed: 55, rockets: [[80, -474]] }); S.later(4, () => { if (G.ygPension) G.ygPension.fall(); S.sayBg('윤하린 중사', '건물 무너진다! 엎드려!', { dur: 2 }); }); });
@@ -361,7 +375,7 @@ defMission({
           [-20, -420, { run: true, fight: 'dune', leave: 8, fightMax: 12 }],
           [-14, -448, { run: true }],
         ], { follow: ['lee', 'yoon', 'han'], label: '박도현 중위를 따라 해안도로로', waitDist: 16 });
-        pr.stop(); S.stop(mgFire);
+        pr.stop(); S.stop(mgFire); S.stop(mortars);
         // beach secured: the ships cease fire (the 율곡이이 and the fleet were still shelling)
         if (G.boats && G.boats.token === G.token && G.boats.navalFire) S.stop(G.boats.navalFire); if (G.ddFire) { S.stop(G.ddFire); G.ddFire = null; }
         S.later(1, () => S.radio('함포 통제', '해안 확보 확인. 함포 사격 중지, 사격 중지.', { dur: 2.6 }));
@@ -418,7 +432,7 @@ defMission({
         const fleet = ygFleet(S, mine), sj = fleet.sj; // 세종대왕 and her escorts sailing in through the strait
         S.until(() => mine.pos.z < YG.br0 + 60).then(() => S.env({ fogD: 0.0011 }));
         const bridgeBar = ygBarricade(-2610);
-        S.until(() => mine.pos.z < YG.br0 - 120).then(() => { S.radio('윤하린 중사', '다리 위에 바리케이드! 세종대왕, 사격 요청!', { dur: 2.6 }); S.later(2.2, () => { const t = v3(0, YG.deck + 1, -2614); ygShipShot(sj.localToWorld(sj.userData.gun.clone()), t, 3.6); S.later(3.6, () => { bridgeBar.blow(); S.sayBg('한지운 하사', '날아갔다! 세종대왕 고맙다!', { dur: 2 }); }); }); });
+        S.until(() => mine.pos.z < YG.br0 - 120).then(() => { S.radio('윤하린 중사', '대대, 여기 3분대. 교량 상판 바리케이드, 화력 지원 요청!', { dur: 2.8 }); S.later(2.4, () => S.radio('대대 작전과', '3분대, 해군 함포 지원 연결됐다. 상판 바리케이드에 사격 들어간다. 머리 숙여.', { dur: 3.2 })); S.later(2.2, () => { const t = v3(0, YG.deck + 1, -2614); ygShipShot(sj.localToWorld(sj.userData.gun.clone()), t, 3.6); S.later(3.6, () => { bridgeBar.blow(); S.sayBg('한지운 하사', '바리케이드 날아갔다!', { dur: 1.8 }); }); }); });
         S.until(() => mine.pos.z < YG.pyl - 60).then(() => S.threat('heli', { x: 600, z: -3200, path: [[200, 70, -2900], [60, 60, -2700], [-120, 70, -2900], [40, 66, -3100]], line: '공격 헬기! 다리 오른쪽입니다!' }));
         const amb3 = ambushRun(S, mine, [[12, -2520, 4], [-12, -2830, 5]].map(([x, z, n]) => { carProp(Math.sign(x) * 12.6, z + 6, 0.2, 0x777777, true); return { x, z, n, w: 1.2 }; }));
         S.until(() => mine.pos.z < YG.t1 + 40).then(() => {

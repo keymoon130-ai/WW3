@@ -17,6 +17,7 @@ const MT = {
   burnt: () => mat('burnt', { color: 0x1d1b19, rough: 1 }),
   asphalt: () => mat('asphalt', { map: 'asphalt' }),
   road: () => mat('roadm', { map: 'road' }),
+  roadDiv: (medianOnRight) => mat(medianOnRight ? 'roaddivl' : 'roaddivr', { map: medianOnRight ? 'roadDivL' : 'roadDivR' }), // one carriageway: median on its right (u = 1) or left (u = 0)
   tent: () => mat('tent', { map: 'tent' }),
   pine: () => mat('pine', { color: 0x2c3a2c, rough: 1 }),
   pineSnow: () => mat('pineSnow', { color: 0xc8d2d8, rough: 1 }),

@@ -4116,6 +4116,12 @@ function tex(name) {
     case 'sand': t = canvasTex(512, 512, (g, w, h) => { noiseFill(g, w, h, '#b5a582', 0.07, 20000, 2); g.strokeStyle = 'rgba(120,104,76,.18)'; for (let y = 0; y < h; y += rand(10, 22)) { g.lineWidth = rand(1, 3); g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x * 0.03 + y) * 4); g.stroke(); } }); break;
     case 'concrete': t = canvasTex(512, 512, (g, w, h) => { noiseFill(g, w, h, '#8c8b86', 0.07, 18000, 2); for (let i = 0; i < 26; i++) { const x = rand(0, w); const gr = g.createLinearGradient(x, 0, x + rand(8, 26), 0); gr.addColorStop(0, 'rgba(50,48,44,0)'); gr.addColorStop(0.5, `rgba(50,48,44,${rand(0.05, 0.15)})`); gr.addColorStop(1, 'rgba(50,48,44,0)'); g.fillStyle = gr; g.fillRect(x, rand(0, h * 0.5), 26, rand(80, h)); } for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${rand(0, 1) < 0.5 ? '60,58,54' : '170,168,160'},${rand(0.04, 0.1)})`; g.beginPath(); g.ellipse(rand(0, w), rand(0, h), rand(10, 60), rand(6, 30), rand(0, 3), 0, TAU); g.fill(); } g.fillStyle = 'rgba(30,30,28,.3)'; for (let y = 0; y < h; y += 128) g.fillRect(0, y, w, 2); for (let x = 0; x < w; x += 256) g.fillRect(x, 0, 2, h); g.strokeStyle = 'rgba(20,20,20,.35)'; for (let i = 0; i < 7; i++) { g.lineWidth = rand(0.8, 1.6); g.beginPath(); let x = rand(0, w), y = rand(0, h); g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += rand(-22, 22); y += rand(-22, 22); g.lineTo(x, y); } g.stroke(); } }); break;
     case 'asphalt': t = canvasTex(512, 512, (g, w, h) => { noiseFill(g, w, h, '#3d3e40', 0.09, 26000, 2); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${randi(120, 170)},${randi(120, 165)},${randi(115, 155)},${rand(0.12, 0.35)})`; g.fillRect(rand(0, w), rand(0, h), rand(1, 2.2), rand(1, 2.2)); } for (let i = 0; i < 8; i++) { g.fillStyle = `rgba(20,20,22,${rand(0.06, 0.16)})`; g.beginPath(); g.ellipse(rand(0, w), rand(0, h), rand(30, 100), rand(12, 45), rand(0, 3), 0, TAU); g.fill(); } g.strokeStyle = 'rgba(12,12,14,.6)'; for (let i = 0; i < 6; i++) { g.lineWidth = rand(0.8, 2); g.beginPath(); let x = rand(0, w), y = rand(0, h); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += rand(-18, 18); y += rand(-18, 18); g.lineTo(x, y); } g.stroke(); } }); break;
+    case 'roadDivL': case 'roadDivR': { const med = name === 'roadDivL' ? 1 : 0; /* one carriageway of a divided road: no centre line in the lanes — the yellow edge line runs along the median side, white along the outside, white dashes between three lanes */
+      t = canvasTex(512, 1024, (g, w, h) => { noiseFill(g, w, h, '#3c3d3f', 0.09, 40000, 2); for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(${randi(120, 170)},${randi(120, 165)},${randi(115, 155)},${rand(0.12, 0.3)})`; g.fillRect(rand(0, w), rand(0, h), rand(1, 2.2), rand(1, 2.2)); }
+        for (const x of [w / 6, w / 2, w * 5 / 6]) { g.fillStyle = 'rgba(10,10,12,.2)'; g.fillRect(x - 36, 0, 22, h); g.fillRect(x + 14, 0, 22, h); }
+        const paint = (x, y, ww, hh, c) => { g.fillStyle = c; g.fillRect(x, y, ww, hh); for (let i = 0; i < ww * hh / 6; i++) { g.fillStyle = 'rgba(60,60,62,.5)'; g.fillRect(x + rand(0, ww), y + rand(0, hh), rand(1, 3), rand(1, 3)); } };
+        paint(med ? w - 22 : 14, 0, 8, h, '#c9b45a'); paint(med ? 14 : w - 22, 0, 8, h, 'rgba(225,225,222,.85)');
+        for (let y = 0; y < h; y += 128) for (const x of [w / 3, w * 2 / 3]) paint(x - 4, y, 8, 68, 'rgba(225,225,222,.85)'); }); break; }
     case 'road': t = canvasTex(512, 1024, (g, w, h) => { noiseFill(g, w, h, '#3c3d3f', 0.09, 40000, 2); for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(${randi(120, 170)},${randi(120, 165)},${randi(115, 155)},${rand(0.12, 0.3)})`; g.fillRect(rand(0, w), rand(0, h), rand(1, 2.2), rand(1, 2.2)); } for (const x of [w * 0.25, w * 0.75]) { g.fillStyle = 'rgba(10,10,12,.22)'; g.fillRect(x - 40, 0, 26, h); g.fillRect(x + 14, 0, 26, h); } g.strokeStyle = 'rgba(12,12,14,.55)'; for (let i = 0; i < 8; i++) { g.lineWidth = rand(0.8, 2); g.beginPath(); let x = rand(0, w), y = rand(0, h); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += rand(-18, 18); y += rand(-18, 18); g.lineTo(x, y); } g.stroke(); } const paint = (x, y, ww, hh, c) => { g.fillStyle = c; g.fillRect(x, y, ww, hh); for (let i = 0; i < ww * hh / 6; i++) { g.fillStyle = 'rgba(60,60,62,.5)'; g.fillRect(x + rand(0, ww), y + rand(0, hh), rand(1, 3), rand(1, 3)); } }; paint(w / 2 - 12, 0, 8, h, '#c9b45a'); paint(w / 2 + 4, 0, 8, h, '#c9b45a'); for (let y = 0; y < h; y += 128) { paint(w * 0.25 - 4, y, 8, 68, 'rgba(225,225,222,.85)'); paint(w * 0.75 - 4, y, 8, 68, 'rgba(225,225,222,.85)'); } }); break;
     case 'wood': t = canvasTex(256, 256, (g, w, h) => { noiseFill(g, w, h, '#6b5238', 0.08, 3000, 2); for (let y = 0; y < h; y += 32) { g.fillStyle = `rgba(${randi(80, 120)},${randi(60, 90)},${randi(40, 60)},.35)`; g.fillRect(0, y, w, 32); g.fillStyle = 'rgba(0,0,0,.45)'; g.fillRect(0, y, w, 2); g.strokeStyle = 'rgba(40,26,16,.35)'; for (let k = 0; k < 5; k++) { g.lineWidth = 1; g.beginPath(); const yy = y + rand(4, 28); g.moveTo(0, yy); for (let x = 0; x <= w; x += 16) g.lineTo(x, yy + Math.sin(x * 0.05 + k) * 1.5); g.stroke(); } for (let k = 0; k < 2; k++) { g.fillStyle = 'rgba(30,20,12,.5)'; g.beginPath(); g.ellipse(rand(0, w), y + 16, rand(2, 5), rand(1.5, 3), 0, 0, TAU); g.fill(); } } }); break;
     case 'sandbag': t = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#8a7c5c'; g.fillRect(0, 0, w, h); for (let r = 0; r < 4; r++) for (let c = -1; c < 3; c++) { const x = c * 64 + (r % 2) * 32, y = r * 32; g.fillStyle = `hsl(42,${rand(18, 26)}%,${rand(38, 46)}%)`; g.beginPath(); g.roundRect(x + 2, y + 2, 60, 28, 10); g.fill(); g.strokeStyle = 'rgba(0,0,0,.35)'; g.stroke(); } }); break;
@@ -6819,6 +6825,7 @@ const MT = {
   burnt: () => mat('burnt', { color: 0x1d1b19, rough: 1 }),
   asphalt: () => mat('asphalt', { map: 'asphalt' }),
   road: () => mat('roadm', { map: 'road' }),
+  roadDiv: (medianOnRight) => mat(medianOnRight ? 'roaddivl' : 'roaddivr', { map: medianOnRight ? 'roadDivL' : 'roadDivR' }), // one carriageway: median on its right (u = 1) or left (u = 0)
   tent: () => mat('tent', { map: 'tent' }),
   pine: () => mat('pine', { color: 0x2c3a2c, rough: 1 }),
   pineSnow: () => mat('pineSnow', { color: 0xc8d2d8, rough: 1 }),
@@ -11356,8 +11363,8 @@ function ygApt(x, z, h, rot = 0, o = {}) {
   if (cr < 0.3) addBox(x, roofY, z, hw * 0.8, 3, d * 0.6, MT.concreteD(), { collide: false });
   else if (cr < 0.55) { const fm = mat('ygcrown', { color: 0xe8e8e4, rough: 0.6 }); for (const s of [-1, 1]) addBox(x + s * hw * 0.25, roofY, z, hw * 0.62, 0.6, d + 0.6, fm, { collide: false, rotY: 0 }), addMesh(boxGeo(0.6, 6, d + 0.6), fm, x + s * hw * 0.55, roofY + 3, z, { rot: [0, 0, s * 0.5] }); }
   else if (cr < 0.8) { const fm = mat('ygcrown2', { color: 0xdfe3e6, rough: 0.5, metal: 0.3 }); for (let k = -2; k <= 2; k++) addBox(x + k * hw * 0.35, roofY, z + d / 2 - 0.3, 0.4, 7, 0.4, fm, { collide: false }); addBox(x, roofY + 7, z + d / 2 - 0.3, hw * 1.5, 0.5, 0.4, fm, { collide: false }); }
-  else { const name = pick(YG_BRANDS), t = YG_NUMT['b' + name] ||= canvasTex(512, 128, (c, cw, ch) => { c.fillStyle = 'rgba(0,0,0,0)'; c.clearRect(0, 0, cw, ch); c.fillStyle = '#ffffff'; c.font = signFont(88, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, cw / 2, ch / 2 + 4); });
-    const sm = new THREE.Mesh(new THREE.PlaneGeometry(hw * 1.4, hw * 0.35), new THREE.MeshStandardMaterial({ map: t, transparent: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.4 })); sm.position.set(x, roofY + 3, z + d / 2 + 0.2); G.world.add(sm); addBox(x, roofY, z, hw * 1.4, 1.2, 1, MT.concreteD(), { collide: false }); }
+  else { const name = ygUniq(['파크', '힐스', '시티', '타운', '리버뷰', '오션뷰', '하임', '마을', '센트럴', '포레'], YG_PRE, ''); if (name) { const t = YG_NUMT['b' + name] ||= canvasTex(512, 128, (c, cw, ch) => { c.clearRect(0, 0, cw, ch); c.fillStyle = '#ffffff'; c.font = signFont(88, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, cw / 2, ch / 2 + 4); });
+    const sm = new THREE.Mesh(new THREE.PlaneGeometry(hw * 1.4, hw * 0.35), new THREE.MeshStandardMaterial({ map: t, transparent: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.4 })); sm.position.set(x, roofY + 3, z + d / 2 + 0.2); G.world.add(sm); addBox(x, roofY, z, hw * 1.4, 1.2, 1, MT.concreteD(), { collide: false }); } }
   // a glass shop podium at the foot of some of them
   if (o.podium ?? Math.random() < 0.3) { addBox(x, y0, z, hw * 2 + 2, 6.4, d + 2, mat('ygpod', { map: 'ygGlass', color: 0xc8d4dc, rough: 0.2, metal: 0.3 }), { tile: 6 }); addBox(x, y0 + 6.4, z, hw * 2 + 2.4, 0.5, d + 2.4, MT.concreteD(), { collide: false }); }
   if (o.fire) { addEmitter(v3(x, y0 + h * rand(0.4, 0.8), z), 'fire', 2, 14); addEmitter(v3(x, y0 + h + 4, z), 'smoke', 4, 2); }
@@ -11367,12 +11374,13 @@ function ygApt(x, z, h, rot = 0, o = {}) {
 /* white portal towers with their fans of stays, the single leaning pylon at the 영종 end, the deck on round piers, crash barriers */
 function ygSkyBridge() {
   const white = mat('ygbw', { color: 0xf2f2ee, rough: 0.5 }), deckM = mat('ygdeck', { map: 'road', color: 0xffffff }), cab = mat('ygcab', { color: 0xe8ebee, rough: 0.4, metal: 0.4 }), under = mat('ygdecku', { color: 0xbdbdb8, rough: 0.7 });
-  const z0 = YG.br0, z1 = YG.br1, W = 29;
+  const z0 = YG.br0, z1 = YG.br1, W = 29; const posts = [], parM = mat('ygparapet', { map: 'concrete', color: 0xd8d8d2, rough: 0.85 });
   // the deck as ribbons that follow its profile; the girder under it
-  for (const sd of [-1, 1]) roadRibbon(() => sd * 7, () => 13, z1, z0, { y: undefined, lift: 0.06, step: 6 });
+  for (const sd of [-1, 1]) roadRibbon(() => sd * 7, () => 13, z1, z0, { y: undefined, lift: 0.06, step: 6, mat: MT.roadDiv(sd < 0) });
   for (let z = z0; z > z1; z -= 20) { const y = ygDeckY(z - 10); addMesh(boxGeo(W, 2.4, 20.2), under, 0, y - 1.25, z - 10, { cast: true, rot: [Math.atan2((ygDeckY(z - 20) ?? y) - (ygDeckY(z) ?? y), 20), 0, 0] });
-    for (const s of [-1, 1]) { addBox(s * 14.2, y, z - 10, 0.5, 1.1, 20.2, white, { collide: true, tile: 2 }); addBox(s * 14.2, y + 1.1, z - 10, 0.15, 0.12, 20.2, MT.metal(), { collide: false }); } // barriers: nobody walks off
-    addBox(0, y, z - 10, 0.7, 0.9, 20.2, MT.concrete(), { collide: false, tile: 2 }); }
+    for (const s of [-1, 1]) { /* parapet: a concrete kerb wall, steel posts every 2.5 m, a round top rail and a mid rail */ addBox(s * 14.3, y, z - 10, 0.5, 0.45, 20.2, parM, { collide: true, tile: 2 }); addBox(s * 14.4, y + 0.45, z - 10, 0.3, 0.35, 20.2, parM, { collide: true, tile: 2 }); addBox(s * 14.45, y + 1.25, z - 10, 0.12, 0.1, 20.2, MT.metal(), { collide: false }); addBox(s * 14.45, y + 0.98, z - 10, 0.06, 0.06, 20.2, MT.metal(), { collide: false }); for (let k = 0; k < 8; k++) posts.push([s * 14.45, y + 0.8, z - k * 2.5]); addCollider(s * 14.45 - 0.2, y, z - 20, s * 14.45 + 0.2, y + 1.3, z); } // barriers: nobody walks off
+    addBox(0, y, z - 10, 0.82, 0.32, 20.2, parM, { collide: false, tile: 2 }); addBox(0, y + 0.32, z - 10, 0.38, 0.6, 20.2, parM, { collide: false, tile: 2 }); addBox(0, y + 0.92, z - 10, 0.06, 0.5, 20.2, mat('ygglare', { color: 0x4a5a4a, rough: 0.8 }), { collide: false }); } // the median: a jersey-profile concrete wall with a glare screen on top
+  { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), MT.metal(), posts.length), o = new THREE.Object3D(); posts.forEach(([px, py, pz], i) => { o.position.set(px, py, pz); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = true; G.world.add(im); }
   // round piers down to the water every 60 m away from the towers
   for (let z = z0 - 60; z > z1 + 40; z -= 60) { if (Math.abs(z - YG.t1) < 60 || Math.abs(z - YG.t2) < 60 || Math.abs(z - YG.pyl) < 40) continue; const y = ygDeckY(z); for (const s of [-1, 1]) addMesh(new THREE.CylinderGeometry(2.2, 2.6, y + 8, 14), white, s * 8, (y - 8) / 2 - 1.3, z, { cast: true }); addBox(0, y - 4.4, z, 22, 1.8, 5, white, { collide: false }); }
   // the two portal towers: legs outside the deck, a deep cross beam at the top (where the observation deck sits on the first)
@@ -11440,6 +11448,11 @@ function ygYeongjongBridge() {
 const YG_SHOPS = [['바다향 횟집', '활어회 · 매운탕', '#d42a2a'], ['용유 조개구이', '조개구이 · 조개찜', '#1f5fb8'], ['갯벌 칼국수', '바지락 칼국수 · 해물파전', '#e8a21a'], ['선녀바위 회센타', '자연산 활어 · 단체석', '#1b8a4c'],
   ['왕산 조개찜', '조개찜 · 가리비', '#c2185b'], ['해돋이 횟집', '산지직송 활어', '#e05a14'], ['은빛 수산', '회 · 대게 · 킹크랩', '#0d7c9c'], ['노을 조개구이', '무한리필 조개구이', '#7b2fa8'],
   ['마시안 회타운', '활어회 · 물회', '#d42a2a'], ['대박 조개구이', '조개구이 · 장어구이', '#f0c020'], ['파도 횟집', '광어 · 우럭 · 도다리', '#1f5fb8'], ['용유 해물탕', '해물탕 · 해물찜', '#1b8a4c']];
+/* every sign on the map has its own name: a prefix and a trade, drawn without repeats (G.ygNames is reset per build) */
+const YG_PRE = ['하늘', '영종', '바다', '은하', '새솔', '한빛', '푸른', '큰길', '해오름', '솔빛', '다온', '미소', '새봄', '온누리', '가람', '늘봄', '소담', '다정', '용유', '마시안', '선녀', '을왕', '왕산', '노을', '파도', '갯벌', '등대', '갈매기', '은빛', '대박', '해돋이', '물빛', '섬마을', '삼목', '운서', '중산', '청라', '해든', '도담', '한울'];
+function ygUniq(types, pre = YG_PRE, sep = ' ') { const used = (G.ygNames ||= new Set()); for (let i = 0; i < 80; i++) { const n = pick(pre) + sep + pick(types); if (!used.has(n)) { used.add(n); return n; } } return null; }
+const YG_SEA = [['횟집', '활어회 · 매운탕'], ['조개구이', '조개구이 · 조개찜'], ['칼국수', '바지락 칼국수 · 해물파전'], ['회센타', '자연산 활어 · 단체석'], ['조개찜', '조개찜 · 가리비'], ['수산', '회 · 대게 · 킹크랩'], ['물회', '물회 · 회덮밥'], ['장어구이', '장어구이 · 조개구이'], ['해물탕', '해물탕 · 해물찜']];
+const YG_TRADES = ['약국', '내과', '치과', '부동산', '편의점', '치킨', '카페', '마트', '세탁소', '꽃집', '김밥', '분식', '안경원', '미용실', '헬스', '노래방', 'PC방', '정육점', '반찬가게', '베이커리', '태권도', '수학학원', '영어학원', '한의원', '소아과', '문구', '철물점', '떡집', '정형외과', '피자'];
 let ygShopN = 0;
 function ygShopTex(name, sub, col, fl) {
   return canvasTex(512, 160 * fl, (c, w, h) => {
@@ -11466,7 +11479,7 @@ function ygVertTex(name, col, fi = 0) {
   return canvasTex(128, 512, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = col; c.fillRect(8, 8, w - 16, h - 16); c.fillStyle = '#ffffff'; c.font = signFont(88, fi); c.textAlign = 'center'; c.textBaseline = 'middle'; const n = ch.length; for (let i = 0; i < n; i++) c.fillText(ch[i], w / 2, 20 + (h - 40) * (i + 0.5) / n); });
 }
 function ygShop(x, z, o = {}) {
-  const [name, sub, col] = YG_SHOPS[ygShopN++ % YG_SHOPS.length];
+  const kind = pick(YG_SEA), name = ygUniq([kind[0]]) || ygUniq(YG_SEA.map((k) => k[0])) || '횟집', sub = kind[1], col = pick(YG_SIGNC); ygShopN++;
   const w = o.w ?? rand(11, 15), d = o.d ?? rand(9, 11.5), fl = o.fl ?? (Math.random() < 0.6 ? 3 : 2), h = fl * 3.3, y = G.groundAt(x, z), fz = z + d / 2, id = 'ygshop' + ygShopN;
   const sideM = mat('ygshopside' + (ygShopN % 3), { color: pick([0xe8e2d4, 0xdcd6c8, 0xe6e8e6]), rough: 0.9, map: 'concrete' });
   addBox(x, y, z, w, h, d, sideM, { tile: 3 }); (G.ygShopPos ||= []).push({ x, z, y: y + h, w, d });
@@ -11590,14 +11603,14 @@ function ygSmoke(x, y, z, o = {}) {
 const YG_STORES = ['하늘도시 약국', '편의점 24시', '영종 부동산', '바른 치과', 'PC방', '하늘 치킨', '카페 바다', '영종 마트', '태권도장', '수학 학원', '김밥천국', '하나 내과', '세탁소', '헬스클럽', '노래방', '꽃집'];
 const YG_SIGNC = ['#1e5aa0', '#c8282a', '#2a8a4a', '#e0a020', '#7b2fa8', '#e05a14', '#0d7c9c', '#c2185b'];
 const YG_SIGNM = {}; /* sign materials cached by name: a city of signs from a couple of dozen textures */
-function ygSign(x, y, z, w, ry) { const name = pick(YG_STORES), bg = YG_SIGNC[(YG_STORES.indexOf(name) + (Math.random() < 0.5 ? 0 : 3)) % YG_SIGNC.length], key = name + bg;
-  if (!YG_SIGNM[key]) { const t = canvasTex(512, 128, (g, cw, ch) => { g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = '#fff'; g.font = signFont(66, YG_STORES.indexOf(name)); g.textAlign = 'center'; g.textBaseline = 'middle'; const k = Math.min(1, 480 / g.measureText(name).width); g.save(); g.translate(cw / 2, ch / 2 + 4); g.scale(k, 1); g.fillText(name, 0, 0); g.restore(); }); YG_SIGNM[key] = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide }); }
+function ygSign(x, y, z, w, ry) { const name = ygUniq(YG_TRADES); if (!name) return; const bg = pick(YG_SIGNC), key = name + bg;
+  if (!YG_SIGNM[key]) { const t = canvasTex(512, 128, (g, cw, ch) => { g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = '#fff'; g.font = signFont(66, name.length); g.textAlign = 'center'; g.textBaseline = 'middle'; const k = Math.min(1, 480 / g.measureText(name).width); g.save(); g.translate(cw / 2, ch / 2 + 4); g.scale(k, 1); g.fillText(name, 0, 0); g.restore(); }); YG_SIGNM[key] = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide }); }
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), YG_SIGNM[key]); m.position.set(x, y, z); m.rotation.y = ry; G.world.add(m); }
 function ygStoreBlock(x, z, s, w, d) {
   // a low commercial block facing the boulevard: four or five floors, every floor's front hung with signs, one burnt out
   const fl = randi(3, 5), h = fl * 3.4, y = G.groundAt(x, z); building(x, z, d, w, h, { hue: pick([30, 200, 40, 210]), lit: 0.04, broken: 0.45 });
   const fx = x - s * (d / 2 + 0.08), ry = s > 0 ? -Math.PI / 2 : Math.PI / 2;
-  for (let f = 0; f < fl; f++) { const n = f === 0 ? 3 : randi(1, 2); for (let k = 0; k < n; k++) { const sw = w / n - 0.6, oz = -w / 2 + (k + 0.5) * w / n; ygSign(fx - s * 0.02, y + 2.6 + f * 3.4, z + oz, Math.min(sw, 7.5), ry); } }
+  for (let f = 0; f < fl; f++) { const n = f === 0 ? 2 : (Math.random() < 0.55 ? 1 : 0); /* fewer signs, none repeated */ for (let k = 0; k < n; k++) { const sw = w / n - 0.6, oz = -w / 2 + (k + 0.5) * w / n; ygSign(fx - s * 0.02, y + 2.6 + f * 3.4, z + oz, Math.min(sw, 7.5), ry); } }
   addBox(x - s * (d / 2 + 1.2), y + 3.2, z, 2.4, 0.15, w, MT.concreteD(), { collide: false }); // the canopy over the shop fronts
   if (Math.random() < 0.25) { addEmitter(v3(fx - s * 0.5, y + 4, z), 'fire', 1.4, 14); addEmitter(v3(x, y + h + 2, z), 'smoke', 3, 2.2); }
 }
@@ -11615,10 +11628,13 @@ function ygCityFill(rows) {
   ygSmoke(ygCx(-1700) + 150, YG.land + 60, -1700, { w: 24, h: 260 }); ygSmoke(ygCx(-2000) - 160, YG.land + 70, -2000, { w: 22, h: 240 });
 }
 function ygCheongnaFill() {
-  const z0 = YG.ch0 - 10, z1 = YG.end - 420;
+  const z0 = YG.ch0 - 10, z1 = YG.end - 1300; // the city runs on well past where the column stops, into the haze: no road ending in a field
   roadRibbon(() => 0, () => 90, z1, z0, { lift: 0.025, step: 8, mat: MT.concrete() }); // the paved city floor either side of the road
+  addBox(0, YG.land, (z0 + z1) / 2, 0.8, 0.85, z0 - z1, MT.concrete(), { collide: false, tile: 3 }); // the median
+  // cross streets at the blocks' ends, two-way, carrying on out of sight left and right
+  for (const zc of [YG.end - 140, YG.end - 520, YG.end - 900]) { roadStrip(0, zc, 22, 1200, Math.PI / 2, undefined, {}); for (const s of [-1, 1]) for (let x = 60; x < 600; x += rand(70, 95)) ygApt(s * x, zc - 40 - rand(0, 20), rand(50, 120), 0, { d: 14 }); }
   for (let z = z0 - 10; z > z1; z -= 18) for (const s of [-1, 1]) bareTree(s * 18.5, z + rand(-2, 2), rand(1.1, 1.4));
-  for (let z = z0 - 30; z > z1 + 20; z -= rand(44, 58)) for (const s of [-1, 1]) if (Math.random() < 0.8) ygStoreBlock(s * 33, z, s, rand(18, 26), 12);
+  for (let z = z0 - 30; z > z1 + 20; z -= rand(44, 58)) for (const s of [-1, 1]) { if ([YG.end - 140, YG.end - 520, YG.end - 900].some((zc) => Math.abs(z - zc) < 30)) continue; if (Math.random() < 0.8) ygStoreBlock(s * 33, z, s, rand(18, 26), 12); } // (not across the cross streets)
   for (let i = 0; i < 16; i++) { const z = rand(z1, z0), s = Math.random() < 0.5 ? -1 : 1; carProp(s * rand(14.5, 15.5), z, rand(-0.15, 0.15), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94]), Math.random() < 0.5, Math.random() < 0.15); }
   for (const [x, z] of [[-140, -3560], [190, -3640], [-60, -3800], [260, -3520]]) ygSmoke(x, YG.land + 50, z, { w: 22, h: 260 });
 }
@@ -11650,7 +11666,7 @@ function ygAirportTown() {
 
 /* ---------------- the whole map ---------------- */
 function buildYongyu() {
-  ygTex(); G.groundAt = ygBase; G.ygShopPos = [];
+  ygTex(); G.groundAt = ygBase; G.ygShopPos = []; G.ygNames = new Set();
   const terr = buildTerrain(5200, 470, 'sand', 6, 0xc4bca6, 0, -1500);
   /* the ground: sand only on the beach; inland it turns to March grass, dead and brown in patches, with bare earth showing through.
      one mesh, blended in its own shader by a per-vertex weight (x = inland, y = how much bare earth) */
@@ -11669,7 +11685,7 @@ function buildYongyu() {
   /* the sea: one calm grey-green sheet that catches the sky, its surface broken by two layers of ripples drifting different ways */
   { const rip = (n, a, b) => canvasTex(256, 256, (c, w, h) => { c.fillStyle = 'rgb(128,128,255)'; c.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = randi(a, b); c.fillStyle = `rgba(${v},${randi(a, b)},255,.55)`; c.beginPath(); c.ellipse(rand(0, w), rand(0, h), rand(4, 22), rand(1, 3), rand(-0.3, 0.3), 0, Math.PI * 2); c.fill(); } }, false);
     const n1 = rip(1100, 100, 156), n2 = rip(500, 112, 144); n1.repeat.set(420, 360); n2.repeat.set(90, 80);
-    const wm = new THREE.MeshStandardMaterial({ color: 0x7d969a, roughness: 0.22, metalness: 0.06, normalMap: n1, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: null });
+    const wm = new THREE.MeshStandardMaterial({ color: 0x1e3a5c, roughness: 0.2, metalness: 0.08, normalMap: n1, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: null });
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 5200), wm); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0, -1500); sea.receiveShadow = true; G.world.add(sea);
     wm.onBeforeCompile = (sh) => { sh.uniforms.n2 = { value: n2 }; sh.uniforms.n2o = { value: n2.offset }; sh.fragmentShader = 'uniform sampler2D n2;\nuniform vec2 n2o;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', [
       'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN2 = texture2D( n2, vNormalMapUv * 0.2143 + n2o ).xyz * 2.0 - 1.0;', /* a second, broader swell under the ripples */
@@ -11696,7 +11712,7 @@ function buildYongyu() {
   ygBoat(-154, -380, 0.5, 0.16); ygBoat(170, -376, -0.35, -0.12); ygBoat(-162, -396, 1.3, 0.2); // out at the ends of the beach, clear of every boat's lane
   for (let x = -160; x < 170; x += 40) addBox(x, G.groundAt(x, YG.road0 - 6.5), YG.road0 - 6.5, 0.2, 7, 0.2, MT.metal(), { collide: false }); // lamps on the town side of the coast road, clear of the lanes the armour comes up
   // the main road north-east, bending after the map: two carriageways and a median, lamps both sides
-  for (const s of [-1, 1]) roadRibbon((z) => ygCx(z) + s * 6.5, () => 11, YG.br0 - 4, YG.road0 + 4, { lift: 0.06, step: 5 });
+  for (const s of [-1, 1]) roadRibbon((z) => ygCx(z) + s * 6.5, () => 11, YG.br0 - 4, YG.road0 + 4, { lift: 0.06, step: 5, mat: MT.roadDiv(s < 0) });
   for (let z = YG.road0 - 10; z > YG.br0 + 10; z -= 20) addBox(ygCx(z - 10), YG.land, z - 10, 0.6, 0.8, 20.4, MT.concrete(), { collide: false, tile: 3, rotY: ygYaw(z - 10) });
   for (let z = YG.road0 - 20; z > YG.br0; z -= 36) for (const s of [-1, 1]) addBox(ygCx(z) + s * 13.5, YG.land, z, 0.22, 9, 0.22, MT.metal(), { collide: false });
   ygRunway(); ygTerminal(); ygParadise(ygCx(YG.para) + 92, YG.para); ygCountry(); ygAirportTown(); ygShoreTown();
@@ -11707,8 +11723,8 @@ function buildYongyu() {
   roadRibbon((z) => ygCx(z), () => 60, YG.city1, YG.city0, { lift: 0.03, step: 6, mat: MT.concrete() });
   ygCityFill(rows);
   // 청라 across the strait: towers along the shore, the city lit by fires
-  for (let i = 0; i < 70; i++) { const x = rand(-420, 420), z = rand(YG.ch0 - 60, YG.ch0 - 520); if (Math.abs(x) < 62) continue; ygApt(x, z, rand(60, 150), 0, { fire: Math.random() < 0.25, w: rand(28, 40) }); }
-  for (const s of [-1, 1]) roadStrip(s * 6.5, (YG.br1 + YG.end - 200) / 2, 11, YG.br1 - YG.end + 200);
+  for (let i = 0; i < 70; i++) { const x = rand(-420, 420), z = rand(YG.ch0 - 60, YG.ch0 - 520); if (Math.abs(x) < 62 || [YG.end - 140, YG.end - 520, YG.end - 900].some((zc) => Math.abs(z - zc) < 36)) continue; ygApt(x, z, rand(60, 150), 0, { fire: Math.random() < 0.25, w: rand(28, 40) }); }
+  for (const s of [-1, 1]) roadStrip(s * 6.5, (YG.br1 + YG.end - 1300) / 2, 11, YG.br1 - YG.end + 1300, 0, undefined, { mat: MT.roadDiv(s < 0) }); // on through 청라 out of sight
   ygCheongnaFill(); ygSkyBridge(); ygYeongjongBridge();
 }
 
@@ -11819,11 +11835,15 @@ function ygTransportRun(S) {
    round them strafing the waterfront */
 function ygFleet(S, mine) {
   const ships = [], hand = [];
-  const add = (obj, from, to, sp, kind) => { obj.position.copy(from); obj.rotation.order = 'YXZ'; obj.rotation.y = -Math.PI / 2; G.world.add(obj); const s = { obj, to, sp, v: sp, kind, ph: rand(0, 9), wp: 0 }; ships.push(s); return s; };
-  const sj = makeDestroyer('991'); add(sj, v3(-2550, 0, -2700), v3(-235, 0, -2700), 16, 'dd');
-  const ffs = [[-2720, -2545, -440], [-2800, -2870, -480]].map(([x, z, tx]) => add(makeShip(120, 15, 11), v3(x, 0, z), v3(tx, 0, z), 15, 'ff'));
+  /* the big ships each follow a gentle curve (a quadratic Bezier) from the west of the strait, through the gap in 영종대교, bending in towards
+     the 청라 shore; how far along it they are is tied to how far the column has got, eased so they slow and settle as we come off the bridge */
+  const z0 = mine.pos.z, zEnd = YG.br1 + 30; const prog = () => clamp((z0 - mine.pos.z) / (z0 - zEnd), 0, 1);
+  const bez = (c, u) => { const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, d = u * u; return v3(a * c[0][0] + b * c[1][0] + d * c[2][0], 0, a * c[0][1] + b * c[1][1] + d * c[2][1]); };
+  const add = (obj, curve, sp, kind, sc = 1) => { obj.scale.setScalar(sc); obj.position.copy(curve ? bez(curve, 0) : v3()); obj.rotation.order = 'YXZ'; obj.rotation.y = -Math.PI / 2; G.world.add(obj); const s = { obj, curve, sp, v: 0, kind, ph: rand(0, 9), wp: 0, sc, e: 0 }; ships.push(s); return s; };
+  const sj = makeDestroyer('991'); add(sj, [[-2650, -2790], [-900, -2800], [-250, -2985]], 16, 'dd', 1.5); // half again the size of life: this is the moment
+  const ffs = [[[-2800, -2700], [-1150, -2720], [-480, -2790]], [[-2900, -2880], [-1250, -2890], [-560, -3090]]].map((c) => add(makeShip(120, 15, 11), c, 15, 'ff', 1.2));
   const loop = [v3(-150, 0, -2470), v3(-150, 0, -2930), v3(-640, 0, -2930), v3(-640, 0, -2470)];
-  const pkgs = [0, 1, 2, 3].map((i) => { const s = add(makeShip(44, 7, 5), v3(-2300 - i * 70, 0, -2600 - i * 60), null, 25, 'pkg'); s.wp = i; return s; });
+  const pkgs = [0, 1, 2, 3].map((i) => { const s = add(makeShip(44, 7, 5), null, 25, 'pkg'); s.obj.position.set(-2300 - i * 70, 0, -2700 - i * 50); s.wp = i; return s; });
   // the 청라 waterfront positions the guns are laid on: sandbagged gun pits with men in them, along the shore beside the road
   const tgts = []; for (let k = 0; k < 7; k++) { const s = k % 2 ? 1 : -1, x = s * rand(70, 250), z = rand(-3285, -3264), y = G.groundAt(x, z);
     sandbags(x, z + 2.5, 5, 0); addBox(x, y, z, 2.4, 0.9, 2.4, MT.dark(), { collide: false }); addMesh(new THREE.CylinderGeometry(0.12, 0.12, 3.4, 6), MT.dark(), x, y + 1.6, z - 1.2, { rot: [-0.9, 0, 0] });
@@ -11835,19 +11855,20 @@ function ygFleet(S, mine) {
   G.updaters.push((dt) => { if (G.mode !== 'play') return true; t += dt; const cam = camera.position;
     for (const s of ships) { const o = s.obj, p = o.position;
       if (s.kind === 'pkg') { const w = loop[s.wp % 4]; if (p.x < -700) { p.x += s.sp * dt; o.rotation.y = -Math.PI / 2; } else { const want = Math.atan2(-(w.x - p.x), -(w.z - p.z)); o.rotation.y += clamp(angDiff(o.rotation.y, want), -1.2 * dt, 1.2 * dt); p.x -= Math.sin(o.rotation.y) * s.sp * dt; p.z -= Math.cos(o.rotation.y) * s.sp * dt; if (Math.hypot(w.x - p.x, w.z - p.z) < 40) s.wp++; } s.v = s.sp; }
-      else { const d = s.to.x - p.x; s.v = Math.min(s.sp, Math.max(0, d * 0.05)); p.x += s.v * dt; }
-      p.y = Math.sin(t * 0.6 + s.ph) * (s.kind === 'pkg' ? 0.35 : 0.2); o.rotation.z = Math.sin(t * 0.45 + s.ph) * (s.kind === 'pkg' ? 0.04 : 0.012);
+      else { const u = prog(), e = 1 - Math.pow(1 - u, 2.4); s.e = e; const np = bez(s.curve, e), ahead = bez(s.curve, Math.min(1, e + 0.01)), back = bez(s.curve, Math.max(0, e - 0.01)); s.v = np.distanceTo(p) / Math.max(dt, 1e-4); p.x = np.x; p.z = np.z;
+        const want = Math.atan2(-(ahead.x - back.x), -(ahead.z - back.z)); const turn = clamp(angDiff(o.rotation.y, want), -0.15 * dt, 0.15 * dt); o.rotation.y += turn; s.roll = lerp(s.roll || 0, -turn / Math.max(dt, 1e-4) * 0.6, Math.min(1, dt)); }
+      p.y = Math.sin(t * 0.6 + s.ph) * (s.kind === 'pkg' ? 0.35 : 0.2); o.rotation.z = Math.sin(t * 0.45 + s.ph) * (s.kind === 'pkg' ? 0.04 : 0.012) + (s.roll || 0); o.rotation.x = Math.sin(t * 0.37 + s.ph * 2) * (s.kind === 'pkg' ? 0.02 : 0.006); // heel into the turns, pitch to the swell
       // bow wave and wake while under way, only where it can be seen
-      if (s.v > 1.5 && p.distanceToSquared(cam) < 1400 * 1400 && Math.random() < (s.kind === 'pkg' ? 0.9 : 0.6)) { const L = s.kind === 'dd' ? 80 : s.kind === 'ff' ? 60 : 22, fx = -Math.sin(o.rotation.y), fz = -Math.cos(o.rotation.y);
+      if (s.v > 1.5 && p.distanceToSquared(cam) < 1400 * 1400 && Math.random() < (s.kind === 'pkg' ? 0.9 : 0.6)) { const L = (s.kind === 'dd' ? 80 : s.kind === 'ff' ? 60 : 22) * s.sc, fx = -Math.sin(o.rotation.y), fz = -Math.cos(o.rotation.y);
         for (const sx of [-1, 1]) particle({ x: p.x + fx * L + fz * sx * 3, y: 0.5, z: p.z + fz * L - fx * sx * 3, vx: fz * sx * rand(2, 5), vy: rand(1.5, 4), vz: -fx * sx * rand(2, 5), life: 1.4, size: L > 50 ? 2.5 : 1.2, size1: L > 50 ? 7 : 3, alpha: 0.55, color: [0.9, 0.93, 0.95], grav: 4 });
         particle({ x: p.x - fx * L + rand(-3, 3), y: 0.3, z: p.z - fz * L + rand(-3, 3), life: 5, size: L > 50 ? 5 : 2.5, size1: L > 50 ? 14 : 6, alpha: 0.4, color: [0.92, 0.95, 0.96], drag: 2 }); } }
-    if (!told && sj.position.x > -1600 && mine.pos.z < YG.br0 + 260) { told = true; S.radio('구축함 세종대왕', '세종대왕, 해협 진입. 호위함 둘, 고속정 넷 동행. 청라 해안 적 진지 사격 개시한다.', { dur: 4 });
+    if (!told && ships[0].e > 0.25 && mine.pos.z < YG.br0 + 260) { told = true; S.radio('구축함 세종대왕', '세종대왕, 해협 진입. 호위함 둘, 고속정 넷 동행. 청라 해안 적 진지 사격 개시한다.', { dur: 4 });
       S.later(9, () => S.sayBg('한지운 하사', '세종대왕이다… 바로 옆에 붙는다!', { dur: 2.4 })); }
-    if (!firing && sj.position.x > -1100) { firing = true;
-      hand.push(S.every(2.2, () => shoot(sj.localToWorld(sj.userData.gun.clone()))));
+    if (!firing && ships[0].e > 0.55) { firing = true;
+      hand.push(S.every(2.2, () => { const g = sj.localToWorld(sj.userData.gun.clone()); shoot(g); flashLight(g, 0xffa050, 160, 320, 0.25); for (let i = 0; i < 10; i++) particle({ x: g.x, y: g.y, z: g.z, vx: rand(-3, 3), vy: rand(0, 3), vz: rand(-3, 3), life: rand(3, 5), size: 4, size1: 16, alpha: 0.45, color: [0.8, 0.8, 0.78], drag: 0.8 }); SFX.explosion(g, 1.2); }));
       for (const f of ffs) hand.push(S.every(rand(3.2, 4), () => { if (f.obj.position.x > -1500) shoot(f.obj.localToWorld(v3(0, 7.8, -42))); }));
-      hand.push(S.every(13, () => { const from = sj.localToWorld(v3(rand(-2, 2), 10, -46)), far = v3(rand(-400, 400), 2, rand(-4300, -3800)); for (let i = 0; i < 10; i++) particle({ add: true, x: from.x, y: from.y, z: from.z, vx: rand(-3, 3), vy: rand(4, 12), vz: rand(-3, 3), life: 0.6, size: rand(3, 6), color: [1, 0.8, 0.5] });
-        SFX.shot('rpg', from); new Proj('missile', from, v3(0, 70, 0), { team: 'ally', guide: () => far, turn: 1.2, accel: 70, vmax: 280, life: 16, noPlayer: true }); }));
+      hand.push(S.every(12, () => { for (let q = 0; q < 3; q++) S.later(q * 0.45, () => { const from = sj.localToWorld(v3(rand(-3, 3), 10, -46 + q * 2.2)), far = v3(rand(-400, 400), 2, rand(-4300, -3800)); for (let i = 0; i < 14; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-4, 4), vy: rand(0, 4), vz: rand(-4, 4), life: rand(2, 4), size: 3, size1: 12, alpha: 0.6, color: [0.85, 0.85, 0.82], drag: 1 }); flashLight(from, 0xffc080, 80, 200, 0.3); for (let i = 0; i < 10; i++) particle({ add: true, x: from.x, y: from.y, z: from.z, vx: rand(-3, 3), vy: rand(4, 12), vz: rand(-3, 3), life: 0.6, size: rand(3, 6), color: [1, 0.8, 0.5] });
+        SFX.shot('rpg', from); new Proj('missile', from, v3(0, 70, 0), { team: 'ally', guide: () => far, turn: 1.2, accel: 70, vmax: 280, life: 16, noPlayer: true }); }); })); // a ripple of three from the VLS
       hand.push(S.every(1.6, () => { const b = pick(pkgs).obj.position; if (b.x < -700) return; const t2 = pick(tgts).p; for (let i = 0; i < 6; i++) S.later(i * 0.08, () => tracer(v3(b.x, 3, b.z), t2.clone().add(v3(rand(-8, 8), rand(0, 3), rand(-8, 8))), [1, 0.55, 0.3], 520)); })); } });
   return { sj, stop() { for (const h of hand) S.stop(h); } };
 }
@@ -11888,7 +11909,7 @@ function ygHeloWave(S, z0) {
 defMission({
   cardAt: 'manual', id: 'm9', act: '3막 · 반격', num: '미션 9', title: '작전명 쌍룡-인천',
   dateText: '2032년 3월 15일 05:40', dateShort: '2032.03.15', place: '영종도 · 용유도 해변 → 인천공항 → 청라하늘대교', placeShort: '영종도', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
-  env: { sky: [0x7d858e, 0xa5a9ae, 0xc0beb8], glow: 0xd8a878, glowDir: [0.3, 0.05, 1], fog: 0x9a9fa5, fogD: 0.0021, hemi: [0xc8ccd2, 0x6a665e, 1.0], sun: [0xf0d8c0, 0.95], sunDir: [0.3, 0.35, 1], snow: 0, viewDist: 220, battle: 0.45, windSnd: 0.6, exposure: 1.12, flashes: 0.25, flashDir: [0, -1] }, // an overcast grey morning, as in the reference photos
+  env: { sky: [0x7d858e, 0xa5a9ae, 0xc0beb8], glow: 0xd8a878, glowDir: [0.3, 0.05, 1], fog: 0x9a9fa5, fogD: 0.0021, hemi: [0xc8ccd2, 0x6a665e, 1.0], sun: [0xf0d8c0, 0.95], sunDir: [0.3, 0.35, 1], snow: 0, viewDist: 220, battle: 0.45, windSnd: 0.6, exposure: 1.12, flashes: 0.65, flashDir: [0, -1] }, // an overcast grey morning, as in the reference photos; the guns flickering under the cloud
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
   bounds: [-170, YG.end - 60, 180, 900],
   build(S) { buildYongyu(); G.inY = G.groundAt; G.ygPension = ygFallingPension(80, YG.road0 - 18); G.ygCol = null; G.ygIl = ygTransportPark(); G.ygShipIn = false; G.ddFire = null; G.vehWalls = true; G.swayMul = 2.4; G.vehSlope = true; },
@@ -11960,7 +11981,7 @@ defMission({
           S.later(0.6, () => S.say('상륙함 통제', '독도함, 증속. 제2제대 엄호 위치로.', { radio: true, dur: 2.8 }));
           await S.cam(v3(-150, 3.6, 392), v3(-190, 28, 470), 6.5, (t) => t);
           await S.cam(v3(292, 14, 236), v3(205, 10, 168), 0); S.camFov(50);
-          ddShot(); S.later(1.4, () => S.say('구축함 율곡이이', '율곡이이, 해안 사격 개시. 모래언덕 진지 제압한다.', { radio: true, dur: 3 }));
+          ddShot(); S.later(1.4, () => S.say('함포 통제', '전 상륙 제대, 함포 사격 개시. 해안선 모래언덕 진지에 떨어진다.', { radio: true, dur: 3.2 }));
           await S.cam(v3(286, 11, 168), v3(200, 10, 96), 4.5, (t) => t);
           await S.cam(v3(40, 30, 205), v3(0, 0, 60), 0); S.camFov(58);
           S.later(1.2, () => { for (let i = 0; i < 3; i++) S.later(i * 0.45, () => jetPass([-90 + i * 30, 40, 520], [-60 + i * 30, 60, -900], { speed: 260 })); });
@@ -11978,12 +11999,14 @@ defMission({
         await S.say('한지운 하사', '괜찮다. 내 등만 보고 뛰어.', { dur: 2.6 });
         await S.say('박도현 중위', '서한준! 해치 열고 바깥 봐라!', { dur: 2.2 });
         SFX.metal(mine.root.position.clone().add(v3(0, 2.4, 1)));
-        if (mine.turret) mine.turret.position.x = 1.05; { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(-1.05, -0.25, k); P.ride.off[1] = lerp(0.3, 1.32, k); P.ride.off[2] = lerp(3.75, 1.0, k); P.yaw = lerp(y0, 0.55, k); P.pitch = lerp(P.pitch, 0.02, k); }); } S.missionCard(0.8); // the title as 서한준 comes up through the hatch and sees it all
+        if (mine.turret) mine.turret.position.x = 1.05; { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(-1.05, -0.25, k); P.ride.off[1] = lerp(0.3, 1.32, k); P.ride.off[2] = lerp(3.75, 1.0, k); P.yaw = lerp(y0, 0.55, k); P.pitch = lerp(P.pitch, 0.02, k); }); } S.missionCard(3); // the title two seconds after 서한준 is up through the hatch and looking out
         P.hideVM = false; G.bossMusic = true; G.musicMin = 0.7;
         // the helicopters come in low over us: gunships for the dune line, the troop lift, one of them hit
         S.later(2, () => ygHeloWave(S, mine.root.position.z));
         const ping = S.every(0.35, () => { if (Math.random() < 0.55) { SFX.metal(mine.root.position.clone().add(v3(rand(-1.5, 1.5), 2, rand(-3, 3)))); if (Math.random() < 0.2) G.shake += 0.08; } });
-        const geysers = S.every(0.7, () => { const mp = mine.root.position; const p = v3(mp.x + rand(-60, 60), 0, mp.z + rand(-70, 20)); FX.splash(p, rand(2.5, 4.5)); SFX.explosion(p, 0.8); if (p.distanceTo(mp) < 22) G.shake += 0.4; });
+        /* the run in is not safe: shells walking through the boats, now and then one close enough to throw the sea over the hatch, each burst lighting the water */
+        const geysers = S.every(0.55, () => { const mp = mine.root.position; const near = Math.random() < 0.18; const p = near ? v3(mp.x + pick([-1, 1]) * rand(8, 16), 0, mp.z + rand(-14, 6)) : v3(mp.x + rand(-60, 60), 0, mp.z + rand(-70, 20)); FX.splash(p, near ? 6 : rand(2.5, 4.5)); SFX.explosion(p, near ? 1.6 : 0.8); flashLight(p.clone().add(v3(0, 2, 0)), 0xffb070, near ? 60 : 30, near ? 120 : 80, 0.2); if (p.distanceTo(mp) < 22) G.shake += near ? 0.7 : 0.4;
+          if (near) for (let i = 0; i < 40; i++) particle({ x: p.x, y: 1, z: p.z, vx: (mp.x - p.x) * rand(0.2, 0.5), vy: rand(6, 14), vz: (mp.z - p.z) * rand(0.2, 0.5), life: 1.6, size: 0.8, size1: 2.6, alpha: 0.7, color: [0.85, 0.9, 0.93], grav: 9 }); });
         const mg = S.every(0.12, () => { const mp = mine.root.position; const from = v3(pick([-12, 52]) + rand(-2, 2), YG.land + 2.6, -410); const to = v3(mp.x + rand(-14, 14), rand(0, 3), mp.z + rand(-25, 15)); tracer(from, to, [1, 0.5, 0.3], 450); if (Math.random() < 0.3) FX.splash(to, 0.2); });
         // shore batteries answering: their rounds arc out over us into the sea, trails and all
         const shore = S.every(2.2, () => { const mp = mine.root.position; const from = v3(rand(-200, 200), YG.land + 30, rand(-620, -540)); const t = v3(mp.x + rand(-80, 80), 0, mp.z + rand(-40, 60)); const T = 4.5; new Proj('naval', from, v3((t.x - from.x) / T, (t.y - from.y + 0.5 * 4 * T * T) / T, (t.z - from.z) / T), { target: t, life: T + 2, team: 'enemy', noPlayer: true }); });
@@ -11996,6 +12019,10 @@ defMission({
         await S.until(() => mine.root.position.z < -110);
         await S.say('박도현 중위', '모래언덕 위 적이다! 사격 개시!', { dur: 2 });
         P.noFire = false; P.locked = false; S.hint('해치 밖 · 모래언덕 위 적에게 사격할 수 있어요', 4);
+        // two more boats lost on the way in: one hit and burning, one stopped dead and sinking with men going over the side
+        const lose = (v, msg, who) => { if (!v || v.sunk || v === mine) return; v.sunk = true; v.moving = false; const vp = v.root.position.clone(); explode(vp.clone().add(v3(0, 2, 0)), { noPlayer: true, size: 3, dmg: 0, vdmg: 0 }); flashLight(vp.clone().add(v3(0, 4, 0)), 0xff9040, 90, 160, 0.5); addEmitter(vp.clone().add(v3(0, 1, 0)), 'fire', 1.8, 20, 18); addEmitter(vp.clone().add(v3(0, 3, 0)), 'smoke', 2.4, 3, 30); S.tween(7, (k) => { v.root.position.y = -0.35 - k * 3.2; v.root.rotation.z = k * -0.5; v.root.rotation.x = k * 0.2; }); G.shake += 0.4; S.radio(who, msg, { dur: 2.4 }); };
+        S.until(() => mine.root.position.z < -60).then(() => S.later(0.6, () => lose(acvs[2], '3-03 직격! 3-03 직격! 화재 발생!', '상륙장갑차 3-03')));
+        S.until(() => mine.root.position.z < -210).then(() => lose(acvs[10], '3-11 기동 불능! 침수 중! 전원 하차해서 해안까지 헤엄쳐라!', '상륙장갑차 3-11'));
         S.later(2, () => S.radio('상륙장갑차 3-06', '좌측 3-06, 피격! 침수된다!', { dur: 2.4 }));
         S.later(2.2, () => { const v = acvs[7]; v.sunk = true; v.moving = false; const vp = v.root.position.clone(); explode(vp.clone().add(v3(0, 2, 0)), { noPlayer: true, size: 2.6, dmg: 0, vdmg: 0 }); addEmitter(vp.clone().add(v3(0, 1, 0)), 'fire', 1.6, 20, 16); addEmitter(vp.clone().add(v3(0, 3, 0)), 'smoke', 2, 3, 30); S.tween(6, (k) => { v.root.position.y = -0.35 - k * 3.5; v.root.rotation.z = k * 0.6; }); G.shake += 0.6; });
         await S.until(() => mine.root.position.z < -290);
@@ -12063,7 +12090,10 @@ defMission({
         S.later(4, () => { for (const v of kk) { v.speed = 3.2; col.push(v); } S.later(3, () => { for (const v of col) v.speed = 6.5; }); G.ygCol = col; });
         S.later(1, () => S.radio('기갑 소대', '공기부양정 접안! 전차 하차, 모래언덕 틈으로 올라간다!', { dur: 3 }));
         // the dune MG keeps the beach pinned until the armour knocks the pillboxes out
-        const mgFire = S.every(0.08, () => { const nx = pick([-12, 52]); if (!aliveEnemies('pill' + nx).length) return; const from = v3(nx + rand(-1, 1), YG.land + 2.6, -411); const to = v3(rand(-80, 90), rand(0.2, 1.6), rand(-395, -350)); tracer(from, to, [1, 0.55, 0.3], 480); if (Math.random() < 0.15) FX.dust(to, 2, [0.6, 0.56, 0.5], 0.3); });
+        // mortars walking up and down the sand while we are on it: never right on top of us, often close enough to hurt, and they take our men
+        const mortars = S.every(2.3, () => { if (P.pos.z < -445) return; let p = null; for (let k = 0; k < 8; k++) { const q = v3(P.pos.x + rand(-40, 40), 0, P.pos.z + rand(-40, 25)); if (Math.hypot(q.x - P.pos.x, q.z - P.pos.z) > (Math.random() < 0.2 ? 6.5 : 10)) { p = q; break; } } if (!p) return; p.y = G.groundAt(p.x, p.z);
+          S.later(0.7, () => { explode(p.clone().add(v3(0, 0.4, 0)), { radius: 5, dmg: 45, size: 1.4 }); flashLight(p.clone().add(v3(0, 2, 0)), 0xffa050, 55, 90, 0.25); }); });
+        const mgFire = S.every(0.08, () => { const nx = pick([-12, 52]); if (!aliveEnemies('pill' + nx).length) return; const from = v3(nx + rand(-1, 1), YG.land + 2.6, -411); const to = v3(rand(-80, 90), rand(0.2, 1.6), rand(-395, -350)); tracer(from, to, [1, 0.55, 0.3], 480); if (Math.random() < 0.15) FX.dust(to, 2, [0.6, 0.56, 0.5], 0.3); if (Math.random() < 0.18) flashLight(from, 0xffc070, 14, 34, 0.06); }); // the pillbox guns' muzzle flash lights the dune
         S.later(16, () => { for (const nx of [-12, 52]) S.later(nx < 0 ? 0 : 2.2, () => { const p = v3(nx, YG.land + 1.5, -410); explode(p, { noPlayer: true, size: 2.6, radius: 6, dmg: 900, delayed: false }); addEmitter(p.clone().add(v3(0, 2, 0)), 'smoke', 3, 2.2); S.sayBg('기갑 소대', nx < 0 ? '좌측 토치카 격파!' : '우측 토치카 격파!', { dur: 2 }); }); });
         // the gunships' rockets bring the pension down in front of us
         S.later(24, () => { airPass('cobra', [140, 30, -150], [-200, 36, -700], { speed: 55, rockets: [[80, -474]] }); S.later(4, () => { if (G.ygPension) G.ygPension.fall(); S.sayBg('윤하린 중사', '건물 무너진다! 엎드려!', { dur: 2 }); }); });
@@ -12075,7 +12105,7 @@ defMission({
           [-20, -420, { run: true, fight: 'dune', leave: 8, fightMax: 12 }],
           [-14, -448, { run: true }],
         ], { follow: ['lee', 'yoon', 'han'], label: '박도현 중위를 따라 해안도로로', waitDist: 16 });
-        pr.stop(); S.stop(mgFire);
+        pr.stop(); S.stop(mgFire); S.stop(mortars);
         // beach secured: the ships cease fire (the 율곡이이 and the fleet were still shelling)
         if (G.boats && G.boats.token === G.token && G.boats.navalFire) S.stop(G.boats.navalFire); if (G.ddFire) { S.stop(G.ddFire); G.ddFire = null; }
         S.later(1, () => S.radio('함포 통제', '해안 확보 확인. 함포 사격 중지, 사격 중지.', { dur: 2.6 }));
@@ -12132,7 +12162,7 @@ defMission({
         const fleet = ygFleet(S, mine), sj = fleet.sj; // 세종대왕 and her escorts sailing in through the strait
         S.until(() => mine.pos.z < YG.br0 + 60).then(() => S.env({ fogD: 0.0011 }));
         const bridgeBar = ygBarricade(-2610);
-        S.until(() => mine.pos.z < YG.br0 - 120).then(() => { S.radio('윤하린 중사', '다리 위에 바리케이드! 세종대왕, 사격 요청!', { dur: 2.6 }); S.later(2.2, () => { const t = v3(0, YG.deck + 1, -2614); ygShipShot(sj.localToWorld(sj.userData.gun.clone()), t, 3.6); S.later(3.6, () => { bridgeBar.blow(); S.sayBg('한지운 하사', '날아갔다! 세종대왕 고맙다!', { dur: 2 }); }); }); });
+        S.until(() => mine.pos.z < YG.br0 - 120).then(() => { S.radio('윤하린 중사', '대대, 여기 3분대. 교량 상판 바리케이드, 화력 지원 요청!', { dur: 2.8 }); S.later(2.4, () => S.radio('대대 작전과', '3분대, 해군 함포 지원 연결됐다. 상판 바리케이드에 사격 들어간다. 머리 숙여.', { dur: 3.2 })); S.later(2.2, () => { const t = v3(0, YG.deck + 1, -2614); ygShipShot(sj.localToWorld(sj.userData.gun.clone()), t, 3.6); S.later(3.6, () => { bridgeBar.blow(); S.sayBg('한지운 하사', '바리케이드 날아갔다!', { dur: 1.8 }); }); }); });
         S.until(() => mine.pos.z < YG.pyl - 60).then(() => S.threat('heli', { x: 600, z: -3200, path: [[200, 70, -2900], [60, 60, -2700], [-120, 70, -2900], [40, 66, -3100]], line: '공격 헬기! 다리 오른쪽입니다!' }));
         const amb3 = ambushRun(S, mine, [[12, -2520, 4], [-12, -2830, 5]].map(([x, z, n]) => { carProp(Math.sign(x) * 12.6, z + 6, 0.2, 0x777777, true); return { x, z, n, w: 1.2 }; }));
         S.until(() => mine.pos.z < YG.t1 + 40).then(() => {
@@ -12419,7 +12449,7 @@ function ambushRun(S, ride, groups, o = {}) {
 const GI = { start: 60, collapse: -600, ramp: -900, apt0: -1050, bank: -1440, // ramp: 신월IC, where its ramps peel off; bank: the end of the 경인고속도로, where it becomes 국회대로
   rt: [[0, -1440], [0, -1950], [170, -2280], [20, -2500], [-170, -2690]], sx: 125, sz0: -2240, sz1: -3300, han: -260, // 샛강 (x = sx, and its mouth along z = sz0), 한강 north of x = han
   nb: -1100, rail: 17.4, wall: 18.4, gapZ: -1252, xo0: -750, xo1: -812, // xo: the median crossover
-  rv: -222, rv0: -2240, rv1: -3300, x63: 70, z63: -2960 }; // rv: the riverside road along the 한강 (x = rv, from z = rv0 to rv1); 63빌딩 // nb: the 남부순환로 overpass; gapZ: a stretch of noise wall blown open (the side street the BMP uses)
+  rv: -222, rv0: -2100, rv1: -4300, x63: 70, z63: -2960 }; // rv: the riverside road along the 한강 (x = rv, from z = rv0 to rv1); 63빌딩 // nb: the 남부순환로 overpass; gapZ: a stretch of noise wall blown open (the side street the BMP uses)
 GI.amb5 = [[150, 1, 4], [290, -1, 5], [430, 1, 4], [600, -1, 5], [760, 1, 4], [1040, -1, 5], [1150, 1, 4]]; // 국회대로 ambushes: [distance, side, men]
 GI.snipers = [[-1, -1125, 24], [1, -1170, 30], [-1, -1240, 21], [1, -1305, 33], [-1, -1370, 27]];
 /* the 신월IC ramps: |x| of the ramp's centre line and its height, from where it leaves the carriageway (z = ramp + 40) up to the overpass deck */
@@ -12523,7 +12553,7 @@ function buildGyeongin() {
   for (const z of [-150, -380, -820, -1300]) overpass(z);
   overpass(GI.nb, { gaps: true }); // the 남부순환로, which the 신월IC ramps climb up to
   // the 신월IC ramps on their embankments: exit on the right, the opposite carriageway's entry on the left
-  for (const sx of [-1, 1]) { roadRibbon((z) => sx * giRampX(z), () => 8, GI.nb + 6, GI.ramp + 46, { lift: 0.07 });
+  for (const sx of [-1, 1]) { roadRibbon((z) => sx * giRampX(z), () => 8, GI.nb + 6, GI.ramp + 46, { lift: 0.07, mat: MT.roadDiv(sx > 0) }); // one-way ramps: no centre line
     const pts = []; for (let z = GI.ramp + 30; z >= GI.nb + 6; z -= 8) pts.push(z);
     for (let i = 0; i < pts.length - 1; i++) { giRail(sx * (giRampX(pts[i]) + 4.4), pts[i], sx * (giRampX(pts[i + 1]) + 4.4), pts[i + 1]); if (pts[i] < GI.ramp - 10) giRail(sx * (giRampX(pts[i]) - 4.4), pts[i], sx * (giRampX(pts[i + 1]) - 4.4), pts[i + 1]); } }
   // collapsed overpass: the left half dropped onto the road, a gap stays open on the right lane; rebar hangs out of the broken edges
@@ -12577,15 +12607,15 @@ function buildGukhoe() {
   const R = GI.rt;
   // the road: two carriageways and a median on every leg, a patch at each bend
   for (let i = 0; i < R.length - 1; i++) { const [ax, az] = R[i], [bx, bz] = R[i + 1], L = Math.hypot(bx - ax, bz - az), rot = Math.atan2(bx - ax, bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2, fx = (bx - ax) / L, fz = (bz - az) / L;
-    for (const sd of [-1, 1]) roadStrip(cx - fz * sd * 8, cz + fx * sd * 8, 14, L + 14, rot);
+    for (const sd of [-1, 1]) roadStrip(cx - fz * sd * 8, cz + fx * sd * 8, 14, L + 14, rot, undefined, { mat: MT.roadDiv(sd > 0) }); // divided: the yellow edge line by the median, no centre line in the lanes
     addBox(cx, 0, cz, 0.7, 0.9, L - 18, MT.concrete(), { tile: 3, rotY: rot, collide: false });
     for (const sd of [-1, 1]) addBox(cx - fz * sd * 26, -0.03, cz + fx * sd * 26, 22, 0.06, L + 22, MT.concrete(), { tile: 4, rotY: rot, collide: false, cast: false }); } // pavements and forecourts: this is a city, not a field
   addBox(-70, -0.03, -2780, 330, 0.06, 1010, MT.concrete(), { tile: 5, collide: false, cast: false }); // 여의도
   // the road does not just stop: the last leg runs on to a T with the riverside road (여의서로), which carries on along the 한강 both ways
   { const [ax, az] = R[R.length - 2], [bx, bz] = R[R.length - 1], l = Math.hypot(bx - ax, bz - az), fx = (bx - ax) / l, fz = (bz - az) / l, rot = Math.atan2(fx, fz), ext = Math.abs((GI.rv - bx) / fx) - 8;
-    for (const sd of [-1, 1]) roadStrip(bx + fx * ext / 2 - fz * sd * 8, bz + fz * ext / 2 + fx * sd * 8, 14, ext + 8, rot);
+    for (const sd of [-1, 1]) roadStrip(bx + fx * ext / 2 - fz * sd * 8, bz + fz * ext / 2 + fx * sd * 8, 14, ext + 8, rot, undefined, { mat: MT.roadDiv(sd > 0) });
     addBox(bx + fx * (ext / 2 - 4), 0, bz + fz * (ext / 2 - 4), 0.7, 0.9, ext - 14, MT.concrete(), { tile: 3, rotY: rot, collide: false });
-    for (const sd of [-1, 1]) roadStrip(GI.rv + sd * 4.6, (GI.rv0 + GI.rv1) / 2, 9, GI.rv0 - GI.rv1, 0, 0.03); // a touch higher than the leg's end, so the two never flicker where they meet
+    roadStrip(GI.rv, (GI.rv0 + GI.rv1) / 2, 18, GI.rv0 - GI.rv1, 0, 0.03); // the riverside road is two-way and undivided: one strip, its yellow centre line down the middle // a touch higher than the leg's end, so the two never flicker where they meet
     addBox(GI.rv - 9.7, 0, (GI.rv0 + GI.rv1) / 2, 0.3, 0.9, GI.rv0 - GI.rv1, MT.metal(), { collide: false }); // rail on the river kerb
     for (let z = GI.rv0 - 20; z > GI.rv1; z -= 36) addBox(GI.rv + 10.5, 0, z, 0.25, 9, 0.25, MT.metal(), { collide: false }); // lamps on the city side
     signBoard(bx + fx * (ext - 14) + fz * 19, 5.4, bz + fz * (ext - 14) - fx * 19, '여의서로', { w: 6, bg: '#1e6a3c', sub: '← 마포대교 · 국회의사당 →', ry: rot + Math.PI }); }
@@ -14628,8 +14658,8 @@ function hgBlocks() {
   { const st = rtAt(RT.sSta), nx = st.x + 1495, nz = st.z - 538; // 남산 and its tower, 1.6 km east of 서울역
     const hill = new THREE.Mesh(new THREE.ConeGeometry(700, 240, 14, 1), hgMat('namsan', { color: 0x4e5a44, rough: 1 })); hill.position.set(nx, 100, nz); hill.scale.z = 0.6; G.world.add(hill);
     const tw = hgMat('tower', { color: 0xdcdcd4, rough: 0.6 }); hgMesh(new THREE.CylinderGeometry(4, 9, 150, 12), tw, nx, 290, nz); hgMesh(new THREE.CylinderGeometry(14, 12, 18, 16), tw, nx, 330, nz); hgMesh(new THREE.CylinderGeometry(1.5, 2, 90, 8), tw, nx, 385, nz); }
-  // the street south from the bridge past the fish market to 노량진역, the same section as the bridge decks
-  { const asph = hgMat('asph', { color: 0xffffff, map: 'asphalt', rough: 0.92 }), walk = hgMat('pave', { color: 0xb4ab9c, map: 'concrete', rough: 0.95 }), curb = hgMat('curb', { color: 0xc2c0ba, rough: 0.9 }), z0 = 44, z1 = 470, L = z1 - z0, zc = (z0 + z1) / 2;
+  // the street south from the bridge past the fish market to 노량진역 and on south out of sight (it never just stops), the same section as the bridge decks
+  { const asph = hgMat('asph', { color: 0xffffff, map: 'asphalt', rough: 0.92 }), walk = hgMat('pave', { color: 0xb4ab9c, map: 'concrete', rough: 0.95 }), curb = hgMat('curb', { color: 0xc2c0ba, rough: 0.9 }), z0 = 44, z1 = 930, L = z1 - z0, zc = (z0 + z1) / 2;
     hgMesh(new THREE.BoxGeometry(37, 0.12, L), asph, 0, 0.0, zc, { cast: false }); for (const s of [-1, 1]) { hgMesh(new THREE.BoxGeometry(6, 0.18, L), walk, s * 21.5, 0.09, zc, { cast: false }); hgMesh(new THREE.BoxGeometry(0.3, 0.2, L), curb, s * 18.55, 0.1, zc, { cast: false }); }
     hgMesh(new THREE.BoxGeometry(0.15, 0.02, L), hgMat('lineY', { color: 0xd8b040, rough: 0.6 }), -0.2, 0.07, zc, { cast: false }); hgMesh(new THREE.BoxGeometry(0.15, 0.02, L), hgMat('lineY', { color: 0xd8b040, rough: 0.6 }), 0.2, 0.07, zc, { cast: false });
     const dash = []; for (let z = z0 + 4; z < z1; z += 9) for (const s of [-1, 1]) for (const x of [4.5, 8.0, 11.5, 15.0]) dash.push([s * x, 0.07, z]); hgInst(new THREE.BoxGeometry(0.15, 0.02, 3), hgMat('lineW', { color: 0xdedcd4, rough: 0.6 }), dash, { cast: false });
