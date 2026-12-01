@@ -23,7 +23,7 @@ function convoyLights(z, from, to, n, speed = 6) {
   for (let i = 0; i < n; i++) {
     const g = new THREE.Group(); const x = from + i * 14 * Math.sign(to - from) * -1; g.position.set(x, G.groundAt(x, z), z); G.world.add(g);
     const body = new THREE.Mesh(boxGeo(2.4, 2.2, 6), mat('convoy', { color: 0x1a1c1e })); body.position.y = 1.4; body.rotation.y = Math.PI / 2; g.add(body);
-    const dir = Math.sign(to - from);
+    const dir = Math.sign(to - from); g.userData.dir = dir;
     glow(dir * 3.1, 1.1, 0.8, 0xfff0c0, 4.5, g); glow(dir * 3.1, 1.1, -0.8, 0xfff0c0, 4.5, g); if (i % 3 === 0) { const L = new THREE.PointLight(0xfff0c0, 30, 26, 1.6); L.position.set(dir * 6, 1.2, 0); g.add(L); }
     cars.push(g);
   }

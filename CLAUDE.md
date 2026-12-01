@@ -206,6 +206,7 @@ python build.py                  # (Windows) / python3 build.py
 
 - `S.lead('park', [[x, z, {run, crouch, fight:'ave', leave, until, say:[화자, 대사], bg}], ...])`.
 - 영상 인트로: `introVideo: { file: 'm7-intro.mp4', black, fade, hold }` → 미션 카드보다 먼저 재생.
+- **숫자 키 = 4칸** (2026-12-01): `wSlot(id)` — 1 소총·거치 기관총(거치 우선), 2 권총·저격총, 3 발사기(RPG/대전차미사일/K-SAM/로켓 포드), 4 표적지시기·쌍안경. 같은 칸에 둘이면 그 숫자를 다시 눌러 번갈아(`selectSlot`). **발사기는 한 번에 하나만**: `giveWeapon`이 새 발사기를 주면 다른 발사기는 자동 반납. 남쪽으로 = RPG만(공격 헬기는 아군 비호가 격추), 수도 = 걸을 땐 RPG, K808 해치에 타면 K-SAM으로 바꿔 듦, 철의 겨울 = 대전차미사일 받으면 RPG 반납. 힌트 문구의 키 번호도 이 규칙대로.
 - 무기 id: `rifle`(K-34), `usrifle`(M-27), `pistol`, `rpg`, `atgm`, `binoc`, `desig`(LD-1), `sniper`, `sam`(K-SAM), `m134`, `km19`, `heligl`, `doorgun`, `hrocket`, `k21mg`(K808 K6), `acvmg`, `aa`.
 
 ---

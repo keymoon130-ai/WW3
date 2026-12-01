@@ -339,7 +339,7 @@ defMission({
         S.fade(0, 1.2);
         await S.radio('박도현 중위', '신월IC 3킬로미터 전. 여기서부턴 놈들 구역이다. 눈 똑바로 떠라!', { dur: 3 });
         S.obj('경인고속도로 돌파 — 매복을 제압하라');
-        S.hint('K808 해치 기관총 · 매복조를 하나라도 쓰러뜨리면 후속 차량이 처리해요 · <kbd>2</kbd> 대공미사일', 7);
+        S.hint('K808 해치 기관총 · 매복조를 하나라도 쓰러뜨리면 후속 차량이 처리해요 · <kbd>3</kbd> 대공미사일', 7);
         G.hitMul = 0.6; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2.5) P.hp = Math.min(100, P.hp + 5); });
         const amb = ambushRun(S, mine, [
           { x: -10, z: -150, y: 7.8, n: 5, w: 10 }, { x: 14.6, z: -235, n: 4, w: 1.4 }, { x: -14.6, z: -300, n: 5, w: 1.4 },
@@ -463,7 +463,7 @@ defMission({
         S.obj('후속 K808 제대 대기');
         { const t0 = G.time; await S.until(() => arr.every((v) => v.pi >= v.path.length && (v.cs || 0) < 0.3) || G.time - t0 > 40); }
         for (const k of ['park', 'yoon']) giEmbark(S, S.sq[k], mine); for (const k of ['lee', 'han']) giEmbark(S, S.sq[k], arr[1]);
-        await giBoard(S, mine, [0.45, 2.05, 1.0]); S.give('k21mg');
+        await giBoard(S, mine, [0.45, 2.05, 1.0]); S.give('k21mg'); giveWeapon('sam', false); P.ammo.sam.res = Math.max(P.ammo.sam.res, 2); // the SAM is stowed on the K808: it replaces the RPG while we ride
         for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a && a.alive && hiddenFromView(a.pos)) a.remove(); }
         const col = [...head, ...arr].sort((a, b) => a.pos.z - b.pos.z);
         col.forEach((v, k) => { const lat = v.pos.x < 0 ? -8 : 8; v.path = lane(lat, v.pos.z - 6).filter((p, j, a) => j < a.length - k); v.pi = 0; v.speed = 9; v.o.noDetour = true; v.o.yieldPeople = false; v.stopped = false; });

@@ -337,7 +337,7 @@ defMission({
     G.buses = []; G.bmps = [];
     for (const [z, kind, col] of slots) { const lane = kind === 'b' ? M7L.B : M7L.K, p = L(lane, z);
       if (kind === 'b') { const b = new Vehicle('bus', p.x, p.z, { team: 'ally', armed: false, invuln: true, speed: 0, yieldPeople: false, color: col, acc: 0.9 }); b.yaw = M7.yawS; b.m.root.rotation.y = b.yaw; b.m7lane = lane; G.buses.push(b); }
-      else { const last = G.bmps.length === 4; const v = S.allyBMP(p.x, p.z, M7.yawS, { sam: last, rpg: last, invuln: last, speed: 0, armed: true }); v.o.acc = 1.1; v.m7lane = lane; G.bmps.push(v); } }
+      else { const last = G.bmps.length === 4; const v = S.allyBMP(p.x, p.z, M7.yawS, { sam: false, rpg: last, invuln: last, speed: 0, armed: true }); v.o.acc = 1.1; v.m7lane = lane; G.bmps.push(v); } }
   },
   phases: [
     {
@@ -365,7 +365,13 @@ defMission({
         (async () => {
           await S.wait(12); if (boarded >= NEED) return;
           const hp = [[-60, 45, -150], [10, 35, -60], [50, 38, 20], [-30, 40, 0], [-60, 42, -90]].map(([x, y, z]) => { const p = L(x, z); return [p.x, y, p.z]; }); const h0 = L(-300, -300);
-          await S.threat('heli', { x: h0.x, z: h0.z, path: hp, line: '서한준! 공격 헬기다! K21에서 대공미사일 꺼내!', done: false });
+          /* the attack helicopter is not ours to fight (one launcher: the RPG for the BMP): it makes its runs, then the 비호 at the head
+             of the column puts a missile into it, smoke trail across 세종대로 */
+          const ht = S.threat('heli', { x: h0.x, z: h0.z, path: hp, line: '공격 헬기다! 엎드려! 비호, 저놈 잡아!', done: false, mark: false, noTut: true });
+          S.later(9, () => { const v = G.threatV; if (!v || !v.alive || !v.air) return; const f0 = L(8, 60), from = v3(f0.x, 4, f0.z); S.radio('비호 1호차', '비호, 표적 획득. 발사!', { dur: 2.2 });
+            new Proj('missile', from, v.pos.clone().sub(from).normalize().multiplyScalar(120), { team: 'ally', guide: () => v.pos, turn: 5, accel: 120, vmax: 300, prox: true, life: 6 });
+            S.later(2.2, () => { if (v.alive) v.die(); S.sayBg('한지운 하사', '헬기 떨어진다! 좋았어!', { dur: 2 }); }); });
+          await ht;
           if (boarded >= NEED) return; await S.wait(4); if (boarded >= NEED) return;
           const b0 = L(0, -230); await S.threat('bmp', { x: b0.x, z: b0.z, path: [Ls(0, -150), Ls(-3, -70)], line: '서한준! 정면 BMP! 로켓 쏴!', done: false });
         })();
@@ -390,7 +396,7 @@ defMission({
         for (const k of ['lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) a.remove(); }
         for (const a of G.m7allies) if (a.alive) a.remove();
         m7Riders(mine);
-        giveWeapon('rpg', false); P.ammo.rpg.res = 6; giveWeapon('sam', false); P.ammo.sam.res = 2;
+        giveWeapon('rpg', false); P.ammo.rpg.res = 6; // one launcher: the RPG
         P.ride = { obj: mine.m.root, off: [0, 1.55, 1.7] }; P.yaw = mine.yaw + Math.PI; P.pitch = -0.05; P.yawLim = null; P.noFire = false;
         S.obj('버스 행렬 호위 — 뒤따라오는 적을 막아라');
         S.hint('K21 위에서 뒤쪽을 지키세요 · 로켓은 주기적으로 보급돼요', 6);

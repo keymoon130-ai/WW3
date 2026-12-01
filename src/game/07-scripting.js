@@ -165,7 +165,7 @@ function makeS() {
     pressure(o) { return makePressure(o); },
     /* one big threat: announced on the radio, the player deals with it */
     async threat(kind, o = {}) {
-      tut('th_' + (kind === 'heli' ? 'heli' : kind === 'mg' ? 'mg' : P.weapons.includes('km19') ? 'armor_heli' : 'armor'), kind === 'heli' ? '<b>적 헬기!</b> 대공미사일을 꺼내(장갑차 뒤 노란 마름모 · <kbd>F</kbd>) <kbd>우클릭</kbd>으로 겨누고 LOCK 되면 <kbd>좌클릭</kbd>. 도어건·기관총으로도 떨굴 수 있어요.' : kind === 'mg' ? '<b>기관총 진지</b> — 정면으로 가지 말고 표적지시기나 수류탄으로.' : (P.weapons.includes('km19') ? '<b>적 장갑차!</b> 노란 마름모를 노리고 기관총을 계속 퍼부으세요. 아군 전차도 함께 쏴요.' : '<b>적 장갑차!</b> 총알은 안 들어가요. RPG·로켓으로 노란 마름모를 노리세요. 아군 전차도 함께 쏴요.'), null, 9);
+      if (!o.noTut) tut('th_' + (kind === 'heli' ? 'heli' : kind === 'mg' ? 'mg' : P.weapons.includes('km19') ? 'armor_heli' : 'armor'), kind === 'heli' ? '<b>적 헬기!</b> 대공미사일을 꺼내(장갑차 뒤 노란 마름모 · <kbd>F</kbd>) <kbd>우클릭</kbd>으로 겨누고 LOCK 되면 <kbd>좌클릭</kbd>. 도어건·기관총으로도 떨굴 수 있어요.' : kind === 'mg' ? '<b>기관총 진지</b> — 정면으로 가지 말고 표적지시기나 수류탄으로.' : (P.weapons.includes('km19') ? '<b>적 장갑차!</b> 노란 마름모를 노리고 기관총을 계속 퍼부으세요. 아군 전차도 함께 쏴요.' : '<b>적 장갑차!</b> 총알은 안 들어가요. RPG·로켓으로 노란 마름모를 노리세요. 아군 전차도 함께 쏴요.'), null, 9);
       const who = o.who || '윤하린 중사';
       const lines = { heli: ['공격 헬기 접근! 대공미사일 꺼내십시오!', '적 헬기! 하늘입니다!'], bmp: ['적 BMP 접근! RPG 준비하십시오!', '적 장갑차입니다! 대전차 화기!'], tank: ['적 전차! 로켓으로 잡아야 합니다!', '전차 접근 중입니다!'], mg: ['기관총 진지! 표적지시기로 찍으십시오!', '적 기관총 진지입니다!'] }[kind];
       S.radio(who, o.line || pick(lines), { dur: 2.6 });

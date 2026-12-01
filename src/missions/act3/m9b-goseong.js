@@ -97,7 +97,7 @@ defMission({
         S.obj('브룩스 하사의 표적지시기 줍기', bp.clone().add(v3(0, 0.4, 0)));
         await S.pickupWeapon(bp.x + 0.6, bp.z, 'desig', 'LD-1 표적지시기', 0.4);
         S.obj('표적지시기로 언덕 위 해안 포대에 함포 사격 요청', v3(61, G.groundAt(61, -384) + 3, -384));
-        S.hint('<kbd>3</kbd> 표적지시기 · <kbd>우클릭</kbd> 조준 · <kbd>좌클릭</kbd> 사격 요청', 7);
+        S.hint('<kbd>4</kbd> 표적지시기 · <kbd>우클릭</kbd> 조준 · <kbd>좌클릭</kbd> 사격 요청', 7);
         G.objPos = v3(61, G.groundAt(61, -384) + 3, -384);
         let hit = false; G.onExplode = (pos, o) => { if (Math.hypot(pos.x - 61, pos.z + 382) < 18 && o.src === PT && o.radius >= 10) hit = true; };
         await S.until(() => hit);

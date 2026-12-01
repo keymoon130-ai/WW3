@@ -7153,7 +7153,7 @@ const TUTW = {
   km19: '<b>K-M19 헬기 기관총</b> — <kbd>H</kbd> 기총 카메라 전환. 조종석 옆 사수석이에요. 마우스로 겨누고 <kbd>좌클릭</kbd>을 누르고 있으면 분당 1000발로 쏟아져요. 재장전 없음. 보병과 BMP 같은 경장갑은 녹이지만 <b>전차는 아군 전차가</b> 상대해요.',
   m134: '<b>M134 미니건</b> — 분당 3,000발. <kbd>좌클릭</kbd>을 누르고 있으면 도로를 쓸어버려요. <kbd>H</kbd> 기총 카메라.',
   heligl: '<b>K4 고속유탄발사기</b> — 마우스로 겨누고 <kbd>좌클릭</kbd>을 누르고 있으면 유탄 연사. 재장전 없이 계속 쏴요. 유탄은 포물선으로 떨어지니 살짝 앞쪽을 노리세요. 장갑차도 몇 발이면 터져요.',
-  hrocket: '<b>로켓 포드</b> <kbd>2</kbd> — 장갑차·대공포는 로켓으로. <kbd>1</kbd>로 도어건 복귀.',
+  hrocket: '<b>로켓 포드</b> <kbd>3</kbd> — 장갑차·대공포는 로켓으로. <kbd>1</kbd>로 도어건 복귀.',
 };
 const TUT = { q: [], cur: null, seen: (() => { try { return JSON.parse(localStorage.getItem('tumen_tut2') || '{}'); } catch (e) { return {}; } })() };
 function tut(key, html, pos, dur = 8) {
@@ -7174,13 +7174,22 @@ function tutTick(dt) {
   if (P.ride && !G.cut) tut('ride', '탑승 중이에요. 마우스로 둘러보고 <kbd>좌클릭</kbd>으로 사격하세요. 움직이는 건 차량이 알아서 해요.', null, 7);
   if (!G.cut && G.actors.some((a) => a.alive && a.team === 'enemy' && a.state === 'combat' && a.pos.distanceTo(P.pos) < 60)) tut('combat', '<kbd>우클릭</kbd> 정조준 · <kbd>좌클릭</kbd> 사격 · <kbd>R</kbd> 재장전 · <kbd>G</kbd> 수류탄 · <kbd>C</kbd> 앉아서 엄폐 · <kbd>Shift</kbd> 달리기 · 쓰러진 적 위를 지나가면 탄약을 주워요.', null, 9);
 }
+/* four number keys, four slots: 1 rifle (or the mounted gun you are on), 2 pistol / sniper, 3 the one launcher, 4 designator / binoculars.
+   two things in one slot: press its key again to go from one to the other */
+const wSlot = (id) => { const w = WD[id] || {}; if (['rpg', 'atgm', 'sam', 'hrocket'].includes(id)) return 3; if (id === 'binoc' || id === 'desig') return 4; if (id === 'pistol' || id === 'sniper') return 2; return 1; };
+function selectSlot(n) {
+  const idx = P.weapons.map((id, i) => [id, i]).filter(([id]) => wSlot(id) === n).sort((a, b) => (WD[b[0]].mounted ? 1 : 0) - (WD[a[0]].mounted ? 1 : 0)).map(([, i]) => i); if (!idx.length) return;
+  const at = idx.indexOf(P.nextW ?? P.cur); switchTo(at >= 0 ? idx[(at + 1) % idx.length] : idx[0]);
+}
 function giveWeapon(id, select = true, ammo) {
   if (TUTW[id]) tut('w_' + id, TUTW[id], null, 9);
+  // one launcher at a time: taking a new one leaves the old one behind
+  if (wSlot(id) === 3 && !WD[id].mounted) for (const o of P.weapons.filter((o) => o !== id && wSlot(o) === 3 && !WD[o].mounted)) takeWeapon(o);
   if (!P.weapons.includes(id)) { P.weapons.push(id); P.ammo[id] = { mag: WD[id].mag ?? 0, res: ammo ?? WD[id].res ?? 0 }; }
   else if (ammo !== undefined) P.ammo[id].res = ammo;
   if (select) switchTo(P.weapons.indexOf(id));
 }
-function takeWeapon(id) { const i = P.weapons.indexOf(id); if (i < 0) return; P.weapons.splice(i, 1); if (P.cur > i) P.cur--; P.cur = Math.max(0, Math.min(P.cur, P.weapons.length - 1)); P.nextW = null; P.switchT = 0; buildViewmodel(); }
+function takeWeapon(id) { const i = P.weapons.indexOf(id); if (i < 0) return; const held = P.cur === i; P.weapons.splice(i, 1); if (P.cur > i) P.cur--; if (held && P.weapons.length) { const r = P.weapons.findIndex((w) => wSlot(w) === 1); if (r >= 0) P.cur = r; } /* the hands go back to the rifle */ P.cur = Math.max(0, Math.min(P.cur, P.weapons.length - 1)); P.nextW = null; P.switchT = 0; buildViewmodel(); }
 function switchTo(i) { if (i < 0 || i >= P.weapons.length || (i === P.cur && VM.id === curId())) return; P.nextW = i; P.switchT = 0.45; P.reloadT = 0; }
 function setPlayer(x, z, yaw = 0, y) { P.pos.set(x, y ?? floorAt(x, z, 100), z); if (y === undefined) P.pos.y = G.groundAt(x, z); P.pos.y = floorAt(x, z, P.pos.y + 0.5); P.yaw = yaw; P.pitch = 0; P.vel.set(0, 0, 0); }
 
@@ -7305,7 +7314,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyC') P.crouchOn = !P.crouchOn;
   if (e.code === 'KeyN' && G.nvgAvail) { G.nvg = !G.nvg; SFX.click(); }
   if (e.code === 'KeyH' && G.gunCamPod && P.ride && ['km19', 'm134'].includes(curId())) { G.gunCam = !G.gunCam; SFX.click(); }
-  if (e.code.startsWith('Digit')) { const i = +e.code.slice(5) - 1; if (i >= 0 && i < P.weapons.length) switchTo(i); }
+  if (e.code.startsWith('Digit')) { const n = +e.code.slice(5); if (n >= 1 && n <= 4) selectSlot(n); }
   if (e.code === 'KeyQ' || e.code === 'KeyX') { if (P.weapons.length > 1) switchTo((P.cur + 1) % P.weapons.length); }
 });
 addEventListener('keyup', (e) => { K[e.code] = false; });
@@ -8016,7 +8025,7 @@ function makeS() {
     pressure(o) { return makePressure(o); },
     /* one big threat: announced on the radio, the player deals with it */
     async threat(kind, o = {}) {
-      tut('th_' + (kind === 'heli' ? 'heli' : kind === 'mg' ? 'mg' : P.weapons.includes('km19') ? 'armor_heli' : 'armor'), kind === 'heli' ? '<b>적 헬기!</b> 대공미사일을 꺼내(장갑차 뒤 노란 마름모 · <kbd>F</kbd>) <kbd>우클릭</kbd>으로 겨누고 LOCK 되면 <kbd>좌클릭</kbd>. 도어건·기관총으로도 떨굴 수 있어요.' : kind === 'mg' ? '<b>기관총 진지</b> — 정면으로 가지 말고 표적지시기나 수류탄으로.' : (P.weapons.includes('km19') ? '<b>적 장갑차!</b> 노란 마름모를 노리고 기관총을 계속 퍼부으세요. 아군 전차도 함께 쏴요.' : '<b>적 장갑차!</b> 총알은 안 들어가요. RPG·로켓으로 노란 마름모를 노리세요. 아군 전차도 함께 쏴요.'), null, 9);
+      if (!o.noTut) tut('th_' + (kind === 'heli' ? 'heli' : kind === 'mg' ? 'mg' : P.weapons.includes('km19') ? 'armor_heli' : 'armor'), kind === 'heli' ? '<b>적 헬기!</b> 대공미사일을 꺼내(장갑차 뒤 노란 마름모 · <kbd>F</kbd>) <kbd>우클릭</kbd>으로 겨누고 LOCK 되면 <kbd>좌클릭</kbd>. 도어건·기관총으로도 떨굴 수 있어요.' : kind === 'mg' ? '<b>기관총 진지</b> — 정면으로 가지 말고 표적지시기나 수류탄으로.' : (P.weapons.includes('km19') ? '<b>적 장갑차!</b> 노란 마름모를 노리고 기관총을 계속 퍼부으세요. 아군 전차도 함께 쏴요.' : '<b>적 장갑차!</b> 총알은 안 들어가요. RPG·로켓으로 노란 마름모를 노리세요. 아군 전차도 함께 쏴요.'), null, 9);
       const who = o.who || '윤하린 중사';
       const lines = { heli: ['공격 헬기 접근! 대공미사일 꺼내십시오!', '적 헬기! 하늘입니다!'], bmp: ['적 BMP 접근! RPG 준비하십시오!', '적 장갑차입니다! 대전차 화기!'], tank: ['적 전차! 로켓으로 잡아야 합니다!', '전차 접근 중입니다!'], mg: ['기관총 진지! 표적지시기로 찍으십시오!', '적 기관총 진지입니다!'] }[kind];
       S.radio(who, o.line || pick(lines), { dur: 2.6 });
@@ -8728,7 +8737,7 @@ function convoyLights(z, from, to, n, speed = 6) {
   for (let i = 0; i < n; i++) {
     const g = new THREE.Group(); const x = from + i * 14 * Math.sign(to - from) * -1; g.position.set(x, G.groundAt(x, z), z); G.world.add(g);
     const body = new THREE.Mesh(boxGeo(2.4, 2.2, 6), mat('convoy', { color: 0x1a1c1e })); body.position.y = 1.4; body.rotation.y = Math.PI / 2; g.add(body);
-    const dir = Math.sign(to - from);
+    const dir = Math.sign(to - from); g.userData.dir = dir;
     glow(dir * 3.1, 1.1, 0.8, 0xfff0c0, 4.5, g); glow(dir * 3.1, 1.1, -0.8, 0xfff0c0, 4.5, g); if (i % 3 === 0) { const L = new THREE.PointLight(0xfff0c0, 30, 26, 1.6); L.position.set(dir * 6, 1.2, 0); g.add(L); }
     cars.push(g);
   }
@@ -8855,10 +8864,15 @@ defMission({
         S.give('binoc');
         S.obj('쌍안경으로 강 건너편 관측');
         S.hint('<kbd>우클릭</kbd> 쌍안경 보기 · 북쪽 강 건너를 살펴보세요', 6);
-        const cars = convoyLights(-150, -260, 300, 22, 7);
-        convoyLights(-175, 320, -280, 18, 6); convoyLights(-200, -300, 300, 14, 5);
-        await S.until(() => P.ads > 0.9 && camera.getWorldDirection(v3()).z < -0.85);
-        await S.wait(2.5);
+        /* the columns are already strung across the far bank in front of the post (not driving in from off-screen), each truck
+           throwing a cone of headlight down the road so it reads side-on; the marker sits on the nearest column; the line only comes
+           once a truck's lights have actually been held in the binoculars */
+        const cars = [...convoyLights(-150, 70, 300, 22, 7), ...convoyLights(-175, -40, -280, 18, 6), ...convoyLights(-200, 110, 300, 14, 5)];
+        { const beamM = new THREE.MeshBasicMaterial({ color: 0xffc46a, transparent: true, opacity: 0.13, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), bg = new THREE.ConeGeometry(2.6, 16, 12, 1, true); bg.translate(0, -8, 0);
+          for (const g of cars) { const dir = g.userData.dir || 1, b = new THREE.Mesh(bg, beamM); b.rotation.z = dir > 0 ? Math.PI / 2 : -Math.PI / 2; b.position.set(dir * 3.2, 1.0, 0); g.add(b); } }
+        S.later(8, () => { if (P.ads < 0.5) S.hint('강 건너 <b>움직이는 불빛</b>에 쌍안경을 맞춰 보세요', 5); });
+        { let seen = 0, lt = G.time; await S.until(() => { const dt = G.time - lt; lt = G.time; const f = camera.getWorldDirection(v3()), c = camera.position;
+          const hit = P.ads > 0.9 && cars.some((g) => g.position.clone().add(v3(0, 1.2, 0)).sub(c).normalize().dot(f) > 0.9945); seen = hit ? seen + dt : 0; return seen >= 1.2; }); } // a truck within ~6° of the centre for 1.2 s
         await S.say('서한준', '…병장님. 강 건너에 차량 불빛이 계속 움직입니다.', { dur: 3 });
         await S.say('최민석 병장', '이 시간에? 어디 봐.', { dur: 2 });
         moveSq(S, 'choi', 0.6, -33.9);
@@ -10164,7 +10178,7 @@ defMission({
     G.buses = []; G.bmps = [];
     for (const [z, kind, col] of slots) { const lane = kind === 'b' ? M7L.B : M7L.K, p = L(lane, z);
       if (kind === 'b') { const b = new Vehicle('bus', p.x, p.z, { team: 'ally', armed: false, invuln: true, speed: 0, yieldPeople: false, color: col, acc: 0.9 }); b.yaw = M7.yawS; b.m.root.rotation.y = b.yaw; b.m7lane = lane; G.buses.push(b); }
-      else { const last = G.bmps.length === 4; const v = S.allyBMP(p.x, p.z, M7.yawS, { sam: last, rpg: last, invuln: last, speed: 0, armed: true }); v.o.acc = 1.1; v.m7lane = lane; G.bmps.push(v); } }
+      else { const last = G.bmps.length === 4; const v = S.allyBMP(p.x, p.z, M7.yawS, { sam: false, rpg: last, invuln: last, speed: 0, armed: true }); v.o.acc = 1.1; v.m7lane = lane; G.bmps.push(v); } }
   },
   phases: [
     {
@@ -10192,7 +10206,13 @@ defMission({
         (async () => {
           await S.wait(12); if (boarded >= NEED) return;
           const hp = [[-60, 45, -150], [10, 35, -60], [50, 38, 20], [-30, 40, 0], [-60, 42, -90]].map(([x, y, z]) => { const p = L(x, z); return [p.x, y, p.z]; }); const h0 = L(-300, -300);
-          await S.threat('heli', { x: h0.x, z: h0.z, path: hp, line: '서한준! 공격 헬기다! K21에서 대공미사일 꺼내!', done: false });
+          /* the attack helicopter is not ours to fight (one launcher: the RPG for the BMP): it makes its runs, then the 비호 at the head
+             of the column puts a missile into it, smoke trail across 세종대로 */
+          const ht = S.threat('heli', { x: h0.x, z: h0.z, path: hp, line: '공격 헬기다! 엎드려! 비호, 저놈 잡아!', done: false, mark: false, noTut: true });
+          S.later(9, () => { const v = G.threatV; if (!v || !v.alive || !v.air) return; const f0 = L(8, 60), from = v3(f0.x, 4, f0.z); S.radio('비호 1호차', '비호, 표적 획득. 발사!', { dur: 2.2 });
+            new Proj('missile', from, v.pos.clone().sub(from).normalize().multiplyScalar(120), { team: 'ally', guide: () => v.pos, turn: 5, accel: 120, vmax: 300, prox: true, life: 6 });
+            S.later(2.2, () => { if (v.alive) v.die(); S.sayBg('한지운 하사', '헬기 떨어진다! 좋았어!', { dur: 2 }); }); });
+          await ht;
           if (boarded >= NEED) return; await S.wait(4); if (boarded >= NEED) return;
           const b0 = L(0, -230); await S.threat('bmp', { x: b0.x, z: b0.z, path: [Ls(0, -150), Ls(-3, -70)], line: '서한준! 정면 BMP! 로켓 쏴!', done: false });
         })();
@@ -10217,7 +10237,7 @@ defMission({
         for (const k of ['lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) a.remove(); }
         for (const a of G.m7allies) if (a.alive) a.remove();
         m7Riders(mine);
-        giveWeapon('rpg', false); P.ammo.rpg.res = 6; giveWeapon('sam', false); P.ammo.sam.res = 2;
+        giveWeapon('rpg', false); P.ammo.rpg.res = 6; // one launcher: the RPG
         P.ride = { obj: mine.m.root, off: [0, 1.55, 1.7] }; P.yaw = mine.yaw + Math.PI; P.pitch = -0.05; P.yawLim = null; P.noFire = false;
         S.obj('버스 행렬 호위 — 뒤따라오는 적을 막아라');
         S.hint('K21 위에서 뒤쪽을 지키세요 · 로켓은 주기적으로 보급돼요', 6);
@@ -11943,7 +11963,7 @@ defMission({
         const driveTo = (z, sp = 9) => col.forEach((v, i) => { const end = z + order[i] * 22, pts = []; for (let zz = v.pos.z - 12; zz > end; zz -= 12) pts.push(v3(ygCx(zz) + lanes[i], 0, zz)); pts.push(v3(ygCx(end) + lanes[i], 0, end)); v.path = pts; v.pi = 0; v.speed = sp; v.stopped = false; });
         S.obj('인천공항 남쪽 도로 돌파 — 영종으로');
         S.env({ fogD: 0.0013 }); driveTo(YG.air1 - 40);
-        S.hint('K808 해치 기관총 · 매복조를 하나라도 쓰러뜨리면 후속 차량이 처리해요 · <kbd>2</kbd> 대공미사일', 6);
+        S.hint('K808 해치 기관총 · 매복조를 하나라도 쓰러뜨리면 후속 차량이 처리해요 · <kbd>3</kbd> 대공미사일', 6);
         // cover where the ambushes wait: wrecks on the verge, the airport's ground equipment behind the fence
         const grp = [[16, -660, 4], [-34, -800, 5], [17, -960, 4], [-34, -1120, 5], [17, -1330, 5]].map(([x, z, n]) => { const c = ygCx(z); carProp(c + Math.sign(x) * (Math.abs(x) - 1.6), z + 6, 0.3 + ygYaw(z), 0x4a5560, true); if (x > 0) carProp(c + x + 2, z + 9.5, -0.2 + ygYaw(z), 0x6a2a2a, true, true); return { x: c + x, z, n, w: 1.4 }; });
         const amb = ambushRun(S, mine, grp);
@@ -12123,7 +12143,7 @@ defMission({
         S.obj('브룩스 하사의 표적지시기 줍기', bp.clone().add(v3(0, 0.4, 0)));
         await S.pickupWeapon(bp.x + 0.6, bp.z, 'desig', 'LD-1 표적지시기', 0.4);
         S.obj('표적지시기로 언덕 위 해안 포대에 함포 사격 요청', v3(61, G.groundAt(61, -384) + 3, -384));
-        S.hint('<kbd>3</kbd> 표적지시기 · <kbd>우클릭</kbd> 조준 · <kbd>좌클릭</kbd> 사격 요청', 7);
+        S.hint('<kbd>4</kbd> 표적지시기 · <kbd>우클릭</kbd> 조준 · <kbd>좌클릭</kbd> 사격 요청', 7);
         G.objPos = v3(61, G.groundAt(61, -384) + 3, -384);
         let hit = false; G.onExplode = (pos, o) => { if (Math.hypot(pos.x - 61, pos.z + 382) < 18 && o.src === PT && o.radius >= 10) hit = true; };
         await S.until(() => hit);
@@ -12570,7 +12590,7 @@ defMission({
         S.fade(0, 1.2);
         await S.radio('박도현 중위', '신월IC 3킬로미터 전. 여기서부턴 놈들 구역이다. 눈 똑바로 떠라!', { dur: 3 });
         S.obj('경인고속도로 돌파 — 매복을 제압하라');
-        S.hint('K808 해치 기관총 · 매복조를 하나라도 쓰러뜨리면 후속 차량이 처리해요 · <kbd>2</kbd> 대공미사일', 7);
+        S.hint('K808 해치 기관총 · 매복조를 하나라도 쓰러뜨리면 후속 차량이 처리해요 · <kbd>3</kbd> 대공미사일', 7);
         G.hitMul = 0.6; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2.5) P.hp = Math.min(100, P.hp + 5); });
         const amb = ambushRun(S, mine, [
           { x: -10, z: -150, y: 7.8, n: 5, w: 10 }, { x: 14.6, z: -235, n: 4, w: 1.4 }, { x: -14.6, z: -300, n: 5, w: 1.4 },
@@ -12694,7 +12714,7 @@ defMission({
         S.obj('후속 K808 제대 대기');
         { const t0 = G.time; await S.until(() => arr.every((v) => v.pi >= v.path.length && (v.cs || 0) < 0.3) || G.time - t0 > 40); }
         for (const k of ['park', 'yoon']) giEmbark(S, S.sq[k], mine); for (const k of ['lee', 'han']) giEmbark(S, S.sq[k], arr[1]);
-        await giBoard(S, mine, [0.45, 2.05, 1.0]); S.give('k21mg');
+        await giBoard(S, mine, [0.45, 2.05, 1.0]); S.give('k21mg'); giveWeapon('sam', false); P.ammo.sam.res = Math.max(P.ammo.sam.res, 2); // the SAM is stowed on the K808: it replaces the RPG while we ride
         for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a && a.alive && hiddenFromView(a.pos)) a.remove(); }
         const col = [...head, ...arr].sort((a, b) => a.pos.z - b.pos.z);
         col.forEach((v, k) => { const lat = v.pos.x < 0 ? -8 : 8; v.path = lane(lat, v.pos.z - 6).filter((p, j, a) => j < a.length - k); v.pi = 0; v.speed = 9; v.o.noDetour = true; v.o.yieldPeople = false; v.stopped = false; });
