@@ -85,7 +85,7 @@ function ygHeloWave(S, z0) {
 }
 
 defMission({
-  cardAt: 'manual', id: 'm9', act: '3막 · 반격', num: '미션 9', title: '작전명 쌍룡-인천',
+  id: 'm9', act: '3막 · 반격', num: '미션 9', title: '작전명 쌍룡-인천',
   dateText: '2032년 3월 15일 05:40', dateShort: '2032.03.15', place: '영종도 · 용유도 해변 → 인천공항 → 청라하늘대교', placeShort: '영종도', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x7d858e, 0xa5a9ae, 0xc0beb8], glow: 0xd8a878, glowDir: [0.3, 0.05, 1], fog: 0x9a9fa5, fogD: 0.0021, hemi: [0xc8ccd2, 0x6a665e, 1.0], sun: [0xf0d8c0, 0.95], sunDir: [0.3, 0.35, 1], snow: 0, viewDist: 220, battle: 0.45, windSnd: 0.6, exposure: 1.12, flashes: 0.25, flashDir: [0, -1] }, // an overcast grey morning, as in the reference photos
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
@@ -191,7 +191,7 @@ defMission({
         const wave = (dx, delay) => S.later(delay, () => { const mp = mine.root.position;
           [[0, 0], [-34, 26], [34, 26], [-68, 52], [68, 52]].forEach(([ox, oz], j) => { const x = mp.x + dx + ox; const tx = [x - 30, x - 10, x + 10, x + 30].map((bx) => [bx + rand(-6, 6), -420 - rand(0, 40)]);
             jetPass([x, 85 + j * 3, mp.z + 520 + oz], [x + rand(-20, 20), 120, -1400], { speed: 230, bombs: tx, noPlayer: true, dmg: 0 }); }); });
-        wave(0, 1.5); wave(-90, 7); wave(80, 12); S.missionCard(2.2); // the title as the first fighters scream over the hatch
+        wave(0, 1.5); wave(-90, 7); wave(80, 12);
         await S.until(() => mine.root.position.z < -110);
         await S.say('박도현 중위', '모래언덕 위 적이다! 사격 개시!', { dur: 2 });
         P.noFire = false; P.locked = false; S.hint('해치 밖 · 모래언덕 위 적에게 사격할 수 있어요', 4);

@@ -8302,10 +8302,9 @@ async function startMission(idx, phase = 0, keepSub = false) {
     if (ph0.setup) ph0.setup(S);
     if (phase === 0 && m.introVideo) await runVideo(S, m.introVideo.file, m.introVideo); // the opening film comes before everything
     /* the title card no longer holds the start: the mission opens straight into its own scenes; the card types itself over the play
-       about two seconds after the player first has control (films, maps and cutscenes over) — or, where a mission names its moment
-       (cardAt: 'manual'), exactly then, through S.missionCard() */
+       in every mission at the moment the opening black lifts (after any film or map briefing; cutscenes included) */
     G.cardShown = phase > 0 || m.card === false;
-    if (phase === 0) { S.fade(0, 1.8); if (!G.cardShown && m.cardAt !== 'manual') autoCard(S, m); }
+    if (phase === 0) { S.fade(0, 1.8); if (!G.cardShown) autoCard(S, m); }
     else toast('체크포인트');
     for (let i = phase; i < m.phases.length; i++) {
       const ph = m.phases[i];
@@ -8320,8 +8319,8 @@ async function startMission(idx, phase = 0, keepSub = false) {
 function autoCard(S, m) {
   const tok = G.token; let ok = 0, t = 0;
   G.updaters.push((dt) => { if (G.token !== tok || G.cardShown) return true; t += dt;
-    const br = $('brief'), ready = G.mode === 'play' && !G.paused && !G.cut && !G.inVideo && !P.frozen && (!br || br.hidden || !br.classList.contains('on')) && +getComputedStyle($('fade')).opacity < 0.15;
-    ok = ready ? ok + dt : 0; if (ok >= 2 || t > 120) { missionCard(S, m); return true; } });
+    const br = $('brief'), ready = G.mode === 'play' && !G.paused && !G.inVideo && (!br || br.hidden || !br.classList.contains('on')) && +getComputedStyle($('fade')).opacity < 0.15;
+    ok = ready ? ok + dt : 0; if (ok >= 0.1 || t > 120) { missionCard(S, m); return true; } }); // the moment the opening black lifts
 }
 async function missionCard(S, m) {
   if (G.cardShown) return; G.cardShown = true;
@@ -10390,7 +10389,7 @@ function makeOpsMap() {
   return { tex: t, S: S_, draw };
 }
 defMission({
-  cardAt: 'manual', id: 'm8', act: '2막 · 대후퇴', num: '미션 8', title: '잠룡(潛龍)',
+  id: 'm8', act: '2막 · 대후퇴', num: '미션 8', title: '잠룡(潛龍)',
   dateText: '2032년 3월 10일 07:00', dateShort: '2032.03.10', place: '평택 연합군 기지', placeShort: '평택 기지', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x6a8098, 0xb8b0a0, 0xc8b8a0], glow: 0xf0c080, glowDir: [1, 0.08, 0.2], fog: 0xb0aca4, fogD: 0.003, hemi: [0xd8dce4, 0x5a5448, 0.9], sun: [0xffe0c0, 1.1], sunDir: [1, 0.4, 0.3], snow: 0, viewDist: 140, battle: 0, windSnd: 0.25, exposure: 1 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 0, noFire: true },
@@ -10424,7 +10423,7 @@ defMission({
           { t: '한국군은 그 바로 아래에서 한 달째 전선을 붙잡고 있다.' },
           { t: '그사이 미군과 UN군이 평택으로 모여들었다.', map: { hot: 'pyeong', labels: [{ at: [127.15, 36.93], text: '연합군 집결', col: '#7fd6ff' }] } },
           { t: '이제, 반격을 준비한다.' }] });
-        S.fade(0, 1.5); S.missionCard(2); // the title two seconds after the map
+        S.fade(0, 1.5);
         // fighters launching off the runway
         const launch = S.every(14, () => jetPass([300, 2, -160], [-500, 120, -160], { speed: 120 }));
         S.later(3, () => new Vehicle('heli', 300, 200, { team: 'ally', armed: false, invuln: true, path: [[100, 40, 0], [-150, 35, -40], [-400, 60, -100]], speed: 30 }));
@@ -11725,7 +11724,7 @@ function ygHeloWave(S, z0) {
 }
 
 defMission({
-  cardAt: 'manual', id: 'm9', act: '3막 · 반격', num: '미션 9', title: '작전명 쌍룡-인천',
+  id: 'm9', act: '3막 · 반격', num: '미션 9', title: '작전명 쌍룡-인천',
   dateText: '2032년 3월 15일 05:40', dateShort: '2032.03.15', place: '영종도 · 용유도 해변 → 인천공항 → 청라하늘대교', placeShort: '영종도', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x7d858e, 0xa5a9ae, 0xc0beb8], glow: 0xd8a878, glowDir: [0.3, 0.05, 1], fog: 0x9a9fa5, fogD: 0.0021, hemi: [0xc8ccd2, 0x6a665e, 1.0], sun: [0xf0d8c0, 0.95], sunDir: [0.3, 0.35, 1], snow: 0, viewDist: 220, battle: 0.45, windSnd: 0.6, exposure: 1.12, flashes: 0.25, flashDir: [0, -1] }, // an overcast grey morning, as in the reference photos
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
@@ -11831,7 +11830,7 @@ defMission({
         const wave = (dx, delay) => S.later(delay, () => { const mp = mine.root.position;
           [[0, 0], [-34, 26], [34, 26], [-68, 52], [68, 52]].forEach(([ox, oz], j) => { const x = mp.x + dx + ox; const tx = [x - 30, x - 10, x + 10, x + 30].map((bx) => [bx + rand(-6, 6), -420 - rand(0, 40)]);
             jetPass([x, 85 + j * 3, mp.z + 520 + oz], [x + rand(-20, 20), 120, -1400], { speed: 230, bombs: tx, noPlayer: true, dmg: 0 }); }); });
-        wave(0, 1.5); wave(-90, 7); wave(80, 12); S.missionCard(2.2); // the title as the first fighters scream over the hatch
+        wave(0, 1.5); wave(-90, 7); wave(80, 12);
         await S.until(() => mine.root.position.z < -110);
         await S.say('박도현 중위', '모래언덕 위 적이다! 사격 개시!', { dur: 2 });
         P.noFire = false; P.locked = false; S.hint('해치 밖 · 모래언덕 위 적에게 사격할 수 있어요', 4);
@@ -12025,7 +12024,7 @@ defMission({
 });
 
 defMission({
-  cardAt: 'manual', id: 'm9b', act: '3막 · 반격', num: '미션 10', title: '작전명 쌍룡-고성',
+  id: 'm9b', act: '3막 · 반격', num: '미션 10', title: '작전명 쌍룡-고성',
   dateText: '2032년 3월 15일 04:40', dateShort: '2032.03.15', place: '동해 · 강원도 고성 해안', placeShort: '고성', who: '에단 콜 하사 · 미 해병대', whoShort: '에단 콜',
   env: { sky: [0x3a4250, 0x7c8088, 0x989490], glow: 0xe0b080, glowDir: [0, 0.06, 1], fog: 0x7c8088, fogD: 0.0045, hemi: [0xa8b0bc, 0x484846, 0.72], sun: [0xf0d0b0, 0.6], sunDir: [0.1, 0.3, 1], snow: 0, viewDist: 120, battle: 0.4, windSnd: 0.6 },
   allyStyle: 'usmc', loadout: { weapons: ['usrifle', 'pistol'], nades: 4 },
@@ -12083,7 +12082,7 @@ defMission({
           { key: 'brooks', name: '브룩스 하사', x: P.pos.x - 1, z: P.pos.z + 2.5, o: { style: 'usmc' } },
         ]);
         for (let i = 0; i < 16; i++) { const a = ally(rand(-70, 90), rand(-325, -312), { style: 'usmc', hp: 120 }); beachRun(a, -346); }
-        S.missionCard(1.5); // the title as we run for the shore
+
         // LCACs beach alongside the AAVs and put Marine tanks ashore
         const gHov = (G.gHov && G.gHov.token === G.token ? G.gHov.list : [-52, 38, 96].map((x) => { const h = makeHover(); h.position.x = x; G.world.add(h); return h; })).map((h) => { h.position.set(h.position.x, G.groundAt(h.position.x, -306) + 0.3, -306); for (const t of h.userData.tanks || []) t.root.visible = false; if (h.userData.ramp) h.userData.ramp.rotation.x = -1.2; return h; });
         G.goseongTanks = [[-52, -44], [38, 30], [96, 84]].flatMap(([hx, tx]) => [-2.6, 2.6].map((dx) => [hx + dx, tx + dx * 2.4])).map(([hx, tx]) => new Vehicle('tank', hx, -308, { team: 'ally', armed: true, invuln: true, speed: 3, path: [[tx, -330], [tx, -342]], color: 0x8c7d5a, reload: 5, range: 170, accurate: true, yieldPeople: false }));
@@ -13083,7 +13082,7 @@ function m11Roof(tag, pts, marked) { for (const [x0, z] of pts) { const x = RX(x
 
 /* ========== MISSION 11 「북쪽으로」 ========== */
 defMission({
-  cardAt: 'manual', id: 'm10', act: '3막 · 반격', num: '미션 12', title: '북쪽으로',
+  id: 'm10', act: '3막 · 반격', num: '미션 12', title: '북쪽으로',
   dateText: '2032년 3월 28일 06:30', dateShort: '2032.03.28', place: '서울 · 노량진역 → 한강대교 → 서울역 → 광화문', placeShort: '서울 탈환', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x7b8ea4, 0xc0bcb0, 0xd0c4b0], glow: 0xffd2a0, glowDir: [0.7, 0.12, 0.3], fog: 0xbcbab4, fogD: 0.0011, hemi: [0xd4dae2, 0x5a5650, 0.95], sun: [0xfff0dc, 1.35], sunDir: [0.75, 0.55, 0.35], exposure: 1.0, viewDist: 900, battle: 0.5, flashes: 0.08, windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
@@ -13097,7 +13096,6 @@ defMission({
         G.menMul = 1.8; // their infantry is everywhere
         m10RadioNet(S); m10Retakes(S); m10CAS(S);
         S.later(9, () => S.sayBg('한지운 하사', '노량진역… 저기서 마지막 열차 탔었지. 반은 아직 저렇게 주저앉아 있네.', { radio: true, dur: 3.4 }));
-        S.until(() => P.pos.z < HG.S + 10 || G.time > 90).then(() => S.missionCard(), () => {}); // the title as the helicopter crosses onto 한강대교
         await hgFlight(S, { story: true, z0: 390, gun: 'm134' });
         G.menMul = 1;
         await S.radio('박도현 중위', '광장 확보! 독수리 2-1, 내려 줘! 분대, 하차!', { dur: 2.6 });

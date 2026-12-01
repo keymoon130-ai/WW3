@@ -141,10 +141,9 @@ async function startMission(idx, phase = 0, keepSub = false) {
     if (ph0.setup) ph0.setup(S);
     if (phase === 0 && m.introVideo) await runVideo(S, m.introVideo.file, m.introVideo); // the opening film comes before everything
     /* the title card no longer holds the start: the mission opens straight into its own scenes; the card types itself over the play
-       about two seconds after the player first has control (films, maps and cutscenes over) — or, where a mission names its moment
-       (cardAt: 'manual'), exactly then, through S.missionCard() */
+       in every mission at the moment the opening black lifts (after any film or map briefing; cutscenes included) */
     G.cardShown = phase > 0 || m.card === false;
-    if (phase === 0) { S.fade(0, 1.8); if (!G.cardShown && m.cardAt !== 'manual') autoCard(S, m); }
+    if (phase === 0) { S.fade(0, 1.8); if (!G.cardShown) autoCard(S, m); }
     else toast('체크포인트');
     for (let i = phase; i < m.phases.length; i++) {
       const ph = m.phases[i];
@@ -159,8 +158,8 @@ async function startMission(idx, phase = 0, keepSub = false) {
 function autoCard(S, m) {
   const tok = G.token; let ok = 0, t = 0;
   G.updaters.push((dt) => { if (G.token !== tok || G.cardShown) return true; t += dt;
-    const br = $('brief'), ready = G.mode === 'play' && !G.paused && !G.cut && !G.inVideo && !P.frozen && (!br || br.hidden || !br.classList.contains('on')) && +getComputedStyle($('fade')).opacity < 0.15;
-    ok = ready ? ok + dt : 0; if (ok >= 2 || t > 120) { missionCard(S, m); return true; } });
+    const br = $('brief'), ready = G.mode === 'play' && !G.paused && !G.inVideo && (!br || br.hidden || !br.classList.contains('on')) && +getComputedStyle($('fade')).opacity < 0.15;
+    ok = ready ? ok + dt : 0; if (ok >= 0.1 || t > 120) { missionCard(S, m); return true; } }); // the moment the opening black lifts
 }
 async function missionCard(S, m) {
   if (G.cardShown) return; G.cardShown = true;

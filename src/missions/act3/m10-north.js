@@ -121,7 +121,7 @@ function m11Roof(tag, pts, marked) { for (const [x0, z] of pts) { const x = RX(x
 
 /* ========== MISSION 11 「북쪽으로」 ========== */
 defMission({
-  cardAt: 'manual', id: 'm10', act: '3막 · 반격', num: '미션 12', title: '북쪽으로',
+  id: 'm10', act: '3막 · 반격', num: '미션 12', title: '북쪽으로',
   dateText: '2032년 3월 28일 06:30', dateShort: '2032.03.28', place: '서울 · 노량진역 → 한강대교 → 서울역 → 광화문', placeShort: '서울 탈환', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x7b8ea4, 0xc0bcb0, 0xd0c4b0], glow: 0xffd2a0, glowDir: [0.7, 0.12, 0.3], fog: 0xbcbab4, fogD: 0.0011, hemi: [0xd4dae2, 0x5a5650, 0.95], sun: [0xfff0dc, 1.35], sunDir: [0.75, 0.55, 0.35], exposure: 1.0, viewDist: 900, battle: 0.5, flashes: 0.08, windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
@@ -135,7 +135,6 @@ defMission({
         G.menMul = 1.8; // their infantry is everywhere
         m10RadioNet(S); m10Retakes(S); m10CAS(S);
         S.later(9, () => S.sayBg('한지운 하사', '노량진역… 저기서 마지막 열차 탔었지. 반은 아직 저렇게 주저앉아 있네.', { radio: true, dur: 3.4 }));
-        S.until(() => P.pos.z < HG.S + 10 || G.time > 90).then(() => S.missionCard(), () => {}); // the title as the helicopter crosses onto 한강대교
         await hgFlight(S, { story: true, z0: 390, gun: 'm134' });
         G.menMul = 1;
         await S.radio('박도현 중위', '광장 확보! 독수리 2-1, 내려 줘! 분대, 하차!', { dur: 2.6 });
