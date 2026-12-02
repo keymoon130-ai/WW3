@@ -186,17 +186,20 @@ function ygApt(x, z, h, rot = 0, o = {}) {
 /* ---------------- 청라하늘대교 ---------------- */
 /* white portal towers with their fans of stays, the single leaning pylon at the 영종 end, the deck on round piers, crash barriers */
 /* one run of bridge parapet: a concrete kerb wall, steel posts every 2.5 m, a round top rail and a mid rail */
-function ygPar(s, y, za, zb, parM, posts) { const L = za - zb, zc = (za + zb) / 2;
-  addBox(s * 14.3, y, zc, 0.5, 0.45, L + 0.1, parM, { collide: true, tile: 2 }); addBox(s * 14.4, y + 0.45, zc, 0.3, 0.35, L + 0.1, parM, { collide: true, tile: 2 });
-  addBox(s * 14.45, y + 1.25, zc, 0.12, 0.1, L + 0.1, MT.metal(), { collide: false }); addBox(s * 14.45, y + 0.98, zc, 0.06, 0.06, L + 0.1, MT.metal(), { collide: false });
-  for (let zz = za - 0.3; zz > zb; zz -= 2.5) posts.push([s * 14.45, y + 0.8, zz]); addCollider(s * 14.45 - 0.2, y, zb, s * 14.45 + 0.2, y + 1.3, za); }function ygSkyBridge() {
+function ygPar(s, y, za, zb, parM, posts) { const L = za - zb, zc = (za + zb) / 2, ya = ygDeckY(za) ?? y, yb = ygDeckY(zb) ?? y, ym = (ya + yb) / 2, rx = Math.atan2(yb - ya, L);
+  /* laid along the deck's rise, not level: each run is pitched to the deck so the joints meet and the line follows the curve */
+  const run = (x, h, w, dy, m, tile) => addMesh(boxGeo(w, h, L + 0.1, tile), m, x, ym + dy + h / 2, zc, { rot: [rx, 0, 0] });
+  run(s * 14.3, 0.45, 0.5, 0, parM, 2); run(s * 14.4, 0.35, 0.3, 0.45, parM, 2); run(s * 14.45, 0.1, 0.12, 1.25, MT.metal(), 0); run(s * 14.45, 0.06, 0.06, 0.98, MT.metal(), 0);
+  for (let zz = za - 0.3; zz > zb; zz -= 2.5) posts.push([s * 14.45, (ygDeckY(zz) ?? y) + 0.8, zz]);
+  for (let k = 0; k < 4; k++) { const z1 = za - k * L / 4, z2 = za - (k + 1) * L / 4, y1 = ygDeckY(z1) ?? y, y2 = ygDeckY(z2) ?? y; addCollider(s * 14.3 - 0.3, Math.min(y1, y2), z2, s * 14.45 + 0.2, Math.max(y1, y2) + 1.3, z1); } }
+function ygSkyBridge() {
   const white = mat('ygbw', { color: 0xf2f2ee, rough: 0.5 }), deckM = mat('ygdeck', { map: 'road', color: 0xffffff }), cab = mat('ygcab', { color: 0xe8ebee, rough: 0.4, metal: 0.4 }), under = mat('ygdecku', { color: 0xbdbdb8, rough: 0.7 });
   const z0 = YG.br0, z1 = YG.br1, W = 29; const posts = [], parM = mat('ygparapet', { map: 'concrete', color: 0xd8d8d2, rough: 0.85 });
   // the deck as ribbons that follow its profile; the girder under it
   for (const sd of [-1, 1]) roadRibbon(() => sd * 7, () => 13, z1, z0, { y: undefined, lift: 0.06, step: 6, mat: MT.roadDiv(sd < 0) });
   for (let z = z0; z > z1; z -= 20) { const y = ygDeckY(z - 10); addMesh(boxGeo(W, 2.4, 20.2), under, 0, y - 1.25, z - 10, { cast: true, rot: [Math.atan2((ygDeckY(z - 20) ?? y) - (ygDeckY(z) ?? y), 20), 0, 0] });
     for (const s of [-1, 1]) { if (s > 0 && z - 20 < YG_UD.lz && z > YG_UD.lz) { ygPar(s, y, z, YG_UD.lz + 0.8, parM, posts); ygPar(s, y, YG_UD.lz - 0.8, z - 20, parM, posts); } else ygPar(s, y, z, z - 20, parM, posts); } // (a gap in the right-hand parapet where the inspection ladder goes over the side)
-    addBox(0, y, z - 10, 0.82, 0.32, 20.2, parM, { collide: false, tile: 2 }); addBox(0, y + 0.32, z - 10, 0.38, 0.6, 20.2, parM, { collide: false, tile: 2 }); addBox(0, y + 0.92, z - 10, 0.06, 0.5, 20.2, mat('ygglare', { color: 0x4a5a4a, rough: 0.8 }), { collide: false }); } // the median: a jersey-profile concrete wall with a glare screen on top
+    { const ya = ygDeckY(z) ?? y, yb = ygDeckY(z - 20) ?? y, ym = (ya + yb) / 2, rot = [Math.atan2(yb - ya, 20), 0, 0]; addMesh(boxGeo(0.82, 0.32, 20.2, 2), parM, 0, ym + 0.16, z - 10, { rot }); addMesh(boxGeo(0.38, 0.6, 20.2, 2), parM, 0, ym + 0.62, z - 10, { rot }); addMesh(boxGeo(0.06, 0.5, 20.2), mat('ygglare', { color: 0x4a5a4a, rough: 0.8 }), 0, ym + 1.17, z - 10, { rot }); } } // the median: a jersey-profile concrete wall with a glare screen on top, pitched with the deck
   { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), MT.metal(), posts.length), o = new THREE.Object3D(); posts.forEach(([px, py, pz], i) => { o.position.set(px, py, pz); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = true; G.world.add(im); }
   // round piers down to the water every 60 m away from the towers
   for (let z = z0 - 60; z > z1 + 40; z -= 60) { if (Math.abs(z - YG.t1) < 60 || Math.abs(z - YG.t2) < 60 || Math.abs(z - YG.pyl) < 40) continue; const y = ygDeckY(z); for (const s of [-1, 1]) addMesh(new THREE.CylinderGeometry(2.2, 2.6, y + 8, 14), white, s * 8, (y - 8) / 2 - 1.3, z, { cast: true }); addBox(0, y - 4.4, z, 22, 1.8, 5, white, { collide: false }); }
@@ -255,17 +258,47 @@ function ygYeongjongBridge() {
 /* the blowing of 영종대교 */
 function ygYjCollapse(S) {
   const B = G.yjBridge; if (!B || B.down) return; B.down = true; G.yjDownT = G.time;
+  /* first the det cord: a ripple of small white pops running the length of the span and up the towers, then the real thing */
+  for (let k = 0; k < 16; k++) S.later(k * 0.04, () => { const p = v3(B.x + rand(-13, 13), B.H + rand(-3, 4), B.zt1 + 40 - k * 30); flashLight(p, 0xfff0d0, 600, 900, 0.12); for (let i = 0; i < 14; i++) particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-14, 14), vy: rand(-6, 14), vz: rand(-14, 14), life: rand(0.2, 0.5), size: rand(3, 6), size1: 1, alpha: 1, color: [1, 0.95, 0.8], color1: [1, 0.5, 0.1] }); });
+  S.later(0.75, () => ygYjBlow(S));
+}
+/* the span going up: in slow motion for a moment, a white flash, a dome of condensation and a ring racing out over the water; the sound
+   and the pressure wave reach us after the light; burning wreckage rains into the strait on long smoke trails */
+function ygYjBlow(S) {
+  const B = G.yjBridge;
+  S.slowmo(0.35, 1.1); S.white(0.9); G.shake += 0.6;
+  /* the fireball has to read from a kilometre and more away: a wall of flame the length of the span, rolling up into a black mushroom */
+  for (let k = 0; k < 6; k++) { const p = v3(B.x + rand(-8, 8), B.H, B.zt1 - 20 - k * 70);
+    for (let i = 0; i < 50; i++) particle({ add: i < 26, x: p.x + rand(-15, 15), y: p.y + rand(-4, 10), z: p.z + rand(-25, 25), vx: rand(-30, 30), vy: rand(8, 60), vz: rand(-30, 30), life: rand(2.5, 5), size: rand(40, 80), size1: rand(150, 280), alpha: 0.95, color: i < 26 ? [1, 0.62, 0.22] : [0.1, 0.08, 0.07], color1: i < 26 ? [0.6, 0.12, 0.02] : [0.13, 0.12, 0.11], drag: 0.9, grav: -3 }); }
+  ygSmoke(B.x, B.H, (B.zt1 + B.zt2) / 2, { w: 170, h: 760, flames: 5, speed: 22 });
+  { const fb = [], geo = new THREE.SphereGeometry(1, 20, 12); for (let k = 0; k < 6; k++) { const hotC = k % 2 ? 0xff7a20 : 0xffb050, m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: hotC, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      m.position.set(B.x + rand(-10, 10), B.H + rand(0, 12), B.zt1 - 10 - k * 75 + rand(-15, 15)); G.world.add(m); fb.push({ m, r: rand(130, 200), d: k * 0.05, up: rand(30, 60) }); }
+    let t = 0; G.updaters.push((dt) => { t += dt; let live = false; for (const f of fb) { const k = clamp((t - f.d) / 3.4, 0, 1); if (k < 1) live = true; const e = 1 - Math.pow(1 - k, 3); f.m.scale.set(f.r * (0.2 + e * 0.8), f.r * (0.25 + e * 1.1), f.r * (0.2 + e * 0.8)); f.m.position.y += f.up * dt; f.m.material.opacity = 0.95 * Math.pow(1 - k, 1.6); f.m.material.color.lerp(new THREE.Color(0x5a1a04), dt * 0.6); }
+      if (!live) { for (const f of fb) G.world.remove(f.m); return true; } }); }
+  { const c = v3(B.x, B.H, (B.zt1 + B.zt2) / 2), dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12), new THREE.MeshBasicMaterial({ color: 0xf4f2ee, transparent: true, opacity: 0.5, depthWrite: false, fog: false })), ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+    dome.position.copy(c); dome.scale.set(1, 0.55, 1); ring.position.set(c.x, 0.6, c.z); ring.rotation.x = -Math.PI / 2; G.world.add(dome, ring); let t = 0;
+    G.updaters.push((dt) => { t += dt; const a = Math.min(1, t / 1.1), b = Math.min(1, t / 3.2); dome.scale.set(30 + 260 * Math.sqrt(a), (30 + 260 * Math.sqrt(a)) * 0.55, 30 + 260 * Math.sqrt(a)); dome.material.opacity = 0.5 * (1 - a); ring.scale.setScalar(20 + 900 * b); ring.material.opacity = 0.7 * (1 - b);
+      if (b >= 1) { G.world.remove(dome, ring); return true; } }); }
+  // the pressure wave gets here a couple of seconds after the light: the boom, the bridge under us bucking, the air thick for a moment
+  S.later(1.7, () => { G.shake += 3.2; SFX.explosion(camera.position.clone().add(v3(-40, 0, -10)), 5); SFX.explosion(camera.position.clone().add(v3(-80, 6, 20)), 5); S.blur(5, 0.05); S.later(0.15, () => S.blur(0, 1.2));
+    const cp = camera.position; for (let i = 0; i < 70; i++) particle({ x: cp.x - rand(40, 120), y: cp.y + rand(-6, 14), z: cp.z + rand(-60, 60), vx: rand(60, 90), vy: rand(-1, 2), vz: rand(-6, 6), life: rand(1.5, 2.6), size: rand(8, 16), size1: rand(20, 40), alpha: 0.22, color: [0.72, 0.68, 0.62], drag: 1.2 }); });
+  // burning wreckage thrown out over the strait, some of it our way, each piece on its own smoke trail, a splash where it lands
+  const hot = mat('ygwreckhot', { color: 0x2a2420, rough: 0.9, emissive: 0xff5a10, ei: 0.6 });
+  for (let i = 0; i < 46; i++) S.later(rand(0, 0.5), () => { const big = i < 12, p = v3(B.x + rand(-14, 14), B.H + rand(0, 6), rand(B.zt2 + 20, B.zt1 - 20)), v = v3(rand(-30, 55) + (big ? 15 : 0), rand(35, 80), rand(-50, 50)), sz = big ? rand(6, 12) : rand(1.5, 4);
+    const m = new THREE.Mesh(boxGeo(sz, sz * rand(0.3, 0.7), sz * rand(0.8, 2)), big ? hot : MT.burnt()); m.position.copy(p); G.world.add(m); const sp = v3(rand(-3, 3), rand(-3, 3), rand(-3, 3)); let t = 0, tr = 0;
+    G.updaters.push((dt) => { t += dt; v.y -= 9.8 * dt; m.position.addScaledVector(v, dt); m.rotation.x += sp.x * dt; m.rotation.y += sp.y * dt; m.rotation.z += sp.z * dt; tr -= dt;
+      if (tr <= 0) { tr = big ? 0.05 : 0.09; particle({ x: m.position.x, y: m.position.y, z: m.position.z, vy: 1, life: big ? 4 : 2.5, size: big ? 6 : 3, size1: big ? 18 : 9, alpha: 0.7, color: [0.09, 0.08, 0.07], drag: 0.6 }); if (big) particle({ add: true, x: m.position.x, y: m.position.y, z: m.position.z, life: 0.35, size: 7, size1: 2, alpha: 1, color: [1, 0.6, 0.2], color1: [0.8, 0.2, 0.02] }); }
+      if (m.position.y < 0.5) { FX.splash(v3(m.position.x, 0, m.position.z), big ? 4 : 1.5); if (big) { for (let k = 0; k < 24; k++) particle({ x: m.position.x + rand(-4, 4), y: 1, z: m.position.z + rand(-4, 4), vy: rand(14, 30), life: rand(2, 3.5), size: 5, size1: 12, alpha: 0.7, color: [0.9, 0.93, 0.95], grav: 9, drag: 0.4 }); } G.world.remove(m); return true; } if (t > 14) { G.world.remove(m); return true; } }); });
   const at = (z, y = B.H) => v3(B.x + rand(-10, 10), y, z);
   const column = (p, big = 1) => { FX.splash(p, 6 * big); for (let i = 0; i < 60 * big; i++) particle({ x: p.x + rand(-12, 12) * big, y: 1, z: p.z + rand(-12, 12) * big, vx: rand(-4, 4), vy: rand(22, 48) * big, vz: rand(-4, 4), life: rand(3, 5), size: rand(6, 12), size1: rand(14, 26), alpha: 0.75, color: [0.9, 0.93, 0.95], grav: 9, drag: 0.4 }); SFX.explosion(p, 3); };
   // the charges go along the span, the flash of each before its sound
   /* a wall of fire along the whole span at once, then the rest of the charges rippling through it: huge, bright enough to light the strait */
-  for (let k = 0; k < 9; k++) S.later(k * 0.16, () => { const p = at(B.zt1 + 40 - k * 45); explode(p, { noPlayer: true, size: 18, dmg: 0, vdmg: 0 }); flashLight(p, 0xffa050, 1800, 3200, 0.9); if (k === 0) { G.shake += 1.4; SFX.explosion(camera.position.clone().add(v3(-40, 0, -20)), 4); } for (let i = 0; i < 70; i++) particle({ add: i < 30, x: p.x, y: p.y, z: p.z, vx: rand(-34, 34), vy: rand(-4, 34), vz: rand(-34, 34), life: rand(3, 6), size: rand(24, 40), size1: rand(70, 120), alpha: 0.9, color: i < 30 ? [1, 0.6, 0.2] : [0.12, 0.1, 0.09], color1: [0.15, 0.14, 0.13], drag: 1, grav: -1 }); });
-  S.later(1.3, () => { G.shake += 2.4; SFX.explosion(camera.position.clone().add(v3(-30, 0, 0)), 4); SFX.explosion(camera.position.clone().add(v3(-60, 4, -30)), 4); }); // the shock wave arrives: the whole bridge we are on shudders
-  S.later(1.9, () => { G.shake += 1.2; }); ygSmoke(B.x, B.H, (B.zt1 + B.zt2) / 2, { w: 90, h: 560, flames: 14, speed: 14 }); // one great fireball climbing off the middle of the span
+  for (let k = 0; k < 9; k++) S.later(k * 0.16, () => { const p = at(B.zt1 + 40 - k * 45); explode(p, { noPlayer: true, size: 26, dmg: 0, vdmg: 0 }); explode(p.clone().add(v3(0, 14, rand(-10, 10))), { noPlayer: true, size: 16, dmg: 0, vdmg: 0 }); flashLight(p, 0xffa050, 2600, 4200, 1.2); for (let i = 0; i < 70; i++) particle({ add: i < 30, x: p.x, y: p.y, z: p.z, vx: rand(-34, 34), vy: rand(-4, 34), vz: rand(-34, 34), life: rand(3, 6), size: rand(24, 40), size1: rand(70, 120), alpha: 0.9, color: i < 30 ? [1, 0.6, 0.2] : [0.12, 0.1, 0.09], color1: [0.15, 0.14, 0.13], drag: 1, grav: -1 }); });
+    S.later(1.9, () => { G.shake += 1.2; });
   S.later(0.5, () => { B.mid.children.filter((c) => !c.isGroup).forEach((c) => (c.visible = false)); B.broken.visible = true; }); // the main cables part; the torn ends are what is left
   // the six sections of the span drop one after another, tipping as they go, and hit the sea
   B.midSecs.forEach((sec, i) => { const d = rand(0.3, 1.6) + i * 0.25, tilt = rand(-0.6, 0.6), roll = rand(-0.25, 0.25); let t = 0, hit = false; S.later(d, () => G.updaters.push((dt) => { t += dt; const fall = 0.5 * 9.8 * t * t; sec.position.y = B.H - Math.min(fall, B.H + 14); sec.rotation.x = Math.min(1, t / 2.4) * tilt; sec.rotation.z = Math.min(1, t / 2.4) * roll;
-      if (!hit && B.H - fall < 1) { hit = true; const mz = sec.position.z; column(v3(B.x, 0, mz), 1); ygSmoke(B.x + rand(-8, 8), 2, mz, { w: 40, h: 380, fire: false, alpha: 0.7 }); } if (fall > B.H + 14) return true; })); });
+      if (!hit && B.H - fall < 1) { hit = true; const mz = sec.position.z; column(v3(B.x, 0, mz), 1.4); explode(v3(B.x + rand(-6, 6), 4, mz), { noPlayer: true, size: 14, dmg: 0, vdmg: 0 }); flashLight(v3(B.x, 10, mz), 0xff8a30, 1400, 2400, 0.6); ygSmoke(B.x + rand(-8, 8), 2, mz, { w: 40, h: 380, fire: false, alpha: 0.7 }); } if (fall > B.H + 14) return true; })); });
   // the pull of the parted cables brings the second tower over, slowly then fast, into the strait
   let tt = 0, down = false; S.later(2.4, () => G.updaters.push((dt) => { tt += dt; const k = Math.min(1, tt / 7), e = k * k * k; B.t2.rotation.x = e * 1.42; B.t2.position.y = -e * 6;
     if (!down && e > 0.9) { down = true; column(v3(B.x, 0, B.zt2 + 70), 1.6); G.shake += 0.5; ygSmoke(B.x, 2, B.zt2 + 60, { w: 60, h: 460, fire: false, alpha: 0.75 }); }
@@ -294,7 +327,7 @@ function ygUnderDeck() {
   const h = top - y, web = (x, za, zb) => addBox(x, y, (za + zb) / 2, 0.3, h, za - zb, steel, { collide: true });
   for (const [x, gaps] of [[9.5, [-2652, -2683]], [3.5, [-2667, -2690]], [-2.5, [-2650, -2675]], [-8.5, [-2662, -2688]]]) { let za = U.z0; for (const gz of gaps) { web(x, za, gz + 0.65); za = gz - 0.65; } web(x, za, U.z1); }
   const dia = (z, xa, xb) => addBox((xa + xb) / 2, y, z, xa - xb, h, 0.3, steel, { collide: true });
-  for (const [z, gx] of [[-2661, 6.5], [-2672, -5.5], [-2682, 0.5]]) { dia(z, U.x1 - 0.1, gx + 0.65); dia(z, gx - 0.65, U.x0 + 0.1); }
+  for (const [z, gx] of [[-2661, 6.5], [-2672, 0.5], [-2682, -5.5]]) /* the one way through: ladder bay → over → down → over → down → over → down → across to the charges (the other web gaps are dead ends) */ { dia(z, U.x1 - 0.1, gx + 0.65); dia(z, gx - 0.65, U.x0 + 0.1); }
   for (let z = U.z0; z > U.z1; z -= 3) addBox(0.5, top - 0.35, z, U.x1 - U.x0, 0.35, 0.25, steel, { collide: false }); // the stiffeners overhead
   // clutter: cable trays, pipes, a dead lamp, rust streaks
   for (let i = 0; i < 18; i++) addBox(rand(U.x0 + 1, U.x1 - 1), top - rand(0.5, 0.8), rand(U.z1 + 1, U.z0 - 1), rand(0.2, 0.4), 0.12, rand(2, 5), i % 2 ? rustM : steel, { collide: false });
@@ -409,7 +442,7 @@ function ygCountry() {
         o.position.set((a.x + b.x) / 2, (a.y + b.y) / 2 - 0.35, (a.z + b.z) / 2); o.rotation.set(0, 0, 0); o.scale.set(1, 1, L); o.lookAt(b.x, b.y - 0.35, b.z); o.updateMatrix(); wm.setMatrixAt(i * 3 + k, o.matrix); } });
     for (const im of [pm, am, wm]) { im.castShadow = true; G.world.add(im); } }
   { const leg = mat('ygpylon', { color: 0x9aa0a4, rough: 0.6, metal: 0.4 }), tw = [];
-    for (let z = -760; z > -1520; z -= 250) { const x = R(z) + 250, y = G.groundAt(x, z), H = 46, g = new THREE.Group(); g.position.set(x, y, z); G.world.add(g); tw.push(v3(x, y + H - 2, z));
+    for (let z = -760; z > -1520; z -= 250) { const x = R(z) + 250, y = G.groundAt(x, z), H = 46, g = new THREE.Group(); g.position.set(x, y, z); G.staticRoot.add(g); /* merged with the static world */ tw.push(v3(x, y + H - 2, z));
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const l = new THREE.Mesh(boxGeo(0.4, H + 1, 0.4), leg); l.position.set(sx * 2.6, H / 2, sz * 2.6); l.rotation.set(sz * 0.055, 0, -sx * 0.055); g.add(l); }
       for (let k = 1; k < 7; k++) { const hy = k * H / 7, wd = 5.2 * (1 - hy / H * 0.62); for (const r of [0, Math.PI / 2]) { const b = new THREE.Mesh(boxGeo(wd + 0.4, 0.2, 0.2), leg); b.position.y = hy; b.rotation.y = r; g.add(b); const b2 = b.clone(); b2.rotation.set(0, r, 0.75); b2.scale.x = 1.25; b2.position.y = hy - H / 14; g.add(b2); } }
       for (const [ay, aw] of [[H - 2, 18], [H - 9, 14]]) { const a = new THREE.Mesh(boxGeo(aw, 0.5, 0.6), leg); a.position.y = ay; g.add(a); } }

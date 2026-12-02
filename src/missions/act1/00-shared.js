@@ -10,7 +10,7 @@ const ENV = {
 let GLOWTEX = null;
 function glow(x, y, z, color = 0xffd890, size = 1.5, parent) {
   if (!GLOWTEX) GLOWTEX = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.5)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOWTEX, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); (G.noAO = G.noAO || []).push(s); // no normals: kept out of the AO pass
   s.position.set(x, y, z); s.scale.setScalar(size); (parent || G.world).add(s); return s;
 }
 function firework(x, z, h = 70, col, sc = 1) {

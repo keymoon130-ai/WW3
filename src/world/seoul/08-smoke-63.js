@@ -8,7 +8,7 @@ function hgSmokeTex() {
 }
 function hgSmokeCol(base, o = {}) {
   const H = o.h || 300, R = o.r || 24, n = Math.min(64, Math.max(o.n || 20, Math.ceil(H / (R * 0.32)))), per = o.period || 40, drift = o.drift || [0.35, -0.2], col = new THREE.Color(o.color ?? 0x2c2a28), op = (o.op ?? 0.8) * Math.min(1, Math.sqrt(24 / n));
-  const grp = new THREE.Group(); G.world.add(grp); const L = [];
+  const grp = new THREE.Group(); G.world.add(grp); (G.noAO = G.noAO || []).push(grp); /* sprites: kept out of the AO pass */ const L = [];
   for (let i = 0; i < n; i++) { const m = new THREE.SpriteMaterial({ map: hgSmokeTex(), color: col, transparent: true, depthWrite: false, fog: !!o.fog, opacity: 0 }); const s = new THREE.Sprite(m); grp.add(s); L.push([s, i / n, rand(0, TAU), rand(0.8, 1.2)]); }
   const up = () => { const t = G.time / per; for (const [s, ph, rot, f] of L) { const u = (ph + t) % 1, y = u * H;
       s.position.set(base.x + drift[0] * y, base.y + y, base.z + drift[1] * y); const sc = R * f * (0.5 + 2.4 * Math.pow(u, 0.8)); s.scale.set(sc, sc, 1);

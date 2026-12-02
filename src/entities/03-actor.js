@@ -114,6 +114,7 @@ class Actor {
   }
   update(dt) {
     const m = this.m;
+    if ((this.lodT = (this.lodT || 0) - dt) <= 0) { this.lodT = 0.3 + Math.random() * 0.1; soldierLod(m, this.pos.distanceTo(camera.position)); }
     if (!this.alive) {
       this.deadT += dt;
       const v = this.deathKind ?? 0;

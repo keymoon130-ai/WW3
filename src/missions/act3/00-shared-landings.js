@@ -10,6 +10,7 @@ function crushable(x, z, kind, o = {}) {
   else if (kind === 'tooth') { const m = M2(new THREE.ConeGeometry(0.95, 1.5, 4), MT.concrete(), 0, 0.75, 0); m.rotation.y = Math.PI / 4; }
   else if (kind === 'tetra') { for (const d of [[0, 1, 0], [0.94, -0.33, 0], [-0.47, -0.33, 0.82], [-0.47, -0.33, -0.82]]) { const leg = M2(new THREE.CylinderGeometry(0.22, 0.3, 1.3, 6), MT.concrete(), d[0] * 0.55, 0.6 + d[1] * 0.55, d[2] * 0.55); leg.quaternion.setFromUnitVectors(v3(0, 1, 0), v3(...d)); } }
   else if (kind === 'wire') { g.rotation.y = 0; const len = o.len || 10; for (let px = -len / 2; px <= len / 2; px += 2.5) M2(boxGeo(0.08, 1.1, 0.08), MT.rust(), px, 0.55, 0); for (let px = -len / 2; px < len / 2; px += 0.9) { const c = M2(new THREE.TorusGeometry(0.42, 0.02, 4, 10), MT.rust(), px + 0.45, 0.45, 0); c.rotation.y = Math.PI / 2 + 0.3; } }
+  mergeLocal(g); /* one draw per obstacle, not one per post and coil */
   const rx = kind === 'wire' ? (o.len || 10) / 2 : 0.8, rz = kind === 'wire' ? 0.35 : 0.8;
   const col = addCollider(x - rx, y, z - rz, x + rx, y + 1.3, z + rz);
   const it = { g, col, x, z, r: Math.max(rx, 1), kind, alive: true }; (G.crush = G.crush || []).push(it); if (kind !== 'wire') G.covers.push(v3(x, 0, z + 1.4));
@@ -27,7 +28,7 @@ function crushIt(it, by) {
 /* the wet band and the surf, washed-up junk, the dead, columns of smoke along the shore */
 /* a body on the sand: limbs splayed, one leg bent, face down or on the back, half sunk in */
 function corpse(style, x, z, o = {}) {
-  const m = makeSoldierMesh(style); const r = m.root; const back = Math.random() < 0.4; const y = G.groundAt(x, z);
+  const m = makeSoldierMesh(style); soldierLod(m, 99); /* the dead never get up: their straps and faces need not be drawn */ const r = m.root; const back = Math.random() < 0.4; const y = G.groundAt(x, z);
   r.rotation.set(back ? Math.PI / 2 : -Math.PI / 2, o.yaw ?? rand(0, TAU), 0, 'YXZ'); r.position.set(x, y + 0.14, z);
   const E = (part, ex, ey, ez) => { if (part) part.quaternion.setFromEuler(new THREE.Euler(ex, ey, ez)); };
   E(m.armL, rand(-2.6, -0.4), 0, rand(-1.4, -0.3)); E(m.armR, rand(-1.2, 0.8), 0, rand(0.3, 1.5)); E(m.elL, rand(0, 0.9), 0, 0); E(m.elR, rand(0, 0.6), 0, 0);

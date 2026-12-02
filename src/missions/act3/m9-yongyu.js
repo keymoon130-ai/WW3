@@ -397,7 +397,7 @@ defMission({
         if (!J) { const t0 = G.time; S.obj('K808 집결 대기'); await S.until(() => col.every((v) => v.pi >= (v.path ? v.path.length : 0)) || G.time - t0 > 90); } // never re-route one still on its way up off the beach: it would turn into the pensions
         const mine = col[3]; for (const v of col) { v.o.yieldPeople = false; v.o.noDetour = true; v.stopped = true; }
         if (J) { /* admin jump: the column already on the road a few hundred metres short of 청라하늘대교, us in the hatch */
-          G.ygJumped = G.token; const zs = [YG.br0 + 150, YG.br0 + 136, YG.br0 + 190, YG.br0 + 176];
+          G.ygJumped = G.token; const zs = [YG.br0 + 70, YG.br0 + 56, YG.br0 + 110, YG.br0 + 96];
           col.forEach((v, i) => { const z = zs[i], x = ygCx(z) + (i % 2 ? -6.5 : 6.5); v.pos.set(x, G.groundAt(x, z), z); v.yaw = Math.atan2(ygCx(z + 1) - ygCx(z - 1), 2); v.path = null; v.pi = 0; v.cs = 0; v.m.root.position.copy(v.pos); v.m.root.rotation.y = v.yaw; if (v.syncCol) v.syncCol(); });
           for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) a.remove(); }
           for (const a of [...G.actors]) if (a.alive && a.pos.z > YG.br0 + 260) a.remove();
@@ -556,7 +556,7 @@ async function ygDefuse(S) {
   S.obj(''); await S.wait(1.6);
 }
 
-/* admin (Ctrl+O+P) T in 인천: straight to the run onto 청라하늘대교, already in the hatch; 영종대교 goes up within about 20 seconds */
+/* admin (Ctrl+O+P) T in 인천: straight to the run onto 청라하늘대교, already in the hatch; 영종대교 goes up within about 15 seconds */
 addEventListener('keydown', (e) => {
   if (!G.mission || G.mission.id !== 'm9' || !G.admin || e.code !== 'KeyT' || e.repeat || G.mode !== 'play' || G.paused) return;
   if (G.phaseI > 2 || G.ygJumped === G.token) return;

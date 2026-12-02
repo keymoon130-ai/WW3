@@ -119,6 +119,10 @@ function makeSoldierMesh(styleName, o = {}) {
   }
   for (const g of [hips, legs[0].thigh, legs[1].thigh, legs[0].knee, legs[1].knee, torso, head, arms[0].sh, arms[1].sh, arms[0].el, arms[1].el, gun]) if (g) mergeLocal(g);
   const m = { root, hips, legL: legs[0].thigh, legR: legs[1].thigh, kneeL: legs[0].knee, kneeR: legs[1].knee, torso, head, armR: arms[0].sh, armL: arms[1].sh, elR: arms[0].el, elL: arms[1].el, gun, muzzle, civ };
+  /* the small stuff (straps, pouches, face, gloves, soles, insignia): a draw call each, and nobody can see it past a few tens of
+     metres, so soldierLod hides it at a distance (a soldier drops from about 55 draw calls to about 17) */
+  const small = new Set([strap, eyeM, brow, lip, skinD, glove, sole, gunM2, vest2, MATS.goggle, MATS.badge, MATS.armband]); m.det = [];
+  root.traverse((c) => { if (c.isMesh && (small.has(c.material) || c.geometry === INSIG.plane)) m.det.push(c); }); m.lod = 0;
   poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
   return m;
 }
@@ -190,4 +194,5 @@ function poseSoldier(m, st, dt) {
   armIK(m.armL, m.elL, _gt2.copy(GRIP_L).applyMatrix4(g.matrix), -1);
   if (m.custom) m.custom(m, st, dt);
 }
+function soldierLod(m, d) { const l = d > 38 ? 1 : 0; if (l === m.lod || !m.det) return; m.lod = l; for (const c of m.det) c.visible = !l; }
 const HELMG = new THREE.SphereGeometry(0.155, 10, 6, 0, TAU, 0, Math.PI * 0.55); HELMG.scale(1, 0.85, 1.08); HELMG.userData.keep = true;
