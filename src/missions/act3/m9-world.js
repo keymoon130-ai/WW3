@@ -280,7 +280,8 @@ function ygYjBlow(S) {
     G.updaters.push((dt) => { t += dt; const a = Math.min(1, t / 1.1), b = Math.min(1, t / 3.2); dome.scale.set(30 + 260 * Math.sqrt(a), (30 + 260 * Math.sqrt(a)) * 0.55, 30 + 260 * Math.sqrt(a)); dome.material.opacity = 0.5 * (1 - a); ring.scale.setScalar(20 + 900 * b); ring.material.opacity = 0.7 * (1 - b);
       if (b >= 1) { G.world.remove(dome, ring); return true; } }); }
   // the pressure wave gets here a couple of seconds after the light: the boom, the bridge under us bucking, the air thick for a moment
-  S.later(1.7, () => { G.shake += 3.2; SFX.explosion(camera.position.clone().add(v3(-40, 0, -10)), 5); SFX.explosion(camera.position.clone().add(v3(-80, 6, 20)), 5); S.blur(5, 0.05); S.later(0.15, () => S.blur(0, 1.2));
+  SFX.explosion(camera.position.clone().add(v3(-50, 4, -10)), 5); G.shake += 1.2; /* the crack comes with the flash (game time, not physics: the player must not miss it) */
+  S.later(0.3, () => { G.shake += 3.2; SFX.explosion(camera.position.clone().add(v3(-40, 0, -10)), 5); SFX.explosion(camera.position.clone().add(v3(-80, 6, 20)), 5); S.blur(5, 0.05); S.later(0.15, () => S.blur(0, 1.2));
     const cp = camera.position; for (let i = 0; i < 70; i++) particle({ x: cp.x - rand(40, 120), y: cp.y + rand(-6, 14), z: cp.z + rand(-60, 60), vx: rand(60, 90), vy: rand(-1, 2), vz: rand(-6, 6), life: rand(1.5, 2.6), size: rand(8, 16), size1: rand(20, 40), alpha: 0.22, color: [0.72, 0.68, 0.62], drag: 1.2 }); });
   // burning wreckage thrown out over the strait, some of it our way, each piece on its own smoke trail, a splash where it lands
   const hot = mat('ygwreckhot', { color: 0x2a2420, rough: 0.9, emissive: 0xff5a10, ei: 0.6 });
