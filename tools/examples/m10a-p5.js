@@ -1,0 +1,3 @@
+module.exports = [
+  { name: 'p5', when: `G.phaseI === 5 && (G.time % 6 < 0.2) && (() => { const m = P.ride && G.vehicles.find((v) => v.m.root === P.ride.obj); console.log('PROBE p5', G.time.toFixed(0), m ? [m.pos.x.toFixed(1), m.pos.z.toFixed(1), (m.cs||0).toFixed(1), m.pi + '/' + (m.path||[]).length, m.stopped, m.yielding, m.blk ? 'blk' : '', m.wait ? 'wait' : ''].join(' ') : 'noride', G.vehicles.filter((v) => !v.air && v.pos.z < -1700 && v.pos.z > -2000).map((v) => v.type[0] + (v.team[0]) + (v.alive ? '' : 'X') + '@' + v.pos.x.toFixed(0) + ',' + v.pos.z.toFixed(0)).join(' ')); return false; })() || G.time > 1200`, cam: null },
+];
