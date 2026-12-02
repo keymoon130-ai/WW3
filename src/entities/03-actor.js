@@ -1,10 +1,12 @@
 /* ---------------- actors ---------------- */
 const _v = v3(), _w = v3(), _u = v3(), _sw = v3(), _su = v3(), _md = v3(); const _limpE = new THREE.Euler();
 class Actor {
+  get name() { return this._name; }
+  set name(v) { this._name = v; const f = faceOf(v); if (f && this.m) soldierFace(this.m, f); } /* a named man gets his own face whenever he is named */
   constructor(team, x, z, o = {}) {
     this.team = team; this.o = o;
     this.pos = v3(x, 0, z); this.pos.y = o.y ?? floorAt(x, z, G.groundAt(x, z) + 0.2);
-    this.yaw = o.yaw ?? 0; this.alive = true; this.name = o.name || null; this.hero = !!o.hero;
+    this.yaw = o.yaw ?? 0; this.alive = true; this._name = o.name || null; this.hero = !!o.hero;
     this.kind = o.kind || 'rifle';
     this.hp = this.maxHp = o.hp ?? (this.kind === 'heavy' ? 220 : this.kind === 'officer' ? 140 : 100);
     this.speed = o.speed ?? (team === 'enemy' ? 3.3 : 3.7);
@@ -20,6 +22,7 @@ class Actor {
     this.ammo = team === 'enemy'; this.nadeCd = rand(8, 16);
     const style = team === 'enemy' && !o.keepStyle && (!o.style || o.style.startsWith('enemy')) ? foeStyle() : (o.style || (team === 'civ' ? 'rok' : (G.allyStyle || 'rok')));  this.style = style;
     this.m = makeSoldierMesh(style, { civ: team === 'civ' ? (o.color || pick([0x6b3b33, 0x2f4a6b, 0x7a6a50, 0x3d5a45, 0x5a4a6a])) : null, unarmed: team === 'civ' || o.unarmed, heavy: this.kind === 'heavy', armband: team === 'enemy' });
+    { const f = faceOf(this._name); if (f) soldierFace(this.m, f); }
     this.m.root.position.copy(this.pos); this.m.root.rotation.y = this.yaw; G.world.add(this.m.root);
     if (o.crouch) this.wantCrouch = true;
     G.actors.push(this);
