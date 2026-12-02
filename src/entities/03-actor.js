@@ -150,7 +150,7 @@ class Actor {
       this.fireCd -= dt;
       if (this.sees && this.target && this.target.alive !== false && this.fireCd <= 0 && !this.noShoot) { if (this.burst <= 0) this.burst = randi(2, 4); this.shoot(this.target); this.burst--; this.fireCd = this.burst > 0 ? 0.13 : rand(0.9, 1.8); }
       if (this.sees && this.target && !moveDir) { const tp = this.target.isPlayer ? P.pos : this.target.pos; faceYaw = Math.atan2(-(tp.x - this.pos.x), -(tp.z - this.pos.z)); }
-    } else if (this.team === 'ally' && (this.route || this.goTo || (this.follow && this.follow.leader))) {
+    } else if (this.team === 'ally' && (this.route || this.goTo || (this.follow && (this.follow.leader || this.follow.point)))) {
       // scripted movement wins over picking cover: walk the given route (or the leader's trail), shoot what is seen, stop and crouch at the stops
       let gx = null, gz = null, run = false;
       if (this.route) {
@@ -169,13 +169,31 @@ class Actor {
       } else if (this.goTo) {
         if (this.pos.distanceTo(this.goTo) < 1.5) { this.goTo = null; this.home = this.pos.clone(); }
         else { gx = this.goTo.x; gz = this.goTo.z; run = true; }
+      } else if (this.follow.point) {
+        /* point man: stays out in front of the private, on the line towards the objective (or the way he is facing), moving in bounds
+           from one spot to the next and holding there down on a knee; he leaves a trail for the fire teams to bound along */
+        const lt = this.trail[this.trail.length - 1]; if (lt.distanceToSquared(this.pos) > 0.5) { this.trail.push(this.pos.clone()); if (this.trail.length > 300) this.trail.shift(); }
+        const op = G.objPos, fx0 = -Math.sin(P.yaw), fz0 = -Math.cos(P.yaw); let dx = fx0, dz = fz0, lim = 9;
+        if (op) { const ox = op.x - P.pos.x, oz = op.z - P.pos.z, ol = Math.hypot(ox, oz); if (ol > 3) { dx = ox / ol; dz = oz / ol; lim = Math.min(9, ol - 2); } else lim = 0; }
+        const tx = P.pos.x + dx * lim, tz = P.pos.z + dz * lim, dd = Math.hypot(tx - this.pos.x, tz - this.pos.z), bd = this.bnd || (this.bnd = { on: false, t: 0 });
+        if (!bd.on) { if (dd > 6 && G.time - bd.t > 1.2) { bd.on = true; bd.t = G.time; } } else if (dd < 1.2 || G.time - bd.t > 8) { bd.on = false; bd.t = G.time; }
+        if (bd.on && lim > 0) { gx = tx; gz = tz; run = dd > 7; this.lastDir = [dx, dz]; this.leadSpeed = run ? 5.2 : 3.6; }
+        else { this.leadSpeed = 0; this.wantCrouch = !(this.sees && this.target); if (!(this.sees && this.target)) faceYaw = Math.atan2(-dx, -dz); }
+        if (dd > 30 && this.hero && hiddenFromView(this.pos) && hiddenFromView(v3(tx, this.pos.y, tz))) { this.pos.set(tx, floorAt(tx, tz, G.groundAt(tx, tz) + 0.3), tz); this.lastPos.copy(this.pos); }
       } else {
         const f = this.follow, Lr = f.leader; const T = Lr.trail || [Lr.pos]; let acc = 0, prev = Lr.pos, tp = T[0], ti = 0;
         for (let i = T.length - 1; i >= 0; i--) { acc += prev.distanceTo(T[i]); prev = T[i]; if (acc >= (f.back || 3)) { tp = T[i]; ti = i; break; } }
         const nx = T[Math.min(ti + 1, T.length - 1)], tx = (nx.x - tp.x) || -Math.sin(Lr.yaw), tz = (nx.z - tp.z) || -Math.cos(Lr.yaw), tl = Math.hypot(tx, tz) || 1;
-        const sd = f.side || 0; const fx = tp.x - (tz / tl) * sd, fz = tp.z + (tx / tl) * sd;
-        if (Math.hypot(fx - this.pos.x, fz - this.pos.z) > 1.2) { gx = fx; gz = fz; run = Lr.leadSpeed > 4.5 || Math.hypot(fx - this.pos.x, fz - this.pos.z) > 6; }
-        else this.wantCrouch = !!Lr.wantCrouch || (!(this.sees && this.target) && !Lr.goal);
+        const sd = f.side || 0; const fx = tp.x - (tz / tl) * sd, fz = tp.z + (tx / tl) * sd, dd = Math.hypot(fx - this.pos.x, fz - this.pos.z);
+        /* bounding overwatch: the followers are two fire teams. A team sits set (down, weapon on its sector) while the other bounds,
+           then it gets up and bounds past at a run to its next spot; never a creep of two steps and a halt behind a slot */
+        const bd = this.bnd || (this.bnd = { on: false, t: 0 }), team = f.team ?? 0;
+        const otherMoving = G.actors.some((a) => a !== this && a.alive && a.bnd && a.bnd.on && a.follow && a.follow.leader === Lr && (a.follow.team ?? 0) !== team);
+        if (!bd.on) { if (dd > 10 || (dd > 4.5 && !otherMoving && G.time - bd.t > 0.6)) { bd.on = true; bd.t = G.time; } }
+        else if (dd < 0.9 || (G.time - bd.t > 9 && dd < 2.5)) { bd.on = false; bd.t = G.time; }
+        if (bd.on) { gx = fx; gz = fz; run = true; }
+        else { this.wantCrouch = !!Lr.wantCrouch || !(this.sees && this.target) || Lr.leadSpeed > 0;
+          if (!(this.sees && this.target)) { const hx = Lr.lastDir ? Lr.lastDir[0] : tx / tl, hz = Lr.lastDir ? Lr.lastDir[1] : tz / tl; faceYaw = Math.atan2(-hx, -hz) + (sd > 0 ? -0.45 : sd < 0 ? 0.45 : 0); } } /* set: down on one knee, watching his side of the way ahead */
       }
       if (gx !== null) { moveDir = _md.set(gx - this.pos.x, 0, gz - this.pos.z).normalize(); speed = run ? Math.max(this.speed, 5.2) : this.speed; if (this.follow && this.follow.leader && this.follow.leader.leading) { const gd = Math.hypot(gx - this.pos.x, gz - this.pos.z); speed = Math.max(speed, Math.min(7.8, (this.follow.leader.leadSpeed || 0) + (gd > 3 ? 0.6 : 0))); } }
       this.fireCd -= dt;

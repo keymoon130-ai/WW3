@@ -1,0 +1,4 @@
+/* where the squad is relative to the player during free movement (followMode) and how often each one starts/stops */
+module.exports = [
+  { name: 'sq_track', when: `(() => { const sq = Object.values(window.__Ssq || {}); if ((window.__qn = (window.__qn || 0) + 1) % 3 === 0 && G.mode === 'play') { const ks = ['park', 'han', 'lee', 'yoon']; const out = []; for (const a of G.actors) if (a.alive && a.team === 'ally' && a.follow && (a.follow.point || a.follow.leader)) out.push((a.follow.point ? 'PT' : 'f' + (a.follow.team ?? '-')) + '@' + Math.round((a.pos.x - P.pos.x) * (-Math.sin(P.yaw)) + (a.pos.z - P.pos.z) * (-Math.cos(P.yaw))) + (a.bnd && a.bnd.on ? 'M' : 'S')); if (out.length) console.log('PROBE sq t' + G.time.toFixed(0) + ' ' + out.join(' ')); } return G.time > 200; })()`, cam: null },
+];

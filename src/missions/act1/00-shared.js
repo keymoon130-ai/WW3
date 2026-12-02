@@ -43,7 +43,12 @@ function placeSq(S, key, x, z, yaw = 0) {
   if (screenHidden() || (hiddenFromView(a.pos) && hiddenFromView(v3(x, a.pos.y, z)))) { a.pos.set(x, floorAt(x, z, G.groundAt(x, z) + 0.2), z); a.yaw = yaw; a.goal = null; a.home = a.pos.clone(); a.lastPos.copy(a.pos); }
   else { a.follow = null; a.goal = v3(x, 0, z); a.state = 'idle'; a.faceYaw = yaw; }
 }
-function followMode(S, keys, on = true) { const offs = [[-2.2, 2.5], [2.4, 3], [-3.5, 5], [3.5, 5.5], [0, 6]]; keys.forEach((k, i) => { const a = S.sq[k]; if (a) { a.follow = on ? { offset: offs[i % offs.length], trail: 3 + i * 2 } : null; if (on) a.hold = false; a.state = "idle"; a.goal = null; } }); }
+/* the squad on the move without a scripted route: the first named (the section leader) takes point and goes on ahead of us towards
+   the objective; the others follow HIM in two fire teams, bounding. A private does not have his section trailing after him */
+function followMode(S, keys, on = true) { const slots = [[2.6, -1.6], [2.6, 1.6], [5.2, -1.8], [5.2, 1.8]]; const L = S.sq[keys[0]];
+  keys.forEach((k, i) => { const a = S.sq[k]; if (!a) return; a.state = 'idle'; a.goal = null; if (!on) { a.follow = null; return; } a.hold = false; a.route = null; a.goTo = null;
+    if (i === 0) { a.follow = { point: true }; a.leading = false; a.trail = [a.pos.clone()]; }
+    else { const sl = slots[(i - 1) % slots.length]; a.follow = { leader: L, back: sl[0], side: sl[1], team: (i - 1) % 2 }; } }); }
 function moveSq(S, key, x, z) { const a = S.sq[key]; if (!a) return; a.follow = null; a.goal = v3(x, 0, z); a.state = 'idle'; }
 function holdAt(a, x, z) { a.follow = null; a.goal = v3(x, 0, z); a.hold = true; a.home = v3(x, 0, z); }
 

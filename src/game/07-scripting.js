@@ -116,7 +116,7 @@ function makeS() {
       tut('lead', '노란 마름모가 붙은 <b>분대장</b>을 따라가세요. 너무 멀어지면 기다려 줘요.', null, 7);
       L.follow = null; L.route = null; L.goTo = null; L.leading = true; L.hold = false; L.trail = [L.pos.clone()];
       const slots = [[2.4, -1.5], [2.4, 1.5], [4.8, -1.8], [4.8, 1.8], [7.2, -1], [7.2, 1]];
-      (o.follow || []).forEach((k, i) => { const f = S.sq[k]; if (f && f !== L) { const sl = slots[i % slots.length]; f.route = null; f.goTo = null; f.follow = { leader: L, back: sl[0], side: sl[1] }; f.hold = false; f.state = f.state === 'combat' ? f.state : 'idle'; } });
+      (o.follow || []).forEach((k, i) => { const f = S.sq[k]; if (f && f !== L) { const sl = slots[i % slots.length]; f.route = null; f.goTo = null; f.follow = { leader: L, back: sl[0], side: sl[1], team: i % 2 }; /* two fire teams that bound in turn */ f.hold = false; f.state = f.state === 'combat' ? f.state : 'idle'; } });
       if (o.label) setObjective(o.label);
       let lastCall = G.time, farT0 = null; G.sqMarks = null; L.lastDir = null; L.playerLag = 0; L.playerAhead = 0;
       const mark = S.every(0.15, () => { if (!L.leading) return; G.objPos = L.pos.clone().add(v3(0, 1.4, 0));
@@ -124,20 +124,20 @@ function makeS() {
         const px = P.pos.x - L.pos.x, pz = P.pos.z - L.pos.z, dist = Math.hypot(px, pz), dr = L.lastDir; const ahead = dr ? px * dr[0] + pz * dr[1] : 0;
         const lag = ahead >= 0 ? Math.max(0, Math.sqrt(Math.max(0, dist * dist - ahead * ahead)) - 9) : dist; L.playerLag = lag; L.playerAhead = ahead;
         // dropped back: diamonds over the squad and a hint right away, a shout if it goes on; all gone once he is back with them
-        const wd = o.waitDist || 14;
+        const wd = o.waitDist || 22;
         if (lag > wd - 2) { if (farT0 === null) farT0 = G.time; const ft = G.time - farT0;
           if (ft > 1.5 && !G.sqMarks) { G.sqMarks = [L, ...(o.follow || []).map((k) => S.sq[k])].filter((a) => a && a.alive); hint('분대원들을 따라가세요!', 5); }
           if (ft > 6 && G.time - lastCall > 11) { lastCall = G.time; subtitle(L.name, playerIdentity().name + '! 빨리 와!', 2.2); } }
         else if (lag < 7) { farT0 = null; G.sqMarks = null; } });
       for (const wp of route) {
         const [x, z, opt = {}] = wp; L.goal = v3(x, 0, z); L.routeGoal = L.goal.clone(); L.wantCrouch = !!opt.crouch; L.leadSpeed = opt.run ? 5.6 : opt.crouch ? 2.6 : 4.2;
-        let bestD = 1e9, bestT = G.time; const base = L.leadSpeed, wd = opt.waitDist || o.waitDist || 14; L.leadSpeed = Math.max(base, L.curLead || 0);
+        let bestD = 1e9, bestT = G.time; const base = L.leadSpeed, wd = opt.waitDist || o.waitDist || 22; L.leadSpeed = Math.max(base, L.curLead || 0);
         await S.until(() => {
           let dx = x - L.pos.x, dz = z - L.pos.z, dl = Math.hypot(dx, dz); if (dl > 2) L.lastDir = [dx / dl, dz / dl];
           const lag = L.playerLag || 0, ahead = L.playerAhead || 0; const far = lag > wd; L.pausedForPlayer = far;
           // never slower than the player when he keeps up or runs ahead (a hair faster, so he is never left waiting); ease off as he drops back
           const pv = Math.min(7.4, (P.speed || 0) + 0.35); let tgt;
-          if (ahead > 3) tgt = Math.max(base * 1.25, pv); else if (lag < 6) tgt = Math.max(base, pv); else tgt = base * Math.max(0.35, (wd - lag) / (wd - 6));
+          if (ahead > 3) tgt = Math.max(base * 1.2, pv); else if (lag < wd * 0.6) tgt = base; else tgt = base * Math.max(0.55, (wd - lag) / (wd * 0.4)); /* a steady pace of his own; only when we fall well back does he ease off, and only past that does he stop and wait */
           L.curLead = (L.curLead || base) + (tgt - (L.curLead || base)) * 0.12; L.leadSpeed = L.curLead;
           const d = Math.hypot(L.pos.x - x, L.pos.z - z);
           if (!L.goal || (Math.hypot(L.goal.x - x, L.goal.z - z) > 0.1 && L.pos.distanceTo(L.goal) < 1.2)) L.goal = v3(x, 0, z); // stuck-detours must not replace the route
