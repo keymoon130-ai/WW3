@@ -1,205 +1,516 @@
+/* ========== MISSION 10 「작전명 쌍룡-고성」: 고성 거진 해안 상륙 → 해안 마을 → 큰길 전차 진격 → 골목·큰길 돌파 → 7번 국도 교량 폭파 ==========
+   The same morning as Incheon, the east wing: US Marines (we are 에단 콜) land at 거진, fight up through the old town with
+   ROK Marine K2s until the lead tank is killed in the main street, go on through the alleys and cross streets, and drop the
+   7번 국도 viaduct the enemy's supply runs down. It ends watching our armour go past on the viaduct and the sky full of ours. */
+
+const GS_NAMES = { lopez: '로페즈 중위', reyes: '레예스 상병', miller: '밀러 일병', brooks: '브룩스 하사' };
+/* the squad, wherever they are needed on a restart (never popped in where we can see) */
+function gsSq(S, x, z) {
+  squad(S, [
+    { key: 'lopez', name: GS_NAMES.lopez, x: x + 0.8, z: z - 2.2, o: { style: 'usmc' } },
+    { key: 'reyes', name: GS_NAMES.reyes, x: x - 1.6, z: z + 0.6, o: { style: 'usmc', kind: 'heavy' } },
+    { key: 'miller', name: GS_NAMES.miller, x: x + 1.8, z: z + 1.0, o: { style: 'usmc' } },
+    { key: 'brooks', name: GS_NAMES.brooks, x: x - 0.4, z: z + 2.2, o: { style: 'usmc' } },
+  ]);
+}
+const GS_FOL = ['reyes', 'miller', 'brooks'];
+/* a ship's gun: the flash out at sea and the round arcing in with its smoke behind it */
+function gsShipShot(from, target, T = 6) {
+  for (let i = 0; i < 4; i++) particle({ add: true, x: from.x, y: from.y, z: from.z, vx: rand(-3, 3), vy: rand(0, 2), vz: rand(-3, 3), life: 0.3, size: rand(6, 12), color: [1, 0.72, 0.4] });
+  for (let i = 0; i < 6; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-2, 2), vy: rand(0.5, 2), vz: rand(-2, 2), life: 3, size: 2, size1: 7, alpha: 0.35, color: [0.75, 0.75, 0.72] });
+  flashLight(from, 0xffa050, 60, 160, 0.2); SFX.shot('cannon', from);
+  const g = 4, vel = v3((target.x - from.x) / T, (target.y - from.y + 0.5 * g * T * T) / T, (target.z - from.z) / T);
+  return new Proj('naval', from.clone(), vel, { target, life: T + 3, noPlayer: true, noAlly: true });
+}
+/* where the fleet's rounds land once we are ashore: the hills and the far ends of the coast, never the streets we are in */
+function gsShipAim() { const z = rand(-760, -560); let x = rand(-420, 420); if (Math.abs(x - 98) < 60) x += x < 98 ? -80 : 80; return v3(x, G.groundAt(x, z) + 1, z); }
+/* a visible rocket: the motor's flame and smoke along the way, the hit when it gets there */
+function gsRocket(from, to, onHit, sp = 70) {
+  const m = new THREE.Mesh(PROJ_MESH.rocket, mat('gunM', { color: 0x1a1b1c })); m.position.copy(from); G.world.add(m); const L = from.distanceTo(to); let t = 0;
+  SFX.shot('rpg', from); FX.muzzle(from, to.clone().sub(from).normalize(), 2); for (let i = 0; i < 10; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-1.5, 1.5), vy: rand(0, 1.5), vz: rand(-1.5, 1.5), life: 1.6, size: 0.6, size1: 2.4, alpha: 0.5, color: [0.78, 0.77, 0.74] });
+  G.updaters.push((dt) => { t += dt; const k = Math.min(1, t * sp / L); const p = from.clone().lerp(to, k); p.y += Math.sin(k * Math.PI) * 0.6; m.position.copy(p); m.lookAt(to); FX.smokeTrail(p, 1.2); particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.06, size: 0.7, color: [1, 0.7, 0.3] });
+    if (k >= 1 || G.mode !== 'play') { G.world.remove(m); if (k >= 1) onHit(to); return true; } });
+}
+/* the lead tank killed in the street: the hit, the turret thrown off, the ammunition cooking off, the fire and the black smoke */
+function gsTankKill(S, v) {
+  const p = v.pos.clone(); v.invuln = false; v.die(); v.stopped = true; v.path = null;
+  explode(p.clone().add(v3(0, 1.6, 0)), { radius: 10, dmg: 160, vdmg: 0, size: 3.4, noPlayer: true });
+  flashLight(p.clone().add(v3(0, 4, 0)), 0xffb060, 220, 120, 0.9); G.shake += 1.6; G.ringT = 3; S.blur(3, 0); S.later(0.15, () => S.blur(0, 1.6));
+  for (let i = 0; i < 60; i++) particle({ add: i < 24, x: p.x, y: p.y + 2, z: p.z, vx: rand(-14, 14), vy: rand(4, 22), vz: rand(-14, 14), life: rand(0.8, 2.2), size: rand(1.2, 3.2), size1: rand(3, 7), alpha: 0.9, color: i < 24 ? [1, 0.6, 0.25] : [0.18, 0.16, 0.15], grav: 9, drag: 0.6 });
+  // the turret leaves the hull: up, turning over, down on the far pavement
+  const tu = v.m.turret; if (tu) { const w = tu.getWorldPosition(v3()); const q = tu.getWorldQuaternion(new THREE.Quaternion()); G.world.attach(tu); let t = 0; const vel = v3(rand(-2.5, -1.2), 13, rand(-3, -1)), spin = v3(rand(-2, 2), rand(-3, 3), rand(1.5, 3));
+    G.updaters.push((dt) => { t += dt; vel.y -= 14 * dt; tu.position.addScaledVector(vel, dt); tu.rotation.x += spin.x * dt; tu.rotation.y += spin.y * dt; tu.rotation.z += spin.z * dt; FX.smokeTrail(tu.position, 2);
+      const gy = G.groundAt(tu.position.x, tu.position.z) + 0.6; if (tu.position.y < gy && vel.y < 0) { tu.position.y = gy; FX.dust(tu.position, 18, [0.4, 0.37, 0.33], 1.4); SFX.metal(tu.position); SFX.explosion(tu.position, 0.6); G.shake += 0.4; addEmitter(tu.position.clone().add(v3(0, 0.5, 0)), 'fire', 0.8, 16, 60); return true; } if (G.mode !== 'play') return true; }); }
+  // cook-off: the rounds going in the hull, every one a jet of flame out of the hatches
+  for (let i = 0; i < 9; i++) S.later(0.6 + i * rand(0.35, 0.8), () => { const q = p.clone().add(v3(rand(-1, 1), 2.4, rand(-2, 2))); FX.explosion(q, rand(0.6, 1.1)); SFX.explosion(q, 0.7); flashLight(q, 0xffa040, 60, 40, 0.2); for (let k = 0; k < 8; k++) particle({ add: true, x: q.x, y: q.y, z: q.z, vx: rand(-2, 2), vy: rand(8, 16), vz: rand(-2, 2), life: 0.5, size: 1.4, size1: 0.3, color: [1, 0.75, 0.3], grav: 4 }); G.shake += 0.15; });
+  gsSmoke(p.x, p.y + 1.5, p.z, { h: 140, w: 7, flames: 2, speed: 6 });
+  // the men walking beside it
+  for (const a of G.actors) if (a.alive && a.team === 'ally' && !a.hero && a.pos.distanceTo(p) < 7) { FX.blood(a.chest(v3())); a.die(); }
+}
+/* the riflemen on the roofs and balconies along a stretch of street or alley: up on the parapet over it, looking down */
+function gsRoofMen(tag, ax, az, bx, bz, n, o = {}) {
+  const out = []; const segD = (x, z) => { const vx = bx - ax, vz = bz - az, t = clamp(((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1), 0, 1); return Math.hypot(x - ax - vx * t, z - az - vz * t); };
+  const cand = (G.gsB || []).filter((b) => b.flat && segD(b.x, b.z) < (o.r ?? 24) && segD(b.x, b.z) > 3).sort(() => Math.random() - 0.5);
+  for (const b of cand) { if (out.length >= n) break; if (b.used) continue; b.used = true;
+    // the roof edge nearest the street
+    const vx = bx - ax, vz = bz - az, t = clamp(((b.x - ax) * vx + (b.z - az) * vz) / (vx * vx + vz * vz || 1), 0, 1), sx = ax + vx * t, sz = az + vz * t;
+    const ex = clamp(sx, b.x0 + 0.8, b.x1 - 0.8), ez = clamp(sz, b.z0 + 0.8, b.z1 - 0.8);
+    out.push(enemy(ex, ez, { y: b.top + 0.02, tag, hold: true, view: 140, crouch: Math.random() < 0.5, kind: Math.random() < 0.25 ? 'heavy' : 'rifle', acc: 0.85, yaw: Math.atan2(-(sx - ex), -(sz - ez)) }));
+    if (b.bal && out.length < n && Math.random() < 0.6) out.push(enemy(b.bal.x, b.bal.z, { y: b.bal.y, tag, hold: true, view: 120, kind: 'rifle', acc: 0.8 })); }
+  return out;
+}
+/* men waiting round a corner or in a yard, who come out when we get close: never made in plain view */
+function gsAmbush(S, tag, at, spots, n, r = 14) {
+  S.until(() => Math.hypot(P.pos.x - at[0], P.pos.z - at[1]) < r).then(() => { let k = 0;
+    for (const [x, z] of spots.sort(() => Math.random() - 0.5)) { if (k >= n) break; const p = v3(x, G.groundAt(x, z), z); if (!hiddenFromView(p) && p.distanceTo(P.pos) < 40) continue; k++; enemy(x, z, { tag, rush: Math.random() < 0.5, goTo: [at[0] + rand(-3, 3), at[1] + rand(-3, 3)], view: 60, kind: Math.random() < 0.3 ? 'heavy' : 'rifle' }); } });
+}
+/* another fireteam of ours working its own way up, cover to cover, fighting whatever it meets */
+function gsTeam(S, n, x, z, pts, o = {}) {
+  const men = []; for (let i = 0; i < n; i++) men.push(ally(x + rand(-2.5, 2.5), z + rand(-2.5, 2.5), { style: 'usmc', hp: o.hp ?? 140 }));
+  (async () => { for (const [px, pz, hold] of pts) { if (!men.some((m) => m.alive)) return;
+      men.forEach((m, i) => { if (!m.alive) return; S.later(rand(0, 1.4), () => { if (!m.alive) return; const c = coverNear(px + rand(-3, 3), pz + rand(-3, 3), 5); m.goTo = c; m.o.speed = rand(4.2, 5); m.wantCrouch = false; }); });
+      const t0 = G.time; await S.until(() => G.time - t0 > 14 || men.filter((m) => m.alive && m.goTo && m.pos.distanceTo(m.goTo) > 2).length === 0);
+      for (const m of men) if (m.alive) { m.goTo = null; m.wantCrouch = true; m.home = m.pos.clone(); }
+      await S.wait(hold ?? rand(2.5, 5)); } })();
+  return men;
+}
+/* the background war: jets high and low, our helicopters going over in their own lines, the fleet's guns at sea */
+function gsWarSky(S) {
+  let next = 3;
+  return S.every(1, () => { if (G.cut || --next > 0) return; next = randi(7, 12); const r = Math.random(), c = camera.position;
+    if (r < 0.4) { const y = rand(120, 260), z = rand(-700, -200), dir = Math.random() < 0.5 ? 1 : -1; for (let k = 0; k < 2; k++) S.later(k * rand(0.4, 0.9), () => jetPass([-dir * 1400, y + k * 14, z + k * 30], [dir * 1400, y + rand(-20, 30), z + rand(-120, 120)], { speed: rand(220, 270), noPlayer: true, dmg: 0 })); }
+    else if (r < 0.75) { const x0 = rand(-260, 260); for (let k = 0; k < randi(2, 4); k++) S.later(k * rand(0.6, 1.6), () => airPass(Math.random() < 0.4 ? 'osprey' : 'cobra', [x0 + k * rand(18, 30), rand(38, 70), 700 + rand(0, 80)], [x0 + rand(-160, 160), rand(50, 90), -1300], { speed: rand(40, 52), tilt: 0.9 })); }
+    else { const n = randi(3, 6); for (let k = 0; k < n; k++) S.later(k * 0.25, () => { const fx = rand(-500, 500), fz = rand(500, 800); gsShipShot(v3(fx, 10, fz), gsShipAim(), rand(6, 8)); }); } });
+}
+/* the hovercraft's tanks are ROK Marine K2s: swap the generic deck tanks for K2 meshes at the same places */
+function gsHoverK2(h) { for (const t of h.userData.tanks) { const k = makeK2Mesh(); k.root.position.copy(t.root.position); h.add(k.root); h.remove(t.root); t.root = k.root; } }
+/* a craft's deck, then its ramp, then the sand: the height under a tank driving off */
+function gsDeckOff(h) { return (x, z) => { const l = h.worldToLocal(v3(x, 0, z)), gy = G.groundAt(x, z); if (Math.abs(l.x) > 6.6 || l.z > 12.5) return gy; if (l.z > -12.6) return Math.max(gy, h.position.y + 1.98); if (l.z > -15.8) return Math.max(gy, h.position.y + lerp(1.98, 0.45, (-12.6 - l.z) / 3.2)); return gy; }; }
+function gsK2(x, z, path, o = {}) { return new Vehicle('tank', x, z, Object.assign({ k2: true, team: 'ally', armed: true, invuln: true, speed: 3.4, path, reload: 5, range: 160, accurate: true, yieldPeople: false, noDetour: true, yaw: 0 }, o)); }
+/* the two K2s, wherever they should be on a restart */
+function gsTanks(S, a, b) {
+  if (G.gsT && G.gsT.tok === G.token && G.gsT.list.every((v) => v.alive || v.dead)) return G.gsT.list;
+  const list = [gsK2(-1.0, a, null), gsK2(1.0, b, null)]; G.gsT = { tok: G.token, list }; return list;
+}
+
 defMission({
   id: 'm9b', act: '3막 · 반격', num: '미션 10', title: '작전명 쌍룡-고성',
-  dateText: '2032년 3월 15일 04:40', dateShort: '2032.03.15', place: '동해 · 강원도 고성 해안', placeShort: '고성', who: '에단 콜 하사 · 미 해병대', whoShort: '에단 콜',
-  env: { sky: [0x3a4250, 0x7c8088, 0x989490], glow: 0xe0b080, glowDir: [0, 0.06, 1], fog: 0x7c8088, fogD: 0.0045, hemi: [0xa8b0bc, 0x484846, 0.72], sun: [0xf0d0b0, 0.6], sunDir: [0.1, 0.3, 1], snow: 0, viewDist: 120, battle: 0.4, windSnd: 0.6 },
+  dateText: '2032년 3월 15일 05:40', dateShort: '2032.03.15', place: '동해 · 강원도 고성 거진', placeShort: '고성', who: '에단 콜 하사 · 미 해병대', whoShort: '에단 콜',
+  env: { sky: [0x6e7884, 0x9aa0a6, 0xb8b2a8], glow: 0xe8b080, glowDir: [0.15, 0.08, 1], fog: 0x969ba0, fogD: 0.0032, hemi: [0xc0c6cc, 0x5e5a52, 0.95], sun: [0xf2d6b8, 0.9], sunDir: [0.25, 0.32, 1], snow: 0, viewDist: 170, battle: 0.45, windSnd: 0.55, exposure: 1.1, flashes: 0.55, flashDir: [0, -1] },
   allyStyle: 'usmc', loadout: { weapons: ['usrifle', 'pistol'], nades: 4 },
-  build(S) { buildGoseong(); },
+  bounds: [-78, -505, 208, 330],
+  build(S) { buildGoseongTown(); G.gsT = null; G.swayMul = 1.6; G.vehSlope = true; },
   phases: [
+    /* --- 1. 상륙: 상륙장갑차 안 → 해치 → 해안 → 램프 --- */
     {
-      setup(S) { S.player(0, 150, 0, 1.5); },
+      setup(S) { S.player(0, 300, 0); },
       async run(S) {
-        S.fade(0, 2);
-        // US Marine ACVs; we ride up in the roof hatch of ours
-        const myAcv = makeACV(0x6a6448, 'B-24'); const aav = myAcv.root; aav.position.set(0, -0.3, 150); G.world.add(aav);
-        const others = []; for (const [x, n] of [[-60, 'B-21'], [-35, 'B-22'], [30, 'B-25'], [55, 'B-26'], [85, 'B-27'], [-90, 'B-20']]) { const a = makeACV(0x6a6448, n).root; a.position.set(x, -0.3, 150 + rand(-10, 15)); G.world.add(a); others.push(a); }
-        // the LCACs with the tanks come in behind the first wave
-        const gHov = [-52, 38, 96].map((x, i) => { const h = makeHover(); h.position.set(x, 0.2, 230 + i * 14); G.world.add(h); return h; }); G.gHov = { list: gHov, token: G.token };
-        G.updaters.push((dt) => { if (G.mode !== 'play') return true; for (const h of gHov) { const hp = h.position; if (hp.z > -306) { h.cs = lerp(h.cs ?? 0, Math.min(10.5, (hp.z + 306) * 0.7 + 0.3), Math.min(1, dt * 0.5)); hp.z -= h.cs * dt; hp.y = hp.z > -300 ? 0.2 + Math.sin(G.time * 2 + hp.x) * 0.1 : Math.max(0.2, G.groundAt(hp.x, hp.z) + 0.3); if (Math.random() < 0.4) particle({ x: hp.x + rand(-6, 6), y: 0.5, z: hp.z + rand(-12, 12), vx: rand(-4, 4), vy: rand(1, 3), vz: rand(2, 6), life: 1.4, size: 0.8, size1: 3, alpha: 0.45, color: [0.86, 0.9, 0.93], grav: 2 }); } h.userData.fan0.rotation.z += dt * 30; h.userData.fan1.rotation.z += dt * 30; } });
-        const dds = []; for (const [x, z] of [[-140, 260], [60, 300], [220, 240]]) { const d = makeShip(150, 18, 12); d.position.set(x, 0, z); d.rotation.y = Math.PI / 2 + rand(-0.2, 0.2); G.world.add(d); dds.push(d); }
-        const navalFire = S.every(0.9, () => { const d = pick(dds); const p = d.position.clone().add(v3(rand(-40, 40), 9, 0)); for (let i = 0; i < 3; i++) particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.3, size: rand(18, 34), color: [1, 0.7, 0.4] }); flashLight(p, 0xffa050, 60, 220, 0.2); SFX.shot('cannon', p); G.shake += 0.05; const t = v3(rand(-150, 150), 3, rand(-560, -440)); S.later(rand(2, 3.5), () => explode(t, { noPlayer: true, size: 2.4, dmg: 0, vdmg: 0 })); });
-        G.navalFire = navalFire;
-        P.ride = { obj: aav, off: [-0.25, 1.32, 1.0] }; if (myAcv.turret) myAcv.turret.position.x = 1.05; P.locked = true; P.noFire = true; P.yawLim = [0, 1.8];
-        const sea = makeLoop('sea'); sea.set(0.3); const eng = makeLoop('engine'); eng.set(0.35, 0, 42); G.seaB = sea;
-        let t = 0;
-        G.updaters.push((dt) => { t += dt; const ground = G.groundAt(aav.position.x, aav.position.z - 3); const onLand = ground > -0.9; aav.cs = lerp(aav.cs ?? 0, aav.position.z > -318 ? (onLand ? 5 : 8) : 0, Math.min(1, dt * 0.7)); if (aav.position.z < -318 && aav.cs < 0.2) aav.cs = 0; const sp = aav.cs; aav.position.z -= sp * dt; const swellK = clamp((aav.position.z + 330) / 120, 0.3, 1); aav.position.y = onLand ? ground + 0.2 : -0.3 + (Math.sin(t * 1.4) * 0.45 + Math.sin(t * 2.3 + 1) * 0.2) * swellK; aav.rotation.x = onLand ? -0.08 : (Math.sin(t * 1.2) * 0.09 + Math.sin(t * 2.7) * 0.03) * swellK; aav.rotation.z = onLand ? 0 : Math.sin(t * 0.9 + 0.5) * 0.06 * swellK; if (!onLand && Math.sin(t * 1.2) > 0.97 && Math.random() < 0.3) { for (let i = 0; i < 14; i++) particle({ x: aav.position.x + rand(-2, 2), y: 0.8, z: aav.position.z - 4.2, vx: rand(-2, 2), vy: rand(3, 6), vz: rand(1, 4), life: 1.1, size: 0.6, size1: 2, alpha: 0.6, color: [0.88, 0.92, 0.94], grav: 7 }); G.shake += 0.08; } if (!onLand && Math.random() < 0.6) particle({ x: aav.position.x + rand(-1.5, 1.5), y: 0.2, z: aav.position.z - 4.5, vx: rand(-1, 1), vy: rand(1, 2.5), vz: rand(-1, 0.5), life: 1, size: 0.4, size1: 1.2, alpha: 0.5, color: [0.85, 0.9, 0.92], grav: 4 }); for (const o of others) { o.cs = lerp(o.cs ?? 0, o.position.z > -315 ? 8 : 0, Math.min(1, dt * 0.7)); o.position.z -= o.cs * dt; o.position.y = G.groundAt(o.position.x, o.position.z - 3) > -0.9 ? G.groundAt(o.position.x, o.position.z - 3) + 0.2 : -0.3 + Math.sin(t * 1.4 + o.position.x) * 0.2; } if (aav.position.z <= -318) return true; });
-        // the destroyer sails in with the boats on the right flank, stops short of the surf and swings broadside to fire
-        if (G.navalShip) { const d = G.navalShip; d.position.set(200, 0, 260); d.rotation.y = 0; G.navalGun = null;
-          S.tween(46, (k) => { d.position.z = lerp(260, -150, k); }, (t) => 1 - Math.pow(1 - t, 2)).then(async () => { S.radio('구축함 존 핀', '존 핀, 사격 위치 도착. 좌현으로 선회, 함포 사격 준비.', { dur: 3 }); await S.tween(9, (k) => { d.rotation.y = k * Math.PI / 2; }); G.navalGun = v3(200 - 50, 10, -150); }); }
-        // the hillside battery fires on the boats; Cobras and Ospreys go in over the top
-        const bat = S.every(3.4, () => batteryFire(v3(aav.position.x + rand(-40, 40), -0.2, aav.position.z + rand(-50, 10))));
-        G.batFire = bat;
-        S.later(2, () => { airPass('cobra', [-30, 40, 320], [-40, 30, -700], { rockets: [[-20, -366], [10, -360]] }); airPass('cobra', [18, 42, 340], [10, 32, -700], { rockets: [[30, -368]] }); S.radio('바이퍼 2-1', '바이퍼 2-1, 해안선 사구 로켓 사격. 머리 숙여라, 블루 투.', { dur: 3 }); });
-        S.later(16, () => { for (const [x, d] of [[-110, 0], [-80, 30], [-140, 50]]) airPass('osprey', [x, 70, 420 + d], [x - 60, 75, -900 + d]); S.radio('오스프리 편대', '레드 플라이트, 내륙 강하 지점으로 이동. 7번 국도 북쪽.', { dur: 3 }); });
-        S.later(28, () => jetPass([-400, 120, 200], [500, 140, -900]));
-        await S.say('로페즈 중위', '블루 투, 상륙 2분 전! 내리면 나만 본다. 사구까지 멈추지 마라!', { dur: 3.4 });
-        await S.say('레예스 상병', '하사님, 저 배들 해안 코앞까지 들어왔습니다.', { dur: 3 });
-        await S.say('에단 콜', '동해는 물이 깊어. 그래서 우리가 여기 온 거다.', { dur: 3.2 });
-        await S.say('밀러 일병', '이 동네 이름이 뭐였습니까?', { dur: 2.2 });
-        await S.say('에단 콜', '고성. 내가 근무했던 데서 멀지 않아.', { dur: 3 });
-        const shore = S.every(0.7, () => { const p = v3(aav.position.x + rand(-50, 50), 0, aav.position.z + rand(-70, 20)); FX.splash(p, rand(2, 4)); SFX.explosion(p, 0.6); if (p.distanceTo(aav.position) < 20) G.shake += 0.25; });
-        S.later(60, () => S.stop(shore));
-        const mg = S.every(0.1, () => { const from = v3(rand(-40, 80), 4, -380); const to = v3(aav.position.x + rand(-10, 10), rand(0, 3), aav.position.z + rand(-20, 10)); tracer(from, to, [1, 0.5, 0.3], 450); });
-        await S.until(() => aav.position.z < -300);
-        S.say('로페즈 중위', '해치 연다! 전원 하차!', { dur: 2 });
-        await S.until(() => aav.position.z <= -318);
-        S.stop(mg); eng.stop();
-        P.ride = null; P.locked = false; P.noFire = false; P.yawLim = null;
-        S.player(aav.position.x + 2.5, aav.position.z - 5, 0);
+        // the fleet off the coast: the big deck, the destroyers firing, the landing ships
+        { const lhd = makeLHD(); lhd.position.set(-120, 0, 980); lhd.rotation.y = 0.3; G.world.add(lhd); }
+        const dds = []; for (const [x, z, r] of [[-330, 620, 1.4], [-60, 760, 1.7], [260, 640, 1.3], [470, 820, 1.9]]) { const d = makeShip(150, 18, 12); d.position.set(x, 0, z); d.rotation.y = r; G.world.add(d); dds.push(d); }
+        const fleet = S.every(1.3, () => { const d = pick(dds); const from = d.position.clone().add(v3(rand(-40, 40), 12, 0)); const tgt = G.gsAshore ? gsShipAim() : v3(rand(-150, 180), 0, rand(-130, -60)); tgt.y = G.groundAt(tgt.x, tgt.z) + 1; gsShipShot(from, tgt, rand(5, 7)); });
+        G.gsFleet = { h: fleet, tok: G.token };
+        // nine ACVs, each on its own line and speed; two hovercraft with the K2s behind them
+        const acvs = []; G.crushers = [];
+        const LANES = [-112, -84, -58, -14, 2, 20, 70, 96, 124];
+        LANES.forEach((lx, i) => { const a = makeACV(0x6a6448, `B-${21 + i}`); const mine = i === 4; const x = mine ? lx : lx + rand(-6, 6);
+          a.root.position.set(x, -0.35, mine ? 300 : 280 + rand(-30, 60)); a.root.rotation.y = mine ? 0 : rand(-0.12, 0.12); G.world.add(a.root);
+          Object.assign(a, { lane: x, stopZ: mine ? 2 : rand(-1, 6), vmax: mine ? 9 : rand(7.6, 10.4), sp: 0, state: 'sea', moving: true, yawT: mine ? 0 : rand(-0.18, 0.18), mine }); acvs.push(a); G.crushers.push(a); });
+        const mine = acvs[4]; acvInterior(mine, 6);
+        // the men in the back are Marines: re-dress the seated figures
+        mine.men = mine.men.map((m) => { const n = makeSoldierMesh('usmc'); n.root.position.copy(m.root.position); n.root.rotation.copy(m.root.rotation); poseSoldier(n, { crouch: 1, aim: 0, moving: false }, 1); m.root.parent.add(n.root); m.root.parent.remove(m.root); return n; });
+        const hov = [-32, 42].map((x, i) => { const h = makeHover(); gsHoverK2(h); h.position.set(x + rand(-2, 2), 0.2, 360 + i * 40); h.rotation.y = rand(-0.06, 0.06); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; });
+        G.gsBoats = { acvs, hov, tok: G.token };
+        let T = 0;
+        G.updaters.push((dt) => { if (G.mode !== 'play') return true; T += dt;
+          for (const a of acvs) { if (a.sunk) continue; const r = a.root, p = r.position;
+            if (a.state === 'beached') { if (a.bump > 0) { a.rx0 ??= r.rotation.x; a.bump = Math.max(0, a.bump - dt * 0.9); r.rotation.x = a.rx0 + a.bump * Math.sin((1 - a.bump) * 14) * 0.06; } continue; }
+            const ground = G.groundAt(p.x, p.z), onLand = ground > -0.25, rem = p.z - a.stopZ;
+            const want = (a.mine ? G.gsMySp ?? a.vmax : a.vmax) * (onLand ? clamp(rem / 12, 0.12, 0.7) : 1); a.sp = lerp(a.sp, want, dt * (want < a.sp ? 1.6 : 0.8));
+            if (onLand && !a.landed) { a.landed = true; a.bump = 1; if (a.mine) G.shake += 0.35; FX.dust(p.clone().add(v3(0, 0.5, -4)), 4, [0.72, 0.68, 0.6], 0.6); }
+            if (rem > 0.3) p.z -= a.sp * dt; else { a.state = 'beached'; a.moving = false; a.bump = Math.max(a.bump || 0, 0.8); }
+            p.x = lerp(p.x, a.lane, Math.min(1, dt * 0.25)); r.rotation.y = lerp(r.rotation.y, a.yawT, Math.min(1, dt * 0.4));
+            a.bump = Math.max(0, (a.bump || 0) - dt * 0.9); const rock = a.bump * Math.sin((1 - a.bump) * 14) * 0.06;
+            p.y = onLand ? ground : -0.35 + Math.sin(T * 1.5 + a.lane) * 0.14; r.rotation.x = (onLand ? -Math.atan2(G.groundAt(p.x, p.z - 3) - G.groundAt(p.x, p.z + 3), 6) : Math.sin(T * 1.2 + a.lane) * 0.035) + rock; r.rotation.z = onLand ? 0 : Math.sin(T * 0.9 + a.lane) * 0.035;
+            for (const w of a.wheels) w.rotation.x -= a.sp * dt / 0.62;
+            if (!onLand && Math.random() < 0.6) for (const sx of [-1, 1]) particle({ x: p.x + sx * rand(1.2, 1.8), y: 0.2, z: p.z - 4.2, vx: sx * rand(1.5, 3.5), vy: rand(1.5, 4), vz: rand(-1, 1), life: 1, size: 0.5, size1: 1.8, alpha: 0.55, color: [0.88, 0.92, 0.94], grav: 6 }); }
+          for (const h of hov) { const hp = h.position, sz = h.userData.stopZ; h.cs = lerp(h.cs || 0, hp.z > sz ? Math.min(10, (hp.z - sz) * 0.6 + 0.3) : 0, Math.min(1, dt * 0.6)); if (hp.z > sz) hp.z = Math.max(sz, hp.z - h.cs * dt); hp.y = Math.max(0.2, G.groundAt(hp.x, hp.z) + 0.3) + (hp.z > 12 ? Math.sin(T * 2 + hp.x) * 0.1 : 0); h.userData.fan0.rotation.z += dt * 30; h.userData.fan1.rotation.z += dt * 30;
+            if (h.cs > 1 && Math.random() < 0.7) for (let k = 0; k < 2; k++) particle({ x: hp.x + rand(-7, 7), y: 0.6, z: hp.z + rand(-11, 11), vx: rand(-5, 5), vy: rand(1.5, 4), vz: rand(3, 8), life: 1.6, size: 1, size1: 4, alpha: 0.5, color: [0.86, 0.9, 0.93], grav: 2 }); } });
+        // inside our ACV: red light, the men either side, us at the front of the bench
+        P.ride = { obj: mine.root, off: [-1.05, 0.3, -0.5] }; P.locked = true; P.noFire = true; P.yaw = Math.PI - 0.5; P.pitch = 0.02; P.hideVM = true;
+        const eng = makeLoop('engine'); eng.set(0.45, 0, 4); const sea = makeLoop('sea'); sea.set(0.3); G.gsSea = sea;
+        S.hint('상륙장갑차 안 · 마우스로 둘러보기', 4);
+        const ping = S.every(0.4, () => { if (Math.random() < 0.5) { SFX.metal(mine.root.position.clone().add(v3(rand(-1.5, 1.5), 2, rand(-3, 3)))); if (Math.random() < 0.2) G.shake += 0.06; } });
+        await S.wait(1.6);
+        await S.say('로페즈 중위', '블루 투, 해안까지 3분. 램프 내려가면 방파제까지 안 멈춘다.', { dur: 3.2 });
+        await S.say('레예스 상병', '인천 쪽은 벌써 붙었답니다. 무전이 난리입니다.', { dur: 2.8 });
+        await S.say('밀러 일병', '하사님, 여기 원래 북한 땅이었습니까?', { dur: 2.4 });
+        await S.say('에단 콜', '반만. 휴전선이 저 산 바로 너머였어.', { dur: 2.8 });
+        await S.say('로페즈 중위', '에단 콜, 해치 열고 해안 봐라.', { dur: 2.2 });
+        // up through the hatch: the whole landing at once
+        SFX.metal(mine.root.position.clone().add(v3(0, 2.4, 1))); if (mine.turret) mine.turret.position.x = 1.05;
+        { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(-1.05, -0.25, k); P.ride.off[1] = lerp(0.3, 1.32, k); P.ride.off[2] = lerp(-0.5, 1.0, k); P.yaw = lerp(y0, 0.12, k); P.pitch = lerp(0.02, 0.03, k); }); }
+        P.hideVM = false; G.bossMusic = true; G.musicMin = 0.7;
+        // the Cobras go in over us and rocket the waterfront; the troop lift behind them; one of ours hit on the way in
+        S.later(1.5, () => { airPass('cobra', [-40, 32, mine.root.position.z + 240], [-60, 36, -900], { speed: 50, rockets: [[-24, -48], [30, -50]] }); airPass('cobra', [58, 28, mine.root.position.z + 280], [40, 32, -900], { speed: 52, rockets: [[60, -52], [-4, -70]] }); S.radio('바이퍼 2-1', '바이퍼 2-1, 해안도로 건물 로켓 사격. 블루 투, 머리 숙여.', { dur: 3 }); });
+        S.later(6, () => { for (const [x, d, y] of [[-150, 0, 62], [-112, 40, 70], [-180, 70, 58]]) airPass('osprey', [x, y, 760 + d], [x - 80, y + 10, -1200 + d], { tilt: 0.9, speed: rand(42, 48) }); S.radio('레드 플라이트', '레드 플라이트, 내륙 강하 지점으로. 7번 국도 서쪽.', { dur: 2.8 }); });
+        S.later(10, () => { for (let k = 0; k < 3; k++) S.later(k * rand(0.3, 0.7), () => jetPass([-300 + k * 40, 70 + k * 8, 700], [-200 + k * 60, 110, -1400], { speed: 250, bombs: [[-180 + k * 30, -560], [-140 + k * 30, -600]], noPlayer: true, dmg: 0 })); });
+        const geysers = S.every(0.6, () => { const mp = mine.root.position; const near = Math.random() < 0.16; const p = near ? v3(mp.x + pick([-1, 1]) * rand(9, 16), 0, mp.z + rand(-14, 6)) : v3(mp.x + rand(-70, 70), 0, mp.z + rand(-70, 20)); if (p.z < 14) return; FX.splash(p, near ? 6 : rand(2.5, 4.5)); SFX.explosion(p, near ? 1.5 : 0.8); flashLight(p.clone().add(v3(0, 2, 0)), 0xffb070, near ? 60 : 30, near ? 120 : 80, 0.2); if (p.distanceTo(mp) < 22) G.shake += near ? 0.6 : 0.35;
+          if (near) for (let i = 0; i < 40; i++) particle({ x: p.x, y: 1, z: p.z, vx: (mp.x - p.x) * rand(0.2, 0.5), vy: rand(6, 14), vz: (mp.z - p.z) * rand(0.2, 0.5), life: 1.6, size: 0.8, size1: 2.6, alpha: 0.7, color: [0.85, 0.9, 0.93], grav: 9 }); });
+        const mg = S.every(0.12, () => { const mp = mine.root.position; const from = v3(pick([-26, 18, 62]) + rand(-2, 2), 5 + rand(0, 4), -50); const to = v3(mp.x + rand(-16, 16), rand(0, 3), mp.z + rand(-25, 15)); tracer(from, to, [1, 0.5, 0.3], 450); if (Math.random() < 0.3 && to.z > 12) FX.splash(to, 0.2); });
+        const ours = S.every(0.25, () => { const a = pick(acvs); if (a.sunk || a.mine || !a.turret) return; const from = a.root.position.clone().add(v3(0, 3, -3)); tracer(from, v3(rand(-120, 140), rand(3, 9), rand(-70, -46)), [1, 0.85, 0.4], 520); });
+        S.until(() => mine.root.position.z < 150).then(() => { const v = acvs[2]; if (v.sunk) return; v.sunk = true; const vp = v.root.position.clone(); explode(vp.clone().add(v3(0, 2, 0)), { noPlayer: true, size: 3, dmg: 0, vdmg: 0 }); flashLight(vp.clone().add(v3(0, 4, 0)), 0xff9040, 90, 160, 0.5); addEmitter(vp.clone().add(v3(0, 1, 0)), 'fire', 1.8, 20, 18); addEmitter(vp.clone().add(v3(0, 3, 0)), 'smoke', 2.4, 3, 30); S.tween(7, (k) => { v.root.position.y = -0.35 - k * 3.2; v.root.rotation.z = k * -0.5; }); G.shake += 0.4; S.radio('상륙장갑차 B-23', 'B-23 피격! 침수된다! 전원 이탈!', { dur: 2.4 }); });
+        S.radio('마이어스 대령', '쌍룡 동쪽 날개, 상륙 개시. 7번 국도를 끊는다.', { dur: 3.2 });
+        await S.until(() => mine.root.position.z < 70);
+        await S.say('로페즈 중위', '머리 숙여! 내려와! 곧 닿는다!', { dur: 2.2 });
+        S.tween(0.7, (k) => { P.ride.off[0] = lerp(-0.25, -1.05, k); P.ride.off[1] = lerp(1.32, 0.3, k); P.ride.off[2] = lerp(1.0, -0.5, k); });
+        { const y0 = P.yaw; S.tween(0.8, (k) => { P.yaw = lerp(y0, Math.PI, k); }); } P.hideVM = true;
+        await S.until(() => mine.state === 'beached');
+        G.shake += 0.6; SFX.metal(mine.root.position); S.stop(mg); S.stop(geysers); S.stop(ours); S.stop(ping); eng.stop(); G.gsAshore = true;
+        await S.say('로페즈 중위', '램프 내린다! 나가, 나가, 나가!', { dur: 1.6, wait: 0.6 });
+        // the ramp all the way down onto the sand
+        await S.tween(1.1, (k) => { mine.ramp.rotation.x = k * 1.32; }, (t) => t * t); G.shake += 0.3; SFX.metal(mine.root.position.clone().add(v3(0, 0, 6))); FX.dust(mine.root.localToWorld(v3(0, 0.2, 6.3)), 8, [0.72, 0.68, 0.6], 0.6);
+        if (mine.redLight) mine.redLight.intensity = 0;
+        // everyone runs out down the ramp, nearest first; we go out behind them
+        const order = [5, 4, 3, 2, 1, 0], keys = ['lopez', 'reyes', 'miller', 'brooks', null, null], outs = [[1.4, 13], [-1.8, 12.4], [2.6, 11.6], [-0.4, 14.2], [3.6, 10.6], [-3.2, 10.8]];
+        order.forEach((mi, j) => { const m = mine.men[mi]; if (!m) return; const p0 = m.root.position.clone(); let walk = 0;
+          S.later(j * 0.32, () => { m.root.rotation.y = Math.PI; const a = v3(0, p0.y, p0.z), b = v3(0, 0.25, 6.4), c = v3(outs[j][0], G.groundAt(mine.root.position.x + outs[j][0], mine.root.position.z + outs[j][1]) - mine.root.position.y, outs[j][1]); let t = 0;
+            G.updaters.push((dt) => { t += dt; walk += dt * 9; const T1 = 0.35, T2 = T1 + (6.4 - p0.z) / 5.2, T3 = T2 + 1.2;
+              if (t < T1) m.root.position.lerpVectors(p0, a, t / T1); else if (t < T2) m.root.position.lerpVectors(a, b, (t - T1) / (T2 - T1)); else m.root.position.lerpVectors(b, c, Math.min(1, (t - T2) / (T3 - T2)));
+              poseSoldier(m, { moving: true, speed: 5.4, walk, crouch: t < T2 ? 0.35 : 0.1, aim: 0.3 }, dt);
+              if (t >= T3) { const wp = mine.root.localToWorld(m.root.position.clone()); m.root.parent.remove(m.root); const k = keys[j];
+                if (k) { /* the squad man takes over exactly where the figure is */ const ac = S.sq[k] || null; if (ac && !ac._out) { ac._out = true; ac.pos.set(wp.x, G.groundAt(wp.x, wp.z), wp.z); ac.lastPos.copy(ac.pos); ac.m.root.position.copy(ac.pos); ac.yaw = mine.root.rotation.y + Math.PI; ac.m.root.rotation.y = ac.yaw; ac.hold = false; ac.noShoot = false; ac.m.root.visible = true; } }
+                else { const ac = ally(wp.x, wp.z, { style: 'usmc', hp: 120, yaw: mine.root.rotation.y + Math.PI }); beachRun(ac, -22); }
+                return true; } if (G.mode !== 'play') return true; }); }); });
+        // the squad is made the moment the first man is out (hidden until then, behind the hull)
+        S.later(0.05, () => { if (!S.sq.lopez) { gsSq(S, mine.root.position.x, mine.root.position.z - 6); for (const k of ['lopez', 'reyes', 'miller', 'brooks']) { const a = S.sq[k]; a.pos.set(mine.root.position.x + rand(-1, 1), G.groundAt(mine.root.position.x, mine.root.position.z) , mine.root.position.z - 1); a.m.root.visible = false; a.hold = true; a.noShoot = true; } }
+          S.every(0.1, () => { let done = true; for (const k of ['lopez', 'reyes', 'miller', 'brooks']) { const a = S.sq[k]; if (!a) continue; if (a._out) a.m.root.visible = true; else { done = false; a.m.root.visible = false; } } return done; }); });
+        // us: up the aisle, down the ramp, onto the sand
+        await S.wait(1.3);
+        const R = P.ride; const off = (x, y, z, d) => { const f0 = R.off.slice(); return S.tween(d, (k) => { R.off[0] = lerp(f0[0], x, k); R.off[1] = lerp(f0[1], y, k); R.off[2] = lerp(f0[2], z, k); G.shake += 0.012; }, (t) => t); };
+        await off(0, 0.55, 2.2, 0.7); await off(0, 0.55, 4.3, 0.45);
+        const gy = G.groundAt(mine.root.position.x, mine.root.position.z + 8) - mine.root.position.y;
+        await off(0, 0.2, 6.4, 0.4); await off(0.4, gy + 0.05, 9.0, 0.5);
+        if (mine.interior) mine.root.remove(mine.interior);
+        P.ride = null; P.locked = false; P.noFire = false; P.hideVM = false; P.pos.y = G.groundAt(P.pos.x, P.pos.z); P.vel.set(0, 0, 0);
+        G.bossMusic = null; G.musicMin = 0.5; S.later(20, () => { G.musicMin = 0; });
+        // the other boats open up and their men run for the wall
+        acvs.forEach((a) => { if (a.sunk || a.mine) return; S.later(rand(0.2, 2.6), () => { if (a.state !== 'beached') return; S.tween(1.0, (k) => { a.ramp.rotation.x = k * 1.32; }); const ap = a.root.position;
+          const men = []; for (let k = 0; k < 4; k++) men.push(ally(ap.x + rand(-1.2, 1.2), ap.z + 7 + k, { style: 'usmc', hp: 100 }));
+          S.later(rand(0.4, 1.4), () => { for (const m of men.slice(0, randi(0, 1))) { if (!m.alive) continue; FX.blood(m.chest(v3())); m.die(); } }); for (const m of men) beachRun(m, -22); }); });
       },
     },
+    /* --- 2. 해안과 해안 마을 --- */
     {
-      setup(S) { S.player(2, -324, 0); },
+      setup(S) { S.player(3, 12, 0); },
       async run(S) {
-        squad(S, [
-          { key: 'lopez', name: '로페즈 중위', x: P.pos.x + 1, z: P.pos.z - 2, o: { style: 'usmc' } },
-          { key: 'reyes', name: '레예스 상병', x: P.pos.x - 2, z: P.pos.z + 1, o: { style: 'usmc', kind: 'heavy' } },
-          { key: 'miller', name: '밀러 일병', x: P.pos.x + 2, z: P.pos.z + 1, o: { style: 'usmc' } },
-          { key: 'brooks', name: '브룩스 하사', x: P.pos.x - 1, z: P.pos.z + 2.5, o: { style: 'usmc' } },
-        ]);
-        for (let i = 0; i < 16; i++) { const a = ally(rand(-70, 90), rand(-325, -312), { style: 'usmc', hp: 120 }); beachRun(a, -346); }
-        // LCACs beach alongside the AAVs and put Marine tanks ashore
-        const gHov = (G.gHov && G.gHov.token === G.token ? G.gHov.list : [-52, 38, 96].map((x) => { const h = makeHover(); h.position.x = x; G.world.add(h); return h; })).map((h) => { h.position.set(h.position.x, G.groundAt(h.position.x, -306) + 0.3, -306); for (const t of h.userData.tanks || []) t.root.visible = false; if (h.userData.ramp) h.userData.ramp.rotation.x = -1.2; return h; });
-        G.goseongTanks = [[-52, -44], [38, 30], [96, 84]].flatMap(([hx, tx]) => [-2.6, 2.6].map((dx) => [hx + dx, tx + dx * 2.4])).map(([hx, tx]) => new Vehicle('tank', hx, -308, { team: 'ally', armed: true, invuln: true, speed: 3, path: [[tx, -330], [tx, -342]], color: 0x8c7d5a, reload: 5, range: 170, accurate: true, yieldPeople: false }));
-        S.later(4, () => S.radio('블루 탱크', '여기는 블루 탱크, 상륙 완료. 사구 뒤 진지 제압 들어간다!', { dur: 3 }));
-        for (let i = 0; i < 24; i++) enemy(rand(-80, 100), rand(-375, -350), { tag: 'd', view: 90, crouch: Math.random() < 0.5, kind: Math.random() < 0.2 ? 'heavy' : 'rifle' });
-        const dunePr = S.pressure({ from: [[-90, -420], [-30, -430], [40, -430], [100, -420]], to: () => [rand(-70, 90), rand(-372, -352)], tag: 'd', max: 18, every: 1.1, heavy: 0.2, style: 'enemy2' });
-        for (const [x, z] of [[55, -373], [66, -379], [60, -387], [57, -375]]) enemy(x, z, { tag: 'bat', kind: 'rifle', hold: true, view: 140, hp: 160 });
-        // men in the zig-zag trench, and the beach under mortar fire behind us
-        (G.trench || []).forEach(([x, z], i) => { if (i % 2) enemy(x + rand(-2, 2), z, { tag: 'd', hold: true, crouch: true, view: 110, kind: i % 6 === 1 ? 'heavy' : 'rifle' }); });
-        if (G.batFire) S.stop(G.batFire); G.batFire = S.every(3.6, () => batteryFire(v3(rand(-80, 100), -0.2, rand(-300, -260))));
-        const beachArty = S.every(4.5, () => { const x = P.pos.x + rand(-35, 35), z = P.pos.z + rand(8, 30); S.arty(x, z, { dmg: 18, delay: 0.2, noAlly: true }); });
-        S.later(70, () => S.stop(beachArty));
-        S.obj('로페즈 중위를 따라 사구로');
+        if (!S.sq.lopez || !S.sq.lopez.alive) { gsSq(S, P.pos.x, P.pos.z);
+          const a = makeACV(0x6a6448, 'B-25'); a.root.position.set(2, G.groundAt(2, 2), 2); a.ramp.rotation.x = 1.32; G.world.add(a.root); addCollider(0.4, -1, -2.6, 3.6, 2.4, 6.6); }
+        for (const k of ['lopez', 'reyes', 'miller', 'brooks']) { const a = S.sq[k]; if (a) { a.m.root.visible = true; a._out = true; } }
+        if (!G.gsFleet || G.gsFleet.tok !== G.token) { G.gsAshore = true; G.gsFleet = { h: S.every(2.2, () => gsShipShot(v3(rand(-400, 400), 12, rand(560, 800)), gsShipAim(), rand(6, 8))), tok: G.token }; }
+        G.gsAshore = true; G.gsSky = gsWarSky(S); G.hitMul = 0.75;
+        // the defenders: the first row of houses over the coastal road, their roofs, a machine gun in sandbags at the corner of the main street
+        for (const [x, L] of [[-30, 6], [18, 6], [44, 5], [-58, 5]]) sandbags(x, -45.2, L, 0);
+        sandbagRing(-14, -50, 2.2, Math.PI / 2);
+        for (let i = 0; i < 14; i++) { const x = rand(-70, 80); if (Math.abs(x) < 8) continue; enemy(x, -45 - rand(0, 1.5), { tag: 'sea', hold: Math.random() < 0.6, view: 140, crouch: Math.random() < 0.6, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' }); }
+        const nest = [enemy(-14.6, -50, { tag: 'mg', kind: 'heavy', hold: true, view: 160, hp: 220, acc: 1.1 }), enemy(-13.2, -50.6, { tag: 'mg', hold: true, view: 140 })];
+        gsRoofMen('sea', -90, -48, 90, -48, 12, { r: 16 });
+        gsRoofMen('v1', 0, -60, 0, -120, 8, { r: 18 });
+        for (let i = 0; i < 8; i++) enemy(pick([-1, 1]) * rand(4.5, 6), rand(-62, -118), { tag: 'v1', hold: Math.random() < 0.5, view: 110, crouch: true });
+        const pr = S.pressure({ from: [[-30, -112], [26, -110], [-60, -96], [60, -100], [0, -140], [-45, -150], [45, -150]], to: () => [rand(-50, 50), rand(-60, -48)], tag: 'sea', max: 16, every: 1.1, heavy: 0.2, style: 'enemy2' });
+        const mgFire = S.every(0.08, () => { if (!nest.some((a) => a.alive)) return true; const from = v3(-14.4, G.groundAt(-14, -50) + 1.4, -49.2); const to = v3(rand(-60, 70), rand(0.2, 1.6), rand(-24, 8)); tracer(from, to, [1, 0.55, 0.3], 480); if (Math.random() < 0.15) FX.dust(to, 2, [0.6, 0.56, 0.5], 0.3); if (Math.random() < 0.15) flashLight(from, 0xffc070, 14, 30, 0.06); });
+        // mortars walking on the sand: never on top of us
+        const mortars = S.every(2.6, () => { if (P.pos.z < -30) return; for (let k = 0; k < 8; k++) { const q = v3(P.pos.x + rand(-40, 40), 0, P.pos.z + rand(-10, 28)); if (Math.hypot(q.x - P.pos.x, q.z - P.pos.z) > 9 && q.z > -24) { q.y = G.groundAt(q.x, q.z); S.later(0.6, () => { explode(q.clone().add(v3(0, 0.4, 0)), { radius: 5, dmg: 40, size: 1.4 }); flashLight(q.clone().add(v3(0, 2, 0)), 0xffa050, 55, 90, 0.25); }); return; } } });
+        for (let i = 0; i < 14; i++) { const a = ally(rand(-120, 130), rand(-4, 10), { style: 'usmc', hp: 110 }); beachRun(a, -22); }
+        // the hovercraft come in and put the K2s ashore; the K2s grind up through the gaps onto the main street
+        let hov = G.gsBoats && G.gsBoats.tok === G.token ? G.gsBoats.hov : null;
+        if (!hov) { hov = [-32, 42].map((x, i) => { const h = makeHover(); gsHoverK2(h); h.position.set(x, G.groundAt(x, [3, 5][i]) + 0.3, [3, 5][i]); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; }); }
+        S.later(2, async () => { await S.until(() => hov.every((h) => h.position.z <= h.userData.stopZ + 0.4));
+          for (const h of hov) S.tween(1.2, (k) => { h.userData.ramp.rotation.x = -2.05 * k; }); await S.wait(1.4); h_off(); });
+        const h_off = () => { const [hA, hB] = hov; const tanks = [];
+          const off = (h, lx, path, short) => { const t = h.userData.tanks.find((m) => Math.abs(m.root.position.x - lx) < 0.5); if (t) t.root.visible = false; const s = h.localToWorld(v3(lx, 0, 0.4)), o = h.localToWorld(v3(lx, 0, short ? -13 : -24)); return gsK2(s.x, s.z, [[o.x, o.z], ...path], { yFn: gsDeckOff(h), yaw: h.rotation.y, speed: short ? 2 : 3 }); };
+          tanks.push(off(hA, -3, [[-32, -18], [-30, -30], [-14, -40], [-1.0, -50], [-1.0, -58]]));
+          tanks.push(off(hB, 3, [[42, -18], [42, -30], [16, -40], [1.0, -46]]));
+          S.later(5, () => { const bt = [off(hA, 3, [], true), off(hB, -3, [], true)]; for (const v of bt) v.o.anchor = true; for (const v of tanks) v.o.pass = bt; }); // rolls just off the ramp and stops: never into the lane the first pair took // the second pair stays on the beach, firing up into the town
+          for (const v of tanks) S.every(0.5, () => { if (v.pos.z < -40) { v.o.yFn = null; return true; } });
+          G.gsT = { tok: G.token, list: tanks }; S.radio('한국 해병 전차', '흑표 1, 2호차 상륙. 큰길 입구로 올라간다.', { dur: 2.8 }); };
+        S.later(4, () => S.radio('블루 원', '블루 원, 방파제 도착. 왼쪽 집들 정리한다.', { dur: 2.6 }));
+        S.later(14, () => S.sayBg('레예스 상병', '기관총! 큰길 입구 왼쪽, 모래주머니!', { dur: 2.2 }));
+        // if the gun at the corner is still going after a while, the gunships come back round for it
+        S.later(30, () => { if (!nest.some((a) => a.alive)) return; S.radio('바이퍼 2-1', '바이퍼 2-1, 해안도로 기관총 진지 확인. 사격한다.', { dur: 2.6 }); airPass('cobra', [-160, 30, 120], [240, 36, -400], { speed: 50, rockets: [[-14, -50]] }); S.later(5, () => { for (const a of nest) if (a.alive) a.die(); }); });
         await S.lead('lopez', [
-          [4, -336, { run: true, say: ['로페즈 중위', '사구 뒤로! 고개 숙여!'], bg: true }],
-          [6, -344, { crouch: true }],
-        ], { follow: ['reyes', 'miller', 'brooks'], label: '로페즈 중위를 따라 사구로', call: '에단 콜! 붙어라!' });
-        // Reyes sets up the MG on the dune crest, Miller works forward with grenades
-        moveSq(S, 'reyes', 1, -345); S.sq.reyes.hold = true; S.sq.reyes.wantCrouch = true;
-        S.sayBg('레예스 상병', '기관총 거치! 사구 앞 제압합니다!', { dur: 2.4 });
-        S.later(5, () => { const m = S.sq.miller; if (m && m.alive) { S.sayBg('밀러 일병', '수류탄 던집니다!', { dur: 1.8 }); const t = aliveEnemies('d').sort((a, b) => a.pos.distanceTo(m.pos) - b.pos.distanceTo(m.pos))[0]; if (t) S.later(1.2, () => explode(t.pos.clone().setY(t.pos.y + 0.3), { noPlayer: true, size: 1.2, radius: 4, dmg: 200 })); } });
-        S.obj('사구 지대 적 소탕');
-        await S.say('로페즈 중위', '사구 뒤에 놈들이다! 사격 개시!');
-        await S.wait(8);
-        await S.say('레예스 상병', '중위님! 오른쪽 언덕 위 해안포! 상륙정을 계속 때리고 있습니다!');
-        // the forward observer goes up to lase the battery and is shot off the crest; his designator is ours now
-        await S.say('로페즈 중위', '브룩스! 해안포 좌표 따라! 함포로 날려버린다!', { dur: 2.6 });
-        const br = S.sq.brooks; let bp = v3(10, 0, -347);
-        if (br && br.alive) {
-          br.follow = null; br.goal = v3(10, 0, -347); br.hold = true; br.noShoot = true;
-          const dsg = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.32), MT.metal()); dsg.position.set(0.12, 0.2, -0.35); br.m.torso.add(dsg);
-          { const t0 = G.time; await S.until(() => !br.alive || br.pos.distanceTo(br.goal) < 1.6 || G.time - t0 > 8); } br.wantCrouch = false; br.faceYaw = Math.atan2(-(61 - br.pos.x), -(-384 - br.pos.z));
-          await S.sayBg('브룩스 하사', '레이저 조사 중… 거리 사백…', { dur: 2.2 }); await S.wait(2.2);
-          const from = v3(58, G.groundAt(58, -392) + 2, -392); tracer(from, br.chest(v3()), [1, 0.6, 0.35], 600); SFX.shot('sniper', from);
-          bp = br.pos.clone(); if (br.alive) FX.blood(br.chest(v3())); br.hero = false; br.invuln = false; br.die(); delete S.sq.brooks;
-        }
-        await S.say('로페즈 중위', '브룩스! …저격수다! 엎드려! 에단 콜, 브룩스 지시기 주워! 네가 찍어라!', { dur: 3.4 });
-        S.obj('브룩스 하사의 표적지시기 줍기', bp.clone().add(v3(0, 0.4, 0)));
-        await S.pickupWeapon(bp.x + 0.6, bp.z, 'desig', 'LD-1 표적지시기', 0.4);
-        S.obj('표적지시기로 언덕 위 해안 포대에 함포 사격 요청', v3(61, G.groundAt(61, -384) + 3, -384));
-        S.hint('<kbd>4</kbd> 표적지시기 · <kbd>우클릭</kbd> 조준 · <kbd>좌클릭</kbd> 사격 요청', 7);
-        G.objPos = v3(61, G.groundAt(61, -384) + 3, -384);
-        let hit = false; G.onExplode = (pos, o) => { if (Math.hypot(pos.x - 61, pos.z + 382) < 18 && o.src === PT && o.radius >= 10) hit = true; };
-        await S.until(() => hit);
-        await S.wait(2.5);
-        for (const a of aliveEnemies('bat')) a.die(PT);
-        G.onExplode = null;
-        batteryDestroyed(); if (G.batFire) { S.stop(G.batFire); G.batFire = null; } S.stop(beachArty);
-        await S.say('함포 통제', '표적 소멸 확인. 좋은 사격이었다, 해병.', { radio: true });
-        dunePr.stop();
-        await S.killAll('d', 2);
-        S.sq.reyes.hold = false;
-        await S.radio('한국 해병대', '미 해병, 여기는 한국 해병대 2중대. 서쪽에서 합류하겠습니다!');
-        const krm = []; for (let i = 0; i < 8; i++) krm.push(ally(rand(-70, -50), rand(-372, -360), { style: 'rok', hp: 140 }));
-        for (let i = 0; i < 30; i++) enemy(rand(-80, 90), rand(-450, -400), { tag: 'v', kind: Math.random() < 0.2 ? 'heavy' : 'rifle', view: 75, crouch: Math.random() < 0.4, style: Math.random() < 0.5 ? 'enemy2' : undefined });
-        const townPr = S.pressure({ from: [[-100, -470], [-40, -475], [40, -475], [100, -470]], to: () => [rand(-60, 70), rand(-440, -405)], tag: 'v', max: 16, every: 1.3, heavy: 0.2, style: 'enemy2' });
-        S.later(5, () => S.threat('tank', { x: -120, z: -480, path: [[-60, -470], [-30, -440]], hp: 600, reload: 7, who: '레예스 상병', line: '적 전차! 시가지 서쪽입니다!' }));
-        const nestMen = G.nests.map(([x, z], n) => [0, 1].map((k) => enemy(x - 0.8 + k * 1.6, z, { tag: 'nest' + n, kind: k ? 'heavy' : 'rifle', hold: true, view: 140, hp: 400, acc: 1.2 })));
-        await S.lead('lopez', [[8, -362, { run: true }], [12, -376, { crouch: true }]], { follow: ['reyes', 'miller'], label: '로페즈 중위를 따라 시가지 앞 사구로', call: '에단 콜! 붙어라!' });
-        await S.say('로페즈 중위', '건물 사이 기관총 진지가 넷이다! 에단 콜, 하나씩 찍어라! 함포가 처리한다!', { dur: 3.4 });
-        S.give('desig');
-        let left = G.nests.length; S.obj(`표적지시기로 기관총 진지 지정 (0/${G.nests.length})`);
-        const dead = new Set();
-        G.onExplode = (pos, o) => { if (o.src !== PT || o.radius < 10) return; G.nests.forEach(([x, z], n) => { if (!dead.has(n) && Math.hypot(pos.x - x, pos.z - z) < 12) { dead.add(n); for (const a of nestMen[n]) if (a.alive) a.die(PT); left--; S.obj(`표적지시기로 기관총 진지 지정 (${G.nests.length - left}/${G.nests.length})`); S.sayBg('함포 통제', pick(['표적 소멸.', '명중 확인. 다음 표적.', '진지 제거 확인.']), { radio: true, dur: 1.8 }); } }); };
-        const mk = S.every(0.3, () => { const n = G.nests.findIndex((_, k) => !dead.has(k)); G.objPos = n >= 0 ? v3(G.nests[n][0], G.groundAt(G.nests[n][0], G.nests[n][1]) + 1.5, G.nests[n][1]) : null; });
-        await S.until(() => left <= 0);
-        S.stop(mk); G.onExplode = null;
-        await S.say('로페즈 중위', '진지 전부 날아갔다! 시가지로 들어간다! 한국 해병은 왼쪽 건물, 우리가 오른쪽이다!', { dur: 3.4 });
-        krm.forEach((a, i) => { a.goTo = v3(-50 + (i >> 1) * 12, 0, -404 - (i % 2) * 6); });
-        S.later(3, () => { const tg = aliveEnemies('v').slice(0, 3).map((e) => [e.pos.x, e.pos.z]); airPass('cobra', [-60, 36, -150], [-20, 30, -900], { rockets: tg.length ? tg : [[-20, -430]] }); S.radio('바이퍼 2-1', '바이퍼 2-1, 시가지 진입로 정리한다.', { dur: 2.6 }); });
-        // armour leads into the town; everyone moves behind the hulls
-        S.armorPush([
-          { type: 'k21', x: -35, z: -360, path: [[-35, -392], [-35, -420], [-33, -446]] },
-          { type: 'k21', x: 15, z: -362, path: [[15, -392], [15, -420], [14, -448]], rpg: true },
-          { type: 'tank', x: 62, z: -358, path: [[62, -392], [62, -420], [60, -446]], color: 0x8c7d5a },
-          { type: 'tank', x: -10, z: -352, path: [[-8, -380], [-4, -392]], color: 0x8c7d5a },
-          { type: 'k21', x: 40, z: -350, path: [[40, -380], [44, -392]] },
-        ], { lead: 14 });
-        if (G.goseongTanks) G.goseongTanks.forEach((t) => { t.armed = true; });
-        await S.lead('lopez', [
-          [16, -378, { run: true, say: ['로페즈 중위', '장갑차 뒤로! 붙어서 간다!'], bg: true }], [16, -398, { fight: 'v', leave: 14, crouch: true }],
-          [16, -424, { fight: 'v', leave: 6, crouch: true }], [12, -446, { fight: 'v', leave: 2 }],
-        ], { follow: ['reyes', 'miller'], label: '로페즈 중위를 따라 시가지 소탕', call: '에단 콜! 따라와라!' });
-        townPr.stop();
-        await S.killAll('v', 2);
-        await S.say('한국 해병대 소대장', '반갑습니다, 콜 하사. 영어가 짧습니다.', { dur: 3 });
-        await S.say('에단 콜', '괜찮습니다. 저도 한국어 조금 합니다. 7번 국도, 함께 가겠습니다.', { dur: 3.5 });
-        await S.say('로페즈 중위', '좋다. 교량으로 이동!', { dur: 2 });
+          [3, -4, { run: true, say: ['로페즈 중위', '방파제까지 뛰어! 멈추지 마!'], bg: true }],
+          [4, -23, { crouch: true, fight: 'sea', leave: 8, fightMax: 22 }],
+          [5, -33, { run: true, say: ['로페즈 중위', '도로 건넌다! 큰길 입구 첫 집!'], bg: true }],
+          [5.2, -47, { crouch: true, fight: 'sea', leave: 3, fightMax: 18 }],
+          [5, -68, { run: true, fight: 'v1', leave: 4, fightMax: 18 }],
+          [5, -88, { crouch: true, fight: 'v1', leave: 1, fightMax: 18 }],
+        ], { follow: GS_FOL, label: '로페즈 중위를 따라 해안 마을로', waitDist: 16 });
+        S.stop(mortars); pr.stop(); S.stop(mgFire);
+        for (const a of aliveEnemies()) if (hiddenFromView(a.pos)) a.remove();
+        { const t0 = G.time; await S.until(() => !G.gsT || G.gsT.list.every((v) => v.pos.z < -40) || G.time - t0 > 25); }
+        await S.say('로페즈 중위', '해안 확보. 전차 붙었다. 전차 뒤에 붙어서 큰길로 올라간다.', { dur: 3.2 });
       },
     },
+    /* --- 3. 큰길: 전차와 함께 진격 → 매복, 선두 전차 피격 --- */
     {
-      setup(S) { S.player(0, -460, 0); squad(S, [{ key: 'lopez', name: '로페즈 중위', x: 1, z: -462, o: { style: 'usmc' } }, { key: 'reyes', name: '레예스 상병', x: -3, z: -458, o: { style: 'usmc', kind: 'heavy' } }, { key: 'miller', name: '밀러 일병', x: 3, z: -458, o: { style: 'usmc' } }]); },
+      setup(S) { S.player(5, -84, 0); },
       async run(S) {
-        if (S.cpGet() < 1) {
-        for (let i = 0; i < 14; i++) enemy(rand(-35, 35), rand(-495, -476), { tag: 'br', view: 75, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
-        await S.lead('lopez', [[0, -466, { crouch: true }], [-2, -472, { fight: 'br', leave: 1 }]], { follow: ['reyes', 'miller'], label: '로페즈 중위를 따라 7번 국도 교량 확보', call: '에단 콜! 다리로 와라!' });
-        await S.killAll('br', 1);
-        await S.say('로페즈 중위', '다리 확보. 레예스, 다리 서쪽 끝에 기관총! 밀러는 남쪽 난간!', { dur: 3 });
-        moveSq(S, 'reyes', -8, -474); moveSq(S, 'miller', 4, -468); moveSq(S, 'lopez', -2, -470);
-        await S.say('에단 콜', '북쪽에서 내려오는 보급 차량, 여기서 전부 끊는다.');
-        S.ammoCrate(-6, -466);
-        let killed = 0; const need = 5; const trucks = [];
-        S.obj(`적 보급 차량 격파 (0/${need})`);
-        const send = (i) => { const tz = -480 + (i % 2 ? 2.5 : -2.5); const tr = new Vehicle('truck', 420 + i * 26, tz, { path: [[60, tz], [-300, tz]], speed: 9, armed: false, hp: 160, yFn: (x, z) => Math.abs(x) < 9 ? 2.1 : G.groundAt(x, z), onDeath: () => { killed++; S.obj(`적 보급 차량 격파 (${Math.min(killed, need)}/${need})`); }, onHurt: (v) => { if (!v.unloaded && v.hp < 100) { v.unloaded = true; v.stopped = true; for (let k = 0; k < 3; k++) enemy(v.pos.x + rand(-2, 2), v.pos.z + 3, { tag: 'cv', goTo: [rand(-10, 10), -470] }); } } }); trucks.push(tr); };
-        for (let i = 0; i < need; i++) S.later(i * 6, () => send(i));
-        S.later(12, () => new Vehicle('bmp', 380, -480, { path: [[40, -480]], speed: 6, yFn: (x, z) => G.groundAt(x, z) }));
-        await S.until(() => killed >= need || trucks.some((t) => t.alive && t.pos.x < -120));
-        if (killed < need) { await S.wait(0.5); if (trucks.some((t) => t.alive && t.pos.x < -120)) { S.fail('적 보급 차량이 교량을 통과했어요. 차량을 다리 앞에서 막으세요.'); await S.wait(999); } }
-        await S.killAll('cv', 2);
-        S.cp(1);
-        } else { moveSq(S, 'reyes', -8, -474); moveSq(S, 'miller', 4, -468); moveSq(S, 'lopez', -2, -470); }
-        // finale: an armoured column tries to force the bridge
-        await S.say('레예스 상병', '동쪽! 기갑 종대입니다! BMP 둘, 전차 하나! 보병 하차 중!', { dur: 3 });
-        await S.say('로페즈 중위', '다리 못 넘기게 막아! 에단 콜, 노획한 로켓 써라! 바이퍼 불러놨다!', { dur: 3.2 });
-        const gotAT = S.pickupWeapon(-4, -463, 'rpg', '노획 대전차 로켓', 0.5); S.ammoCrate(4, -464);
-        const yF = (x, z) => Math.abs(x) < 9 ? 2.1 : G.groundAt(x, z);
-        const col = [
-          new Vehicle('bmp', 260, -481, { path: [[70, -481], [34, -481]], speed: 7, hp: 420, yFn: yF }),
-          new Vehicle('tank', 300, -479, { path: [[130, -479], [98, -479]], speed: 5, hp: 700, reload: 8, yFn: yF }),
-          new Vehicle('bmp', 340, -482, { path: [[110, -482], [72, -482]], speed: 7, hp: 420, yFn: yF }),
-        ];
-        S.obj('다리 옆 노획 대전차 로켓 줍기', v3(-4, G.groundAt(-4, -463) + 0.5, -463));
-        gotAT.then(() => S.obj('7번 국도 교량 사수 · 적 기갑 종대 저지', v3(80, 4, -480)));
-        const fin = S.every(1.4, () => { if (aliveEnemies('fin').length < 12) { const x = rand(60, 130); enemy(x, -480 + rand(-14, 14), { tag: 'fin', view: 90, kind: Math.random() < 0.3 ? 'heavy' : 'rifle' }); } });
-        const finArty = S.every(5, () => { const x = rand(-12, 12), z = rand(-492, -468); S.arty(x, z, { dmg: 15, delay: 0.15, noAlly: true }); });
-        S.later(22, () => { S.radio('바이퍼 2-1', '바이퍼 2-1, 교량 동쪽 차량 종대 확인. 로켓 사격 들어간다!', { dur: 3 }); airPass('cobra', [-160, 34, -440], [520, 30, -520], { rockets: col, vdmg: 900 }); S.later(1.2, () => airPass('cobra', [-170, 38, -500], [520, 34, -450], { rockets: col, vdmg: 900 })); });
-        S.later(40, () => { jetPass([-300, 90, -420], [700, 110, -540], { bombs: [[140, -480], [180, -478], [220, -482]], noPlayer: true }); for (const v of col) if (v.alive) explode(v.pos.clone(), { radius: 6, dmg: 200, vdmg: 9999, size: 2.4, noPlayer: true }); });
-        await S.until(() => col.every((v) => !v.alive));
-        S.stop(fin); S.stop(finArty);
-        await S.say('레예스 상병', '종대 전멸! 다리 건너온 놈 없습니다!', { dur: 2.4 });
-        await S.killAll('fin', 3);
-        S.later(1, () => { for (const [x, d] of [[-60, 0], [-30, 40], [-90, 60]]) airPass('osprey', [x, 60, -200 - d], [x + 40, 70, -1100 - d], { tilt: 0.9 }); });
-        await S.say('로페즈 중위', '레드 플라이트가 북쪽에 내렸다. 이제 국도는 우리 거다.', { dur: 3 });
-        await S.radio('로페즈 중위', '여기는 블루 투. 7번 국도 차단. 동해 확보했습니다.');
-        await S.radio('사령부', '블루 투, 수고했다. 작전 성공. 전 부대, 서울로 진격하라. 사령부 이상.', { dur: 4 });
-        if (G.navalFire) S.stop(G.navalFire); if (G.seaB) G.seaB.stop();
-        await S.fade(1, 2);
+        if (!S.sq.lopez || !S.sq.lopez.alive) gsSq(S, P.pos.x, P.pos.z);
+        if (!G.gsSky || !G.updaters.includes(G.gsSky)) G.gsSky = gsWarSky(S);
+        G.gsAshore = true; G.hitMul = 0.75;
+        // the tank already further up the street leads; the other follows in its tracks (a single file up a 13 m street)
+        const tk = gsTanks(S, -60, -48).slice().sort((a, b) => a.pos.z - b.pos.z), t1 = tk[0], t2 = tk[1];
+        const push = S.armorPush([{ v: t1, path: [[0, -120], [0, -160], [-0.6, -199]], speed: 2.8 }, { v: t2, path: [[0.4, -100], [0.6, -140], [0.6, -166]], speed: 2.6 }], { lead: 18 });
+        // the street ahead: men on the roofs and balconies either side, riflemen behind the parked cars, more coming down the side alleys
+        gsRoofMen('v2', 0, -100, 0, -200, 14, { r: 20 });
+        for (let i = 0; i < 10; i++) enemy(pick([-1, 1]) * rand(4.6, 6), rand(-115, -200), { tag: 'v2', hold: Math.random() < 0.5, view: 120, crouch: Math.random() < 0.6, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
+        const pr = S.pressure({ from: [[-24, -150], [24, -160], [-30, -190], [20, -210], [0, -235], [-14, -230]], ahead: 30, to: () => [pick([-1, 1]) * rand(4.5, 6), rand(-150, -205)], tag: 'v2', max: 14, every: 1.4, heavy: 0.2 });
+        // 블루 3 works up the other pavement, cover to cover
+        const b3 = gsTeam(S, 5, -5, -82, [[-5, -104], [-5.5, -126], [-5, -148], [-5.5, -170], [-5, -186]]);
+        S.later(3, () => S.radio('블루 3', '블루 3, 큰길 왼쪽으로 붙는다.', { dur: 2.2 }));
+        S.later(10, () => S.sayBg('레예스 상병', '옥상! 2시 방향 옥상!', { dur: 2 }));
+        await S.lead('lopez', [
+          [4.6, -104, { run: true, say: ['로페즈 중위', '전차 오른쪽! 옥상 보면서 간다!'], bg: true }],
+          [4.6, -128, { crouch: true, fight: 'v2', leave: 8, fightMax: 14 }],
+          [4.8, -152, { run: true, fight: 'v2', leave: 5, fightMax: 14 }],
+          [4.6, -176, { crouch: true, fight: 'v2', leave: 3, fightMax: 14 }],
+          [5.2, -184, { crouch: true }],
+        ], { follow: GS_FOL, label: '전차와 함께 큰길 진격', waitDist: 16 });
+        { const tw = G.time + 14; await S.until(() => t1.pos.z < -194 || G.time > tw || !t1.alive); }
+        // the ambush: two AT men, one on a roof up the street, one at the corner of 중앙로
+        const roof = (G.gsB || []).filter((b) => b.flat && b.x < -6 && b.x > -22 && b.z < -214 && b.z > -246)[0];
+        const a1p = roof ? v3(clamp(-6.5, roof.x0 + 0.8, roof.x1 - 0.8), roof.top, clamp(-226, roof.z0 + 0.8, roof.z1 - 0.8)) : v3(-8, G.groundAt(-8, -230) + 7, -230), a2p = v3(5.4, G.groundAt(5.4, -244), -244);
+        const at1 = enemy(a1p.x, a1p.z, { y: a1p.y, tag: 'at', hold: true, kind: 'heavy', view: 160, noShoot: true }), at2 = enemy(a2p.x, a2p.z, { tag: 'at', hold: true, kind: 'heavy', view: 160, noShoot: true });
+        S.sayBg('밀러 일병', 'RPG! 12시 옥상!', { dur: 1.6 }); await S.wait(0.8);
+        gsRocket(at1.eye(v3()), t1.pos.clone().add(v3(0, 1.6, 0)), (p) => { explode(p, { radius: 3, dmg: 40, vdmg: 0, size: 1.4, noPlayer: true }); G.shake += 0.5; });
+        await S.wait(0.9);
+        gsRocket(at2.eye(v3()), t1.pos.clone().add(v3(0.4, 1.2, -0.5)), () => gsTankKill(S, t1));
+        await S.wait(1.4);
+        push.length = 0; t2.path = [v3(1.0, 0, -150)]; t2.pi = 0; t2.stopped = false; t2.speed = 2; // the second tank backs off and keeps firing from there
+        S.radio('한국 해병 전차', '1호차 피격! 1호차 피격! 2호차 후진한다!', { dur: 2.6 });
+        await S.say('로페즈 중위', '전차 피격! 골목으로! 골목으로!', { dur: 2 });
+        for (const a of [at1, at2]) if (a.alive) { a.o.noShoot = false; a.noShoot = false; }
+        pr.stop();
+        G.gsT1Dead = true;
+      },
+    },
+    /* --- 4. 골목 → 중앙로 → 골목 → 7번국도 앞길 --- */
+    {
+      setup(S) { S.player(5.4, -184, -Math.PI / 2); },
+      async run(S) {
+        if (!S.sq.lopez || !S.sq.lopez.alive) gsSq(S, P.pos.x, P.pos.z + 2);
+        if (!G.gsSky || !G.updaters.includes(G.gsSky)) G.gsSky = gsWarSky(S);
+        if (!G.gsT1Dead) { tankWreck(-1.0, -199, 0, true); gsSmoke(-1, G.groundAt(-1, -199) + 2, -199, { h: 140, w: 7, flames: 2, speed: 6 }); gsTanks(S, -150, -150); G.gsT1Dead = true; }
+        G.gsAshore = true; G.hitMul = 0.8;
+        // the main street is a killing ground now: their gun at the far end sweeps it
+        const sweep = S.every(0.09, () => { if (P.pos.x > 8) return; const from = v3(rand(-2, 2), G.groundAt(0, -330) + 2.5, -330); const to = v3(rand(-6, 6), rand(0.3, 2), rand(-200, -150)); tracer(from, to, [1, 0.5, 0.3], 520); if (Math.abs(P.pos.x) < 6.5 && P.pos.z < -176 && Math.random() < 0.06) damagePlayer(9, from, false); });
+        // the alleys: men in the yards and round the corners, rifles on the roofs over us, someone on a balcony
+        gsRoofMen('a1', 8, -188, 30, -188, 4, { r: 10 }); gsRoofMen('a1', 30, -188, 30, -215, 3, { r: 10 }); gsRoofMen('a1', 44, -215, 44, -255, 5, { r: 10 });
+        gsAmbush(S, 'a1', [30, -196], [[30, -214], [36, -215], [44, -222], [44, -230]], 3, 9);
+        gsAmbush(S, 'a1', [44, -228], [[44, -252], [44, -246], [56, -262], [30, -262]], 3, 10);
+        // 중앙로: their men all along it, a gun team in the building across, an armoured car coming down from the east end
+        gsRoofMen('b', -10, GS.B, 120, GS.B, 12, { r: 18 });
+        const bMen = []; for (let i = 0; i < 12; i++) bMen.push(enemy(rand(52, 150), GS.B + pick([-1, 1]) * rand(4.6, 6.2), { tag: 'b', view: 130, crouch: Math.random() < 0.6, kind: Math.random() < 0.3 ? 'heavy' : 'rifle' }));
+        const bPr = S.pressure({ from: [[160, GS.B - 3], [180, GS.B + 3], [130, -290], [70, -292], [-20, GS.B], [80, -236]], ahead: -60, to: () => [rand(50, 120), GS.B + pick([-1, 1]) * rand(4, 6)], tag: 'b', max: 14, every: 1.4, heavy: 0.25 });
+        gsRoofMen('a2', 96, -270, 96, -312, 4, { r: 10 }); gsRoofMen('a2', 110, -312, 110, -365, 5, { r: 10 });
+        gsAmbush(S, 'a2', [96, -290], [[96, -310], [104, -312], [110, -320], [110, -326]], 3, 10);
+        gsAmbush(S, 'a2', [110, -334], [[110, -358], [110, -352], [124, -372], [96, -372]], 3, 10);
+        gsRoofMen('c', 60, GS.C, 190, GS.C, 10, { r: 18 });
+        for (let i = 0; i < 10; i++) enemy(rand(118, 190), GS.C + pick([-1, 1]) * rand(4.6, 6.2), { tag: 'c', view: 130, crouch: Math.random() < 0.6, kind: Math.random() < 0.3 ? 'heavy' : 'rifle' });
+        // our other teams take the cross streets with us: 블루 원 comes along 중앙로 from the west, 블루 3 along the far side of 7번국도 앞길
+        S.until(() => P.pos.z < -230).then(() => { gsTeam(S, 5, -8, GS.B + 5, [[14, GS.B + 5], [30, GS.B - 4], [48, GS.B + 4], [66, GS.B - 4], [84, GS.B + 4]]); S.radio('블루 원', '블루 원, 중앙로 서쪽에서 접근. 교차로에서 만난다.', { dur: 2.8 }); });
+        S.until(() => P.pos.z < -320).then(() => { gsTeam(S, 5, 60, GS.C + 5, [[80, GS.C + 5], [98, GS.C - 4], [116, GS.C + 4], [134, GS.C - 4]]); S.radio('블루 3', '블루 3, 7번국도 앞길 서쪽 도착. 엄호한다.', { dur: 2.6 }); });
+        // the armoured car on 중앙로: a Cobra on call takes it
+        let ifv = null; S.until(() => P.pos.z < -246).then(() => { ifv = new Vehicle('bmp', 210, GS.B + 2.5, { team: 'enemy', armed: true, hp: 500, yaw: Math.PI / 2, path: [[120, GS.B + 2.5]], speed: 4, reload: 2.6, range: 140 }); S.later(2, () => S.sayBg('레예스 상병', '장갑차! 중앙로 동쪽!', { dur: 2 }));
+          S.later(9, () => { S.radio('바이퍼 2-1', '바이퍼 2-1 복귀. 중앙로 장갑차 확인, 사격한다.', { dur: 2.6 }); airPass('cobra', [-160, 34, GS.B - 40], [600, 40, GS.B + 30], { speed: 52, rockets: [ifv], vdmg: 900 }); }); });
+        await S.lead('lopez', [
+          [9, -187.6, { run: true }], [27, -188, { run: true, say: ['로페즈 중위', '붙어! 골목 모퉁이마다 확인!'], bg: true }],
+          [30, -198, { crouch: true, fight: 'a1', leave: 1, fightMax: 10 }],
+          [30, -212, { crouch: true }], [42, -215, { run: true }],
+          [44, -230, { crouch: true, fight: 'a1', leave: 1, fightMax: 12 }],
+          [44, -252, { crouch: true, say: ['로페즈 중위', '중앙로다! 교차로 엄호 받고 건넌다!'], bg: true, fight: 'a1', leave: 0, fightMax: 10 }],
+          [46, GS.B + 4, { crouch: true, fight: 'b', leave: 10, fightMax: 18 }],
+          [66, GS.B + 4.6, { run: true }], [82, GS.B - 4.8, { crouch: true, fight: 'b', leave: 5, fightMax: 18 }],
+          [96, GS.B - 5.5, { run: true, say: ['로페즈 중위', '다음 골목! 들어가!'], bg: true }],
+          [96, -290, { run: true }], [96, -306, { crouch: true, fight: 'a2', leave: 1, fightMax: 10 }],
+          [108, -312, { run: true }], [110, -334, { crouch: true }],
+          [110, -356, { crouch: true, fight: 'a2', leave: 0, fightMax: 12 }],
+          [110, GS.C + 6, { crouch: true, say: ['로페즈 중위', '7번국도 앞길! 저 위가 고가다!'], bg: true, fight: 'c', leave: 8, fightMax: 18 }],
+          [132, GS.C + 4, { run: true }], [148, GS.C - 5, { crouch: true, fight: 'c', leave: 3, fightMax: 16 }],
+        ], { follow: GS_FOL, label: '로페즈 중위를 따라 골목으로', waitDist: 13 });
+        S.stop(sweep); bPr.stop();
+        for (const a of aliveEnemies()) if (hiddenFromView(a.pos) && a.pos.z > -360) a.remove();
+      },
+    },
+    /* --- 5. 7번 국도: 교각에 폭약 → 보급 차량이 다리에 들어올 때 기폭 --- */
+    {
+      setup(S) { S.player(146, -381, 0); },
+      async run(S) {
+        if (!S.sq.lopez || !S.sq.lopez.alive) gsSq(S, P.pos.x, P.pos.z + 2);
+        if (!G.gsSky || !G.updaters.includes(G.gsSky)) G.gsSky = gsWarSky(S);
+        G.gsAshore = true; G.hitMul = 0.8;
+        // the checkpoint under the viaduct, and riflemen up on the deck shooting down
+        for (let i = 0; i < 12; i++) enemy(rand(112, 185), rand(-440, -398), { tag: 'r7', view: 140, crouch: Math.random() < 0.6, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', hold: Math.random() < 0.5 });
+        for (let i = 0; i < 4; i++) enemy(rand(180, 240), GS.VZ + 8.5, { y: GS.deck + 0.02, tag: 'r7', hold: true, view: 160, kind: 'rifle', acc: 0.8 });
+        // their supply on the viaduct: trucks running south over our heads the whole time
+        const sup = []; const truck = (x, kind = 'truck') => { const v = new Vehicle(kind, x, GS.VZ + 4.5, { team: 'enemy', armed: kind !== 'truck', hp: kind === 'truck' ? 220 : 500, yaw: Math.PI / 2, path: [[GS.vx0 + 40, GS.VZ + 4.5]], speed: rand(8, 10), yFn: gsDeckY, noDetour: true, range: 120 }); v.pos.y = GS.deck; sup.push(v); return v; };
+        const supRun = S.every(7, () => { if (G.gsBlowing) return true; truck(GS.vx1 - 5); for (const v of sup) if (v.alive && v.pos.x < GS.vx0 + 60) v.remove(); });
+        S.later(1, () => truck(GS.vx1 - 5));
+        await S.say('로페즈 중위', '저게 놈들 보급선이다. 7번 국도. 교각 하나 날리면 끝이야.', { dur: 3.2 });
+        await S.lead('lopez', [
+          [150, -392, { crouch: true, fight: 'r7', leave: 4, fightMax: 22, say: ['로페즈 중위', '검문소 정리한다! 위에도 있다, 다리 위!'], bg: true }],
+          [140, -428, { run: true, fight: 'r7', leave: 1, fightMax: 16 }],
+          [139, -444, { crouch: true }],
+        ], { follow: GS_FOL, label: '로페즈 중위를 따라 고가 밑으로', waitDist: 14 });
+        moveSq(S, 'reyes', 150, -440); moveSq(S, 'miller', 122, -440); moveSq(S, 'brooks', 118, -428);
+        await S.say('로페즈 중위', '에단 콜, 폭약. 기둥 두 개에 하나씩. 레예스, 밀러, 엄호!', { dur: 3 });
+        S.ammoCrate(126, -437);
+        const back = S.pressure({ from: [[230, -410], [240, -440], [215, -395], [200, -470], [180, -480]], to: () => [rand(150, 185), rand(-440, -400)], tag: 'r7b', max: 9, every: 1.8, heavy: 0.25 });
+        const charges = [];
+        const plant = async (pos, face, n) => {
+          S.obj(`7번 국도 교각에 폭약 설치 (${n}/2)`, pos.clone()); await S.use(pos, '폭약 설치', 2.2);
+          P.locked = true; P.noFire = true; P.yaw = face; P.pitch = -0.35; handsSet('defuse'); SFX.metal(pos);
+          await S.tween(2.6, (k) => { HANDS.k = k * 0.9; if (Math.random() < 0.05) SFX.metal(pos); });
+          // the block on the column, the blinking light, the wire back
+          const c = new THREE.Group(); c.position.set(pos.x, pos.y + 0.1, pos.z + (face === 0 ? -0.2 : 0.2)); G.world.add(c); const blk = new THREE.Mesh(boxGeo(0.5, 0.35, 0.25), mat('gsc4', { color: 0x6a6a52, rough: 0.8 })); c.add(blk);
+          for (let k = 0; k < 2; k++) { const s = new THREE.Mesh(boxGeo(0.54, 0.04, 0.28), mat('gstape', { color: 0x2a2a2a })); s.position.y = -0.1 + k * 0.2; c.add(s); }
+          const led = new THREE.Mesh(boxGeo(0.06, 0.06, 0.06), basicMat('gsled', 0xff2010)); led.position.set(0.15, 0.2, 0.13); c.add(led); S.every(0.6, () => { led.visible = !led.visible; if (G.gsCut) { c.visible = false; return true; } });
+          charges.push(c); handsSet(null); P.locked = false; P.noFire = false; S.sayBg('에단 콜', n === 1 ? '하나 설치.' : '둘. 설치 완료.', { dur: 1.6 }); };
+        await plant(v3(GS.pier0, G.groundAt(GS.pier0, GS.VZ + 5.6) + 1.1, GS.VZ + 5.6), 0, 1);
+        await plant(v3(GS.pier0, G.groundAt(GS.pier0, GS.VZ - 2.4) + 1.1, GS.VZ - 2.4), 0, 2);
+        await S.say('로페즈 중위', '좋아, 빠진다! 기폭 위치까지 뛰어!', { dur: 2 });
+        back.stop();
+        await S.lead('lopez', [[118, -412, { run: true }], [104, -386, { run: true }], [99, -384.5, { crouch: true }]], { follow: GS_FOL, label: '기폭 위치로 후퇴', waitDist: 14 });
+        for (const [k, x, z] of [['reyes', 97, -381], ['miller', 98, -388], ['brooks', 96, -385]]) moveSq(S, k, x, z);
+        // the column they run down the viaduct: wait for it to be on the span
+        S.stop(supRun); for (const v of sup) if (v.alive) v.remove(); sup.length = 0;
+        const col = [truck(GS.vx1 - 5, 'bmp'), truck(GS.vx1 + 20), truck(GS.vx1 + 42), truck(GS.vx1 + 66)]; col.forEach((v, i) => { v.speed = 7.5 - i * 0.2; v.pos.x = GS.vx1 - 5 + i * rand(18, 26); });
+        const fuel = col[2]; G.gsFuel = fuel;
+        await S.say('레예스 상병', '고가 위! 차량 종대! 장갑차 하나, 트럭 셋!', { dur: 2.4 });
+        await S.say('로페즈 중위', '다리 위로 들어올 때까지 기다려... 기다려...', { dur: 2.6 });
+        await S.until(() => col[0].pos.x < GS.cutB + 6 || !col[0].alive);
+        await S.say('로페즈 중위', '지금! 날려!', { dur: 1.2, wait: 0.2 });
+        S.obj('기폭');
+        await S.use(v3(P.pos.x, P.pos.y + 1, P.pos.z), '기폭 장치 누르기', 3);
+        handsSet('defuse'); HANDS.k = 0.93; await S.wait(0.35); handsSet(null);
+        G.gsBlowing = true; for (const v of col) { v.speed = 0; v.stopped = true; }
+        await gsBlow(S, col.filter((v) => v.pos.x > GS.cutA - 2 && v.pos.x < GS.cutB + 6));
+        for (const v of col) if (v.alive) v.die();
+        for (const a of aliveEnemies()) if (a.pos.z < -395 || hiddenFromView(a.pos)) { if (a.pos.distanceTo(v3(GS.pier0, a.pos.y, GS.VZ)) < 60) a.die(); else a.remove(); }
+        await S.say('밀러 일병', '...세상에.', { dur: 1.6 });
+        await S.say('레예스 상병', '다리가 통째로 내려앉았습니다.', { dur: 2.2 });
+        await S.radio('로페즈 중위', '블루 투. 7번 국도 교량 절단. 반복한다, 교량 절단.', { dur: 3 });
+        await S.radio('마이어스 대령', '확인했다, 블루 투. 북쪽에서 내려오는 보급로는 끝났다.', { dur: 3 });
+      },
+    },
+    /* --- 6. 마무리: 고가 위로 지나가는 우리 기갑, 하늘을 덮는 우리 항공 --- */
+    {
+      setup(S) { S.player(104, -392, Math.PI / 2); },
+      async run(S) {
+        if (!S.sq.lopez || !S.sq.lopez.alive) gsSq(S, P.pos.x - 2, P.pos.z + 2);
+        if (!G.gsCut) { G.gsCut = true; gsBlown(); }
+        for (const a of aliveEnemies()) a.remove();
+        G.gsBlowing = true; G.hitMul = 0;
+        // the column: K2s, ACVs, trucks, coming up 7번 국도 from the south and peeling off onto the 46 for 진부령 and Seoul — each its own speed and line
+        const kinds = ['tank', 'acv', 'tank', 'acv', 'truck', 'tank', 'acv', 'acv', 'tank', 'truck', 'acv', 'tank'];
+        const L = gsRampLen(); const rpts = []; for (let d = 0; d <= L; d += 14) rpts.push(gsRampAt(d)); rpts.push([102, -820]);
+        const col = []; let x = -260;
+        kinds.forEach((k, i) => { x -= rand(26, 44); const lane = GS.VZ - 5 + rand(-0.6, 0.6);
+          const o = { team: 'ally', armed: false, invuln: true, yaw: -Math.PI / 2, speed: rand(8.5, 10.5), yFn: gsDeckY, noDetour: true, yieldPeople: false, path: [[20, lane], ...rpts.map(([px, pz]) => [px + rand(-0.4, 0.4), pz])] };
+          const v = k === 'tank' ? new Vehicle('tank', x, lane, Object.assign({ k2: true }, o)) : k === 'acv' ? new Vehicle('acv', x, lane, Object.assign({ color: 0x6a6448, num: `B-${30 + i}` }, o)) : new Vehicle('truck', x, lane, Object.assign({ color: 0x4d5340 }, o));
+          v.pos.y = GS.deck; v.m.root.position.copy(v.pos); v.m.root.rotation.y = v.yaw; col.push(v); S.later(140, () => { if (v.alive) v.remove(); }); });
+        // and the sky: jets low over the town, Cobras, Ospreys, the big lifts — no two on the same line or at the same time
+        S.later(2, () => { for (let k = 0; k < 2; k++) S.later(k * 0.7, () => jetPass([-900, 60 + k * 10, -330 - k * 25], [1200, 90, -560 + k * 40], { speed: 240, noPlayer: true, dmg: 0 })); });
+        S.later(6, () => { airPass('cobra', [-300, 36, -300], [700, 44, -700], { speed: 46 }); S.later(1.6, () => airPass('cobra', [-320, 42, -340], [700, 52, -640], { speed: 49 })); });
+        S.later(11, () => { for (const [dx, dz, y, sp] of [[0, 0, 70, 44], [-40, 46, 78, 41], [36, 80, 64, 46], [-70, 120, 84, 43]]) airPass('osprey', [-600 + dx, y, -160 + dz], [900 + dx, y + 8, -760 + dz], { tilt: 0.95, speed: sp }); });
+        S.later(19, () => { for (let k = 0; k < 4; k++) S.later(k * rand(0.3, 0.8), () => jetPass([600 - k * 30, 180 + k * 12, 600], [-700 + k * 60, 200, -1400], { speed: 280, noPlayer: true, dmg: 0 })); });
+        S.later(24, () => { airPass('cobra', [200, 30, 200], [-200, 40, -900], { speed: 50 }); S.later(0.9, () => airPass('cobra', [226, 34, 230], [-180, 46, -900], { speed: 52 })); });
+        G.gsSky = null;
+        await S.lead('lopez', [[96, -418, { run: false }], [90, -446], [92, -466], [114, -474, { crouch: false }]], { follow: GS_FOL, label: '로페즈 중위에게', waitDist: 16 });
+        S.obj(''); G.objPos = null;
+        await S.until(() => col[0].pos.x > -60 || G.time > 1e9);
+        await S.say('레예스 상병', '저기, 고가 위. 전부 우리 쪽입니다.', { dur: 2.4 });
+        await S.wait(3);
+        await S.say('밀러 일병', '어디로 가는 겁니까?', { dur: 1.8 });
+        await S.say('에단 콜', '46번 타고 진부령 넘어서, 서울. 인천 쪽이랑 만난다.', { dur: 3 });
+        await S.wait(4);
+        await S.say('로페즈 중위', '...잘했다, 다들.', { dur: 2 });
+        await S.radio('마이어스 대령', '쌍룡 전 부대, 동·서 양쪽 상륙 성공. 지금부터 서울로 간다.', { dur: 3.6 });
+        await S.wait(3);
+        if (G.gsSea) G.gsSea.stop();
+        await S.fade(1, 3);
       },
     },
   ],
 });
 
-/* =====================================================================
-   shared: ambush groups along a vehicle run
-   kill at least one and the column behind finishes them; ignore them and their AT man fires
-   ===================================================================== */
+/* ---------------- 7번 국도: the pier goes, both spans either side of it come down, and everything on them ---------------- */
+function gsBlown() {
+  // the end state, for a restart after the blast: the pier gone, the spans down at their broken ends
+  const [sa, sb] = G.gsSpans || []; const drop = Math.atan2(GS.deck - G.groundAt(GS.pier0, GS.VZ) - 1.2, 30);
+  if (G.gsPier) { G.gsPier.position.y = -9; G.gsPier.rotation.z = 0.5; }
+  for (const [s, px, dir] of [[sa, GS.cutA, -1], [sb, GS.cutB, 1]]) { if (!s) continue; const pv = new THREE.Object3D(); pv.position.set(px, GS.deck, GS.VZ); G.world.add(pv); pv.attach(s); pv.rotation.z = dir * drop; }
+  for (const c of G.gsPierCols || []) { const i = G.colliders.indexOf(c); if (i >= 0) G.colliders.splice(i, 1); }
+  { const i = G.colliders.indexOf(G.gsCutCol); if (i >= 0) G.colliders.splice(i, 1); }
+  gsSmoke(GS.pier0, G.groundAt(GS.pier0, GS.VZ) + 2, GS.VZ, { h: 300, w: 26, flames: 4, speed: 9 });
+}
+async function gsBlow(S, onSpan) {
+  const base = v3(GS.pier0, G.groundAt(GS.pier0, GS.VZ), GS.VZ), top = v3(GS.pier0, GS.deck, GS.VZ);
+  G.gsCut = true;
+  // the charges: a white flash at the foot of the pier, time slows, the light over everything
+  for (const dz of [5.6, -2.4]) { const p = v3(GS.pier0, base.y + 1.2, GS.VZ + dz); flashLight(p, 0xfff0d0, 900, 260, 0.8); for (let i = 0; i < 40; i++) particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-30, 30), vy: rand(-2, 26), vz: rand(-30, 30), life: rand(0.4, 1), size: rand(2, 6), size1: 0.5, color: [1, 0.85, 0.6], drag: 1.2 }); }
+  S.white(0.9); G.shake += 2.4; G.ringT = 4; S.blur(4, 0); S.later(0.25, () => S.blur(0, 2.4));
+  G.timeScale = 0.4;
+  // the fireball: big glowing spheres swelling up the pier and along the deck, the condensation dome
+  const balls = []; const fbM = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
+  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), fbM(i < 4 ? 0xffe0a0 : 0xff8a30)); m.position.set(GS.pier0 + rand(-26, 26), base.y + rand(2, GS.deck - base.y + 14), GS.VZ + rand(-12, 12)); G.world.add(m); (G.noAO ||= []).push(m); balls.push({ m, r: rand(16, 34), d: rand(0, 0.7), up: rand(5, 12) }); }
+  // the pillar of fire: a column of flame climbing far above the deck, then the smoke rolling over the top of it like a mushroom
+  const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1, 1, 20, 1, true), fbM(0xff9a40)); pil.position.copy(base); G.world.add(pil); (G.noAO ||= []).push(pil);
+  const pil2 = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 1, 16, 1, true), fbM(0xfff0c0)); pil2.position.copy(base); G.world.add(pil2); (G.noAO ||= []).push(pil2);
+  const capM = new THREE.MeshStandardMaterial({ color: 0x1a1612, roughness: 1, transparent: true, opacity: 0, depthWrite: false }), caps = [];
+  for (let i = 0; i < 9; i++) { const c = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), capM); G.world.add(c); (G.noAO ||= []).push(c); caps.push({ c, a: (i / 9) * TAU, r: rand(10, 24), s: rand(14, 24) }); }
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), fbM(0xff6a20)); G.world.add(glow); (G.noAO ||= []).push(glow);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, TAU, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false, fog: false })); dome.position.copy(base); G.world.add(dome); (G.noAO ||= []).push(dome);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color: 0xd8d0c0, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.copy(base).add(v3(0, 0.4, 0)); G.world.add(ring); (G.noAO ||= []).push(ring);
+  let t = 0; G.updaters.push((dt) => { t += dt;
+    for (const b of balls) { const k = clamp((t - b.d) / 2.8, 0, 1); b.m.scale.setScalar(b.r * (0.2 + 0.8 * Math.sqrt(k))); b.m.material.opacity = k > 0 ? (1 - k * k) * 0.95 : 0; b.m.position.y += dt * b.up; b.m.material.color.lerp(new THREE.Color(0x6a1a06), dt * 0.6); }
+    { const k = clamp(t / 1.4, 0, 1); dome.scale.setScalar(6 + k * 90); dome.material.opacity = 0.4 * (1 - k); } { const k = clamp(t / 3.2, 0, 1); ring.scale.setScalar(6 + k * 260); ring.material.opacity = 0.75 * (1 - k); }
+    { const h = 105 * Math.sqrt(clamp(t / 2.2, 0, 1)), f = t < 3 ? 1 : clamp(1 - (t - 3) / 5, 0, 1), w = (15 + t * 3) * (1 + Math.sin(t * 23) * 0.06); if (f > 0.2 && Math.random() < 0.7) particle({ add: true, x: base.x + rand(-w, w) * 0.5, y: base.y + rand(0, h), z: base.z + rand(-w, w) * 0.5, vx: rand(-3, 3), vy: rand(6, 16), vz: rand(-3, 3), life: rand(0.6, 1.2), size: rand(6, 12), size1: 2, color: [1, rand(0.45, 0.7), 0.2], drag: 0.6 }); pil.scale.set(w, h, w); pil.position.y = base.y + h / 2; pil.material.opacity = 0.7 * f; pil2.scale.set(w * 0.4, h * 0.8, w * 0.4); pil2.position.y = base.y + h * 0.4; pil2.material.opacity = 0.6 * f;
+      const cy = base.y + h + 6; glow.position.set(base.x, cy, base.z); glow.scale.setScalar(24 + t * 6); glow.material.opacity = 0.9 * f;
+      capM.opacity = clamp(t / 1.5, 0, 1) * 0.92; for (const c of caps) { const rr = c.r + t * 5; c.c.position.set(base.x + Math.cos(c.a) * rr, cy + 4 + Math.sin(c.a * 3) * 4 + t * 2, base.z + Math.sin(c.a) * rr); c.c.scale.setScalar(c.s + t * 4); } }
+    if (t > 8.5) { for (const b of balls) G.world.remove(b.m); for (const o of [dome, ring, pil, pil2, glow, ...caps.map((c) => c.c)]) G.world.remove(o); return true; } });
+  // ground-level fire left burning in the rubble
+  S.later(2, () => { for (let i = 0; i < 4; i++) addEmitter(v3(GS.pier0 + rand(-8, 8), base.y + 0.5, GS.VZ + rand(-6, 6)), 'fire', 1.4, 60, 30); });
+  for (let i = 0; i < 9; i++) S.later(i * 0.12, () => { const q = v3(GS.pier0 + rand(-20, 20), rand(base.y + 1, GS.deck + 2), GS.VZ + rand(-9, 9)); FX.explosion(q, rand(2.4, 3.8)); SFX.explosion(q, 2.2, false); });
+  // the pier breaks up: the columns sink and lean out, the cap drops
+  if (G.gsPier) { const pr = G.gsPier; S.tween(1.6, (k) => { pr.position.y = -9 * k * k; pr.rotation.z = 0.5 * k; pr.rotation.x = -0.12 * k; }, (k) => k); }
+  for (const c of G.gsPierCols || []) { const i = G.colliders.indexOf(c); if (i >= 0) G.colliders.splice(i, 1); }
+  { const i = G.colliders.indexOf(G.gsCutCol); if (i >= 0) G.colliders.splice(i, 1); }
+  // both spans hinge on their far piers and fall, broken ends to the ground, with what was on them
+  const drop = Math.atan2(GS.deck - base.y - 1.2, 30); const [sa, sb] = G.gsSpans || [];
+  for (const v of onSpan) { if (v.alive) v.die(); }
+  const pivots = []; for (const [s, px, dir] of [[sa, GS.cutA, -1], [sb, GS.cutB, 1]]) { if (!s) continue; const pv = new THREE.Object3D(); pv.position.set(px, GS.deck, GS.VZ); G.world.add(pv); pv.attach(s);
+    for (const v of onSpan) if ((dir < 0 && v.pos.x < GS.pier0) || (dir > 0 && v.pos.x >= GS.pier0)) { pv.attach(v.m.root); const i = G.vehicles.indexOf(v); if (i >= 0) G.vehicles.splice(i, 1); if (v.col) { const j = G.dyn.indexOf(v.col); if (j >= 0) G.dyn.splice(j, 1); } }
+    pivots.push([pv, dir]); }
+  await S.wait(0.45);
+  G.timeScale = 1;
+  S.later(0.2, () => { SFX.boomFar(base); SFX.explosion(base, 3, false); SFX.explosion(top, 3, false); G.shake += 1.4; });
+  for (const [pv, dir] of pivots) S.tween(2.1, (k) => { pv.rotation.z = dir * drop * k; }, (k) => k * k).then(() => {
+    // the broken ends hit: a wall of dust rolling out, a second blast where the deck lands
+    const end = v3(GS.pier0 - dir * 2, base.y + 1, GS.VZ); FX.explosion(end, 3); SFX.explosion(end, 2.4, false); G.shake += 1.2;
+    for (let i = 0; i < 70; i++) { const a = rand(0, TAU), sp = rand(6, 22); particle({ x: end.x + rand(-6, 6), y: end.y + rand(0, 3), z: end.z + rand(-10, 10), vx: Math.cos(a) * sp, vy: rand(1, 5), vz: Math.sin(a) * sp, life: rand(3, 6), size: rand(3, 5), size1: rand(10, 18), alpha: 0.55, color: [0.6, 0.57, 0.52], drag: 0.8 }); }
+    // a little bounce and settle
+    S.tween(0.5, (k) => { pv.rotation.z = dir * drop * (1 - Math.sin(k * Math.PI) * 0.05); }); });
+  // burning debris thrown out far, each with its smoke, some landing in the town
+  for (let i = 0; i < 34; i++) { const m = new THREE.Mesh(boxGeo(rand(0.6, 2.2), rand(0.4, 1.2), rand(0.6, 2.4)), i % 3 ? MT.concreteD() : MT.burnt()); m.position.set(GS.pier0 + rand(-6, 6), rand(base.y + 2, GS.deck), GS.VZ + rand(-6, 6)); m.castShadow = true; G.world.add(m);
+    const vel = v3(rand(-28, 28), rand(10, 34), rand(-10, 30)), sp = v3(rand(-4, 4), rand(-4, 4), rand(-4, 4)), fire = Math.random() < 0.5;
+    G.updaters.push((dt) => { vel.y -= 16 * dt; m.position.addScaledVector(vel, dt); m.rotation.x += sp.x * dt; m.rotation.y += sp.y * dt; m.rotation.z += sp.z * dt; if (fire) { FX.smokeTrail(m.position, 2.2); particle({ add: true, x: m.position.x, y: m.position.y, z: m.position.z, life: 0.15, size: 1.2, color: [1, 0.6, 0.25] }); }
+      const gy = G.groundAt(m.position.x, m.position.z); if (m.position.y < gy + 0.3 && vel.y < 0) { m.position.y = gy + 0.3; FX.dust(m.position, 8, [0.5, 0.47, 0.43], 0.8); if (fire) addEmitter(m.position.clone(), 'fire', 0.5, 10, 20); return true; } if (G.mode !== 'play') return true; }); }
+  // the black column of smoke and fire where the pier was; the fuel truck's own fireball a moment later
+  const sm = gsSmoke(GS.pier0, base.y + 2, GS.VZ, { h: 320, w: 28, flames: 4, speed: 10 });
+  if (G.gsFuel) S.later(2.4, () => { const p = G.gsFuel.m.root.getWorldPosition(v3()); explode(p.clone().add(v3(0, 2, 0)), { radius: 14, dmg: 0, vdmg: 0, size: 5, noPlayer: true }); flashLight(p, 0xff9030, 400, 200, 0.8); G.shake += 0.8;
+    const fb = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), fbM(0xff9a40)); fb.position.copy(p).add(v3(0, 3, 0)); G.world.add(fb); (G.noAO ||= []).push(fb); S.tween(2.4, (k) => { fb.scale.setScalar(4 + k * 20); fb.position.y += 0.12; fb.material.opacity = 1 - k; }).then(() => G.world.remove(fb)); gsSmoke(p.x, p.y, p.z, { h: 220, w: 14, flames: 3 }); });
+  S.later(1.4, () => { S.sayBg('레예스 상병', '엎드려!', { dur: 1.2 }); });
+  await S.wait(4.5);
+}
