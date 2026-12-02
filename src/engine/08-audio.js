@@ -170,9 +170,20 @@ function stopAllSounds() {
   for (const v of AU.jets || []) v.stop(); AU.jets = [];
 }
 function startAmbience() { AU.wind = makeLoop('wind'); }
-const MUSIC = { nodes: [], playing: null };
+const MUSIC = { nodes: [], playing: null, fileGain: 0.55 }; // fileGain: a recorded track against the built-in score's level
+/* a recorded track from media/ (kind = its file name): streamed through the music bus at the score's level and looped; if the
+   file is missing or will not play, the built-in 'advance' score plays instead */
+function playMusicFile(file) {
+  const c = AU.ctx, out = c.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(MUSIC.fileGain, c.currentTime, 0.8); out.connect(AU.music);
+  const el = new Audio(); el.src = (window.__MEDIA && window.__MEDIA[file]) || 'media/' + file; el.loop = true; el.preload = 'auto';
+  let dead = false; const fail = () => { if (dead || MUSIC.playing !== file) return; dead = true; try { out.disconnect(); } catch (e) {} MUSIC.nodes = []; MUSIC.playing = null; playMusic('advance'); };
+  el.addEventListener('error', fail); try { c.createMediaElementSource(el).connect(out); } catch (e) { fail(); return; }
+  const pr = el.play(); if (pr && pr.catch) pr.catch(fail);
+  MUSIC.nodes = [out, 0, { stop() { dead = true; el.pause(); el.removeAttribute('src'); } }, []];
+}
 function playMusic(kind) {
   if (!AU.ctx) return; dmStop(); if (MUSIC.playing === kind) return; stopMusic(); MUSIC.playing = kind;
+  if (/\.(mp3|ogg|m4a)$/.test(kind)) { playMusicFile(kind); return; }
   const c = AU.ctx; const out = c.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(1, c.currentTime, 1.5); out.connect(AU.music);
   const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = kind === 'sad' ? 900 : 1200; f.connect(out);
   const rv = c.createGain(); rv.gain.value = 0.6; f.connect(rv); rv.connect(AU.revIn);

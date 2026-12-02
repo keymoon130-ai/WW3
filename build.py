@@ -54,7 +54,7 @@ import shutil, base64
 mdir = os.path.join(src, 'media'); media = sorted(os.listdir(mdir)) if os.path.isdir(mdir) else []
 os.makedirs(os.path.join(d, 'dist', 'media'), exist_ok=True)
 for f in media: shutil.copyfile(os.path.join(mdir, f), os.path.join(d, 'dist', 'media', f))
-inline = '<script>window.__MEDIA = {' + ','.join('"%s":"data:video/mp4;base64,%s"' % (f, base64.b64encode(open(os.path.join(mdir, f), 'rb').read()).decode()) for f in media) + '};</script>\n'
+inline = '<script>window.__MEDIA = {' + ','.join('"%s":"data:%s;base64,%s"' % (f, {'.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4'}.get(os.path.splitext(f)[1].lower(), 'video/mp4'), base64.b64encode(open(os.path.join(mdir, f), 'rb').read()).decode()) for f in media) + '};</script>\n'
 # artifact version (skeleton supplied by host)
 open(os.path.join(d, 'dist', 'artifact.html'), 'w', encoding='utf-8').write(shell + '\n' + inline + script)
 # standalone single file
