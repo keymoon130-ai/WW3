@@ -12983,6 +12983,9 @@ defMission({
         await S.wait(7);
         await S.fade(1, 1.2); for (const v of col) v.stopped = true;
         for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a && a.alive) a.remove(); }
+        // forty minutes on: the whole column really is further down the road (부천 behind us, the IC ahead), and the sun is up
+        { const dz = -105 - mine.pos.z; for (const v of col) { v.pos.z += dz; v.m.root.position.copy(v.pos); if (v.syncCol) v.syncCol(); v.cs = 9; } }
+        S.env({ exposure: (G.env.exposure ?? 1) * 1.2 });
         await S.black(['40분 후', '경인고속도로 · 부천 통과, 신월IC 3km 전'], 3.4);
         for (const v of col) { v.stopped = false; v.speed = 9; }
         S.fade(0, 1.2);
