@@ -746,9 +746,11 @@ defMission({
         await crashed; await S.wait(0.6);
         await S.say('한지운 하사', '...뭐야. 누가 쐈어?', { dur: 1.8 });
         // the answer comes over the tunnel behind us: the music, and the army's helicopters in a wave, low over our heads and on up the road
-        G.tunStep = 'wave'; S.music(GI.bgm); G.bossMusic = true; G.musicMin = 0.9;
-        for (let f = 0; f < 6; f++) S.later(0.6 + f * 0.8, () => { for (let k = 0; k < 4; k++) { const x = -54 + f * 19 + (k % 2) * 7 + rand(-3, 3), y = 20 + k * 5 + (f % 2) * 4, z0 = -1470 - k * 16 - rand(0, 12), attack = (f === 1 || f === 4) && k < 2;
-          new Vehicle(attack ? 'aheli' : 'heli', x, z0, { team: 'ally', armed: false, invuln: true, y, path: [[x + rand(-6, 6), y, -1900], [x * 0.6 + 70, y + 30, -2500]], speed: rand(40, 46), onArrive: (v) => { if (v.pi >= v.path.length) v.remove(); } }); } });
+        G.tunStep = 'wave'; const wave = [];
+        for (let f = 0; f < 6; f++) S.later(0.6 + f * 0.8, () => { for (let k = 0; k < 4; k++) { const x = -54 + f * 19 + (k % 2) * 7 + rand(-3, 3), y = 20 + k * 5 + (f % 2) * 4, z0 = -1560 - k * 16 - rand(0, 12), attack = (f === 1 || f === 4) && k < 2;
+          wave.push(new Vehicle(attack ? 'aheli' : 'heli', x, z0, { team: 'ally', armed: false, invuln: true, y, path: [[x + rand(-6, 6), y, -1900], [x * 0.6 + 70, y + 30, -2500]], speed: rand(40, 46), onArrive: (v) => { if (v.pi >= v.path.length) v.remove(); } })); wave[wave.length - 1].cs = 42; /* already at speed: they come over flying, not from a hover */ } });
+        /* the music comes in the moment the first of them comes over the wreck into sight above us */
+        S.until(() => wave.some((v) => v.pos.z < P.pos.z + 6)).then(() => { S.music(GI.bgm); G.bossMusic = true; G.musicMin = 0.9; });
         S.later(2.6, () => { G.shake += 0.25; SFX.radio(); S.radio('항공 통제', '선봉 제대, 육군항공 진입한다. 지상은 머리 숙이고 위치 유지.', { dur: 3.6 }); });
         for (let i = 0; i < 3; i++) S.later(4 + i * 1.1, () => airPass('cobra', [-24 + i * 24, 22, -1500], [-16 + i * 16, 30, -2300], { speed: 55, rockets: [[rand(-15, 15), -1880], [rand(-15, 15), -1915]] }));
         // then a guided bomb each for what is left of their armour, from high behind us
