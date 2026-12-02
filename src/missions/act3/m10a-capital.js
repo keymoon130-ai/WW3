@@ -147,11 +147,7 @@ function buildGyeongin() {
   for (const sx of [-1, 1]) { roadRibbon((z) => sx * giRampX(z), () => 8, GI.nb + 6, GI.ramp + 46, { lift: 0.07, mat: MT.roadDiv(sx > 0) }); // one-way ramps: no centre line
     const pts = []; for (let z = GI.ramp + 30; z >= GI.nb + 6; z -= 8) pts.push(z);
     for (let i = 0; i < pts.length - 1; i++) { giRail(sx * (giRampX(pts[i]) + 4.4), pts[i], sx * (giRampX(pts[i + 1]) + 4.4), pts[i + 1]); if (pts[i] < GI.ramp - 10) giRail(sx * (giRampX(pts[i]) - 4.4), pts[i], sx * (giRampX(pts[i + 1]) - 4.4), pts[i + 1]); } }
-  // collapsed overpass: the left half dropped onto the road, a gap stays open on the right lane; rebar hangs out of the broken edges
-  overpass(GI.collapse, { broken: true });
-  addBox(-8, 3.2, GI.collapse, 26, 1.2, 12, MT.concreteD(), { tile: 3, rotY: 0.08 }); addMesh(boxGeo(30, 1.2, 12, 3), MT.concreteD(), -30, 4.6, GI.collapse, { rot: [0, 0, 0.3] }); addMesh(boxGeo(30, 1.2, 12, 3), MT.concreteD(), 34, 6.2, GI.collapse, { rot: [0, 0, -0.06] });
-  { const rb = new THREE.CylinderGeometry(0.025, 0.025, 1, 4); for (const [ex, ey] of [[19, 6.6], [5, 4.0], [-45, 2.6]]) for (let i = 0; i < 26; i++) { const L = rand(0.8, 2.6), m = addMesh(rb, MT.rust(), ex + rand(-0.6, 0.6) * Math.sign(ex || 1), ey + rand(-0.4, 0.6), GI.collapse + rand(-5.6, 5.6), { rot: [rand(-0.5, 0.5), 0, Math.PI / 2 + rand(-0.6, 0.6)] }); m.scale.y = L; } }
-  for (let i = 0; i < 6; i++) rubble(rand(-14, 2), GI.collapse + rand(-8, 8), rand(1, 1.6));
+  // (there used to be a collapsed overpass here that made us get out and walk; the column now drives on to the ramps)
   // the enemy line at the 신월IC ramps: jersey barriers across the carriageways, a burnt car slewed across each shoulder; the two lanes the armour needs stay open
   for (const [a, b] of [[-17, -11.8], [-4.2, -0.5], [0.5, 4.2], [11.8, 17]]) jersey((a + b) / 2, GI.ramp + 2, b - a, 0);
   carProp(-14.4, GI.ramp + 6, Math.PI / 2 + 0.2, 0x4a5560, true, true); carProp(14.4, GI.ramp + 7, Math.PI / 2 - 0.15, 0x777777, true);
@@ -159,8 +155,8 @@ function buildGyeongin() {
   hwSign(0, '신월 IC 13km', '부평 · 부천 · 서울'); hwSign(-480, '신월 IC 2km', '남부순환로 · 김포공항'); hwSign(-780, '신월 IC 1km', '남부순환로 · 김포공항');
   hwSign(GI.ramp + 52, '신월 IC 출구', '남부순환로 ↗'); hwSign(-1240, '서울 →', '국회대로 · 여의도 · 목동');
   // burnt wrecks on the shoulders only (the lanes stay drivable), and the cover the enemy uses: pairs ahead of each roadside ambush, two trucks past the collapse
-  for (let i = 0; i < 46; i++) { const z = rand(GI.bank + 30, 20), x = pick([-1, 1]) * rand(13.4, 16.0); if (Math.abs(z - GI.ramp) < 30 || (z > GI.collapse - 16 && z < GI.collapse + 70) || (x > 0 && Math.abs(z - GI.gapZ) < 20)) continue; Math.random() < 0.7 ? carProp(x, z, rand(-0.25, 0.25) + (Math.random() < 0.5 ? 0 : Math.PI), pick([0x4a5560, 0x6a2a2a, 0x2a3a5a, 0x777777]), true, Math.random() < 0.25) : truckProp(Math.sign(x) * 15.4, z, rand(-0.1, 0.1), 0x4d4a40, true); }
-  for (const [x, z] of [[14, -235], [-14, -300], [-14, -455], [14, -515]]) { carProp(Math.sign(x) * 14.2, z + 6, 0.35 * Math.sign(x), 0x4a5560, true); carProp(Math.sign(x) * 16.2, z + 9.5, -0.2, 0x6a2a2a, true, true); }
+  for (let i = 0; i < 46; i++) { const z = rand(GI.bank + 30, 20), x = pick([-1, 1]) * rand(13.4, 16.0); if (Math.abs(z - GI.ramp) < 30 ||(x > 0 && Math.abs(z - GI.gapZ) < 20)) continue; Math.random() < 0.7 ? carProp(x, z, rand(-0.25, 0.25) + (Math.random() < 0.5 ? 0 : Math.PI), pick([0x4a5560, 0x6a2a2a, 0x2a3a5a, 0x777777]), true, Math.random() < 0.25) : truckProp(Math.sign(x) * 15.4, z, rand(-0.1, 0.1), 0x4d4a40, true); }
+  for (const [x, z] of [[14, -235], [-14, -300], [-14, -455], [14, -515], [14, -600], [-14, -680]]) { carProp(Math.sign(x) * 14.2, z + 6, 0.35 * Math.sign(x), 0x4a5560, true); carProp(Math.sign(x) * 16.2, z + 9.5, -0.2, 0x6a2a2a, true, true); }
   for (const [x, z] of [[-15.8, -712], [-15.6, -716.5], [15.8, -724], [15.6, -728.5]]) carProp(x, z, rand(-0.12, 0.12), pick([0x4a5560, 0x777777]), true);
   for (let i = 0; i < 6; i++) { const x = pick([-1, 1]) * rand(30, 44), z = rand(GI.bank + 60, -100); if (giSiteFree(x, z, 8, 8)) tankWreck(x, z, rand(0, 3), Math.random() < 0.5); }
   // the outskirts: 부천's factory belt early, apartment blocks closing in towards Seoul
@@ -211,9 +207,9 @@ function giTunnel() {
   G.giTun = { bays, buried: [] };
 }
 /* the bays over the column come down: each drops and folds onto the road, its panels splintering; the piles block the lanes */
-function giTunnelCollapse(S, fromZ, toZ) {
+function giTunnelCollapse(S, fromZ, toZ, atZ = null) {
   const T = G.giTun; let k = 0;
-  for (const g of T.bays) { const z = g.position.z; if (z > fromZ || z < toZ) continue; const d2 = clamp((fromZ - z) / (fromZ - toZ), 0, 1) * 2.4 + rand(0, 0.15), tilt = rand(-0.5, 0.5), side = rand(-0.4, 0.4); k++;
+  for (const g of T.bays) { const z = g.position.z; if (z > fromZ || z < toZ) continue; const d2 = (atZ == null ? clamp((fromZ - z) / (fromZ - toZ), 0, 1) * 2.4 : (Math.abs(z - atZ) < 9 ? 0.15 : 0.5 + Math.abs(z - atZ) / 60)) + rand(0, 0.1), tilt = rand(-0.5, 0.5), side = rand(-0.4, 0.4); k++;
     S.later(d2, () => { explode(v3(rand(-10, 10), GT.wall + GT.rise, z), { noPlayer: true, size: 3.5, dmg: 0, vdmg: 0 }); SFX.explosion(v3(0, 8, z), 2.2); let t = 0;
       G.updaters.push((dt) => { t += dt; const e = Math.min(1, t * t * 2.2); g.position.y = GT.wall - e * (GT.wall + 1.5); g.rotation.x = e * tilt * 0.4; g.rotation.z = e * side; if (e >= 1) { FX.dust(v3(0, 1, z), 8, [0.55, 0.52, 0.48], 1.4); return true; } }); }); }
   // what is left on the road: the bent ribs and slabs of panel in heaps over the lanes (and over the vehicles caught under them)
@@ -365,6 +361,13 @@ function giAptDefenders() {
   for (const [x, z, h] of GI.snipers) { const a = enemy(x * 31.8, z, { tag: 'snip', hold: true, view: 220, acc: 1.4, y: h, yaw: x < 0 ? -Math.PI / 2 : Math.PI / 2 }); a.marked = true; }
 }
 
+/* admin (Ctrl+O+P) T in 수도: straight to the noise tunnel, already riding, a few seconds short of the collapse */
+addEventListener('keydown', (e) => {
+  if (!G.mission || G.mission.id !== 'm10a' || !G.admin || e.code !== 'KeyT' || e.repeat || G.mode !== 'play' || G.paused) return;
+  if (G.phaseI > 4 || G.giTunJumped === G.token) return;
+  G.m10aJump = true; toast('방음터널 매몰 직전으로 이동'); startMission(G.missionIdx, 4);
+}, true);
+
 /* ========== MISSION 10 「수도」 ========== */
 defMission({
   cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 11', title: '수도',
@@ -397,7 +400,7 @@ defMission({
         for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a && a.alive && hiddenFromView(a.pos)) a.remove(); }
         S.give('k21mg'); giveWeapon('sam', false); P.ammo.sam.res = 2;
         // the column rolls out of 서인천IC; the long drive east is skipped
-        for (const v of col) { v.path = [v3(v.pos.x, 0, GI.collapse + 42 + (v.pos.z - 10) * 0.6)]; v.pi = 0; v.speed = 5; }
+        for (const v of col) { v.path = [v3(v.pos.x, 0, GI.ramp + 140 + (v.pos.z - 10) * 0.6)]; v.pi = 0; v.speed = 5; } /* all the way to the line at the 신월IC ramps: nobody gets out before it */
         S.obj('경인고속도로 · 서울 방향 출발');
         await S.wait(7);
         await S.fade(1, 1.2); for (const v of col) v.stopped = true;
@@ -415,36 +418,37 @@ defMission({
         const amb = ambushRun(S, mine, [
           { x: -10, z: -150, y: 7.8, n: 5, w: 10 }, { x: 14.6, z: -235, n: 4, w: 1.4 }, { x: -14.6, z: -300, n: 5, w: 1.4 },
           { x: 8, z: -380, y: 7.8, n: 6, w: 10 }, { x: -14.6, z: -455, n: 4, w: 1.4 }, { x: 14.6, z: -515, n: 5, w: 1.4 },
+          { x: 14.6, z: -600, n: 5, w: 1.4 }, { x: -14.6, z: -680, n: 6, w: 1.4 },
         ]);
         S.later(14, () => S.radio('사령부', '고성 상륙부대, 춘천 통과. 동부 축선 순조롭다.', { dur: 3 }));
         S.later(26, () => S.threat('heli', { x: 260, z: -500, path: [[60, 40, -260], [-30, 34, -120], [-60, 40, -300], [40, 38, -420]], line: '공격 헬기! 대공미사일로 잡으십시오!' }));
         S.later(40, () => { if (!doomed.alive) return; const from = doomed.pos.clone().add(v3(-40, 8, -80)); new Proj('missile', from, v3().subVectors(doomed.pos.clone().add(v3(0, 2, 0)), from).normalize().multiplyScalar(80), { team: 'enemy' }); S.later(1.2, () => { if (doomed.alive) { doomed.die(); const x0 = doomed.pos.x, y0 = doomed.yaw, z0 = doomed.pos.z, v0 = doomed.cs || 6; S.tween(1.6, (k) => { doomed.pos.x = lerp(x0, 14.6, k); doomed.pos.z = z0 - v0 * 1.6 * (k - k * k / 2); doomed.yaw = y0 - 0.3 * k; doomed.m.root.position.copy(doomed.pos); doomed.m.root.rotation.y = doomed.yaw; doomed.syncCol(); }, (t) => 1 - (1 - t) * (1 - t)); } /* the driver loses it: the burning hull slews onto the shoulder and stops, clear of the lane */ S.radio('윤하린 중사', '4호차 피격! 대전차미사일입니다!', { dur: 2.4 }); }); });
-        await S.until(() => mine.pi >= mine.path.length || mine.pos.z < GI.collapse + 60);
+        await S.until(() => mine.pi >= mine.path.length);
         S.stop(amb); S.stop(regen); G.hitMul = 1;
         await S.until(() => (mine.cs || 0) < 0.4);
-        await S.radio('박도현 중위', '고가도로가 무너졌다! 전원 하차! 도보로 간다!', { dur: 2.6 });
+        await S.radio('박도현 중위', '신월IC 램프 저지선이다! 전원 하차! 장갑차 끼고 밀고 들어간다!', { dur: 2.8 });
         S.take('k21mg'); await giDismount(S, mine);
         for (const a of aliveEnemies()) if (a.tag.startsWith('amb') && hiddenFromView(a.pos)) a.remove();
       },
     },
-    /* 2. 무너진 고가도로 → 신월IC 램프 앞까지 도보 진격 */
+    /* 2. 신월IC 램프 앞 하차 → 장갑차 끼고 저지선 앞까지 */
     {
-      setup(S) { S.player(-4, GI.collapse + 40, 0); },
+      setup(S) { S.player(-6, GI.ramp + 150, 0); },
       async run(S) {
         // everyone comes out of the back of the vehicles they rode in (a restart from here starts with them already out)
         const col = (G.m10aCol || []).filter((v) => v.alive), byIdx = (i) => G.m10aCol && G.m10aCol[i] && G.m10aCol[i].alive ? G.m10aCol[i] : null;
-        const mine = byIdx(1), other = byIdx(7), at = (v, dx, dz) => v ? giRear(v).add(v3(dx, 0, 0)) : v3(dx, 0, GI.collapse + 46 + dz);
+        const mine = byIdx(1), other = byIdx(7), at = (v, dx, dz) => v ? giRear(v).add(v3(dx, 0, 0)) : v3(dx, 0, GI.ramp + 146 + dz);
         { const p = at(mine, -0.8, 0), q = at(mine, 0.8, 2), r = at(other, -0.8, 1), s = at(other, 0.8, 3);
           squad(S, [{ key: 'park', name: '박도현 중위', x: p.x, z: p.z }, { key: 'yoon', name: '윤하린 중사', x: q.x, z: q.z }, { key: 'lee', name: '리선우 병장', x: r.x, z: r.z }, { key: 'han', name: '한지운 하사', x: s.x, z: s.z }]); }
         const ifv = col.filter((v) => v.type === 'bmp'), inf = [];
-        for (let i = 0; i < 12; i++) { const v = ifv.length ? ifv[i % ifv.length] : null, p = v ? giRear(v, 1.2 + (i / ifv.length | 0) * 0.9).add(v3(rand(-0.8, 0.8), 0, 0)) : v3(rand(-12, 12), 0, GI.collapse + 50 + i * 1.5);
+        for (let i = 0; i < 12; i++) { const v = ifv.length ? ifv[i % ifv.length] : null, p = v ? giRear(v, 1.2 + (i / ifv.length | 0) * 0.9).add(v3(rand(-0.8, 0.8), 0, 0)) : v3(rand(-12, 12), 0, GI.ramp + 150 + i * 1.5);
           S.later(v ? 0.35 * i : 0, () => { const a = ally(p.x, p.z, { hp: 150 }); a.follow = { leader: S.sq.park, back: 7 + (i >> 1) * 2, side: i % 2 ? 4 : -4 }; inf.push(a); if (v) SFX.metal(p); }); }
         giDefenders(); // the line at the ramps is manned long before we get there
-        // the column's armour pushes on with us through the gap the collapse left on the right
+        // the column's armour goes on in front of us, the last stretch to the line
         const push = S.armorPush([
-          { type: 'tank', v: byIdx(3), x: 10, z: GI.collapse + 70, path: [[9, GI.collapse + 20], [8.5, GI.collapse - 10], [8.5, GI.collapse - 40], [8.5, GI.ramp + 80], [8, GI.ramp + 40]], speed: 4.5 },
-          { type: 'k21', v: byIdx(2), x: 10, z: GI.collapse + 90, path: [[9, GI.collapse + 26], [8.5, GI.collapse - 20], [8.5, GI.ramp + 60]], speed: 4.5 },
-          { type: 'k21', v: byIdx(7), x: 10, z: GI.collapse + 110, path: [[9, GI.collapse + 32], [8.5, GI.collapse - 30], [8.5, GI.xo0 + 5], [-7, GI.xo1 - 3], [-8, GI.ramp + 45]], speed: 4.5, rpg: true }, // across through the crossover
+          { type: 'tank', v: byIdx(3), x: 8, z: GI.ramp + 160, path: [[8.5, GI.ramp + 80], [8, GI.ramp + 40]], speed: 4.5 },
+          { type: 'k21', v: byIdx(2), x: 8, z: GI.ramp + 175, path: [[8.5, GI.ramp + 60]], speed: 4.5 },
+          { type: 'k21', v: byIdx(7), x: 8, z: GI.ramp + 190, path: [[-7, GI.xo1 + 7], [-8, GI.ramp + 45]], speed: 4.5, rpg: true }, // across through the crossover
         ], { lead: 18 });
         if (byIdx(7)) giKit(S, byIdx(7), false);
         G.m10aPush = push;
@@ -452,9 +456,8 @@ defMission({
         S.later(4, () => S.radio('사령부', '고성 상륙부대, 남양주 진입! 서울 동쪽 퇴로를 막았다!', { dur: 3.2 }));
         S.later(20, () => S.threat('bmp', { x: -8, z: GI.ramp - 60, path: [[-8, GI.ramp + 10], [-13.2, GI.ramp + 40]], line: '적 BMP! 신월IC 램프 쪽에서 나옵니다!' }));
         await S.lead('park', [
-          [10, GI.collapse + 8, { run: true, say: ['박도현 중위', '오른쪽 차선으로! 장갑차 뒤에 붙어라!'], bg: true }],
-          [10, GI.collapse - 40, { run: true }], [8, GI.collapse - 110, { fight: 'gi', leave: 10, fightMax: 15 }],
-          [6, GI.collapse - 190, { run: true }], [4, GI.ramp + 60, { fight: 'gi', leave: 8 }],
+          [7, GI.ramp + 105, { run: true, say: ['박도현 중위', '장갑차 뒤에 붙어라! 저지선 앞까지 간다!'], bg: true }],
+          [4, GI.ramp + 60, { fight: 'gi', leave: 8, fightMax: 20 }],
         ], { follow: ['lee', 'yoon', 'han'], label: '박도현 중위를 따라 신월IC 램프로', call: '서한준! 빨리 붙어라!' });
         pr.stop();
       },
@@ -528,11 +531,18 @@ defMission({
         const k21s = prev.filter((v) => v.type !== 'tank');
         for (const a of G.actors) if (a.alive && a.team === 'ally' && !Object.values(S.sq).includes(a)) S.route(a, [[Math.sign(a.pos.x || 1) * rand(14.2, 16.2), a.pos.z + rand(-2, 2)]]);
         const slots = [[-8, 30], [8, 22], [-8, 48], [8, 40]], arr = slots.map(([lat, dz], i) => { const v = S.allyBMP(lat, GI.bank + 250 + i * 22, 0, { k808: true, invuln: true, speed: 11, sam: false, rpg: false, path: [[lat, GI.bank + 90], [lat, GI.bank + dz]] }); v.o.yieldPeople = true; giArrivalFX(v); return v; });
-        const mine = arr[0];
+        const mine = arr[0], jump = G.m10aJump; G.m10aJump = false;
+        if (jump) { /* admin jump: already aboard, the whole column moved up to just short of the tunnel's mouth */
+          G.giTunJumped = G.token; const dz = -1600 - mine.pos.z;
+          for (const v of [...arr, ...k21s, ...tanks]) { const ddz = v.type === 'tank' ? -1650 - v.pos.z : dz; v.pos.z += ddz; if (v.path) v.path = v.path.map((p) => v3(p.x, p.y, p.z + ddz)); v.pi = v.path ? v.path.length : 0; v.m.root.position.copy(v.pos); if (v.syncCol) v.syncCol(); }
+          for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) a.remove(); }
+          P.ride = { obj: mine.m.root, off: [0.45, 2.05, 1.0] }; P.yaw = mine.yaw; P.pitch = -0.05; P.noFire = false;
+        } else {
         S.radio('사령부', '후속 제대 신월IC 도착. 탑승 차량 접근 중.', { dur: 2.8 }); S.obj('후속 K808 제대 대기');
         { const t0 = G.time; await S.until(() => arr.every((v) => v.pi >= v.path.length && (v.cs || 0) < 0.3) || G.time - t0 > 40); }
         for (const k of ['park', 'yoon']) giEmbark(S, S.sq[k], mine); for (const k of ['lee', 'han']) giEmbark(S, S.sq[k], arr[1]);
-        await giBoard(S, mine, [0.45, 2.05, 1.0]); S.give('k21mg'); giveWeapon('sam', false); P.ammo.sam.res = Math.max(P.ammo.sam.res, 2);
+        await giBoard(S, mine, [0.45, 2.05, 1.0]); }
+        S.give('k21mg'); giveWeapon('sam', false); P.ammo.sam.res = Math.max(P.ammo.sam.res, 2);
         for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) a.remove(); }
         // the push: the K2s go first and hard, everything else behind; their outer line breaks in front of us
         tanks.forEach((v, i) => { const lat = i ? 11 : 4; v.path = lane(lat, v.pos.z - 6, -1790 - i * 10); /* both in the right carriageway: the left is left clear for the slip road */ v.pi = 0; v.speed = 10; v.stopped = false; v.o.noDetour = true; });
@@ -544,12 +554,27 @@ defMission({
         await S.until(() => mine.pos.z < -1684);
         for (const v of [...arr, ...k21s]) { v.stopped = true; v.speed = 0; v.cs = 0; v.path = [v.pos.clone()]; v.pi = 1; }
         for (let i = 0; i < 10; i++) S.later(i * 0.18, () => { const p = v3(rand(-15, 15), GT.wall + GT.rise + rand(-1, 2), rand(-1560, -1700)); explode(p, { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); flashLight(p, 0xffa050, 120, 160, 0.3); });
-        G.shake += 1.6; giTunnelCollapse(S, -1540, GT.z1);
-        // see it come down: from out by the K2s, looking back into the mouth, the roof folding in bay after bay towards us and onto our column
-        await S.cut(async () => { S.camFov(58); await S.cam(v3(12, 6.5, -1770), v3(-6, 2.5, -1650), 0); await S.cam(v3(10, 6, -1762), v3(-7, 2, -1670), 3.1, (t) => t); G.shake += 1.2; });
-        await S.fade(1, 0.15); const env0 = Object.assign({}, G.env); S.env({ fogD: 0.012, fog: 0x8a8174 }); /* the air full of dust */ P.ride.off[1] = 0.9; P.pitch = 0.95; P.yaw = mine.yaw; P.locked = true; P.noFire = true;
-        await S.wait(2.2);
-        await S.fade(0, 1.2);
+        /* no cut: we are in the hatch when it hits. A bang right overhead, the roof above us comes down first and the rest of the
+           tunnel folds in behind; slabs and ribs come straight down on top of us, and we are knocked half out under them:
+           the picture swims and dims and comes back with the ears ringing, and he comes round with a groan */
+        { const top = v3(mine.pos.x + 3, GT.wall + GT.rise, mine.pos.z - 10); explode(top, { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); flashLight(top, 0xffb060, 120, 120, 0.3); SFX.explosion(top, 3); }
+        G.shake += 2.2; giTunnelCollapse(S, -1540, GT.z1, mine.pos.z); handsSet('brace'); S.tween(0.9, (k) => { HANDS.k = k; });
+        { const over = G.giTun.bays.filter((g) => Math.abs(g.position.z - mine.pos.z) < 9), t0 = G.time; P.pitch = Math.max(P.pitch, 0.35); /* eyes go up to the bang */
+          // what comes down on us: slabs of panel and a bent rib dropping out of the roof right onto the hatch, the last one into our face
+          const heapM = mat('gtheap', { color: 0x6c7a84, rough: 0.7, metal: 0.3 }), ribM = mat('gtrib', { color: 0x2f5f90, rough: 0.6, metal: 0.4 }), cp = camera.position.clone(), fw = v3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), rt = v3(-fw.z, 0, fw.x);
+          [[1.6, -1.2, 0.1, 0, 2.6, 0.18, 1.8, heapM], [2.2, 1.4, -0.3, 0.12, 3.2, 0.16, 2.2, heapM], [1.2, 0.3, 0.05, 0.28, 0.2, 0.2, 4.2, ribM], [0.75, -0.2, 0.35, 0.5, 2.4, 0.14, 1.6, heapM]].forEach(([f, r, endY, dl, w, h, d, m]) => S.later(dl, () => {
+            const msh = new THREE.Mesh(boxGeo(w, h, d), m), end = cp.clone().addScaledVector(fw, f).addScaledVector(rt, r); end.y += endY; msh.position.copy(end).add(v3(0, 7, 0)); msh.rotation.set(rand(-0.6, 0.6), P.yaw + rand(-0.5, 0.5), rand(-0.6, 0.6)); G.world.add(msh); let t = 0;
+            G.updaters.push((dt) => { t += dt; const e = Math.min(1, t * t * 3.4); msh.position.y = end.y + 7 * (1 - e); if (e >= 1) { G.shake += 0.6; SFX.metal(end); FX.dust(end, 4, [0.55, 0.52, 0.48], 0.8); return true; } }); }));
+          await S.until(() => over.every((g) => g.position.y < 0.5) || G.time - t0 > 1.6); }
+        // the blow: the view swims, dims and comes back, the ears ring and the sound goes thin; slumped down into the hatch
+        G.shake += 1.8; SFX.metal(mine.pos.clone().add(v3(0, 3, 0))); handsSet(null); P.locked = true; P.noFire = true;
+        const env0 = Object.assign({}, G.env); S.env({ fogD: 0.012, fog: 0x8a8174 }); /* the air full of dust */
+        S.fade(0.68, 0.12); S.blur(9, 0.2); SFX.ring(7); G.ringT = 6;
+        { const y0 = P.yaw, p0 = P.pitch, o0 = P.ride.off[1], yT = mine.yaw; let t = 0; const daze = (dt) => { t += dt; const k = Math.min(1, t / 5), w = (1 - k) * 0.09;
+            P.ride.off[1] = lerp(o0, 0.9, smooth(Math.min(1, t / 1.2))); P.yaw = lerp(y0, yT, smooth(k)) + Math.sin(t * 1.3) * w; P.pitch = lerp(p0, 0.95, smooth(k)) + Math.sin(t * 0.9 + 1) * w * 0.7; if (t >= 5) return true; }; G.updaters.push(daze); }
+        await S.wait(1.1); S.fade(0.3, 0.9); await S.wait(1.0); S.fade(0.6, 0.8); S.blur(6, 1.5); await S.wait(0.9);
+        S.fade(0.2, 1.1); S.blur(3, 1.5); await S.say('서한준 이병', '으...', { dur: 1.8 });
+        S.fade(0, 1.4); S.blur(0, 2.2); await S.wait(1.0);
         await S.say('박도현 중위', '콜록... 콜록... 전원 살아있나?! 차체 완전히 깔렸다, 해치 열고 나와!', { dur: 3.4 });
         // the hatch is jammed: both hands on it, shove, shove, and it gives
         handsSet('push'); await S.tween(2.8, (k) => { HANDS.k = k; if (Math.random() < 0.08) { G.shake += 0.08; SFX.metal(mine.pos.clone().add(v3(0, 2.4, 0))); } }); SFX.metal(mine.pos.clone().add(v3(0, 2.6, 0)));
