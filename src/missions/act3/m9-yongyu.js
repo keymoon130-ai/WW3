@@ -264,7 +264,7 @@ defMission({
         P.ride = { obj: mine.root, off: [-1.05, 0.3, 3.75] }; P.locked = true; P.noFire = true; P.yaw = Math.PI - 0.55; P.pitch = 0.04; P.hideVM = true;
         S.fade(0, 0.8); S.hint('상륙장갑차 안 · 마우스로 둘러보기', 4);
         const eng = makeLoop('engine'); eng.set(0.45, 0, 4);
-        await S.say('리선우 병장', '…하느님, 부처님, 아무나 좀 들어주시오.', { dur: 2.8 });
+        await S.say('리선우 병장', '…하느님, 부처님, 아무나 좀 들어주십시오.', { dur: 2.8 });
         await S.say('서한준', '하사님, 손이 안 멈춥니다.', { dur: 2.4 });
         await S.say('한지운 하사', '괜찮다. 내 등만 보고 뛰어.', { dur: 2.6 });
         await S.say('박도현 중위', '서한준! 해치 열고 바깥 봐라!', { dur: 2.2 });
@@ -413,7 +413,7 @@ defMission({
         S.later(3, () => S.radio('사령부', '쌍룡-고성, 해안 확보. 동부 축선 순조롭다.', { dur: 2.8 }));
         S.until(() => mine.pos.z < -560).then(() => { S.sayBg('윤하린 중사', '왼쪽! 인천공항입니다… 다 불타고 있습니다.', { dur: 2.8 }); ygTransportRun(S); });
         S.until(() => mine.pos.z < -900).then(() => S.threat('heli', { x: -500, z: -1300, path: [[-200, 40, -1100], [-60, 36, -950], [60, 40, -1150], [-40, 38, -1300]], line: '공격 헬기! 활주로 쪽입니다!' }));
-        S.until(() => mine.pos.z < -1180).then(() => S.sayBg('리선우 병장', '오른쪽 저 유리 건물… 파라다이스시티 아이가?', { dur: 2.6 }));
+        S.until(() => mine.pos.z < -1180).then(() => S.sayBg('리선우 병장', '오른쪽 저 유리 건물… 파라다이스시티 아닙네까?', { dur: 2.6 }));
         await S.until(() => mine.pos.z < YG.air1 + 20);
         S.stop(amb);
         // no cut: the column runs straight on from the airport road into 영종국제도시

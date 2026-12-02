@@ -35,10 +35,11 @@ function buildTerrain(size, seg, texName, tile = 8, colorTint = 0xffffff, cx = 0
   m.receiveShadow = true; G.world.add(m); return m;
 }
 /* distant mountains ring */
-function buildMountains(r = 700, n = 40, col = 0x9aa3ad, hmin = 60, hmax = 180, snowcap = true, cx = 0, cz = 0) {
+function buildMountains(r = 700, n = 40, col = 0x9aa3ad, hmin = 60, hmax = 180, snowcap = true, cx = 0, cz = 0, skip = null) { // skip(x, z): leave a peak out (e.g. over the open sea)
   const m1 = mat('mtn' + col, { color: col, rough: 1 }); const m2 = mat('mtnsnow', { color: 0xe6ebf0, rough: 1 });
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU + rand(-0.05, 0.05), rr = r * rand(0.85, 1.15), h = rand(hmin, hmax), w = rand(120, 240);
+    if (skip && skip(cx + Math.cos(a) * rr, cz + Math.sin(a) * rr, w)) continue;
     const geo = new THREE.ConeGeometry(w, h, 6, 1); const mm = new THREE.Mesh(geo, m1);
     mm.position.set(cx + Math.cos(a) * rr, h / 2 - 8, cz + Math.sin(a) * rr); mm.rotation.y = rand(0, TAU); mm.castShadow = false; G.world.add(mm);
     if (snowcap) { const cap = new THREE.Mesh(new THREE.ConeGeometry(w * 0.36, h * 0.36, 6, 1), m2); cap.position.set(mm.position.x, h - 8 - h * 0.18 + 0.5, mm.position.z); cap.rotation.y = mm.rotation.y; G.world.add(cap); }

@@ -12,7 +12,7 @@ function ambushRun(S, ride, groups, o = {}) {
         for (let k = 0; k < g.n; k++) { const gw = g.w ?? 4; const a = enemy(g.x + rand(-gw, gw), g.z + rand(-3, 3), { tag: 'amb' + i, hold: true, view: 160, y: g.y, crouch: true, kind: k === 0 ? 'heavy' : 'rifle' }); s.men.push(a); }
         const at = s.men[s.men.length - 1]; at.isAT = true; const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8), mat('rpgc', { color: 0x4a4e3a })); tube.rotation.x = Math.PI / 2; tube.position.set(0.12, 0.62, 0.05); at.m.torso.add(tube);
       }
-      if (s.on && !s.called && ahead < 140) { s.called = true; S.sayBg(pick(['윤하린 중사', '리선우 병장', '한지운 하사']), `${g.y ? '고가도로 위' : '전방 ' + side(g.x)}! 매복이다!${g.n >= 5 ? ' 다수다!' : ''}`, { dur: 2 }); }
+      if (s.on && !s.called && ahead < 140) { s.called = true; { const who = pick(['윤하린 중사', '리선우 병장', '한지운 하사']), nk = who === '리선우 병장'; S.sayBg(who, `${g.y ? '고가도로 위' : '전방 ' + side(g.x)}! ${nk ? '매복입네다!' : '매복이다!'}${g.n >= 5 ? (nk ? ' 다수입네다!' : ' 다수다!') : ''}`, { dur: 2 }); } }
       if (s.on && !s.done && ahead < -10) {
         s.done = true;
         const byMe = s.men.filter((a) => !a.alive && a.killer === PT).length;
@@ -213,12 +213,12 @@ function giTunnel() {
 /* the bays over the column come down: each drops and folds onto the road, its panels splintering; the piles block the lanes */
 function giTunnelCollapse(S, fromZ, toZ) {
   const T = G.giTun; let k = 0;
-  for (const g of T.bays) { const z = g.position.z; if (z > fromZ || z < toZ) continue; const d = (fromZ - z) / 30 * 0.25 + rand(0, 0.3), tilt = rand(-0.5, 0.5), side = rand(-0.4, 0.4); k++;
-    S.later(d, () => { explode(v3(rand(-10, 10), GT.wall + GT.rise, z), { noPlayer: true, size: 3.5, dmg: 0, vdmg: 0 }); SFX.explosion(v3(0, 8, z), 2.2); let t = 0;
+  for (const g of T.bays) { const z = g.position.z; if (z > fromZ || z < toZ) continue; const d2 = clamp((fromZ - z) / (fromZ - toZ), 0, 1) * 2.4 + rand(0, 0.15), tilt = rand(-0.5, 0.5), side = rand(-0.4, 0.4); k++;
+    S.later(d2, () => { explode(v3(rand(-10, 10), GT.wall + GT.rise, z), { noPlayer: true, size: 3.5, dmg: 0, vdmg: 0 }); SFX.explosion(v3(0, 8, z), 2.2); let t = 0;
       G.updaters.push((dt) => { t += dt; const e = Math.min(1, t * t * 2.2); g.position.y = GT.wall - e * (GT.wall + 1.5); g.rotation.x = e * tilt * 0.4; g.rotation.z = e * side; if (e >= 1) { FX.dust(v3(0, 1, z), 8, [0.55, 0.52, 0.48], 1.4); return true; } }); }); }
   // what is left on the road: the bent ribs and slabs of panel in heaps over the lanes (and over the vehicles caught under them)
   const heap = mat('gtheap', { color: 0x6c7a84, rough: 0.7, metal: 0.3 });
-  S.later(1.6, () => { for (let z = Math.min(fromZ, GT.z0 - 6); z > toZ; z -= rand(5, 8)) for (const x of [-12, -6, 0, 6, 12]) { if (x < -10 && z < -1684) continue; /* the gap along the left shoulder we crawl out by */ const h = rand(1.4, 3.2); addBox(x + rand(-2, 2), 0, z, rand(5, 8), h, rand(3, 6), heap, { collide: true, rotY: 0 }); }
+  S.later(2.9, () => { FX.dust(v3(-4, 2, -1640), 14, [0.55, 0.52, 0.48], 2); FX.dust(v3(4, 2, -1690), 14, [0.55, 0.52, 0.48], 2); for (let z = Math.min(fromZ, GT.z0 - 6); z > toZ; z -= rand(5, 8)) for (const x of [-12, -6, 0, 6, 12]) { if (x < -10 && z < -1684) continue; /* the gap along the left shoulder we crawl out by */ const h = rand(1.4, 3.2); addBox(x + rand(-2, 2), 0, z, rand(5, 8), h, rand(3, 6), heap, { collide: true, rotY: 0 }); }
     giCrawlHole(heap); }); // the way out: a winding crawl hole along the left shoulder
 }
 
@@ -367,7 +367,7 @@ function giAptDefenders() {
 
 /* ========== MISSION 10 「수도」 ========== */
 defMission({
-  id: 'm10a', act: '3막 · 반격', num: '미션 11', title: '수도',
+  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 11', title: '수도',
   dateText: '2032년 3월 20일 05:30', dateShort: '2032.03.20', place: '경인고속도로 · 서인천IC → 신월IC → 국회대로 → 여의도', placeShort: '경인고속도로', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x2a3448, 0x8a8078, 0xa89070], glow: 0xffa060, glowDir: [0, 0.08, -1], fog: 0x8a8680, fogD: 0.0042, hemi: [0xc0c4cc, 0x504a44, 0.85], sun: [0xffc090, 0.9], sunDir: [0.1, 0.3, -1], snow: 0, viewDist: 140, battle: 0.7, flashes: 0.25, flashDir: [0, -1], windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
@@ -407,7 +407,7 @@ defMission({
         S.env({ exposure: (G.env.exposure ?? 1) * 1.2 });
         await S.black(['40분 후', '경인고속도로 · 부천 통과, 신월IC 3km 전'], 3.4);
         for (const v of col) { v.stopped = false; v.speed = 9; }
-        S.fade(0, 1.2);
+        S.fade(0, 1.2); S.missionCard(7.2); // the title six seconds into the drive proper
         await S.radio('박도현 중위', '신월IC 3킬로미터 전. 여기서부턴 놈들 구역이다. 눈 똑바로 떠라!', { dur: 3 });
         S.obj('경인고속도로 돌파 — 매복을 제압하라');
         S.hint('K808 해치 기관총 · 매복조를 하나라도 쓰러뜨리면 후속 차량이 처리해요 · <kbd>3</kbd> 대공미사일', 7);
@@ -545,7 +545,9 @@ defMission({
         for (const v of [...arr, ...k21s]) { v.stopped = true; v.speed = 0; v.cs = 0; v.path = [v.pos.clone()]; v.pi = 1; }
         for (let i = 0; i < 10; i++) S.later(i * 0.18, () => { const p = v3(rand(-15, 15), GT.wall + GT.rise + rand(-1, 2), rand(-1560, -1700)); explode(p, { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); flashLight(p, 0xffa050, 120, 160, 0.3); });
         G.shake += 1.6; giTunnelCollapse(S, -1540, GT.z1);
-        await S.wait(1.4); await S.fade(1, 0.15); const env0 = Object.assign({}, G.env); S.env({ fogD: 0.012, fog: 0x8a8174 }); /* the air full of dust */ P.ride.off[1] = 0.9; P.pitch = 0.95; P.yaw = mine.yaw; P.locked = true; P.noFire = true;
+        // see it come down: from out by the K2s, looking back into the mouth, the roof folding in bay after bay towards us and onto our column
+        await S.cut(async () => { S.camFov(58); await S.cam(v3(12, 6.5, -1770), v3(-6, 2.5, -1650), 0); await S.cam(v3(10, 6, -1762), v3(-7, 2, -1670), 3.1, (t) => t); G.shake += 1.2; });
+        await S.fade(1, 0.15); const env0 = Object.assign({}, G.env); S.env({ fogD: 0.012, fog: 0x8a8174 }); /* the air full of dust */ P.ride.off[1] = 0.9; P.pitch = 0.95; P.yaw = mine.yaw; P.locked = true; P.noFire = true;
         await S.wait(2.2);
         await S.fade(0, 1.2);
         await S.say('박도현 중위', '콜록... 콜록... 전원 살아있나?! 차체 완전히 깔렸다, 해치 열고 나와!', { dur: 3.4 });
@@ -645,7 +647,7 @@ defMission({
         const amb = ambushRun(S, mine, GI.amb5.map(([d, sd, n]) => { const p = giAt(d, sd * 17.6); return { x: p.x, z: p.z, n, w: 1.4 }; }));
         const passed = (d) => () => { const p = giAt(d); return Math.hypot(mine.pos.x - p.x, mine.pos.z - p.z) < 14; };
         S.later(10, () => S.radio('사령부', '해병 2연대, 김포공항에서 강서로 진입. 우측 방호는 해병이 맡는다.', { dur: 3 }));
-        S.until(passed(330)).then(() => S.sayBg('리선우 병장', '양쪽 다 아파트입네다… 목동이야요. 창문 조심하라우!', { dur: 2.6 }));
+        S.until(passed(330)).then(() => S.sayBg('리선우 병장', '양쪽 다 아파트입네다… 목동입네다. 창문 조심하십시오!', { dur: 2.6 }));
         S.until(passed(520)).then(() => S.sayBg('윤하린 중사', '영등포 진입! 여의도까지 1킬로미터!', { dur: 2.4 }));
         S.until(passed(640)).then(() => S.threat('heli', { x: 300, z: -2500, path: [[160, 40, -2350], [60, 36, -2200], [-40, 40, -2380]], line: '공격 헬기! 영등포 상공입니다!' }));
         S.until(passed(840)).then(() => S.sayBg('한지운 하사', '여의2교! 샛강 건넌다! 다리 위에서 서지 마라!', { dur: 2.4 }));

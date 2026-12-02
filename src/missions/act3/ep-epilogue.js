@@ -45,13 +45,13 @@ defMission({
         S.sq.ji.yaw = Math.atan2(-(P.pos.x - S.sq.ji.pos.x), -(P.pos.z - S.sq.ji.pos.z)); S.sq.lee.yaw = S.sq.ji.yaw;
         await S.say('한지운 중사', '서한준. 순찰 돌다가 들렀다.');
         await S.say('서한준', '중사님! 하사님! 여긴 어쩐 일로…');
-        await S.say('리선우 하사', '새해는 여기서 넘기고 싶었지비. 다 같이.');
+        await S.say('리선우 하사', '새해는 여기서 넘기고 싶었습네다. 다 같이.');
         S.clock('', '23:58');
         await S.wait(1);
         S.sayBg('', '(휴대폰 진동)', { dur: 2 });
         await S.wait(2);
         await S.say('리선우 하사', '…예, 어마이. 예. 초소에 있슴다. 일없슴다, 안 춥슴다.', { dur: 3.5 });
-        await S.say('리선우 하사', '아바이도요? …예. 새해 복 많이 받으시오. 곧 내려가갔슴다.', { dur: 4 });
+        await S.say('리선우 하사', '아바이도요? …예. 새해 복 많이 받으십시오. 곧 내려가갔슴다.', { dur: 4 });
         await S.say('한지운 중사', '(선우는 2월에 부산에서 가족을 찾았다.)', { dur: 3.5 });
         S.obj('상황실에 정시 보고', v3(-0.9, G.groundAt(-1, -33) + 1, -34.3));
         await S.use(v3(-0.9, G.groundAt(-1, -33) + 1, -34.3), '무전기로 보고하기', 3);

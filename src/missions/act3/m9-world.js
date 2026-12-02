@@ -154,6 +154,7 @@ function ygParadise(x, z) {
    or a lit brand sign), sometimes a two-storey glass shop podium at the foot */
 const YG_BRANDS = ['하늘채움', '오션시티', '센트럴힐', '바다마을', '스카이뷰', '리버포레', '하늘도시', '청라마루'];
 const YG_NUMT = {};
+const YG_NUMMAT = {}; function ygNumMat(n) { return YG_NUMMAT[n] ||= new THREE.MeshStandardMaterial({ map: ygNumTex(n), transparent: true, roughness: 0.8 }); }
 function ygNumTex(n) { return YG_NUMT[n] ||= canvasTex(256, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#4a5a6a'; c.font = signFont(96, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), w / 2, h / 2 + 4); }); }
 let ygAptN = 0;
 function ygApt(x, z, h, rot = 0, o = {}) {
@@ -168,7 +169,7 @@ function ygApt(x, z, h, rot = 0, o = {}) {
   const n = 101 + (ygAptN++ % 28), hw = shape === 'plus' ? Math.max(20, Math.min(w, 26)) / 2 : w / 2;
   // the block number on both end walls, and the stripe of colour up the middle of each end
   const stripe = mat('ygstripe' + (n % 4), { color: [0x2f6aa8, 0x3a8a5a, 0xd07a2a, 0xa83a3a][n % 4], rough: 0.7 });
-  for (const s of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.5), new THREE.MeshStandardMaterial({ map: ygNumTex(n), transparent: true, roughness: 0.8 })); pl.position.set(x + s * (hw + 0.06), y0 + top - 6, z); pl.rotation.y = s * Math.PI / 2; G.world.add(pl);
+  for (const s of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.5), ygNumMat(n)); pl.position.set(x + s * (hw + 0.06), y0 + top - 6, z); pl.rotation.y = s * Math.PI / 2; G.staticRoot.add(pl); /* one material per number, merged with the static world */
     if (shape !== 'plus') addBox(x + s * (hw + 0.05), y0, z, 0.1, top - 9, 2.2, stripe, { collide: false, cast: false }); }
   // the crown
   const cr = Math.random(), roofY = y0 + (shape === 'step' ? h : top);
@@ -455,9 +456,9 @@ let YG_SMOKE_T = null, YG_FLAME_T = null;
 function ygSmoke(x, y, z, o = {}) {
   if (!YG_SMOKE_T) { YG_SMOKE_T = canvasTex(128, 128, (c, w, h) => { for (let i = 0; i < 14; i++) { const px = rand(34, 94), py = rand(34, 94), r = rand(18, 34), g = c.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.6, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); } });
     YG_FLAME_T = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(32, 36, 0, 32, 36, 30); g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(0.35, 'rgba(255,160,50,.9)'); g.addColorStop(0.7, 'rgba(220,60,10,.45)'); g.addColorStop(1, 'rgba(120,20,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }); }
-  const n = o.n ?? 30, H = o.h ?? 320, W = o.w ?? 30, sp = o.speed ?? 9, fogC = new THREE.Color(G.env.fog), wd = v3(1, 0, -0.35).normalize(), col = { base: v3(x, y, z), parts: [], flames: [] };
-  for (let i = 0; i < n; i++) { const m = new THREE.SpriteMaterial({ map: YG_SMOKE_T, color: 0x222222, transparent: true, depthWrite: false, fog: false, rotation: rand(0, TAU) }); const s = new THREE.Sprite(m); s.renderOrder = 2; G.world.add(s); col.parts.push({ s, p0: i / n + rand(-0.01, 0.01), j: v3(rand(-1, 1), 0, rand(-1, 1)), sp: rand(-0.04, 0.04) }); }
-  if (o.fire !== false) for (let i = 0; i < (o.flames ?? 7); i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: YG_FLAME_T, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); G.world.add(s); col.flames.push({ s, ox: rand(-W * 0.45, W * 0.45), oz: rand(-W * 0.45, W * 0.45), ph: rand(0, 10), k: rand(0.5, 1.1) }); }
+  const n = o.n ?? 18, H = o.h ?? 320, W = o.w ?? 30, sp = o.speed ?? 9, fogC = new THREE.Color(G.env.fog), wd = v3(1, 0, -0.35).normalize(), col = { base: v3(x, y, z), parts: [], flames: [] };
+  for (let i = 0; i < n; i++) { const m = new THREE.SpriteMaterial({ map: YG_SMOKE_T, color: 0x222222, transparent: true, depthWrite: false, fog: false, rotation: rand(0, TAU) }); const s = new THREE.Sprite(m); s.renderOrder = 2; G.world.add(s); col.parts.push({ s, p0: i / n + rand(-0.01, 0.01), j: v3(rand(-1, 1), 0, rand(-1, 1)), sp: rand(-0.04, 0.04) }); } /* (18 big sprites, not 30: they all overdraw) */
+  if (o.fire !== false) for (let i = 0; i < Math.min(5, o.flames ?? 5); i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: YG_FLAME_T, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); G.world.add(s); col.flames.push({ s, ox: rand(-W * 0.45, W * 0.45), oz: rand(-W * 0.45, W * 0.45), ph: rand(0, 10), k: rand(0.5, 1.1) }); }
   const lo = new THREE.Color(0.32, 0.1, 0.02), mid = new THREE.Color(0.008, 0.007, 0.006), hi = new THREE.Color(0.03, 0.03, 0.032), tmp = new THREE.Color();
   col.update = (t) => {
     for (const q of col.parts) { const p = (q.p0 + t * sp / H) % 1, hgt = p * H, drift = Math.pow(p, 1.6) * H * (o.lean ?? 0.55), sz = W * (0.7 + p * 3.6);
@@ -475,7 +476,7 @@ const YG_SIGNC = ['#1e5aa0', '#c8282a', '#2a8a4a', '#e0a020', '#7b2fa8', '#e05a1
 const YG_SIGNM = {}; /* sign materials cached by name: a city of signs from a couple of dozen textures */
 function ygSign(x, y, z, w, ry) { const name = ygUniq(YG_TRADES); if (!name) return; const bg = pick(YG_SIGNC), key = name + bg;
   if (!YG_SIGNM[key]) { const t = canvasTex(512, 128, (g, cw, ch) => { g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = '#fff'; g.font = signFont(66, name.length); g.textAlign = 'center'; g.textBaseline = 'middle'; const k = Math.min(1, 480 / g.measureText(name).width); g.save(); g.translate(cw / 2, ch / 2 + 4); g.scale(k, 1); g.fillText(name, 0, 0); g.restore(); }); YG_SIGNM[key] = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide }); }
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), YG_SIGNM[key]); m.position.set(x, y, z); m.rotation.y = ry; G.world.add(m); }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), YG_SIGNM[key]); m.position.set(x, y, z); m.rotation.y = ry; G.staticRoot.add(m); }
 function ygStoreBlock(x, z, s, w, d) {
   // a low commercial block facing the boulevard: four or five floors, every floor's front hung with signs, one burnt out
   const fl = randi(3, 5), h = fl * 3.4, y = G.groundAt(x, z); building(x, z, d, w, h, { hue: pick([30, 200, 40, 210]), lit: 0.04, broken: 0.45 });
@@ -563,7 +564,7 @@ function buildYongyu() {
     wm.customProgramCacheKey = () => 'ygsea';
     G.updaters.push((dt) => { n1.offset.x += dt * 0.006; n1.offset.y += dt * 0.003; n2.offset.x -= dt * 0.002; n2.offset.y += dt * 0.004; }); }
   G.waterY = 0;
-  buildMountains(2600, 30, 0x5a6458, 60, 160, false, 0, -1500);
+  buildMountains(2600, 30, 0x5a6458, 60, 160, false, 0, -1500, (x, z, w) => z + w > -330); // none out on the open sea, where the fleet comes from
   { const base = G.groundAt; G.groundAt = (x, z) => { const d = ygDeckY(z); return d !== null && Math.abs(x) < 14.4 && !(G.ygUnder && x > -13.8 && x < 15.9 && z < -2644 && z > -2700) ? d : base(x, z); }; } // under the deck (G.ygUnder) the catwalk's grating is the floor // the bridge deck is the ground for whoever is on it
   // the beach: wet sand, foam, the junk of a fight; the dune line where the defenders dug in
   landingDressing({ xMin: -150, xMax: 160, zWater: YG.water - 4, zWall: YG.beachTop, smokeZ: -440 });

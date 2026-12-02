@@ -3948,7 +3948,7 @@ renderer.autoClear = false;
 renderer.shadowMap.enabled = SET.quality !== 'low';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 function applyQuality() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, SET.quality === 'low' ? 1 : SET.quality === 'ultra' ? 1.25 : 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, SET.quality === 'low' ? 1 : SET.quality === 'ultra' ? 1.0 : 1.5));
   renderer.shadowMap.enabled = SET.quality !== 'low';
 }
 applyQuality();
@@ -3991,9 +3991,10 @@ function buildPost() {
   const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 0 });
   const comp = new EffectComposer(renderer, rt);
   const rp = new RenderPass(scene, camera); comp.addPass(rp);
-  const ao = new GTAOPass(scene, camera, w, h); ao.output = GTAOPass.OUTPUT.Default; ao.blendIntensity = 1.0;
-  ao.updateGtaoMaterial({ radius: 2.5, distanceExponent: 2, thickness: 3, scale: 1.6, samples: 16, distanceFallOff: 1, screenSpaceRadius: false });
-  ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+  const ao = new GTAOPass(scene, camera, Math.ceil(w / 2), Math.ceil(h / 2)); ao.output = GTAOPass.OUTPUT.Default; ao.blendIntensity = 1.0;
+  { const ss = ao.setSize.bind(ao); ao.setSize = (sw, sh) => ss(Math.ceil(sw / 2), Math.ceil(sh / 2)); } // the occlusion is worked out at half resolution: it is soft anyway, and it costs a whole second pass of the scene
+  ao.updateGtaoMaterial({ radius: 2.5, distanceExponent: 2, thickness: 3, scale: 1.6, samples: 10, distanceFallOff: 1, screenSpaceRadius: false });
+  ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 6 });
   comp.addPass(ao);
   // the AO pass sees a short camera (0.2 .. 380 m): good depth precision up close, and nothing far away gets darkened
   { const r0 = ao.render.bind(ao); ao.render = (...args) => { const hid = (G.noAO || []).filter((o) => o.visible); for (const o of hid) o.visible = false; const n = camera.near, f = camera.far; camera.near = 0.2; camera.far = 380; camera.updateProjectionMatrix();
@@ -4624,10 +4625,11 @@ function buildTerrain(size, seg, texName, tile = 8, colorTint = 0xffffff, cx = 0
   m.receiveShadow = true; G.world.add(m); return m;
 }
 /* distant mountains ring */
-function buildMountains(r = 700, n = 40, col = 0x9aa3ad, hmin = 60, hmax = 180, snowcap = true, cx = 0, cz = 0) {
+function buildMountains(r = 700, n = 40, col = 0x9aa3ad, hmin = 60, hmax = 180, snowcap = true, cx = 0, cz = 0, skip = null) { // skip(x, z): leave a peak out (e.g. over the open sea)
   const m1 = mat('mtn' + col, { color: col, rough: 1 }); const m2 = mat('mtnsnow', { color: 0xe6ebf0, rough: 1 });
   for (let i = 0; i < n; i++) {
     const a = (i / n) * TAU + rand(-0.05, 0.05), rr = r * rand(0.85, 1.15), h = rand(hmin, hmax), w = rand(120, 240);
+    if (skip && skip(cx + Math.cos(a) * rr, cz + Math.sin(a) * rr, w)) continue;
     const geo = new THREE.ConeGeometry(w, h, 6, 1); const mm = new THREE.Mesh(geo, m1);
     mm.position.set(cx + Math.cos(a) * rr, h / 2 - 8, cz + Math.sin(a) * rr); mm.rotation.y = rand(0, TAU); mm.castShadow = false; G.world.add(mm);
     if (snowcap) { const cap = new THREE.Mesh(new THREE.ConeGeometry(w * 0.36, h * 0.36, 6, 1), m2); cap.position.set(mm.position.x, h - 8 - h * 0.18 + 0.5, mm.position.z); cap.rotation.y = mm.rotation.y; G.world.add(cap); }
@@ -8224,7 +8226,7 @@ function playerIdentity() { const m = G.mission || {}; return { name: m.whoShort
 const VOICE = {
   강태현: { praise: ['쓸 만하군.', '그 정도면 됐다. 다음.'], head: ['…한 발에 끝냈군.'], multi: ['막내, 숨 고르고 쏴라. 잘하고 있다.'], armor: ['잘 잡았다. 장전하고 엎드려.'], worry: ['서한준! 머리 숙여!', '막내 맞았다! 엄호해!'], ammo: ['막내, 탄창 받아라.'] },
   한지운: { praise: ['좋아, 한준아! 계속 쏴!', '봤다! 그대로 가!'], head: ['저 거리에서 머리를? 미쳤네!', '한 방이다! 잘했다!'], multi: ['한준이 오늘 날아다닌다!', '다 쓸어버리네! 좋아!'], armor: ['장갑차 잡았다! 한준이가 잡았어!', '그렇지! 불타는 거 봐라!'], worry: ['한준아! 괜찮냐! 엄폐해!', '막내 맞았다! 내가 엄호한다, 빠져!', '서한준! 내 뒤로 붙어!'], ammo: ['한준아, 탄창 받아!', '막내, 탄 떨어졌지? 이거 써!'] },
-  리선우: { praise: ['제법이구나, 한준이!', '잘 맞혔다이!'], head: ['저 멀리 머리를 맞췄다! 보라우!'], multi: ['야, 우리 몫도 좀 남기라우!'], armor: ['날래 잡았구나! 잘했다우!'], worry: ['한준아! 뒤로 빠지라우, 내레 막갔어!', '한준이 맞았다! 엄호하라우!'], ammo: ['한준아, 받으라우! 아껴 쓰라!'] },
+  리선우: { praise: ['제법입네다, 서한준!', '잘 맞혔습네다!'], head: ['저 멀리서 머리를 맞췄습네다!'], multi: ['혼자 다 잡습네까? 우리 몫도 남기십시오!'], armor: ['날래 잡았습네다! 잘했습네다!'], worry: ['서한준! 뒤로 빠지십시오, 내레 막갔습네다!', '서한준 맞았습네다! 엄호하십시오!'], ammo: ['서한준, 받으십시오! 아껴 쓰십시오!'] }, // 북한 말씨여도 군대 말투(다·나·까)
   윤하린: { praise: ['명중 확인. 잘했어.'], head: ['원거리 헤드샷 확인. 침착하네.'], multi: ['다섯 명 연속 확인. 좋아.'], armor: ['격파 확인. 직격이야.'], worry: ['서한준, 엄폐부터! 출혈 확인해!', '한준아! 고개 숙여!'], ammo: ['탄창 하나 던진다, 받아!'] },
   박도현: { praise: ['좋다. 계속 가.'], head: ['좋은 사격이다.'], multi: ['서한준, 잘했다. 위치 바꿔라!'], armor: ['좋다! 다음 표적!'], worry: ['서한준 맞았다! 엄호 사격!', '서한준! 엄폐해라!'], ammo: ['서한준, 탄 받아라!'] },
 };
@@ -9262,7 +9264,7 @@ defMission({
         await S.say('강태현 상사', '자, 들어라. 다리는 무너졌지만 놈들은 얼음 위로 부교를 깔고 넘어오고 있다.');
         await S.say('강태현 상사', '증원군이 올 때까지 이 광장을 지킨다. 여섯 시간이다.');
         await S.say('윤하린 중사', '드론 띄웠습니다. 북쪽 큰길과 양쪽 골목으로 보병 접근 중입니다.');
-        await S.say('리선우 병장', '회령은 제 고향 바로 옆임다. 여긴 한 발짝도 못 내줍꾸마.');
+        await S.say('리선우 병장', '회령은 제 고향 바로 옆임다. 여긴 한 발짝도 못 내줍네다.');
         await S.say('윤하린 중사', '…통일 석 달 만입니다. 완충지대가 사라지고 우리랑 미군이 국경에 붙으니까, 베이징이랑 모스크바가 그걸 못 참은 겁니다.', { dur: 4.6 });
         await S.say('강태현 상사', '이유는 나중에 따진다. 서한준.');
         await S.say('강태현 상사', '다리 날린 거 들었다. 그 다리에서 너 끌어낸 게 우리 분대다. 오늘부터 너도 3분대다.', { dur: 3.8 });
@@ -9737,7 +9739,7 @@ defMission({
           await S.say('무전 · 사령부', '북부 방어선 붕괴. 전 부대 후퇴하라. 반복한다, 후퇴하라.', { radio: true, dur: 4 });
         });
         for (const a of aliveEnemies()) if (a.pos.z > -40) a.die();
-        await S.say('리선우 병장', '제가 상사님 업겠슴다! 소대장님, 날래 앞장서 주시오!');
+        await S.say('리선우 병장', '제가 상사님 업겠슴다! 소대장님, 날래 앞장서 주십시오!');
         S.obj('후방 집결지로 후퇴', [0, 120]);
         followMode(S, ['lee', 'yoon', 'han']);
         S.sq.kang.downT = 0; S.sq.kang.follow = { offset: [2.4, 3.2] }; S.sq.kang.hold = false;
@@ -9834,14 +9836,14 @@ defMission({
         await S.say('윤하린 중사', '드론은 한 번 띄울 수 있습니다. 적 위치 표시하겠습니다.');
         G.markAll = true; S.later(25, () => (G.markAll = false));
         await S.say('윤하린 중사', '북쪽 산 밑에 폐광산이 있습니다. 지도상으로는 산 반대편까지 뚫려 있습니다.');
-        await S.say('리선우 병장', '첨병은 제가 서겠슴다. 소대장님, 따라오시오.');
+        await S.say('리선우 병장', '첨병은 제가 서겠슴다. 소대장님, 따라오십시오.');
         await S.lead('lee', [[-4, 72], [6, 40], [8, 10, { crouch: true }], [2, -22, { crouch: true }], [0, -52]], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 폐광산 입구로', call: '소대장님, 이짝임다!' });
       },
     },
     {
       setup(S) { S.player(0, -50, 0); },
       async run(S) {
-        await S.say('리선우 병장', '안이 어둡슴다. 바짝 붙어 오시오.');
+        await S.say('리선우 병장', '안이 어둡슴다. 바짝 붙어 오십시오.');
         S.hint('갱도 안에서는 전등이 자동으로 켜져요', 4);
         await S.lead('lee', [[0, -66], [0, -92, { fight: 't', leave: 5 }], [0, -116, { fight: 't', leave: 4 }], [22, -120, { fight: 't', leave: 2 }], [48, -122], [50, -150, { fight: 't', leave: 1 }], [50, -178, { fight: 't', leave: 0 }], [50, -183]], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 갱도 통과', call: '소대장님, 붙으십시오!' });
       },
@@ -10495,15 +10497,15 @@ defMission({
         let go = false;
         const cY = S.chat('yoon', [['them', '서한준. 무전기 예비 배터리 몇 개 챙겼어?'], ['me', '두 개 챙겼습니다.'], ['them', '네 개 챙겨. 서울 들어가면 보급 없다.'], ['them', '배터리 죽으면 포병도 항공도 못 부른다. 회령에서 무전 끊긴 2소대, 어떻게 됐는지 봤지?'], ['me', '…예. 네 개 챙기겠습니다.']]);
         const cH = S.chat('han', [['them', '어머니 소식은 있냐?'], ['me', '…아직 없습니다. 서울 빠지기 전날 통화한 게 마지막입니다.'], ['them', '서울 다시 들어가면 제일 먼저 찾으러 가자. 분대 전원 데리고.'], ['me', '…감사합니다, 하사님.'], ['them', '감사는 찾고 나서 해라.']]);
-        S.chat('lee', [['them', '한준아, 평택은 처음이니?'], ['me', '예. 훈련소 말고 남쪽 부대는 처음입니다.'], ['them', '내레 통일 전엔 평택이 지도에만 있는 덴 줄 알았지비.'], ['them', '…우리 어마이도 어디메 이런 데 계시겠지비. 가자, 브리핑 늦갔다.']], { label: '리선우와 이야기하기 · 브리핑으로 출발', then: () => { go = true; } });
+        S.chat('lee', [['them', '서한준, 평택은 처음입네까?'], ['me', '예. 훈련소 말고 남쪽 부대는 처음입니다.'], ['them', '내레 통일 전엔 평택이 지도에만 있는 덴 줄 알았습네다.'], ['them', '…우리 어마이도 어디메 이런 데 계시갔습네다. 가야 됩네다, 브리핑 늦갔습네다.']], { label: '리선우와 이야기하기 · 브리핑으로 출발', then: () => { go = true; } });
         S.obj('분대원들과 이야기하기 · 준비되면 리선우 병장에게', S.sq.lee.pos.clone().add(v3(0, 1.6, 0)));
         { const t0 = G.time; await S.until(() => go || G.time - t0 > 75); }
         await S.lead('lee', [
-          [150, 60, { say: ['리선우 병장', '여기가 험프리스임다. 해외 미군 기지 중에 제일 크다지비.'], bg: true }],
+          [150, 60, { say: ['리선우 병장', '여기가 험프리스임다. 해외 미군 기지 중에 제일 크다 합네다.'], bg: true }],
           [100, 50], [60, 54, { say: ['서한준', '저기 K2 좀 보십시오… 전부 새 겁니다!'], bg: true }],
           [20, 60], [-10, 66, { say: ['윤하린 중사', '브리핑은 저 천막입니다. 다들 모였습니다.'], bg: true }],
           [-24, 70],
-        ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 브리핑 천막으로', call: '한준아! 이짝이다!' });
+        ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 브리핑 천막으로', call: '서한준! 이짝입네다!' });
         S.stop(launch); for (const c of [cY, cH]) if (c) c.stop();
         placeSq(S, 'lee', BRIEF.x + 6, BRIEF.z + 6); placeSq(S, 'yoon', BRIEF.x + 6, BRIEF.z - 6); placeSq(S, 'han', BRIEF.x + 7.5, BRIEF.z + 4);
         const my = ally(BRIEF.x - BRIEF.d / 2 + 2.2, BRIEF.z + 4.2, { passive: true, noShoot: true, style: 'usmc', unarmed: true }); my.name = '마이어스 대령'; my.yaw = -Math.PI / 2; my.faceYaw = -Math.PI / 2;
@@ -10675,7 +10677,7 @@ function m7Departure(S, mine) {
   for (const a of G.actors) if (a.alive && a.team === 'civ') { const q = hgQ(a.pos, M7.q0 - 100), s = a.pos.x - hgPath(q, 0).x > 0 ? 1 : -1, t = hgPath(q + rand(40, 140), s * 21); a.goTo = v3(t.x, 0, t.z); a.o.then = null; a.waitT = 0; a.o.vanish = 'hidden'; a.o.speed = rand(6, 7.2); }
   for (let i = 0; i < 10; i++) S.later(0.4 + i * 0.35, () => { const q = L(rand(-18, 18), rand(-60, 0)), p = v3(q.x, 0.5, q.z); SFX.whistle(p); S.later(0.9, () => { explode(v3(p.x, 0.5, p.z), { noPlayer: true, size: 3.4, dmg: 0, vdmg: 0, radius: 1 }); addEmitter(v3(p.x, 1, p.z), 'fire', 1.0, 12, 16); if (Math.random() < 0.4) addEmitter(v3(p.x, 2, p.z), 'smoke', 1.8, 1.5, 14); G.shake += 0.2; }); });
   for (const [x, z, d] of [[-10, -130, 1], [12, -150, 3.5]]) S.later(d, () => { const c = L(x, z), dst = L(0, 40); m7Squad(v3(c.x, 0, c.z), 7, { dest: v3(dst.x, 0, dst.z), free: 30, tag: 'dep' }); });
-  S.later(6, () => { hgStrafe(S, mine.pos.clone(), { n: 2 }); S.later(0.6, () => S.say('리선우 병장', '서한준! 엎드리라우!', { dur: 1.8 })); });
+  S.later(6, () => { hgStrafe(S, mine.pos.clone(), { n: 2 }); S.later(0.6, () => S.say('리선우 병장', '서한준! 엎드리라!', { dur: 1.8 })); });
   for (const [x, z, d] of [[-34, 40, 2.5], [34, 90, 4.5], [-34, 150, 7]]) S.later(d, () => { const p = L(x, z); for (let k = 0; k < 3; k++) S.later(k * 0.25, () => { const q = v3(p.x + rand(-4, 4), rand(8, 26), p.z + rand(-6, 6)); explode(q, { noPlayer: true, size: 4.5, dmg: 0, vdmg: 0, radius: 1 }); addEmitter(q, 'fire', 2, 18, 60); addEmitter(q.clone().add(v3(0, 4, 0)), 'smoke', 3.5, 2, 90); }); G.shake += 0.5; });
   if (G.m7war) G.m7war.recent = []; 
 }
@@ -11382,6 +11384,7 @@ function ygParadise(x, z) {
    or a lit brand sign), sometimes a two-storey glass shop podium at the foot */
 const YG_BRANDS = ['하늘채움', '오션시티', '센트럴힐', '바다마을', '스카이뷰', '리버포레', '하늘도시', '청라마루'];
 const YG_NUMT = {};
+const YG_NUMMAT = {}; function ygNumMat(n) { return YG_NUMMAT[n] ||= new THREE.MeshStandardMaterial({ map: ygNumTex(n), transparent: true, roughness: 0.8 }); }
 function ygNumTex(n) { return YG_NUMT[n] ||= canvasTex(256, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#4a5a6a'; c.font = signFont(96, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), w / 2, h / 2 + 4); }); }
 let ygAptN = 0;
 function ygApt(x, z, h, rot = 0, o = {}) {
@@ -11396,7 +11399,7 @@ function ygApt(x, z, h, rot = 0, o = {}) {
   const n = 101 + (ygAptN++ % 28), hw = shape === 'plus' ? Math.max(20, Math.min(w, 26)) / 2 : w / 2;
   // the block number on both end walls, and the stripe of colour up the middle of each end
   const stripe = mat('ygstripe' + (n % 4), { color: [0x2f6aa8, 0x3a8a5a, 0xd07a2a, 0xa83a3a][n % 4], rough: 0.7 });
-  for (const s of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.5), new THREE.MeshStandardMaterial({ map: ygNumTex(n), transparent: true, roughness: 0.8 })); pl.position.set(x + s * (hw + 0.06), y0 + top - 6, z); pl.rotation.y = s * Math.PI / 2; G.world.add(pl);
+  for (const s of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.5), ygNumMat(n)); pl.position.set(x + s * (hw + 0.06), y0 + top - 6, z); pl.rotation.y = s * Math.PI / 2; G.staticRoot.add(pl); /* one material per number, merged with the static world */
     if (shape !== 'plus') addBox(x + s * (hw + 0.05), y0, z, 0.1, top - 9, 2.2, stripe, { collide: false, cast: false }); }
   // the crown
   const cr = Math.random(), roofY = y0 + (shape === 'step' ? h : top);
@@ -11683,9 +11686,9 @@ let YG_SMOKE_T = null, YG_FLAME_T = null;
 function ygSmoke(x, y, z, o = {}) {
   if (!YG_SMOKE_T) { YG_SMOKE_T = canvasTex(128, 128, (c, w, h) => { for (let i = 0; i < 14; i++) { const px = rand(34, 94), py = rand(34, 94), r = rand(18, 34), g = c.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.6, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); } });
     YG_FLAME_T = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(32, 36, 0, 32, 36, 30); g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(0.35, 'rgba(255,160,50,.9)'); g.addColorStop(0.7, 'rgba(220,60,10,.45)'); g.addColorStop(1, 'rgba(120,20,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }); }
-  const n = o.n ?? 30, H = o.h ?? 320, W = o.w ?? 30, sp = o.speed ?? 9, fogC = new THREE.Color(G.env.fog), wd = v3(1, 0, -0.35).normalize(), col = { base: v3(x, y, z), parts: [], flames: [] };
-  for (let i = 0; i < n; i++) { const m = new THREE.SpriteMaterial({ map: YG_SMOKE_T, color: 0x222222, transparent: true, depthWrite: false, fog: false, rotation: rand(0, TAU) }); const s = new THREE.Sprite(m); s.renderOrder = 2; G.world.add(s); col.parts.push({ s, p0: i / n + rand(-0.01, 0.01), j: v3(rand(-1, 1), 0, rand(-1, 1)), sp: rand(-0.04, 0.04) }); }
-  if (o.fire !== false) for (let i = 0; i < (o.flames ?? 7); i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: YG_FLAME_T, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); G.world.add(s); col.flames.push({ s, ox: rand(-W * 0.45, W * 0.45), oz: rand(-W * 0.45, W * 0.45), ph: rand(0, 10), k: rand(0.5, 1.1) }); }
+  const n = o.n ?? 18, H = o.h ?? 320, W = o.w ?? 30, sp = o.speed ?? 9, fogC = new THREE.Color(G.env.fog), wd = v3(1, 0, -0.35).normalize(), col = { base: v3(x, y, z), parts: [], flames: [] };
+  for (let i = 0; i < n; i++) { const m = new THREE.SpriteMaterial({ map: YG_SMOKE_T, color: 0x222222, transparent: true, depthWrite: false, fog: false, rotation: rand(0, TAU) }); const s = new THREE.Sprite(m); s.renderOrder = 2; G.world.add(s); col.parts.push({ s, p0: i / n + rand(-0.01, 0.01), j: v3(rand(-1, 1), 0, rand(-1, 1)), sp: rand(-0.04, 0.04) }); } /* (18 big sprites, not 30: they all overdraw) */
+  if (o.fire !== false) for (let i = 0; i < Math.min(5, o.flames ?? 5); i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: YG_FLAME_T, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); G.world.add(s); col.flames.push({ s, ox: rand(-W * 0.45, W * 0.45), oz: rand(-W * 0.45, W * 0.45), ph: rand(0, 10), k: rand(0.5, 1.1) }); }
   const lo = new THREE.Color(0.32, 0.1, 0.02), mid = new THREE.Color(0.008, 0.007, 0.006), hi = new THREE.Color(0.03, 0.03, 0.032), tmp = new THREE.Color();
   col.update = (t) => {
     for (const q of col.parts) { const p = (q.p0 + t * sp / H) % 1, hgt = p * H, drift = Math.pow(p, 1.6) * H * (o.lean ?? 0.55), sz = W * (0.7 + p * 3.6);
@@ -11703,7 +11706,7 @@ const YG_SIGNC = ['#1e5aa0', '#c8282a', '#2a8a4a', '#e0a020', '#7b2fa8', '#e05a1
 const YG_SIGNM = {}; /* sign materials cached by name: a city of signs from a couple of dozen textures */
 function ygSign(x, y, z, w, ry) { const name = ygUniq(YG_TRADES); if (!name) return; const bg = pick(YG_SIGNC), key = name + bg;
   if (!YG_SIGNM[key]) { const t = canvasTex(512, 128, (g, cw, ch) => { g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.fillStyle = '#fff'; g.font = signFont(66, name.length); g.textAlign = 'center'; g.textBaseline = 'middle'; const k = Math.min(1, 480 / g.measureText(name).width); g.save(); g.translate(cw / 2, ch / 2 + 4); g.scale(k, 1); g.fillText(name, 0, 0); g.restore(); }); YG_SIGNM[key] = new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.35, side: THREE.DoubleSide }); }
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), YG_SIGNM[key]); m.position.set(x, y, z); m.rotation.y = ry; G.world.add(m); }
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 4), YG_SIGNM[key]); m.position.set(x, y, z); m.rotation.y = ry; G.staticRoot.add(m); }
 function ygStoreBlock(x, z, s, w, d) {
   // a low commercial block facing the boulevard: four or five floors, every floor's front hung with signs, one burnt out
   const fl = randi(3, 5), h = fl * 3.4, y = G.groundAt(x, z); building(x, z, d, w, h, { hue: pick([30, 200, 40, 210]), lit: 0.04, broken: 0.45 });
@@ -11791,7 +11794,7 @@ function buildYongyu() {
     wm.customProgramCacheKey = () => 'ygsea';
     G.updaters.push((dt) => { n1.offset.x += dt * 0.006; n1.offset.y += dt * 0.003; n2.offset.x -= dt * 0.002; n2.offset.y += dt * 0.004; }); }
   G.waterY = 0;
-  buildMountains(2600, 30, 0x5a6458, 60, 160, false, 0, -1500);
+  buildMountains(2600, 30, 0x5a6458, 60, 160, false, 0, -1500, (x, z, w) => z + w > -330); // none out on the open sea, where the fleet comes from
   { const base = G.groundAt; G.groundAt = (x, z) => { const d = ygDeckY(z); return d !== null && Math.abs(x) < 14.4 && !(G.ygUnder && x > -13.8 && x < 15.9 && z < -2644 && z > -2700) ? d : base(x, z); }; } // under the deck (G.ygUnder) the catwalk's grating is the floor // the bridge deck is the ground for whoever is on it
   // the beach: wet sand, foam, the junk of a fight; the dune line where the defenders dug in
   landingDressing({ xMin: -150, xMax: 160, zWater: YG.water - 4, zWall: YG.beachTop, smokeZ: -440 });
@@ -12092,7 +12095,7 @@ defMission({
         P.ride = { obj: mine.root, off: [-1.05, 0.3, 3.75] }; P.locked = true; P.noFire = true; P.yaw = Math.PI - 0.55; P.pitch = 0.04; P.hideVM = true;
         S.fade(0, 0.8); S.hint('상륙장갑차 안 · 마우스로 둘러보기', 4);
         const eng = makeLoop('engine'); eng.set(0.45, 0, 4);
-        await S.say('리선우 병장', '…하느님, 부처님, 아무나 좀 들어주시오.', { dur: 2.8 });
+        await S.say('리선우 병장', '…하느님, 부처님, 아무나 좀 들어주십시오.', { dur: 2.8 });
         await S.say('서한준', '하사님, 손이 안 멈춥니다.', { dur: 2.4 });
         await S.say('한지운 하사', '괜찮다. 내 등만 보고 뛰어.', { dur: 2.6 });
         await S.say('박도현 중위', '서한준! 해치 열고 바깥 봐라!', { dur: 2.2 });
@@ -12241,7 +12244,7 @@ defMission({
         S.later(3, () => S.radio('사령부', '쌍룡-고성, 해안 확보. 동부 축선 순조롭다.', { dur: 2.8 }));
         S.until(() => mine.pos.z < -560).then(() => { S.sayBg('윤하린 중사', '왼쪽! 인천공항입니다… 다 불타고 있습니다.', { dur: 2.8 }); ygTransportRun(S); });
         S.until(() => mine.pos.z < -900).then(() => S.threat('heli', { x: -500, z: -1300, path: [[-200, 40, -1100], [-60, 36, -950], [60, 40, -1150], [-40, 38, -1300]], line: '공격 헬기! 활주로 쪽입니다!' }));
-        S.until(() => mine.pos.z < -1180).then(() => S.sayBg('리선우 병장', '오른쪽 저 유리 건물… 파라다이스시티 아이가?', { dur: 2.6 }));
+        S.until(() => mine.pos.z < -1180).then(() => S.sayBg('리선우 병장', '오른쪽 저 유리 건물… 파라다이스시티 아닙네까?', { dur: 2.6 }));
         await S.until(() => mine.pos.z < YG.air1 + 20);
         S.stop(amb);
         // no cut: the column runs straight on from the airport road into 영종국제도시
@@ -12593,7 +12596,7 @@ function ambushRun(S, ride, groups, o = {}) {
         for (let k = 0; k < g.n; k++) { const gw = g.w ?? 4; const a = enemy(g.x + rand(-gw, gw), g.z + rand(-3, 3), { tag: 'amb' + i, hold: true, view: 160, y: g.y, crouch: true, kind: k === 0 ? 'heavy' : 'rifle' }); s.men.push(a); }
         const at = s.men[s.men.length - 1]; at.isAT = true; const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8), mat('rpgc', { color: 0x4a4e3a })); tube.rotation.x = Math.PI / 2; tube.position.set(0.12, 0.62, 0.05); at.m.torso.add(tube);
       }
-      if (s.on && !s.called && ahead < 140) { s.called = true; S.sayBg(pick(['윤하린 중사', '리선우 병장', '한지운 하사']), `${g.y ? '고가도로 위' : '전방 ' + side(g.x)}! 매복이다!${g.n >= 5 ? ' 다수다!' : ''}`, { dur: 2 }); }
+      if (s.on && !s.called && ahead < 140) { s.called = true; { const who = pick(['윤하린 중사', '리선우 병장', '한지운 하사']), nk = who === '리선우 병장'; S.sayBg(who, `${g.y ? '고가도로 위' : '전방 ' + side(g.x)}! ${nk ? '매복입네다!' : '매복이다!'}${g.n >= 5 ? (nk ? ' 다수입네다!' : ' 다수다!') : ''}`, { dur: 2 }); } }
       if (s.on && !s.done && ahead < -10) {
         s.done = true;
         const byMe = s.men.filter((a) => !a.alive && a.killer === PT).length;
@@ -12794,12 +12797,12 @@ function giTunnel() {
 /* the bays over the column come down: each drops and folds onto the road, its panels splintering; the piles block the lanes */
 function giTunnelCollapse(S, fromZ, toZ) {
   const T = G.giTun; let k = 0;
-  for (const g of T.bays) { const z = g.position.z; if (z > fromZ || z < toZ) continue; const d = (fromZ - z) / 30 * 0.25 + rand(0, 0.3), tilt = rand(-0.5, 0.5), side = rand(-0.4, 0.4); k++;
-    S.later(d, () => { explode(v3(rand(-10, 10), GT.wall + GT.rise, z), { noPlayer: true, size: 3.5, dmg: 0, vdmg: 0 }); SFX.explosion(v3(0, 8, z), 2.2); let t = 0;
+  for (const g of T.bays) { const z = g.position.z; if (z > fromZ || z < toZ) continue; const d2 = clamp((fromZ - z) / (fromZ - toZ), 0, 1) * 2.4 + rand(0, 0.15), tilt = rand(-0.5, 0.5), side = rand(-0.4, 0.4); k++;
+    S.later(d2, () => { explode(v3(rand(-10, 10), GT.wall + GT.rise, z), { noPlayer: true, size: 3.5, dmg: 0, vdmg: 0 }); SFX.explosion(v3(0, 8, z), 2.2); let t = 0;
       G.updaters.push((dt) => { t += dt; const e = Math.min(1, t * t * 2.2); g.position.y = GT.wall - e * (GT.wall + 1.5); g.rotation.x = e * tilt * 0.4; g.rotation.z = e * side; if (e >= 1) { FX.dust(v3(0, 1, z), 8, [0.55, 0.52, 0.48], 1.4); return true; } }); }); }
   // what is left on the road: the bent ribs and slabs of panel in heaps over the lanes (and over the vehicles caught under them)
   const heap = mat('gtheap', { color: 0x6c7a84, rough: 0.7, metal: 0.3 });
-  S.later(1.6, () => { for (let z = Math.min(fromZ, GT.z0 - 6); z > toZ; z -= rand(5, 8)) for (const x of [-12, -6, 0, 6, 12]) { if (x < -10 && z < -1684) continue; /* the gap along the left shoulder we crawl out by */ const h = rand(1.4, 3.2); addBox(x + rand(-2, 2), 0, z, rand(5, 8), h, rand(3, 6), heap, { collide: true, rotY: 0 }); }
+  S.later(2.9, () => { FX.dust(v3(-4, 2, -1640), 14, [0.55, 0.52, 0.48], 2); FX.dust(v3(4, 2, -1690), 14, [0.55, 0.52, 0.48], 2); for (let z = Math.min(fromZ, GT.z0 - 6); z > toZ; z -= rand(5, 8)) for (const x of [-12, -6, 0, 6, 12]) { if (x < -10 && z < -1684) continue; /* the gap along the left shoulder we crawl out by */ const h = rand(1.4, 3.2); addBox(x + rand(-2, 2), 0, z, rand(5, 8), h, rand(3, 6), heap, { collide: true, rotY: 0 }); }
     giCrawlHole(heap); }); // the way out: a winding crawl hole along the left shoulder
 }
 
@@ -12948,7 +12951,7 @@ function giAptDefenders() {
 
 /* ========== MISSION 10 「수도」 ========== */
 defMission({
-  id: 'm10a', act: '3막 · 반격', num: '미션 11', title: '수도',
+  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 11', title: '수도',
   dateText: '2032년 3월 20일 05:30', dateShort: '2032.03.20', place: '경인고속도로 · 서인천IC → 신월IC → 국회대로 → 여의도', placeShort: '경인고속도로', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x2a3448, 0x8a8078, 0xa89070], glow: 0xffa060, glowDir: [0, 0.08, -1], fog: 0x8a8680, fogD: 0.0042, hemi: [0xc0c4cc, 0x504a44, 0.85], sun: [0xffc090, 0.9], sunDir: [0.1, 0.3, -1], snow: 0, viewDist: 140, battle: 0.7, flashes: 0.25, flashDir: [0, -1], windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
@@ -12988,7 +12991,7 @@ defMission({
         S.env({ exposure: (G.env.exposure ?? 1) * 1.2 });
         await S.black(['40분 후', '경인고속도로 · 부천 통과, 신월IC 3km 전'], 3.4);
         for (const v of col) { v.stopped = false; v.speed = 9; }
-        S.fade(0, 1.2);
+        S.fade(0, 1.2); S.missionCard(7.2); // the title six seconds into the drive proper
         await S.radio('박도현 중위', '신월IC 3킬로미터 전. 여기서부턴 놈들 구역이다. 눈 똑바로 떠라!', { dur: 3 });
         S.obj('경인고속도로 돌파 — 매복을 제압하라');
         S.hint('K808 해치 기관총 · 매복조를 하나라도 쓰러뜨리면 후속 차량이 처리해요 · <kbd>3</kbd> 대공미사일', 7);
@@ -13126,7 +13129,9 @@ defMission({
         for (const v of [...arr, ...k21s]) { v.stopped = true; v.speed = 0; v.cs = 0; v.path = [v.pos.clone()]; v.pi = 1; }
         for (let i = 0; i < 10; i++) S.later(i * 0.18, () => { const p = v3(rand(-15, 15), GT.wall + GT.rise + rand(-1, 2), rand(-1560, -1700)); explode(p, { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); flashLight(p, 0xffa050, 120, 160, 0.3); });
         G.shake += 1.6; giTunnelCollapse(S, -1540, GT.z1);
-        await S.wait(1.4); await S.fade(1, 0.15); const env0 = Object.assign({}, G.env); S.env({ fogD: 0.012, fog: 0x8a8174 }); /* the air full of dust */ P.ride.off[1] = 0.9; P.pitch = 0.95; P.yaw = mine.yaw; P.locked = true; P.noFire = true;
+        // see it come down: from out by the K2s, looking back into the mouth, the roof folding in bay after bay towards us and onto our column
+        await S.cut(async () => { S.camFov(58); await S.cam(v3(12, 6.5, -1770), v3(-6, 2.5, -1650), 0); await S.cam(v3(10, 6, -1762), v3(-7, 2, -1670), 3.1, (t) => t); G.shake += 1.2; });
+        await S.fade(1, 0.15); const env0 = Object.assign({}, G.env); S.env({ fogD: 0.012, fog: 0x8a8174 }); /* the air full of dust */ P.ride.off[1] = 0.9; P.pitch = 0.95; P.yaw = mine.yaw; P.locked = true; P.noFire = true;
         await S.wait(2.2);
         await S.fade(0, 1.2);
         await S.say('박도현 중위', '콜록... 콜록... 전원 살아있나?! 차체 완전히 깔렸다, 해치 열고 나와!', { dur: 3.4 });
@@ -13226,7 +13231,7 @@ defMission({
         const amb = ambushRun(S, mine, GI.amb5.map(([d, sd, n]) => { const p = giAt(d, sd * 17.6); return { x: p.x, z: p.z, n, w: 1.4 }; }));
         const passed = (d) => () => { const p = giAt(d); return Math.hypot(mine.pos.x - p.x, mine.pos.z - p.z) < 14; };
         S.later(10, () => S.radio('사령부', '해병 2연대, 김포공항에서 강서로 진입. 우측 방호는 해병이 맡는다.', { dur: 3 }));
-        S.until(passed(330)).then(() => S.sayBg('리선우 병장', '양쪽 다 아파트입네다… 목동이야요. 창문 조심하라우!', { dur: 2.6 }));
+        S.until(passed(330)).then(() => S.sayBg('리선우 병장', '양쪽 다 아파트입네다… 목동입네다. 창문 조심하십시오!', { dur: 2.6 }));
         S.until(passed(520)).then(() => S.sayBg('윤하린 중사', '영등포 진입! 여의도까지 1킬로미터!', { dur: 2.4 }));
         S.until(passed(640)).then(() => S.threat('heli', { x: 300, z: -2500, path: [[160, 40, -2350], [60, 36, -2200], [-40, 40, -2380]], line: '공격 헬기! 영등포 상공입니다!' }));
         S.until(passed(840)).then(() => S.sayBg('한지운 하사', '여의2교! 샛강 건넌다! 다리 위에서 서지 마라!', { dur: 2.4 }));
@@ -14083,7 +14088,7 @@ defMission({
         // last quiet minutes before the final fight
         const chats = [
           S.chat('han', [['them', '석 달 전 그 강이다. 기억나냐?'], ['me', '다리 폭약 스위치 누르던 손이 아직도 기억납니다.'], ['them', '이번엔 끝내러 왔다. 그리고 다 같이 돌아간다.']]),
-          S.chat('lee', [['them', '여기서 회령까지 반나절이다. 끝나면 집에 한번 들러 보갔어.'], ['me', '저도 따라가도 됩니까?'], ['them', '…기래. 밥은 내레 한다. 이번엔 따뜻한 걸로.']]),
+          S.chat('lee', [['them', '여기서 회령까지 반나절입네다. 끝나면 집에 한번 들러 보갔습네다.'], ['me', '저도 따라가도 됩니까?'], ['them', '…기렇게 하십시오. 밥은 내레 하갔습네다. 이번엔 따뜻한 걸로.']]),
           S.chat('yoon', [['them', '한준아, 전쟁 끝나면 뭐 할 거야?'], ['me', '…전역할 때까지 초소 서야죠.'], ['them', '그 다음 말이야.'], ['me', '어머니랑 불꽃놀이 보러 가겠습니다. 새해에 못 본 거.'], ['them', '좋네. 그거 꼭 해.']]),
         ];
         S.obj('미 해병대와 합류', S.sq.cole.pos);
@@ -14295,13 +14300,13 @@ defMission({
         S.sq.ji.yaw = Math.atan2(-(P.pos.x - S.sq.ji.pos.x), -(P.pos.z - S.sq.ji.pos.z)); S.sq.lee.yaw = S.sq.ji.yaw;
         await S.say('한지운 중사', '서한준. 순찰 돌다가 들렀다.');
         await S.say('서한준', '중사님! 하사님! 여긴 어쩐 일로…');
-        await S.say('리선우 하사', '새해는 여기서 넘기고 싶었지비. 다 같이.');
+        await S.say('리선우 하사', '새해는 여기서 넘기고 싶었습네다. 다 같이.');
         S.clock('', '23:58');
         await S.wait(1);
         S.sayBg('', '(휴대폰 진동)', { dur: 2 });
         await S.wait(2);
         await S.say('리선우 하사', '…예, 어마이. 예. 초소에 있슴다. 일없슴다, 안 춥슴다.', { dur: 3.5 });
-        await S.say('리선우 하사', '아바이도요? …예. 새해 복 많이 받으시오. 곧 내려가갔슴다.', { dur: 4 });
+        await S.say('리선우 하사', '아바이도요? …예. 새해 복 많이 받으십시오. 곧 내려가갔슴다.', { dur: 4 });
         await S.say('한지운 중사', '(선우는 2월에 부산에서 가족을 찾았다.)', { dur: 3.5 });
         S.obj('상황실에 정시 보고', v3(-0.9, G.groundAt(-1, -33) + 1, -34.3));
         await S.use(v3(-0.9, G.groundAt(-1, -33) + 1, -34.3), '무전기로 보고하기', 3);
@@ -15571,7 +15576,7 @@ function hgBeatB(S) {
     if (!a.alive) return; hgQuiet(true); a.wantCrouch = false; a.yaw = Math.atan2(-(G.m11H.pos.x - a.pos.x), -(G.m11H.pos.z - a.pos.z));
     S.radio('한지운 하사', '갈대밭! 휴대용 대공미사일! 우리를 노린다!', { dur: 2.4 }); hgWarn('미사일 조준 경고', () => a.alive ? a.chest(v3()) : null); hgLook(a.pos.clone().add(v3(0, 1.6, 0)), 0.9); G.beatFov = 24;
     await S.wait(1.7);
-    if (!a.alive) { hgEnd(); S.radio('리선우 병장', '잡았다! 잘 쐈다이!', { dur: 2.2 }); return; }
+    if (!a.alive) { hgEnd(); S.radio('리선우 병장', '잡았습네다! 잘 쐈습네다!', { dur: 2.2 }); return; }
     hgSlow(900, 0.25); const H = G.m11H;
     for (let n = 0; n < 9; n++) S.later(n * 0.06, () => { const from = H.pos.clone().add(v3(Math.sign(a.pos.x - H.pos.x) * 1.7, -0.7, -1.2)); const to = a.alive ? a.chest(v3()).add(v3(rand(-0.5, 0.5), rand(-0.4, 0.4), rand(-0.5, 0.5))) : a.pos.clone(); tracer(from, to, [1, 0.6, 0.3], 520); hgMuzzle(from, 0.8); SFX.shot('mg', from); if (n === 5 && a.alive) { a.hurt(9999, null); FX.blood(to); } });
     await S.wait(0.7); hgEnd(); S.radio('측면 사수', '사수 제압! 발사 전에 잡았다!', { dur: 2.4 });

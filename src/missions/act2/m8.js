@@ -94,15 +94,15 @@ defMission({
         let go = false;
         const cY = S.chat('yoon', [['them', '서한준. 무전기 예비 배터리 몇 개 챙겼어?'], ['me', '두 개 챙겼습니다.'], ['them', '네 개 챙겨. 서울 들어가면 보급 없다.'], ['them', '배터리 죽으면 포병도 항공도 못 부른다. 회령에서 무전 끊긴 2소대, 어떻게 됐는지 봤지?'], ['me', '…예. 네 개 챙기겠습니다.']]);
         const cH = S.chat('han', [['them', '어머니 소식은 있냐?'], ['me', '…아직 없습니다. 서울 빠지기 전날 통화한 게 마지막입니다.'], ['them', '서울 다시 들어가면 제일 먼저 찾으러 가자. 분대 전원 데리고.'], ['me', '…감사합니다, 하사님.'], ['them', '감사는 찾고 나서 해라.']]);
-        S.chat('lee', [['them', '한준아, 평택은 처음이니?'], ['me', '예. 훈련소 말고 남쪽 부대는 처음입니다.'], ['them', '내레 통일 전엔 평택이 지도에만 있는 덴 줄 알았지비.'], ['them', '…우리 어마이도 어디메 이런 데 계시겠지비. 가자, 브리핑 늦갔다.']], { label: '리선우와 이야기하기 · 브리핑으로 출발', then: () => { go = true; } });
+        S.chat('lee', [['them', '서한준, 평택은 처음입네까?'], ['me', '예. 훈련소 말고 남쪽 부대는 처음입니다.'], ['them', '내레 통일 전엔 평택이 지도에만 있는 덴 줄 알았습네다.'], ['them', '…우리 어마이도 어디메 이런 데 계시갔습네다. 가야 됩네다, 브리핑 늦갔습네다.']], { label: '리선우와 이야기하기 · 브리핑으로 출발', then: () => { go = true; } });
         S.obj('분대원들과 이야기하기 · 준비되면 리선우 병장에게', S.sq.lee.pos.clone().add(v3(0, 1.6, 0)));
         { const t0 = G.time; await S.until(() => go || G.time - t0 > 75); }
         await S.lead('lee', [
-          [150, 60, { say: ['리선우 병장', '여기가 험프리스임다. 해외 미군 기지 중에 제일 크다지비.'], bg: true }],
+          [150, 60, { say: ['리선우 병장', '여기가 험프리스임다. 해외 미군 기지 중에 제일 크다 합네다.'], bg: true }],
           [100, 50], [60, 54, { say: ['서한준', '저기 K2 좀 보십시오… 전부 새 겁니다!'], bg: true }],
           [20, 60], [-10, 66, { say: ['윤하린 중사', '브리핑은 저 천막입니다. 다들 모였습니다.'], bg: true }],
           [-24, 70],
-        ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 브리핑 천막으로', call: '한준아! 이짝이다!' });
+        ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 브리핑 천막으로', call: '서한준! 이짝입네다!' });
         S.stop(launch); for (const c of [cY, cH]) if (c) c.stop();
         placeSq(S, 'lee', BRIEF.x + 6, BRIEF.z + 6); placeSq(S, 'yoon', BRIEF.x + 6, BRIEF.z - 6); placeSq(S, 'han', BRIEF.x + 7.5, BRIEF.z + 4);
         const my = ally(BRIEF.x - BRIEF.d / 2 + 2.2, BRIEF.z + 4.2, { passive: true, noShoot: true, style: 'usmc', unarmed: true }); my.name = '마이어스 대령'; my.yaw = -Math.PI / 2; my.faceYaw = -Math.PI / 2;

@@ -118,7 +118,7 @@ defMission({
           await S.say('무전 · 사령부', '북부 방어선 붕괴. 전 부대 후퇴하라. 반복한다, 후퇴하라.', { radio: true, dur: 4 });
         });
         for (const a of aliveEnemies()) if (a.pos.z > -40) a.die();
-        await S.say('리선우 병장', '제가 상사님 업겠슴다! 소대장님, 날래 앞장서 주시오!');
+        await S.say('리선우 병장', '제가 상사님 업겠슴다! 소대장님, 날래 앞장서 주십시오!');
         S.obj('후방 집결지로 후퇴', [0, 120]);
         followMode(S, ['lee', 'yoon', 'han']);
         S.sq.kang.downT = 0; S.sq.kang.follow = { offset: [2.4, 3.2] }; S.sq.kang.hold = false;

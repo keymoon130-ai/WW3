@@ -67,14 +67,14 @@ defMission({
         await S.say('윤하린 중사', '드론은 한 번 띄울 수 있습니다. 적 위치 표시하겠습니다.');
         G.markAll = true; S.later(25, () => (G.markAll = false));
         await S.say('윤하린 중사', '북쪽 산 밑에 폐광산이 있습니다. 지도상으로는 산 반대편까지 뚫려 있습니다.');
-        await S.say('리선우 병장', '첨병은 제가 서겠슴다. 소대장님, 따라오시오.');
+        await S.say('리선우 병장', '첨병은 제가 서겠슴다. 소대장님, 따라오십시오.');
         await S.lead('lee', [[-4, 72], [6, 40], [8, 10, { crouch: true }], [2, -22, { crouch: true }], [0, -52]], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 폐광산 입구로', call: '소대장님, 이짝임다!' });
       },
     },
     {
       setup(S) { S.player(0, -50, 0); },
       async run(S) {
-        await S.say('리선우 병장', '안이 어둡슴다. 바짝 붙어 오시오.');
+        await S.say('리선우 병장', '안이 어둡슴다. 바짝 붙어 오십시오.');
         S.hint('갱도 안에서는 전등이 자동으로 켜져요', 4);
         await S.lead('lee', [[0, -66], [0, -92, { fight: 't', leave: 5 }], [0, -116, { fight: 't', leave: 4 }], [22, -120, { fight: 't', leave: 2 }], [48, -122], [50, -150, { fight: 't', leave: 1 }], [50, -178, { fight: 't', leave: 0 }], [50, -183]], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 갱도 통과', call: '소대장님, 붙으십시오!' });
       },

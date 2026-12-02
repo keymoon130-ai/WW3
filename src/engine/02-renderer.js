@@ -7,7 +7,7 @@ renderer.autoClear = false;
 renderer.shadowMap.enabled = SET.quality !== 'low';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 function applyQuality() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, SET.quality === 'low' ? 1 : SET.quality === 'ultra' ? 1.25 : 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, SET.quality === 'low' ? 1 : SET.quality === 'ultra' ? 1.0 : 1.5));
   renderer.shadowMap.enabled = SET.quality !== 'low';
 }
 applyQuality();
@@ -50,9 +50,10 @@ function buildPost() {
   const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 0 });
   const comp = new EffectComposer(renderer, rt);
   const rp = new RenderPass(scene, camera); comp.addPass(rp);
-  const ao = new GTAOPass(scene, camera, w, h); ao.output = GTAOPass.OUTPUT.Default; ao.blendIntensity = 1.0;
-  ao.updateGtaoMaterial({ radius: 2.5, distanceExponent: 2, thickness: 3, scale: 1.6, samples: 16, distanceFallOff: 1, screenSpaceRadius: false });
-  ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
+  const ao = new GTAOPass(scene, camera, Math.ceil(w / 2), Math.ceil(h / 2)); ao.output = GTAOPass.OUTPUT.Default; ao.blendIntensity = 1.0;
+  { const ss = ao.setSize.bind(ao); ao.setSize = (sw, sh) => ss(Math.ceil(sw / 2), Math.ceil(sh / 2)); } // the occlusion is worked out at half resolution: it is soft anyway, and it costs a whole second pass of the scene
+  ao.updateGtaoMaterial({ radius: 2.5, distanceExponent: 2, thickness: 3, scale: 1.6, samples: 10, distanceFallOff: 1, screenSpaceRadius: false });
+  ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 6 });
   comp.addPass(ao);
   // the AO pass sees a short camera (0.2 .. 380 m): good depth precision up close, and nothing far away gets darkened
   { const r0 = ao.render.bind(ao); ao.render = (...args) => { const hid = (G.noAO || []).filter((o) => o.visible); for (const o of hid) o.visible = false; const n = camera.near, f = camera.far; camera.near = 0.2; camera.far = 380; camera.updateProjectionMatrix();
