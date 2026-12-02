@@ -22,6 +22,7 @@ const GS_KEEP = [
   [6.5, -189.6, 31.6, -186.4], [28.4, -215, 31.6, -186.4], [28.4, -216.6, 45.6, -213.4], [42.4, -255, 45.6, -213.4],
   // alley 2: off street B north, a jog east, north to street C
   [94.4, -312, 97.6, -269], [94.4, -313.6, 111.6, -310.4], [108.4, -365, 111.6, -310.4],
+  [62, -431, 86, -418], // the 4-storey house with the outside steel stair (the squad watches the column from its roof)
   [100, -430, 190, -379], // the open lot in front of the viaduct (the checkpoint, where the charges go in)
   [-185, -78, -118, -46], // 거진항 위판장 (fish market shed)
   [-60, -142, -30, -118], // 거진초교 운동장 corner (a yard, not houses)
@@ -108,7 +109,7 @@ function gsHouse(x0, z0, x1, z1, o = {}) {
     const pm = wk.startsWith('brick') ? GS_M.paraB() : GS_M.para(), ph = 0.95, pt = 0.2;
     addBox(x, top, z0 + pt / 2, w, ph, pt, pm, { collide: false }); addBox(x, top, z1 - pt / 2, w, ph, pt, pm, { collide: false });
     addBox(x0 + pt / 2, top, z, pt, ph, d - pt * 2, pm, { collide: false }); addBox(x1 - pt / 2, top, z, pt, ph, d - pt * 2, pm, { collide: false });
-    if (o.far) return info;
+    if (o.far || o.bare) return info;
     if (gsRouteD(x, z) < 34) { // the parapets stop bullets for whoever is up there
     addCollider(x0, top, z0, x1, top + ph, z0 + pt, { move: false }); addCollider(x0, top, z1 - pt, x1, top + ph, z1, { move: false });
     addCollider(x0, top, z0, x0 + pt, top + ph, z1, { move: false }); addCollider(x1 - pt, top, z0, x1, top + ph, z1, { move: false }); }
@@ -358,7 +359,7 @@ function buildGoseongTown() {
   signBoard(7.2, G.groundAt(7, -60) + 3.2, -60, '거진읍 · 거진항', { w: 4.4, bg: '#1d4f8a', size: 52, ry: -Math.PI / 2 });
   signBoard(-7.2, G.groundAt(-7, GS.B + 9) + 4.2, GS.B + 9, '중앙로 · 거진시장', { w: 4.4, bg: '#1d4f8a', size: 50, ry: Math.PI / 2 });
   signBoard(7.2, G.groundAt(7, GS.C + 9) + 4.2, GS.C + 9, '7번국도 · 속초 · 대진', { w: 5, bg: '#1d6a3a', size: 48, ry: -Math.PI / 2 });
-  gsViaduct(); gsHills();
+  gsViaduct(); gsHills(); gsStairHouse();
   // parked and burnt cars along the streets (clear of the lanes the armour uses)
   for (let z = -70; z > -440; z -= rand(14, 26)) { const s = Math.random() < 0.5 ? -1 : 1; if (Math.abs(z - GS.B) < 12 || Math.abs(z - GS.C) < 12) continue; carProp(s * 5.0, z, rand(-0.05, 0.05), pick([0xd8d8d4, 0x2a2a2a, 0x8a8e92, 0x6a1a1a, 0x1a3a6a]), Math.random() < 0.3, Math.random() < 0.12); }
   for (const zc of [GS.B, GS.C]) for (let x = -170; x < 200; x += rand(13, 24)) { if (Math.abs(x) < 14 || Math.abs(x - 44) < 8 || Math.abs(x - 96) < 8 || Math.abs(x - 110) < 8) continue; carProp(x, zc + pick([-5, 5]), Math.PI / 2 + rand(-0.06, 0.06), pick([0xd8d8d4, 0x2a2a2a, 0x8a8e92, 0x6a1a1a, 0x1a3a6a]), Math.random() < 0.35, Math.random() < 0.1); }
@@ -370,4 +371,36 @@ function buildGoseongTown() {
   // smoke over the town: a burning block at the far end of the main street, the harbour fuel shed
   gsSmoke(-24, 9, -300, { h: 200, w: 14, flames: 3 }); gsSmoke(-170, 6, -62, { h: 160, w: 12, flames: 2 });
   for (const [x, z] of [[-40, -150], [60, -330], [-90, -240], [140, -200]]) addEmitter(v3(x, gsTownY(z) + 9, z), 'smoke', 2.6, 2.2);
+}
+
+/* the house at the edge of the lot with its outside steel stair: one long flight up the lot side, a landing at the corner, a short
+   flight up the west side to the roof, the way a lot of houses here reach their rooftop. From up there the deck of 7번 국도 is at eye level. */
+function gsStairHouse() {
+  const x0 = 66, z0 = -430, x1 = 82, z1 = -420, info = gsHouse(x0, z0, x1, z1, { fl: 4, roof: 'flat', wall: 'white', bare: true }); if (!info) return;
+  // only the water tanks and a jar terrace on this roof, on the south side, so nothing stands between the parapet and the viaduct
+  for (const [tx, tz, c] of [[78.5, -422.2, 0], [76.6, -422.0, 2]]) { addMesh(new THREE.CylinderGeometry(0.7, 0.7, 1.55, 12), mat('gstank' + c, { color: GS_TANKC[c], rough: 0.55 }), tx, info.top + 0.92, tz); addMesh(boxGeo(1.55, 0.3, 1.55), MT.metal(), tx, info.top + 0.15, tz, { cast: false }); }
+  for (let i = 0; i < 6; i++) { const sj = 0.3 + (i % 3) * 0.05, jm = addMesh(new THREE.SphereGeometry(sj, 8, 6), GS_M.jar(), 72 + (i % 3) * 0.8, info.top + 0.1 + sj * 0.9, -421.6 - Math.floor(i / 3) * 0.8); jm.scale.y = 1.25; }
+  const top = info.top, pt = 0.2, ph = 0.95;
+  addCollider(x0, top, z0, x1, top + ph, z0 + pt); addCollider(x0, top, z1 - pt, x1, top + ph, z1);
+  addCollider(x0, top, z0, x0 + pt, top + ph, z1); addCollider(x1 - pt, top, z0, x1, top + ph, z1);
+  const steel = mat('gsstair', { color: 0x3c5a48, rough: 0.6, metal: 0.25 }), tread = mat('gstread', { color: 0x4a4e4a, rough: 0.7, metal: 0.3 });
+  const g = G.groundAt(80, -431), H = top + 1.0, rise = 0.222, run = 0.38;
+  // flight 1: along the north face, going west, from the lot up to the corner landing
+  const zA = -431.6, zB = -430.2, xS = 82.6, n1 = Math.round((xS - x0) / run), h1 = g + n1 * rise;
+  for (let k = 1; k <= n1; k++) { const h = g + k * rise, cx = xS - (k - 0.5) * run; addBox(cx, h - 0.06, (zA + zB) / 2, run + 0.02, 0.06, zB - zA, tread, { collide: false, cast: false }); addCollider(cx - run / 2, h - 0.25, zA, cx + run / 2, h, zB); }
+  { const len = Math.hypot(xS - x0, h1 - g), ang = Math.atan2(h1 - g, xS - x0), mx = (xS + x0) / 2, my = (g + h1) / 2; for (const [zz, y, hh] of [[zA - 0.05, -0.15, 0.22], [zA - 0.05, 0.95, 0.05]]) { const m = addMesh(boxGeo(len, hh, 0.06), steel, mx, my + y, zz); m.rotation.z = -ang; } }
+  // the corner landing
+  const lx0 = x0 - 1.8, lz1 = z0 + 0.2; addBox(lx0 + 0.9, h1 - 0.12, (zA + lz1) / 2, 1.8, 0.12, lz1 - zA, tread, { collide: false, cast: false }); addCollider(lx0, h1 - 0.3, zA, x0, h1, lz1);
+  // flight 2: along the west face, going north (−x side of the house), to the top landing over the parapet
+  const xA = lx0 + 0.2, xB = x0, n2 = Math.max(4, Math.round((H - h1) / rise)), r2 = (H - h1) / n2, zS = lz1;
+  for (let k = 1; k <= n2; k++) { const h = h1 + k * r2, cz = zS + (k - 0.5) * run; addBox((xA + xB) / 2, h - 0.06, cz, xB - xA, 0.06, run + 0.02, tread, { collide: false, cast: false }); addCollider(xA, h - 0.25, cz - run / 2, xB, h, cz + run / 2); }
+  const zT = zS + n2 * run;
+  { const len = Math.hypot(zT - zS, H - h1), ang = Math.atan2(H - h1, zT - zS), m = addMesh(boxGeo(0.06, 0.22, len), steel, xA - 0.05, (h1 + H) / 2 - 0.15, (zS + zT) / 2); m.rotation.x = ang; const r = addMesh(boxGeo(0.05, 0.05, len), steel, xA - 0.05, (h1 + H) / 2 + 0.95, (zS + zT) / 2); r.rotation.x = ang; }
+  // the top landing and the walkway over the parapet, the step down onto the roof
+  addBox((lx0 + x0 + 1.0) / 2, H - 0.12, zT + 0.7, x0 + 1.0 - lx0, 0.12, 1.4, tread, { collide: false, cast: false }); addCollider(lx0, H - 0.3, zT, x0 + 0.2, H, zT + 1.4);
+  addBox(x0 + 0.6, top, zT + 0.7, 0.8, 0.5, 1.4, tread, { collide: false, cast: false }); addCollider(x0 + 0.2, top, zT, x0 + 1.0, top + 0.5, zT + 1.4);
+  // rails you can't step off: the outer side of flight 1 and the landing, the outer side of flight 2, the far end of the top landing
+  addCollider(lx0, g + 0.7, zA - 0.12, xS, H + 1.1, zA); addCollider(lx0 - 0.12, h1, zA, lx0, H + 1.1, zT + 1.4); addCollider(lx0, H, zT + 1.4, x0 + 0.2, H + 1.1, zT + 1.52);
+  for (const [px, pz] of [[lx0, zA], [x0 - 0.1, zA], [lx0, zT + 1.4], [lx0, (zS + zT) / 2], [(x0 + xS) / 2, zA]]) addBox(px, g, pz, 0.12, Math.max(1, (px < x0 ? H : (g + h1) / 2 + 0.5) - g), 0.12, steel, { collide: false });
+  G.gsStair = { top, g, h1, H, roof: [x0 + 3, zT + 0.7], path: [[xS + 0.8, -430.9], [x0 + 0.4, -430.9], [lx0 + 0.9, -430.4], [lx0 + 0.9, zT - 0.3], [lx0 + 0.9, zT + 0.7], [x0 + 0.6, zT + 0.7], [x0 + 3, zT + 0.7]] };
 }

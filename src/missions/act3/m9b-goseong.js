@@ -413,9 +413,11 @@ defMission({
         for (const a of aliveEnemies()) a.remove();
         G.gsBlowing = true; G.hitMul = 0;
         // the column: K2s, ACVs, trucks, coming up 7번 국도 from the south and peeling off onto the 46 for 진부령 and Seoul — each its own speed and line
+        const col = []; const t5 = G.time;
+        S.until(() => (G.gsStair && P.pos.y > G.gsStair.g + 5) || G.time > t5 + 70).then(() => {
         const kinds = ['tank', 'acv', 'tank', 'acv', 'truck', 'tank', 'acv', 'acv', 'tank', 'truck', 'acv', 'tank'];
         const L = gsRampLen(); const rpts = []; for (let d = 0; d <= L; d += 14) rpts.push(gsRampAt(d)); rpts.push([102, -820]);
-        const col = []; let x = -260;
+        let x = -150;
         kinds.forEach((k, i) => { x -= rand(26, 44); const lane = GS.VZ - 5 + rand(-0.6, 0.6);
           const o = { team: 'ally', armed: false, invuln: true, yaw: -Math.PI / 2, speed: rand(8.5, 10.5), yFn: gsDeckY, noDetour: true, yieldPeople: false, path: [[20, lane], ...rpts.map(([px, pz]) => [px + rand(-0.4, 0.4), pz])] };
           const v = k === 'tank' ? new Vehicle('tank', x, lane, Object.assign({ k2: true }, o)) : k === 'acv' ? new Vehicle('acv', x, lane, Object.assign({ color: 0x6a6448, num: `B-${30 + i}` }, o)) : new Vehicle('truck', x, lane, Object.assign({ color: 0x4d5340 }, o));
@@ -426,10 +428,11 @@ defMission({
         S.later(11, () => { for (const [dx, dz, y, sp] of [[0, 0, 70, 44], [-40, 46, 78, 41], [36, 80, 64, 46], [-70, 120, 84, 43]]) airPass('osprey', [-600 + dx, y, -160 + dz], [900 + dx, y + 8, -760 + dz], { tilt: 0.95, speed: sp }); });
         S.later(19, () => { for (let k = 0; k < 4; k++) S.later(k * rand(0.3, 0.8), () => jetPass([600 - k * 30, 180 + k * 12, 600], [-700 + k * 60, 200, -1400], { speed: 280, noPlayer: true, dmg: 0 })); });
         S.later(24, () => { airPass('cobra', [200, 30, 200], [-200, 40, -900], { speed: 50 }); S.later(0.9, () => airPass('cobra', [226, 34, 230], [-180, 46, -900], { speed: 52 })); });
+        });
         G.gsSky = null;
-        await S.lead('lopez', [[96, -418, { run: false }], [90, -446], [92, -466], [114, -474, { crouch: false }]], { follow: GS_FOL, label: '로페즈 중위에게', waitDist: 16 });
+        await S.lead('lopez', [[104, -420, { say: ['로페즈 중위', '저 집 옥상. 올라간다.'], bg: true }], [100, -434.2], [90, -431.2], [86.5, -430.9], ...G.gsStair.path.map(([x, z]) => [x, z]), [73.5, -428.7, { crouch: false }]], { follow: GS_FOL, label: '로페즈 중위에게', waitDist: 16 });
         S.obj(''); G.objPos = null;
-        await S.until(() => col[0].pos.x > -60 || G.time > 1e9);
+        await S.until(() => (col[0] && col[0].pos.x > 0) || G.time > t5 + 150);
         await S.say('레예스 상병', '저기, 고가 위. 전부 우리 쪽입니다.', { dur: 2.4 });
         await S.wait(3);
         await S.say('밀러 일병', '어디로 가는 겁니까?', { dur: 1.8 });
