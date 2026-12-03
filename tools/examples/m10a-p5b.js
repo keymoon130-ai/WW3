@@ -1,0 +1,3 @@
+module.exports = [
+  { name: 'p5b', when: `G.phaseI === 5 && G.time > (window.__t5 || (window.__t5 = G.time + 25)) && (() => { for (const v of G.vehicles) if (!v.air && v.team === 'ally' && v.type === 'bmp') console.log('PROBE v', v.pos.x.toFixed(1), v.pos.z.toFixed(1), 'yaw', v.yaw.toFixed(2), 'cs', (v.cs || 0).toFixed(2), 'pi', v.pi + '/' + (v.path || []).length, 'next', v.path && v.path[v.pi] ? v.path[v.pi].x.toFixed(1) + ',' + v.path[v.pi].z.toFixed(1) : '-', 'stop', v.stopped, 'spd', v.speed, 'nd', v.o.noDetour, 'yr', (v.yawRate || 0).toFixed(2), 'offT', (v.offT || 0).toFixed(1)); return true; })()`, cam: null },
+];
