@@ -15,8 +15,8 @@ function makeS() {
     wait: (s) => new Promise((res, rej) => G.waiters.push({ t: G.time + s, res, rej })),
     until: (fn) => new Promise((res, rej) => G.conds.push({ fn, res, rej })),
     later: (sec, fn) => setGameTimeout(fn, sec),
-    async say(who, text, o = {}) { const dur = o.dur ?? clamp(1.4 + text.length * 0.075, 2.2, 7); subtitle(who, text, dur, o.radio); await S.wait(o.wait ?? dur); },
-    sayBg(who, text, o = {}) { const dur = o.dur ?? clamp(1.4 + text.length * 0.075, 2.2, 7); subtitle(who, text, dur, o.radio); },
+    async say(who, text, o = {}) { const dur = o.dur ?? clamp(1.4 + text.length * 0.075, 2.2, 7); subtitle(who, text, dur, o.radio); if (!o.radio) actorSays(who, text, dur); await S.wait(o.wait ?? dur); },
+    sayBg(who, text, o = {}) { const dur = o.dur ?? clamp(1.4 + text.length * 0.075, 2.2, 7); subtitle(who, text, dur, o.radio); if (!o.radio) actorSays(who, text, dur); },
     radio(who, text, o = {}) { return S.say(who, text, Object.assign({ radio: true }, o)); },
     obj(text, pos) { setObjective(text); G.objPos = pos ? (pos.isVector3 ? pos.clone() : v3(pos[0], G.groundAt(pos[0], pos[1]), pos[1])) : null; },
     mark(pos) { G.objPos = pos ? (pos.isVector3 ? pos.clone() : v3(pos[0], G.groundAt(pos[0], pos[1]), pos[1])) : null; },
@@ -147,12 +147,14 @@ function makeS() {
           return d < 1.3;
         });
         L.pausedForPlayer = false;
+        const stops = opt.crouch || opt.wait || opt.until || opt.fight !== undefined || opt.say; if (stops) soldierAct(L, opt.crouch || opt.fight !== undefined ? 'down' : 'halt');
         if (opt.say) { if (opt.bg) S.sayBg(opt.say[0], opt.say[1]); else await S.say(opt.say[0], opt.say[1], { radio: opt.radio }); }
         if (opt.until) await S.until(opt.until);
         // clear the area, but never stall: after a while the leader pushes on as long as nobody is right on top of us
         if (opt.fight !== undefined) { const t0 = G.time, cap = opt.fightMax ?? o.fightMax ?? 30; await S.until(() => aliveEnemies(opt.fight).length <= (opt.leave || 0) || G.time - t0 > cap); }
         if (opt.fn) await opt.fn();
         if (opt.wait) await S.wait(opt.wait);
+        if (stops) soldierAct(L, 'go'); /* and on: the sweep forward */
       }
       S.stop(mark); L.leading = false; L.goal = null; L.routeGoal = null; L.home = L.pos.clone(); G.sqMarks = null; L.curLead = 0; L.leadSpeed = 0;
     },
