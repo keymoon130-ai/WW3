@@ -184,11 +184,17 @@ class Vehicle {
           if (block) { this.yieldT = (this.yieldT || 0) + dt; if (this.yieldT > 2.5) { block = false; if (this.yieldT > 4.5) this.yieldT = 0; } } else this.yieldT = 0;
           this.yielding = block; }
         if (!this.yielding || this.air) {
-        const want = Math.atan2(-dx, -dz); const turn = this.air ? 1.2 : this.type === 'tank' ? 0.6 : 1.0;
-        this.yaw += clamp(angDiff(this.yaw, want), -turn * dt, turn * dt);
+        const want = Math.atan2(-dx, -dz), cs0 = Math.abs(this.cs || 0), tracked = this.type === 'tank' || this.type === 'apc' || (this.type === 'bmp' && !this.o.k808);
+        /* how fast it can swing round: aircraft freely; tracked vehicles pivot on the spot but slowly (one track forward, one back);
+           wheeled ones only as fast as they roll (a turning circle about 5 m), so standing still they barely turn at all */
+        const turn = G.oldTurn ? (this.air ? 1.2 : this.type === 'tank' ? 0.6 : 1.0) : this.air ? 1.2 : tracked ? (cs0 < 1.5 ? 0.35 : 0.6) : clamp(cs0 / 5, 0.07, 1.0); /* G.oldTurn: the old fixed rates, for comparison runs */
+        const dyaw = clamp(angDiff(this.yaw, want), -turn * dt, turn * dt); this.yaw += dyaw; this.yawRate = dyaw / Math.max(dt, 1e-4);
+        // a point it cannot get round to (inside its circle, still well off the nose after a while): give it up rather than circle it for ever
+        if (!this.air && !tracked && Math.abs(angDiff(this.yaw, want)) > 1.2 && d < 12) { this.offT = (this.offT || 0) + dt; if (this.offT > 5 && this.pi < this.path.length - 1) { this.pi++; this.offT = 0; } } else this.offT = 0;
         const align = Math.max(0, Math.cos(angDiff(this.yaw, want)));
+        const turnMin = !this.air && !tracked && Math.abs(angDiff(this.yaw, want)) > 0.3 ? 1.1 : 0; /* wheels must roll to turn: never stall while pointing the wrong way */
         // speed builds up and bleeds off: no vehicle jumps to full speed or stops dead
-        let want2 = this.speed * (this.air ? 1 : 0.3 + 0.7 * align);
+        let want2 = Math.max(this.speed * (this.air ? 1 : 0.3 + 0.7 * align), Math.min(this.speed, turnMin));
         // never circle a waypoint: a point inside the turning circle gets approached slowly enough to turn onto it
         if (!this.air) { const ad = Math.abs(angDiff(this.yaw, Math.atan2(-dx, -dz))), tr = this.type === 'tank' ? 0.6 : 1.0; if (ad > 0.35) want2 = Math.min(want2, Math.max(0.8, tr * d * 0.45 / Math.max(0.3, Math.sin(Math.min(ad, 1.57))))); }
         const acc = this.o.acc ?? (this.air ? 3.5 : this.type === 'tank' ? 1.4 : this.type === 'truck' || this.type === 'jeep' || this.type === 'car' ? 2.6 : 2.0);
@@ -232,6 +238,14 @@ class Vehicle {
     if (m.details) { const near = this.pos.distanceToSquared(camera.position) < 120 * 120; for (const d of m.details) d.visible = near; }
     m.root.position.copy(this.pos); m.root.rotation.y = this.yaw;
     if (!this.air && this.size && this.o.sway !== false) this.bodySway(dt, moving);
+    /* a tracked vehicle pivoting on the spot: one track driving forward and the other back, so the hull shudders and judders, the
+       tracks throw up dirt at both ends and squeal; nothing about it is smooth */
+    if (!this.air && this.size && (this.type === 'tank' || this.type === 'apc' || (this.type === 'bmp' && !this.o.k808))) { const piv = Math.abs(this.yawRate || 0) > 0.1 && Math.abs(this.cs || 0) < 1.5 && this.alive, r = m.root;
+      const jx = piv ? (Math.random() - 0.5) * 0.012 + Math.sin(G.time * 31) * 0.004 : 0, jz = piv ? (Math.random() - 0.5) * 0.016 : 0, jy = piv ? Math.abs(Math.sin(G.time * 23)) * 0.03 : 0;
+      r.rotation.x += jx - (this.pvx || 0); r.rotation.z += jz - (this.pvz || 0); this.pvx = jx; this.pvz = jz; r.position.y += jy;
+      if (piv && this.pos.distanceToSquared(camera.position) < 160 * 160) { this.pvT = (this.pvT || 0) - dt; if (this.pvT <= 0) { this.pvT = 0.07; const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), L = this.size[2] * 0.85, W = this.size[0] * 0.9, sg = Math.sign(this.yawRate);
+          for (const [f, sd] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) { const x = this.pos.x + fx * L * f + -fz * W * sd, z = this.pos.z + fz * L * f + fx * W * sd; particle({ x, y: this.pos.y + 0.3, z, vx: rand(-1.5, 1.5) - fz * sd * sg * 2, vy: rand(0.6, 2), vz: rand(-1.5, 1.5) + fx * sd * sg * 2, life: rand(0.8, 1.6), size: 0.6, size1: 2.4, alpha: 0.35, color: G.env.snowGround ? [0.85, 0.87, 0.9] : [0.5, 0.46, 0.4], drag: 1.5 }); }
+          if (Math.random() < 0.12) SFX.metal(this.pos); } } }
     if (this.air && this.type !== 'drone') { m.root.rotation.x = clamp(-this.vel.length() * 0.012, -0.25, 0.1); m.rotor.rotation.y += dt * 28; m.tail.rotation.x += dt * 40; if (this.o.bob !== false) { /* every airframe its own pilot: its own slow drift off the line, rise and fall, roll and nose, so a flight never moves as one block */
         const w = this.wob || (this.wob = { f: [rand(0.25, 0.5), rand(0.6, 1.1), rand(0.3, 0.6), rand(0.4, 0.8)], p: [rand(0, 6.3), rand(0, 6.3), rand(0, 6.3), rand(0, 6.3)], a: [rand(0.8, 2.6), rand(0.4, 1.1), rand(0.03, 0.08), rand(0.02, 0.05)] }), t = G.time, k = P.ride && P.ride.obj === m.root ? 0.25 : 1;
         const lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k; m.root.position.x += Math.cos(this.yaw) * lat; m.root.position.z -= Math.sin(this.yaw) * lat; m.root.position.y += Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;

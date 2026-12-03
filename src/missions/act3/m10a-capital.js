@@ -571,7 +571,7 @@ defMission({
         const push = S.armorPush([
           { type: 'tank', v: byIdx(3), x: 8, z: GI.ramp + 160, path: [[8.5, GI.ramp + 80], [8, GI.ramp + 40]], speed: 4.5 },
           { type: 'k21', v: byIdx(2), x: 8, z: GI.ramp + 175, path: [[8.5, GI.ramp + 60]], speed: 4.5 },
-          { type: 'k21', v: byIdx(7), x: 8, z: GI.ramp + 190, path: [[-7, GI.xo1 + 7], [-8, GI.ramp + 45]], speed: 4.5, rpg: true }, // across through the crossover
+          { type: 'k21', v: byIdx(7), x: 8, z: GI.ramp + 190, path: [[0.5, GI.xo0 - 14], [-7.5, GI.xo1 + 16], [-8, GI.xo1 - 12], [-8, GI.ramp + 45]], speed: 4.5, rpg: true }, // across through the crossover, swinging wide enough to clear the end of the median
         ], { lead: 18 });
         if (byIdx(7)) giKit(S, byIdx(7), false);
         G.m10aPush = push;
@@ -668,7 +668,7 @@ defMission({
         S.give('k21mg'); giveWeapon('sam', false); P.ammo.sam.res = Math.max(P.ammo.sam.res, 2);
         for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) a.remove(); }
         // the push: the K2s go first and hard, everything else behind; their outer line breaks in front of us
-        tanks.forEach((v, i) => { const lat = i ? 11 : 4; v.path = lane(lat, v.pos.z - 6, -1790 - i * 10); /* both in the right carriageway: the left is left clear for the slip road */ v.pi = 0; v.speed = 10; v.stopped = false; v.o.noDetour = true; });
+        tanks.forEach((v, i) => { const lat = v.pos.x < 0 ? -4 : i ? 11 : 4; /* each stays in its own carriageway: never over the median */ v.path = lane(lat, v.pos.z - 6, -1790 - i * 10); /* both in the right carriageway: the left is left clear for the slip road */ v.pi = 0; v.speed = 10; v.stopped = false; v.o.noDetour = true; });
         [...arr, ...k21s].sort((a, b) => b.pos.z - a.pos.z).forEach((v) => { const lat = v.pos.x < 0 ? -8 : 8; v.path = lane(lat, v.pos.z - 6, -1760); v.pi = 0; v.speed = 9; v.stopped = false; v.o.noDetour = true; v.o.yieldPeople = false; });
         S.obj('국회대로 진격'); G.hitMul = 0.6; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2.5) P.hp = Math.min(100, P.hp + 5); });
         for (let i = 0; i < 6; i++) S.later(3 + i * 1.6, () => { const p = v3(pick([-1, 1]) * rand(22, 40), 1, GI.bank - rand(60, 200)); explode(p, { noPlayer: true, size: 3, dmg: 0, vdmg: 0 }); }); // their forward posts going up under the K2s' guns
@@ -676,7 +676,8 @@ defMission({
         // the tunnel: the K2s are through, we are almost at its mouth, and their guns come down on it
         await S.until(() => mine.pos.z < -1684);
         for (const v of [...arr, ...k21s]) { v.stopped = true; v.speed = 0; v.cs = 0; v.path = [v.pos.clone()]; v.pi = 1; }
-        const under = [...arr, ...k21s].filter((v) => v.pos.z < -1536 && v.pos.z > GT.z1 - 3);
+        const under = [...arr, ...k21s, ...tanks].filter((v) => v.pos.z < -1536 && v.pos.z > GT.z1 - 3); /* the K2s too, if they had not got clear of it */
+        for (const v of tanks) if (under.includes(v)) { v.stopped = true; v.speed = 0; v.cs = 0; v.path = [v.pos.clone()]; v.pi = 1; }
         for (const v of [...arr, ...k21s]) if (!under.includes(v)) { v.armed = false; if (v.snd) { v.snd.stop(); v.snd = null; } }
         for (let i = 0; i < 10; i++) S.later(i * 0.18, () => { const p = v3(rand(-15, 15), GT.wall + GT.rise + rand(-1, 2), rand(-1560, -1700)); explode(p, { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); flashLight(p, 0xffa050, 120, 160, 0.3); });
         /* no cut: we are in the hatch when it hits. A bang right overhead, the roof above us comes down first and the rest of the
@@ -724,14 +725,15 @@ defMission({
           if (Math.random() < 0.06) { G.shake += 0.06; SFX.metal(P.pos.clone().add(v3(rand(-2, 2), 1.2, rand(-3, 0)))); for (let i = 0; i < 12; i++) particle({ x: P.pos.x + rand(-1, 1), y: 0.85, z: P.pos.z + rand(-2, 0), vy: rand(-1.5, -0.4), life: 1.4, size: 0.04, color: [0.45, 0.42, 0.38], grav: 6 }); } });
         /* meanwhile, out past the mouth (out of sight from in here): the two K2s where they made their stand, left and right of the road
            ahead of the hole, 2호차 with a track blown off and burning; their armour and infantry up the road towards the bend; a gunship */
-        const k2a = tanks[0], k2b = tanks[1];
-        for (const v of k21s) if (!under.includes(v) && v.pos.z < GT.z1) v.remove(); /* anything of ours that got out ahead would be in the way of the stand */
+        const k2s = tanks.filter((v) => !under.includes(v) && v.alive); while (k2s.length < 2) k2s.push(new Vehicle('tank', 0, -1760, { team: 'ally', armed: true, invuln: true, speed: 0, reload: 6, range: 330, yieldPeople: false })); /* the pair that got clear of the tunnel (or the next two up, out there already) */
+        const k2a = k2s[0], k2b = k2s[1];
+        for (const v of [...arr, ...k21s]) if (!under.includes(v) && v.pos.z < GT.z1) v.remove(); /* anything of ours that got out ahead (it would sit in the edge of the wreck) is gone while we are down in the hole */
         [[k2a, -15.6, -1740, 0.55], [k2b, 3.0, -1746, -0.74]].forEach(/* close in front of the hole, slewed round 35-45 degrees where they stopped to fight */ ([v, x, z, yw]) => { v.pos.set(x, G.groundAt(x, z), z); v.yaw = yw; v.path = [v.pos.clone()]; v.pi = 1; v.speed = 0; v.cs = 0; v.stopped = true; v.invuln = true; v.armed = true; v.o.range = 330; v.o.reload = v === k2b ? 8 : 5.5; v.o.accurate = false; v.m.root.position.copy(v.pos); v.m.root.rotation.y = yw; if (v.syncCol) v.syncCol(); });
         { const tr = MT.burnt(), wheel = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 10); /* 2호차: the right track blown off and lying out behind it in a curl, a road wheel off; burning on the engine deck */
           for (let i = 0; i < 16; i++) { const t = i / 15, x = k2b.pos.x + 2.3 + Math.sin(t * 2.6) * 1.6, z = k2b.pos.z + 2.2 + t * 6.5; addMesh(boxGeo(0.62, 0.09, 0.42), tr, x, 0.06 + Math.max(0, Math.sin(t * 9)) * 0.08, z, { rot: [rand(-0.15, 0.15), t * 1.4 + rand(-0.2, 0.2), rand(-0.15, 0.15)], dynamic: true }); }
           addMesh(wheel, tr, k2b.pos.x + 3.6, 0.42, k2b.pos.z + 5.2, { rot: [0.3, 0.6, Math.PI / 2 - 0.4], dynamic: true }); addMesh(wheel, tr, k2b.pos.x + 1.4, 0.17, k2b.pos.z + 8.6, { rot: [Math.PI / 2, 0, 0.2], dynamic: true });
           addEmitter(k2b.pos.clone().add(v3(0.3, 2.4, 1.6)), 'smoke', 1.4, 3); addEmitter(k2b.pos.clone().add(v3(0.6, 1.9, 1.8)), 'fire', 0.7, 10); }
-        const foes = [[-16.2, -1846, 0.45], [16.0, -1868, -0.35], [-15.9, -1897, -0.25], [15.8, -1830, 0.5]].map(([x, z, a]) => /* staggered up both shoulders, each slewed its own way; never in the lanes (their wrecks would block the column after us) */ new Vehicle('tank', x, z, { yaw: Math.PI + a, path: [[x, z + 8]], speed: 1.0, reload: rand(6, 9), hp: 4000, invuln: true, armed: true, range: 320, target: 'veh' }));
+        const foes = [[-14.9, -1846, 0.3], [14.9, -1880, -0.28], [-15.0, -1897, -0.22], [14.9, -1830, 0.3]] /* slewed, but the hulls (5 m long each way) clear the noise walls */.map(([x, z, a]) => /* staggered up both shoulders, each slewed its own way; never in the lanes (their wrecks would block the column after us) */ new Vehicle('tank', x, z, { yaw: Math.PI + a, path: [[x, z + 3]], speed: 1.0, reload: rand(6, 9), hp: 4000, invuln: true, armed: true, range: 320, target: 'veh' }));
         for (const [x, z, r] of [[-11.8, -1870, 0.4], [10.6, -1882, -0.3], [-12.2, -1906, 2.6], [12.8, -1920, 2.9]]) carProp(x, z, r, 0x4a5560, true, Math.random() < 0.5);
         for (const [x, z] of [[-13.8, -1884], [13.9, -1858], [-14.2, -1918]]) sandbags(x, z, 3.4, Math.PI / 2);
         for (let i = 0; i < 14; i++) { const s = i % 2 ? 1 : -1, z = rand(-1855, -1935); enemy(i % 5 === 4 ? s * rand(0.8, 1.6) : s * rand(11.6, 15.2), z, { tag: 'tz', view: 150, crouch: Math.random() < 0.6, hold: true, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' }); }
