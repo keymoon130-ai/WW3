@@ -258,7 +258,7 @@ defMission({
           await S.say('박도현 중위', '1소대! 램프 내려가면 나만 보고 뛴다! 모래언덕까지 멈추지 마라!', { radio: true, dur: 3.2 });
           await S.fade(1, 0.4);
         });
-        { const ls = []; lhd.traverse((o) => { if (o.isLight) ls.push(o); }); for (const l of ls) l.parent.remove(l); }
+        { const ls = []; lhd.traverse((o) => { if (o.isLight) ls.push(o); }); for (const l of ls) l.intensity = 0; } /* switched off, not removed: a change in the number of lights recompiles every shader (a two-second stall) */
         // inside our ACV, then up through the hatch to see it all
         P.ride = { obj: mine.root, off: [-1.05, 0.3, 3.75] }; P.locked = true; P.noFire = true; P.yaw = Math.PI - 0.55; P.pitch = 0.04; P.hideVM = true;
         S.fade(0, 0.8); S.hint('상륙장갑차 안 · 마우스로 둘러보기', 4);

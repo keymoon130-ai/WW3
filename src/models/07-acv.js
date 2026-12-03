@@ -73,7 +73,11 @@ function acvInterior(acv, squadN = 6) {
   for (const s of [-1, 1]) { B(0.42, 0.06, 4.6, seat, s * (X - 0.24), FL + 0.42, 1.6); B(0.06, 0.55, 4.6, seat, s * (X - 0.04), FL + 0.75, 1.6); for (let z = -0.4; z < 4; z += 0.9) B(0.04, 0.4, 0.04, metal, s * (X - 0.3), FL + 0.2, z); }
   for (let z = Z0 + 0.4; z < Z1; z += 0.6) B(2 * X - 0.1, 0.04, 0.05, metal, 0, CE - 0.04, z);
   for (const s of [-1, 1]) B(0.08, 0.08, 4.4, metal, s * 0.5, CE - 0.1, 1.6); // grab rails
-  const red = new THREE.PointLight(0xff3a28, 1.4, 6, 2); red.position.set(0, CE - 0.2, 1.4); g.add(red);
+  /* the red lamp lives in the world, not in the hull: taking the interior away must not change how many lights the scene has (three
+     recompiles every material in view when it does: a freeze of seconds the moment we get out). It follows the hull while the
+     interior is there and goes dark, but stays, once it is gone */
+  const red = new THREE.PointLight(0xff3a28, 1.4, 6, 2), redAt = v3(0, CE - 0.2, 1.4); G.world.add(red); g.localToWorld(red.position.copy(redAt));
+  G.updaters.push(() => { let o = g; while (o.parent) o = o.parent; if (o !== scene && o !== G.world) { red.intensity = 0; return true; } g.localToWorld(red.position.copy(redAt)); });
   const glowM = new THREE.MeshBasicMaterial({ color: 0xff4030 }); B(0.25, 0.05, 0.12, glowM, 0, CE - 0.06, 2.6); B(0.25, 0.05, 0.12, glowM, 0, CE - 0.06, 0.2);
   const men = [];
   for (let i = 0; i < squadN; i++) { const s = i % 2 ? 1 : -1, z = 0.0 + (i >> 1) * 1.05; const m = makeSoldierMesh('rok'); m.root.position.set(s * (X - 0.3), FL + 0.02, z + 0.4); m.root.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2; poseSoldier(m, { crouch: 1, aim: 0, moving: false }, 1); g.add(m.root); men.push(m); }

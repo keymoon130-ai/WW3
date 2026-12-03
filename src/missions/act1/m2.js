@@ -28,7 +28,7 @@ function cityProps() {
 /* ---- set-piece helpers for the siege ---- */
 // fast jet pass: flies a straight line, drops bombs on targets it crosses
 function jetPass(from, to, o = {}) {
-  const j = makeJetMesh(o.color); const a = v3(...from), b = v3(...to); j.root.position.copy(a); j.root.lookAt(b); j.root.rotateY(Math.PI); G.world.add(j.root);
+  const pool = o.pool ? airPool('jet' + (o.color ?? '')) : null, j = (pool && pool.pop()) || makeJetMesh(o.color); j.voice = null; /* o.pool: reuse jets that have flown (only where nobody keeps hold of the returned jet) */ const a = v3(...from), b = v3(...to); j.root.position.copy(a); j.root.lookAt(b); j.root.rotateY(Math.PI); G.world.add(j.root);
   const L = a.distanceTo(b), sp = o.speed ?? 150; let t = 0, roared = false;
   for (const [bx, bz, by] of o.bombs || []) { // time when the jet is over the target, plus fall time
     const k = clamp(((bx - a.x) * (b.x - a.x) + (bz - a.z) * (b.z - a.z)) / (L * L), 0, 1);
@@ -39,7 +39,7 @@ function jetPass(from, to, o = {}) {
     if (!roared && j.root.position.distanceTo(P.pos) < 1200) { roared = true; j.voice = jetVoice(); }
     if (j.voice) j.voice.update(j.root.position, dt);
     if (Math.random() < 0.6) particle({ x: j.root.position.x, y: j.root.position.y, z: j.root.position.z, life: 0.6, size: 1.5, size1: 3, alpha: 0.15, color: [0.8, 0.8, 0.8] });
-    if (k >= 1 || G.mode !== 'play') { G.world.remove(j.root); if (j.voice) j.voice.stop(); return true; }
+    if (k >= 1 || G.mode !== 'play') { G.world.remove(j.root); if (j.voice) j.voice.stop(); if (pool && G.mode === 'play') pool.push(j); return true; }
   });
   return j;
 }

@@ -28,7 +28,7 @@ function crushIt(it, by) {
 /* the wet band and the surf, washed-up junk, the dead, columns of smoke along the shore */
 /* a body on the sand: limbs splayed, one leg bent, face down or on the back, half sunk in */
 function corpse(style, x, z, o = {}) {
-  const m = makeSoldierMesh(style); soldierLod(m, 99); /* the dead never get up: their straps and faces need not be drawn */ const r = m.root; const back = Math.random() < 0.4; const y = G.groundAt(x, z);
+  const m = makeSoldierMesh(style); soldierLod(m, 50); /* the dead never get up: their straps and faces need not be drawn */ const r = m.root; const back = Math.random() < 0.4; const y = G.groundAt(x, z);
   r.rotation.set(back ? Math.PI / 2 : -Math.PI / 2, o.yaw ?? rand(0, TAU), 0, 'YXZ'); r.position.set(x, y + 0.14, z);
   const E = (part, ex, ey, ez) => { if (part) part.quaternion.setFromEuler(new THREE.Euler(ex, ey, ez)); };
   E(m.armL, rand(-2.6, -0.4), 0, rand(-1.4, -0.3)); E(m.armR, rand(-1.2, 0.8), 0, rand(0.3, 1.5)); E(m.elL, rand(0, 0.9), 0, 0); E(m.elR, rand(0, 0.6), 0, 0);
@@ -71,9 +71,9 @@ function makeOsprey(col = 0x5c6268) {
 /* a craft flying a straight line, rotor noise on it; cobras salvo rockets at listed ground targets as they pass */
 function airPass(kind, from, to, o = {}) {
   const a = v3(...from), b = v3(...to); const L = a.distanceTo(b), sp = o.speed ?? (kind === 'osprey' ? 42 : 48); let t = 0;
-  let m, spin;
-  if (kind === 'osprey') { m = makeOsprey(); spin = (dt) => { for (const r of m.rotors) { r.nac.rotation.x = -(o.tilt ?? 1.25); r.hub.rotation.z += dt * 22; } }; }
-  else { m = makeHeliMesh(0x4a5048, true); spin = (dt) => { m.rotor.rotation.y += dt * 30; m.tail.rotation.x += dt * 40; }; }
+  let m, spin; const pool = airPool(kind === 'osprey' ? 'osprey' : 'cobra');
+  if (kind === 'osprey') { m = pool.pop() || makeOsprey(); spin = (dt) => { for (const r of m.rotors) { r.nac.rotation.x = -(o.tilt ?? 1.25); r.hub.rotation.z += dt * 22; } }; }
+  else { m = pool.pop() || makeHeliMesh(0x4a5048, true); spin = (dt) => { m.rotor.rotation.y += dt * 30; m.tail.rotation.x += dt * 40; }; }
   m.root.position.copy(a); m.root.lookAt(b); m.root.rotateY(Math.PI); G.world.add(m.root);
   const snd = makeLoop(kind === 'osprey' ? 'tilt' : 'rotor'); const fired = new Set();
   G.updaters.push((dt) => {
@@ -83,10 +83,13 @@ function airPass(kind, from, to, o = {}) {
     (o.rockets || []).forEach((r, i) => { if (fired.has(i)) return; if (r.pos && !r.alive) return; const [rx, rz] = r.pos ? [r.pos.x, r.pos.z] : r; const d = Math.hypot(m.root.position.x - rx, m.root.position.z - rz); if (d > 150) return; fired.add(i);
       for (let n = 0; n < 4; n++) setGameTimeout(() => { const from = m.root.position.clone().add(v3(n % 2 ? 1.4 : -1.4, -0.8, 0)); const tgt = v3(rx + rand(-5, 5), G.groundAt(rx, rz) + 0.4, rz + rand(-5, 5)); SFX.shot('rocket', from); tracer(from, tgt, [1, 0.7, 0.4], 160);
         setGameTimeout(() => { if (r.pos) tgt.copy(r.pos).setY(r.pos.y + 0.8); explode(tgt, { radius: 7, dmg: 220, vdmg: o.vdmg ?? 260, size: 1.8, noPlayer: true, noAlly: true }); }, Math.max(0.25, from.distanceTo(tgt) / 160)); }, n * 0.16); });
-    if (k >= 1 || G.mode !== 'play') { G.world.remove(m.root); snd.stop(); return true; }
+    if (k >= 1 || G.mode !== 'play') { G.world.remove(m.root); snd.stop(); if (G.mode === 'play') pool.push(m); return true; }
   });
   return m;
 }
+/* aircraft that have flown their pass wait here to fly the next: building a gunship or a tiltrotor costs a frame hitch, and the
+   landings send one over every few seconds. Per mission start (G.token), since a new world disposes the old geometry */
+function airPool(kind) { const P0 = airPool.p || (airPool.p = {}); if (P0.tok !== G.token) { for (const k in P0) delete P0[k]; P0.tok = G.token; } return P0[kind] || (P0[kind] = []); }
 /* the hillside coastal battery: two casemated guns that fire at the boats until the destroyer flattens them */
 function buildBattery() {
   const conc = mat('batconc', { map: 'concrete', color: 0x7e7a6c }); const guns = [];

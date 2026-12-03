@@ -139,6 +139,13 @@ async function startMission(idx, phase = 0, keepSub = false) {
   try {
     const ph0 = m.phases[phase];
     if (ph0.setup) ph0.setup(S);
+    /* every shader the scene will need, compiled once in the opening black: otherwise each material is compiled the first time it comes into view (a hatch opening onto the beach stalled for a second) */
+    /* one soldier of each kind built now, under the black: their templates and shaders are ready before the first wave (the first enemy of a mission otherwise cost half a second) */
+    { const f = m.foe || 'mix', kinds = [[G.allyStyle || 'rok', {}], [G.allyStyle || 'rok', { heavy: true }]];
+      for (const st of f === 'cn' ? ['enemy'] : f === 'ru' ? ['enemy2'] : ['enemy', 'enemy2']) kinds.push([st, { armband: true }], [st, { armband: true, heavy: true }]);
+      const tmp = kinds.map(([st, o]) => { try { const sm = makeSoldierMesh(st, o); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); return sm.root; } catch (e) { return null; } });
+      S.later(3, () => { for (const r of tmp) if (r) G.world.remove(r); }); }
+    S.later(0.25, warmShaders); S.later(2.5, warmShaders);
     if (phase === 0 && m.introVideo) await runVideo(S, m.introVideo.file, m.introVideo); // the opening film comes before everything
     /* the title card no longer holds the start: the mission opens straight into its own scenes; the card types itself over the play
        in every mission at the moment the opening black lifts (after any film or map briefing; cutscenes included) */
@@ -148,12 +155,24 @@ async function startMission(idx, phase = 0, keepSub = false) {
     for (let i = phase; i < m.phases.length; i++) {
       const ph = m.phases[i];
       if (i > phase) { G.phaseI = i; if ((ph.world || 'A') !== G.worldKey) await rebuildWorld(m, ph.world || 'A', S); else S.checkpoint(); }
+      if (i > phase) S.later(0.2, warmShaders);
       await m.phases[i].run(S);
     }
     if (G.token === tok) missionComplete();
   } catch (e) {
     if (!(e instanceof Abort)) { console.error(e); window.__err = String(e && e.stack || e); }
   }
+}
+/* compile every shader the scene can show, hidden things included (the outside of a closed hatch, a light still dark, a wreck not yet revealed):
+   each is otherwise compiled the frame it first appears, a stall of up to two seconds. compileAsync lets the driver build them off the main thread. */
+function warmShaders() {
+  if (G.mode !== 'play') return; const hid = [];
+  try { scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } }); (renderer.compileAsync ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera))?.catch?.(() => {}); }
+  catch (e) {} finally { for (const o of hid) o.visible = false; }
+  /* and upload every texture now: a cut to a new view otherwise uploads a few hundred canvas textures in one frame */
+  const seen = warmShaders.seen || (warmShaders.seen = new WeakSet());
+  try { scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms) return;
+    for (const m of ms) for (const k in m) { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); renderer.initTexture(t); } } }); } catch (e) {}
 }
 function autoCard(S, m) {
   const tok = G.token; let ok = 0, t = 0;

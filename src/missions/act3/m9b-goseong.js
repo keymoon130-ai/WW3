@@ -82,6 +82,35 @@ function gsWarSky(S) {
     else if (r < 0.75) { const x0 = rand(-260, 260); for (let k = 0; k < randi(2, 4); k++) S.later(k * rand(0.6, 1.6), () => airPass(Math.random() < 0.4 ? 'osprey' : 'cobra', [x0 + k * rand(18, 30), rand(38, 70), 700 + rand(0, 80)], [x0 + rand(-160, 160), rand(50, 90), -1300], { speed: rand(40, 52), tilt: 0.9 })); }
     else { const n = randi(3, 6); for (let k = 0; k < n; k++) S.later(k * 0.25, () => { const fx = rand(-500, 500), fz = rand(500, 800); gsShipShot(v3(fx, 10, fz), gsShipAim(), rand(6, 8)); }); } });
 }
+/* the landing's own air: something of ours over the beach every few seconds while the boats go in and the Marines fight up off the sand.
+   Gunship pairs come in over the boats and rocket the waterfront, F-35Bs bomb the town behind it, Ospreys and Super Stallions lift
+   the next wave inland, a pair of Cobras runs the length of the beach. Every pass its own height, speed, spacing and line */
+function gsLandAir(S) {
+  if (G.gsAir && G.gsAir.tok === G.token && G.updaters.includes(G.gsAir.h)) return G.gsAir;
+  let next = 1, last = -1;
+  const shore = () => { const live = aliveEnemies().filter((e) => e.pos.z < -30 && e.pos.z > -130 && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) > 28);
+    return live.length && Math.random() < 0.6 ? pick(live) : [rand(-110, 120), rand(-48, -70)]; };
+  const inland = () => { let x = rand(-260, 260); if (Math.abs(x) < 30) x += Math.sign(x || 1) * 40; return [x, rand(-170, -440)]; };
+  const h = S.every(0.5, () => { if (G.cut || (next -= 0.5) > 0) return; next = rand(3, 6);
+    let r; do r = randi(0, 4); while (r === last && Math.random() < 0.8); last = r;
+    const bx = P.pos.x + rand(-140, 140), sea = Math.max(P.pos.z, 0) + rand(520, 720);
+    if (r === 0) { // two Cobras in over the boats, rockets into the houses on the front
+      const n = Math.random() < 0.3 ? 3 : 2; for (let k = 0; k < n; k++) S.later(k * rand(0.5, 1.4), () => { const x = bx + k * rand(14, 26) * (k % 2 ? -1 : 1), y = rand(24, 40);
+        airPass('cobra', [x, y, sea + k * rand(10, 40)], [x + rand(-90, 90), y + rand(4, 14), -900], { speed: rand(47, 56), rockets: [shore(), shore()] }); }); }
+    else if (r === 1) { // F-35Bs low and fast, bombs on the town behind the beach
+      const n = randi(2, 3), x0 = rand(-200, 200), y0 = rand(70, 120); for (let k = 0; k < n; k++) S.later(k * rand(0.35, 0.8), () => { const [tx, tz] = inland(), [ux, uz] = inland();
+        jetPass([x0 + k * rand(25, 45), y0 + k * rand(6, 14), sea + 300], [tx + rand(-60, 60), y0 + rand(20, 50), -1600], { speed: rand(230, 270), bombs: [[tx, tz], [ux, uz]], noPlayer: true, dmg: 0, pool: true }); }); }
+    else if (r === 2) { // the next wave lifting inland: Ospreys, staggered
+      const n = randi(2, 4), x0 = rand(-260, 220); for (let k = 0; k < n; k++) S.later(k * rand(0.8, 2.2), () => { const y = rand(48, 86), x = x0 + k * rand(20, 36) + rand(-8, 8);
+        airPass('osprey', [x, y, sea + k * rand(20, 60)], [x + rand(-180, 60), y + rand(4, 18), -1300], { tilt: rand(0.8, 1.05), speed: rand(40, 50) }); }); }
+    else if (r === 3) { // a pair of Cobras along the beach, low over the surf, raking the front as they go
+      const dir = Math.random() < 0.5 ? 1 : -1, z0 = rand(18, 60); for (let k = 0; k < 2; k++) S.later(k * rand(0.7, 1.3), () => { const y = rand(20, 32), z = z0 + k * rand(10, 22);
+        airPass('cobra', [-dir * 700, y, z], [dir * 700, y + rand(2, 10), z + rand(-40, 30)], { speed: rand(46, 54), rockets: [shore(), shore(), shore()] }); }); }
+    else { // jets high over the whole landing, and a gunship pair off at the edge of sight
+      const y = rand(150, 260), z = rand(-600, 200), dir = Math.random() < 0.5 ? 1 : -1; for (let k = 0; k < randi(2, 4); k++) S.later(k * rand(0.3, 0.8), () => jetPass([-dir * 1500, y + k * 12, z + k * 40], [dir * 1500, y + rand(-20, 30), z + rand(-150, 150)], { speed: rand(240, 290), noPlayer: true, dmg: 0, pool: true }));
+      const x0 = rand(-500, -250) * dir; for (let k = 0; k < 2; k++) S.later(1 + k * 0.9, () => airPass('cobra', [x0 + k * 22, rand(30, 46), 600], [x0 + rand(-100, 100), 40, -900], { speed: rand(46, 52) })); } });
+  return (G.gsAir = { h, tok: G.token });
+}
 /* the hovercraft's tanks are ROK Marine K2s: swap the generic deck tanks for K2 meshes at the same places */
 function gsHoverK2(h) { for (const t of h.userData.tanks) { const k = makeK2Mesh(); k.root.position.copy(t.root.position); h.add(k.root); h.remove(t.root); t.root = k.root; } }
 /* a craft's deck, then its ramp, then the sand: the height under a tank driving off */
@@ -98,6 +127,7 @@ defMission({
   dateText: '2032년 3월 15일 05:40', dateShort: '2032.03.15', place: '동해 · 강원도 고성 거진', placeShort: '고성', who: '에단 콜 하사 · 미 해병대', whoShort: '에단 콜',
   env: { sky: [0x6e7884, 0x9aa0a6, 0xb8b2a8], glow: 0xe8b080, glowDir: [0.15, 0.08, 1], fog: 0x969ba0, fogD: 0.0032, hemi: [0xc0c6cc, 0x5e5a52, 0.95], sun: [0xf2d6b8, 0.9], sunDir: [0.25, 0.32, 1], snow: 0, viewDist: 170, battle: 0.45, windSnd: 0.55, exposure: 1.1, flashes: 0.55, flashDir: [0, -1] },
   allyStyle: 'usmc', loadout: { weapons: ['usrifle', 'pistol'], nades: 4 },
+  cardAt: 'manual', // the title card types itself in three seconds after our head comes up out of the hatch
   bounds: [-78, -505, 208, 330],
   build(S) { buildGoseongTown(); G.gsT = null; G.swayMul = 1.6; G.vehSlope = true; },
   phases: [
@@ -150,10 +180,11 @@ defMission({
         // up through the hatch: the whole landing at once
         SFX.metal(mine.root.position.clone().add(v3(0, 2.4, 1))); if (mine.turret) mine.turret.position.x = 1.05;
         { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(-1.05, -0.25, k); P.ride.off[1] = lerp(0.3, 1.32, k); P.ride.off[2] = lerp(-0.5, 1.0, k); P.yaw = lerp(y0, 0.12, k); P.pitch = lerp(0.02, 0.03, k); }); }
-        P.hideVM = false; G.bossMusic = true; G.musicMin = 0.7;
+        P.hideVM = false; G.bossMusic = true; G.musicMin = 0.7; S.missionCard(1.0 + 3); /* the hatch tween is 1 s: head out, then three seconds of the beach before the card */
         // the Cobras go in over us and rocket the waterfront; the troop lift behind them; one of ours hit on the way in
         S.later(1.5, () => { airPass('cobra', [-40, 32, mine.root.position.z + 240], [-60, 36, -900], { speed: 50, rockets: [[-24, -48], [30, -50]] }); airPass('cobra', [58, 28, mine.root.position.z + 280], [40, 32, -900], { speed: 52, rockets: [[60, -52], [-4, -70]] }); S.radio('바이퍼 2-1', '바이퍼 2-1, 해안도로 건물 로켓 사격. 블루 투, 머리 숙여.', { dur: 3 }); });
         S.later(6, () => { for (const [x, d, y] of [[-150, 0, 62], [-112, 40, 70], [-180, 70, 58]]) airPass('osprey', [x, y, 760 + d], [x - 80, y + 10, -1200 + d], { tilt: 0.9, speed: rand(42, 48) }); S.radio('레드 플라이트', '레드 플라이트, 내륙 강하 지점으로. 7번 국도 서쪽.', { dur: 2.8 }); });
+        S.later(13, () => gsLandAir(S));
         S.later(10, () => { for (let k = 0; k < 3; k++) S.later(k * rand(0.3, 0.7), () => jetPass([-300 + k * 40, 70 + k * 8, 700], [-200 + k * 60, 110, -1400], { speed: 250, bombs: [[-180 + k * 30, -560], [-140 + k * 30, -600]], noPlayer: true, dmg: 0 })); });
         const geysers = S.every(0.6, () => { const mp = mine.root.position; const near = Math.random() < 0.16; const p = near ? v3(mp.x + pick([-1, 1]) * rand(9, 16), 0, mp.z + rand(-14, 6)) : v3(mp.x + rand(-70, 70), 0, mp.z + rand(-70, 20)); if (p.z < 14) return; FX.splash(p, near ? 6 : rand(2.5, 4.5)); SFX.explosion(p, near ? 1.5 : 0.8); flashLight(p.clone().add(v3(0, 2, 0)), 0xffb070, near ? 60 : 30, near ? 120 : 80, 0.2); if (p.distanceTo(mp) < 22) G.shake += near ? 0.6 : 0.35;
           if (near) for (let i = 0; i < 40; i++) particle({ x: p.x, y: 1, z: p.z, vx: (mp.x - p.x) * rand(0.2, 0.5), vy: rand(6, 14), vz: (mp.z - p.z) * rand(0.2, 0.5), life: 1.6, size: 0.8, size1: 2.6, alpha: 0.7, color: [0.85, 0.9, 0.93], grav: 9 }); });
@@ -209,6 +240,7 @@ defMission({
         for (const k of ['lopez', 'reyes', 'miller', 'brooks']) { const a = S.sq[k]; if (a) { a.m.root.visible = true; a._out = true; } }
         if (!G.gsFleet || G.gsFleet.tok !== G.token) { G.gsAshore = true; G.gsFleet = { h: S.every(2.2, () => gsShipShot(v3(rand(-400, 400), 12, rand(560, 800)), gsShipAim(), rand(6, 8))), tok: G.token }; }
         G.gsAshore = true; G.gsSky = gsWarSky(S); G.hitMul = 0.75;
+        const air = gsLandAir(S);
         // the defenders: the first row of houses over the coastal road, their roofs, a machine gun in sandbags at the corner of the main street
         for (const [x, L] of [[-30, 6], [18, 6], [44, 5], [-58, 5]]) sandbags(x, -45.2, L, 0);
         sandbagRing(-14, -50, 2.2, Math.PI / 2);
@@ -246,7 +278,7 @@ defMission({
           [5, -68, { run: true, fight: 'v1', leave: 4, fightMax: 18 }],
           [5, -88, { crouch: true, fight: 'v1', leave: 1, fightMax: 18 }],
         ], { follow: GS_FOL, label: '로페즈 중위를 따라 해안 마을로', waitDist: 16 });
-        S.stop(mortars); pr.stop(); S.stop(mgFire);
+        S.stop(mortars); pr.stop(); S.stop(mgFire); S.stop(air.h); G.gsAir = null;
         for (const a of aliveEnemies()) if (hiddenFromView(a.pos)) a.remove();
         { const t0 = G.time; await S.until(() => !G.gsT || G.gsT.list.every((v) => v.pos.z < -40) || G.time - t0 > 25); }
         await S.say('로페즈 중위', '해안 확보. 전차 붙었다. 전차 뒤에 붙어서 큰길로 올라간다.', { dur: 3.2 });

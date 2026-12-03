@@ -36,7 +36,21 @@ const INSIG = { plane: new THREE.PlaneGeometry(1, 1), _m: {},
   cn() { return this.m('cnflag', (g, w, h) => { g.fillStyle = '#d42a1e'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2cc30'; this.starPath(g, 30, 34, 20, 8); g.fill(); for (const [x, y] of [[62, 14], [72, 30], [72, 50], [62, 64]]) { this.starPath(g, x, y, 7, 3); g.fill(); } }, 128, 88); },
   ru() { return this.m('ruflag', (g, w, h) => { g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, w, h / 3); g.fillStyle = '#1f4fa8'; g.fillRect(0, h / 3, w, h / 3); g.fillStyle = '#d42a1e'; g.fillRect(0, 2 * h / 3, w, h / 3 + 1); }, 128, 84); },
 };
+/* building a soldier is mostly merging his parts (≈70 ms a man). Every man of one kind comes out the same before his face goes on, so
+   the merged body is built once per kind (per mission) and each new man is a copy sharing its geometry and materials (≈3 ms):
+   no hitch when a squad or a wave of fifty appears at once. The workshop (wsNoMerge) still builds every one from parts. */
+const SOLT = {}, SOLK = ['hm0', 'hips', 'legL', 'legR', 'kneeL', 'kneeR', 'torso', 'head', 'armR', 'armL', 'elR', 'elL', 'gun', 'muzzle'];
 function makeSoldierMesh(styleName, o = {}) {
+  if (G.wsNoMerge) return buildSoldierMesh(styleName, o);
+  const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || ''].join('|'); let t = SOLT[key];
+  if (!t || t.tok !== G.token) { const m0 = buildSoldierMesh(styleName, Object.assign({}, o, { _tpl: true })); for (const k of SOLK) if (m0[k]) m0[k].userData.sk = k; t = SOLT[key] = { tok: G.token, m0, det: new Set(m0.det.map((c) => c.material)) }; }
+  const root = t.m0.root.clone(true), m = { hat: t.m0.hat, civ: t.m0.civ, root, det: [], lod: 0 };
+  root.traverse((c) => { if (c.userData.sk) m[c.userData.sk] = c; if (c.isMesh && (t.det.has(c.material) || c.geometry === INSIG.plane)) m.det.push(c); });
+  const foe = styleName.startsWith('enemy'); soldierFace(m, o.face || randomFace(foe ? 'foe' : o.civ ? 'civ' : 'rok'));
+  poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
+  return m;
+}
+function buildSoldierMesh(styleName, o = {}) {
   const st = STYLES[styleName] || STYLES.rok, civ = !!o.civ, foe = styleName.startsWith('enemy');
   const camo = mat('camo_' + st.camo, { map: st.camo }), pants = civ ? mat('civpants', { color: 0x2e3038 }) : mat('camo_' + st.pants, { map: st.pants });
   const vest = mat('vest' + st.vest, { color: st.vest, rough: 0.85 }), vest2 = mat('vest2' + st.vest, { color: new THREE.Color(st.vest).multiplyScalar(0.78).getHex(), rough: 0.9 });
@@ -121,6 +135,7 @@ function makeSoldierMesh(styleName, o = {}) {
      metres, so soldierLod hides it at a distance (a soldier drops from about 55 draw calls to about 17) */
   const small = new Set([strap, eyeM, brow, lip, skinD, glove, sole, gunM2, vest2, MATS.goggle, MATS.badge, MATS.armband]); m.det = [];
   root.traverse((c) => { if (c.isMesh && (small.has(c.material) || c.geometry === INSIG.plane)) m.det.push(c); }); m.lod = 0;
+  if (o._tpl) return m;
   soldierFace(m, o.face || randomFace(foe ? 'foe' : civ ? 'civ' : 'rok'));
   poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
   return m;
@@ -193,7 +208,11 @@ function poseSoldier(m, st, dt) {
   armIK(m.armL, m.elL, _gt2.copy(GRIP_L).applyMatrix4(g.matrix), -1);
   if (m.custom) m.custom(m, st, dt);
 }
-function soldierLod(m, d) { const l = d > 38 ? 1 : 0; if (l === m.lod || !m.det) return; m.lod = l; for (const c of m.det) c.visible = !l; }
+/* LOD: past 38 m the straps, pouches, face and gloves go; past 60 m the soldier stops casting a shadow too (a figure that far off
+   throws a smudge nobody sees, and each part costs a draw in the shadow pass: 100+ soldiers doubled the frame) */
+function soldierLod(m, d) { const l = d > 60 ? 2 : d > 38 ? 1 : 0; if (l === m.lod || !m.det) return; const was = m.lod; m.lod = l;
+  if ((l > 0) !== (was > 0)) for (const c of m.det) c.visible = !l;
+  if ((l > 1) !== (was > 1)) { if (!m.all) { m.all = []; m.root.traverse((c) => { if (c.isMesh && c.castShadow) m.all.push(c); }); } for (const c of m.all) c.castShadow = l < 2; } }
 const HELMG = new THREE.SphereGeometry(0.155, 10, 6, 0, TAU, 0, Math.PI * 0.55); HELMG.scale(1, 0.85, 1.08); HELMG.userData.keep = true;
 
 /* ---------------- faces ----------------
