@@ -13319,7 +13319,7 @@ defMission({
         S.later(2, async () => { await S.until(() => hov.every((h) => h.position.z <= h.userData.stopZ + 0.4));
           for (const h of hov) S.tween(1.2, (k) => { h.userData.ramp.rotation.x = -2.05 * k; }); await S.wait(1.4); h_off(); });
         const h_off = () => { const [hA, hB] = hov; const tanks = [];
-          const off = (h, lx, path, short) => { const t = h.userData.tanks.find((m) => Math.abs(m.root.position.x - lx) < 0.5); if (t) t.root.visible = false; const s = h.localToWorld(v3(lx, 0, 0.4)), o = h.localToWorld(v3(lx, 0, short ? -13 : -24)); return gsK2(s.x, s.z, [[o.x, o.z], ...path], { yFn: gsDeckOff(h), yaw: h.rotation.y, speed: short ? 2 : 3 }); };
+          const off = (h, lx, path, short) => { const t = h.userData.tanks.find((m) => Math.abs(m.root.position.x - lx) < 0.5); if (t) t.root.visible = false; const s = h.localToWorld(v3(lx, 0, 0.4)), o = h.localToWorld(v3(lx, 0, short ? -13 : -24)); return gsK2(s.x, s.z, [[o.x, o.z], ...path], { yFn: gsDeckOff(h), yaw: h.rotation.y, speed: short ? 2 : 5 }); };
           tanks.push(off(hA, -3, [[-32, -18], [-30, -30], [-14, -40], [-1.0, -50], [-1.0, -58]]));
           tanks.push(off(hB, 3, [[42, -18], [42, -30], [16, -40], [1.0, -46]]));
           S.later(5, () => { const bt = [off(hA, 3, [], true), off(hB, -3, [], true)]; for (const v of bt) v.o.anchor = true; for (const v of tanks) v.o.pass = bt; }); // rolls just off the ramp and stops: never into the lane the first pair took // the second pair stays on the beach, firing up into the town
@@ -13339,7 +13339,7 @@ defMission({
         ], { follow: GS_FOL, label: '로페즈 중위를 따라 해안 마을로', waitDist: 16 });
         S.stop(mortars); pr.stop(); S.stop(mgFire); S.stop(air.h); G.gsAir = null;
         for (const a of aliveEnemies()) if (hiddenFromView(a.pos)) a.remove();
-        { const t0 = G.time; await S.until(() => !G.gsT || G.gsT.list.every((v) => v.pos.z < -40) || G.time - t0 > 25); }
+        { const t0 = G.time; await S.until(() => !G.gsT || G.gsT.list.some((v) => v.pos.z < -40) || G.time - t0 > 8); } /* the lead tank on the road is enough: the street push hands both on from wherever they are */
         await S.say('로페즈 중위', '해안 확보. 전차 붙었다. 전차 뒤에 붙어서 큰길로 올라간다.', { dur: 3.2 });
       },
     },
@@ -13352,7 +13352,7 @@ defMission({
         G.gsAshore = true; G.hitMul = 0.75;
         // the tank already further up the street leads; the other follows in its tracks (a single file up a 13 m street)
         const tk = gsTanks(S, -60, -48).slice().sort((a, b) => a.pos.z - b.pos.z), t1 = tk[0], t2 = tk[1];
-        const push = S.armorPush([{ v: t1, path: [[0, -120], [0, -160], [-0.6, -199]], speed: 2.8 }, { v: t2, path: [[0.4, -100], [0.6, -140], [0.6, -166]], speed: 2.6 }], { lead: 18 });
+        const push = S.armorPush([{ v: t1, path: [...(t1.pos.z > -46 ? [[-1.0, -47]] : []), [0, -120], [0, -160], [-0.6, -199]], speed: 6.2 }, { v: t2, path: [...(t2.pos.z > -46 ? [[1.0, -47]] : []), [0.4, -100], [0.6, -140], [0.6, -166]], speed: 5.6 }], { lead: 16 }); /* fast enough to pass the squad and lead up the street (at 2.8 m/s they came 40 m behind and we waited at the top for them) */
         // the street ahead: men on the roofs and balconies either side, riflemen behind the parked cars, more coming down the side alleys
         gsRoofMen('v2', 0, -100, 0, -200, 14, { r: 20 });
         for (let i = 0; i < 10; i++) enemy(pick([-1, 1]) * rand(4.6, 6), rand(-115, -200), { tag: 'v2', hold: Math.random() < 0.5, view: 120, crouch: Math.random() < 0.6, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
@@ -13368,7 +13368,7 @@ defMission({
           [4.6, -176, { crouch: true, fight: 'v2', leave: 3, fightMax: 14 }],
           [5.2, -184, { crouch: true }],
         ], { follow: GS_FOL, label: '전차와 함께 큰길 진격', waitDist: 16 });
-        { const tw = G.time + 14; await S.until(() => t1.pos.z < -194 || G.time > tw || !t1.alive); }
+        { const tw = G.time + 5; await S.until(() => t1.pos.z < -194 || G.time > tw || !t1.alive); }
         // the ambush: two AT men, one on a roof up the street, one at the corner of 중앙로
         const roof = (G.gsB || []).filter((b) => b.flat && b.x < -6 && b.x > -22 && b.z < -214 && b.z > -246)[0];
         const a1p = roof ? v3(clamp(-6.5, roof.x0 + 0.8, roof.x1 - 0.8), roof.top, clamp(-226, roof.z0 + 0.8, roof.z1 - 0.8)) : v3(-8, G.groundAt(-8, -230) + 7, -230), a2p = v3(5.4, G.groundAt(5.4, -244), -244);
