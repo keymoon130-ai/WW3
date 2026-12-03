@@ -300,16 +300,19 @@ defMission({
         P.yaw = Math.PI; P.noFire = true; P.hideVM = true;
         await S.until(() => mine.state === 'beached');
         G.shake += 0.6; SFX.metal(mine.root.position); await S.wait(0.6);
+        const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' };
+        const mp = mine.root.position; const rearZ = mp.z + 6.5;
+        squad(S, [{ key: 'park', name: names.park, x: mp.x - 0.8, z: rearZ }, { key: 'lee', name: names.lee, x: mp.x + 2, z: rearZ + 0.6 }, { key: 'yoon', name: names.yoon, x: mp.x - 2, z: rearZ + 0.8 }, { key: 'han', name: names.han, x: mp.x + 0.4, z: rearZ + 2 }]); /* out first, behind the closed ramp: when it drops they are already going */
         await S.tween(0.9, (k) => { mine.ramp.rotation.x = k * 1.9; }, (t) => t * t); /* all the way down: past level until its lip bites into the sand */
         if (mine.redLight) mine.redLight.intensity = 0;
         S.stop(ping); S.stop(mg); S.stop(geysers); S.stop(shore); eng.stop();
         G.bossMusic = null; G.musicMin = 0.5; S.later(20, () => { G.musicMin = 0; });
-        const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' };
-        const mp = mine.root.position; const rearZ = mp.z + 6.5;
-        if (mine.interior) mine.root.remove(mine.interior);
-        P.ride = null; P.locked = false; P.noFire = false; P.hideVM = false;
-        S.player(mp.x + 0.8, rearZ + 1.2, 0, 0); P.pos.y = G.groundAt(P.pos.x, P.pos.z);
-        squad(S, [{ key: 'park', name: names.park, x: mp.x - 0.8, z: rearZ }, { key: 'lee', name: names.lee, x: mp.x + 2, z: rearZ + 0.6 }, { key: 'yoon', name: names.yoon, x: mp.x - 2, z: rearZ + 0.8 }, { key: 'han', name: names.han, x: mp.x + 0.4, z: rearZ + 2 }]);
+        /* out the back on our own feet: up off the bench, along the troop compartment and down the ramp onto the sand behind the others */
+        { const root = mine.root, from = P.ride.off.slice(), foot = root.worldToLocal(v3(mp.x + 0.8, G.groundAt(mp.x + 0.8, rearZ + 1.2), rearZ + 1.2)), mid = [from[0] * 0.5, from[1] + 0.05, (from[2] + foot.z) * 0.5]; P.hideVM = false; P.crouchOn = true;
+          await S.tween(1.5, (k) => { const a = k < 0.5 ? from : mid, b = k < 0.5 ? mid : [foot.x, foot.y, foot.z], u = k < 0.5 ? k * 2 : (k - 0.5) * 2; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(a[j], b[j], u); P.bob += 0.2; if (k > 0.6) P.yaw = lerp(Math.PI, Math.PI * 2, smooth((k - 0.6) / 0.4)); }, (k) => k); SFX.step(false); } /* turning inland as the feet hit the sand */
+        const out = P.pos.clone(); if (mine.interior) mine.root.remove(mine.interior);
+        P.ride = null; P.locked = false; P.noFire = false; P.hideVM = false; P.crouchOn = false;
+        setPlayer(out.x, out.z, P.yaw); P.pos.y = G.groundAt(P.pos.x, P.pos.z);
         acvs.forEach((a) => { if (a.sunk || a === mine) return; S.later(rand(0.3, 2.4), () => { if (a.state !== 'beached') return; S.tween(0.9, (k) => { a.ramp.rotation.x = k * 1.9; }); const ap = a.root.position;
           const men = []; for (let k = 0; k < 4; k++) men.push(ally(ap.x + rand(-1.2, 1.2), ap.z + 7 + k, { hp: 90 }));
           S.later(rand(0.4, 1.4), () => { for (const m of men.slice(0, randi(0, 2))) { if (!m.alive) continue; FX.blood(m.chest(v3())); m.die(); } }); for (const m of men) beachRun(m, -392); }); });

@@ -198,9 +198,9 @@ function makeK808Mesh(col = 0x56603f, real = false) {
   for (let i = 0; i < 3; i++) mk(det, VB(0.16, 0.08, 0.06), M.gl, -0.75 + i * 0.2, 1.62, -2.6 + i * 0.03, -0.5);
   mk(det, VB(0.65, 0.08, 0.65), M.m2, -0.7, 1.67, -2.2, 0.48);
   for (const s of [-1, 1]) { mk(det, VB(0.32, 0.16, 0.12), M.lamp, s * 1.0, 1.08, -3.45, -0.7); mk(det, VB(0.16, 0.18, 0.2), M.steel, s * 0.7, 0.62, -3.5); mk(det, VC(0.16, 0.16, 0.3, 12), M.dk, s * 0.75, 0.75, 3.52, Math.PI / 2); }
-  mk(det, VB(1.3, 1.2, 0.06), M.m2, 0.15, 1.25, 3.48); mk(det, VB(0.3, 0.1, 0.06), M.steel, 0.55, 1.25, 3.52); for (const s of [-1, 1]) mk(det, VB(0.18, 0.1, 0.06), M.lamp, s * 1.1, 1.7, 3.5);
+  for (const s of [-1, 1]) mk(det, VB(0.18, 0.1, 0.06), M.lamp, s * 1.1, 1.7, 3.5);
   // roof: hatches, stowage, antennas, smoke dischargers
-  mk(det, VB(0.85, 0.1, 0.85), M.m2, -0.55, 2.04, 1.0); mk(det, VC(0.42, 0.42, 0.1, 16), M.m2, 0.55, 2.04, 1.0); mk(det, VB(0.85, 0.08, 0.7), M.m2, 0, 2.04, 2.4);
+  mk(det, VB(0.85, 0.1, 0.85), M.m2, -0.55, 2.04, 1.0); mk(det, VC(0.5, 0.5, 0.06, 16), M.dk, 0.55, 2.0, 1.0); /* the commander's hatch ring; its lid is its own piece */ mk(det, VB(0.85, 0.08, 0.7), M.m2, 0, 2.04, 2.4);
   mk(det, VB(0.9, 0.32, 0.5), mat('k21crate', { color: 0x4a5236, rough: 0.8 }), -0.7, 2.18, 3.0); mk(det, VB(0.5, 0.25, 1.2), camoBr, 0.85, 2.15, 2.75);
   for (const s of [-1, 1]) mk(det, VC(0.013, 0.013, 1.3, 4), M.dk, s * 1.05, 2.65, 3.1);
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) mk(det, VC(0.045, 0.045, 0.24, 6), M.dk, s * (1.15 - i * 0.07), 2.12, -1.55 + i * 0.1, -1.0, 0, s * 0.35);
@@ -222,9 +222,31 @@ function makeK808Mesh(col = 0x56603f, real = false) {
   mk(bar, VB(0.18, 0.2, 0.9), M.dk, 0, 0, -0.1); mk(bar, VC(0.04, 0.045, 1.35, 10), M.dk, 0, 0.02, -1.15, Math.PI / 2); mk(bar, VC(0.06, 0.06, 0.18, 10), M.steel, 0, 0.02, -1.8, Math.PI / 2);
   mk(bar, VB(0.14, 0.18, 0.3), mat('k21crate', { color: 0x4a5236, rough: 0.8 }), 0.18, -0.05, 0.05);
   const muzzle = new THREE.Object3D(); muzzle.position.z = -1.92; bar.add(muzzle);
-  mergeLocal(hull); mergeLocal(det); mergeLocal(tur); mergeLocal(tdet); mergeLocal(bar);
+  /* the rear ramp, hinged along its bottom edge: up it is the back door, down it lies on the road for the section to run up into the hull */
+  const ramp = new THREE.Group(); ramp.position.set(0.15, 0.62, 3.5); root.add(ramp);
+  mk(ramp, VB(1.34, 1.26, 0.09), M.m2, 0, 0.63, 0.03); mk(ramp, VB(0.3, 0.1, 0.06), M.steel, 0.42, 0.66, 0.1); for (let i = 0; i < 6; i++) mk(ramp, VB(1.1, 0.025, 0.03), M.dk, 0, 0.18 + i * 0.17, -0.03); /* the treads on its inside face */
+  mk(ramp, VB(0.12, 1.1, 0.05), M.m, 0.62, 0.6, 0.08); mk(ramp, VB(0.12, 1.1, 0.05), M.m, -0.62, 0.6, 0.08);
+  /* the troop compartment you can sit in: floor, walls and roof lining, the two benches facing each other, dome lights, the radio stack,
+     a rifle rack, grab rails; the inner rear wall frames the doorway (from inside, the hull's own rear face is see-through) */
+  const inside = new THREE.Group(); inside.visible = false; root.add(inside);
+  const wallM = mat('k808in', { color: 0x4b5243, rough: 0.8 }), floorM = mat('k808fl', { color: 0x30332c, rough: 0.9 }), seatM = mat('k808seat', { color: 0x262a22, rough: 0.9 }), metalI = mat('k808im', { color: 0x6a6e66, rough: 0.5, metal: 0.4 });
+  const domeM = mat('k808dome', { color: 0xfff2d8, emissive: 0xffe2b0, ei: 1.4 }), ledM = mat('k808led', { color: 0x103010, emissive: 0x30ff60, ei: 1.2 }), redM = mat('k808red', { color: 0x401010, emissive: 0xff3020, ei: 0.8 });
+  mk(inside, VB(2.5, 0.04, 3.3), floorM, 0, 0.62, 1.85); for (let i = 0; i < 8; i++) mk(inside, VB(2.3, 0.012, 0.05), metalI, 0, 0.645, 0.4 + i * 0.4);
+  for (const [x0, x1] of [[-1.25, 0.13], [0.97, 1.25]]) mk(inside, VB(x1 - x0, 0.04, 3.3), wallM, (x0 + x1) / 2, 1.94, 1.85); /* the roof lining, open over the hatch */
+  for (const [z0, z1] of [[0.2, 0.58], [1.42, 3.5]]) mk(inside, VB(0.84, 0.04, z1 - z0), wallM, 0.55, 1.94, (z0 + z1) / 2);
+  for (const sx of [-1, 1]) mk(inside, VB(0.04, 1.32, 3.3), wallM, sx * 1.27, 1.28, 1.85); mk(inside, VB(2.5, 1.32, 0.04), wallM, 0, 1.28, 0.2);
+  mk(inside, VB(0.75, 1.32, 0.04), wallM, -0.895, 1.28, 3.44); mk(inside, VB(0.45, 1.32, 0.04), wallM, 1.045, 1.28, 3.44); mk(inside, VB(1.34, 0.1, 0.04), wallM, 0.15, 1.9, 3.44);
+  for (const sx of [-1, 1]) { mk(inside, VB(0.48, 0.09, 2.7), seatM, sx * 0.98, 0.98, 1.9); mk(inside, VB(0.07, 0.52, 2.7), seatM, sx * 1.2, 1.32, 1.9); for (const z of [0.8, 1.9, 3.0]) mk(inside, VB(0.05, 0.36, 0.05), metalI, sx * 0.86, 0.8, z);
+    mk(inside, VC(0.02, 0.02, 3.0, 6), metalI, sx * 0.55, 1.86, 1.9, Math.PI / 2); for (const z of [0.9, 2.2]) mk(inside, VB(0.03, 0.08, 0.08), metalI, sx * 0.55, 1.9, z); }
+  mk(inside, VB(0.34, 0.04, 0.16), domeM, -0.5, 1.915, 1.4); mk(inside, VB(0.34, 0.04, 0.16), domeM, -0.5, 1.915, 2.8); mk(inside, VB(0.12, 0.03, 0.08), redM, 0.15, 1.915, 3.25);
+  mk(inside, VB(0.42, 0.5, 0.3), mat('k808radio', { color: 0x262a24, rough: 0.6 }), -0.85, 1.38, 0.42); for (let i = 0; i < 4; i++) mk(inside, VB(0.03, 0.02, 0.01), i % 2 ? redM : ledM, -0.95 + i * 0.06, 1.5, 0.265);
+  mk(inside, VB(0.3, 0.12, 0.2), metalI, -0.85, 1.07, 0.42); for (let i = 0; i < 4; i++) { mk(inside, VB(0.04, 0.85, 0.06), mat('k808gun', { color: 0x1a1b1c, rough: 0.5, metal: 0.4 }), 0.55 + i * 0.12, 1.25, 0.27); } mk(inside, VB(0.6, 0.04, 0.1), metalI, 0.73, 1.62, 0.28);
+  const doorway = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.2), new THREE.MeshBasicMaterial({ color: 0x0c0e0b })); doorway.position.set(0.15, 1.25, 3.54); doorway.visible = false; root.add(doorway); /* the dark of the open doorway seen from outside (from inside it is see-through) */
+  /* the commander's hatch lid, hinged at its back edge */
+  const hatch = new THREE.Group(); hatch.position.set(0.55, 2.06, 1.42); root.add(hatch); mk(hatch, VC(0.42, 0.42, 0.08, 16), M.m2, 0, 0, -0.42); mk(hatch, VB(0.16, 0.06, 0.05), M.steel, 0, 0.06, -0.62);
+  mergeLocal(hull); mergeLocal(det); mergeLocal(tur); mergeLocal(tdet); mergeLocal(bar); mergeLocal(ramp); mergeLocal(inside); mergeLocal(hatch);
   root.scale.setScalar(real ? 1.04 : VSCALE); if (real) for (const w of wheels) w.userData.r = 0.52 * 1.04;
-  return { root, turret: tur, barrel: bar, muzzle, wheels, details: [det, tdet] };
+  return { root, turret: tur, barrel: bar, muzzle, wheels, details: [det, tdet], ramp, inside, hatch, doorway };
 }
 
 /* ---------------- K2 흑표, built in real metres (hull 7.5 m, 3.6 m wide, 2.4 m to the turret roof, L55 gun): wedge turret, six road wheels a side, three-tone camo ---------------- */

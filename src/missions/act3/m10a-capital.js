@@ -420,27 +420,54 @@ function giKit(S, v, sam = true) {
 }
 const giRear = (v, back = 1.6) => v.pos.clone().add(v3(Math.sin(v.yaw) * (v.size[2] + back), 0, Math.cos(v.yaw) * (v.size[2] + back)));
 /* climb in at the rear hatch: walk up to it, the view rises to the cupola, the hatch clangs shut, the engine note picks up */
-async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로') {
+/* the K808's rear ramp: down onto the road (about 2.14 rad, its lip on the tarmac) or up shut; the doorway and the compartment show while it is open */
+function k808Ramp(v, open, dur = 1.3) { const m = v.m; if (!m.ramp || v.rampOpen === open) return Promise.resolve(); v.rampOpen = open; const a0 = m.ramp.rotation.x, a1 = open ? 2.14 : 0; if (open) { m.inside.visible = true; m.doorway.visible = true; }
+  SFX.metal(v.pos); let t = 0; return new Promise((res) => G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); m.ramp.rotation.x = lerp(a0, a1, e); if (k >= 1) { if (!open) { m.doorway.visible = false; SFX.impact(v.pos); G.shake += 0.08; } else SFX.metal(v.pos); res(); return true; } })); }
+function k808Hatch(v, open, dur = 0.7) { const h = v.m.hatch; if (!h) return; const a0 = h.rotation.x, a1 = open ? -1.75 : 0; let t = 0; SFX.metal(v.pos.clone().add(v3(0, 2.5, 0))); G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur); h.rotation.x = lerp(a0, a1, k * k * (3 - 2 * k)); return k >= 1; }); }
+/* men sitting on the benches inside, faces and all, swaying with the hull: built while we are in there, gone when we are up in the hatch */
+function k808Riders(v, names) { const rigs = []; [[0.95, 1.3, -1], [0.95, 2.4, -1], [-0.95, 2.9, 1], [0.95, 3.0, -1]].slice(0, names.length).forEach(([x, z, f], i) => { const m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(names[i]) }); poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1);
+    m.hips.position.y = 0.52 / v.m.root.scale.x * 0 + 0.5; m.legL.rotation.x = m.legR.rotation.x = 1.45; m.kneeL.rotation.x = m.kneeR.rotation.x = -1.45; m.torso.rotation.x = 0.12; if (m.gun) { m.gun.rotation.x = -1.2; m.gun.position.set(0.05, 0.2, -0.3); }
+    m.root.scale.setScalar(1 / v.m.root.scale.x); m.root.position.set(x, 0.64, z); m.root.rotation.y = f > 0 ? -Math.PI / 2 : Math.PI / 2; v.m.inside.add(m.root); rigs.push(m); });
+  let t = rand(0, 5); const sway = (dt) => { if (!rigs[0].root.parent) return true; t += dt; rigs.forEach((m, i) => { m.torso.rotation.z = Math.sin(t * 1.7 + i) * 0.03 * (1 + (v.cs || 0) * 0.15); m.head.rotation.x = 0.1 + Math.sin(t * 0.9 + i * 2) * 0.05; }); }; G.updaters.push(sway);
+  return { remove() { for (const m of rigs) if (m.root.parent) m.root.parent.remove(m.root); } }; }
+/* through the motions of a feet-on-the-ground private boarding an APC: up to the back, the ramp comes down, up it and in, along to a
+   bench seat and sit (the others already sitting there), the ramp comes up and it goes dim, then up off the bench, shove the
+   commander's hatch open and stand up into it, head and shoulders out, on the gun. Never a cut, never a jump: one path, eased */
+async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로', names = null) {
   S.obj(label, giRear(v)); const mk = S.every(0.15, () => { G.objPos = giRear(v).add(v3(0, 1.2, 0)); });
+  if (v.m.ramp) k808Ramp(v, true);
   await S.until(() => { const p = giRear(v); return Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 2.6; });
   S.stop(mk); G.objPos = null;
-  await S.cut(async () => {
-    v.m.root.updateMatrixWorld(); const seat = v3(off[0], off[1], off[2]).applyMatrix4(v.m.root.matrixWorld), fwd = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw));
-    const mid = giRear(v, 0.4).add(v3(0, 1.9, 0));
-    await S.cam(mid, mid.clone().addScaledVector(fwd, 10), 0.6); SFX.metal(mid);
-    await S.cam(seat.clone().add(v3(0, 1.62, 0)), seat.clone().add(v3(0, 1.4, 0)).addScaledVector(fwd, 14), 0.9);
-    SFX.impact(seat); SFX.metal(seat); G.shake += 0.3;
-  });
-  P.ride = { obj: v.m.root, off }; P.yaw = v.yaw; P.pitch = -0.05; P.noFire = false;
+  if (!v.m.ramp) { await S.cut(async () => { v.m.root.updateMatrixWorld(); const seat = v3(off[0], off[1], off[2]).applyMatrix4(v.m.root.matrixWorld), fwd = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)); const mid = giRear(v, 0.4).add(v3(0, 1.9, 0)); await S.cam(mid, mid.clone().addScaledVector(fwd, 10), 0.6); SFX.metal(mid); await S.cam(seat.clone().add(v3(0, 1.62, 0)), seat.clone().add(v3(0, 1.4, 0)).addScaledVector(fwd, 14), 0.9); SFX.impact(seat); G.shake += 0.3; }); P.ride = { obj: v.m.root, off }; P.yaw = v.yaw; P.pitch = -0.05; P.noFire = false; return; }
+  await k808Ramp(v, true, 0.9);
+  const root = v.m.root; root.updateMatrixWorld(true); const here = root.worldToLocal(P.pos.clone()), riders = k808Riders(v, names || ['박도현 중위', '윤하린 중사']);
+  P.ride = { obj: root, off: [here.x, here.y, here.z] }; P.locked = true; P.noFire = true; P.crouchOn = false;
+  const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts]; const y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); if (look) { P.yaw = lerp(y0, v.yaw + look[0], smooth(k)); P.pitch = lerp(p0, look[1], smooth(k)); } P.bob += 0.15; }, (k) => k); };
+  // up the ramp and in, bent under the roof, along the left bench and sit
+  await walk([[0.15, 0.1, 4.6], [0.15, 0.64, 3.35], [-0.2, 0.64, 2.6], [-0.62, 0.64, 2.1]], 2.6, [0, -0.12]); P.crouchOn = true; SFX.step(false);
+  await walk([[-0.72, 0.72, 2.0]], 0.5, [-Math.PI / 2, -0.05]); /* down onto the bench, looking across at the men opposite */
+  const lamp = holdLight(); if (lamp) { lamp.color.set(0xffe2b8); lamp.distance = 6; lamp.decay = 1.5; lamp.intensity = 2.2; root.localToWorld(lamp.position.set(-0.3, 1.85, 1.9)); }
+  await S.wait(0.4); await k808Ramp(v, false, 1.4); if (v.snd && v.snd.set) {} G.shake += 0.1; await S.wait(0.6);
+  // up off the bench, under the hatch, shove it open and stand up into it
+  await walk([[0.45, 0.64, 1.1]], 0.8, [0, 0.35]); handsSet('push'); S.tween(0.7, (k) => { HANDS.k = k; }); k808Hatch(v, true); await S.wait(0.6); handsSet(null);
+  await walk([[0.45, 1.3, 1.02], [off[0], off[1], off[2]]], 0.9, [0, -0.05]); P.crouchOn = false;
+  releaseLight(lamp); riders.remove(); v.m.inside.visible = false; SFX.metal(v.pos.clone().add(v3(0, 2.6, 0)));
+  P.ride = { obj: root, off }; P.locked = false; P.noFire = false;
 }
-/* climb out of the back: the view drops from the cupola to the road behind the hull */
+/* and out: down off the hatch into the hull, the ramp drops, out down it onto the road behind */
 async function giDismount(S, v) {
   const out = giRear(v, 1.2); out.y = G.groundAt(out.x, out.z);
-  await S.cut(async () => { const back = v3(Math.sin(v.yaw), 0, Math.cos(v.yaw)); SFX.metal(out); await S.cam(out.clone().add(v3(0, 1.62, 0)), out.clone().add(v3(0, 1.5, 0)).addScaledVector(back, -12), 0.9); });
-  P.ride = null; setPlayer(out.x, out.z, v.yaw); P.vel.set(0, 0, 0);
+  if (!v.m.ramp || !P.ride) { await S.cut(async () => { const back = v3(Math.sin(v.yaw), 0, Math.cos(v.yaw)); SFX.metal(out); await S.cam(out.clone().add(v3(0, 1.62, 0)), out.clone().add(v3(0, 1.5, 0)).addScaledVector(back, -12), 0.9); }); P.ride = null; setPlayer(out.x, out.z, v.yaw); P.vel.set(0, 0, 0); return; }
+  const root = v.m.root; P.locked = true; P.noFire = true; v.m.inside.visible = true;
+  const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts]; const y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); if (look) { P.yaw = lerp(y0, v.yaw + look[0], smooth(k)); P.pitch = lerp(p0, look[1], smooth(k)); } }, (k) => k); };
+  P.crouchOn = true; await walk([[0.45, 1.3, 1.02], [0.45, 0.64, 1.15]], 0.8, [Math.PI, -0.1]); k808Hatch(v, false);
+  await k808Ramp(v, true, 1.0);
+  const loc = root.worldToLocal(out.clone()); await walk([[0.15, 0.64, 2.6], [0.15, 0.64, 3.35], [0.15, 0.1, 4.6], [loc.x, loc.y, loc.z]], 2.0, [Math.PI, 0]);
+  P.crouchOn = false; P.ride = null; setPlayer(out.x, out.z, v.yaw + Math.PI); P.vel.set(0, 0, 0); P.locked = false; P.noFire = false;
+  S.later(2.5, () => { k808Ramp(v, false, 1.4).then(() => { v.m.inside.visible = false; }); });
 }
 /* soldiers climbing into the back of a vehicle: walk to the hatch, then they are inside */
-function giEmbark(S, a, v) { if (!a || !a.alive) return; S.route(a, [[giRear(v).x, giRear(v).z, { run: true }]]).then(() => { if (a.alive) { SFX.metal(a.pos); a.remove(); } }); S.later(14, () => { if (a.alive && hiddenFromView(a.pos)) a.remove(); }); }
+function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) k808Ramp(v, true); S.route(a, [[giRear(v, 0.5).x, giRear(v, 0.5).z, { run: true }]]).then(() => { if (a.alive) { SFX.metal(a.pos); a.remove(); } }); S.later(14, () => { if (a.alive && hiddenFromView(a.pos)) a.remove(); }); }
 /* the 신월IC line: dug-in tanks on the ramps, MG nests behind the jersey barriers, riflemen. Put in place well before anyone can see it */
 function giDefenders() {
   if (G.m10aDef && G.m10aDef.tok === G.token) return G.m10aDef;

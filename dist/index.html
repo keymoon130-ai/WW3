@@ -6349,9 +6349,9 @@ function makeK808Mesh(col = 0x56603f, real = false) {
   for (let i = 0; i < 3; i++) mk(det, VB(0.16, 0.08, 0.06), M.gl, -0.75 + i * 0.2, 1.62, -2.6 + i * 0.03, -0.5);
   mk(det, VB(0.65, 0.08, 0.65), M.m2, -0.7, 1.67, -2.2, 0.48);
   for (const s of [-1, 1]) { mk(det, VB(0.32, 0.16, 0.12), M.lamp, s * 1.0, 1.08, -3.45, -0.7); mk(det, VB(0.16, 0.18, 0.2), M.steel, s * 0.7, 0.62, -3.5); mk(det, VC(0.16, 0.16, 0.3, 12), M.dk, s * 0.75, 0.75, 3.52, Math.PI / 2); }
-  mk(det, VB(1.3, 1.2, 0.06), M.m2, 0.15, 1.25, 3.48); mk(det, VB(0.3, 0.1, 0.06), M.steel, 0.55, 1.25, 3.52); for (const s of [-1, 1]) mk(det, VB(0.18, 0.1, 0.06), M.lamp, s * 1.1, 1.7, 3.5);
+  for (const s of [-1, 1]) mk(det, VB(0.18, 0.1, 0.06), M.lamp, s * 1.1, 1.7, 3.5);
   // roof: hatches, stowage, antennas, smoke dischargers
-  mk(det, VB(0.85, 0.1, 0.85), M.m2, -0.55, 2.04, 1.0); mk(det, VC(0.42, 0.42, 0.1, 16), M.m2, 0.55, 2.04, 1.0); mk(det, VB(0.85, 0.08, 0.7), M.m2, 0, 2.04, 2.4);
+  mk(det, VB(0.85, 0.1, 0.85), M.m2, -0.55, 2.04, 1.0); mk(det, VC(0.5, 0.5, 0.06, 16), M.dk, 0.55, 2.0, 1.0); /* the commander's hatch ring; its lid is its own piece */ mk(det, VB(0.85, 0.08, 0.7), M.m2, 0, 2.04, 2.4);
   mk(det, VB(0.9, 0.32, 0.5), mat('k21crate', { color: 0x4a5236, rough: 0.8 }), -0.7, 2.18, 3.0); mk(det, VB(0.5, 0.25, 1.2), camoBr, 0.85, 2.15, 2.75);
   for (const s of [-1, 1]) mk(det, VC(0.013, 0.013, 1.3, 4), M.dk, s * 1.05, 2.65, 3.1);
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) mk(det, VC(0.045, 0.045, 0.24, 6), M.dk, s * (1.15 - i * 0.07), 2.12, -1.55 + i * 0.1, -1.0, 0, s * 0.35);
@@ -6373,9 +6373,31 @@ function makeK808Mesh(col = 0x56603f, real = false) {
   mk(bar, VB(0.18, 0.2, 0.9), M.dk, 0, 0, -0.1); mk(bar, VC(0.04, 0.045, 1.35, 10), M.dk, 0, 0.02, -1.15, Math.PI / 2); mk(bar, VC(0.06, 0.06, 0.18, 10), M.steel, 0, 0.02, -1.8, Math.PI / 2);
   mk(bar, VB(0.14, 0.18, 0.3), mat('k21crate', { color: 0x4a5236, rough: 0.8 }), 0.18, -0.05, 0.05);
   const muzzle = new THREE.Object3D(); muzzle.position.z = -1.92; bar.add(muzzle);
-  mergeLocal(hull); mergeLocal(det); mergeLocal(tur); mergeLocal(tdet); mergeLocal(bar);
+  /* the rear ramp, hinged along its bottom edge: up it is the back door, down it lies on the road for the section to run up into the hull */
+  const ramp = new THREE.Group(); ramp.position.set(0.15, 0.62, 3.5); root.add(ramp);
+  mk(ramp, VB(1.34, 1.26, 0.09), M.m2, 0, 0.63, 0.03); mk(ramp, VB(0.3, 0.1, 0.06), M.steel, 0.42, 0.66, 0.1); for (let i = 0; i < 6; i++) mk(ramp, VB(1.1, 0.025, 0.03), M.dk, 0, 0.18 + i * 0.17, -0.03); /* the treads on its inside face */
+  mk(ramp, VB(0.12, 1.1, 0.05), M.m, 0.62, 0.6, 0.08); mk(ramp, VB(0.12, 1.1, 0.05), M.m, -0.62, 0.6, 0.08);
+  /* the troop compartment you can sit in: floor, walls and roof lining, the two benches facing each other, dome lights, the radio stack,
+     a rifle rack, grab rails; the inner rear wall frames the doorway (from inside, the hull's own rear face is see-through) */
+  const inside = new THREE.Group(); inside.visible = false; root.add(inside);
+  const wallM = mat('k808in', { color: 0x4b5243, rough: 0.8 }), floorM = mat('k808fl', { color: 0x30332c, rough: 0.9 }), seatM = mat('k808seat', { color: 0x262a22, rough: 0.9 }), metalI = mat('k808im', { color: 0x6a6e66, rough: 0.5, metal: 0.4 });
+  const domeM = mat('k808dome', { color: 0xfff2d8, emissive: 0xffe2b0, ei: 1.4 }), ledM = mat('k808led', { color: 0x103010, emissive: 0x30ff60, ei: 1.2 }), redM = mat('k808red', { color: 0x401010, emissive: 0xff3020, ei: 0.8 });
+  mk(inside, VB(2.5, 0.04, 3.3), floorM, 0, 0.62, 1.85); for (let i = 0; i < 8; i++) mk(inside, VB(2.3, 0.012, 0.05), metalI, 0, 0.645, 0.4 + i * 0.4);
+  for (const [x0, x1] of [[-1.25, 0.13], [0.97, 1.25]]) mk(inside, VB(x1 - x0, 0.04, 3.3), wallM, (x0 + x1) / 2, 1.94, 1.85); /* the roof lining, open over the hatch */
+  for (const [z0, z1] of [[0.2, 0.58], [1.42, 3.5]]) mk(inside, VB(0.84, 0.04, z1 - z0), wallM, 0.55, 1.94, (z0 + z1) / 2);
+  for (const sx of [-1, 1]) mk(inside, VB(0.04, 1.32, 3.3), wallM, sx * 1.27, 1.28, 1.85); mk(inside, VB(2.5, 1.32, 0.04), wallM, 0, 1.28, 0.2);
+  mk(inside, VB(0.75, 1.32, 0.04), wallM, -0.895, 1.28, 3.44); mk(inside, VB(0.45, 1.32, 0.04), wallM, 1.045, 1.28, 3.44); mk(inside, VB(1.34, 0.1, 0.04), wallM, 0.15, 1.9, 3.44);
+  for (const sx of [-1, 1]) { mk(inside, VB(0.48, 0.09, 2.7), seatM, sx * 0.98, 0.98, 1.9); mk(inside, VB(0.07, 0.52, 2.7), seatM, sx * 1.2, 1.32, 1.9); for (const z of [0.8, 1.9, 3.0]) mk(inside, VB(0.05, 0.36, 0.05), metalI, sx * 0.86, 0.8, z);
+    mk(inside, VC(0.02, 0.02, 3.0, 6), metalI, sx * 0.55, 1.86, 1.9, Math.PI / 2); for (const z of [0.9, 2.2]) mk(inside, VB(0.03, 0.08, 0.08), metalI, sx * 0.55, 1.9, z); }
+  mk(inside, VB(0.34, 0.04, 0.16), domeM, -0.5, 1.915, 1.4); mk(inside, VB(0.34, 0.04, 0.16), domeM, -0.5, 1.915, 2.8); mk(inside, VB(0.12, 0.03, 0.08), redM, 0.15, 1.915, 3.25);
+  mk(inside, VB(0.42, 0.5, 0.3), mat('k808radio', { color: 0x262a24, rough: 0.6 }), -0.85, 1.38, 0.42); for (let i = 0; i < 4; i++) mk(inside, VB(0.03, 0.02, 0.01), i % 2 ? redM : ledM, -0.95 + i * 0.06, 1.5, 0.265);
+  mk(inside, VB(0.3, 0.12, 0.2), metalI, -0.85, 1.07, 0.42); for (let i = 0; i < 4; i++) { mk(inside, VB(0.04, 0.85, 0.06), mat('k808gun', { color: 0x1a1b1c, rough: 0.5, metal: 0.4 }), 0.55 + i * 0.12, 1.25, 0.27); } mk(inside, VB(0.6, 0.04, 0.1), metalI, 0.73, 1.62, 0.28);
+  const doorway = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.2), new THREE.MeshBasicMaterial({ color: 0x0c0e0b })); doorway.position.set(0.15, 1.25, 3.54); doorway.visible = false; root.add(doorway); /* the dark of the open doorway seen from outside (from inside it is see-through) */
+  /* the commander's hatch lid, hinged at its back edge */
+  const hatch = new THREE.Group(); hatch.position.set(0.55, 2.06, 1.42); root.add(hatch); mk(hatch, VC(0.42, 0.42, 0.08, 16), M.m2, 0, 0, -0.42); mk(hatch, VB(0.16, 0.06, 0.05), M.steel, 0, 0.06, -0.62);
+  mergeLocal(hull); mergeLocal(det); mergeLocal(tur); mergeLocal(tdet); mergeLocal(bar); mergeLocal(ramp); mergeLocal(inside); mergeLocal(hatch);
   root.scale.setScalar(real ? 1.04 : VSCALE); if (real) for (const w of wheels) w.userData.r = 0.52 * 1.04;
-  return { root, turret: tur, barrel: bar, muzzle, wheels, details: [det, tdet] };
+  return { root, turret: tur, barrel: bar, muzzle, wheels, details: [det, tdet], ramp, inside, hatch, doorway };
 }
 
 /* ---------------- K2 흑표, built in real metres (hull 7.5 m, 3.6 m wide, 2.4 m to the turret roof, L55 gun): wedge turret, six road wheels a side, three-tone camo ---------------- */
@@ -12318,16 +12340,19 @@ defMission({
         P.yaw = Math.PI; P.noFire = true; P.hideVM = true;
         await S.until(() => mine.state === 'beached');
         G.shake += 0.6; SFX.metal(mine.root.position); await S.wait(0.6);
+        const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' };
+        const mp = mine.root.position; const rearZ = mp.z + 6.5;
+        squad(S, [{ key: 'park', name: names.park, x: mp.x - 0.8, z: rearZ }, { key: 'lee', name: names.lee, x: mp.x + 2, z: rearZ + 0.6 }, { key: 'yoon', name: names.yoon, x: mp.x - 2, z: rearZ + 0.8 }, { key: 'han', name: names.han, x: mp.x + 0.4, z: rearZ + 2 }]); /* out first, behind the closed ramp: when it drops they are already going */
         await S.tween(0.9, (k) => { mine.ramp.rotation.x = k * 1.9; }, (t) => t * t); /* all the way down: past level until its lip bites into the sand */
         if (mine.redLight) mine.redLight.intensity = 0;
         S.stop(ping); S.stop(mg); S.stop(geysers); S.stop(shore); eng.stop();
         G.bossMusic = null; G.musicMin = 0.5; S.later(20, () => { G.musicMin = 0; });
-        const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' };
-        const mp = mine.root.position; const rearZ = mp.z + 6.5;
-        if (mine.interior) mine.root.remove(mine.interior);
-        P.ride = null; P.locked = false; P.noFire = false; P.hideVM = false;
-        S.player(mp.x + 0.8, rearZ + 1.2, 0, 0); P.pos.y = G.groundAt(P.pos.x, P.pos.z);
-        squad(S, [{ key: 'park', name: names.park, x: mp.x - 0.8, z: rearZ }, { key: 'lee', name: names.lee, x: mp.x + 2, z: rearZ + 0.6 }, { key: 'yoon', name: names.yoon, x: mp.x - 2, z: rearZ + 0.8 }, { key: 'han', name: names.han, x: mp.x + 0.4, z: rearZ + 2 }]);
+        /* out the back on our own feet: up off the bench, along the troop compartment and down the ramp onto the sand behind the others */
+        { const root = mine.root, from = P.ride.off.slice(), foot = root.worldToLocal(v3(mp.x + 0.8, G.groundAt(mp.x + 0.8, rearZ + 1.2), rearZ + 1.2)), mid = [from[0] * 0.5, from[1] + 0.05, (from[2] + foot.z) * 0.5]; P.hideVM = false; P.crouchOn = true;
+          await S.tween(1.5, (k) => { const a = k < 0.5 ? from : mid, b = k < 0.5 ? mid : [foot.x, foot.y, foot.z], u = k < 0.5 ? k * 2 : (k - 0.5) * 2; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(a[j], b[j], u); P.bob += 0.2; if (k > 0.6) P.yaw = lerp(Math.PI, Math.PI * 2, smooth((k - 0.6) / 0.4)); }, (k) => k); SFX.step(false); } /* turning inland as the feet hit the sand */
+        const out = P.pos.clone(); if (mine.interior) mine.root.remove(mine.interior);
+        P.ride = null; P.locked = false; P.noFire = false; P.hideVM = false; P.crouchOn = false;
+        setPlayer(out.x, out.z, P.yaw); P.pos.y = G.groundAt(P.pos.x, P.pos.z);
         acvs.forEach((a) => { if (a.sunk || a === mine) return; S.later(rand(0.3, 2.4), () => { if (a.state !== 'beached') return; S.tween(0.9, (k) => { a.ramp.rotation.x = k * 1.9; }); const ap = a.root.position;
           const men = []; for (let k = 0; k < 4; k++) men.push(ally(ap.x + rand(-1.2, 1.2), ap.z + 7 + k, { hp: 90 }));
           S.later(rand(0.4, 1.4), () => { for (const m of men.slice(0, randi(0, 2))) { if (!m.alive) continue; FX.blood(m.chest(v3())); m.die(); } }); for (const m of men) beachRun(m, -392); }); });
@@ -13930,27 +13955,54 @@ function giKit(S, v, sam = true) {
 }
 const giRear = (v, back = 1.6) => v.pos.clone().add(v3(Math.sin(v.yaw) * (v.size[2] + back), 0, Math.cos(v.yaw) * (v.size[2] + back)));
 /* climb in at the rear hatch: walk up to it, the view rises to the cupola, the hatch clangs shut, the engine note picks up */
-async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로') {
+/* the K808's rear ramp: down onto the road (about 2.14 rad, its lip on the tarmac) or up shut; the doorway and the compartment show while it is open */
+function k808Ramp(v, open, dur = 1.3) { const m = v.m; if (!m.ramp || v.rampOpen === open) return Promise.resolve(); v.rampOpen = open; const a0 = m.ramp.rotation.x, a1 = open ? 2.14 : 0; if (open) { m.inside.visible = true; m.doorway.visible = true; }
+  SFX.metal(v.pos); let t = 0; return new Promise((res) => G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); m.ramp.rotation.x = lerp(a0, a1, e); if (k >= 1) { if (!open) { m.doorway.visible = false; SFX.impact(v.pos); G.shake += 0.08; } else SFX.metal(v.pos); res(); return true; } })); }
+function k808Hatch(v, open, dur = 0.7) { const h = v.m.hatch; if (!h) return; const a0 = h.rotation.x, a1 = open ? -1.75 : 0; let t = 0; SFX.metal(v.pos.clone().add(v3(0, 2.5, 0))); G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur); h.rotation.x = lerp(a0, a1, k * k * (3 - 2 * k)); return k >= 1; }); }
+/* men sitting on the benches inside, faces and all, swaying with the hull: built while we are in there, gone when we are up in the hatch */
+function k808Riders(v, names) { const rigs = []; [[0.95, 1.3, -1], [0.95, 2.4, -1], [-0.95, 2.9, 1], [0.95, 3.0, -1]].slice(0, names.length).forEach(([x, z, f], i) => { const m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(names[i]) }); poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1);
+    m.hips.position.y = 0.52 / v.m.root.scale.x * 0 + 0.5; m.legL.rotation.x = m.legR.rotation.x = 1.45; m.kneeL.rotation.x = m.kneeR.rotation.x = -1.45; m.torso.rotation.x = 0.12; if (m.gun) { m.gun.rotation.x = -1.2; m.gun.position.set(0.05, 0.2, -0.3); }
+    m.root.scale.setScalar(1 / v.m.root.scale.x); m.root.position.set(x, 0.64, z); m.root.rotation.y = f > 0 ? -Math.PI / 2 : Math.PI / 2; v.m.inside.add(m.root); rigs.push(m); });
+  let t = rand(0, 5); const sway = (dt) => { if (!rigs[0].root.parent) return true; t += dt; rigs.forEach((m, i) => { m.torso.rotation.z = Math.sin(t * 1.7 + i) * 0.03 * (1 + (v.cs || 0) * 0.15); m.head.rotation.x = 0.1 + Math.sin(t * 0.9 + i * 2) * 0.05; }); }; G.updaters.push(sway);
+  return { remove() { for (const m of rigs) if (m.root.parent) m.root.parent.remove(m.root); } }; }
+/* through the motions of a feet-on-the-ground private boarding an APC: up to the back, the ramp comes down, up it and in, along to a
+   bench seat and sit (the others already sitting there), the ramp comes up and it goes dim, then up off the bench, shove the
+   commander's hatch open and stand up into it, head and shoulders out, on the gun. Never a cut, never a jump: one path, eased */
+async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로', names = null) {
   S.obj(label, giRear(v)); const mk = S.every(0.15, () => { G.objPos = giRear(v).add(v3(0, 1.2, 0)); });
+  if (v.m.ramp) k808Ramp(v, true);
   await S.until(() => { const p = giRear(v); return Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 2.6; });
   S.stop(mk); G.objPos = null;
-  await S.cut(async () => {
-    v.m.root.updateMatrixWorld(); const seat = v3(off[0], off[1], off[2]).applyMatrix4(v.m.root.matrixWorld), fwd = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw));
-    const mid = giRear(v, 0.4).add(v3(0, 1.9, 0));
-    await S.cam(mid, mid.clone().addScaledVector(fwd, 10), 0.6); SFX.metal(mid);
-    await S.cam(seat.clone().add(v3(0, 1.62, 0)), seat.clone().add(v3(0, 1.4, 0)).addScaledVector(fwd, 14), 0.9);
-    SFX.impact(seat); SFX.metal(seat); G.shake += 0.3;
-  });
-  P.ride = { obj: v.m.root, off }; P.yaw = v.yaw; P.pitch = -0.05; P.noFire = false;
+  if (!v.m.ramp) { await S.cut(async () => { v.m.root.updateMatrixWorld(); const seat = v3(off[0], off[1], off[2]).applyMatrix4(v.m.root.matrixWorld), fwd = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)); const mid = giRear(v, 0.4).add(v3(0, 1.9, 0)); await S.cam(mid, mid.clone().addScaledVector(fwd, 10), 0.6); SFX.metal(mid); await S.cam(seat.clone().add(v3(0, 1.62, 0)), seat.clone().add(v3(0, 1.4, 0)).addScaledVector(fwd, 14), 0.9); SFX.impact(seat); G.shake += 0.3; }); P.ride = { obj: v.m.root, off }; P.yaw = v.yaw; P.pitch = -0.05; P.noFire = false; return; }
+  await k808Ramp(v, true, 0.9);
+  const root = v.m.root; root.updateMatrixWorld(true); const here = root.worldToLocal(P.pos.clone()), riders = k808Riders(v, names || ['박도현 중위', '윤하린 중사']);
+  P.ride = { obj: root, off: [here.x, here.y, here.z] }; P.locked = true; P.noFire = true; P.crouchOn = false;
+  const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts]; const y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); if (look) { P.yaw = lerp(y0, v.yaw + look[0], smooth(k)); P.pitch = lerp(p0, look[1], smooth(k)); } P.bob += 0.15; }, (k) => k); };
+  // up the ramp and in, bent under the roof, along the left bench and sit
+  await walk([[0.15, 0.1, 4.6], [0.15, 0.64, 3.35], [-0.2, 0.64, 2.6], [-0.62, 0.64, 2.1]], 2.6, [0, -0.12]); P.crouchOn = true; SFX.step(false);
+  await walk([[-0.72, 0.72, 2.0]], 0.5, [-Math.PI / 2, -0.05]); /* down onto the bench, looking across at the men opposite */
+  const lamp = holdLight(); if (lamp) { lamp.color.set(0xffe2b8); lamp.distance = 6; lamp.decay = 1.5; lamp.intensity = 2.2; root.localToWorld(lamp.position.set(-0.3, 1.85, 1.9)); }
+  await S.wait(0.4); await k808Ramp(v, false, 1.4); if (v.snd && v.snd.set) {} G.shake += 0.1; await S.wait(0.6);
+  // up off the bench, under the hatch, shove it open and stand up into it
+  await walk([[0.45, 0.64, 1.1]], 0.8, [0, 0.35]); handsSet('push'); S.tween(0.7, (k) => { HANDS.k = k; }); k808Hatch(v, true); await S.wait(0.6); handsSet(null);
+  await walk([[0.45, 1.3, 1.02], [off[0], off[1], off[2]]], 0.9, [0, -0.05]); P.crouchOn = false;
+  releaseLight(lamp); riders.remove(); v.m.inside.visible = false; SFX.metal(v.pos.clone().add(v3(0, 2.6, 0)));
+  P.ride = { obj: root, off }; P.locked = false; P.noFire = false;
 }
-/* climb out of the back: the view drops from the cupola to the road behind the hull */
+/* and out: down off the hatch into the hull, the ramp drops, out down it onto the road behind */
 async function giDismount(S, v) {
   const out = giRear(v, 1.2); out.y = G.groundAt(out.x, out.z);
-  await S.cut(async () => { const back = v3(Math.sin(v.yaw), 0, Math.cos(v.yaw)); SFX.metal(out); await S.cam(out.clone().add(v3(0, 1.62, 0)), out.clone().add(v3(0, 1.5, 0)).addScaledVector(back, -12), 0.9); });
-  P.ride = null; setPlayer(out.x, out.z, v.yaw); P.vel.set(0, 0, 0);
+  if (!v.m.ramp || !P.ride) { await S.cut(async () => { const back = v3(Math.sin(v.yaw), 0, Math.cos(v.yaw)); SFX.metal(out); await S.cam(out.clone().add(v3(0, 1.62, 0)), out.clone().add(v3(0, 1.5, 0)).addScaledVector(back, -12), 0.9); }); P.ride = null; setPlayer(out.x, out.z, v.yaw); P.vel.set(0, 0, 0); return; }
+  const root = v.m.root; P.locked = true; P.noFire = true; v.m.inside.visible = true;
+  const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts]; const y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); if (look) { P.yaw = lerp(y0, v.yaw + look[0], smooth(k)); P.pitch = lerp(p0, look[1], smooth(k)); } }, (k) => k); };
+  P.crouchOn = true; await walk([[0.45, 1.3, 1.02], [0.45, 0.64, 1.15]], 0.8, [Math.PI, -0.1]); k808Hatch(v, false);
+  await k808Ramp(v, true, 1.0);
+  const loc = root.worldToLocal(out.clone()); await walk([[0.15, 0.64, 2.6], [0.15, 0.64, 3.35], [0.15, 0.1, 4.6], [loc.x, loc.y, loc.z]], 2.0, [Math.PI, 0]);
+  P.crouchOn = false; P.ride = null; setPlayer(out.x, out.z, v.yaw + Math.PI); P.vel.set(0, 0, 0); P.locked = false; P.noFire = false;
+  S.later(2.5, () => { k808Ramp(v, false, 1.4).then(() => { v.m.inside.visible = false; }); });
 }
 /* soldiers climbing into the back of a vehicle: walk to the hatch, then they are inside */
-function giEmbark(S, a, v) { if (!a || !a.alive) return; S.route(a, [[giRear(v).x, giRear(v).z, { run: true }]]).then(() => { if (a.alive) { SFX.metal(a.pos); a.remove(); } }); S.later(14, () => { if (a.alive && hiddenFromView(a.pos)) a.remove(); }); }
+function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) k808Ramp(v, true); S.route(a, [[giRear(v, 0.5).x, giRear(v, 0.5).z, { run: true }]]).then(() => { if (a.alive) { SFX.metal(a.pos); a.remove(); } }); S.later(14, () => { if (a.alive && hiddenFromView(a.pos)) a.remove(); }); }
 /* the 신월IC line: dug-in tanks on the ramps, MG nests behind the jersey barriers, riflemen. Put in place well before anyone can see it */
 function giDefenders() {
   if (G.m10aDef && G.m10aDef.tok === G.token) return G.m10aDef;
