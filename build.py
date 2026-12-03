@@ -54,7 +54,13 @@ import shutil, base64
 mdir = os.path.join(src, 'media'); media = sorted(os.listdir(mdir)) if os.path.isdir(mdir) else []
 os.makedirs(os.path.join(d, 'dist', 'media'), exist_ok=True)
 for f in media: shutil.copyfile(os.path.join(mdir, f), os.path.join(d, 'dist', 'media', f))
-inline = '<script>window.__MEDIA = {' + ','.join('"%s":"data:%s;base64,%s"' % (f, {'.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4'}.get(os.path.splitext(f)[1].lower(), 'video/mp4'), base64.b64encode(open(os.path.join(mdir, f), 'rb').read()).decode()) for f in media) + '};</script>\n'
+# the artifact has a 16 MB ceiling: videos first, then music, as many as fit (a track left out plays the built-in score there instead)
+budget, picked = 15_400_000 - len(shell) - len(script), []
+for f in sorted(media, key=lambda f: (not f.endswith('.mp4'), f)):
+    n = (os.path.getsize(os.path.join(mdir, f)) * 4 + 2) // 3 + 64
+    if n <= budget: picked.append(f); budget -= n
+    else: print('artifact: left out', f, '(over the 16 MB limit; the hosted site has it)')
+inline = '<script>window.__MEDIA = {' + ','.join('"%s":"data:%s;base64,%s"' % (f, {'.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4'}.get(os.path.splitext(f)[1].lower(), 'video/mp4'), base64.b64encode(open(os.path.join(mdir, f), 'rb').read()).decode()) for f in picked) + '};</script>\n'
 # artifact version (skeleton supplied by host)
 open(os.path.join(d, 'dist', 'artifact.html'), 'w', encoding='utf-8').write(shell + '\n' + inline + script)
 # standalone single file
