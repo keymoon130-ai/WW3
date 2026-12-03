@@ -234,7 +234,10 @@ function makeK808Mesh(col = 0x56603f, real = false) {
   mk(inside, VB(2.5, 0.04, 3.3), floorM, 0, 0.62, 1.85); for (let i = 0; i < 8; i++) mk(inside, VB(2.3, 0.012, 0.05), metalI, 0, 0.645, 0.4 + i * 0.4);
   for (const [x0, x1] of [[-1.25, 0.13], [0.97, 1.25]]) mk(inside, VB(x1 - x0, 0.04, 3.3), wallM, (x0 + x1) / 2, 1.94, 1.85); /* the roof lining, open over the hatch */
   for (const [z0, z1] of [[0.2, 0.58], [1.42, 3.5]]) mk(inside, VB(0.84, 0.04, z1 - z0), wallM, 0.55, 1.94, (z0 + z1) / 2);
-  for (const sx of [-1, 1]) mk(inside, VB(0.04, 1.32, 3.3), wallM, sx * 1.27, 1.28, 1.85); mk(inside, VB(2.5, 1.32, 0.04), wallM, 0, 1.28, 0.2);
+  mk(inside, VB(0.04, 1.32, 3.3), wallM, 1.27, 1.28, 1.85); mk(inside, VB(2.5, 1.32, 0.04), wallM, 0, 1.28, 0.2);
+  /* the left wall in pieces round a panel low down amidships: the panel is its own piece, so a scene can tear it out */
+  mk(inside, VB(0.04, 1.32, 1.35), wallM, -1.27, 1.28, 0.875); mk(inside, VB(0.04, 1.32, 0.95), wallM, -1.27, 1.28, 3.025); mk(inside, VB(0.04, 0.64, 1.0), wallM, -1.27, 1.62, 2.05);
+  const patch = new THREE.Group(); inside.add(patch); mk(patch, VB(0.04, 0.68, 1.0), wallM, -1.27, 0.96, 2.05);
   mk(inside, VB(0.75, 1.32, 0.04), wallM, -0.895, 1.28, 3.44); mk(inside, VB(0.45, 1.32, 0.04), wallM, 1.045, 1.28, 3.44); mk(inside, VB(1.34, 0.1, 0.04), wallM, 0.15, 1.9, 3.44);
   for (const sx of [-1, 1]) { mk(inside, VB(0.48, 0.09, 2.7), seatM, sx * 0.98, 0.98, 1.9); mk(inside, VB(0.07, 0.52, 2.7), seatM, sx * 1.2, 1.32, 1.9); for (const z of [0.8, 1.9, 3.0]) mk(inside, VB(0.05, 0.36, 0.05), metalI, sx * 0.86, 0.8, z);
     mk(inside, VC(0.02, 0.02, 3.0, 6), metalI, sx * 0.55, 1.86, 1.9, Math.PI / 2); for (const z of [0.9, 2.2]) mk(inside, VB(0.03, 0.08, 0.08), metalI, sx * 0.55, 1.9, z); }
@@ -246,7 +249,7 @@ function makeK808Mesh(col = 0x56603f, real = false) {
   const hatch = new THREE.Group(); hatch.position.set(0.55, 2.06, 1.42); root.add(hatch); mk(hatch, VC(0.42, 0.42, 0.08, 16), M.m2, 0, 0, -0.42); mk(hatch, VB(0.16, 0.06, 0.05), M.steel, 0, 0.06, -0.62);
   mergeLocal(hull); mergeLocal(det); mergeLocal(tur); mergeLocal(tdet); mergeLocal(bar); mergeLocal(ramp); mergeLocal(inside); mergeLocal(hatch);
   root.scale.setScalar(real ? 1.04 : VSCALE); if (real) for (const w of wheels) w.userData.r = 0.52 * 1.04;
-  return { root, turret: tur, barrel: bar, muzzle, wheels, details: [det, tdet], ramp, inside, hatch, doorway };
+  return { root, turret: tur, barrel: bar, muzzle, wheels, details: [det, tdet], ramp, inside, hatch, doorway, patch };
 }
 
 /* ---------------- K2 흑표, built in real metres (hull 7.5 m, 3.6 m wide, 2.4 m to the turret roof, L55 gun): wedge turret, six road wheels a side, three-tone camo ---------------- */

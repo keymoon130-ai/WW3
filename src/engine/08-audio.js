@@ -165,8 +165,10 @@ function makeLoop(kind) {
   return L;
 }
 /* leaving a mission (to the menu, or restarting): every engine, rotor and sea loop and every jet stops */
+/* every sound effect (shots, blasts, engines, rotors) runs through AU.sfx: turn it down so a piece of music can carry a moment, then back */
+function duckSfx(level, secs = 2) { if (!AU.ctx) return; const g = AU.sfx.gain, t = AU.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(level, t, Math.max(0.05, secs / 3)); }
 function stopAllSounds() {
-  if (!AU.ctx) return; for (const L of [...(AU.loops || [])]) L.stop(); AU.loops = [];
+  if (!AU.ctx) return; duckSfx(1, 0.1); for (const L of [...(AU.loops || [])]) L.stop(); AU.loops = [];
   for (const v of AU.jets || []) v.stop(); AU.jets = [];
 }
 function startAmbience() { AU.wind = makeLoop('wind'); }
