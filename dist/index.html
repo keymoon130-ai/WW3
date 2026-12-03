@@ -4803,8 +4803,10 @@ function makeLoop(kind) {
   return L;
 }
 /* leaving a mission (to the menu, or restarting): every engine, rotor and sea loop and every jet stops */
+/* every sound effect (shots, blasts, engines, rotors) runs through AU.sfx: turn it down so a piece of music can carry a moment, then back */
+function duckSfx(level, secs = 2) { if (!AU.ctx) return; const g = AU.sfx.gain, t = AU.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(level, t, Math.max(0.05, secs / 3)); }
 function stopAllSounds() {
-  if (!AU.ctx) return; for (const L of [...(AU.loops || [])]) L.stop(); AU.loops = [];
+  if (!AU.ctx) return; duckSfx(1, 0.1); for (const L of [...(AU.loops || [])]) L.stop(); AU.loops = [];
   for (const v of AU.jets || []) v.stop(); AU.jets = [];
 }
 function startAmbience() { AU.wind = makeLoop('wind'); }
@@ -5691,14 +5693,16 @@ class Vehicle {
     // a side that runs into a wall, a container stack or a building is never taken, however clear of traffic it is
     const solid = (sd) => { const tx = blk.pos.x - fz * sd * off, tz = blk.pos.z + fx * sd * off; return this.wallOn(this.pos.x, this.pos.z, tx + fx * f1, tz + fz * f1) || this.wallOn(tx + fx * f1, tz + fz * f1, tx + fx * f2, tz + fz * f2); };
     let side = (bl > 0 ? -1 : 1) * (this.detours % 2 ? 1 : -1); if (!clear(side)) { if (clear(-side)) side = -side; else if (early) return false; else if (solid(side)) { if (solid(-side)) return false; side = -side; } }
-    const px = -fz * side, pz = fx * side;
-    const a1 = v3(blk.pos.x + px * off + fx * f1, 0, blk.pos.z + pz * off + fz * f1), a2 = v3(blk.pos.x + px * off + fx * f2, 0, blk.pos.z + pz * off + fz * f2);
-    let j = this.pi; while (j < this.path.length - 1 && j - this.pi < 12) { const q = this.path[j], dx = q.x - blk.pos.x, dz = q.z - blk.pos.z; if (dx * fx + dz * fz < f2 && dx * dx + dz * dz < (f2 + 25) ** 2) j++; else break; }
-    this.path.splice(this.pi, j - this.pi, a1, a2); return true;
+    /* the way back onto the route has to be clear as well: a detour out through a gap in the median must not come back across it */
+    const plan = (sd) => { const px = -fz * sd, pz = fx * sd, a1 = v3(blk.pos.x + px * off + fx * f1, 0, blk.pos.z + pz * off + fz * f1), a2 = v3(blk.pos.x + px * off + fx * f2, 0, blk.pos.z + pz * off + fz * f2);
+      let j = this.pi; while (j < this.path.length - 1 && j - this.pi < 12) { const q = this.path[j], dx = q.x - blk.pos.x, dz = q.z - blk.pos.z; if (dx * fx + dz * fz < f2 && dx * dx + dz * dz < (f2 + 25) ** 2) j++; else break; }
+      const nx = this.path[j]; return { a1, a2, j, ok: !nx || !this.wallOn(a2.x, a2.z, nx.x, nx.z) }; };
+    let pl = plan(side); if (!pl.ok && G.strictDetour) { if (clear(-side) || (!early && !solid(-side))) { const p2 = plan(-side); if (!p2.ok) return false; pl = p2; } else return false; } /* per mission (수도: a median with gaps in it); in narrow streets the strict check left nowhere to go and the column waited for ever */
+    this.path.splice(this.pi, pl.j - this.pi, pl.a1, pl.a2); return true;
   }
   /* does the strip a hull sweeps from (ax,az) to (bx,bz) cross anything solid and tall (walls, container stacks, buildings)? */
   wallOn(ax, az, bx, bz) {
-    const hw = this.size[0] + 0.25, x0 = Math.min(ax, bx) - hw, x1 = Math.max(ax, bx) + hw, z0 = Math.min(az, bz) - hw, z1 = Math.max(az, bz) + hw, L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 1.2));
+    const hw = this.size[0] + 0.25, /* a wider margin here left narrow streets (남쪽으로) with no way round anything: vehicles waited for ever */ x0 = Math.min(ax, bx) - hw, x1 = Math.max(ax, bx) + hw, z0 = Math.min(az, bz) - hw, z1 = Math.max(az, bz) + hw, L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 1.2));
     for (const c of G.colliders) { if (c.max.x < x0 || c.min.x > x1 || c.max.z < z0 || c.min.z > z1) continue;
       for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n; if (x + hw < c.min.x || x - hw > c.max.x || z + hw < c.min.z || z - hw > c.max.z) continue;
         const gy = G.groundAt(x, z); if (c.max.y > gy + 0.8 && c.min.y < gy + 2.2) return true; } } // low barriers count too: a median or a jersey wall is never driven over
@@ -6418,7 +6422,10 @@ function makeK808Mesh(col = 0x56603f, real = false) {
   mk(inside, VB(2.5, 0.04, 3.3), floorM, 0, 0.62, 1.85); for (let i = 0; i < 8; i++) mk(inside, VB(2.3, 0.012, 0.05), metalI, 0, 0.645, 0.4 + i * 0.4);
   for (const [x0, x1] of [[-1.25, 0.13], [0.97, 1.25]]) mk(inside, VB(x1 - x0, 0.04, 3.3), wallM, (x0 + x1) / 2, 1.94, 1.85); /* the roof lining, open over the hatch */
   for (const [z0, z1] of [[0.2, 0.58], [1.42, 3.5]]) mk(inside, VB(0.84, 0.04, z1 - z0), wallM, 0.55, 1.94, (z0 + z1) / 2);
-  for (const sx of [-1, 1]) mk(inside, VB(0.04, 1.32, 3.3), wallM, sx * 1.27, 1.28, 1.85); mk(inside, VB(2.5, 1.32, 0.04), wallM, 0, 1.28, 0.2);
+  mk(inside, VB(0.04, 1.32, 3.3), wallM, 1.27, 1.28, 1.85); mk(inside, VB(2.5, 1.32, 0.04), wallM, 0, 1.28, 0.2);
+  /* the left wall in pieces round a panel low down amidships: the panel is its own piece, so a scene can tear it out */
+  mk(inside, VB(0.04, 1.32, 1.35), wallM, -1.27, 1.28, 0.875); mk(inside, VB(0.04, 1.32, 0.95), wallM, -1.27, 1.28, 3.025); mk(inside, VB(0.04, 0.64, 1.0), wallM, -1.27, 1.62, 2.05);
+  const patch = new THREE.Group(); inside.add(patch); mk(patch, VB(0.04, 0.68, 1.0), wallM, -1.27, 0.96, 2.05);
   mk(inside, VB(0.75, 1.32, 0.04), wallM, -0.895, 1.28, 3.44); mk(inside, VB(0.45, 1.32, 0.04), wallM, 1.045, 1.28, 3.44); mk(inside, VB(1.34, 0.1, 0.04), wallM, 0.15, 1.9, 3.44);
   for (const sx of [-1, 1]) { mk(inside, VB(0.48, 0.09, 2.7), seatM, sx * 0.98, 0.98, 1.9); mk(inside, VB(0.07, 0.52, 2.7), seatM, sx * 1.2, 1.32, 1.9); for (const z of [0.8, 1.9, 3.0]) mk(inside, VB(0.05, 0.36, 0.05), metalI, sx * 0.86, 0.8, z);
     mk(inside, VC(0.02, 0.02, 3.0, 6), metalI, sx * 0.55, 1.86, 1.9, Math.PI / 2); for (const z of [0.9, 2.2]) mk(inside, VB(0.03, 0.08, 0.08), metalI, sx * 0.55, 1.9, z); }
@@ -6430,7 +6437,7 @@ function makeK808Mesh(col = 0x56603f, real = false) {
   const hatch = new THREE.Group(); hatch.position.set(0.55, 2.06, 1.42); root.add(hatch); mk(hatch, VC(0.42, 0.42, 0.08, 16), M.m2, 0, 0, -0.42); mk(hatch, VB(0.16, 0.06, 0.05), M.steel, 0, 0.06, -0.62);
   mergeLocal(hull); mergeLocal(det); mergeLocal(tur); mergeLocal(tdet); mergeLocal(bar); mergeLocal(ramp); mergeLocal(inside); mergeLocal(hatch);
   root.scale.setScalar(real ? 1.04 : VSCALE); if (real) for (const w of wheels) w.userData.r = 0.52 * 1.04;
-  return { root, turret: tur, barrel: bar, muzzle, wheels, details: [det, tdet], ramp, inside, hatch, doorway };
+  return { root, turret: tur, barrel: bar, muzzle, wheels, details: [det, tdet], ramp, inside, hatch, doorway, patch };
 }
 
 /* ---------------- K2 흑표, built in real metres (hull 7.5 m, 3.6 m wide, 2.4 m to the turret roof, L55 gun): wedge turret, six road wheels a side, three-tone camo ---------------- */
@@ -8535,7 +8542,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   if (!keepSub || !G.cpSub || G.cpSub.key !== idx + ':' + phase) G.cpSub = null;
   G.mission = m; G.missionIdx = idx; G.phaseI = phase;
   if (G.ffwd) endFfwd(); if (G.onLeave) { G.onLeave(); G.onLeave = null; } if (G.envReset) { G.envReset(); G.envReset = null; } G.realism = false; G.skipHold = 0; G.sqMarks = null; G.gunCam = false; G.beatFov = 0; G.gunCamPod = null; G.gunCamCockpit = null; G.atBox = null; G.worryT = G.ammoT = G.praiseT = G.multiT = -99; G.killTimes = []; G.chats = 0; G.inCredits = false; { const cr = $('credits'); if (cr) { cr.hidden = true; cr.classList.remove('on'); } }
-  G.strikeMode = null; G.m7war = null; G.m7radio = null; G.m7squads = null; G.m7sqOn = false; G.m7sky = false; G.smash = null; G.ridersName = null; G.armorFree = false; G.armorHold = false; G.vehWalls = false; G.swayMul = 1; G.vehSlope = false; G.seoulCollapse = null; G.crush = []; G.crushOn = false; G.crushers = [];
+  G.strikeMode = null; G.strictDetour = false; G.m7war = null; G.m7radio = null; G.m7squads = null; G.m7sqOn = false; G.m7sky = false; G.smash = null; G.ridersName = null; G.armorFree = false; G.armorHold = false; G.vehWalls = false; G.swayMul = 1; G.vehSlope = false; G.seoulCollapse = null; G.crush = []; G.crushOn = false; G.crushers = [];
   for (const v of AU.jets || []) v.stop(); AU.jets = [];
   G.tutShown = {}; TUT.q = []; TUT.cur = null; G.tutPos = null; { const el = $('tut'); if (el) el.classList.remove('on'); }
   if (idx === 0 && phase === 0) setTimeout(() => tut('marker', '화면의 <b>노란 마름모 ◆</b>를 따라가세요! 지금 가야 할 곳, 노려야 할 목표를 항상 가리켜요. 처음 나오는 기능은 이 노란 창이 하나씩 알려 줄 거예요.', null, 9), 0);
@@ -13823,7 +13830,7 @@ function giTrees() {
 const GT = { z0: -1500, z1: -1712, hw: 19, wall: 5, rise: 7.5, bay: 12, seg: 4 };
 /* the way out after it came down: not a passage anyone made, just the gap that happened to be left along the left shoulder where
    the roof shells fell leaning against the wall that held. GT.crawl is its centre line (it wanders where the wreckage pushed it) */
-GT.crawl = [[-13.6, -1689], [-14.3, -1694], [-13.5, -1699], [-14.6, -1704.5], [-15.3, -1709], [-14.2, -1714], [-14.8, -1719], [-14.4, -1725.2]]; /* ends with the head just out past the last of the wreck */
+GT.crawl = [[-10.7, -1681.2], [-12.1, -1684.6], [-13.6, -1689], [-14.3, -1694], /* from the hole torn in our K808's left side (it stands at -8, -1684) */ [-13.5, -1699], [-14.6, -1704.5], [-15.3, -1709], [-14.2, -1714], [-14.8, -1719], [-14.4, -1725.2]]; /* ends with the head just out past the last of the wreck */
 function gtHoleX(z) { const P_ = GT.crawl; if (z > P_[0][1] + 1 || z < P_[P_.length - 1][1] - 1) return null; for (let i = 0; i < P_.length - 1; i++) { const [ax, az] = P_[i], [bx, bz] = P_[i + 1]; if (z >= bz || i === P_.length - 2) return ax + (bx - ax) * clamp((az - z) / (az - bz), 0, 1); } return null; }
 /* the shared pieces: a roof shell and a rib length per quarter of the arch, each centred on itself so it can fall and turn about its
    own middle; a and b are its two ends in the arch's frame (x across, y up from the wall tops), for laying it down end to end */
@@ -13872,7 +13879,7 @@ function giTunnelCollapse(S, fromZ, toZ, atZ, buried = []) {
   S.later(1.0, () => { for (const v of buried) { const i = G.vehicles.indexOf(v); if (i >= 0) G.vehicles.splice(i, 1); const r = v.m.root; r.position.y -= 0.2; r.rotation.z += rand(-0.07, 0.07); r.rotation.x += rand(-0.035, 0.035); } });
   const spanSup = (x0, x1, z) => { let y = 0; for (let k = 0; k <= 6; k++) y = Math.max(y, sup(lerp(x0, x1, k / 6), z)); return y; };
   for (const b of T.bays) { const z = b.z; if (z > fromZ || z < toZ) continue;
-    let hxMax = null; if (z < -1680) for (let dz = -6; dz <= 6; dz += 1) { const h = gtHoleX(clamp(z + dz, -1724, -1689)); if (h != null) hxMax = hxMax == null ? h : Math.max(hxMax, h); }
+    let hxMax = null; if (z < -1680) for (let dz = -6; dz <= 6; dz += 1) { const h = gtHoleX(clamp(z + dz, -1724, -1689)); /* the lean-to begins past the hull; by the hull the hull itself is the roof */ if (h != null) hxMax = hxMax == null ? h : Math.max(hxMax, h); }
     const roof = [], rib = [];
     // where each quarter of the roof ends up (A = its end a, B = its end b, both world x, y)
     { let A0, B0, A3, B3;
@@ -13904,7 +13911,7 @@ function giTunnelCollapse(S, fromZ, toZ, atZ, buried = []) {
       G.updaters.push((dt) => { t += dt; let all = true;
         for (const o of mv) { const k = clamp((t - o.dl) / o.dur, 0, 1); if (k < 1) all = false; const e = k * k; o.m.position.lerpVectors(o.p0, o.to.p, e); o.m.quaternion.slerpQuaternions(o.q0, o.to.q, Math.min(1, k * 1.3)); }
         if (all) { b.down = true; FX.dust(v3(0, 1, z), 8, [0.55, 0.52, 0.48], 1.4); FX.dust(v3(-12, 1, z), 5, [0.55, 0.52, 0.48], 1.1); return true; } }); }); }
-  S.later(1.2, () => giRubble(buried)); // the rest of the heap: in while the dust is thickest
+  S.later(1.2, () => { giRubble(buried); for (const v of [...G.vehicles]) if (!v.air && v.team === 'ally' && !buried.includes(v) && v.pos.z < GT.z1 + 2 && v.pos.z > GT.z1 - 20 && Math.abs(v.pos.x) < 18) v.remove(); }); // the rest of the heap: in while the dust is thickest (and anything of ours caught at the very mouth, half under the spill, goes with it)
 }
 /* the heap under and around the fallen shells: lumps of the concrete base and the median barrier, crumpled panel, twisted steel,
    all of it lying where it fell. Along the hole it is only what happened to stop short of it: lumps and slabs to one side, the
@@ -13939,6 +13946,25 @@ function giRubble(vs) {
   for (const z of [-1701, -1715.5]) { const h = gtHoleX(z); addMesh(new THREE.CylinderGeometry(0.05, 0.4, 2.6, 8, 1, true), shaft, h + 0.4, 1.1, z, { rot: [0.25, 0, -0.35], cast: false, receive: false, dynamic: true }); }
   // and what stops anyone walking over the pile: solid either side of the hole, solid all the way across behind it
   for (let z = Z0; z > Z1 - 0.8; z -= 0.8) { const h = gtHoleX(z - 0.4); if (h == null) { if (z > GT.crawl[0][1]) addCollider(-19, 0, z - 0.8, 19, 2.4, z); continue; } addCollider(-19, 0, z - 0.8, h - 1.05, 2.4, z); addCollider(h + 1.05, 0, z - 0.8, 19, 2.4, z); }
+}
+/* what the collapse did to the inside of our K808: the roof lining caved in at the back, a bent rib of the tunnel through the roof, the
+   dome light hanging by its wires and sparking, the left-side panel torn out by a slab of tunnel wall that came through it (daylight
+   and dust past it), shards of plating round the hole; a red emergency glow. Built into the hull's own compartment */
+function giHullWreck(v) {
+  const m = v.m, ins = m.inside, M = mat('k808in', { color: 0x4b5243 }), dark = mat('gtrust', { color: 0x6a4a36, rough: 0.8 }), rib = mat('gtrib', { color: 0x2f5f90, rough: 0.6, metal: 0.4 }), conc = MT.concreteD(), edge = mat('k808torn', { color: 0x8a8f86, rough: 0.4, metal: 0.6 });
+  const g = new THREE.Group(); ins.add(g); const B = (w, h, d, mt, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(boxGeo(w, h, d), mt); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); g.add(me); return me; };
+  if (m.patch) m.patch.visible = false;
+  B(1.3, 0.05, 1.5, M, 0.45, 1.66, 2.75, 0.32, 0.1, 0.38); B(0.9, 0.05, 0.8, M, -0.5, 1.75, 0.85, -0.25, 0, -0.2); /* the roof lining down in two places */
+  g.add(Object.assign(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v3(0.9, 2.3, 1.7), v3(0.6, 1.7, 2.0), v3(0.3, 1.25, 2.35), v3(-0.1, 1.05, 2.9)]), 10, 0.07, 6), rib)));
+  for (const [y, z, w, h] of [[1.32, 1.6, 0.05, 0.3], [1.3, 2.5, 0.05, 0.35], [0.7, 1.58, 0.05, 0.22], [1.33, 2.05, 0.06, 0.05]]) B(0.06, h, w + 0.1, edge, -1.26, y, z, rand(-0.4, 0.4), 0, rand(-0.5, 0.5)); /* torn plating round the hole */
+  B(0.7, 0.5, 0.9, conc, -1.55, 0.95, 2.1, 0.2, 0.3, 0.5); B(0.35, 0.25, 0.4, conc, -0.95, 0.75, 2.4, 0.4, 0.2, 0.1); B(0.3, 0.2, 0.3, conc, -0.6, 0.7, 1.7, 0.1, 0.6, 0.3); /* the slab that came through, and its pieces on the floor */
+  const dome = B(0.34, 0.04, 0.16, mat('k808dome'), -0.5, 1.6, 1.4, 0.9, 0, 0.3); /* hanging on its wires */
+  const lamp = holdLight(); if (lamp) { lamp.color.set(0xff5030); lamp.distance = 5; lamp.decay = 1.6; }
+  let t = 0; G.updaters.push((dt) => { if (!g.parent || !ins.visible || G.mode !== 'play') { if (lamp) { releaseLight(lamp); } return !ins.visible || !g.parent; } t += dt;
+    const on = Math.sin(t * 23) > -0.2 && Math.random() > 0.1; if (lamp) { m.root.localToWorld(lamp.position.set(-0.3, 1.5, 1.6)); lamp.intensity = on ? 1.6 + Math.random() : 0.2; } dome.material = on ? mat('k808dome') : mat('k808in');
+    if (Math.random() < 0.06) { const p = m.root.localToWorld(v3(-0.5, 1.55, 1.4)); for (let i = 0; i < 8; i++) particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-1.5, 1.5), vy: rand(-2, 1), vz: rand(-1.5, 1.5), life: 0.4, size: 0.05, color: [1, 0.8, 0.4], grav: 9 }); SFX.metal(p); }
+    if (Math.random() < 0.2) { const p = m.root.localToWorld(v3(rand(-1, 1), rand(0.8, 1.8), rand(0.5, 3))); particle({ x: p.x, y: p.y, z: p.z, vx: rand(-0.2, 0.2), vy: rand(-0.1, 0.1), vz: rand(-0.2, 0.2), life: 3, size: 0.4, size1: 1.2, alpha: 0.2, color: [0.5, 0.47, 0.42], drag: 0.6 }); } });
+  m.giWreck = () => { if (lamp) releaseLight(lamp); };
 }
 /* our men crawling with us, two ahead and two behind: soldier rigs laid face down, arms reaching and pulling in turn, legs pushing,
    keeping their distance along the hole from where we are. At the far end they crawl out to either side of the mouth and stay down
@@ -14068,7 +14094,7 @@ async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로', na
   await k808Ramp(v, true, 0.9);
   const root = v.m.root; root.updateMatrixWorld(true); const here = root.worldToLocal(P.pos.clone()), riders = k808Riders(v, names || ['박도현 중위', '윤하린 중사']);
   P.ride = { obj: root, off: [here.x, here.y, here.z] }; P.locked = true; P.noFire = true; P.crouchOn = false;
-  const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts]; const y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); if (look) { P.yaw = lerp(y0, v.yaw + look[0], smooth(k)); P.pitch = lerp(p0, look[1], smooth(k)); } P.bob += 0.15; }, (k) => k); };
+  const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts]; const y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); if (look) { P.yaw = y0 + angDiff(y0, v.yaw + look[0]) * smooth(k); P.pitch = lerp(p0, look[1], smooth(k)); } P.bob += 0.15; }, (k) => k); };
   // up the ramp and in, bent under the roof, along the left bench and sit
   await walk([[0.15, 0.1, 4.6], [0.15, 0.64, 3.35], [-0.2, 0.64, 2.6], [-0.62, 0.64, 2.1]], 2.6, [0, -0.12]); P.crouchOn = true; SFX.step(false);
   await walk([[-0.72, 0.72, 2.0]], 0.5, [-Math.PI / 2, -0.05]); /* down onto the bench, looking across at the men opposite */
@@ -14085,7 +14111,7 @@ async function giDismount(S, v) {
   const out = giRear(v, 1.2); out.y = G.groundAt(out.x, out.z);
   if (!v.m.ramp || !P.ride) { await S.cut(async () => { const back = v3(Math.sin(v.yaw), 0, Math.cos(v.yaw)); SFX.metal(out); await S.cam(out.clone().add(v3(0, 1.62, 0)), out.clone().add(v3(0, 1.5, 0)).addScaledVector(back, -12), 0.9); }); P.ride = null; setPlayer(out.x, out.z, v.yaw); P.vel.set(0, 0, 0); return; }
   const root = v.m.root; P.locked = true; P.noFire = true; v.m.inside.visible = true;
-  const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts]; const y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); if (look) { P.yaw = lerp(y0, v.yaw + look[0], smooth(k)); P.pitch = lerp(p0, look[1], smooth(k)); } }, (k) => k); };
+  const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts]; const y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); if (look) { P.yaw = y0 + angDiff(y0, v.yaw + look[0]) * smooth(k); P.pitch = lerp(p0, look[1], smooth(k)); } }, (k) => k); };
   P.crouchOn = true; await walk([[0.45, 1.3, 1.02], [0.45, 0.64, 1.15]], 0.8, [Math.PI, -0.1]); k808Hatch(v, false);
   await k808Ramp(v, true, 1.0);
   const loc = root.worldToLocal(out.clone()); await walk([[0.15, 0.64, 2.6], [0.15, 0.64, 3.35], [0.15, 0.1, 4.6], [loc.x, loc.y, loc.z]], 2.0, [Math.PI, 0]);
@@ -14126,7 +14152,7 @@ defMission({
   bounds: [-60, GI.bank - 40, 60, 90],
   hitMul: 0.85,
   build(S) {
-    buildGyeongin(); G.m10aCol = null; G.m10aPush = null; G.vehWalls = true; // no hull ever ends up inside a noise wall, pier or building here
+    buildGyeongin(); G.m10aCol = null; G.m10aPush = null; G.vehWalls = true; G.strictDetour = true; // no hull ever ends up inside a noise wall, pier or building here
     squad(S, [
       { key: 'park', name: '박도현 중위', x: -4, z: 52 }, { key: 'lee', name: '리선우 병장', x: 4, z: 52 },
       { key: 'yoon', name: '윤하린 중사', x: -4, z: 56 }, { key: 'han', name: '한지운 하사', x: 4, z: 56 },
@@ -14244,7 +14270,10 @@ defMission({
       async run(S) {
         squad(S, [{ key: 'park', name: '박도현 중위', x: 2, z: GI.ramp - 54 }, { key: 'lee', name: '리선우 병장', x: -2, z: GI.ramp - 52 }, { key: 'yoon', name: '윤하린 중사', x: 4, z: GI.ramp - 51 }, { key: 'han', name: '한지운 하사', x: 0, z: GI.ramp - 49 }]);
         // the same armour drives on through the gaps in the barrier line (a restart brings it up from behind us, out of sight)
-        const pv = (G.m10aPush || []).filter((v) => v.alive), pick3 = (i) => pv[i] || null;
+        const pv = (G.m10aPush || []).filter((v) => v.alive), side = { r: pv.filter((v) => v.pos.x >= 0), l: pv.filter((v) => v.pos.x < 0) };
+        /* the slots below are two on the right carriageway and one on the left: each is filled by a vehicle already on that side, so nothing
+           is sent diagonally across the end of the median (a spare on the wrong side is left where it is) */
+        const pick3 = (i) => { const pool = i === 2 ? side.l : side.r; if (!pool.length) return null; let k = pool.findIndex((v) => (i === 0) === (v.type === 'tank')); if (k < 0) k = 0; return pool.splice(k, 1)[0]; }; /* the tank slot takes the tank if it is on that side */
         const push = S.armorPush([
           { type: 'tank', v: pick3(0), x: 8, z: GI.ramp + 60, path: [[8, GI.ramp + 20], [8, GI.ramp - 20], [8, GI.apt0 - 100], [8, GI.bank + 60]], speed: 5 }, // each stays on its own carriageway: nobody drives over the median
           { type: 'k21', v: pick3(1), x: 8, z: GI.ramp + 80, path: [[9, GI.ramp + 30], [8, GI.ramp - 20], [8, GI.apt0 - 120], [8, GI.bank + 80]], speed: 5, rpg: true, sam: true },
@@ -14322,29 +14351,33 @@ defMission({
         G.shake += 1.8; SFX.metal(mine.pos.clone().add(v3(0, 3, 0))); handsSet(null); P.locked = true; P.noFire = true;
         const env0 = Object.assign({}, G.env); S.env({ fogD: 0.012, fog: 0x8a8174, exposure: (env0.exposure ?? 1) * 0.55 }); /* the air full of dust, the light cut off by the wreck on top of us */
         S.fade(0.68, 0.12); S.blur(9, 0.2); SFX.ring(7); G.ringT = 6;
-        { const y0 = P.yaw, p0 = P.pitch, o0 = P.ride.off[1], yT = mine.yaw; let t = 0; const daze = (dt) => { t += dt; const k = Math.min(1, t / 5), w = (1 - k) * 0.09;
-            P.ride.off[1] = lerp(o0, 0.9, smooth(Math.min(1, t / 1.2))); P.yaw = lerp(y0, yT, smooth(k)) + Math.sin(t * 1.3) * w; P.pitch = lerp(p0, 0.95, smooth(k)) + Math.sin(t * 0.9 + 1) * w * 0.7; if (t >= 5) return true; }; G.updaters.push(daze); }
+        /* the blow knocks us down through the hatch into the hull: a drop, and we are flat on the compartment floor looking up at the roof
+           caving in, the hatch slammed shut and buried, the dome light hanging and sparking, a slab of the tunnel through the left side */
+        const hull = mine.m, ins = hull.inside; S.take('k21mg'); P.hideVM = true; /* torn off the gun as we go down */ if (ins) { ins.visible = true; k808Hatch(mine, false, 0.15); giHullWreck(mine); }
+        { const o0 = P.ride.off.slice(), fall = [0.25, 0.62, 1.35]; P.prone = 0; S.tween(0.45, (k) => { for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(o0[j], fall[j], k * k); P.prone = k; }, (k) => k).then(() => { G.shake += 1.2; SFX.impact(P.pos.clone()); SFX.metal(P.pos.clone()); }); }
+        { const y0 = P.yaw, p0 = P.pitch, yT = mine.yaw + 0.4; let t = 0; const daze = (dt) => { t += dt; const k = Math.min(1, t / 5), w = (1 - k) * 0.09;
+            P.yaw = y0 + angDiff(y0, yT) * smooth(k) + Math.sin(t * 1.3) * w; P.pitch = lerp(p0, 1.05, smooth(k)) + Math.sin(t * 0.9 + 1) * w * 0.7; if (t >= 5) return true; }; G.updaters.push(daze); }
         await S.wait(1.1); S.fade(0.3, 0.9); await S.wait(1.0); S.fade(0.6, 0.8); S.blur(6, 1.5); await S.wait(0.9);
         S.fade(0.2, 1.1); S.blur(3, 1.5); await S.say('서한준 이병', '으...', { dur: 1.8 });
         S.fade(0, 1.4); S.blur(0, 2.2); await S.wait(1.0);
-        await S.say('박도현 중위', '콜록... 콜록... 전원 살아있나?! 차체 완전히 깔렸다, 해치 열고 나와!', { dur: 3.4 });
-        // the hatch is jammed: both hands on it, shove, shove, and it gives
-        handsSet('push'); await S.tween(2.8, (k) => { HANDS.k = k; if (Math.random() < 0.08) { G.shake += 0.08; SFX.metal(mine.pos.clone().add(v3(0, 2.4, 0))); } }); SFX.metal(mine.pos.clone().add(v3(0, 2.6, 0)));
+        await S.say('박도현 중위', '콜록... 콜록... 전원 살아있나?! 해치 막혔다, 옆구리 뚫린 데로 기어 나와!', { dur: 3.6 }); /* from outside, through the hole */
         const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' };
         for (const k of ['park', 'han', 'yoon', 'lee']) { const a = S.sq[k]; if (a) a.remove(); }
         G.tunStep = 'crawl'; const crawl = giCrawlers(S, names, true); /* our four are already down there in the gap, coughing, getting their breath: they wait for the order */
-        /* out of the hatch without a jump: up through it, over the side of the hull and down into the wreck at the mouth of the gap,
-           bent double under the slabs; the hands push off the hatch rim and steady us on the way down */
-        handsSet(null); S.take('k21mg'); P.locked = true; handsSet('brace');
-        { const root = mine.m.root, to = root.worldToLocal(v3(GT.crawl[0][0], G.groundAt(GT.crawl[0][0], GT.crawl[0][1] + 0.6), GT.crawl[0][1] + 0.6)), a = P.ride.off.slice(), way = [a, [a[0], 2.0, a[2]], [-1.9, 1.9, a[2] - 0.4], [to.x + 0.8, to.y + 0.7, (a[2] + to.z) / 2], [to.x, to.y, to.z]];
-          P.crouchOn = true; const yw0 = P.yaw, pt0 = P.pitch; await S.tween(2.6, (k) => { HANDS.k = Math.min(1, k * 2); P.yaw = lerp(yw0, 0.08, smooth(k)); P.pitch = lerp(pt0, -0.16, smooth(k)); /* the eyes come down to the gap and the men in it */ const f = k * (way.length - 1), i = Math.min(way.length - 2, Math.floor(f)), t = smooth(f - i); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(way[i][j], way[i + 1][j], t); if (Math.random() < 0.04) SFX.metal(P.pos.clone()); }, (k) => k); }
-        P.ride = null; P.locked = false; P.prone = 0.45; P.speedMul = 0; handsSet(null);
+        /* out through the hole: roll over, eyes on the light coming in at the torn side, and drag ourselves on the forearms under the
+           wrecked bench and out through the gap in the hull plating, down onto the road under the slabs, where the gap begins */
+        P.hideVM = false; P.locked = true; handsSet('crawl'); P.crouchOn = true;
+        { const yw0 = P.yaw, pt0 = P.pitch; await S.tween(1.2, (k) => { P.yaw = yw0 + angDiff(yw0, mine.yaw + Math.PI / 2) * smooth(k); P.pitch = lerp(pt0, -0.08, smooth(k)); }); }
+        { const root = hull.root, to = root.worldToLocal(v3(GT.crawl[0][0], G.groundAt(GT.crawl[0][0], GT.crawl[0][1]), GT.crawl[0][1])), way = [P.ride.off.slice(), [-0.6, 0.62, 1.9], [-1.12, 0.64, 2.05], [-1.7, (0.64 + to.y) / 2, 2.05], [to.x, to.y, to.z]];
+          await S.tween(4.2, (k) => { HANDS.k = (k * 6) % 1; const f = k * (way.length - 1), i = Math.min(way.length - 2, Math.floor(f)), t = smooth(f - i); for (let jj = 0; jj < 3; jj++) P.ride.off[jj] = lerp(way[i][jj], way[i + 1][jj], t); P.yaw = mine.yaw + Math.PI / 2 - smooth(Math.max(0, (k - 0.6) / 0.4)) * (Math.PI / 2 - Math.atan2(-(GT.crawl[1][0] - GT.crawl[0][0]), -(GT.crawl[1][1] - GT.crawl[0][1])) + mine.yaw); if (Math.random() < 0.05) SFX.metal(P.pos.clone()); }, (k) => k); }
+        if (ins) ins.visible = false; S.later(0.2, () => { if (hull.giWreck) hull.giWreck(); });
+        P.ride = null; P.locked = false; P.prone = 1; P.speedMul = 0; handsSet(null);
         for (let i = 0; i < 24; i++) particle({ x: P.pos.x + rand(-3, 3), y: rand(0.3, 2), z: P.pos.z + rand(0.5, 4), vx: rand(-0.5, 0.5), vy: rand(0, 0.6), vz: rand(-0.5, 0.5), life: rand(4, 7), size: 0.8, size1: 2.6, alpha: 0.25, color: [0.55, 0.52, 0.48], drag: 1 });
 
         SFX.radio(); await S.radio('수도방위사령부', '치직-... 선봉 제대... 치직-... 방음터널 구역 피탄... 2차 포격 경보... 치직-...!', { dur: 4 });
         await S.say('박도현 중위', '철골 때문에 무전 안 터진다. 왼쪽 벽 밑에 틈 있다, 낮은 포복으로 빠져나간다!', { dur: 3.8 });
         // the crawl: flat on the forearms in the gap under the shells leaning on the left wall, out towards the light
-        P.crouchOn = true; P.speedMul = 0.24; P.noSprint = true; P.noFire = true; handsSet('crawl'); S.tween(0.6, (k) => { P.prone = lerp(0.45, 1, k); }); crawl.go();
+        P.crouchOn = true; P.speedMul = 0.24; P.noSprint = true; P.noFire = true; handsSet('crawl'); crawl.go();
         // no light down here: only the dust, hanging and drifting, the wreckage settling and ticking overhead
         S.env({ exposure: (env0.exposure ?? 1) * 0.42, fogD: 0.03, fog: 0x5e5850 });
         const dust = S.every(0.2, () => { for (let i = 0; i < 6; i++) particle({ x: P.pos.x + rand(-2.5, 2.5), y: rand(0.05, 0.9), z: P.pos.z + rand(-3.5, 1), vx: rand(-0.25, 0.25), vy: rand(-0.05, 0.12), vz: rand(-0.25, 0.25), life: rand(2.5, 4.5), size: rand(0.3, 0.7), size1: rand(1, 2), alpha: 0.28, color: [0.5, 0.47, 0.43], drag: 0.6 });
@@ -14375,7 +14408,7 @@ defMission({
         // out at the mouth: still flat on the ground, and that is where we stay while it plays out in front of us
         G.tunStep = 'exit'; crawl.finish(); S.stop(dust); handsSet(null); P.speedMul = 0; P.noFire = false;
         S.env({ exposure: env0.exposure, fogD: env0.fogD * 1.8, fog: env0.fog }); S.later(5, () => S.env({ fogD: env0.fogD }));
-        { const y0 = P.yaw, p0 = P.pitch; S.tween(1.4, (k) => { P.yaw = lerp(y0, -0.42, k); P.pitch = lerp(p0, 0.06, k); }); } /* eyes on the two K2s, 1호차 to the left of us, 2호차 to the right, their armour beyond */
+        { const y0 = P.yaw, p0 = P.pitch; S.tween(1.4, (k) => { P.yaw = y0 + angDiff(y0, -0.42) * k; /* the short way round: a yaw that had wound past a full turn spun the view right round */ P.pitch = lerp(p0, 0.06, k); }); } /* eyes on the two K2s, 1호차 to the left of us, 2호차 to the right, their armour beyond */
         S.obj('엎드린 채 대기');
         await S.wait(1.0);
         await S.say('박도현 중위', '머리 들지 마. 그대로 엎드려.', { dur: 2.2 });
@@ -14395,7 +14428,7 @@ defMission({
         G.tunStep = 'k2a'; await S.say('박도현 중위', '1호차 피격!', { dur: 1.6 });
         SFX.radio(); S.radio('K2 2호차', '1호차 응답 없음. 2호차 단독 교전 중. 잔여 탄 여섯 발.', { dur: 3.4 });
         // it sideslips away over their tanks to line up on 2호차
-        const prey = foes[1]; hv.to.copy(prey.pos).add(v3(-5, 30, 16)); hv.look.copy(k2b.pos); hv.sp = 12;
+        const prey = foes[3]; hv.to.set(-3, 10, -1757); hv.look.copy(k2b.pos); hv.sp = 12; /* it slides in close and low, right in the middle of the picture between our two K2s and their line: the centre of the shot */
         await S.wait(5.5);
         // out of nowhere, from behind us over the wreck of the tunnel: a missile, gone over our heads and into its tail boom
         { const tail = () => heli.pos.clone().add(v3(Math.sin(heli.yaw) * 6.5, 0.4, Math.cos(heli.yaw) * 6.5)), pr = new Proj('missile', v3(-30, 70, -1560), v3(10, -14, -160), { team: 'ally', guide: tail, turn: 7, accel: 260, vmax: 520, life: 6, noPlayer: true });
@@ -14415,16 +14448,16 @@ defMission({
         await crashed; await S.wait(0.6);
         await S.say('한지운 하사', '...뭐야. 누가 쐈어?', { dur: 1.8 });
         // the answer comes over the tunnel behind us: the music, and the army's helicopters in a wave, low over our heads and on up the road
-        G.tunStep = 'wave'; const wave = [];
-        for (let f = 0; f < 6; f++) S.later(0.6 + f * 0.8, () => { for (let k = 0; k < 4; k++) { const x = -54 + f * 19 + (k % 2) * 7 + rand(-3, 3), y = 20 + k * 5 + (f % 2) * 4, z0 = -1560 - k * 16 - rand(0, 12), attack = (f === 1 || f === 4) && k < 2;
-          wave.push(new Vehicle(attack ? 'aheli' : 'heli', x, z0, { team: 'ally', armed: false, invuln: true, y, path: [[x + rand(-6, 6), y, -1900], [x * 0.6 + 70, y + 30, -2500]], speed: rand(40, 46), onArrive: (v) => { if (v.pi >= v.path.length) v.remove(); } })); wave[wave.length - 1].cs = 42; /* already at speed: they come over flying, not from a hover */ } });
+        G.tunStep = 'wave'; const wave = []; duckSfx(0.2, 3); /* the fight goes quiet under what is coming */
+        for (let f = 0; f < 6; f++) S.later(0.6 + f * 0.8, () => { for (let k = 0; k < 4; k++) { const x = -54 + f * 19 + (k % 2) * 7 + rand(-3, 3), y = 20 + k * 5 + (f % 2) * 4, z0 = -1640 - k * 16 - rand(0, 12), attack = (f === 1 || f === 4) && k < 2;
+          wave.push(new Vehicle(attack ? 'aheli' : 'heli', x, z0, { team: 'ally', armed: false, invuln: true, y, path: [[x + rand(-6, 6), y, -1900], [x * 0.6 + 70, y + 30, -2500]], speed: rand(20, 25), onArrive: (v) => { if (v.pi >= v.path.length) v.remove(); } })); wave[wave.length - 1].cs = 22; /* slow enough to be seen going over */ /* already at speed: they come over flying, not from a hover */ } });
         /* the music comes in the moment the first of them comes over the wreck into sight above us */
-        S.until(() => wave.some((v) => v.pos.z < P.pos.z + 6)).then(() => { S.music(GI.bgm); G.bossMusic = true; G.musicMin = 0.9;
+        S.until(() => wave.some((v) => v.pos.z < P.pos.z + 6)).then(() => { const fg = MUSIC.fileGain; MUSIC.fileGain = 0.5; S.music(GI.bgm); MUSIC.fileGain = fg; G.bossMusic = true; G.musicMin = 0.9; S.later(11, () => duckSfx(0.7, 4)); S.later(24, () => duckSfx(1, 4)); /* the music up over a hushed fight, then the guns come back under it */
           /* and their two other gunships are taken out of the sky by our attack helicopters' missiles, one, then the other */
           escorts.forEach((o, i) => S.later(1.8 + i * 1.6, () => { const sh = wave.filter((v) => v.alive && v.type === 'aheli')[i] || wave[i]; const pr = new Proj('missile', sh.pos.clone().add(v3(0, -1, -3)), v3(0, -4, -120), { team: 'ally', guide: () => o.v.pos.clone(), turn: 7, accel: 260, vmax: 480, life: 6, noPlayer: true });
             S.until(() => !pr.alive || pr.pos.distanceTo(o.v.pos) < 5).then(() => { o.on = false; o.v.invuln = false; o.v.die(); explode(o.v.pos.clone(), { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); SFX.explosion(o.v.pos, 2.5); }); })); });
         S.later(2.6, () => { G.shake += 0.25; SFX.radio(); S.radio('항공 통제', '선봉 제대, 육군항공 진입한다. 지상은 머리 숙이고 위치 유지.', { dur: 3.6 }); });
-        for (let i = 0; i < 3; i++) S.later(4 + i * 1.1, () => airPass('cobra', [-24 + i * 24, 22, -1500], [-16 + i * 16, 30, -2300], { speed: 55, rockets: [[rand(-15, 15), -1880], [rand(-15, 15), -1915]] }));
+        for (let i = 0; i < 3; i++) S.later(4 + i * 1.1, () => airPass('cobra', [-24 + i * 24, 22, -1560], [-16 + i * 16, 30, -2300], { speed: 30, rockets: [[rand(-15, 15), -1880], [rand(-15, 15), -1915]] }));
         // then a guided bomb each for what is left of their armour, from high behind us
         foes.filter((v) => v.alive).forEach((tgt, i) => S.later(6.5 + i * 1.3, () => { const pr = new Proj('missile', v3(-20 + i * 20, 420, -1300), v3(0, -120, -260), { team: 'ally', guide: () => tgt.pos.clone().add(v3(0, 1.5, 0)), turn: 6, accel: 300, vmax: 700, life: 6, noPlayer: true });
           S.until(() => !pr.alive || pr.pos.distanceTo(tgt.pos) < 6).then(() => { tgt.invuln = false; tgt.die(); explode(tgt.pos.clone().add(v3(0, 2, 0)), { noPlayer: true, size: 6, dmg: 0, vdmg: 0 }); SFX.explosion(tgt.pos, 3); G.shake += 0.4; }); }));
