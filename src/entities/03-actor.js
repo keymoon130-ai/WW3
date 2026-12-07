@@ -323,6 +323,8 @@ class Actor {
     if (t.isPlayer) { spread *= 1 + Math.min(P.speed / 4.4, 1.5) * 0.55; spread /= (G.hitMul ?? 1); }
     spread *= 1 + (this.supp || 0) * 0.8; spread += Math.min(0.02, dist * 0.00015);
     const dir = _su.subVectors(tp, _sw).normalize();
+    /* our side never fires through a crowd of civilians: with people in the line, hold */
+    if (this.team === 'ally' && G.crowds) for (const c of G.crowds) if (c.ray(_sw, dir, dist - 0.8)) return;
     const gx = (Math.random() + Math.random() + Math.random() - 1.5) * spread, gy = (Math.random() + Math.random() + Math.random() - 1.5) * spread;
     const right = v3(-dir.z, 0, dir.x).normalize(), up = v3().crossVectors(right, dir);
     dir.addScaledVector(right, gx).addScaledVector(up, gy).normalize();

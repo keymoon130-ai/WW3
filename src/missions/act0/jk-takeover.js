@@ -7,7 +7,14 @@
    안은 붉은 목재 기둥 · 양쪽으로 갈라지는 대계단 · 샹들리에 · 대리석.
    ========================================================= */
 const JK = { gateZ: -44, plinth: 4, door: -100, hall0: -102, hall1: -158, land: -131, gal: -146 };
-function jkMarble() { return mat('jkmarble2', { map: 'concrete', color: 0xffffff, rough: 0.6, emissive: 0x9a968c, ei: 0.35 }); }
+/* the ground the crowd walks on: plaza, the broad steps, the plinth, inside the central flight, the landing, the side flights, the gallery */
+function jkFloor(x, z) { const P4 = JK.plinth, ax = Math.abs(x);
+  if (z > -86) return 0; if (z > -94) return ax < 65 ? Math.min(P4, (Math.floor((-86 - z) / 0.5) + 1) * 0.25) : 0;
+  if (z > -112 || ax > 28) return P4;
+  if (z > -128) return ax < 9 ? P4 + Math.min(6, Math.ceil((-112 - z) / (16 / 34)) * (6 / 34)) : P4;
+  if (z > -146) { if (ax > 16) return P4; if (z < -134 && ax > 10) return JK.landY + Math.min(4.5, Math.ceil((-134 - z) / (12 / 26)) * (4.5 / 26)); return JK.landY; }
+  return z > -158 ? JK.galY : P4; }
+function jkMarble() { return mat('jkmarble3', { map: 'concrete', color: 0xf2eee4, rough: 0.82, emissive: 0x6a665e, ei: 0.1 }); }
 function buildPalace() {
   const W = jkMarble(), gold = mat('rvgold', { color: 0xc8a040, rough: 0.4, metal: 0.3, emissive: 0x3a2a08, ei: 0.4 }), dark = MT.dark(), P4 = JK.plinth;
   /* the plinth and the broad steps up to it */
@@ -32,14 +39,14 @@ function buildPalace() {
     addBox(0, top + 0.4, -108.75, 7.2, 8.8, 0.2, gold, { collide: false }); }
   { const g0 = G.groundAt; G.groundAt = () => top + 15.8; flagPole(0, -132, 12, 'nk'); G.groundAt = g0; }
   /* the front doors (bronze, two leaves on hinges) */
-  JK.doors = []; const bronze = mat('jkbronze', { color: 0x5a3e22, rough: 0.45, metal: 0.4 });
+  JK.doors = []; const bronze = mat('jkbronze2', { map: 'metal', color: 0x6a4a2a, rough: 0.6, metal: 0.35 });
   for (const sx of [-1, 1]) { const g = new THREE.Group(); g.position.set(sx * 4, P4, JK.door - 0.1); G.world.add(g); const leaf = new THREE.Mesh(new THREE.BoxGeometry(4, 9.4, 0.3), bronze); leaf.position.set(-sx * 2, 4.7, 0); leaf.castShadow = true; g.add(leaf);
     for (let k = 0; k < 4; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.12, 0.05), gold); b.position.set(-sx * 2, 1.2 + k * 2.3, 0.18); g.add(b); }
     g.userData.col = addCollider(Math.min(sx * 4, 0), P4, JK.door - 0.4, Math.max(sx * 4, 0), P4 + 9.4, JK.door + 0.2); g.userData.sx = sx; JK.doors.push(g); }
   /* ---- the hall inside: marble floor, double staircase, red pillars, chandeliers ---- */
-  const floorM = mat('jkfloor', { color: 0x8c8276, rough: 0.18, metal: 0.1 }), wallM = mat('jkwall', { color: 0xd9c9a2, rough: 0.5 }), step = mat('jkstep', { color: 0x5e5a52, rough: 0.35 }), rail = mat('jkrail', { color: 0x1c1a18, rough: 0.4, metal: 0.3 }),
-    redW = mat('jkred', { color: 0x6a1a12, rough: 0.3, metal: 0.05 }), ceil = mat('jkceil', { color: 0xf2ead8, rough: 0.6, emissive: 0xfff2d8, ei: 0.35 });
-  addBox(0, P4 - 0.02, (JK.hall0 + JK.hall1) / 2, 56, 0.04, 56, floorM, { collide: false, cast: false });
+  const floorM = mat('jkfloor2', { map: 'concrete', color: 0x9a9084, rough: 0.5 }), wallM = mat('jkwall2', { map: 'concrete', color: 0xd9c9a2, rough: 0.85 }), step = mat('jkstep2', { map: 'concrete', color: 0x6e6a62, rough: 0.7 }), rail = mat('jkrail2', { color: 0x2a2420, rough: 0.6, metal: 0.25 }),
+    redW = mat('jkred2', { map: 'wood', color: 0x8a2a1c, rough: 0.6 }), ceil = mat('jkceil2', { map: 'concrete', color: 0xf2ead8, rough: 0.8, emissive: 0xfff2d8, ei: 0.18 });
+  addBox(0, P4 - 0.02, (JK.hall0 + JK.hall1) / 2, 56, 0.04, 56, floorM, { collide: false, cast: false, tile: 14 });
   for (const sx of [-1, 1]) addBox(sx * 27.95, P4, (JK.hall0 + JK.hall1) / 2, 0.1, H, 56, wallM, { collide: false, cast: false });
   addBox(0, P4, JK.hall1 + 0.05, 56, H, 0.1, wallM, { collide: false, cast: false }); addBox(0, top - 0.4, (JK.hall0 + JK.hall1) / 2, 56, 0.3, 56, ceil, { collide: false, cast: false });
   for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) addBox(-18 + i * 12, top - 0.5, -110 - j * 13, 8, 0.12, 8, basicMat('jklite', 0xfff6e6), { collide: false, cast: false });
@@ -89,7 +96,7 @@ function jkDropChandelier(g) {
 function buildPlaza() {
   newWorld(); G.groundAt = () => 0; G.noMusic = true;
   buildTerrain(1600, 8, 'concrete', 5, 0xc6c2b8, 0, 100);
-  addBox(0, 0, 20, 184, 0.03, 128, mat('jkpave', { map: 'concrete', color: 0xd6d2c8, rough: 0.75 }), { collide: false, tile: 8 });
+  addBox(0, 0, 20, 184, 0.03, 128, mat('jkpave2', { map: 'concrete', color: 0xc8c4ba, rough: 0.92 }), { collide: false, tile: 22 });
   roadStrip(0, 320, 30, 480, 0);
   for (const sx of [-1, 1]) for (let z = -30; z <= 70; z += 20) rvLantern(sx * 44, z, 10);
   for (const sx of [-1, 1]) for (let z = 110; z <= 520; z += 30) rvLantern(sx * 17, z, 9);
@@ -129,7 +136,13 @@ function jkStudio() {
   JK.tally = [];
   for (const [cx, cz] of [[X - 4, Z + 2], [X, Z + 3], [X + 4, Z + 2]]) { addBox(cx, 0, cz, 0.5, 1.3, 0.5, MT.dark(), { collide: false }); addBox(cx, 1.3, cz, 0.5, 0.55, 0.9, mat('jkcam', { color: 0x3a3c40, rough: 0.4 }), { collide: false }); const t = addMesh(new THREE.SphereGeometry(0.06, 8, 6), basicMat('jktally0', 0x330000), cx, 1.95, cz - 0.3, { dynamic: true }); JK.tally.push(t); }
   for (let i = -2; i <= 2; i++) { addBox(X + i * 4, 6.2, Z - 1, 0.6, 0.4, 0.6, MT.dark(), { collide: false }); glow(X + i * 4, 6.0, Z - 1, 0xfff4e0, 1.5); }
-  addBox(X + 9, 0, Z + 4, 3, 1, 6, mat('jkcon', { color: 0x2a2c30 }), {});
+  addBox(X + 9.2, 0, Z + 2.5, 2.6, 1, 5, mat('jkcon', { color: 0x2a2c30, rough: 0.6 }), {});
+  for (let k = 0; k < 4; k++) addBox(X + 9.2, 1.0, Z + 0.8 + k * 1.1, 0.8, 0.55, 0.06, mat('jkmon', { color: 0x203040, emissive: 0x3a5a7a, ei: 0.6 }), { collide: false, rotY: Math.PI / 2 });
+  /* the ceiling with its lighting grid: a closed room, no sky */
+  addBox(X, 7, Z, 22.5, 0.3, 16.5, mat('jkstc', { color: 0x15171a, rough: 0.9 }), { collide: false });
+  for (let i = -2; i <= 2; i++) addBox(X + i * 4, 6.5, Z, 0.08, 0.08, 15, MT.dark(), { collide: false, cast: false });
+  for (let j = -1; j <= 1; j++) addBox(X, 6.5, Z + j * 5, 21, 0.08, 0.08, MT.dark(), { collide: false, cast: false });
+  for (const [cx, cz] of [[X - 6, Z + 5], [X - 2, Z + 6], [X + 5, Z + 6.5]]) addBox(cx, 0.01, cz, 0.06, 0.02, 4, mat('jkcable', { color: 0x111111 }), { collide: false, cast: false, rotY: rand(-0.6, 0.6) });
   for (const [lx, lz, li] of [[X - 3, Z + 1, 26], [X + 3, Z + 1, 26], [X, Z - 6, 10]]) { const L = new THREE.PointLight(0xfff0dc, li, 16, 1.6); L.position.set(lx, 5.6, lz); G.world.add(L); }
 }
 
@@ -143,6 +156,11 @@ function jkStar(v) {
     const n = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), nm); n.position.set(sx * 1.76, 1.0, 0.4); n.rotation.y = sx * Math.PI / 2; v.m.root.add(n);
     if (v.m.turret) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), sm); t.position.set(sx * 1.24, 0.32, 0.1); t.rotation.y = sx * Math.PI / 2; v.m.turret.add(t); } }
 }
+/* off a truck bed: to the side boards, a jump down to the road (knees taking it), a step away — never a drop through the air in one frame */
+function jkHop(a, T, then) { if (!a || !a.alive || !a.pp) return; const p0 = a.pos.clone(), sy = Math.sin(T.rotation.y), cy = Math.cos(T.rotation.y), lx = a.pp.rx || 0, side = lx < 0 ? -1 : 1;
+  const out = v3(T.position.x + cy * side * 2.1 + sy * (a.pp.rz || 0), 0, T.position.z - sy * side * 2.1 + cy * (a.pp.rz || 0)); a.pp.ride = null; rvPup(a, 'idle', { y: p0.y }); let t = 0;
+  G.updaters.push((dt) => { if (!a.alive || !a.pp) return true; t += dt; const k = clamp(t / 0.75, 0, 1); a.pos.x = lerp(p0.x, out.x, k); a.pos.z = lerp(p0.z, out.z, k); a.pp.y = lerp(p0.y, 0, k * k) + Math.sin(k * Math.PI) * 0.35; a.yaw = Math.atan2(-(out.x - p0.x), -(out.z - p0.z));
+    if (k >= 1) { a.pp.y = null; if (then) then(); return true; } }); }
 /* tanks fire into the crowd; then the crowd goes over them */
 function jkTankShot(S, v, C, aim) {
   const tp = v.m.turret ? v.m.turret.getWorldPosition(v3()) : v.pos.clone().add(v3(0, 2, 0)); const dir = aim.clone().sub(tp).normalize(); const mz = tp.clone().addScaledVector(dir, 5).add(v3(0, 0.3, 0));
@@ -167,17 +185,17 @@ defMission({
   bounds: [-120, -160, 120, 560],
   build(S) {
     buildPlaza(); JK.trucks = []; JK.mine = null;
-    const C = (JK.crowd = new RvCrowd(3400));
+    const C = (JK.crowd = new RvCrowd(3600, { floor: jkFloor, tripMul: 0.5, blockers: () => { const out = []; for (const T of JK.trucks || []) out.push(...rvTruckSolids(T)); return out; } }));
     /* the plaza filling: people streaming down the boulevard and in from both sides toward the fence */
     for (let i = 0; i < 2300; i++) { const x = rand(-86, 86), z = rand(-26, 78); const k = C.add(x, z, { mode: 'walk', yaw: Math.PI * 0 }); C.set(k, 'walk', { to: [x * 0.8 + rand(-4, 4), rand(-24, 10)], then: Math.random() < 0.5 ? 'throng' : 'stand', speed: rand(0.7, 1.3) }); }
-    for (const b of JK.balc) for (let k = 0; k < 2; k++) C.add(b[0] + b[3] * rand(-0.2, 0.2), b[2] + rand(-1.5, 1.5), { y: b[1], mode: 'stand', yaw: b[3] > 0 ? Math.PI / 2 : -Math.PI / 2 });
+    for (const b of JK.balc) for (let k = 0; k < 2; k++) C.add(b[0] + b[3] * rand(-0.2, 0.2), b[2] + (k ? 0.9 : -0.9) + rand(-0.3, 0.3), { y: b[1], mode: 'stand', fixed: true, yaw: b[3] > 0 ? Math.PI / 2 : -Math.PI / 2 });
     for (const b of JK.balc) addBox(b[0] + b[3] * 0.3, b[1] - 0.2, b[2], 1.4, 0.2, 4, jkMarble(), { collide: false });
     for (let i = 0; i < 400; i++) { const sx = pick([-1, 1]), z = rand(100, 520), k = C.add(sx * rand(10, 15), z, { mode: 'stand', yaw: sx > 0 ? Math.PI / 2 : -Math.PI / 2 }); if (Math.random() < 0.5) C.set(k, 'throng'); }
     /* the convoy: five flatbeds of men with crowbars, not in step, me in the third */
     for (let i = 0; i < 5; i++) { const T = rvTruck(rand(-4.5, 4.5) * (i % 2 ? 1 : -1) * 0.6, 300 + i * rand(16, 22), 0, pick([0x3c4434, 0x4a4a3a, 0x3a4040])); T.rotation.y = rand(-0.05, 0.05); JK.trucks.push(T);
       for (let k = 0; k < 8; k++) { const a = rvRebel(0, 0, { bar: k % 3 !== 0, passive: true, noShoot: true, hero: true }); rvPup(a, k % 4 === 0 ? 'throng' : 'idle', { ride: T, rx: (k % 2 ? 0.72 : -0.72) + rand(-0.1, 0.1), ry: 1.31, rz: -1.3 + Math.floor(k / 2) * 1.2, yawOff: rand(-0.6, 0.6) }); (T.men = T.men || []).push(a); } }
     JK.mine = JK.trucks[2];
-    JK.oh = rvRebel(0, 0, { name: '오광명', hero: true, color: 0x33363a, passive: true, noShoot: true }); rvPup(JK.oh, 'idle', { ride: JK.mine, rx: -0.6, ry: 1.31, rz: 2.0, yawOff: Math.PI });
+    JK.oh = rvRebel(0, 0, { name: '오광명', hero: true, invuln: true, color: 0x33363a, passive: true, noShoot: true }); rvPup(JK.oh, 'idle', { ride: JK.mine, rx: -0.6, ry: 1.31, rz: 2.0, yawOff: Math.PI });
   },
   phases: [
     /* the ride in: the boulevard, people on every balcony, a portrait thrown from a window */
@@ -205,8 +223,8 @@ defMission({
         handsSet('ladder'); HANDS.dir = -1; const o0 = P.ride.off.slice(), y0 = P.yaw;
         await S.tween(1.4, (k) => { P.ride.off = [lerp(o0[0], 0.2, k), lerp(1.31, 0, smooth(k)) + Math.sin(k * Math.PI) * 0.2, lerp(o0[2], 4.4, smooth(k))]; P.yaw = y0 + angDiff(y0, JK.mine.rotation.y) * k; });
         handsSet(null); P.ride = null; P.vel.set(0, 0, 0);
-        for (const T of JK.trucks) for (const a of T.men || []) { a.pp.ride = null; a.pp.y = null; const tx = rand(-20, 20); S.later(rand(0, 3), () => rvGo(a, [[a.pos.x + rand(-2, 2), a.pos.z + 3], [tx, rand(10, 40)]], { mode: 'run', speed: rand(3.5, 4.8), then: a.crowbar ? 'throng' : 'idle' })); }
-        JK.oh.pp.ride = null; JK.oh.pp.y = null; JK.oh.pos.set(JK.mine.position.x - 1.2, 0, JK.mine.position.z + 4.2);
+        for (const T of JK.trucks) for (const a of T.men || []) { const tx = rand(-20, 20); S.later(rand(0, 3), () => jkHop(a, T, () => rvGo(a, [[tx, rand(10, 40)]], { mode: 'run', speed: rand(3.5, 4.8), then: a.crowbar ? 'throng' : 'idle' }))); }
+        jkHop(JK.oh, JK.mine, null);
       },
     },
     /* the plaza: the tanks come across and fire into the crowd; the crowd goes over them; the guns at the fence */
@@ -315,6 +333,11 @@ defMission({
         S.sayBg('혁명군', '하나, 둘, 밀라!'); SFX.metal(v3(0, 6, JK.door));
         await S.tween(2.8, (k) => { for (const g of JK.doors) g.rotation.y = -g.userData.sx * 1.4 * smooth(k) * (k < 0.2 ? 0.3 : 1); });
         for (const g of JK.doors) { const i = G.colliders.indexOf(g.userData.col); if (i >= 0) G.colliders.splice(i, 1); }
+        /* and everybody comes in: the plaza empties up the steps and through the doors, a jam in the doorway, the hall floor filling wall to wall */
+        const flood = S.every(0.35, () => { let n = 0; for (let i = 0; i < C.n && n < 26; i++) { const q = C.p[i]; if (!q.alive || q.gone || q.fixed || q.inPal || q.x < -60 || q.x > 60) continue; if (q.z > 80) continue; q.inPal = true; n++;
+          const gate = q.z > JK.gateZ + 0.5 ? [[rand(-6, 6), JK.gateZ + 3], [rand(-6, 6), JK.gateZ - 4]] : [];
+          C.set(i, 'run', { path: gate.concat([[rand(-14, 14), rand(-82, -85)], [rand(-6, 6), -95], [rand(-3.2, 3.2), -98.6], [rand(-3, 3), -103.5], [rand(-24, 24), rand(-104, -110.5)]]), then: Math.random() < 0.6 ? 'throng' : 'cheer', speed: rand(1.3, 1.8) }); } });
+        JK.flood = flood;
         /* inside: the guard on the landing and the gallery; the waves of us going up */
         const H = []; const P4 = JK.plinth;
         for (const [x, z, y, heavy] of [[-6, -129, JK.landY, 0], [6, -129.5, JK.landY, 0], [0, -132, JK.landY, 1], [-3, -130, JK.landY, 0], [-22, -148, JK.galY, 0], [-8, -148.5, JK.galY, 1], [8, -148.5, JK.galY, 0], [22, -148, JK.galY, 0], [-14, -149, JK.galY, 0], [14, -149, JK.galY, 0], [0, -149.5, JK.galY, 0], [-25, -152, JK.galY, 0]]) {
@@ -332,8 +355,13 @@ defMission({
         const cut = S.every(0.3, () => { const gs = H.filter((g) => g.alive); if (!gs.length) return true; const g = pick(gs); const vic = G.actors.filter((a) => a.alive && a.team === 'ally' && a.pos.z < -108 && a.pos.z > -128 && !a.hero && a.name !== '오광명'); if (!vic.length) return;
           const a = pick(vic); const f = rvMuzzle(g); tracer(f, a.chest(v3())); SFX.shot(g.kind === 'heavy' ? 'mg' : 'enemy', f); if (Math.random() < 0.7) { rvFree(a); a.blast = v3(0, 0, 0.8); a.hurt(999, g); } });
         const shout = S.every(4.5, () => { if (!H.some((g) => g.alive)) return true; S.sayBg('혁명군', pick(['계속 가라!', '멈추지 말라!', '올라가라우!', '밀라, 밀라!'])); SFX.cheer(v3(0, P4 + 1, -110), 2.5); });
+        /* if it drags on, the weight of people does it: the landing and the gallery are rushed */
+        S.later(80, () => { for (const g of aliveEnemies('hall')) g.hurt(999, null); });
         await S.until(() => aliveEnemies('hall').length === 0);
         S.stop(wave); S.stop(cut); S.stop(shout);
+        /* the crowd goes up: the central flight, the landing, the side flights to the gallery */
+        for (let i = 0; i < C.n; i++) { const q = C.p[i]; if (!q.alive || q.gone || !q.inPal || q.z > -101 || Math.random() < 0.35) continue; const sx = Math.random() < 0.5 ? -1 : 1, top = Math.random() < 0.55;
+          S.later(rand(0, 6), () => C.set(i, 'run', { path: [[rand(-6, 6), -111], [rand(-6.5, 6.5), -127]].concat(top ? [[sx * 13 + rand(-1.5, 1.5), -133.5], [sx * 13 + rand(-1.5, 1.5), -147.2], [sx * rand(17, 26), rand(-148, -155)]] : [[rand(-14, 14), rand(-129, -140)]]), then: 'cheer', speed: rand(1.2, 1.6) })); }
         /* the portrait over the landing: its cords go, it falls, slides and tumbles down the flight to the floor */
         S.sayBg('혁명군', '…다 잡았다!');
         { const [pm, fr] = JK.hallPortrait; let t = 0; const path = [[JK.galY - 3.4, -145.9, 0], [JK.landY + 0.4, -136, 1.4], [JK.landY + 0.3, -128.5, 1.57], [P4 + 0.4, -112, 1.57], [P4 + 0.1, -106, 1.57]];
@@ -351,13 +379,16 @@ defMission({
       setup(S) {},
       async run(S) {
         const st = JK.st; for (const a of G.actors.slice()) if (a.team !== 'ally' || a.name !== '오광명') { if (a.puppet) rvFree(a); }
-        S.player(st.x + 0.6, st.z + 3.6, 0); P.locked = true; P.noFire = true; S.take('ak'); S.take('nkpistol');
+        if (JK.flood) S.stop(JK.flood);
+        S.fade(1, 0.01); P.bounds = null; P.ride = null; S.player(st.x + 0.6, st.z + 3.6, 0); P.locked = true; P.noFire = true; S.take('ak'); S.take('nkpistol');
+        const oh = JK.oh; rvFree(oh); oh.alive = true; oh.invuln = true; oh.pos.set(st.x + 7, 0, st.z + 10); oh.yaw = 0; if (oh.m.gun) oh.m.gun.visible = true; oh.passive = true; oh.noShoot = true; oh.follow = null; oh.route = null;
         await S.black(['조선중앙텔레비죤', RV_DATE + ' 13:20'], 2.6);
-        const oh = JK.oh; rvFree(oh); oh.pos.set(st.x + 8, 0, st.z + 4); oh.yaw = Math.PI / 2; if (oh.m.gun) oh.m.gun.visible = true; oh.passive = true; oh.noShoot = true; oh.follow = null; oh.route = null;
         const tech = rvRebel(st.x - 3, st.z + 3.4, { color: 0xd8d6cc, passive: true, noShoot: true, unarmed: true }); rvPup(tech, 'idle', { face: v3(st.x, 0, st.z - 4) });
         S.fade(0, 1.6);
-        rvGo(oh, [[st.x + 4, st.z - 1.6], [st.x + 0.2, st.z - 3.2], [st.x, st.z - 3.6]], { speed: 1.25, then: 'idle', extra: { face: Math.PI } });
-        await S.until(() => !oh.pp.path || !oh.pp.path.length); await S.wait(0.4);
+        /* he comes in through the studio door, past the cameras, round the desk */
+        rvGo(oh, [[st.x + 7, st.z + 6.6], [st.x + 4, st.z - 1.6], [st.x + 0.2, st.z - 3.2], [st.x, st.z - 3.6]], { speed: 1.25, then: 'idle', extra: { face: Math.PI } });
+        { const t0 = G.time; await S.until(() => !oh.pp || !oh.pp.path || !oh.pp.path.length || G.time - t0 > 12); } await S.wait(0.4);
+        if (oh.pp && oh.pp.path && oh.pp.path.length) { oh.pos.set(st.x, 0, st.z - 3.6); oh.pp.path = null; }
         /* the rifle on the desk, the chair, down into it, forearms on the desk, eyes on the lens */
         if (oh.m.gun) oh.m.gun.visible = false; { const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.95), mat('gunM', {})); r.position.set(st.x + 1.1, 0.88, st.z - 4.5); r.rotation.y = 1.3; G.world.add(r); }
         rvPup(oh, 'desk', { face: Math.PI, y: 0, look: 0.1 }); await S.wait(1.4);

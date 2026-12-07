@@ -84,13 +84,13 @@ class RvCrowd {
     const hrG = new THREE.SphereGeometry(0.128, 10, 6, 0, TAU, 0, Math.PI * 0.52); hrG.scale(0.94, 1.08, 1.06); hrG.rotateX(-0.32); hrG.translate(0, 0.012, 0.008); this.hair = mk(hrG, new THREE.MeshStandardMaterial({ roughness: 0.85 }));
     this.head.castShadow = false; this.arms.castShadow = false; this.hair.castShadow = false;
     (G.crowds = G.crowds || []).push(this);
-    this.floor = o.floor || null; this.cap = o.cap ?? 110; this.range = o.range ?? 100; this.pool = new Map(); this.lodT = 0; this.mkQ = [];
+    this.floor = o.floor || null; this.cap = o.cap ?? 110; this.range = o.range ?? 100; this.pool = new Map(); this.lodT = 0; this.mkQ = []; this.blockers = o.blockers || null; this.tripMul = o.tripMul ?? 1;
     G.updaters.push((dt) => { if (!this.body.parent) return true; this.lod(dt); this.update(dt); });
   }
   add(x, z, o = {}) {
     if (this.n >= this.max) return -1; const i = this.n++;
     const hb = Math.random() < (o.hanbok ?? 0.12), col = new THREE.Color(o.color ?? (hb ? pick(RV_HANBOK) : pick(RV_CLOTH)));
-    this.p.push({ col: col.getHex(), x, z, y: o.y ?? 0, yaw: o.yaw ?? 0, mode: o.mode || 'stand', t: rand(0, 9), ph: rand(0, TAU), v: 0, tx: x, tz: z, speed: o.speed ?? rand(1.2, 1.6), alive: true, gone: false, sy: o.sy ?? rand(0.94, 1.06), fd: 1, ff: 0, nm: null, nt: 0, path: null, then: null, hb });
+    this.p.push({ col: col.getHex(), x, z, y: o.y ?? 0, yaw: o.yaw ?? 0, mode: o.mode || 'stand', t: rand(0, 9), ph: rand(0, TAU), v: 0, tx: x, tz: z, speed: o.speed ?? rand(1.2, 1.6), alive: true, gone: false, sy: o.sy ?? rand(0.94, 1.06), fd: 1, ff: 0, nm: null, nt: 0, path: null, then: null, hb, fixed: !!o.fixed });
     this.body.setColorAt(i, col); this.arms.setColorAt(i, col); this.head.setColorAt(i, new THREE.Color(pick(RV_SKIN))); this.hair.setColorAt(i, new THREE.Color(Math.random() < 0.12 ? 0x7a7672 : 0x15110e));
     this.body.count = this.head.count = this.arms.count = this.hair.count = this.n;
     this.body.instanceColor.needsUpdate = this.arms.instanceColor.needsUpdate = this.head.instanceColor.needsUpdate = this.hair.instanceColor.needsUpdate = true;
@@ -117,34 +117,92 @@ class RvCrowd {
   }
   release(q) { const fa = q.fa; if (!fa) return; q.fa = null; fa.m.root.visible = false; let L = this.pool.get(q.col); if (!L) this.pool.set(q.col, (L = [])); L.push(fa); }
   poseReal(q, dt) {
-    const fa = q.fa, m0 = q.mode, seat = m0 === 'sit' || m0 === 'sclap';
+    const fa = q.fa, m0 = q.mode, satDead = m0 === 'dead' && q.sat, seat = m0 === 'sit' || m0 === 'sclap' || satDead, R = fa.m.root;
     if (fa.lm !== m0) { const wasSeat = fa.lm === 'sit' || fa.lm === 'sclap';
       if (fa.lm && wasSeat && !seat && m0 !== 'dead') { fa.pp = { mode: 'sit', standing: true, t: 0, v: 0, then: m0 }; }
-      else if (fa.lm && !wasSeat && seat) { fa.pp = { mode: 'sit', standing: false, t: 0, v: 0 }; }
+      else if (fa.lm && !wasSeat && seat && !satDead) { fa.pp = { mode: 'sit', standing: false, t: 0, v: 0 }; }
       else if (fa.pp.mode !== 'sit' || !seat) fa.pp = { mode: 'idle', t: fa.lm ? 0 : 5, v: 0 };
       fa.lm = m0; }
     if (fa.pp.then && fa.pp.t > 0.9) { fa.pp = { mode: 'idle', t: 0, v: 0 }; }
     const p = fa.pp; p.t += dt;
-    if (!(p.mode === 'sit' && p.standing)) p.mode = seat ? 'sit' : { stand: 'idle', clap: 'clap', cheer: 'cheer', throng: 'throng', push: 'push', cower: 'cower', dead: 'dead', walk: 'idle', run: 'idle' }[m0] || 'idle';
-    p.clap = m0 === 'sclap'; if (m0 === 'sit' && p.t > 2) p.t = 2;
-    fa.pos.set(q.x, q.y, q.z); fa.yaw = m0 === 'dead' ? (q.fyaw ?? q.yaw) : q.yaw; p.v = q.v || 0;
+    if (!(p.mode === 'sit' && p.standing)) p.mode = seat ? 'sit' : { stand: 'idle', clap: 'clap', cheer: 'cheer', throng: 'throng', push: 'push', cower: 'cower', dead: 'dead', trip: 'trip', scramble: 'scramble', walk: 'idle', run: 'idle' }[m0] || 'idle';
+    p.clap = m0 === 'sclap'; p.slump = satDead ? q.fd : 0; if ((m0 === 'sit' || satDead) && p.t > 2) p.t = 2;
+    const lie = m0 === 'dead' && !satDead;
+    fa.pos.set(q.x, q.y, q.z); fa.yaw = lie ? (q.fyaw ?? q.yaw) : q.yaw; p.v = q.v || 0; p.fd = q.fd;
     const mv = (m0 === 'walk' || m0 === 'run') && q.v > 0.12; if (mv) fa.walk += dt * q.v * 2.0;
+    let k = 0, roll = 0; if (lie) { k = rvFallK(q.t); roll = q.roll || 0; } else if (m0 === 'trip' && q.trip) { k = q.trip.k; roll = q.trip.rollA; }
+    p.k = k; p.up = m0 === 'trip' && q.trip ? q.trip.up : 0;
     rvPoseTick(fa, dt, mv);
-    if (m0 === 'dead') { const k = smooth(Math.min(1, q.t / 0.6)); fa.m.root.rotation.x = -q.fd * k * 1.5; fa.m.root.position.y = q.y + 0.13 * k; fa.m.hips.position.y = lerp(0.95, 0.7, k); }
+    /* lying: the body pivots about the feet onto the floor (face down or on the back), with a little roll so no two lie alike */
+    if (k > 0 || roll) { R.rotation.x = -(lie ? q.fd : 1) * k * 1.5; R.rotation.z = roll; R.position.y = q.y + 0.12 * k; }
   }
   /* change mode after a short personal delay (people never all move on the same frame) */
   later(i, mode, spread = 0.6, o = {}) { const q = this.p[i]; if (!q || !q.alive) return; q.nm = mode; q.nt = q.t + rand(0, spread); q.no = o; }
-  set(i, mode, o = {}) { const q = this.p[i]; if (!q || !q.alive) return; q.mode = mode; q.t = 0; if (o.to) { q.tx = o.to[0]; q.tz = o.to[1]; } if (o.path) q.path = o.path.slice(); if (o.speed) q.speed = o.speed; if (o.then !== undefined) q.then = o.then; if (o.face !== undefined) q.face = o.face; }
-  kill(i, dir) { const q = this.p[i]; if (!q || !q.alive) return; q.alive = false; q.mode = 'dead'; q.t = 0; q.fd = Math.random() < 0.5 ? 1 : -1; q.fyaw = dir ? Math.atan2(-dir.x, -dir.z) : q.yaw; q.push = dir ? { x: dir.x, z: dir.z } : null; }
+  set(i, mode, o = {}) { const q = this.p[i]; if (!q || !q.alive) return; if (q.mode === 'trip' && mode !== 'dead') { q.mode0 = mode; if (o.path) q.path = o.path.slice(); if (o.then !== undefined) q.then = o.then; if (o.to) { q.tx = o.to[0]; q.tz = o.to[1]; } return; }
+    q.mode = mode; q.t = 0; if (o.to) { q.tx = o.to[0]; q.tz = o.to[1]; } if (o.path) { q.path = o.path.slice(); q.tx = q.x; q.tz = q.z; } if (o.speed) q.speed = o.speed; if (o.then !== undefined) q.then = o.then; if (o.face !== undefined) q.face = o.face; q.after = o.after || null; }
+  kill(i, dir, o = {}) { const q = this.p[i]; if (!q || !q.alive) return; q.sat = !o.thrown && (q.mode === 'sit' || q.mode === 'sclap'); q.alive = false; q.mode = 'dead'; q.t = 0; q.trip = null; q.fd = Math.random() < 0.62 ? 1 : -1; q.roll = rand(-0.3, 0.3); q.fyaw = dir ? Math.atan2(-dir.x, -dir.z) * (q.fd > 0 ? 1 : 1) + (q.fd > 0 ? 0 : Math.PI) : q.yaw; q.push = dir && !q.sat ? { x: dir.x, z: dir.z } : null; }
   near(x, z, r, alive = true) { const out = []; for (let i = 0; i < this.n; i++) { const q = this.p[i]; if (q.gone || (alive && !q.alive)) continue; if ((q.x - x) ** 2 + (q.z - z) ** 2 < r * r) out.push(i); } return out; }
   ray(o, d, best) { let hit = -1, bt = best; const a = d.x * d.x + d.z * d.z; if (a < 1e-6) return null;
     for (let i = 0; i < this.n; i++) { const q = this.p[i]; if (!q.alive || q.gone) continue; const ox = o.x - q.x, oz = o.z - q.z, b = ox * d.x + oz * d.z, c = ox * ox + oz * oz - 0.075, disc = b * b - a * c; if (disc < 0) continue;
-      const t = (-b - Math.sqrt(disc)) / a; if (t < 0 || t >= bt) continue; const yy = o.y + d.y * t; if (yy < q.y || yy > q.y + ((q.mode === 'sit' || q.mode === 'sclap') ? 1.2 : q.mode === 'cower' ? 1.1 : 1.65)) continue; bt = t; hit = i; }
+      const t = (-b - Math.sqrt(disc)) / a; if (t < 0 || t >= bt) continue; const yy = o.y + d.y * t; if (yy < q.y || yy > q.y + ((q.mode === 'sit' || q.mode === 'sclap') ? 1.2 : q.mode === 'cower' ? 1.0 : q.mode === 'trip' ? 0.6 : 1.65)) continue; bt = t; hit = i; }
     return hit >= 0 ? { t: bt, i: hit, crowd: this } : null; }
+  /* the walls: every blocking collider bucketed on a 4 m grid (rebuilt when the list changes); a person is pushed out of anything between knee and head */
+  wallGrid() {
+    const n = G.colliders.length; if (this.wg && this.wgN === n) return this.wg;
+    const g = new Map(); this.wgN = n; this.wg = g;
+    for (const c of G.colliders) { if (!c.move) continue; const x0 = Math.floor((c.min.x - 0.5) / 4), x1 = Math.floor((c.max.x + 0.5) / 4), z0 = Math.floor((c.min.z - 0.5) / 4), z1 = Math.floor((c.max.z + 0.5) / 4); if ((x1 - x0 + 1) * (z1 - z0 + 1) > 4000) continue;
+      for (let cx = x0; cx <= x1; cx++) for (let cz = z0; cz <= z1; cz++) { const k = cx * 8192 + cz; let L = g.get(k); if (!L) g.set(k, (L = [])); L.push(c); } }
+    return g;
+  }
+  wallPush(q, rad, dt) {
+    const L = this.wg && this.wg.get(Math.floor(q.x / 4) * 8192 + Math.floor(q.z / 4)); if (!L) return false; let hit = false;
+    for (const c of L) { if (c.max.y <= q.y + 0.55 || c.min.y >= q.y + 1.7) continue; if (c.seat && q.mode === 'scramble') continue;
+      const nx = clamp(q.x, c.min.x, c.max.x), nz = clamp(q.z, c.min.z, c.max.z), dx = q.x - nx, dz = q.z - nz, d2 = dx * dx + dz * dz; if (d2 >= rad * rad) continue; hit = true;
+      if (d2 > 1e-8) { const d = Math.sqrt(d2); q.x = nx + dx / d * rad; q.z = nz + dz / d * rad; }
+      else { /* inside (someone getting up out of a seat): eased out along the shortest way, never a jump */ const pl = q.x - c.min.x, pr = c.max.x - q.x, pb = q.z - c.min.z, pf = c.max.z - q.z, m = Math.min(pl, pr, pb, pf), s = Math.min(m + rad, (dt || 0.016) * 1.6);
+        if (m === pl) q.x -= s; else if (m === pr) q.x += s; else if (m === pb) q.z -= s; else q.z += s; } }
+    return hit;
+  }
+  /* bodies take up room: nobody passes through anybody. People push each other apart (a runner gives way more than someone planted),
+     give way to the soldiers, the vehicles and to me — and a press of them shoves me too */
+  separate(dt) {
+    const P_ = this.p, H = this.sh || (this.sh = new Map()), mv = this.mvL || (this.mvL = []); H.clear(); mv.length = 0;
+    for (let i = 0; i < this.n; i++) { const q = P_[i]; q.press = 0; q.overTrip = false; q.moved = false; if (q.gone || q.fixed || q.mode === 'sit' || q.mode === 'sclap' || q.mode === 'dead') continue;
+      const k = (Math.floor(q.x) + 2048) * 4096 + (Math.floor(q.z) + 2048); let L = H.get(k); if (!L) H.set(k, (L = [])); L.push(i); mv.push(i); }
+    const R = 0.5, R2 = R * R, W = (q) => (q.mode === 'run' || q.mode === 'walk' ? 1 : q.mode === 'trip' ? 0.12 : q.mode === 'scramble' ? 0.3 : 0.55);
+    for (const i of mv) { const q = P_[i], cx = Math.floor(q.x) + 2048, cz = Math.floor(q.z) + 2048, wi = W(q);
+      for (let ax = -1; ax <= 1; ax++) for (let az = -1; az <= 1; az++) { const L = H.get((cx + ax) * 4096 + cz + az); if (!L) continue;
+        for (const j of L) { if (j <= i) continue; const o = P_[j]; if (Math.abs(o.y - q.y) > 1.2) continue; const dx = o.x - q.x, dz = o.z - q.z, d2 = dx * dx + dz * dz; if (d2 >= R2) continue;
+          const d = Math.sqrt(d2), ov = R - d, wj = W(o), s = ov * 0.5 / (wi + wj), nx = d > 1e-3 ? dx / d : Math.cos(i), nz = d > 1e-3 ? dz / d : Math.sin(i);
+          q.x -= nx * s * wi; q.z -= nz * s * wi; o.x += nx * s * wj; o.z += nz * s * wj; q.press += ov; o.press += ov; q.moved = o.moved = true;
+          if (o.mode === 'trip' && q.mode === 'run') q.overTrip = true; if (q.mode === 'trip' && o.mode === 'run') o.overTrip = true; } } }
+    /* the solid ones: me, the soldiers and puppets, the vehicles (three circles along the hull), and whatever the mission adds */
+    const S_ = this.solids || (this.solids = []); S_.length = 0;
+    if (!P.ride) S_.push([P.pos.x, P.pos.y, P.pos.z, 0.55, 1]);
+    for (const a of G.actors) if (a.alive && !(a.pp && a.pp.ride)) S_.push([a.pos.x, a.pos.y, a.pos.z, 0.5, 0]);
+    for (const v of G.vehicles || []) { if (!v.alive || v.air || !v.m || !v.m.root.visible) continue; const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw); for (const s of [-2.3, 0, 2.3]) S_.push([v.pos.x + fx * s, v.pos.y, v.pos.z + fz * s, 2.1, 0]); }
+    if (this.blockers) for (const b of this.blockers()) S_.push(b);
+    let pdx = 0, pdz = 0;
+    for (const s of S_) { const r = s[3], c0x = Math.floor(s[0]) + 2048, c0z = Math.floor(s[2]) + 2048, n = Math.ceil(r + 0.5);
+      for (let ax = -n; ax <= n; ax++) for (let az = -n; az <= n; az++) { const L = H.get((c0x + ax) * 4096 + c0z + az); if (!L) continue;
+        for (const j of L) { const o = P_[j]; if (Math.abs(o.y - s[1]) > 1.4) continue; const dx = o.x - s[0], dz = o.z - s[2], d2 = dx * dx + dz * dz, rr = r + 0.25; if (d2 >= rr * rr) continue;
+          const d = Math.sqrt(d2) || 1e-3, ov = rr - d, nx = d > 1e-3 ? dx / d : 1, nz = d > 1e-3 ? dz / d : 0; o.x += nx * ov * 0.7; o.z += nz * ov * 0.7; o.moved = true; o.press += ov * 0.5;
+          if (s[4]) { pdx -= nx * ov * 0.22; pdz -= nz * ov * 0.22; } } } }
+    if ((pdx || pdz) && !P.locked && G.mode === 'play') moveCircle(P.pos, clamp(pdx, -0.04, 0.04), clamp(pdz, -0.04, 0.04), 0.35, P.pos.y, 1.7);
+  }
+  /* a stumble: down on the hands (or over the shoulder down a stepped aisle), a moment on the floor, then up and on */
+  trip(q, roll) { q.mode0 = q.mode; q.mode = 'trip'; q.t = 0; q.trip = { k: 0, up: 0, dur: rand(1.0, 2.6), roll: roll && Math.random() < 0.65, rollA: 0, v0: q.v, rd: Math.random() < 0.5 ? 1 : -1 }; }
+  tripTick(q, dt) { const T = q.trip, t = q.t;
+    let mv = T.v0 * Math.max(0, 1 - t / 0.55); if (T.roll && t > 0.25 && t < 1.2) { T.rollA += dt * T.rd * 6.6; mv = Math.max(mv, 2.0); }
+    else if (T.roll) T.rollA = damp(T.rollA, Math.round(T.rollA / TAU) * TAU, 7, dt);
+    if (mv > 0.01) { q.x -= Math.sin(q.yaw) * mv * dt; q.z -= Math.cos(q.yaw) * mv * dt; this.wallPush(q, 0.24, dt); if (this.floor) q.y = this.floor(q.x, q.z); }
+    T.k = t < 0.45 ? smooth(t / 0.45) : t < T.dur ? 1 : 1 - smooth(clamp((t - T.dur) / 0.9, 0, 1)); T.up = t > T.dur ? clamp((t - T.dur) / 0.9, 0, 1) : 0;
+    if (t > T.dur + 0.9) { q.mode = q.mode0 || 'run'; q.t = 0; q.trip = null; q.v = 0.4; q.rollA = 0; } }
   update(dt) {
-    const P_ = this.p;
+    const P_ = this.p; this.wallGrid(); this.separate(dt);
     for (let i = 0; i < this.n; i++) { const q = P_[i]; if (q.gone) continue; q.t += dt;
       if (q.nm && q.t >= q.nt) { const m = q.nm, o = q.no || {}; q.nm = null; this.set(i, m, o); }
+      if (q.moved && q.mode !== 'walk' && q.mode !== 'run') { this.wallPush(q, 0.24, dt); if (this.floor && q.mode !== 'scramble') q.y = this.floor(q.x, q.z); }
       let y = q.y, sy = q.sy, lean = 0, roll = 0, arm = 0.06, bob = 0, yaw = q.yaw;
       const ph = q.t * 1 + q.ph;
       if (q.mode === 'sit') { y -= 0.44; arm = 0.55 + Math.sin(ph * 0.4) * 0.03; lean = 0.05; }
@@ -154,16 +212,25 @@ class RvCrowd {
       else if (q.mode === 'cheer') { arm = 2.75 + Math.sin(q.t * 6 + q.ph) * 0.18; lean = -0.06; bob = Math.abs(Math.sin(q.t * 3 + q.ph)) * 0.05; }
       else if (q.mode === 'throng') { arm = (Math.sin(q.t * 5.5 + q.ph) > 0 ? 2.6 : 1.9) + Math.sin(q.t * 11 + q.ph) * 0.15; bob = Math.abs(Math.sin(q.t * 4 + q.ph)) * 0.07; lean = 0.08; }
       else if (q.mode === 'push') { arm = 1.45; lean = 0.42 + Math.sin(q.t * 2.2 + q.ph) * 0.06; }
-      else if (q.mode === 'cower') { const k = Math.min(1, q.t * 3); sy *= lerp(1, 0.62, k); lean = 0.45 * k; arm = lerp(0.1, 2.7, k); }
-      else if (q.mode === 'dead') { const k = smooth(Math.min(1, q.t / 0.55)); if (q.push && q.t < 0.45) { q.x += q.push.x * dt * 4.5 * (1 - q.t / 0.45); q.z += q.push.z * dt * 4.5 * (1 - q.t / 0.45); }
-        yaw = q.fyaw ?? q.yaw; lean = q.fd * k * 1.52; y -= k * 0.02; arm = lerp(0.06, 2.4, k); }
-      if (q.mode === 'walk' || q.mode === 'run') {
-        if (q.path && q.path.length && Math.hypot(q.tx - q.x, q.tz - q.z) < 1.2) { const w = q.path.shift(); q.tx = w[0]; q.tz = w[1]; }
-        const dx = q.tx - q.x, dz = q.tz - q.z, d = Math.hypot(dx, dz), run = q.mode === 'run', top = run ? q.speed * 2.9 : q.speed;
-        if (d > 0.6) { const want = Math.atan2(-dx, -dz), dd = angDiff(q.yaw, want); q.yaw += clamp(dd, -dt * 4, dt * 4); q.v = damp(q.v, top * clamp(1 - Math.abs(dd) / 1.5, 0.2, 1) * Math.min(1, d / 1.5 + 0.3), 3, dt);
-          q.x -= Math.sin(q.yaw) * q.v * dt; q.z -= Math.cos(q.yaw) * q.v * dt; if (this.floor) q.y = this.floor(q.x, q.z); }
-        else { q.v = damp(q.v, 0, 6, dt); if (!q.path || !q.path.length) { if (q.then === 'vanish') { q.gone = true; q.alive = false; } else if (q.then) { const m = q.then; q.then = null; q.mode = m; q.t = 0; if (q.face !== undefined && q.face !== null) q.yaw = q.face; } } }
-        q.wk = (q.wk || 0) + dt * q.v * (run ? 2.0 : 2.6); bob = Math.abs(Math.sin(q.wk)) * (run ? 0.08 : 0.035); lean = run ? 0.22 : 0.04; arm = Math.sin(q.wk) * (run ? 0.75 : 0.35) * 0.5 + (run ? 0.35 : 0.06); yaw = q.yaw; }
+      else if (q.mode === 'cower') { const k = smooth(Math.min(1, q.t * 2)); y -= 0.55 * k; lean = 0.95 * k; arm = lerp(0.1, 2.6, k); roll = Math.sin(q.t * 23 + q.ph) * 0.02; }
+      else if (q.mode === 'dead') { if (q.sat) { y -= 0.44; lean = 0.75; arm = 0.15; }
+        else { const k = rvFallK(q.t); if (q.push && q.t < 0.45) { q.x += q.push.x * dt * 4.5 * (1 - q.t / 0.45); q.z += q.push.z * dt * 4.5 * (1 - q.t / 0.45); }
+          yaw = q.fyaw ?? q.yaw; lean = q.fd * k * 1.52; y -= k * 0.02; arm = lerp(0.06, 2.4, k); } }
+      else if (q.mode === 'trip') { this.tripTick(q, dt); if (q.trip) { lean = q.trip.k * 1.45; arm = 2.2; y = q.y + q.trip.k * 0.1; roll = q.trip.rollA; } }
+      if (q.mode === 'walk' || q.mode === 'run' || q.mode === 'scramble') {
+        const scr = q.mode === 'scramble';
+        if (q.path && q.path.length && Math.hypot(q.tx - q.x, q.tz - q.z) < (scr ? 0.5 : 1.2)) { const w = q.path.shift(); q.tx = w[0]; q.tz = w[1]; }
+        const dx = q.tx - q.x, dz = q.tz - q.z, d = Math.hypot(dx, dz), run = q.mode === 'run', top = scr ? 0.55 + q.speed * 0.15 : run ? q.speed * 2.9 : q.speed;
+        if (d > (scr ? 0.25 : 0.6)) { const want = Math.atan2(-dx, -dz), dd = angDiff(q.yaw, want); q.yaw += clamp(dd, -dt * 4, dt * 4); q.v = damp(q.v, top * clamp(1 - Math.abs(dd) / 1.5, 0.2, 1) * Math.min(1, d / 1.5 + 0.3) / (1 + (q.press || 0) * 1.5), 3, dt);
+          const oy = q.y; q.x -= Math.sin(q.yaw) * q.v * dt; q.z -= Math.cos(q.yaw) * q.v * dt; this.wallPush(q, 0.24, dt);
+          if (this.floor) q.y = this.floor(q.x, q.z); if (scr) q.y += 0.4 + Math.abs(Math.sin(q.t * 3.2 + q.ph)) * 0.28;
+          /* stumbles: running people go down when crushed, on the steps of an aisle going down, or over someone already on the floor */
+          if (run && q.v > 1.4) { const down = this.floor && q.y < oy - 0.05; const r = 0.008 + (q.press || 0) * 0.8 + (down ? 0.16 : 0) + (q.overTrip ? 1.0 : 0); if (Math.random() < r * dt * (this.tripMul ?? 1)) this.trip(q, down); } }
+        else { q.v = damp(q.v, 0, 6, dt); if (!q.path || !q.path.length) {
+          if (q.after) { const a = q.after; q.after = null; q.mode = a.mode || 'run'; q.t = 0; q.path = (a.path || []).slice(); q.tx = q.x; q.tz = q.z; if (a.then !== undefined) q.then = a.then; if (a.speed) q.speed = a.speed; }
+          else if (q.then === 'vanish') { q.gone = true; q.alive = false; } else if (q.then) { const m = q.then; q.then = null; q.mode = m; q.t = 0; if (q.face !== undefined && q.face !== null) q.yaw = q.face; } } }
+        if (q.mode === 'scramble') { lean = 0.55; arm = 1.4 + Math.sin(q.t * 3.2 + q.ph) * 0.3; roll = Math.sin(q.t * 3.2 + q.ph) * 0.12; yaw = q.yaw; }
+        else if (q.mode === 'walk' || q.mode === 'run') { q.wk = (q.wk || 0) + dt * q.v * (run ? 2.0 : 2.6); bob = Math.abs(Math.sin(q.wk)) * (run ? 0.08 : 0.035); lean = run ? 0.22 : 0.04; arm = Math.sin(q.wk) * (run ? 0.75 : 0.35) * 0.5 + (run ? 0.35 : 0.06); yaw = q.yaw; } }
       if (q.fa) { this.poseReal(q, dt); }
       if (q.gone || q.fa) { _cm.makeScale(0, 0, 0); this.body.setMatrixAt(i, _cm); this.head.setMatrixAt(i, _cm); this.arms.setMatrixAt(i, _cm); this.hair.setMatrixAt(i, _cm); continue; }
       _ce.set(lean, yaw, roll); _cq.setFromEuler(_ce); _cp.set(q.x, y + bob, q.z); _cs.set(1, sy, 1); _cm.compose(_cp, _cq, _cs); this.body.setMatrixAt(i, _cm);
@@ -173,6 +240,8 @@ class RvCrowd {
     this.body.instanceMatrix.needsUpdate = this.head.instanceMatrix.needsUpdate = this.arms.instanceMatrix.needsUpdate = this.hair.instanceMatrix.needsUpdate = true;
   }
 }
+/* how far a falling body has gone over: the knees go first (a beat), then it drops, faster and faster, and settles with a small bounce */
+function rvFallK(t) { if (t < 0.18) return 0.03 * t / 0.18; const f = clamp((t - 0.18) / 0.5, 0, 1); let k = 0.03 + 0.97 * f * f; if (t > 0.68) k = 1 - Math.sin(clamp((t - 0.68) / 0.22, 0, 1) * Math.PI) * 0.04; return k; }
 
 /* =========================================================
    puppets: full soldier meshes the mission moves and poses itself (Actor.puppet), so every gesture is drawn joint by joint:
@@ -219,6 +288,7 @@ function rvPoseTick(a, dt, mv) {
   let hipsY = 0.95, tx = 0.0, ty = 0, tz = 0, lL = 0, lR = 0, kL = -0.06, kR = -0.06, hx = 0, hy = 0, aR = [0.05, 0, -0.1], aL = [0.05, 0, 0.1], eR = [0.15, 0, 0], eL = [0.15, 0, 0];
   if (p.mode === 'sit') { const s = clamp(p.t / 0.9, 0, 1), e = p.standing ? 1 - s : s, se = smooth(e); hipsY = lerp(0.95, 0.5, se); lL = lR = lerp(0, 1.5, se); kL = kR = lerp(-0.06, -1.45, se); tx = lerp(0, 0.18, sn(e * Math.PI)) + 0.03 * se; aR = [0.35 * se, 0, -0.08]; aL = [0.35 * se, 0, 0.08]; eR = eL = [0.75 * se, 0, 0];
     hy = Math.sin(p.t * 0.23 + (a.ph || 0)) * 0.25 * se; if (p.look) { hy = p.look; } if (p.watch) { aL = [0.9, 0.3, 0.3]; eL = [1.55, 0, 0]; hx = 0.45; hy = -0.2; } if (p.still) hy = 0;
+    if (p.slump) { tx = 0.75; tz = p.slump * 0.25; hx = 0.85; hy = p.slump * 0.4; aR = [-0.05, 0, -0.2]; aL = [-0.05, 0, 0.2]; eR = eL = [0.15, 0, 0]; }
     if (p.clap && se > 0.9) { const c = Math.pow(Math.abs(Math.cos(t * 4.6 + (a.ph || 0))), 3); aR = [0.95, 0, 0.35 - c * 0.12]; aL = [0.95, 0, -0.35 + c * 0.12]; eR = eL = [1.0, 0, 0]; hy = 0; } }
   else if (p.mode === 'clap') { const c = Math.pow(Math.abs(Math.cos(t * 4.6 + (a.ph || 0))), 3); aR = [1.0, 0, 0.35 - c * 0.12]; aL = [1.0, 0, -0.35 + c * 0.12]; eR = eL = [1.05, 0, 0]; tx = -0.03; hx = -0.08; }
   else if (p.mode === 'wave') { aR = [2.55 + s1 * 0.05, 0, -0.35 + sn(t * 3.2) * 0.25]; eR = [0.35, 0, 0]; aL = [0.1, 0, 0.08]; hx = -0.05; hy = sn(t * 0.6) * 0.35; tx = -0.04; }
@@ -240,10 +310,26 @@ function rvPoseTick(a, dt, mv) {
   else if (p.mode === 'reach') { /* a hand held down to someone on the ground */ aR = [0.9, 0, -0.1]; eR = [0.1, 0, 0]; aL = [0.3, 0, 0.2]; eL = [0.8, 0, 0]; tx = 0.55; hx = 0.4; lL = 0.3; kL = -0.5; }
   else if (p.mode === 'give') { aR = [1.25, 0, -0.05]; eR = [0.35, 0, 0]; aL = [0.2, 0, 0.15]; tx = 0.12; hx = 0.15; }
   else if (p.mode === 'lift') { aR = [1.4, 0, -0.3]; aL = [1.4, 0, 0.3]; eR = eL = [0.9, 0, 0]; tx = 0.4; lL = 0.5; kL = -0.7; lR = 0.5; kR = -0.7; hipsY = 0.85; }
-  else if (p.mode === 'cower') { hipsY = 0.6; lL = lR = 1.3; kL = kR = -1.7; tx = 0.7; aR = [2.6, 0, -0.5]; aL = [2.6, 0, 0.5]; eR = eL = [1.9, 0, 0]; hx = 0.4; }
+  else if (p.mode === 'cower') { /* three ways of making yourself small — squatting with the arms over the head, down on both knees bent double, sat on the floor hugging the knees — all of them shaking */
+    const v = Math.floor(((a.ph || 0) * 5) % 3), sh = sn(t * 23 + (a.ph || 0)) * 0.02, e = smooth(clamp(t / 0.45, 0, 1));
+    if (v === 0) { hipsY = lerp(0.95, 0.4, e); lL = lR = 1.75 * e; kL = kR = -2.2 * e; tx = 0.95 * e + sh; aR = [2.35, 0, -0.45]; aL = [2.35, 0, 0.45]; eR = eL = [2.1, 0, 0]; hx = 0.65; }
+    else if (v === 1) { hipsY = lerp(0.95, 0.52, e); lL = lR = 0.15 * e; kL = kR = -1.65 * e; tx = 1.15 * e + sh; aR = [2.6, 0, -0.3]; aL = [2.6, 0, 0.3]; eR = eL = [1.8, 0, 0]; hx = 0.5; }
+    else { hipsY = lerp(0.95, 0.13, e); lL = lR = 2.2 * e; kL = kR = -1.9 * e; tx = 0.5 * e + sh; aR = [1.05, 0, 0.3]; aL = [1.05, 0, -0.3]; eR = eL = [1.35, 0, 0]; hx = 0.75; }
+    ty = sn(t * 0.7 + (a.ph || 0)) * 0.08; if (sn(t * 0.5 + (a.ph || 0) * 3) > 0.93) hx -= 0.6; }
+  else if (p.mode === 'trip') { const kk = p.k || 0, up = p.up || 0;
+    if (up > 0) { /* pushing up off the floor: the hands, a knee under, then up */ hipsY = lerp(0.6, 0.95, up); lL = lerp(1.3, 0, up); kL = lerp(-1.8, -0.06, up); lR = lerp(0.2, 0, up); kR = lerp(-1.5, -0.06, up); aR = [lerp(1.3, 0.3, up), 0, -0.3]; aL = [lerp(1.3, 0.3, up), 0, 0.3]; eR = eL = [lerp(0.6, 0.3, up), 0, 0]; tx = lerp(0.7, 0.1, up); hx = -0.3; }
+    else if (kk < 0.95) { /* going down: arms thrown out to catch it */ aR = [2.3, 0, -0.45]; aL = [2.1, 0, 0.45]; eR = eL = [0.35, 0, 0]; lL = 0.5; kL = -0.9; lR = -0.2; kR = -0.4; hx = -0.5; tx = 0.1; }
+    else { /* on the floor: hands flat under the shoulders, a leg drawn up, the head up and looking round */ aR = [1.15, 0, -0.55]; aL = [1.15, 0, 0.55]; eR = eL = [1.55 + sn(t * 9) * 0.1, 0, 0]; lL = 0.5; kL = -0.9; lR = 0.05; kR = -0.3; hx = -0.55; hy = sn(t * 2.3) * 0.5; } }
+  else if (p.mode === 'scramble') { /* over the seat backs: a hand on the back in front, a knee up onto the seat, haul over */ const c = sn(t * 3.2 + (a.ph || 0)), c2 = sn(t * 3.2 + (a.ph || 0) + 1.6);
+    lL = 1.2 + c * 0.5; kL = -1.4 - c * 0.4; lR = 0.3 - c * 0.3; kR = -0.4; aR = [1.5 + c2 * 0.4, 0, -0.3]; aL = [1.3 - c2 * 0.3, 0, 0.3]; eR = eL = [0.7, 0, 0]; tx = 0.55 + c * 0.1; hx = -0.3; tz = c2 * 0.12; }
   else if (p.mode === 'mic') { aR = [1.05, 0, 0.1]; eR = [0.75, 0, 0]; aL = [0.2, 0, 0.1]; tx = 0.06; hx = 0.12; }
   else if (p.mode === 'count') { const n = Math.floor(t / 1.0); aR = [n < 3 ? 2.2 : lerp(2.2, 0.3, clamp(t - 3, 0, 1)), 0, -0.3]; eR = [n < 3 ? 0.4 + (t % 1 < 0.2 ? 0.25 : 0) : 0.2, 0, 0]; aL = [0.4, 0, 0.1]; eL = [1.0, 0, 0]; }
-  else if (p.mode === 'dead') { /* limp: arms thrown out, legs loose (the body is laid down by the caller) */ const r = a.ph || 0; aR = [0.5 + sn(r) * 0.6, 0, -0.9 - sn(r * 3) * 0.4]; aL = [0.3 + sn(r * 2) * 0.6, 0, 0.8 + sn(r * 5) * 0.4]; eR = [0.3, 0, 0]; eL = [0.6, 0, 0]; lL = 0.15 + sn(r * 7) * 0.2; kL = -0.5; lR = -0.05; kR = -0.15; hx = 0.25; hy = sn(r * 11) * 0.6; }
+  else if (p.mode === 'dead') { /* the knees go first, then the body tips (the caller lays the root down); the limbs land loose and spread on the floor, never through it */
+    const r = a.ph || 0, b = smooth(clamp(t / 0.25, 0, 1)), kk = p.k || 0, fd = p.fd || 1, v = Math.floor((r * 7) % 3), u = b * (1 - kk);
+    hipsY = lerp(0.95, 0.68, u); lL = lR = 0.9 * u; kL = kR = -lerp(0.06, 1.3, u);
+    if (kk > 0.6) { if (fd > 0) { aR = v === 0 ? [2.8, 0, -0.35] : [0.15, 0, -0.55 - sn(r) * 0.3]; aL = v === 1 ? [2.7, 0, 0.4] : [0.15, 0, 0.6 + sn(r * 2) * 0.4]; eR = [v === 0 ? 0.2 : 0.9, 0, 0]; eL = [0.5, 0, 0]; lL = 0.05; kL = -0.35 - sn(r * 3) * 0.3; lR = 0.02; kR = -0.1; hy = sn(r * 5) > 0 ? 1.15 : -1.15; hx = -0.1; tz = sn(r * 4) * 0.12; }
+      else { aR = [-0.1, 0, -0.9 - sn(r) * 0.5]; aL = [-0.05, 0, 0.5 + sn(r * 2) * 0.7]; eR = [0.4, 0, 0]; eL = [1.1 + sn(r * 3) * 0.4, 0, 0]; lL = 0.35 + sn(r * 7) * 0.25; kL = -0.7; lR = 0.05; kR = -0.12; hx = -0.15; hy = sn(r * 5) * 0.7; } }
+    else { aR = [lerp(0.2, 1.5, kk / 0.6), 0, -0.4]; aL = [lerp(0.2, 1.2, kk / 0.6), 0, 0.4]; eR = eL = [0.4, 0, 0]; tx = fd > 0 ? 0.35 * b : -0.25 * b; hx = fd > 0 ? 0.35 : -0.45; } }
   else if (p.mode === 'desk') { /* sitting at the news desk, forearms on it */ hipsY = 0.52; lL = lR = 1.5; kL = kR = -1.45; aR = [0.75, 0, 0.12]; aL = [0.75, 0, -0.12]; eR = eL = [1.0, 0, 0]; tx = 0.06; hx = p.look ?? 0; }
   m.hips.position.y = damp(m.hips.position.y, hipsY, 9, dt);
   m.torso.rotation.x = damp(m.torso.rotation.x, tx, 8, dt); m.torso.rotation.y = damp(m.torso.rotation.y, ty, 8, dt); m.torso.rotation.z = damp(m.torso.rotation.z, tz, 8, dt);
@@ -278,29 +364,29 @@ function rvHallFloor(x, z) { if (Math.abs(x) < RVX.hallX && z > RVX.rows0 - 0.7 
 function rvSeatXs() { const out = []; for (const s of [-1, 1]) for (let x = 1.55; x <= RVX.seatX; x += 0.64) { if (x > 14.0 && x < 16.8) continue; out.push(s * x); } return out.sort((a, b) => a - b); }
 function rvPyramidTower(x, z, h = 330) { /* the hotel pyramid on the skyline: a hundred-odd storeys of glass, a landmark for scale */ const g = new THREE.ConeGeometry(h * 0.33, h, 4, 1); g.rotateY(Math.PI / 4);
   const m = mat('rvpyr', { color: 0x8a9aa8, rough: 0.35, metal: 0.25 }); addMesh(g, m, x, h / 2, z, { cast: false }); addMesh(new THREE.CylinderGeometry(9, 12, 22, 8), m, x, h - 6, z, { cast: false }); }
-function rvCityRing(cx, cz, r0, r1, n) { for (let i = 0; i < n; i++) { const a = rand(0, TAU), r = rand(r0, r1), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; building(x, z, rand(18, 40), rand(14, 26), rand(14, 60), { hue: pick([40, 30, 200, 60]), lit: 0.02, broken: 0 }); } }
+function rvCityRing(cx, cz, r0, r1, n, skip) { for (let i = 0; i < n; i++) { const a = rand(0, TAU), r = rand(r0, r1), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (skip && skip(x, z)) continue; building(x, z, rand(18, 40), rand(14, 26), rand(14, 60), { hue: pick([40, 30, 200, 60]), lit: 0.02, broken: 0 }); } }
 /* 「혁명」 map: the hall of the expo — a raked auditorium under a coffered ceiling, the stage with the portrait and banners;
    a lobby corridor along the west side, the security gate outside its door, Pyongyang around */
 function buildExpo(S) {
   newWorld(); G.groundAt = () => 0; G.noMusic = true;
   buildTerrain(1400, 8, 'concrete', 5, 0xc8c4ba, 0, -100);
   const HX = RVX.hallX, Z0 = -92, Z1 = RVX.rear, CY = RVX.ceil, SZ = RVX.stageZ, R0 = RVX.rows0, RS = RVX.rowStep, RI = RVX.rise, NR = RVX.nRows;
-  const wallM = mat('rvhallw', { map: 'concrete', color: 0xe2d6bc, rough: 0.75 }), panel = mat('rvhallp', { color: 0x8a2a22, rough: 0.8 }), carpet = mat('rvcarpet', { color: 0x8a1e1a, rough: 0.95 }), nose = mat('rvnose', { color: 0xc8b890, rough: 0.6 }),
-    red = mat('rvred', { color: 0x8e1612, rough: 0.7 }), gold = mat('rvgold', { color: 0xc8a040, rough: 0.4, metal: 0.3, emissive: 0x3a2a08, ei: 0.4 }), white = mat('rvwhite', { map: 'concrete', color: 0xeeece6, rough: 0.6 }), ext = mat('rvext', { map: 'concrete', color: 0xf0ece2, rough: 0.7 }), lite = basicMat('rvlite', 0xfff4dc);
+  const wallM = mat('rvhallw2', { map: 'concrete', color: 0xe2d6bc, rough: 0.9 }), panel = mat('rvhallp2', { map: 'tent', color: 0xb04034, rough: 0.95 }), carpet = mat('rvcarpet2', { map: 'tent', color: 0xa02a24, rough: 1.0 }), nose = mat('rvnose2', { map: 'metal', color: 0xb8a070, rough: 0.55, metal: 0.3 }),
+    red = mat('rvred2', { map: 'tent', color: 0xa01c16, rough: 0.95 }), gold = mat('rvgold2', { map: 'metal', color: 0xc8a048, rough: 0.5, metal: 0.45, emissive: 0x2a1e06, ei: 0.25 }), white = mat('rvwhite2', { map: 'concrete', color: 0xeeece6, rough: 0.85 }), ext = mat('rvext2', { map: 'concrete', color: 0xf0ece2, rough: 0.9 }), lite = basicMat('rvlite', 0xfff4dc);
   /* the flat front: the cross aisle before the stage */
-  addBox(0, 0, (Z0 + R0) / 2, HX * 2, 0.03, R0 - Z0, carpet, { collide: false });
+  addBox(0, 0, (Z0 + R0) / 2, HX * 2, 0.03, R0 - Z0, carpet, { collide: false, tile: 10 });
   /* the raked rows: one riser per row, gold nosing on the aisle steps */
-  for (let i = 1; i < NR; i++) { const z = R0 + i * RS, h = i * RI; addBox(0, 0, z, HX * 2, h, RS, carpet, { cast: false }); for (const ax of [0, -15.4, 15.4, -32, 32]) addBox(ax, h, z - RS / 2 + 0.03, ax === 0 ? 2.5 : 2.6, 0.02, 0.06, nose, { collide: false, cast: false }); }
-  { const zl = R0 + (NR - 1) * RS + RS / 2; addBox(0, 0, (zl + Z1) / 2, HX * 2, (NR - 1) * RI, Z1 - zl, carpet, { cast: false }); RVX.topY = (NR - 1) * RI; }
+  for (let i = 1; i < NR; i++) { const z = R0 + i * RS, h = i * RI; addBox(0, 0, z, HX * 2, h, RS, carpet, { cast: false, tile: 8 }); for (const ax of [0, -15.4, 15.4, -32, 32]) addBox(ax, h, z - RS / 2 + 0.03, ax === 0 ? 2.5 : 2.6, 0.02, 0.06, nose, { collide: false, cast: false }); }
+  { const zl = R0 + (NR - 1) * RS + RS / 2; addBox(0, 0, (zl + Z1) / 2, HX * 2, (NR - 1) * RI, Z1 - zl, carpet, { cast: false, tile: 8 }); RVX.topY = (NR - 1) * RI; }
   /* the seats: instanced pans, backs and legs on every row */
   const xs = rvSeatXs(); const rows = []; for (let i = 0; i < NR; i++) rows.push(+(R0 + i * RS).toFixed(2));
-  const N = xs.length * rows.length; const seatM = mat('rvseat', { color: 0x7a1c22, rough: 0.6 }), legM = mat('rvseatleg', { color: 0x2a2a2c, rough: 0.5, metal: 0.4 });
+  const N = xs.length * rows.length; const seatM = mat('rvseat2', { map: 'tent', color: 0x8e2a2c, rough: 0.95 }), legM = mat('rvseatleg2', { map: 'metal', color: 0x3a3a3c, rough: 0.6, metal: 0.35 });
   const sG = new THREE.BoxGeometry(0.5, 0.08, 0.46), bG2 = new THREE.BoxGeometry(0.5, 0.56, 0.07), lG = new THREE.BoxGeometry(0.06, 0.42, 0.4);
   const imS = new THREE.InstancedMesh(sG, seatM, N), imB = new THREE.InstancedMesh(bG2, seatM, N), imL = new THREE.InstancedMesh(lG, legM, N); let n = 0;
   rows.forEach((z, i) => { const h = i * RI; for (const x of xs) { _cm.makeTranslation(x, h + 0.46, z + 0.1); imS.setMatrixAt(n, _cm); _cm.makeTranslation(x, h + 0.8, z + 0.36); imB.setMatrixAt(n, _cm); _cm.makeTranslation(x - 0.24, h + 0.21, z + 0.1); imL.setMatrixAt(n, _cm); n++; } });
   for (const im of [imS, imB, imL]) { im.receiveShadow = true; im.castShadow = false; G.world.add(im); }
-  /* no walking through the seats: a low collider along each block of each row (the leg room in front stays walkable) */
-  rows.forEach((z, i) => { const h = i * RI; for (const [a, b] of [[-30.1, -16.6], [-14.0, -1.28], [1.28, 14.0], [16.6, 30.1]]) addCollider(a, h, z - 0.13, b, h + 0.5, z + 0.42, { bullet: false }); });
+  /* no walking through or over the seats: a collider up to the seat backs along each block of each row (too high to step onto; the leg room in front stays walkable) */
+  rows.forEach((z, i) => { const h = i * RI; for (const [a, b] of [[-30.1, -16.6], [-14.0, -1.28], [1.28, 14.0], [16.6, 30.1]]) { const c = addCollider(a, h, z - 0.13, b, h + 1.0, z + 0.42, { bullet: true }); c.seat = true; } });
   RVX.rows = rows; RVX.xs = xs;
   /* the walls: pilasters and red panels, side doors at the front, doors at the back of the top landing; the ceiling with light coffers */
   for (const sx of [-1, 1]) { const wx = sx * (HX + 0.3);
@@ -314,7 +400,7 @@ function buildExpo(S) {
   for (let x = -28; x <= 28; x += 8) for (let z = -86; z < Z1 - 2; z += 8) { addBox(x, CY - 0.5, z, 6.6, 0.5, 6.6, white, { collide: false, cast: false }); addBox(x, CY - 0.55, z, 4.6, 0.04, 4.6, lite, { collide: false, cast: false }); }
   /* the stage: deck in panels (the blast throws them), apron steps, a hatch in the side for the man who set the charge */
   RVX.stage = [];
-  for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { const w = 46 / 6, d = 8; const m = addBox(-23 + w * (i + 0.5), 2.2, SZ + 4 - d * (j + 0.5) + 4, w - 0.04, 0.22, d - 0.04, mat('rvdeck', { color: 0x5a1a16, rough: 0.6 }), { dynamic: true, collide: false }); RVX.stage.push(m); }
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { const w = 46 / 6, d = 8; const m = addBox(-23 + w * (i + 0.5), 2.2, SZ + 4 - d * (j + 0.5) + 4, w - 0.04, 0.22, d - 0.04, mat('rvdeck2', { map: 'wood', color: 0x7a3a2a, rough: 0.75 }), { dynamic: true, collide: false }); RVX.stage.push(m); }
   addBox(0, 0, SZ, 46, 2.2, 16, white, { tile: 3 }); addBox(0, 1.6, SZ + 8.02, 46, 0.5, 0.06, gold, { collide: false });
   for (let i = 0; i < 9; i++) addBox(0, i * 0.24, SZ + 8 + 0.35 * (9 - i), 10, 0.24, 0.35, white, { collide: true });
   RVX.hatch = v3(23.6, 0, SZ + 4); addBox(23.1, 0, SZ + 4, 0.08, 1.7, 1.2, mat('rvhatch', { color: 0x2a2a2a }), { collide: false });
@@ -338,7 +424,7 @@ function buildExpo(S) {
   for (const [x, y, z, I, D] of [[-8, 15, SZ + 10, 70, 46], [8, 15, SZ + 10, 70, 46], [0, 20, -45, 60, 60], [0, 20, -22, 50, 60]]) { const L = new THREE.PointLight(0xfff0d8, I, D, 1.2); L.position.set(x, y, z); G.world.add(L); }
   /* the lobby corridor along the west side: entered from the gate, a side door into the hall at the front, an exit to the west */
   const LX0 = -46.6, LX1 = -HX - 0.6, LZ0 = -70, LZ1 = 4;
-  addBox((LX0 + LX1) / 2, 0, (LZ0 + LZ1) / 2, LX1 - LX0, 0.03, LZ1 - LZ0, mat('rvlobf', { color: 0x9a948a, rough: 0.35, metal: 0.05 }), { collide: false });
+  addBox((LX0 + LX1) / 2, 0, (LZ0 + LZ1) / 2, LX1 - LX0, 0.03, LZ1 - LZ0, mat('rvlobf2', { map: 'concrete', color: 0xa49e92, rough: 0.6 }), { collide: false, tile: 12 });
   addBox(LX0 - 0.3, 0, (LZ0 - 30) / 2, 0.6, 6, -30 - LZ0, ext, {}); addBox(LX0 - 0.3, 3.2, -28, 0.6, 2.8, 4, ext, {}); addBox(LX0 - 0.3, 0, (-26 + LZ1) / 2, 0.6, 6, LZ1 + 26, ext, {});
   addBox((LX0 + LX1) / 2, 0, LZ0 - 0.3, LX1 - LX0 + 0.6, 6, 0.6, ext, {});
   addBox(LX0 - 0.15, 0, LZ1 + 0.3, 1.2, 6, 0.6, ext, {}); addBox(LX1 - 0.25, 0, LZ1 + 0.3, 1.3, 6, 0.6, ext, {}); addBox((LX0 + LX1) / 2, 3.4, LZ1 + 0.3, LX1 - LX0, 2.6, 0.6, ext, {});
@@ -362,9 +448,45 @@ function buildExpo(S) {
   rvSlogan(-40.5, 7.2, LZ1 + 0.62, 12, 1.4, '입장', 0);
   for (let x = -60; x <= 40; x += 16) rvLantern(x, 24);
   for (let x = -64; x <= 44; x += 9) flagPole(x, 34, 8, 'nk');
-  rvCityRing(0, -40, 200, 480, 56); rvPyramidTower(-300, -760);
-  /* the trucks wait west of the lobby's exit door */
-  RVX.truckAt = v3(-74, 0, -28);
+  rvCityRing(0, -40, 200, 480, 56, (x, z) => Math.abs(x + 76) < 36 && z > -20); rvPyramidTower(-300, -760);
+  /* the trucks wait west of the lobby's exit door, in the service road */
+  RVX.truckAt = v3(-74, 0, -24);
+  rvWestSide();
+}
+
+/* the truck seen as solid by the crowd: three circles along the hull */
+function rvTruckSolids(T) { const s = Math.sin(T.rotation.y), c = Math.cos(T.rotation.y), out = []; for (const lz of [-3.6, -1.1, 1.6]) out.push([T.position.x + s * lz, 0, T.position.z + c * lz, 1.35, 0]); return out; }
+/* a September street tree: a trunk and a few lumps of leaves */
+function rvTree(x, z, s = 1) { const tr = mat('rvtrunk', { color: 0x4a3c2e, rough: 0.95 }), lf = mat('rvleaf', { color: 0x4a6a34, rough: 0.95 }), lf2 = mat('rvleaf2', { color: 0x5e7a3c, rough: 0.95 });
+  addBox(x, 0, z, 0.3 * s, 3.2 * s, 0.3 * s, tr, { collide: true });
+  for (let k = 0; k < 4; k++) addMesh(new THREE.IcosahedronGeometry(rand(1.3, 1.9) * s, 1), k % 2 ? lf : lf2, x + rand(-0.9, 0.9) * s, (rand(3.6, 5.2)) * s, z + rand(-0.9, 0.9) * s, { rot: [rand(0, 3), rand(0, 3), 0] }); }
+/* the trucks of the plan, parked from the start in the service road west of the hall, engines ticking over, men on the beds */
+function rvParkTruck() {
+  const at = RVX.truckAt, mk = (x, z, yaw, col, n) => { const T = rvTruck(x, z, yaw, col); T.men = [];
+    for (let k = 0; k < n; k++) { const a = rvRebel(0, 0, { bar: true, passive: true, noShoot: true, hero: true }); rvPup(a, 'idle', { ride: T, rx: (k % 2 ? 0.75 : -0.75), ry: 1.31, rz: -0.6 + Math.floor(k / 2) * 1.3, yawOff: (k % 2 ? Math.PI / 2 : -Math.PI / 2) + rand(-0.5, 0.5) }); a.pp.t = 2; T.men.push(a); }
+    const s = Math.abs(Math.sin(yaw)) > 0.5; T.col = addCollider(x - (s ? 4.95 : 1.3), 0, z - (s ? 1.3 : 4.95), x + (s ? 4.95 : 1.3), 2.7, z + (s ? 1.3 : 4.95), { dyn: true });
+    G.updaters.push(() => { if (!T.parent) return true; if (!T.driving) T.position.y = Math.abs(Math.sin(G.time * 29 + x)) * 0.008; }); return T; };
+  RVX.truck = mk(at.x, at.z, Math.PI, 0x3c4434, 6);
+  RVX.trucks2 = [mk(at.x - 1.2, at.z - 15, Math.PI + 0.04, 0x4a4a3a, 5), mk(at.x + 0.6, at.z - 31, Math.PI - 0.03, 0x3a4040, 4)];
+}
+/* the street on the west side of the hall: pavement, the service road with its trucks, trees, lamps, parked cars and a bus,
+   the low wall of the park beyond and the city blocks behind it — so the door opens onto a street, not a field */
+function rvWestSide() {
+  const pave = mat('rvpave', { map: 'concrete', color: 0xb8b2a6, rough: 0.92 }), curb = mat('rvcurb', { map: 'concrete', color: 0xd4d0c6, rough: 0.85 });
+  addBox(-58, 0, -20, 22, 0.05, 170, pave, { collide: false, cast: false, tile: 10 });
+  roadStrip(-75, 120, 13, 440, 0);
+  for (const x of [-68.4, -81.6]) addBox(x, 0, 120, 0.3, 0.16, 440, curb, { collide: false, cast: false });
+  addBox(-88, 0, -20, 12, 0.05, 170, pave, { collide: false, cast: false, tile: 6 });
+  for (let z = -96; z <= 70; z += 10) { if (Math.abs(z + 28) < 7) continue; rvTree(-64 + rand(-0.4, 0.4), z + rand(-1, 1), rand(0.9, 1.15)); }
+  for (let z = -90; z <= 70; z += 22) { lampPost(-68.8, z); lampPost(-81.2, z + 11); }
+  for (const [x, z, r, c] of [[-84.5, -70, 0.02, 0x2a3a4a], [-84.7, -61, -0.03, 0x6a6a64], [-84.4, -4, 0.01, 0x8a2a22], [-84.6, 6, 0.04, 0x2a2a2c], [-84.5, 24, -0.02, 0x3a4a3a]]) carProp(x, z, r, c);
+  busProp(-85.5, -42, 0.01, 0x2a5a8a);
+  /* the park wall and the blocks beyond */
+  addBox(-94.5, 0, -20, 0.5, 1.1, 170, mat('rvpwall', { map: 'concrete', color: 0xcac4b6, rough: 0.9 }), { tile: 8 });
+  for (let z = -100; z <= 60; z += 9) rvTree(-99 + rand(-1.5, 1.5), z + rand(-2, 2), rand(1.0, 1.3));
+  for (const [z, h] of [[-90, 34], [-48, 52], [-6, 28], [36, 44]]) building(-128, z, 34, 30, h, { hue: pick([40, 30, 60]), lit: 0.02, broken: 0 });
+  /* a sentry box by the lobby's exit door, its sentry gone */
+  addBox(-52, 0, -20, 1.6, 2.5, 1.6, mat('rvbox', { color: 0x6a7a5a, rough: 0.8 }), {}); addBox(-52, 2.5, -20, 2.0, 0.2, 2.0, mat('rvred', {}), { collide: false });
 }
 
 /* the stage blast: panels thrown, the backdrop leaning and falling, fire and a column of black smoke */
@@ -392,7 +514,7 @@ defMission({
   build(S) {
     buildExpo(S); RVX.seat = null; RVX.truck = null;
     /* the crowd in the seats: instanced, except a block of real people around my seat */
-    const C = (RVX.crowd = new RvCrowd(4200, { floor: rvHallFloor })); RVX.near = [];
+    const C = (RVX.crowd = new RvCrowd(4200, { floor: rvHallFloor, blockers: () => (RVX.truck ? rvTruckSolids(RVX.truck) : []) })); RVX.near = [];
     const nearZ = new Set([RVX.myZ - RVX.rowStep, RVX.myZ, RVX.myZ + RVX.rowStep].map((z) => +z.toFixed(2)));
     for (const z of RVX.rows) for (const x of RVX.xs) {
       const nearMe = nearZ.has(+z.toFixed(2)) && x > -6 && x < 4.8;
@@ -406,7 +528,7 @@ defMission({
     for (let i = 0; i < 60; i++) { const lx = pick([0, -15.4, 15.4, -32, 32]) + rand(-0.5, 0.5), z = rand(-40, -12); const k = C.add(lx, z, { y: rvHallFloor(lx, z), mode: 'walk', yaw: 0 }); if (k >= 0) C.set(k, 'walk', { path: [[lx, rand(-56, -30)]], then: 'stand' }); }
     /* guards: along the stage front, in the aisles, on the gate */
     RVX.guards = [];
-    for (let i = 0; i < 8; i++) RVX.guards.push(rvGuard(-21 + i * 6, RVX.stageZ + 9.5, { passive: true, noShoot: true, yaw: Math.PI, hold: true }));
+    for (const gx of [-21, -16, -11, -7, 7, 11, 16, 21]) RVX.guards.push(rvGuard(gx, RVX.stageZ + 9.5, { passive: true, noShoot: true, yaw: Math.PI, hold: true }));
     for (const ax of [-32, 32]) for (const z of [-50, -36, -22]) RVX.guards.push(rvGuard(ax + rand(-0.3, 0.3), z, { y: rvHallFloor(ax, z), passive: true, noShoot: true, yaw: Math.PI / 2 * Math.sign(ax), hold: true }));
     RVX.gateG = RVX.lanes.map((lx) => { const g = rvGuard(lx + 1.1, RVX.gateZ - 2.2, { passive: true, noShoot: true, yaw: Math.PI, hold: true, kind: 'officer' }); rvPup(g, 'idle', { face: Math.PI, y: 0 }); return g; });
     for (const g of RVX.guards) rvPup(g, 'idle', { face: g.yaw, y: g.pos.y });
@@ -415,6 +537,8 @@ defMission({
     /* 오광명 in the next lane, me in the middle lane of the queue */
     RVX.oh = rvRebel(RVX.lanes[2], RVX.gateZ + 9, { name: '오광명', hero: true, color: 0x33363a, passive: true, noShoot: true }); if (RVX.oh.m.gun) RVX.oh.m.gun.visible = false; rvPup(RVX.oh, 'idle', { face: 0, y: 0 });
     RVX.jang = null;
+    /* the truck that takes us out is already there, parked by the lobby's west door from the start, engine ticking over, men on the bed */
+    rvParkTruck();
     G.noMusic = true;
   },
   phases: [
@@ -554,19 +678,31 @@ defMission({
         rvStageBlast(S);
         for (const a of [RVX.leader, RVX.heir].concat(RVX.vips)) if (a && a.alive) { rvFree(a); a.noHit = false; a.pos.y = 2.2; a.blast = v3(a.pos.x * 0.05, 0, 1); a.die(null, false); }
         for (const g of RVX.guards) if (g.alive && g.pos.z < SZ + 14) { rvFree(g); g.hurt(999, null); }
-        /* the front rows: thrown down; the rest: a beat of shock, then panic */
-        for (let i = 0; i < C.n; i++) { const q = C.p[i]; if (!q.alive || q.gone) continue; const d = Math.hypot(q.x, q.z - (SZ + 3)); if (d < 26 && Math.random() < clamp(1.3 - d / 26, 0, 0.95)) { C.kill(i, v3(q.x, 0, q.z - SZ).normalize()); continue; }
-          const side = q.x < 0 ? -1 : 1, mode = Math.random() < 0.25 ? 'cower' : 'stand'; q.nm = mode; q.nt = q.t + rand(0.1, 0.6); q.no = {};
-          const lz = q.z - 0.5, ax = Math.abs(q.x) > 22 ? side * 32 : Math.abs(q.x) > 8 ? side * 15.4 : 0, up = q.z > -34 && Math.random() < 0.6;
-          const path = up ? [[q.x, lz], [ax, lz], [ax, -12], [side * 20, -9], [side * 20, -4]] : [[q.x, lz], [ax, lz], [ax, -61.5], [side * 37, -62]];
-          S.later(rand(1.2, 4.5), () => C.set(i, 'run', { path, then: 'vanish', speed: rand(1.3, 1.7) })); }
+        /* the front rows: thrown down; the rest: a beat of shock, then panic — a stampede, not an evacuation: people fight along the rows to the aisles,
+           climb over the seat backs, go down on the aisle steps and are run over, pile up in the doors; some never get up off the floor */
+        const RS = RVX.rowStep;
+        const outPath = (side, up) => up ? [[side * 20, -9], [side * 20 + rand(-1, 1), -4], [side * 22 + rand(-4, 4), 16]]
+          : side < 0 ? [[-34.6, -62], [-40.5, -60.5], [-40.5 + rand(-1.5, 1.5), -32], [-47.6, -28 + rand(-1, 1)], ...(Math.random() < 0.6 ? [[-61, rand(-14, -4)], [-79, rand(4, 30)], [-91, rand(14, 60)]] : [[-61, rand(-66, -50)], [-80, rand(-82, -72)], [-91, rand(-95, -82)]])]
+          : [[37, -62], [48, -62 + rand(-3, 3)], [72, rand(-80, -40)]];
+        for (let i = 0; i < C.n; i++) { const q = C.p[i]; if (!q.alive || q.gone) continue; const d = Math.hypot(q.x, q.z - (SZ + 3)); if (d < 26 && Math.random() < clamp(1.3 - d / 26, 0, 0.95)) { C.kill(i, v3(q.x, 0, q.z - SZ).normalize(), { thrown: true }); continue; }
+          if (q.mode === 'walk' || q.z > RVX.rows0 + RVX.nRows * RS || q.z < RVX.rows0 - 0.5) { const side = q.x < 0 ? -1 : 1; q.nm = 'run'; q.nt = q.t + rand(0.3, 1.5); q.no = { path: outPath(side, q.z > -34), then: 'vanish', speed: rand(1.3, 1.7) }; continue; }
+          const side = q.x < 0 ? -1 : 1, ax = Math.abs(q.x) > 22 ? side * 32 : Math.abs(q.x) > 8 ? side * 15.4 : 0, up = q.z > -34 && Math.random() < 0.6, r = Math.random();
+          const far = Math.abs(q.x - ax), cow = r < 0.2;
+          q.nm = cow ? 'cower' : 'stand'; q.nt = q.t + rand(0.1, 0.6); q.no = {};
+          if (cow && Math.random() < 0.45) continue; /* some stay down where they are */
+          if (!cow && far > 3.2 && r < 0.5) { /* over the seats: three or four rows, then along the row to the aisle */
+            const k = (up ? 1 : -1) * randi(2, 5), row = clamp(rvRowOf(q.z) + k, 0, RVX.nRows - 1), lz = RVX.rows0 + row * RS - 0.5;
+            S.later(rand(0.8, 2.4), () => C.set(i, 'scramble', { to: [q.x + rand(-0.4, 0.4), lz], speed: rand(1.1, 1.6), after: { mode: 'run', path: [[ax, lz]].concat(up ? [[ax, -12]] : [[ax, -61.5]]).concat(outPath(side, up)), then: 'vanish', speed: rand(1.3, 1.7) } }));
+            continue; }
+          const lz = q.z - 0.62, path = [[q.x, lz], [ax, lz]].concat(up ? [[ax, -12]] : [[ax, -61.5]]).concat(outPath(side, up));
+          S.later(cow ? rand(5, 14) : rand(1.0, 4.0), () => C.set(i, 'run', { path, then: 'vanish', speed: rand(1.3, 1.75) })); }
         /* my own fall: the seat goes, the world tilts, ringing, the light goes white and comes back */
         G.shake += 2.2; SFX.ring(7); duckSfx(0.25, 0.2); S.later(5, () => duckSfx(1, 4));
         canvas.style.transition = 'filter .2s'; canvas.style.filter = 'blur(3px) brightness(1.8)'; S.later(0.4, () => { canvas.style.transition = 'filter 3s'; canvas.style.filter = 'blur(1.2px) brightness(.85)'; }); S.later(5, () => { canvas.style.filter = ''; });
         S.slowmo(0.35, 1.2);
         const y0 = P.yaw; await S.tween(0.7, (k) => { P.ride.off = [lerp(0, 0.3, k), lerp(-0.6, -1.15, smooth(k)), lerp(0, -0.45, k)]; P.yaw = y0 + 0.5 * smooth(k); P.pitch = lerp(0, -0.45, smooth(k)); });
         handsSet('brace');
-        for (const a of RVX.near) { if (!a.alive) continue; S.later(rand(0.6, 2.8), () => { if (!a.alive) return; const side = a.pos.x < 0 ? -1 : 1; const lz = a.pos.z - 0.6, ax = Math.abs(a.pos.x) > 8 ? side * 15.4 : 0; rvGo(a, [[a.pos.x, lz], [ax, lz], [ax, -61.5], [side * 37, -62]], { mode: 'run', speed: rand(3.6, 4.6), arrive: (x) => x.remove(), extra: { y: null } }); }); }
+        for (const a of RVX.near) { if (!a.alive) continue; S.later(rand(0.6, 2.8), () => { if (!a.alive) return; const side = a.pos.x < 0 ? -1 : 1; const lz = a.pos.z - 0.6, ax = Math.abs(a.pos.x) > 8 ? side * 15.4 : 0; rvGo(a, [[a.pos.x, lz], [ax, lz], [ax, -61.5], [side * 37, -62]].concat(side < 0 ? [[-40.5, -59], [-40.5, -32], [-47.8, -28], [-60, rand(-10, 0)]] : [[48, -62]]), { mode: 'run', speed: rand(3.6, 4.6), arrive: (x) => x.remove(), extra: { y: null } }); }); }
         if (RVX.old && RVX.old.alive) rvPup(RVX.old, 'cower');
         await S.wait(2.4);
         /* 오광명 gets up first, steps over and holds his hand down to me */
@@ -579,21 +715,21 @@ defMission({
         rvPup(oh, 'give', { face: v3(P.pos.x, 0, P.pos.z) });
         await S.wait(0.6);
         await S.say('오광명', '받으라우.', { dur: 1.4 });
-        P.noFire = false; P.speedMul = 1; P.noSprint = false; S.give('nkpistol'); SFX.reload && SFX.reload('pistol');
+        P.noFire = false; P.speedMul = 1; P.noSprint = false; G.hitMul = 0.4; S.give('nkpistol'); SFX.reload && SFX.reload('pistol');
         rvFree(oh); oh.passive = false; oh.noShoot = false; if (oh.m.gun) oh.m.gun.visible = true;
         await S.wait(0.6);
         S.checkpoint();
         /* the guards: the ones in the aisles open up on the crowd; more come in from the gate and the sides with the 보위부 men */
-        const live = RVX.guards.filter((g) => g.alive); for (const g of live) { rvFree(g); g.passive = false; g.noShoot = false; g.hold = false; g.state = 'combat'; g.tag = 'rv'; }
+        const live = RVX.guards.filter((g) => g.alive); for (const g of live) { rvFree(g); g.passive = false; g.noShoot = false; g.hold = false; g.state = 'combat'; g.tag = 'rv'; g.acc = 0.35; }
         const shooters = live.slice(0, 3); const mass = rvMassacre(S, shooters, C, 14, 0.3);
-        for (let i = 0; i < 6; i++) S.later(2 + i * 0.7, () => { const a = rvSuit(rand(-25, 25), -11, { y: RVX.topY, tag: 'rv', rush: Math.random() < 0.3 }); a.state = 'combat'; });
-        for (let i = 0; i < 6; i++) S.later(5 + i * 0.9, () => { const a = i < 3 ? rvGuard(36, -62 + rand(-1.5, 1.5), { tag: 'rv' }) : rvSuit(-40.5 + rand(-3, 3), -12 - i * 3, { tag: 'rv' }); a.state = 'combat'; });
+        for (let i = 0; i < 4; i++) S.later(3 + i * 1.1, () => { const a = rvSuit(rand(-25, 25), -11, { y: RVX.topY, tag: 'rv', acc: 0.3 }); a.state = 'combat'; });
+        for (let i = 0; i < 5; i++) S.later(6 + i * 1.3, () => { const a = i < 2 ? rvGuard(36, -62 + rand(-1.5, 1.5), { tag: 'rv', acc: 0.35 }) : rvSuit(-40.5 + rand(-3, 3), -12 - i * 3, { tag: 'rv', acc: 0.35 }); a.state = 'combat'; });
         await S.say('경호원', '수령님 경호! 출구 막으라!', { dur: 2.2, radio: false });
-        S.obj('오광명을 따라 옆문으로', [RVX.truckAt.x + 6, RVX.truckAt.z]);
-        oh.route = { pts: [{ x: 0, z: RVX.myZ - 0.5, run: true }, { x: 0, z: -61.2, run: true }, { x: -33, z: -62, run: true }, { x: -39.5, z: -62, run: true, wait: 2, until: () => P.pos.x < -28 }, { x: -40.5, z: -28, run: true }, { x: -52, z: -28, run: true, wait: 4, until: () => P.pos.x < -44 }, { x: RVX.truckAt.x + 3, z: RVX.truckAt.z + 3, run: true }], i: 0, waitT: 0 };
+        S.obj('오광명을 따라 옆문으로', [RVX.truckAt.x + 6, RVX.truckAt.z - 3]);
+        oh.route = { pts: [{ x: 0, z: RVX.myZ - 0.5, run: true }, { x: 0, z: -61.2, run: true }, { x: -33, z: -62, run: true }, { x: -39.5, z: -62, run: true, wait: 2, until: () => P.pos.x < -28 }, { x: -40.5, z: -28, run: true }, { x: -52, z: -28, run: true, wait: 4, until: () => P.pos.x < -44 }, { x: RVX.truckAt.x + 2.2, z: RVX.truckAt.z - 5.2, run: true }], i: 0, waitT: 0 };
         S.later(3, () => S.sayBg('오광명', '옆문! 따라오라우!'));
         S.later(10, () => S.sayBg('오광명', '사람들 쏘지 말라! 경호원만!'));
-        await S.reach([RVX.truckAt.x + 6, RVX.truckAt.z + 2], 7, '오광명을 따라 옆문으로');
+        await S.reach([RVX.truckAt.x + 6, RVX.truckAt.z - 3], 7, '오광명을 따라 옆문으로');
         S.stop(mass);
         /* the truck: a canvas-less flatbed full of men with crowbars; a hand reaches down and I climb up */
         await rvBoardTruck(S, RVX.truckAt, oh);
@@ -656,22 +792,35 @@ function rvDrive(g, pts, speed, o = {}) { /* along a path with a gentle start an
     for (const wh of g.wheels || []) wh.rotation.x -= v * dt / 0.5; });
 }
 async function rvBoardTruck(S, at, oh) {
-  const T = rvTruck(at.x, at.z, Math.PI); RVX.truck = T;
-  const men = []; for (let k = 0; k < 6; k++) { const a = rvRebel(0, 0, { bar: true, passive: true, noShoot: true, hero: true }); rvPup(a, 'idle', { ride: T, rx: (k % 2 ? 0.75 : -0.75), ry: 1.31, rz: -0.6 + Math.floor(k / 2) * 1.3, yawOff: k % 2 ? Math.PI / 2 : -Math.PI / 2 }); a.pp.t = 2; men.push(a); }
-  S.obj('트럭에 오르기', [at.x + Math.sin(T.rotation.y) * 3.6, at.z + Math.cos(T.rotation.y) * 3.6]);
-  await S.reach([at.x + Math.sin(T.rotation.y) * 3.6, at.z + Math.cos(T.rotation.y) * 3.6], 2.2);
-  /* a hand from the bed: up over the tailboard (hands on the boards, a knee up, in) */
+  const T = RVX.truck, men = T.men, sy = Math.sin(T.rotation.y), cy = Math.cos(T.rotation.y), back = v3(T.position.x + sy * 3.9, 0, T.position.z + cy * 3.9);
+  S.obj('트럭에 오르기', [back.x, back.z]);
+  /* 오광명 is at the tail first and goes up over the tailboard */
+  if (oh && oh.alive) { oh.route = null; rvGo(oh, [[back.x - cy * 0.8, back.z + sy * 0.8]], { mode: 'run', speed: 3.2, arrive: (x) => rvTruckClimb(x, T, -0.55, 2.0) }); }
+  await S.reach([back.x, back.z], 2.4);
+  if (oh && oh.alive && !(oh.pp && oh.pp.ride)) rvTruckClimb(oh, T, -0.55, 2.0);
+  /* a hand from the bed: I step up to the tailboard from wherever I stand, hands on the boards, a knee up, over and in */
   rvPup(men[4], 'reach', { ride: T, rx: 0.3, ry: 1.31, rz: 2.7, yawOff: Math.PI });
-  handsSet('ladder'); HANDS.dir = 1; P.ride = { obj: T, off: [0, 0, 4.2] }; P.vel.set(0, 0, 0); const y0 = P.yaw;
-  await S.tween(1.4, (k) => { P.ride.off = [0, lerp(0, 1.25, smooth(k)) + Math.sin(k * Math.PI) * 0.35, lerp(4.2, 1.6, smooth(k))]; P.yaw = y0 + angDiff(y0, T.rotation.y + Math.PI) * k; });
+  const di = G.dyn.indexOf(T.col); if (di >= 0) G.dyn.splice(di, 1);
+  T.updateMatrixWorld(); const lo = T.worldToLocal(P.pos.clone()); P.ride = { obj: T, off: [lo.x, 0, lo.z] }; P.vel.set(0, 0, 0); const y0 = P.yaw, fwd = T.rotation.y;
+  await S.tween(0.7, (k) => { P.ride.off = [lerp(lo.x, 0.15, k), 0, lerp(lo.z, 3.72, k)]; P.yaw = y0 + angDiff(y0, fwd) * k; });
+  handsSet('ladder'); HANDS.dir = 1;
+  await S.tween(1.5, (k) => { const up = smooth(clamp(k / 0.7, 0, 1)), over = smooth(clamp((k - 0.4) / 0.6, 0, 1)); HANDS.k = k; P.ride.off = [0.15, 1.31 * up + Math.sin(clamp(k / 0.85, 0, 1) * Math.PI) * 0.5, lerp(3.72, 2.3, over)]; P.pitch = lerp(0.25, -0.1, k); });
   handsSet(null); rvPup(men[4], 'idle', { ride: T, rx: 0.4, ry: 1.31, rz: 2.4, yawOff: Math.PI });
-  if (oh && oh.alive) { oh.route = null; rvPup(oh, 'idle', { ride: T, rx: -0.6, ry: 1.31, rz: 2.0, yawOff: Math.PI }); }
+  /* turn round on the bed: the hall behind us, smoke coming out of the doors */
+  { const y1 = P.yaw; await S.tween(1.1, (k) => { P.yaw = y1 + angDiff(y1, fwd + Math.PI) * k; P.ride.off = [lerp(0.15, 0.5, k), 1.31, lerp(2.3, 1.6, k)]; P.pitch = lerp(-0.1, 0, k); }); }
   await S.say('혁명군', '선철 동무! 다들 주석궁으로 간다!', { dur: 2.6 });
-  rvDrive(T, [[at.x - 10, at.z + 40], [at.x - 30, at.z + 140], [at.x - 40, at.z + 400]], 9);
+  T.driving = true; rvDrive(T, [[at.x, at.z + 40], [at.x - 1.5, at.z + 140], [at.x - 3, at.z + 420]], 9);
+  RVX.trucks2.forEach((T2, k) => S.later(1.6 + k * 1.5, () => { const j = G.dyn.indexOf(T2.col); if (j >= 0) G.dyn.splice(j, 1); T2.driving = true; rvDrive(T2, [[T2.position.x, at.z - 2], [at.x + rand(-0.5, 0.5), at.z + 40], [at.x - 1.5, at.z + 140], [at.x - 3, at.z + 420]], 9); }));
   await S.wait(2.2);
   await S.say('오광명', '…가자.', { dur: 1.6 });
   await S.wait(2.5);
   await S.fade(1, 2.2);
+}
+/* someone hauling himself up over the tailboard: hands on it, a knee up, over, then sits on the bed facing back */
+function rvTruckClimb(a, T, rx, rz) {
+  if (a.pp && a.pp.ride) return; rvPup(a, 'climb', { ride: T, rx, ry: 0, rz: 3.85, yawOff: 0, dur: 1.1 }); let t = 0;
+  G.updaters.push((dt) => { if (!a.alive || !a.pp) return true; t += dt; const k = clamp(t / 1.1, 0, 1); a.pp.ry = 1.31 * smooth(clamp(k / 0.7, 0, 1)) + Math.sin(k * Math.PI) * 0.3; a.pp.rz = lerp(3.85, rz, smooth(clamp((k - 0.4) / 0.6, 0, 1)));
+    if (k >= 1) { rvPup(a, 'idle', { ride: T, rx, ry: 1.31, rz, yawOff: Math.PI }); return true; } });
 }
 
 /* checkpoint restarts: me in my seat, 오광명 in his */
