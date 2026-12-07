@@ -172,7 +172,7 @@ function stopAllSounds() {
   for (const v of AU.jets || []) v.stop(); AU.jets = [];
 }
 function startAmbience() { AU.wind = makeLoop('wind'); }
-const MUSIC = { nodes: [], playing: null, fileGain: 0.3 }; // fileGain: a recorded track against the built-in score's level
+const MUSIC = { nodes: [], playing: null, fileGain: 0.8 }; // fileGain: a recorded track against the built-in score's level
 /* a recorded track from media/ (kind = its file name): streamed through the music bus at the score's level and looped; if the
    file is missing or will not play, the built-in 'advance' score plays instead */
 function playMusicFile(file) {
