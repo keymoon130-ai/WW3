@@ -8,6 +8,7 @@
    민간인을 쏘면 civilianShot()이 미션을 끝낸다(공용).
    ========================================================= */
 const RV_ENV = { sky: [0x6d98c4, 0xbcd0de, 0xd6dad6], glow: 0xfff0d0, glowDir: [0.4, 0.3, 0.3], fog: 0xc4ccd0, fogD: 0.0021, hemi: [0xdfe8f0, 0x6a6458, 1.0], sun: [0xfff2dc, 1.45], sunDir: [0.45, 0.85, 0.4], exposure: 1.0, viewDist: 600, snow: 0, battle: 0, windSnd: 0.15 };
+const RV_ENV_IN = Object.assign({}, RV_ENV, { hemi: [0xfff2e2, 0x8a7864, 1.55], sun: [0xfff2dc, 1.1], fogD: 0.0012 }); /* the hall: lit from inside, so the sky light carries more */
 const RV_DATE = '2031년 9월 9일';
 const RV_CLOTH = [0xe8e8e2, 0xe2e0d8, 0xd8d6cc, 0x2a2e36, 0x33373e, 0x474b50, 0x5a5e55, 0x3a4a3e, 0x6a6f74, 0xc8c2b0];
 const RV_HANBOK = [0xd8607a, 0x5a7ad0, 0xe0b850, 0x9a5ab8, 0xf0f0f0, 0x4aa08a];
@@ -83,16 +84,53 @@ class RvCrowd {
     const hrG = new THREE.SphereGeometry(0.128, 10, 6, 0, TAU, 0, Math.PI * 0.52); hrG.scale(0.94, 1.08, 1.06); hrG.rotateX(-0.32); hrG.translate(0, 0.012, 0.008); this.hair = mk(hrG, new THREE.MeshStandardMaterial({ roughness: 0.85 }));
     this.head.castShadow = false; this.arms.castShadow = false; this.hair.castShadow = false;
     (G.crowds = G.crowds || []).push(this);
-    G.updaters.push((dt) => { if (!this.body.parent) return true; this.update(dt); });
+    this.floor = o.floor || null; this.cap = o.cap ?? 110; this.range = o.range ?? 100; this.pool = new Map(); this.lodT = 0; this.mkQ = [];
+    G.updaters.push((dt) => { if (!this.body.parent) return true; this.lod(dt); this.update(dt); });
   }
   add(x, z, o = {}) {
     if (this.n >= this.max) return -1; const i = this.n++;
     const hb = Math.random() < (o.hanbok ?? 0.12), col = new THREE.Color(o.color ?? (hb ? pick(RV_HANBOK) : pick(RV_CLOTH)));
-    this.p.push({ x, z, y: o.y ?? 0, yaw: o.yaw ?? 0, mode: o.mode || 'stand', t: rand(0, 9), ph: rand(0, TAU), v: 0, tx: x, tz: z, speed: o.speed ?? rand(1.2, 1.6), alive: true, gone: false, sy: o.sy ?? rand(0.94, 1.06), fd: 1, ff: 0, nm: null, nt: 0, path: null, then: null, hb });
+    this.p.push({ col: col.getHex(), x, z, y: o.y ?? 0, yaw: o.yaw ?? 0, mode: o.mode || 'stand', t: rand(0, 9), ph: rand(0, TAU), v: 0, tx: x, tz: z, speed: o.speed ?? rand(1.2, 1.6), alive: true, gone: false, sy: o.sy ?? rand(0.94, 1.06), fd: 1, ff: 0, nm: null, nt: 0, path: null, then: null, hb });
     this.body.setColorAt(i, col); this.arms.setColorAt(i, col); this.head.setColorAt(i, new THREE.Color(pick(RV_SKIN))); this.hair.setColorAt(i, new THREE.Color(Math.random() < 0.12 ? 0x7a7672 : 0x15110e));
     this.body.count = this.head.count = this.arms.count = this.hair.count = this.n;
     this.body.instanceColor.needsUpdate = this.arms.instanceColor.needsUpdate = this.head.instanceColor.needsUpdate = this.hair.instanceColor.needsUpdate = true;
     return i;
+  }
+  /* the nearest people (up to cap, within range of the camera) are drawn as full figures with faces, hair and joints; the rest stay instanced */
+  lod(dt) {
+    this.lodT -= dt;
+    if (this.lodT <= 0) { this.lodT = 0.2; const cx = camera.position.x, cz = camera.position.z, R2 = this.range * this.range, cand = [];
+      for (let i = 0; i < this.n; i++) { const q = this.p[i]; if (q.gone) continue; const d2 = (q.x - cx) ** 2 + (q.z - cz) ** 2; if (d2 < R2 * (q.fa ? 1.2 : 1)) cand.push([d2 - (q.fa ? 40 : 0), i]); }
+      cand.sort((a, b) => a[0] - b[0]); const keep = new Set(); for (let k = 0; k < Math.min(this.cap, cand.length); k++) keep.add(cand[k][1]);
+      for (let i = 0; i < this.n; i++) { const q = this.p[i]; if (q.fa && (!keep.has(i) || q.gone)) this.release(q); }
+      this.mkQ = [...keep].filter((i) => !this.p[i].fa);
+      for (const i of keep) { const q = this.p[i]; if (q.fa) soldierLod(q.fa.m, Math.hypot(q.x - cx, q.z - cz)); } }
+    /* a few new figures a frame, so nothing stalls */
+    for (let n = 0; n < 6 && this.mkQ.length; n++) { const q = this.p[this.mkQ.shift()]; if (q && !q.fa && !q.gone) this.acquire(q); }
+  }
+  acquire(q) {
+    let L = this.pool.get(q.col), fa = L && L.pop();
+    if (!fa) { const m = makeSoldierMesh('rok', { civ: q.col, unarmed: true }); m.root.rotation.order = 'YXZ'; fa = { m, pos: v3(), yaw: 0, walk: 0, ph: rand(0, 9), pp: { mode: 'idle', t: 0, v: 0 }, hair: null }; rvHair(fa, Math.random() < 0.12); G.world.add(m.root); }
+    fa.m.root.visible = true; fa.ph = q.ph; fa.pp = { mode: 'idle', t: 5, v: 0 }; fa.lm = null; fa.m.lod = -1; q.fa = fa;
+    /* the first pose is set at once, so a figure never appears standing and then drops into a seat */
+    for (let k = 0; k < 40; k++) this.poseReal(q, 0.05);
+  }
+  release(q) { const fa = q.fa; if (!fa) return; q.fa = null; fa.m.root.visible = false; let L = this.pool.get(q.col); if (!L) this.pool.set(q.col, (L = [])); L.push(fa); }
+  poseReal(q, dt) {
+    const fa = q.fa, m0 = q.mode, seat = m0 === 'sit' || m0 === 'sclap';
+    if (fa.lm !== m0) { const wasSeat = fa.lm === 'sit' || fa.lm === 'sclap';
+      if (fa.lm && wasSeat && !seat && m0 !== 'dead') { fa.pp = { mode: 'sit', standing: true, t: 0, v: 0, then: m0 }; }
+      else if (fa.lm && !wasSeat && seat) { fa.pp = { mode: 'sit', standing: false, t: 0, v: 0 }; }
+      else if (fa.pp.mode !== 'sit' || !seat) fa.pp = { mode: 'idle', t: fa.lm ? 0 : 5, v: 0 };
+      fa.lm = m0; }
+    if (fa.pp.then && fa.pp.t > 0.9) { fa.pp = { mode: 'idle', t: 0, v: 0 }; }
+    const p = fa.pp; p.t += dt;
+    if (!(p.mode === 'sit' && p.standing)) p.mode = seat ? 'sit' : { stand: 'idle', clap: 'clap', cheer: 'cheer', throng: 'throng', push: 'push', cower: 'cower', dead: 'dead', walk: 'idle', run: 'idle' }[m0] || 'idle';
+    p.clap = m0 === 'sclap'; if (m0 === 'sit' && p.t > 2) p.t = 2;
+    fa.pos.set(q.x, q.y, q.z); fa.yaw = m0 === 'dead' ? (q.fyaw ?? q.yaw) : q.yaw; p.v = q.v || 0;
+    const mv = (m0 === 'walk' || m0 === 'run') && q.v > 0.12; if (mv) fa.walk += dt * q.v * 2.0;
+    rvPoseTick(fa, dt, mv);
+    if (m0 === 'dead') { const k = smooth(Math.min(1, q.t / 0.6)); fa.m.root.rotation.x = -q.fd * k * 1.5; fa.m.root.position.y = q.y + 0.13 * k; fa.m.hips.position.y = lerp(0.95, 0.7, k); }
   }
   /* change mode after a short personal delay (people never all move on the same frame) */
   later(i, mode, spread = 0.6, o = {}) { const q = this.p[i]; if (!q || !q.alive) return; q.nm = mode; q.nt = q.t + rand(0, spread); q.no = o; }
@@ -123,10 +161,11 @@ class RvCrowd {
         if (q.path && q.path.length && Math.hypot(q.tx - q.x, q.tz - q.z) < 1.2) { const w = q.path.shift(); q.tx = w[0]; q.tz = w[1]; }
         const dx = q.tx - q.x, dz = q.tz - q.z, d = Math.hypot(dx, dz), run = q.mode === 'run', top = run ? q.speed * 2.9 : q.speed;
         if (d > 0.6) { const want = Math.atan2(-dx, -dz), dd = angDiff(q.yaw, want); q.yaw += clamp(dd, -dt * 4, dt * 4); q.v = damp(q.v, top * clamp(1 - Math.abs(dd) / 1.5, 0.2, 1) * Math.min(1, d / 1.5 + 0.3), 3, dt);
-          q.x -= Math.sin(q.yaw) * q.v * dt; q.z -= Math.cos(q.yaw) * q.v * dt; }
+          q.x -= Math.sin(q.yaw) * q.v * dt; q.z -= Math.cos(q.yaw) * q.v * dt; if (this.floor) q.y = this.floor(q.x, q.z); }
         else { q.v = damp(q.v, 0, 6, dt); if (!q.path || !q.path.length) { if (q.then === 'vanish') { q.gone = true; q.alive = false; } else if (q.then) { const m = q.then; q.then = null; q.mode = m; q.t = 0; if (q.face !== undefined && q.face !== null) q.yaw = q.face; } } }
         q.wk = (q.wk || 0) + dt * q.v * (run ? 2.0 : 2.6); bob = Math.abs(Math.sin(q.wk)) * (run ? 0.08 : 0.035); lean = run ? 0.22 : 0.04; arm = Math.sin(q.wk) * (run ? 0.75 : 0.35) * 0.5 + (run ? 0.35 : 0.06); yaw = q.yaw; }
-      if (q.gone) { _cm.makeScale(0, 0, 0); this.body.setMatrixAt(i, _cm); this.head.setMatrixAt(i, _cm); this.arms.setMatrixAt(i, _cm); this.hair.setMatrixAt(i, _cm); continue; }
+      if (q.fa) { this.poseReal(q, dt); }
+      if (q.gone || q.fa) { _cm.makeScale(0, 0, 0); this.body.setMatrixAt(i, _cm); this.head.setMatrixAt(i, _cm); this.arms.setMatrixAt(i, _cm); this.hair.setMatrixAt(i, _cm); continue; }
       _ce.set(lean, yaw, roll); _cq.setFromEuler(_ce); _cp.set(q.x, y + bob, q.z); _cs.set(1, sy, 1); _cm.compose(_cp, _cq, _cs); this.body.setMatrixAt(i, _cm);
       _cm2.makeTranslation(0, 1.5, 0); _cm3.multiplyMatrices(_cm, _cm2); this.head.setMatrixAt(i, _cm3); this.hair.setMatrixAt(i, _cm3);
       _cm2.makeRotationX(arm); _cm2.setPosition(0, 1.29, 0); _cm3.multiplyMatrices(_cm, _cm2); this.arms.setMatrixAt(i, _cm3);
@@ -160,9 +199,13 @@ function rvPuppetTick(a, dt) {
   if (p.v > 0.03) { a.pos.x -= Math.sin(a.yaw) * p.v * dt; a.pos.z -= Math.cos(a.yaw) * p.v * dt; a.walk += dt * p.v * 2.0; }
   if (p.face != null && !moving) { const want = typeof p.face === 'number' ? p.face : Math.atan2(-(p.face.x - a.pos.x), -(p.face.z - a.pos.z)); a.yaw += clamp(angDiff(a.yaw, want), -dt * 2.6, dt * 2.6); }
   if (p.ride) { p.ride.updateMatrixWorld(); a.pos.copy(v3(p.rx || 0, p.ry || 0, p.rz || 0).applyMatrix4(p.ride.matrixWorld)); }
-  else if (p.y != null) a.pos.y = p.y; else a.pos.y = floorAt(a.pos.x, a.pos.z, a.pos.y + 0.6);
+  else if (p.y != null) a.pos.y = p.y; else a.pos.y = G.mission && G.mission.id === 'rv' ? rvHallFloor(a.pos.x, a.pos.z) : floorAt(a.pos.x, a.pos.z, a.pos.y + 0.6);
+  rvPoseTick(a, dt, p.v > 0.12 && (moving || p.v > 0.3));
+}
+/* the joints of a pose (shared by the puppets and by the real figures the crowd swaps in near the camera) */
+function rvPoseTick(a, dt, mv) {
+  const p = a.pp, m = a.m, k = 1 - Math.exp(-dt * (p.stiff || 9));
   m.root.position.copy(a.pos); m.root.rotation.set(0, a.yaw + (p.yawOff || 0), 0);
-  const mv = p.v > 0.12 && (moving || p.v > 0.3);
   if (mv || p.mode === 'walk' || p.mode === 'run' || p.mode === 'idle') {
     poseSoldier(m, { moving: mv, speed: p.v, crouch: 0, aim: 0, walk: a.walk, pitch: 0, skipIK: true }, dt);
     if (p.mode === 'idle' && !mv) { m.torso.rotation.x = damp(m.torso.rotation.x, Math.sin(p.t * 1.3 + (a.ph || 0)) * 0.02, 3, dt); m.head.rotation.y = damp(m.head.rotation.y, Math.sin(p.t * 0.31 + (a.ph || 0)) * 0.35, 1.5, dt); }
@@ -200,6 +243,7 @@ function rvPuppetTick(a, dt) {
   else if (p.mode === 'cower') { hipsY = 0.6; lL = lR = 1.3; kL = kR = -1.7; tx = 0.7; aR = [2.6, 0, -0.5]; aL = [2.6, 0, 0.5]; eR = eL = [1.9, 0, 0]; hx = 0.4; }
   else if (p.mode === 'mic') { aR = [1.05, 0, 0.1]; eR = [0.75, 0, 0]; aL = [0.2, 0, 0.1]; tx = 0.06; hx = 0.12; }
   else if (p.mode === 'count') { const n = Math.floor(t / 1.0); aR = [n < 3 ? 2.2 : lerp(2.2, 0.3, clamp(t - 3, 0, 1)), 0, -0.3]; eR = [n < 3 ? 0.4 + (t % 1 < 0.2 ? 0.25 : 0) : 0.2, 0, 0]; aL = [0.4, 0, 0.1]; eL = [1.0, 0, 0]; }
+  else if (p.mode === 'dead') { /* limp: arms thrown out, legs loose (the body is laid down by the caller) */ const r = a.ph || 0; aR = [0.5 + sn(r) * 0.6, 0, -0.9 - sn(r * 3) * 0.4]; aL = [0.3 + sn(r * 2) * 0.6, 0, 0.8 + sn(r * 5) * 0.4]; eR = [0.3, 0, 0]; eL = [0.6, 0, 0]; lL = 0.15 + sn(r * 7) * 0.2; kL = -0.5; lR = -0.05; kR = -0.15; hx = 0.25; hy = sn(r * 11) * 0.6; }
   else if (p.mode === 'desk') { /* sitting at the news desk, forearms on it */ hipsY = 0.52; lL = lR = 1.5; kL = kR = -1.45; aR = [0.75, 0, 0.12]; aL = [0.75, 0, -0.12]; eR = eL = [1.0, 0, 0]; tx = 0.06; hx = p.look ?? 0; }
   m.hips.position.y = damp(m.hips.position.y, hipsY, 9, dt);
   m.torso.rotation.x = damp(m.torso.rotation.x, tx, 8, dt); m.torso.rotation.y = damp(m.torso.rotation.y, ty, 8, dt); m.torso.rotation.z = damp(m.torso.rotation.z, tz, 8, dt);
@@ -213,7 +257,7 @@ function rvHair(a, grey) { if (!a.m || !a.m.head || a.m.hat !== 'none' || a.hair
   if (Math.random() < 0.3) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), m.material); b.position.set(0, 0.12, 0.11); a.m.head.add(b); } }
 /* people: civilians in plain clothes (team civ, can be shot = failure), revolutionaries (ally in civilian clothes), KPA guards */
 function rvCiv(x, z, o = {}) { const a = civ(x, z, Object.assign({ color: o.color ?? (Math.random() < 0.15 ? pick(RV_HANBOK) : pick(RV_CLOTH)) }, o)); a.ph = rand(0, 9); rvHair(a, o.grey); if (o.yaw != null) a.yaw = o.yaw; rvPup(a, o.mode || 'idle', Object.assign({ y: 0 }, o.pp || {})); return a; }
-function rvRebel(x, z, o = {}) { const a = ally(x, z, Object.assign({ civLook: o.color ?? pick([0x3a3d42, 0x4a4e45, 0x5a5048, 0x2e3440, 0xd8d6cc]), unarmed: !!o.bar }, o)); a.ph = rand(0, 9); if (o.name) a.name = o.name; else a._name = null; rvHair(a); if (o.bar) { rvCrowbar(a); rvPup(a, 'idle'); } return a; }
+function rvRebel(x, z, o = {}) { const a = ally(x, z, Object.assign({ ak: true, civLook: o.color ?? pick([0x3a3d42, 0x4a4e45, 0x5a5048, 0x2e3440, 0xd8d6cc]), unarmed: !!o.bar }, o)); a.ph = rand(0, 9); if (o.name) a.name = o.name; else a._name = null; rvHair(a); if (o.bar) { rvCrowbar(a); rvPup(a, 'idle'); } return a; }
 function rvGuard(x, z, o = {}) { const a = enemy(x, z, Object.assign({ style: 'kpa', keepStyle: true }, o)); a.ph = rand(0, 9); return a; }
 function rvSuit(x, z, o = {}) { const a = enemy(x, z, Object.assign({ civLook: 0x1c1d20, keepStyle: true, style: 'kpa' }, o)); a.ph = rand(0, 9); rvHair(a); return a; }
 /* someone shoots into the crowd: a tracer, the sound, and one of the instanced people falls */
@@ -226,73 +270,101 @@ function rvMuzzle(a) { return a.m.muzzle ? a.m.muzzle.getWorldPosition(v3()) : a
 /* a guard fires into the crowd for a while (not at the player: what the player sees is them killing people) */
 function rvMassacre(S, guards, crowd, dur, rate = 0.35) { let t = 0; return S.every(rate, () => { t += rate; if (t > dur) return true; const g = pick(guards.filter((x) => x.alive)); if (!g) return true; const f = rvMuzzle(g); const hit = rvShootCrowd(crowd, f, 45); if (hit) { g.yaw = Math.atan2(-(hit.x - g.pos.x), -(hit.z - g.pos.z)); FX.muzzle && FX.muzzle(f, hit.clone().sub(f).normalize(), 0.6); } }); }
 
-/* =========================================================
-   「혁명」 map: the expo grounds — gate, a sea of seats, the stage with the portrait and banners, Pyongyang beyond
-   ========================================================= */
-const RVX = { rows0: -50, rows1: 14, rowStep: 1.2, seatStep: 0.64, seatX: 44, stageZ: -70, myZ: -36, myX: -1.55, ohX: -2.19, gateZ: 40 };
-function rvSeatXs() { const out = []; for (const s of [-1, 1]) for (let x = 1.55; x <= RVX.seatX; x += RVX.seatStep) { if (x > 21.2 && x < 23.6) continue; out.push(s * x); } return out.sort((a, b) => a - b); }
+const RVX = { rows0: -58, rowStep: 1.4, nRows: 30, rise: 0.36, seatX: 29.8, stageZ: -74, myRow: 5, myX: -1.55, ohX: -2.19, gateZ: 6, hallX: 34, rear: -8, ceil: 24, lanes: [-44, -40.5, -37] };
+RVX.myZ = RVX.rows0 + RVX.myRow * RVX.rowStep; RVX.myY = RVX.myRow * RVX.rise;
+function rvRowOf(z) { return clamp(Math.round((z - RVX.rows0) / RVX.rowStep), 0, RVX.nRows - 1); }
+/* the floor of the raked hall (the seats themselves ignored), for the people the mission walks */
+function rvHallFloor(x, z) { if (Math.abs(x) < RVX.hallX && z > RVX.rows0 - 0.7 && z < RVX.rear) return rvRowOf(z) * RVX.rise; return 0; }
+function rvSeatXs() { const out = []; for (const s of [-1, 1]) for (let x = 1.55; x <= RVX.seatX; x += 0.64) { if (x > 14.0 && x < 16.8) continue; out.push(s * x); } return out.sort((a, b) => a - b); }
 function rvPyramidTower(x, z, h = 330) { /* the hotel pyramid on the skyline: a hundred-odd storeys of glass, a landmark for scale */ const g = new THREE.ConeGeometry(h * 0.33, h, 4, 1); g.rotateY(Math.PI / 4);
   const m = mat('rvpyr', { color: 0x8a9aa8, rough: 0.35, metal: 0.25 }); addMesh(g, m, x, h / 2, z, { cast: false }); addMesh(new THREE.CylinderGeometry(9, 12, 22, 8), m, x, h - 6, z, { cast: false }); }
 function rvCityRing(cx, cz, r0, r1, n) { for (let i = 0; i < n; i++) { const a = rand(0, TAU), r = rand(r0, r1), x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; building(x, z, rand(18, 40), rand(14, 26), rand(14, 60), { hue: pick([40, 30, 200, 60]), lit: 0.02, broken: 0 }); } }
+/* 「혁명」 map: the hall of the expo — a raked auditorium under a coffered ceiling, the stage with the portrait and banners;
+   a lobby corridor along the west side, the security gate outside its door, Pyongyang around */
 function buildExpo(S) {
   newWorld(); G.groundAt = () => 0; G.noMusic = true;
   buildTerrain(1400, 8, 'concrete', 5, 0xc8c4ba, 0, -100);
-  /* paving of the seating field (darker granite) and the aisles */
-  addBox(0, 0, (RVX.rows0 + RVX.rows1) / 2 - 1, RVX.seatX * 2 + 10, 0.04, RVX.rows1 - RVX.rows0 + 8, mat('rvgran', { map: 'concrete', color: 0x9c968c, rough: 0.8 }), { collide: false, tile: 4 });
-  for (const ax of [0, -22.4, 22.4]) addBox(ax, 0.04, (RVX.rows0 + RVX.rows1) / 2 - 1, 2.2, 0.02, RVX.rows1 - RVX.rows0 + 8, mat('rvcarpet', { color: 0x8a1e1a, rough: 0.95 }), { collide: false });
-  /* the seats: one instanced mesh for the seats, one for the backs */
-  const xs = rvSeatXs(); const rows = []; for (let z = RVX.rows0; z <= RVX.rows1 + 0.01; z += RVX.rowStep) rows.push(+z.toFixed(2));
+  const HX = RVX.hallX, Z0 = -92, Z1 = RVX.rear, CY = RVX.ceil, SZ = RVX.stageZ, R0 = RVX.rows0, RS = RVX.rowStep, RI = RVX.rise, NR = RVX.nRows;
+  const wallM = mat('rvhallw', { map: 'concrete', color: 0xe2d6bc, rough: 0.75 }), panel = mat('rvhallp', { color: 0x8a2a22, rough: 0.8 }), carpet = mat('rvcarpet', { color: 0x8a1e1a, rough: 0.95 }), nose = mat('rvnose', { color: 0xc8b890, rough: 0.6 }),
+    red = mat('rvred', { color: 0x8e1612, rough: 0.7 }), gold = mat('rvgold', { color: 0xc8a040, rough: 0.4, metal: 0.3, emissive: 0x3a2a08, ei: 0.4 }), white = mat('rvwhite', { map: 'concrete', color: 0xeeece6, rough: 0.6 }), ext = mat('rvext', { map: 'concrete', color: 0xf0ece2, rough: 0.7 }), lite = basicMat('rvlite', 0xfff4dc);
+  /* the flat front: the cross aisle before the stage */
+  addBox(0, 0, (Z0 + R0) / 2, HX * 2, 0.03, R0 - Z0, carpet, { collide: false });
+  /* the raked rows: one riser per row, gold nosing on the aisle steps */
+  for (let i = 1; i < NR; i++) { const z = R0 + i * RS, h = i * RI; addBox(0, 0, z, HX * 2, h, RS, carpet, { cast: false }); for (const ax of [0, -15.4, 15.4, -32, 32]) addBox(ax, h, z - RS / 2 + 0.03, ax === 0 ? 2.5 : 2.6, 0.02, 0.06, nose, { collide: false, cast: false }); }
+  { const zl = R0 + (NR - 1) * RS + RS / 2; addBox(0, 0, (zl + Z1) / 2, HX * 2, (NR - 1) * RI, Z1 - zl, carpet, { cast: false }); RVX.topY = (NR - 1) * RI; }
+  /* the seats: instanced pans, backs and legs on every row */
+  const xs = rvSeatXs(); const rows = []; for (let i = 0; i < NR; i++) rows.push(+(R0 + i * RS).toFixed(2));
   const N = xs.length * rows.length; const seatM = mat('rvseat', { color: 0x7a1c22, rough: 0.6 }), legM = mat('rvseatleg', { color: 0x2a2a2c, rough: 0.5, metal: 0.4 });
-  const sG = new THREE.BoxGeometry(0.5, 0.08, 0.46), bG2 = new THREE.BoxGeometry(0.5, 0.52, 0.06), lG = new THREE.BoxGeometry(0.06, 0.42, 0.4);
+  const sG = new THREE.BoxGeometry(0.5, 0.08, 0.46), bG2 = new THREE.BoxGeometry(0.5, 0.56, 0.07), lG = new THREE.BoxGeometry(0.06, 0.42, 0.4);
   const imS = new THREE.InstancedMesh(sG, seatM, N), imB = new THREE.InstancedMesh(bG2, seatM, N), imL = new THREE.InstancedMesh(lG, legM, N); let n = 0;
-  for (const z of rows) for (const x of xs) { _cm.makeTranslation(x, 0.46, z); imS.setMatrixAt(n, _cm); _cm.makeTranslation(x, 0.82, z + 0.24); imB.setMatrixAt(n, _cm); _cm.makeTranslation(x - 0.24, 0.21, z); imL.setMatrixAt(n, _cm); n++; }
-  for (const im of [imS, imB, imL]) { im.receiveShadow = true; im.castShadow = im !== imL; G.world.add(im); }
-  /* no walking through the rows: a low collider per row of seats (the gaps between rows stay walkable) */
-  for (const z of rows) for (const [a, b] of [[-RVX.seatX - 0.3, -23.6], [-21.2, -1.25], [1.25, 21.2], [23.6, RVX.seatX + 0.3]]) addCollider(a, 0, z - 0.23, b, 0.5, z + 0.27, { bullet: false });
+  rows.forEach((z, i) => { const h = i * RI; for (const x of xs) { _cm.makeTranslation(x, h + 0.46, z + 0.1); imS.setMatrixAt(n, _cm); _cm.makeTranslation(x, h + 0.8, z + 0.36); imB.setMatrixAt(n, _cm); _cm.makeTranslation(x - 0.24, h + 0.21, z + 0.1); imL.setMatrixAt(n, _cm); n++; } });
+  for (const im of [imS, imB, imL]) { im.receiveShadow = true; im.castShadow = false; G.world.add(im); }
+  /* no walking through the seats: a low collider along each block of each row (the leg room in front stays walkable) */
+  rows.forEach((z, i) => { const h = i * RI; for (const [a, b] of [[-30.1, -16.6], [-14.0, -1.28], [1.28, 14.0], [16.6, 30.1]]) addCollider(a, h, z - 0.13, b, h + 0.5, z + 0.42, { bullet: false }); });
   RVX.rows = rows; RVX.xs = xs;
-  /* the stage */
-  const SZ = RVX.stageZ, red = mat('rvred', { color: 0x8e1612, rough: 0.7 }), gold = mat('rvgold', { color: 0xc8a040, rough: 0.4, metal: 0.3, emissive: 0x3a2a08, ei: 0.4 }), white = mat('rvwhite', { map: 'concrete', color: 0xeeece6, rough: 0.6 });
-  RVX.stage = []; /* the deck in panels, so the blast can throw them */
+  /* the walls: pilasters and red panels, side doors at the front, doors at the back of the top landing; the ceiling with light coffers */
+  for (const sx of [-1, 1]) { const wx = sx * (HX + 0.3);
+    addBox(wx, 0, (Z0 - 64.5) / 2, 0.6, CY, -64.5 - Z0, wallM, { tile: 4 }); addBox(wx, 3.6, -62, 0.6, CY - 3.6, 5, wallM, { tile: 2 }); addBox(wx, 0, (-59.5 + Z1) / 2, 0.6, CY, Z1 + 59.5, wallM, { tile: 4 });
+    for (let z = -86; z < Z1; z += 8) { if (z > -66 && z < -57) continue; addBox(sx * (HX - 0.1), 0, z, 0.5, CY, 1.0, white, { collide: false }); addBox(sx * (HX - 0.15), CY - 1.6, z, 0.7, 0.8, 1.4, gold, { collide: false }); }
+    for (let z = -82; z < Z1 - 4; z += 8) { if (z > -66 && z < -55) continue; addBox(sx * (HX - 0.05), rvHallFloor(0, z) + 3, z + 4, 0.1, 8, 5, panel, { collide: false, cast: false }); } }
+  addBox(0, 0, Z0 - 0.3, HX * 2 + 1.2, CY, 0.6, wallM, { tile: 4 });
+  for (const [a, b] of [[-HX - 0.6, -21.5], [-18.5, 18.5], [21.5, HX + 0.6]]) addBox((a + b) / 2, 0, Z1 + 0.3, b - a, CY, 0.6, wallM, { tile: 4 });
+  for (const sx of [-1, 1]) addBox(sx * 20, RVX.topY + 3, Z1 + 0.3, 3, CY - RVX.topY - 3, 0.6, wallM, { collide: true });
+  addBox(0, CY, (Z0 + Z1) / 2, HX * 2 + 1.2, 0.6, Z1 - Z0 + 1.2, ext, { collide: false });
+  for (let x = -28; x <= 28; x += 8) for (let z = -86; z < Z1 - 2; z += 8) { addBox(x, CY - 0.5, z, 6.6, 0.5, 6.6, white, { collide: false, cast: false }); addBox(x, CY - 0.55, z, 4.6, 0.04, 4.6, lite, { collide: false, cast: false }); }
+  /* the stage: deck in panels (the blast throws them), apron steps, a hatch in the side for the man who set the charge */
+  RVX.stage = [];
   for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) { const w = 46 / 6, d = 8; const m = addBox(-23 + w * (i + 0.5), 2.2, SZ + 4 - d * (j + 0.5) + 4, w - 0.04, 0.22, d - 0.04, mat('rvdeck', { color: 0x5a1a16, rough: 0.6 }), { dynamic: true, collide: false }); RVX.stage.push(m); }
   addBox(0, 0, SZ, 46, 2.2, 16, white, { tile: 3 }); addBox(0, 1.6, SZ + 8.02, 46, 0.5, 0.06, gold, { collide: false });
-  for (let i = 0; i < 9; i++) addBox(-5 + 0, i * 0.24, SZ + 8 + 0.35 * (9 - i), 10, 0.24, 0.35, white, { collide: true });
+  for (let i = 0; i < 9; i++) addBox(0, i * 0.24, SZ + 8 + 0.35 * (9 - i), 10, 0.24, 0.35, white, { collide: true });
   RVX.hatch = v3(23.6, 0, SZ + 4); addBox(23.1, 0, SZ + 4, 0.08, 1.7, 1.2, mat('rvhatch', { color: 0x2a2a2a }), { collide: false });
+  /* the proscenium: red curtains tied back, a gold valance */
+  for (const sx of [-1, 1]) { addBox(sx * 25.5, 0, SZ + 6, 5, 21, 1.2, red, { collide: false }); addBox(sx * 29.5, 0, SZ + 6.5, 3, 22, 1.4, wallM, {}); }
+  addBox(0, 20, SZ + 6.2, 56, 2.4, 1.4, red, { collide: false }); addBox(0, 19.8, SZ + 6.95, 56, 0.25, 0.1, gold, { collide: false });
   /* backdrop: red wall with gold frame, the portrait, flags and the vertical banners */
   RVX.back = []; const bw = mat('rvbackw', { color: 0x9a1814, rough: 0.8 });
-  for (let i = 0; i < 5; i++) { const m = addBox(-30 + 12 * (i + 0.5), 2.2, SZ - 7.5, 11.96, 20, 1.2, bw, { dynamic: true }); RVX.back.push(m); }
-  addBox(0, 22.2, SZ - 7.5, 62, 1.4, 1.6, gold, { collide: false });
-  { const pm = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 12), new THREE.MeshStandardMaterial({ map: rvPortraitTex(false), roughness: 0.6 })); pm.position.set(0, 13.6, SZ - 6.8); G.world.add(pm); RVX.portrait = pm;
-    const fr = new THREE.Mesh(new THREE.BoxGeometry(10.4, 12.8, 0.3), gold); fr.position.set(0, 13.6, SZ - 6.98); G.world.add(fr); RVX.pframe = fr; }
-  for (const [x, t] of [[-18, '위대한김전성동지만세'], [18, '강성대국건설만세'], [-26, '조선은하나다'], [26, '백전백승']]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(3, 18), new THREE.MeshStandardMaterial({ map: rvBannerTex(t), roughness: 0.9, side: THREE.DoubleSide })); b.position.set(x, 12.6, SZ - 6.8); G.world.add(b); RVX.back.push(b); }
-  for (let i = -6; i <= 6; i++) if (i) flagPole(i * 5.4, SZ + 10.5 + (Math.abs(i) > 3 ? 1 : 0), 9, 'nk');
+  for (let i = 0; i < 5; i++) { const m = addBox(-23 + 9.2 * (i + 0.5), 2.2, SZ - 7.5, 9.16, 17.6, 1.2, bw, { dynamic: true }); RVX.back.push(m); }
+  addBox(0, 19.6, SZ - 7.5, 48, 0.8, 1.6, gold, { collide: false });
+  { const pm = new THREE.Mesh(new THREE.PlaneGeometry(8.4, 10.5), new THREE.MeshStandardMaterial({ map: rvPortraitTex(false), roughness: 0.6 })); pm.position.set(0, 12.6, SZ - 6.8); G.world.add(pm); RVX.portrait = pm;
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(9.2, 11.3, 0.3), gold); fr.position.set(0, 12.6, SZ - 6.98); G.world.add(fr); RVX.pframe = fr; }
+  for (const [x, t] of [[-11.5, '위대한김전성동지만세'], [11.5, '강성대국건설만세'], [-18.5, '조선은하나다'], [18.5, '백전백승']]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 15), new THREE.MeshStandardMaterial({ map: rvBannerTex(t), roughness: 0.9, side: THREE.DoubleSide })); b.position.set(x, 11.2, SZ - 6.8); G.world.add(b); RVX.back.push(b); }
   /* the podium and its microphones */
   RVX.podium = addBox(0, 2.42, SZ + 5.5, 1.6, 1.15, 0.9, mat('rvpod', { color: 0x4a2a1a, rough: 0.4 }), { dynamic: true, collide: false });
   addBox(0, 3.0, SZ + 5.9, 0.9, 0.18, 0.05, gold, { dynamic: true, collide: false });
   for (const sx of [-0.18, 0.18]) addMesh(new THREE.CylinderGeometry(0.012, 0.012, 0.5, 6), MT.dark(), sx, 3.8, SZ + 5.4, { rot: [0.5, 0, sx * -1.2], dynamic: true });
   /* dignitaries' chairs on the stage */
   for (let i = 0; i < 12; i++) addBox(-13.2 + i * 2.4, 2.42, SZ - 2.5, 0.7, 0.5, 0.6, red, { collide: false, dynamic: true });
-  /* side stands and speaker towers, scaffold light rigs */
-  for (const sx of [-1, 1]) { addBox(sx * 31, 0, SZ + 2, 4, 9, 4, MT.dark(), { tile: 2 }); for (let k = 0; k < 4; k++) addBox(sx * 31, 9 + k * 0.01, SZ + 2, 3, 0.2, 3, MT.dark(), { collide: false });
-    for (let y = 2; y < 16; y += 3.5) addBox(sx * 29, y, SZ - 3, 1.4, 2.8, 1.2, mat('rvspk', { color: 0x161616, rough: 0.5 }), { collide: false }); }
-  /* the gate: fence, three metal-detector arches with a guard at each, ticket booths */
+  /* the stage lit: two warm lights over the stage, two over the seats */
+  for (const [x, y, z, I, D] of [[-8, 15, SZ + 10, 70, 46], [8, 15, SZ + 10, 70, 46], [0, 20, -45, 60, 60], [0, 20, -22, 50, 60]]) { const L = new THREE.PointLight(0xfff0d8, I, D, 1.2); L.position.set(x, y, z); G.world.add(L); }
+  /* the lobby corridor along the west side: entered from the gate, a side door into the hall at the front, an exit to the west */
+  const LX0 = -46.6, LX1 = -HX - 0.6, LZ0 = -70, LZ1 = 4;
+  addBox((LX0 + LX1) / 2, 0, (LZ0 + LZ1) / 2, LX1 - LX0, 0.03, LZ1 - LZ0, mat('rvlobf', { color: 0x9a948a, rough: 0.35, metal: 0.05 }), { collide: false });
+  addBox(LX0 - 0.3, 0, (LZ0 - 30) / 2, 0.6, 6, -30 - LZ0, ext, {}); addBox(LX0 - 0.3, 3.2, -28, 0.6, 2.8, 4, ext, {}); addBox(LX0 - 0.3, 0, (-26 + LZ1) / 2, 0.6, 6, LZ1 + 26, ext, {});
+  addBox((LX0 + LX1) / 2, 0, LZ0 - 0.3, LX1 - LX0 + 0.6, 6, 0.6, ext, {});
+  addBox(LX0 - 0.15, 0, LZ1 + 0.3, 1.2, 6, 0.6, ext, {}); addBox(LX1 - 0.25, 0, LZ1 + 0.3, 1.3, 6, 0.6, ext, {}); addBox((LX0 + LX1) / 2, 3.4, LZ1 + 0.3, LX1 - LX0, 2.6, 0.6, ext, {});
+  addBox((LX0 + LX1) / 2, 6, (LZ0 + LZ1) / 2, LX1 - LX0 + 1.2, 0.5, LZ1 - LZ0 + 1.2, ext, { collide: false });
+  for (let z = -66; z < 2; z += 6) addBox((LX0 + LX1) / 2, 5.9, z, 3, 0.05, 1.2, lite, { collide: false, cast: false });
+  for (let z = -64; z < 0; z += 12) { const p = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 3), new THREE.MeshStandardMaterial({ map: rvPortraitTex(z % 24 === 0), roughness: 0.6 })); p.position.set(LX0 + 0.05, 3.2, z); p.rotation.y = Math.PI / 2; G.staticRoot.add(p); }
+  { const L = new THREE.PointLight(0xfff0d8, 30, 40, 1.4); L.position.set((LX0 + LX1) / 2, 5, -30); G.world.add(L); }
+  /* the outside: the hall's facade (white stone, a slogan), the gate in front of the lobby door, lamp posts, flags, the city */
+  rvSlogan(-6, 18, Z1 + 0.62, 50, 3.6, '평양 세계문화박람회 2031 · 공화국 창건 83돐', 0);
+  for (let x = -32; x <= 32; x += 4) addBox(x, 0, Z1 + 1.2, 1.1, 14, 1.1, ext, {});
   const fenceM = mat('rvfence', { color: 0x3a3c3e, rough: 0.5, metal: 0.4 });
-  for (const [a, b] of [[-90, -9], [9, 90]]) { addBox((a + b) / 2, 0, RVX.gateZ, b - a, 2.4, 0.12, fenceM, { bullet: false }); for (let x = a; x <= b; x += 3) addBox(x, 0, RVX.gateZ, 0.12, 2.6, 0.12, fenceM, { collide: false }); }
-  RVX.lanes = [-5.5, 0, 5.5];
   for (const lx of RVX.lanes) { addBox(lx - 1.0, 0, RVX.gateZ, 0.25, 2.3, 0.5, mat('rvdet', { color: 0xd8d8d4, rough: 0.5 }), {}); addBox(lx + 1.0, 0, RVX.gateZ, 0.25, 2.3, 0.5, mat('rvdet', { color: 0xd8d8d4, rough: 0.5 }), {}); addBox(lx, 2.3, RVX.gateZ, 2.25, 0.3, 0.5, mat('rvdet', { color: 0xd8d8d4, rough: 0.5 }), { collide: false });
     addMesh(new THREE.BoxGeometry(0.1, 0.1, 0.02), basicMat('rvdetl', 0x40ff60), lx, 2.25, RVX.gateZ + 0.26, { cast: false });
     for (const sx of [-1, 1]) for (let z = RVX.gateZ + 1.5; z < RVX.gateZ + 26; z += 2.5) addBox(lx + sx * 1.4, 0, z, 0.06, 0.95, 0.06, fenceM, { collide: false });
     for (const sx of [-1, 1]) addBox(lx + sx * 1.4, 0.85, RVX.gateZ + 13.5, 0.03, 0.04, 24, mat('rvrope', { color: 0x9a1a1a }), { collide: false }); }
-  for (const sx of [-1, 1]) addCollider(sx * 1.4 - 0.05, 0, RVX.gateZ + 1, sx * 1.4 + 0.05, 1, RVX.gateZ + 26, { bullet: false });
-  for (const sx of [-1, 1]) { addBox(sx * 12, 0, RVX.gateZ + 3, 4, 2.8, 3, white, { tile: 2 }); addBox(sx * 12, 2.8, RVX.gateZ + 3, 4.6, 0.3, 3.6, red, { collide: false }); }
-  rvSlogan(0, 6.5, RVX.gateZ - 0.2, 26, 2.6, '평양 세계문화박람회 2031 · 공화국 창건 83돐', Math.PI); addBox(-13.3, 0, RVX.gateZ, 0.4, 7.8, 0.4, white); addBox(13.3, 0, RVX.gateZ, 0.4, 7.8, 0.4, white);
-  /* lamp posts, flags along the field, pavilions, the city and the pyramid on the skyline */
-  for (const sx of [-1, 1]) for (let z = -40; z <= 30; z += 18) rvLantern(sx * 52, z);
-  for (const sx of [-1, 1]) for (let z = -54; z <= 34; z += 11) flagPole(sx * 58, z, 8, 'nk');
-  for (const sx of [-1, 1]) { building(sx * 110, -40, 60, 40, 22, { hue: 40, lit: 0.02, broken: 0 }); building(sx * 100, 40, 40, 30, 14, { hue: 200, lit: 0.02, broken: 0 }); }
-  rvCityRing(0, -100, 230, 520, 60); rvPyramidTower(-260, -720);
-  rvBalustrade(-90, 70, -14, 70); rvBalustrade(14, 70, 90, 70);
-  /* exits on the west side and the trucks waiting behind the pavilions */
-  RVX.truckAt = v3(-74, 0, -8);
+  for (const sx of [-1, 1]) addCollider(RVX.lanes[1] + sx * 1.4 - 0.05, 0, RVX.gateZ + 1, RVX.lanes[1] + sx * 1.4 + 0.05, 1, RVX.gateZ + 26, { bullet: false });
+  /* nobody goes round the gate: the lobby door is the gate */
+  addCollider(LX0 - 6, 0, RVX.gateZ - 0.25, RVX.lanes[0] - 1.1, 2.4, RVX.gateZ + 0.25, { bullet: false }); addCollider(RVX.lanes[2] + 1.1, 0, RVX.gateZ - 0.25, LX1 + 3, 2.4, RVX.gateZ + 0.25, { bullet: false });
+  for (const lx of [RVX.lanes[0] + 1.75, RVX.lanes[1] + 1.75]) addCollider(lx - 0.5, 0, RVX.gateZ - 0.25, lx + 0.5, 2.4, RVX.gateZ + 0.25, { bullet: false });
+  addBox(-56, 0, RVX.gateZ + 5, 4, 2.8, 3, white, { tile: 2 }); addBox(-56, 2.8, RVX.gateZ + 5, 4.6, 0.3, 3.6, red, { collide: false });
+  rvSlogan(-40.5, 7.2, LZ1 + 0.62, 12, 1.4, '입장', 0);
+  for (let x = -60; x <= 40; x += 16) rvLantern(x, 24);
+  for (let x = -64; x <= 44; x += 9) flagPole(x, 34, 8, 'nk');
+  rvCityRing(0, -40, 200, 480, 56); rvPyramidTower(-300, -760);
+  /* the trucks wait west of the lobby's exit door */
+  RVX.truckAt = v3(-74, 0, -28);
 }
 
 /* the stage blast: panels thrown, the backdrop leaning and falling, fire and a column of black smoke */
@@ -302,42 +374,42 @@ function rvStageBlast(S) {
   for (let i = 0; i < 4; i++) S.later(0.4 + i * 0.3, () => explode(v3(rand(-20, 20), 2.5, SZ + rand(-4, 5)), { size: 2, radius: 6, dmg: 150, noPlayer: true }));
   flashLight(v3(0, 8, SZ + 4), 0xffc080, 400, 120, 1.2);
   for (const m of RVX.stage.concat([RVX.podium])) { if (!m) continue; const v = v3(m.position.x * 0.35 + rand(-3, 3), rand(9, 22), rand(2, 9)), w = v3(rand(-3, 3), rand(-3, 3), rand(-3, 3)); let t = 0;
-    G.updaters.push((dt) => { t += dt; if (m.position.y <= 0.15 && t > 0.3) { m.position.y = 0.15; return true; } v.y -= 9.8 * dt; m.position.addScaledVector(v, dt); m.rotation.x += w.x * dt; m.rotation.y += w.y * dt; m.rotation.z += w.z * dt; }); }
+    G.updaters.push((dt) => { t += dt; if (m.position.y <= 0.15 && t > 0.3) { m.position.y = 0.15; return true; } if (m.position.y > RVX.ceil - 1 && v.y > 0) v.y = -v.y * 0.3; v.y -= 9.8 * dt; m.position.addScaledVector(v, dt); m.rotation.x += w.x * dt; m.rotation.y += w.y * dt; m.rotation.z += w.z * dt; }); }
   /* the backdrop: the panels lean back then the middle ones fall forward onto the stage, the portrait with them */
   RVX.back.forEach((m, i) => { const delay = 0.5 + i * 0.25 + rand(0, 0.4), dir = Math.random() < 0.7 ? 1 : -1; let t = -delay; const r0 = m.rotation.x, y0 = m.position.y;
     G.updaters.push((dt) => { t += dt; if (t < 0) return; const k = smooth(clamp(t / 2.2, 0, 1)); m.rotation.x = r0 + dir * k * k * (m.isMesh && m.geometry.type === 'PlaneGeometry' ? 1.3 : 1.35); m.position.y = y0 - k * k * 2.2; m.position.z += dir * dt * 3 * k; return t > 2.3; }); });
   { let t = -0.9; const pm = RVX.portrait, fr = RVX.pframe; G.updaters.push((dt) => { t += dt; if (t < 0) return; const k = clamp(t / 1.8, 0, 1), e = k * k; for (const o of [pm, fr]) { o.rotation.x = e * 1.45; o.position.y = 13.6 - e * 11.6; o.position.z = SZ - 6.8 + e * 6.5; } if (k >= 1) { explode(v3(0, 1.2, SZ - 1), { size: 1.2, radius: 2, dmg: 0, noPlayer: true }); return true; } }); }
   for (let i = 0; i < 9; i++) addEmitter(v3(rand(-20, 20), 2.5, SZ + rand(-5, 6)), 'fire', rand(0.9, 1.6), 18, rand(30, 80));
   for (let i = 0; i < 6; i++) addEmitter(v3(rand(-18, 18), 3, SZ + rand(-4, 4)), 'smoke', rand(1.6, 2.6), 4, 200);
-  if (typeof ygSmoke === 'function') S.later(1.5, () => ygSmoke(0, 4, SZ - 2, { h: 180, w: 26, n: 14, flames: 3, speed: 6 }));
 }
 
 defMission({
   id: 'rv', act: '0막 · 혁명 (테스트)', num: '0-1', title: '혁명', civHands: true, noChatter: true,
   dateText: RV_DATE + ' 11:20', dateShort: '2031.09.09', place: '평양 · 세계문화박람회장', placeShort: '평양 박람회장', who: '김선철 · 혁명파', whoShort: '김선철',
   foe: 'kpa', foeText: '호위사령부 경호원 · 국가보위성',
-  env: RV_ENV, loadout: { weapons: [], nades: 0, noFire: true },
-  bounds: [-95, -95, 95, 75],
+  env: RV_ENV_IN, loadout: { weapons: [], nades: 0, noFire: true },
+  bounds: [-95, -95, 95, 60],
   build(S) {
     buildExpo(S); RVX.seat = null; RVX.truck = null;
     /* the crowd in the seats: instanced, except a block of real people around my seat */
-    const C = (RVX.crowd = new RvCrowd(4200)); RVX.near = [];
-    const nearZ = new Set([RVX.myZ - 1.2, RVX.myZ, RVX.myZ + 1.2].map((z) => +z.toFixed(2)));
+    const C = (RVX.crowd = new RvCrowd(4200, { floor: rvHallFloor })); RVX.near = [];
+    const nearZ = new Set([RVX.myZ - RVX.rowStep, RVX.myZ, RVX.myZ + RVX.rowStep].map((z) => +z.toFixed(2)));
     for (const z of RVX.rows) for (const x of RVX.xs) {
       const nearMe = nearZ.has(+z.toFixed(2)) && x > -6 && x < 4.8;
-      if (nearMe) { if (Math.abs(x - RVX.myX) < 0.1 || Math.abs(x - RVX.ohX) < 0.1) continue; const a = rvCiv(x, z + 0.04, { yaw: 0, mode: 'sit' }); a.pp.t = 2; RVX.near.push(a); continue; }
-      if (Math.random() < 0.9) C.add(x, z + 0.04, { mode: 'sit', yaw: rand(-0.06, 0.06) });
+      const fy = rvHallFloor(x, z);
+      if (nearMe) { if (Math.abs(x - RVX.myX) < 0.1 || Math.abs(x - RVX.ohX) < 0.1) continue; const a = rvCiv(x, z + 0.12, { yaw: 0, mode: 'sit', pp: { y: fy } }); a.pp.t = 2; RVX.near.push(a); continue; }
+      if (Math.random() < 0.9) C.add(x, z + 0.12, { y: fy, mode: 'sit', yaw: rand(-0.06, 0.06) });
     }
     /* an old man in the row in front who will not clap */
-    RVX.old = RVX.near.find((a) => Math.abs(a.pos.z - (RVX.myZ - 1.2)) < 0.2 && Math.abs(a.pos.x - RVX.ohX) < 0.2);
+    RVX.old = RVX.near.find((a) => Math.abs(a.pos.z - (RVX.myZ - RVX.rowStep + 0.12)) < 0.2 && Math.abs(a.pos.x - RVX.ohX) < 0.2);
     /* people still filing in along the aisles and the back */
-    for (let i = 0; i < 120; i++) { const lx = pick([0, -22.4, 22.4]) + rand(-0.6, 0.6), z = rand(-30, 34); const k = C.add(lx, z, { mode: 'walk', yaw: 0 }); if (k >= 0) C.set(k, 'walk', { path: [[lx, rand(-44, -20)], [lx + pick([-1.6, 1.6]), RVX.rows0 + rand(0, 8)]], then: 'stand' }); }
+    for (let i = 0; i < 60; i++) { const lx = pick([0, -15.4, 15.4, -32, 32]) + rand(-0.5, 0.5), z = rand(-40, -12); const k = C.add(lx, z, { y: rvHallFloor(lx, z), mode: 'walk', yaw: 0 }); if (k >= 0) C.set(k, 'walk', { path: [[lx, rand(-56, -30)]], then: 'stand' }); }
     /* guards: along the stage front, in the aisles, on the gate */
     RVX.guards = [];
     for (let i = 0; i < 8; i++) RVX.guards.push(rvGuard(-21 + i * 6, RVX.stageZ + 9.5, { passive: true, noShoot: true, yaw: Math.PI, hold: true }));
-    for (const ax of [-22.4, 22.4]) for (const z of [-30, -6, 18]) RVX.guards.push(rvGuard(ax + rand(-0.4, 0.4), z, { passive: true, noShoot: true, yaw: Math.PI / 2 * Math.sign(ax), hold: true }));
-    RVX.gateG = RVX.lanes.map((lx) => { const g = rvGuard(lx + 1.6, RVX.gateZ + 0.9, { passive: true, noShoot: true, yaw: Math.PI / 2 + 0.3, hold: true, kind: 'officer' }); rvPup(g, 'idle', { face: Math.PI / 2 }); return g; });
-    for (const g of RVX.guards) rvPup(g, 'idle', { face: g.yaw });
+    for (const ax of [-32, 32]) for (const z of [-50, -36, -22]) RVX.guards.push(rvGuard(ax + rand(-0.3, 0.3), z, { y: rvHallFloor(ax, z), passive: true, noShoot: true, yaw: Math.PI / 2 * Math.sign(ax), hold: true }));
+    RVX.gateG = RVX.lanes.map((lx) => { const g = rvGuard(lx + 1.1, RVX.gateZ - 2.2, { passive: true, noShoot: true, yaw: Math.PI, hold: true, kind: 'officer' }); rvPup(g, 'idle', { face: Math.PI, y: 0 }); return g; });
+    for (const g of RVX.guards) rvPup(g, 'idle', { face: g.yaw, y: g.pos.y });
     /* the dignitaries in their chairs on the stage (they die in the blast) */
     RVX.vips = []; for (let i = 0; i < 12; i++) { if (i === 5 || i === 6) continue; const v = rvCiv(-13.2 + i * 2.4, RVX.stageZ - 2.2, { color: pick([0x1e1f22, 0x2a3a2a]), yaw: 0, mode: 'sit', noHit: true, pp: { y: 2.42 } }); v.pp.t = 2; v.noHit = true; RVX.vips.push(v); }
     /* 오광명 in the next lane, me in the middle lane of the queue */
@@ -350,7 +422,7 @@ defMission({
     {
       setup(S) { S.player(RVX.lanes[1], RVX.gateZ + 11, 0); },
       async run(S) {
-        S.clock(RV_DATE, '11:20');
+        S.clock(RV_DATE, '11:20'); P.speedMul = 0.38; P.noSprint = true;
         const C = RVX.crowd;
         /* a queue in each lane, shuffling forward a body at a time; the front one goes through the arch and on into the field */
         const queues = RVX.lanes.map((lx, li) => { const L = []; for (let k = 0; k < 5; k++) { if (li === 1 && k < 2) continue; if (li === 2 && k === 2) continue; L.push(rvCiv(lx + rand(-0.15, 0.15), RVX.gateZ + 2.2 + k * 1.3 + (li === 1 ? 10 : 0), { yaw: 0 })); } return L; });
@@ -358,18 +430,18 @@ defMission({
         for (let k = 0; k < 2; k++) front.unshift(rvCiv(RVX.lanes[1] + rand(-0.1, 0.1), RVX.gateZ + 2.2 + k * 1.3, { yaw: 0 }));
         queues[1] = front.filter((a) => a.pos.z < RVX.gateZ + 8);
         const lineUp = () => queues.forEach((L, li) => L.forEach((a, k) => { if (a.pp && a.pp.path && a.pp.path.length) return; const z = RVX.gateZ + 2.2 + k * 1.3; if (a.pos.z - z > 0.3) rvGo(a, [[RVX.lanes[li] + rand(-0.12, 0.12), z]], { speed: 0.9 }); }));
-        const passOne = (li) => { const L = queues[li]; const a = L.shift(); if (!a) return; const lx = RVX.lanes[li]; rvGo(a, [[lx, RVX.gateZ - 1.5], [lx + rand(-6, 6), RVX.gateZ - 12], [pick([0, -22.4, 22.4]) + rand(-0.5, 0.5), rand(-20, 10)]], { speed: 1.35, arrive: (x) => x.remove() }); lineUp(); };
+        const passOne = (li) => { const L = queues[li]; const a = L.shift(); if (!a) return; const lx = RVX.lanes[li]; rvGo(a, [[lx, RVX.gateZ - 1.5], [-40.5 + rand(-3, 3), -16], [-40.5 + rand(-2.5, 2.5), -56]], { speed: 1.25, arrive: (x) => x.remove() }); lineUp(); };
         const flow = S.every(3.4, () => { passOne(0); passOne(2); if (queues[1].length) passOne(1); });
-        S.obj('검문 통과', [RVX.lanes[1], RVX.gateZ + 1.6]);
+        S.obj('검문 통과', [RVX.lanes[1], RVX.gateZ - 0.8]);
         S.hint('<kbd>W</kbd> 앞으로 · 줄을 따라 검문대로', 5);
         await S.wait(4);
         await S.say('오광명', '…보지 말고 걸으라우.', { dur: 2.4 });
         /* the line ahead of me clears; I step up to the arch */
-        await S.until(() => !queues[1].length && P.pos.z < RVX.gateZ + 2.4 && Math.abs(P.pos.x - RVX.lanes[1]) < 1.3);
+        await S.until(() => !queues[1].length && P.pos.z < RVX.gateZ - 0.4 && Math.abs(P.pos.x - RVX.lanes[1]) < 1.3);
         S.stop(flow); S.obj('');
         P.locked = true; P.vel.set(0, 0, 0); const g = RVX.gateG[1];
         /* the guard turns to me, steps in, sweeps the wand from the shoulders down and back up, then looks at the badge on my chest */
-        rvGo(g, [[RVX.lanes[1] + 0.75, RVX.gateZ + 1.9]], { speed: 1.1, then: 'idle', extra: { face: v3(P.pos.x, 0, P.pos.z) } });
+        rvGo(g, [[RVX.lanes[1] + 0.6, RVX.gateZ - 1.6]], { speed: 1.1, then: 'idle', extra: { face: v3(P.pos.x, 0, P.pos.z), y: 0 } });
         await S.wait(1.2);
         await S.say('경호원', '팔 들라.', { dur: 1.6 });
         handsSet('push'); HANDS.k = 0.15;
@@ -380,9 +452,9 @@ defMission({
         await S.wait(0.8);
         await S.say('경호원', '…됐소. 들어가라.', { dur: 1.8 });
         handsSet(null); P.locked = false;
-        rvGo(g, [[RVX.lanes[1] + 1.6, RVX.gateZ + 0.9]], { speed: 1, then: 'idle', extra: { face: Math.PI / 2 } });
+        rvGo(g, [[RVX.lanes[1] + 1.1, RVX.gateZ - 2.2]], { speed: 1, then: 'idle', extra: { face: Math.PI, y: 0 } });
         /* 오광명 goes through his arch at the same time and walks off ahead, not looking at me */
-        rvGo(RVX.oh, [[RVX.lanes[2], RVX.gateZ - 2], [4, RVX.gateZ - 14], [1.6, -10], [RVX.ohX, RVX.myZ + 0.6], [RVX.ohX, RVX.myZ + 0.04]], { speed: 1.3, then: 'sit', extra: { face: 0 } });
+        rvGo(RVX.oh, [[RVX.lanes[2], RVX.gateZ - 2], [-39, -16], [-39, -60], [-33, -61.8], [-1, -61.2], [0, RVX.myZ - 0.45], [RVX.ohX, RVX.myZ - 0.45], [RVX.ohX, RVX.myZ + 0.12]], { speed: 1.3, then: 'sit', arrive: (x) => { x.pp.y = RVX.myY; }, extra: { face: 0, y: null } });
         S.later(3, lineUp);
       },
     },
@@ -390,23 +462,23 @@ defMission({
     {
       setup(S) { S.player(RVX.lanes[1], RVX.gateZ - 1.5, 0); rvSeatOh(); },
       async run(S) {
-        S.obj('자리로 이동', [RVX.myX, RVX.myZ]);
+        S.obj('자리로 이동', [RVX.myX, RVX.myZ]); P.speedMul = 0.38; P.noSprint = true;
         S.clock(RV_DATE, '11:41');
         /* the brass band tuning up, applause practice somewhere */
         const band = S.every(2.6, () => { const n = pick([60, 62, 64, 67, 69]); tone({ dur: 0.5, f: 440 * Math.pow(2, (n - 69) / 12), type: 'sawtooth', gain: 0.012, att: 0.04, wet: 0.6 }); });
-        await S.until(() => P.pos.z < 4);
+        await S.until(() => P.pos.z < -40);
         const j = (RVX.jang = rvRebel(RVX.hatch.x - 0.6, RVX.hatch.z, { name: '장 동무', hero: true, color: 0x4a4e52, passive: true, noShoot: true, unarmed: true })); j.yaw = Math.PI / 2;
         rvGo(j, [[RVX.hatch.x + 1.5, RVX.hatch.z + 0.5], [27, RVX.stageZ + 11]], { speed: 1.2, then: 'idle', extra: { face: v3(P.pos.x, 0, P.pos.z) } });
         /* he sees me, his fist closes and opens twice at his side, then he walks off to the side gate */
         await S.wait(4.5);
         rvPup(j, 'fist', { face: v3(P.pos.x, 0, P.pos.z) });
         await S.wait(1.5);
-        rvGo(j, [[40, RVX.stageZ + 14], [60, RVX.stageZ + 20]], { speed: 1.3, arrive: (a) => a.remove() });
-        await S.reach([RVX.myX, RVX.myZ + 0.7], 1.6, '자리로 이동');
+        rvGo(j, [[33, -62], [38, -62]], { speed: 1.3, arrive: (a) => a.remove() });
+        await S.reach([RVX.myX + 0.3, RVX.myZ - 0.42], 1.4, '자리로 이동');
         S.stop(band);
         /* sitting down is a motion: I turn to the stage and lower myself into the seat */
-        const seat = new THREE.Object3D(); seat.position.set(RVX.myX, 0, RVX.myZ + 0.05); G.world.add(seat); RVX.seat = seat;
-        P.ride = { obj: seat, off: [P.pos.x - seat.position.x, P.pos.y, P.pos.z - seat.position.z] }; P.vel.set(0, 0, 0);
+        const seat = new THREE.Object3D(); seat.position.set(RVX.myX, RVX.myY, RVX.myZ + 0.05); G.world.add(seat); RVX.seat = seat;
+        P.ride = { obj: seat, off: [P.pos.x - seat.position.x, P.pos.y - RVX.myY, P.pos.z - seat.position.z] }; P.vel.set(0, 0, 0);
         const off0 = P.ride.off.slice(), y0 = P.yaw;
         await S.tween(1.1, (k) => { P.ride.off = [lerp(off0[0], 0, k), lerp(off0[1], 0, k) - 0.6 * smooth(clamp((k - 0.35) / 0.65, 0, 1)), lerp(off0[2], 0, k)]; P.yaw = y0 + angDiff(y0, 0) * k; });
         RVX.sitOff = [0, -0.6, 0];
@@ -423,7 +495,7 @@ defMission({
     {
       setup(S) { rvSeatMe(); rvSeatOh(); },
       async run(S) {
-        const C = RVX.crowd, SZ = RVX.stageZ; S.clock(RV_DATE, '11:52');
+        const C = RVX.crowd, SZ = RVX.stageZ; S.clock(RV_DATE, '11:52'); P.speedMul = 0.38; P.noSprint = true;
         /* the fanfare */
         const fan = [67, 72, 76, 79, 76, 79, 84]; fan.forEach((n, i) => tone({ t: i * 0.32, dur: i === fan.length - 1 ? 1.8 : 0.36, f: 440 * Math.pow(2, (n - 69) / 12), type: 'sawtooth', gain: 0.05, att: 0.02, wet: 0.7, dest: AU.music }));
         await S.wait(1.2);
@@ -484,42 +556,44 @@ defMission({
         for (const g of RVX.guards) if (g.alive && g.pos.z < SZ + 14) { rvFree(g); g.hurt(999, null); }
         /* the front rows: thrown down; the rest: a beat of shock, then panic */
         for (let i = 0; i < C.n; i++) { const q = C.p[i]; if (!q.alive || q.gone) continue; const d = Math.hypot(q.x, q.z - (SZ + 3)); if (d < 26 && Math.random() < clamp(1.3 - d / 26, 0, 0.95)) { C.kill(i, v3(q.x, 0, q.z - SZ).normalize()); continue; }
-          const side = q.x < 0 ? -1 : 1, ex = side * (RVX.seatX + 4), mode = Math.random() < 0.25 ? 'cower' : 'stand'; q.nm = mode; q.nt = q.t + rand(0.1, 0.6); q.no = {};
-          S.later(rand(1.2, 4.5), () => C.set(i, 'run', { path: [[ex, q.z + rand(-0.3, 0.3)], [side * rand(60, 80), rand(-30, 60)], [side * 160, rand(-50, 120)]], then: 'vanish', speed: rand(1.4, 1.9) })); }
+          const side = q.x < 0 ? -1 : 1, mode = Math.random() < 0.25 ? 'cower' : 'stand'; q.nm = mode; q.nt = q.t + rand(0.1, 0.6); q.no = {};
+          const lz = q.z - 0.5, ax = Math.abs(q.x) > 22 ? side * 32 : Math.abs(q.x) > 8 ? side * 15.4 : 0, up = q.z > -34 && Math.random() < 0.6;
+          const path = up ? [[q.x, lz], [ax, lz], [ax, -12], [side * 20, -9], [side * 20, -4]] : [[q.x, lz], [ax, lz], [ax, -61.5], [side * 37, -62]];
+          S.later(rand(1.2, 4.5), () => C.set(i, 'run', { path, then: 'vanish', speed: rand(1.3, 1.7) })); }
         /* my own fall: the seat goes, the world tilts, ringing, the light goes white and comes back */
         G.shake += 2.2; SFX.ring(7); duckSfx(0.25, 0.2); S.later(5, () => duckSfx(1, 4));
         canvas.style.transition = 'filter .2s'; canvas.style.filter = 'blur(3px) brightness(1.8)'; S.later(0.4, () => { canvas.style.transition = 'filter 3s'; canvas.style.filter = 'blur(1.2px) brightness(.85)'; }); S.later(5, () => { canvas.style.filter = ''; });
         S.slowmo(0.35, 1.2);
-        const y0 = P.yaw; await S.tween(0.7, (k) => { P.ride.off = [lerp(0, 0.35, k), lerp(-0.6, -1.15, smooth(k)), lerp(0, 0.6, k)]; P.yaw = y0 + 0.5 * smooth(k); P.pitch = lerp(0, -0.45, smooth(k)); });
+        const y0 = P.yaw; await S.tween(0.7, (k) => { P.ride.off = [lerp(0, 0.3, k), lerp(-0.6, -1.15, smooth(k)), lerp(0, -0.45, k)]; P.yaw = y0 + 0.5 * smooth(k); P.pitch = lerp(0, -0.45, smooth(k)); });
         handsSet('brace');
-        for (const a of RVX.near) { if (!a.alive) continue; S.later(rand(0.6, 2.8), () => { if (!a.alive) return; const side = a.pos.x < 0 ? -1 : 1; rvGo(a, [[a.pos.x, a.pos.z + 0.6], [side * (RVX.seatX + 4), a.pos.z + 0.6], [side * 80, a.pos.z + rand(10, 40)]], { mode: 'run', speed: rand(4.2, 5.4), arrive: (x) => x.remove() }); }); }
+        for (const a of RVX.near) { if (!a.alive) continue; S.later(rand(0.6, 2.8), () => { if (!a.alive) return; const side = a.pos.x < 0 ? -1 : 1; const lz = a.pos.z - 0.6, ax = Math.abs(a.pos.x) > 8 ? side * 15.4 : 0; rvGo(a, [[a.pos.x, lz], [ax, lz], [ax, -61.5], [side * 37, -62]], { mode: 'run', speed: rand(3.6, 4.6), arrive: (x) => x.remove(), extra: { y: null } }); }); }
         if (RVX.old && RVX.old.alive) rvPup(RVX.old, 'cower');
         await S.wait(2.4);
         /* 오광명 gets up first, steps over and holds his hand down to me */
-        const oh = RVX.oh; rvGo(oh, [[RVX.ohX, RVX.myZ + 0.62], [RVX.myX - 0.1, RVX.myZ + 0.66]], { speed: 1.1, then: 'reach', extra: { face: v3(RVX.myX, 0, RVX.myZ) } });
+        const oh = RVX.oh; rvGo(oh, [[RVX.ohX, RVX.myZ - 0.45], [RVX.myX - 0.55, RVX.myZ - 0.5]], { speed: 1.1, then: 'reach', extra: { face: v3(RVX.myX + 0.3, 0, RVX.myZ - 0.45), y: RVX.myY } });
         HANDS.k = 0; await S.wait(1.6);
         await S.say('오광명', '일어나라. 이제부터야.', { dur: 2.2 });
         /* his hand takes mine and pulls: I come up, the view swings level */
-        await S.tween(1.1, (k) => { HANDS.k = k; P.ride.off = [lerp(0.35, 0, k), lerp(-1.15, 0, smooth(k)), lerp(0.6, 0.4, k)]; P.pitch = lerp(-0.45, 0, smooth(k)); });
+        await S.tween(1.1, (k) => { HANDS.k = k; P.ride.off = [lerp(0.3, 0.25, k), lerp(-1.15, 0, smooth(k)), lerp(-0.45, -0.48, k)]; P.pitch = lerp(-0.45, 0, smooth(k)); });
         handsSet(null); P.ride = null; P.vel.set(0, 0, 0);
         rvPup(oh, 'give', { face: v3(P.pos.x, 0, P.pos.z) });
         await S.wait(0.6);
         await S.say('오광명', '받으라우.', { dur: 1.4 });
-        P.noFire = false; S.give('pistol'); SFX.reload && SFX.reload('pistol');
+        P.noFire = false; P.speedMul = 1; P.noSprint = false; S.give('nkpistol'); SFX.reload && SFX.reload('pistol');
         rvFree(oh); oh.passive = false; oh.noShoot = false; if (oh.m.gun) oh.m.gun.visible = true;
         await S.wait(0.6);
         S.checkpoint();
         /* the guards: the ones in the aisles open up on the crowd; more come in from the gate and the sides with the 보위부 men */
         const live = RVX.guards.filter((g) => g.alive); for (const g of live) { rvFree(g); g.passive = false; g.noShoot = false; g.hold = false; g.state = 'combat'; g.tag = 'rv'; }
         const shooters = live.slice(0, 3); const mass = rvMassacre(S, shooters, C, 14, 0.3);
-        for (let i = 0; i < 6; i++) S.later(2 + i * 0.7, () => { const a = rvSuit(rand(-30, 30), RVX.gateZ - rand(2, 6), { tag: 'rv', rush: Math.random() < 0.3 }); a.state = 'combat'; });
-        for (let i = 0; i < 6; i++) S.later(5 + i * 0.9, () => { const sx = pick([-1, 1]), a = rvGuard(sx * 60, rand(-40, 0), { tag: 'rv' }); a.state = 'combat'; });
+        for (let i = 0; i < 6; i++) S.later(2 + i * 0.7, () => { const a = rvSuit(rand(-25, 25), -11, { y: RVX.topY, tag: 'rv', rush: Math.random() < 0.3 }); a.state = 'combat'; });
+        for (let i = 0; i < 6; i++) S.later(5 + i * 0.9, () => { const a = i < 3 ? rvGuard(36, -62 + rand(-1.5, 1.5), { tag: 'rv' }) : rvSuit(-40.5 + rand(-3, 3), -12 - i * 3, { tag: 'rv' }); a.state = 'combat'; });
         await S.say('경호원', '수령님 경호! 출구 막으라!', { dur: 2.2, radio: false });
-        S.obj('오광명을 따라 서쪽 출구로', [RVX.truckAt.x + 6, RVX.truckAt.z]);
-        oh.route = { pts: [{ x: -3, z: RVX.myZ + 0.6, run: true }, { x: -RVX.seatX - 3, z: RVX.myZ + 0.6, run: true }, { x: -60, z: -20, run: true, wait: 4, until: () => P.pos.x < -50 }, { x: RVX.truckAt.x + 3, z: RVX.truckAt.z + 3, run: true }], i: 0, waitT: 0 };
-        S.later(3, () => S.sayBg('오광명', '서쪽 문! 따라오라우!'));
+        S.obj('오광명을 따라 옆문으로', [RVX.truckAt.x + 6, RVX.truckAt.z]);
+        oh.route = { pts: [{ x: 0, z: RVX.myZ - 0.5, run: true }, { x: 0, z: -61.2, run: true }, { x: -33, z: -62, run: true }, { x: -39.5, z: -62, run: true, wait: 2, until: () => P.pos.x < -28 }, { x: -40.5, z: -28, run: true }, { x: -52, z: -28, run: true, wait: 4, until: () => P.pos.x < -44 }, { x: RVX.truckAt.x + 3, z: RVX.truckAt.z + 3, run: true }], i: 0, waitT: 0 };
+        S.later(3, () => S.sayBg('오광명', '옆문! 따라오라우!'));
         S.later(10, () => S.sayBg('오광명', '사람들 쏘지 말라! 경호원만!'));
-        await S.reach([RVX.truckAt.x + 6, RVX.truckAt.z + 2], 7, '오광명을 따라 서쪽 출구로');
+        await S.reach([RVX.truckAt.x + 6, RVX.truckAt.z + 2], 7, '오광명을 따라 옆문으로');
         S.stop(mass);
         /* the truck: a canvas-less flatbed full of men with crowbars; a hand reaches down and I climb up */
         await rvBoardTruck(S, RVX.truckAt, oh);
@@ -527,15 +601,49 @@ defMission({
     },
   ],
 });
-/* a flatbed truck the mission drives itself (cab, bed with side boards, wheels), with men with crowbars in the back */
+/* a flatbed truck the mission drives itself: an old 승리-58 type — long hood with a slatted grille, round front wings, a boxy cab with
+   framed windows, a wooden bed with plank sides and canvas bows, a fuel tank, a spare wheel, dual rear wheels with hubs; riders sit on the bed (floor 1.31) */
 function rvTruck(x, z, yaw = 0, col = 0x3c4434) {
   const g = new THREE.Group(); g.position.set(x, 0, z); g.rotation.y = yaw; G.world.add(g);
-  const body = mat('rvtruck' + col, { color: col, rough: 0.7 }), dark = MT.dark(), glass = mat('rvglass', { color: 0x1a2228, rough: 0.2, metal: 0.3 }), wood = mat('rvbed', { map: 'wood', color: 0x8a7a60 });
-  const B = (w, h, d, m, px, py, pz) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(px, py, pz); me.castShadow = true; g.add(me); return me; };
-  B(2.4, 1.6, 2.0, body, 0, 1.55, -3.0); B(2.3, 0.7, 0.05, glass, 0, 1.9, -4.0); B(2.42, 0.5, 2.1, body, 0, 0.95, -3.0);
-  B(2.5, 0.12, 5.2, wood, 0, 1.25, 0.6); for (const sx of [-1, 1]) B(0.08, 0.6, 5.2, wood, sx * 1.22, 1.6, 0.6); B(2.5, 0.6, 0.08, wood, 0, 1.6, 3.18); B(2.5, 0.9, 0.08, wood, 0, 1.75, -1.95);
-  B(2.2, 0.3, 7.6, dark, 0, 0.7, -0.4); g.wheels = [];
-  for (const [wx, wz] of [[-1.05, -3.0], [1.05, -3.0], [-1.05, 1.4], [1.05, 1.4], [-1.05, 2.5], [1.05, 2.5]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.36, 14), dark); w.rotation.z = Math.PI / 2; w.position.set(wx, 0.5, wz); w.castShadow = true; g.add(w); g.wheels.push(w); }
+  const body = mat('rvtruck' + col, { color: col, rough: 0.72 }), body2 = mat('rvtruck2' + col, { color: new THREE.Color(col).multiplyScalar(0.8).getHex(), rough: 0.8 }), dark = mat('rvtdk', { color: 0x1c1d1e, rough: 0.6, metal: 0.3 }),
+    rub = mat('rvtire', { color: 0x161616, rough: 0.95 }), glass = mat('rvglass', { color: 0x1a2228, rough: 0.15, metal: 0.4 }), wood = mat('rvbed', { map: 'wood', color: 0x8a7a60 }), chrome = mat('rvchr', { color: 0x9a9a92, rough: 0.35, metal: 0.6 }),
+    lamp = mat('rvlamp', { color: 0xe8e0c0, rough: 0.2, emissive: 0x302810, ei: 0.4 });
+  const B = (w, h, d, m, px, py, pz, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(boxGeo(w, h, d), m); me.position.set(px, py, pz); me.rotation.set(rx, ry, rz); me.castShadow = true; me.receiveShadow = true; g.add(me); return me; };
+  const C = (r0, r1, h, m, px, py, pz, rx = 0, ry = 0, rz = 0, seg = 14, open = false, th0 = 0, thl = TAU) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, seg, 1, open, th0, thl), m); me.position.set(px, py, pz); me.rotation.set(rx, ry, rz); me.castShadow = true; g.add(me); return me; };
+  /* frame rails */
+  for (const sx of [-1, 1]) B(0.16, 0.22, 8.2, dark, sx * 0.48, 0.78, -0.6);
+  /* hood (narrow, rounded top), slatted grille, bumper, headlamps on the wings */
+  B(1.16, 0.72, 1.55, body, 0, 1.36, -3.92); C(0.58, 0.58, 1.55, body, 0, 1.72, -3.92, Math.PI / 2, 0, 0, 16, false, 0, TAU); B(1.18, 0.05, 1.5, body2, 0, 1.73, -3.92);
+  B(0.98, 0.82, 0.06, dark, 0, 1.42, -4.71); for (let i = -4; i <= 4; i++) B(0.03, 0.74, 0.05, chrome, i * 0.105, 1.42, -4.74);
+  B(2.3, 0.18, 0.22, dark, 0, 0.72, -4.86); for (const sx of [-1, 1]) B(0.2, 0.16, 0.18, dark, sx * 0.62, 0.72, -4.98);
+  for (const sx of [-1, 1]) { C(0.6, 0.6, 0.46, body, sx * 0.86, 0.9, -3.55, 0, 0, Math.PI / 2, 14, true, 0, Math.PI); B(0.46, 0.06, 0.9, body, sx * 0.86, 0.92, -2.88, -0.35); C(0.13, 0.11, 0.16, body, sx * 0.86, 1.62, -4.12, Math.PI / 2); C(0.105, 0.105, 0.02, lamp, sx * 0.86, 1.62, -4.21, Math.PI / 2);
+    B(0.42, 0.05, 0.9, dark, sx * 0.98, 0.62, -1.95); }
+  /* cab: lower body, the window frame above, roof, doors with handles, mirrors */
+  B(2.06, 0.9, 1.7, body, 0, 1.34, -2.35); B(2.0, 0.08, 1.72, body2, 0, 1.82, -2.35);
+  for (const sx of [-1, 1]) { B(0.07, 0.72, 0.08, body, sx * 0.97, 2.22, -3.15); B(0.07, 0.72, 0.1, body, sx * 0.97, 2.22, -1.55); B(0.03, 0.6, 1.4, glass, sx * 0.99, 2.2, -2.35); B(0.02, 0.85, 0.02, dark, sx * 1.04, 1.38, -2.0); B(0.04, 0.04, 0.16, chrome, sx * 1.05, 1.62, -1.85);
+    C(0.015, 0.015, 0.4, dark, sx * 1.15, 2.2, -3.1, 0, 0, sx * 1.2); B(0.04, 0.26, 0.16, dark, sx * 1.32, 2.3, -3.12); }
+  B(1.86, 0.62, 0.04, glass, 0, 2.2, -3.2, 0.12); B(1.9, 0.07, 0.08, body, 0, 2.53, -3.2); B(0.06, 0.7, 0.06, body, 0, 2.2, -3.2, 0.12);
+  B(2.04, 0.1, 1.74, body, 0, 2.6, -2.35); B(2.0, 0.72, 0.06, body, 0, 2.22, -1.5); B(0.9, 0.3, 0.02, glass, 0, 2.3, -1.47);
+  /* fuel tank, battery box, spare wheel behind the cab */
+  C(0.26, 0.26, 0.9, body2, -0.85, 0.82, -0.9, 0, 0, Math.PI / 2); B(0.4, 0.35, 0.5, dark, 0.85, 0.8, -0.95);
+  C(0.5, 0.5, 0.3, rub, 0.55, 1.62, -1.7, Math.PI / 2, 0, 0); C(0.28, 0.28, 0.32, body2, 0.55, 1.62, -1.7, Math.PI / 2, 0, 0);
+  /* the bed: plank floor, plank sides, front board, tailboard with chains, stake pockets, canvas bows */
+  B(2.5, 0.12, 5.2, wood, 0, 1.25, 0.6); B(2.5, 0.12, 5.2, dark, 0, 1.13, 0.6);
+  for (const sx of [-1, 1]) { for (let k = 0; k < 3; k++) B(0.06, 0.19, 5.2, wood, sx * 1.22, 1.41 + k * 0.2, 0.6); for (let z = -1.6; z <= 3.0; z += 1.15) B(0.1, 0.72, 0.08, body2, sx * 1.27, 1.6, z); }
+  for (let k = 0; k < 4; k++) B(2.5, 0.2, 0.06, wood, 0, 1.4 + k * 0.21, -1.95); for (let k = 0; k < 3; k++) B(2.5, 0.19, 0.06, wood, 0, 1.41 + k * 0.2, 3.18);
+  for (const sx of [-1, 1]) { B(0.04, 0.04, 0.3, chrome, sx * 1.1, 1.85, 3.32, 0.6); }
+  for (const z of [-1.5, 0.6, 2.7]) { for (const sx of [-1, 1]) B(0.05, 1.05, 0.05, dark, sx * 1.24, 2.4, z); C(1.24, 1.24, 0.05, dark, 0, 2.92, z, Math.PI / 2, 0, 0, 16, true, -Math.PI / 2, Math.PI).scale.set(1, 1, 0.3); }
+  B(0.05, 0.05, 4.4, dark, 0, 4.16, 0.6);
+  /* wheels: tyre, hub, nuts; duals at the back; mud flaps */
+  g.wheels = [];
+  for (const [wx, wz, dual] of [[-0.86, -3.55, 0], [0.86, -3.55, 0], [-0.9, 1.3, 1], [0.9, 1.3, 1], [-0.9, 2.45, 1], [0.9, 2.45, 1]]) { const w = new THREE.Group(); w.position.set(wx, 0.52, wz); g.add(w); g.wheels.push(w);
+    const t = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, dual ? 0.6 : 0.32, 18), rub); t.rotation.z = Math.PI / 2; t.castShadow = true; w.add(t);
+    const h = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, (dual ? 0.6 : 0.32) + 0.02, 14), body2); h.rotation.z = Math.PI / 2; w.add(h);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, (dual ? 0.6 : 0.32) + 0.06, 8), dark); c.rotation.z = Math.PI / 2; w.add(c);
+    for (let k = 0; k < 6; k++) { const n = new THREE.Mesh(boxGeo(0.04, 0.04, 0.04), chrome); n.position.set(Math.sign(wx) * ((dual ? 0.3 : 0.16) + 0.02), Math.cos(k) * 0.18, Math.sin(k) * 0.18); w.add(n); } }
+  for (const sx of [-1, 1]) B(0.5, 0.42, 0.03, rub, sx * 0.9, 0.5, 3.0);
+  /* a little red star on the doors */
+  for (const sx of [-1, 1]) { const st = new THREE.Mesh(new THREE.CircleGeometry(0.13, 5), basicMat('rvstar', 0xb81c1c)); st.position.set(sx * 1.035, 1.45, -2.45); st.rotation.y = sx * Math.PI / 2; g.add(st); }
   return g;
 }
 function rvDrive(g, pts, speed, o = {}) { /* along a path with a gentle start and stop; the body squats on take-off and dips on braking */
@@ -567,6 +675,6 @@ async function rvBoardTruck(S, at, oh) {
 }
 
 /* checkpoint restarts: me in my seat, 오광명 in his */
-function rvSeatMe() { const seat = new THREE.Object3D(); seat.position.set(RVX.myX, 0, RVX.myZ + 0.05); G.world.add(seat); RVX.seat = seat; S_player0(); P.ride = { obj: seat, off: [0, -0.6, 0] }; P.yaw = 0; P.vel.set(0, 0, 0); }
+function rvSeatMe() { const seat = new THREE.Object3D(); seat.position.set(RVX.myX, RVX.myY, RVX.myZ + 0.05); G.world.add(seat); RVX.seat = seat; S_player0(); P.ride = { obj: seat, off: [0, -0.6, 0] }; P.yaw = 0; P.vel.set(0, 0, 0); }
 function S_player0() { setPlayer(RVX.myX, RVX.myZ + 0.05, 0, 0); }
-function rvSeatOh() { const oh = RVX.oh; if (!oh) return; oh.pos.set(RVX.ohX, 0, RVX.myZ + 0.04); oh.yaw = 0; rvPup(oh, 'sit', { y: 0, face: 0 }); oh.pp.t = 2; oh.pp.path = null; }
+function rvSeatOh() { const oh = RVX.oh; if (!oh) return; oh.pos.set(RVX.ohX, RVX.myY, RVX.myZ + 0.12); oh.yaw = 0; rvPup(oh, 'sit', { y: RVX.myY, face: 0 }); oh.pp.t = 2; oh.pp.path = null; }

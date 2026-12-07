@@ -23,11 +23,25 @@ function buildViewmodel() {
   const g = new THREE.Group(); VM.g = g; VM.root.add(g);
   const gm = mat('vmgun', { color: 0x3b3e44, rough: 0.5, metal: 0.25 }), gm2 = mat('vmgun2', { color: 0x4a4c44, rough: 0.75, metal: 0.1 });
   const style = G.allyStyle === 'usmc' ? 'usmc' : 'rok';
-  const sleeve = mat('vmsleeve' + style, { map: style }), glove = mat('vmglove', { color: style === 'usmc' ? 0x6b5c40 : 0x2a2b26, rough: 0.9 });
+  const cv = !!(G.mission && G.mission.civHands); /* a civilian's arms: a dark jacket sleeve and a bare hand */
+  const sleeve = cv ? mat('vmsleevecv', { color: 0x2e3036, rough: 0.95 }) : mat('vmsleeve' + style, { map: style }), glove = cv ? mat('vmskin', { color: 0xc49a7c, rough: 0.7 }) : mat('vmglove', { color: style === 'usmc' ? 0x6b5c40 : 0x2a2b26, rough: 0.9 });
   const add = (w_, h, d, m, x, y, z, rx = 0) => { const me = new THREE.Mesh(boxGeo(w_, h, d), m); me.position.set(x, y, z); me.rotation.x = rx; g.add(me); return me; };
   VM.muzzle = new THREE.Object3D(); g.add(VM.muzzle); VM.flash = vmFlashMesh(); VM.muzzle.add(VM.flash); VM.flashT = 0; VM.mag = null; VM.extra = null; VM.sx = 0; VM.bolt = null; VM.larm = null; VM.lhand = null; VM.dot = null;
   let rh = v3(0, -0.07, 0.07), lh = v3(0, -0.04, -0.24);
-  if (w.vm === 'rifle') {
+  if (w.vm === 'rifle' && id === 'ak') { /* AK-47 (58식): stamped receiver, wooden furniture, gas tube over the barrel, slanted brake, curved magazine, iron sights */
+    const wood = mat('vmakwood', { map: 'wood', color: 0x8a4a26, rough: 0.55 }), blk = mat('vmakblk', { color: 0x26272a, rough: 0.45, metal: 0.35 });
+    const cyl = (r, l, m, x, y, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 10), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
+    add(0.06, 0.075, 0.36, blk, 0, 0, -0.02); add(0.056, 0.028, 0.3, blk, 0, 0.05, 0.0); add(0.012, 0.012, 0.05, blk, 0.034, 0.025, 0.02);
+    add(0.07, 0.06, 0.24, wood, 0, -0.008, -0.32); add(0.05, 0.034, 0.2, wood, 0, 0.046, -0.31);
+    cyl(0.012, 0.09, blk, 0, 0.046, -0.455); cyl(0.011, 0.3, blk, 0, 0.0, -0.55); cyl(0.015, 0.045, blk, 0, 0.0, -0.72);
+    add(0.028, 0.06, 0.03, blk, 0, 0.03, -0.66); add(0.004, 0.022, 0.004, blk, 0, 0.072, -0.66); for (const sx of [-1, 1]) add(0.004, 0.026, 0.012, blk, sx * 0.011, 0.07, -0.66);
+    add(0.04, 0.02, 0.05, blk, 0, 0.05, -0.15); add(0.032, 0.012, 0.06, blk, 0, 0.066, -0.15);
+    add(0.04, 0.115, 0.045, mat('vmakgrip', { color: 0x5a2e18, rough: 0.5 }), 0, -0.09, 0.1, -0.35); add(0.012, 0.012, 0.08, blk, 0, -0.05, 0.04);
+    add(0.05, 0.085, 0.3, wood, 0, -0.035, 0.3, 0.12); add(0.054, 0.1, 0.02, blk, 0, -0.055, 0.45, 0.12);
+    const mg = new THREE.Group(); mg.position.set(0, -0.1, -0.08); g.add(mg); const magM = mat('vmakmag', { color: 0x3a2e24, rough: 0.6, metal: 0.2 });
+    for (const [y, z, r] of [[0.0, 0.0, 0.12], [-0.075, 0.02, 0.32], [-0.14, 0.05, 0.52]]) { const seg = new THREE.Mesh(boxGeo(0.045, 0.085, 0.075), magM); seg.position.set(0, y, z); seg.rotation.x = r; mg.add(seg); }
+    VM.mag = mg; VM.sy = 0.072; VM.sz = -0.12; VM.muzzle.position.set(0, 0.0, -0.76); lh = v3(0, -0.05, -0.3);
+  } else if (w.vm === 'rifle') {
     add(0.07, 0.1, 0.44, gm, 0, 0, 0); add(0.065, 0.075, 0.26, gm2, 0, -0.005, -0.33);
     const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, w.sup ? 0.12 : 0.22, 8), gm); bar.rotation.x = Math.PI / 2; bar.position.set(0, 0.01, w.sup ? -0.52 : -0.56); g.add(bar);
     if (w.sup) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.24, 10), gm); s.rotation.x = Math.PI / 2; s.position.set(0, 0.01, -0.68); g.add(s); }
@@ -56,6 +70,7 @@ function buildViewmodel() {
     add(0.16, 0.12, 0.14, gm2, 0, -0.1, -0.05); add(0.05, 0.12, 0.05, gm, 0, -0.17, 0.08); add(0.12, 0.1, 0.03, gm2, -0.12, 0.08, -0.35); add(0.012, 0.06, 0.012, gm, -0.12, 0.13, -0.2);
     VM.mag = null; VM.sx = -0.12; VM.sy = 0.09; VM.sz = 0.0; VM.muzzle.position.set(0, 0, -0.95); rh = v3(0, -0.18, 0.08); lh = v3(0, -0.07, -0.28);
   } else if (w.vm === 'pistol') {
+    if (id === 'nkpistol') { add(0.042, 0.05, 0.21, mat('vmnkp', { color: 0x1e1f22, rough: 0.4, metal: 0.4 }), 0, 0.02, -0.045); add(0.038, 0.09, 0.05, mat('vmnkpg', { color: 0x3a2a20, rough: 0.6 }), 0, -0.035, 0.035, 0.25); }
     add(0.04, 0.045, 0.2, gm, 0, 0.02, -0.04); VM.mag = add(0.035, 0.12, 0.05, gm2, 0, -0.06, 0.03, 0.25); add(0.006, 0.012, 0.006, gm, 0, 0.048, -0.13); add(0.016, 0.01, 0.008, gm, 0, 0.048, 0.04);
     VM.sy = 0.05; VM.sz = 0.0; VM.muzzle.position.set(0, 0.02, -0.16); rh = v3(0, -0.04, 0.05); lh = v3(-0.03, -0.05, 0.05);
   } else if (w.vm === 'rpg' || w.vm === 'atgm') {

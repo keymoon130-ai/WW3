@@ -36,7 +36,7 @@ function tutTick(dt) {
 }
 /* four number keys, four slots: 1 rifle (or the mounted gun you are on), 2 pistol / sniper, 3 the one launcher, 4 designator / binoculars.
    two things in one slot: press its key again to go from one to the other */
-const wSlot = (id) => { const w = WD[id] || {}; if (['rpg', 'atgm', 'sam', 'hrocket'].includes(id)) return 3; if (id === 'binoc' || id === 'desig') return 4; if (id === 'pistol' || id === 'sniper') return 2; return 1; };
+const wSlot = (id) => { const w = WD[id] || {}; if (['rpg', 'atgm', 'sam', 'hrocket'].includes(id)) return 3; if (id === 'binoc' || id === 'desig') return 4; if (id === 'pistol' || id === 'nkpistol' || id === 'sniper') return 2; return 1; };
 function selectSlot(n) {
   const idx = P.weapons.map((id, i) => [id, i]).filter(([id]) => wSlot(id) === n).sort((a, b) => (WD[b[0]].mounted ? 1 : 0) - (WD[a[0]].mounted ? 1 : 0)).map(([, i]) => i); if (!idx.length) return;
   const at = idx.indexOf(P.nextW ?? P.cur); switchTo(at >= 0 ? idx[(at + 1) % idx.length] : idx[0]);

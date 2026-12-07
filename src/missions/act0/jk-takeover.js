@@ -112,6 +112,7 @@ function buildPlaza() {
   for (const sx of [-1, 1]) { addBox(sx * 11, 0, JK.gateZ - 1.5, 1.6, 5, 1.6, jkMarble(), {}); addMesh(new THREE.SphereGeometry(0.6, 10, 8), mat('rvlan', {}), sx * 11, 5.5, JK.gateZ - 1.5); }
   /* the machine-gun nests in front of the fence */
   JK.nests = [v3(-17, 0, -35), v3(17, 0, -35)]; for (const n of JK.nests) sandbagRing(n.x, n.z, 2.4, Math.PI);
+  for (const [x, z] of [[-12, -78], [12, -78], [-5, -79.5], [5, -79.5]]) { sandbagRing(x, z - 0.3, 1.7, Math.PI); G.covers.push(v3(x, 0, z - 0.6)); }
   buildPalace();
   /* the TV studio (far off, reached by a cut) */
   jkStudio();
@@ -132,6 +133,16 @@ function jkStudio() {
   for (const [lx, lz, li] of [[X - 3, Z + 1, 26], [X + 3, Z + 1, 26], [X, Z - 6, 10]]) { const L = new THREE.PointLight(0xfff0dc, li, 16, 1.6); L.position.set(lx, 5.6, lz); G.world.add(L); }
 }
 
+/* the KPA marking on a tank's flanks and turret: a red star in a white disc with a red ring, and a hull number */
+function jkStar(v) {
+  const tx = RV_TEX.kpa || (RV_TEX.kpa = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#c4201a'; g.beginPath(); g.arc(64, 64, 62, 0, TAU); g.fill(); g.fillStyle = '#f2efe6'; g.beginPath(); g.arc(64, 64, 52, 0, TAU); g.fill();
+    g.fillStyle = '#c4201a'; g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 19 : 46, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.closePath(); g.fill(); }));
+  const num = canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#e8e4d8'; g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(rand(100, 999) | 0), 64, 34); });
+  const sm = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }), nm = new THREE.MeshBasicMaterial({ map: num, transparent: true, depthWrite: false });
+  for (const sx of [-1, 1]) { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), sm); d.position.set(sx * 1.76, 1.0, -0.9); d.rotation.y = sx * Math.PI / 2; v.m.root.add(d);
+    const n = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), nm); n.position.set(sx * 1.76, 1.0, 0.4); n.rotation.y = sx * Math.PI / 2; v.m.root.add(n);
+    if (v.m.turret) { const t = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), sm); t.position.set(sx * 1.24, 0.32, 0.1); t.rotation.y = sx * Math.PI / 2; v.m.turret.add(t); } }
+}
 /* tanks fire into the crowd; then the crowd goes over them */
 function jkTankShot(S, v, C, aim) {
   const tp = v.m.turret ? v.m.turret.getWorldPosition(v3()) : v.pos.clone().add(v3(0, 2, 0)); const dir = aim.clone().sub(tp).normalize(); const mz = tp.clone().addScaledVector(dir, 5).add(v3(0, 0.3, 0));
@@ -152,7 +163,7 @@ defMission({
   id: 'jk', act: '0막 · 혁명 (테스트)', num: '0-2', title: '장악', civHands: true, noChatter: true,
   dateText: RV_DATE + ' 12:40', dateShort: '2031.09.09', place: '평양 · 주석궁', placeShort: '평양 주석궁', who: '김선철 · 혁명파', whoShort: '김선철',
   foe: 'kpa', foeText: '호위사령부 · 평양방어사령부 전차대',
-  env: RV_ENV, loadout: { weapons: ['pistol'], nades: 0 },
+  env: RV_ENV, loadout: { weapons: ['nkpistol'], nades: 0 },
   bounds: [-120, -160, 120, 560],
   build(S) {
     buildPlaza(); JK.trucks = []; JK.mine = null;
@@ -178,7 +189,7 @@ defMission({
         await S.wait(2.5);
         rvPup(JK.oh, 'give', { ride: JK.mine, rx: -0.4, ry: 1.31, rz: 2.0, yawOff: Math.PI, face: null });
         await S.say('오광명', '이걸로 바꾸라우.', { dur: 1.8 });
-        S.give('rifle'); rvPup(JK.oh, 'idle', { ride: JK.mine, rx: -0.6, ry: 1.31, rz: 2.0, yawOff: Math.PI });
+        S.give('ak'); rvPup(JK.oh, 'idle', { ride: JK.mine, rx: -0.6, ry: 1.31, rz: 2.0, yawOff: Math.PI });
         await S.wait(1.5);
         await S.say('오광명', '총 가진 동무들 앞으로. 나머지는 뒤에서 밀라우.', { dur: 3.2 });
         /* a man on a balcony tears a portrait off the wall and drops it */
@@ -214,8 +225,8 @@ defMission({
         const mass = rvMassacre(S, nestG, C, 999, 0.22);
         await S.until(() => P.pos.z < 62);
         /* two tanks out of the side road, across the front of the crowd */
-        const t1 = new Vehicle('tank', 78, -22, { team: 'enemy', armed: false, invuln: true, speed: 7.5, noDetour: true, yaw: Math.PI / 2, color: 0x4a5236 }); t1.path = [v3(60, 0, -22), v3(24, 0, -20)]; t1.pi = 0;
-        const t2 = new Vehicle('tank', 96, -28, { team: 'enemy', armed: false, invuln: true, speed: 7, noDetour: true, yaw: Math.PI / 2, color: 0x4a5236 }); t2.path = [v3(80, 0, -28), v3(40, 0, -27), v3(-16, 0, -24)]; t2.pi = 0;
+        const t1 = new Vehicle('tank', 78, -22, { team: 'enemy', armed: false, invuln: true, speed: 7.5, noDetour: true, yaw: Math.PI / 2, color: 0x4a5236, noMark: true }); jkStar(t1); t1.path = [v3(60, 0, -22), v3(24, 0, -20)]; t1.pi = 0;
+        const t2 = new Vehicle('tank', 96, -28, { team: 'enemy', armed: false, invuln: true, speed: 7, noDetour: true, yaw: Math.PI / 2, color: 0x4a5236, noMark: true }); jkStar(t2); t2.path = [v3(80, 0, -28), v3(40, 0, -27), v3(-16, 0, -24)]; t2.pi = 0;
         JK.tanks = [t1, t2];
         for (const i of C.near(30, -20, 40)) C.later(i, 'run', 1, { to: [C.p[i].x + rand(-10, 10), rand(10, 30)], then: 'stand' });
         S.sayBg('혁명군', '전차다!');
@@ -240,9 +251,9 @@ defMission({
         bar.slice(0, 14).forEach((a, k) => { const v = k % 2 ? t2 : t1; S.later(k * 0.35, () => jkClimb(a, v, k % 4 < 2 ? 1 : -1, rand(-1.6, 1.4), deckY, (x) => rvPup(x, 'swing', { face: v3(v.pos.x, 0, v.pos.z), period: rand(0.8, 1.1), onHit: () => { SFX.metal(v.pos.clone().add(v3(0, 2, 0))); } }))); });
         await S.wait(6);
         /* a hatch goes; a crewman is hauled out, thrown down, and does not get up */
-        for (const v of [t1, t2]) { const tp = v.m.turret ? v.m.turret.getWorldPosition(v3()) : v.pos.clone(); const crew = rvGuard(tp.x, tp.z, { passive: true, noShoot: true, hold: true, y: box1.max.y - 0.6 }); rvPup(crew, 'hands', { y: box1.max.y - 0.6 }); crew.tag = 'crew';
-          S.later(1.2, () => { let t = 0; const side = 1, fx = Math.cos(v.yaw) * 3.4, fz = -Math.sin(v.yaw) * 3.4; const p0 = crew.pos.clone(); G.updaters.push((dt) => { t += dt; const k = clamp(t / 1.1, 0, 1); crew.pp.y = lerp(p0.y, 0, k * k) + Math.sin(k * Math.PI) * 1.2; crew.pos.x = p0.x + fx * k * side; crew.pos.z = p0.z + fz * k * side; if (k >= 1) { rvPup(crew, 'cower', { y: 0 }); return true; } }); });
-          S.later(2.6, () => { const near = bar.filter((a) => a.alive && a.pp && a.pp.mode !== 'swing').slice(0, 3); near.forEach((a) => rvGo(a, [[crew.pos.x + rand(-1, 1), crew.pos.z + rand(-1, 1) + 1.1]], { mode: 'run', speed: 5, arrive: (x) => rvPup(x, 'swing', { face: v3(crew.pos.x, 0, crew.pos.z), period: rand(0.8, 1.0), onHit: () => { if (crew.alive) { SFX.melee(); crew.hurt(34, x); } } }) })); S.later(5, () => { if (crew.alive) { rvFree(crew); crew.hurt(999, null); } }); }); }
+        for (const v of [t1, t2]) { const tp = v.m.turret ? v.m.turret.getWorldPosition(v3()) : v.pos.clone(); const crew = rvGuard(tp.x, tp.z, { passive: true, noShoot: true, hold: true, y: box1.max.y - 0.6 }); crew.noHit = true; if (crew.m.gun) crew.m.gun.visible = false; rvPup(crew, 'hands', { y: box1.max.y - 0.6 }); crew.tag = 'crew';
+          S.later(1.2, () => { let t = 0; const side = 1, fx = Math.cos(v.yaw) * 3.4, fz = -Math.sin(v.yaw) * 3.4; const p0 = crew.pos.clone(); G.updaters.push((dt) => { t += dt; const k = clamp(t / 1.1, 0, 1); crew.pp.y = lerp(p0.y, 0, k * k) + Math.sin(k * Math.PI) * 1.2; crew.pos.x = p0.x + fx * k * side; crew.pos.z = p0.z + fz * k * side; if (k >= 1) { rvPup(crew, 'cower', { y: 0 }); crew.pos.y = 0; crew.noHit = false; return true; } }); });
+          S.later(2.6, () => { const near = bar.filter((a) => a.alive && a.pp && a.pp.mode !== 'swing').slice(0, 3); near.forEach((a) => rvGo(a, [[crew.pos.x + rand(-1, 1), crew.pos.z + rand(-1, 1) + 1.1]], { mode: 'run', speed: 5, arrive: (x) => rvPup(x, 'swing', { face: v3(crew.pos.x, 0, crew.pos.z), period: rand(0.8, 1.0), onHit: () => { if (crew.alive) { SFX.melee(); crew.hurt(34, x); } } }) })); S.later(5, () => { if (crew.alive) { crew.pos.y = 0; crew.pp.y = 0; rvFree(crew); crew.hurt(999, null); } }); }); }
         S.later(3, () => { v3(); for (const v of [t1, t2]) v.armed = false; });
         /* the guns at the fence: I take them, or the crowd does */
         S.obj('기관총 진지 제압', JK.nests[0].clone().add(v3(0, 1, 0)));
@@ -266,16 +277,23 @@ defMission({
         quit.forEach((g, k) => S.later(k * 0.5, () => rvPup(g, 'kneel', { face: 0, onDrop: (a) => { if (a.m.gun) a.m.gun.visible = false; const r = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.95), mat('gunM', {})); r.position.set(a.pos.x + 0.3, 0.04, a.pos.z - 0.6); r.rotation.y = 0.3; G.world.add(r); a.team = 'civ'; a.noHit = false; } })));
         await S.wait(3.4);
         S.sayBg('경비병', '…쏘지 마시오! 문 엽니다!');
-        /* two of them walk to the gate and drag the leaves open */
-        const [ga, gb] = [quit[1], quit[2]];
-        rvGo(ga, [[-3.5, JK.gateZ - 0.8]], { speed: 1.6, then: 'push', extra: { face: Math.PI } }); rvGo(gb, [[3.5, JK.gateZ - 0.8]], { speed: 1.6, then: 'push', extra: { face: Math.PI } });
-        await S.wait(3);
-        await S.tween(3.2, (k) => { for (const g of JK.gate) g.rotation.y = -g.userData.sx * 1.55 * k; });
-        for (const g of JK.gate) { const i = G.colliders.indexOf(g.userData.col); if (i >= 0) G.colliders.splice(i, 1); }
-        /* the rest open fire, one of them into the back of the man at the gate */
-        for (const g of loyal) { rvFree(g); g.passive = false; g.noShoot = false; g.state = 'combat'; }
-        if (ga.alive) { tracer(rvMuzzle(loyal[0]), ga.chest(v3())); SFX.shot('enemy', loyal[0].pos); rvFree(ga); ga.hurt(999, loyal[0]); }
-        for (let i = 0; i < 6; i++) S.later(1 + i * 0.8, () => { const g = rvGuard(rand(-30, 30), -70 - rand(0, 10), { tag: 'gate', rush: Math.random() < 0.4 }); g.state = 'combat'; });
+        /* two of them walk to the gate, take hold of the leaves near the middle and walk them open (their hands stay on the bars) */
+        const [ga, gb] = [quit[1], quit[2]], hold = (g, k) => { const sx = g.userData.sx, th = -sx * 1.55 * k, lx = -sx * 4.2, lz = -0.55; return v3(g.position.x + lx * Math.cos(th) + lz * Math.sin(th), 0, g.position.z - lx * Math.sin(th) + lz * Math.cos(th)); };
+        const [gL, gR] = JK.gate[0].userData.sx < 0 ? JK.gate : [JK.gate[1], JK.gate[0]], pA = hold(gL, 0), pB = hold(gR, 0);
+        rvGo(ga, [[pA.x, pA.z - 0.6], [pA.x, pA.z]], { speed: 1.5, then: 'push', extra: { face: Math.PI, y: 0 } }); rvGo(gb, [[pB.x, pB.z - 0.6], [pB.x, pB.z]], { speed: 1.5, then: 'push', extra: { face: Math.PI, y: 0 } });
+        await S.until(() => (!ga.pp.path || !ga.pp.path.length) && (!gb.pp.path || !gb.pp.path.length)); await S.wait(0.6);
+        SFX.metal(v3(0, 1.5, JK.gateZ));
+        await S.tween(4, (k) => { const e = smooth(k); for (const g of JK.gate) g.rotation.y = -g.userData.sx * 1.55 * e; for (const [a, g] of [[ga, gL], [gb, gR]]) if (a.alive && a.pp) { const p = hold(g, e); a.pos.x = p.x; a.pos.z = p.z; a.pp.face = Math.atan2(-(g.position.x - a.pos.x), -(g.position.z - a.pos.z)) + Math.PI * 0.5 * -g.userData.sx * 0; } });
+        for (const g of JK.gate) { const i = G.colliders.indexOf(g.userData.col); if (i >= 0) G.colliders.splice(i, 1); const sx = g.userData.sx; addCollider(sx * 8 - 0.12, 0, JK.gateZ - 8.2, sx * 8 + 0.12, 3, JK.gateZ, { bullet: false }); }
+        /* the loyal ones: the officer shoots the man at the left leaf in the back, then they fall back to the sandbags at the palace steps and fight from there */
+        const off = loyal[0]; if (ga.alive) { tracer(rvMuzzle(off), ga.chest(v3())); SFX.shot('enemy', off.pos); rvFree(ga); ga.blast = v3(0, 0, 0.6); ga.hurt(999, off); }
+        S.sayBg('경비병', '배신자 놈!');
+        const spots = [[-12, -77.5], [12, -77.5], [-5, -79], [5, -79]];
+        loyal.forEach((g, k) => { rvFree(g); g.passive = false; g.noShoot = false; g.hold = true; g.acc = 0.55; g.state = 'combat'; const sp = spots[k % spots.length]; g.route = null; g.goal = v3(sp[0] + rand(-1, 1), 0, sp[1] + 0.3); g.home = g.goal.clone(); });
+        for (let i = 0; i < 5; i++) S.later(3 + i * 1.2, () => { const g = rvGuard(rand(-4, 4), JK.door + 2, { y: JK.plinth, tag: 'gate', acc: 0.5, hold: true }); g.state = 'combat'; g.goal = v3(pick([-12, 12, -5, 5]) + rand(-1.5, 1.5), 0, rand(-80, -78)); g.home = g.goal.clone(); });
+        /* if they hold out, the crowd goes for them too */
+        S.later(28, () => { for (const g of aliveEnemies('gate')) for (const i of C.near(g.pos.x, g.pos.z + 20, 30).slice(0, 60)) C.later(i, 'run', 1, { to: [g.pos.x + rand(-3, 3), g.pos.z + rand(1, 4)], then: 'throng', speed: 1.8 }); });
+        S.later(36, () => { for (const g of aliveEnemies('gate')) { g.hurt(999, null); } });
         S.obj('정문 경비대 제압', [0, JK.gateZ - 6]);
         S.sayBg('오광명', '문 열렸다! 들어가라우!');
         /* the crowd pours through the open gate */
@@ -333,7 +351,7 @@ defMission({
       setup(S) {},
       async run(S) {
         const st = JK.st; for (const a of G.actors.slice()) if (a.team !== 'ally' || a.name !== '오광명') { if (a.puppet) rvFree(a); }
-        S.player(st.x + 0.6, st.z + 3.6, 0); P.locked = true; P.noFire = true; S.take('rifle'); S.take('pistol');
+        S.player(st.x + 0.6, st.z + 3.6, 0); P.locked = true; P.noFire = true; S.take('ak'); S.take('nkpistol');
         await S.black(['조선중앙텔레비죤', RV_DATE + ' 13:20'], 2.6);
         const oh = JK.oh; rvFree(oh); oh.pos.set(st.x + 8, 0, st.z + 4); oh.yaw = Math.PI / 2; if (oh.m.gun) oh.m.gun.visible = true; oh.passive = true; oh.noShoot = true; oh.follow = null; oh.route = null;
         const tech = rvRebel(st.x - 3, st.z + 3.4, { color: 0xd8d6cc, passive: true, noShoot: true, unarmed: true }); rvPup(tech, 'idle', { face: v3(st.x, 0, st.z - 4) });

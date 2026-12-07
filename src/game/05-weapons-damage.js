@@ -214,7 +214,7 @@ function playerSkip() { return G.vehicles.filter((v) => v.alive && v.team === 'a
 function hitscan(o, d, maxT, dmg, headMul, src) {
   const r = rayWorld(o, d, maxT, false, src === PT ? playerSkip() : null); let best = r.t, what = r.c, head = false, actor = null;
   for (const a of G.actors) {
-    if (!a.alive || (a.team !== 'enemy' && !(a.team === 'civ' && src === PT && !a.noHit))) continue; /* our own rounds hit civilians too (and fail the mission, see Actor.die) */
+    if (!a.alive || a.noHit || (a.team !== 'enemy' && !(a.team === 'civ' && src === PT))) continue; /* our own rounds hit civilians too (and fail the mission, see Actor.die) */
     const hy = a.pos.y + a.h - 0.12;
     let t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, a.pos.x, hy, a.pos.z, 0.17);
     if (t >= 0 && t < best) { best = t; actor = a; head = true; what = null; }

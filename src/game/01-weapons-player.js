@@ -8,6 +8,8 @@ const WD = {
   rifleSD: { name: 'K-34 SD 소음기', mag: 30, res: 150, rpm: 680, auto: true, dmg: 34, head: 3.5, sh: 0.03, sa: 0.0025, rec: 0.008, recH: 0.004, adsFov: 52, reload: 2.1, snd: 'sd', vm: 'rifle', quiet: true, sup: true },
   usrifle: { name: 'M-27 소총', mag: 30, res: 240, rpm: 760, auto: true, dmg: 33, head: 3.2, sh: 0.032, sa: 0.0025, rec: 0.0105, recH: 0.006, adsFov: 50, reload: 2.2, snd: 'rifle', vm: 'rifle' },
   pistol: { name: 'K-17 권총', mag: 12, res: 60, rpm: 450, auto: false, dmg: 30, head: 3, sh: 0.04, sa: 0.006, rec: 0.022, recH: 0.006, adsFov: 62, reload: 1.5, snd: 'pistol', vm: 'pistol' },
+  ak: { name: '58식 보총 (AK-47)', mag: 30, res: 210, rpm: 600, auto: true, dmg: 38, head: 3.2, sh: 0.036, sa: 0.003, rec: 0.0135, recH: 0.007, adsFov: 56, reload: 2.3, snd: 'rifle', vm: 'rifle', iron: true },
+  nkpistol: { name: '백두산 권총', mag: 12, res: 60, rpm: 450, auto: false, dmg: 30, head: 3, sh: 0.04, sa: 0.006, rec: 0.022, recH: 0.006, adsFov: 62, reload: 1.5, snd: 'pistol', vm: 'pistol' },
   rpg: { name: 'PZ-9 대전차 로켓', mag: 1, res: 2, rpm: 50, auto: false, proj: 'rocket', adsFov: 46, reload: 2.8, snd: 'rpg', vm: 'rpg', heavy: true },
   atgm: { name: 'K-AT 유도미사일', mag: 1, res: 6, rpm: 30, auto: false, proj: 'missile', adsFov: 28, reload: 3.4, snd: 'rpg', vm: 'atgm', heavy: true, overlay: 'atgm' },
   none: { name: '', noFire: true, noAmmo: true, vm: 'none', adsFov: 70 },

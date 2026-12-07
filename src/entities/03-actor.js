@@ -21,7 +21,7 @@ class Actor {
     this.invuln = !!o.invuln; this.downT = 0; this.passive = !!o.passive; this.noShoot = !!o.noShoot;
     this.ammo = team === 'enemy'; this.nadeCd = rand(8, 16);
     const style = team === 'enemy' && !o.keepStyle && (!o.style || o.style.startsWith('enemy')) ? foeStyle() : (o.style || (team === 'civ' ? 'rok' : (G.allyStyle || 'rok')));  this.style = style;
-    this.m = makeSoldierMesh(style, { civ: team === 'civ' ? (o.color || pick([0x6b3b33, 0x2f4a6b, 0x7a6a50, 0x3d5a45, 0x5a4a6a])) : (o.civLook || null), unarmed: team === 'civ' || o.unarmed, heavy: this.kind === 'heavy', armband: team === 'enemy' });
+    this.m = makeSoldierMesh(style, { civ: team === 'civ' ? (o.color || pick([0x6b3b33, 0x2f4a6b, 0x7a6a50, 0x3d5a45, 0x5a4a6a])) : (o.civLook || null), unarmed: team === 'civ' || o.unarmed, heavy: this.kind === 'heavy', armband: team === 'enemy', ak: !!o.ak || style === 'kpa' });
     { const f = faceOf(this._name); if (f) soldierFace(this.m, f); }
     this.m.root.position.copy(this.pos); this.m.root.rotation.y = this.yaw; G.world.add(this.m.root);
     if (o.crouch) this.wantCrouch = true;

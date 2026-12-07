@@ -43,7 +43,7 @@ const INSIG = { plane: new THREE.PlaneGeometry(1, 1), _m: {},
 const SOLT = {}, SOLK = ['hm0', 'hips', 'legL', 'legR', 'kneeL', 'kneeR', 'torso', 'head', 'armR', 'armL', 'elR', 'elL', 'gun', 'muzzle'];
 function makeSoldierMesh(styleName, o = {}) {
   if (G.wsNoMerge) return buildSoldierMesh(styleName, o);
-  const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || ''].join('|'); let t = SOLT[key];
+  const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || '', o.ak ? 1 : 0].join('|'); let t = SOLT[key];
   if (!t || t.tok !== G.token) { const m0 = buildSoldierMesh(styleName, Object.assign({}, o, { _tpl: true })); for (const k of SOLK) if (m0[k]) m0[k].userData.sk = k; t = SOLT[key] = { tok: G.token, m0, det: new Set(m0.det.map((c) => c.material)) }; }
   const root = t.m0.root.clone(true), m = { hat: t.m0.hat, civ: t.m0.civ, root, det: [], lod: 0 };
   root.traverse((c) => { if (c.userData.sk) m[c.userData.sk] = c; if (c.isMesh && (t.det.has(c.material) || c.geometry === INSIG.plane)) m.det.push(c); });
@@ -123,10 +123,18 @@ function buildSoldierMesh(styleName, o = {}) {
   let gun = null; const muzzle = new THREE.Object3D();
   if (!o.unarmed) {
     gun = new THREE.Group(); gun.position.set(0.06, 0.34, -0.22); torso.add(gun);
-    part(gun, 0.055, 0.085, 0.36, gunM, 0, 0, -0.1); part(gun, 0.058, 0.07, 0.26, gunM2, 0, 0, -0.42);
-    rot(part(gun, 0.045, 0.15, 0.07, gunM, 0, -0.1, -0.2), 0.25, 0, 0); rot(part(gun, 0.04, 0.1, 0.045, gunM2, 0, -0.07, -0.0), -0.3, 0, 0);
-    part(gun, 0.045, 0.075, 0.2, gunM2, 0, -0.02, 0.19); part(gun, 0.05, 0.1, 0.04, gunM2, 0, -0.03, 0.29);
-    part(gun, 0.022, 0.022, 0.16, gunM, 0, 0.0, -0.63); part(gun, 0.035, 0.04, 0.09, gunM, 0, 0.065, -0.12); part(gun, 0.018, 0.012, 0.3, gunM, 0, 0.048, -0.24);
+    if (o.ak && !o.heavy) { /* AK-47: wooden handguard and stock, curved magazine, gas tube, slanted brake */
+      const wd = mat('akwood', { map: 'wood', color: 0x8a4a26, rough: 0.55 }), mgM = mat('akmag', { color: 0x3a2e24, rough: 0.6, metal: 0.2 });
+      part(gun, 0.05, 0.07, 0.34, gunM, 0, 0, -0.1); part(gun, 0.06, 0.055, 0.22, wd, 0, -0.005, -0.38); part(gun, 0.045, 0.03, 0.18, wd, 0, 0.042, -0.37);
+      part(gun, 0.02, 0.02, 0.3, gunM, 0, 0.0, -0.6); part(gun, 0.026, 0.05, 0.026, gunM, 0, 0.03, -0.7);
+      rot(part(gun, 0.042, 0.085, 0.07, mgM, 0, -0.08, -0.17), 0.15, 0, 0); rot(part(gun, 0.042, 0.085, 0.07, mgM, 0, -0.15, -0.15), 0.4, 0, 0); rot(part(gun, 0.04, 0.1, 0.045, wd, 0, -0.07, 0.0), -0.3, 0, 0);
+      rot(part(gun, 0.045, 0.08, 0.26, wd, 0, -0.035, 0.2), 0.12, 0, 0);
+    } else {
+      part(gun, 0.055, 0.085, 0.36, gunM, 0, 0, -0.1); part(gun, 0.058, 0.07, 0.26, gunM2, 0, 0, -0.42);
+      rot(part(gun, 0.045, 0.15, 0.07, gunM, 0, -0.1, -0.2), 0.25, 0, 0); rot(part(gun, 0.04, 0.1, 0.045, gunM2, 0, -0.07, -0.0), -0.3, 0, 0);
+      part(gun, 0.045, 0.075, 0.2, gunM2, 0, -0.02, 0.19); part(gun, 0.05, 0.1, 0.04, gunM2, 0, -0.03, 0.29);
+      part(gun, 0.022, 0.022, 0.16, gunM, 0, 0.0, -0.63); part(gun, 0.035, 0.04, 0.09, gunM, 0, 0.065, -0.12); part(gun, 0.018, 0.012, 0.3, gunM, 0, 0.048, -0.24);
+    }
     if (o.heavy) { part(gun, 0.1, 0.1, 0.16, gunM, 0, -0.08, -0.22); part(gun, 0.04, 0.04, 0.2, gunM, 0, -0.1, -0.55); for (const sx of [-1, 1]) rot(part(gun, 0.012, 0.16, 0.012, gunM, sx * 0.04, -0.08, -0.5), 0, 0, sx * 0.4); }
     muzzle.position.set(0, 0, -0.72); gun.add(muzzle);
   }

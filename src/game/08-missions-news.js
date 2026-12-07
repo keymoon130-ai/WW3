@@ -27,7 +27,7 @@ const DESC = {
   ep: '통일대한은 평화를 되찾았습니다.',
 };
 function defMission(m) { const f = FOES[m.id]; if (f) { m.foe = m.foe || f[0]; m.foeText = m.foeText || f[1]; } if (DESC[m.id]) m.desc = m.desc || DESC[m.id]; MISSIONS.push(m); }
-function foeStyle() { const f = (G.mission && G.mission.foe) || 'mix'; return f === 'cn' ? 'enemy' : f === 'ru' ? 'enemy2' : (Math.random() < 0.5 ? 'enemy' : 'enemy2'); }
+function foeStyle() { const f = (G.mission && G.mission.foe) || 'mix'; return f === 'kpa' ? 'kpa' : f === 'cn' ? 'enemy' : f === 'ru' ? 'enemy2' : (Math.random() < 0.5 ? 'enemy' : 'enemy2'); }
 let progress = store.get('tumen_prog', {});
 
 /* ---------- opening news broadcast: a studio built in the 3D scene ---------- */
