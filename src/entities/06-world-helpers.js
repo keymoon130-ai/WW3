@@ -18,6 +18,8 @@ function rankOf(name) { const t = (name || '').trim().split(/\s+/); for (let i =
 function personOf(name) { return (name || '').trim().split(/\s+/)[0]; }
 function vocative(given) { const c = given.charCodeAt(given.length - 1) - 0xac00; return given + (c >= 0 && c < 11172 && c % 28 ? '아' : '야'); }
 function civ(x, z, o = {}) { return new Actor('civ', x, z, o); }
+/* shooting a civilian ends the mission, as it would for any soldier: the screen says why */
+function civilianShot() { if (G.mode !== 'play' || !P.alive || G.cut) return; if (G.testMode) { console.log('PROBE civilian shot by the player'); return; } if (G.civFailT && G.time - G.civFailT < 0.1) return; G.civFailT = G.time; failMission('민간인 사살은 금지입니다.'); }
 
 /* ---- what happens around a death: blood, fire, someone noticing ---- */
 const POOLG = new THREE.CircleGeometry(1, 14); POOLG.rotateX(-Math.PI / 2); POOLG.userData.keep = true;
@@ -39,6 +41,7 @@ function igniteBody(a) {
   if (Math.random() < 0.5) setGameTimeout(() => SFX.scream && SFX.scream(a.pos), 0.2);
 }
 function allyDownLine(a) {
+  if (G.noChatter) return;
   if ((G.downCd || 0) > G.time) return; G.downCd = G.time + 7;
   const near = G.actors.filter((b) => b.alive && b.team === 'ally' && b !== a && b.pos.distanceTo(a.pos) < 30 && b.name).sort((x, y) => (y.hero ? 1 : 0) - (x.hero ? 1 : 0));
   const sp = near[0]; if (!sp) return;

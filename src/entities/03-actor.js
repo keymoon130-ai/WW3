@@ -21,7 +21,7 @@ class Actor {
     this.invuln = !!o.invuln; this.downT = 0; this.passive = !!o.passive; this.noShoot = !!o.noShoot;
     this.ammo = team === 'enemy'; this.nadeCd = rand(8, 16);
     const style = team === 'enemy' && !o.keepStyle && (!o.style || o.style.startsWith('enemy')) ? foeStyle() : (o.style || (team === 'civ' ? 'rok' : (G.allyStyle || 'rok')));  this.style = style;
-    this.m = makeSoldierMesh(style, { civ: team === 'civ' ? (o.color || pick([0x6b3b33, 0x2f4a6b, 0x7a6a50, 0x3d5a45, 0x5a4a6a])) : null, unarmed: team === 'civ' || o.unarmed, heavy: this.kind === 'heavy', armband: team === 'enemy' });
+    this.m = makeSoldierMesh(style, { civ: team === 'civ' ? (o.color || pick([0x6b3b33, 0x2f4a6b, 0x7a6a50, 0x3d5a45, 0x5a4a6a])) : (o.civLook || null), unarmed: team === 'civ' || o.unarmed, heavy: this.kind === 'heavy', armband: team === 'enemy' });
     { const f = faceOf(this._name); if (f) soldierFace(this.m, f); }
     this.m.root.position.copy(this.pos); this.m.root.rotation.y = this.yaw; G.world.add(this.m.root);
     if (o.crouch) this.wantCrouch = true;
@@ -48,6 +48,7 @@ class Actor {
     this.alive = false; this.deadT = 0; this.diedAt = G.time; onActorDeath(this, src); this.fallDir = Math.random() < 0.5 ? -1 : 1; this.deathKind = head ? (Math.random() < 0.6 ? 0 : 2) : randi(0, 3); if (this.m.gun) { this.m.gun.visible = this.deathKind !== 3 || Math.random() < 0.5; }
     this.fall = rand(0.9, 1.3) * (Math.random() < 0.7 ? -1 : 1);
     if (this.team === 'enemy' && src === PT) onEnemyKilledByPlayer(this, head);
+    if (this.team === 'civ' && src === PT) civilianShot();
     if (this.o.onDeath) this.o.onDeath(this);
   }
   remove() { G.world.remove(this.m.root); const i = G.actors.indexOf(this); if (i >= 0) G.actors.splice(i, 1); }
@@ -118,6 +119,7 @@ class Actor {
   update(dt) {
     const m = this.m;
     if ((this.lodT = (this.lodT || 0) - dt) <= 0) { this.lodT = 0.3 + Math.random() * 0.1; soldierLod(m, this.pos.distanceTo(camera.position)); }
+    if (this.puppet && this.alive) { this.puppet(this, dt); return; } /* a scripted figure: the mission moves and poses it (crowds, rioters); it can still be shot and die normally */
     if (!this.alive) {
       this.deadT += dt;
       const v = this.deathKind ?? 0;

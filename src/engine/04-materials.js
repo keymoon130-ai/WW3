@@ -54,6 +54,7 @@ function tex(name) {
     case 'usmc': t = camoTex(['#8b7a58', '#6a5c41', '#a9976f', '#4e4532']); break;
     case 'enemy': t = camoTex(['#8b9198', '#6c7178', '#b7bcc0', '#4b5057']); break;
     case 'enemy2': t = camoTex(['#6f7560', '#565b4a', '#8a8d78', '#3e4236']); break;
+    case 'kpa': t = camoTex(['#5d5b3d', '#58563a', '#636141', '#545237']); break;
     default:
       if (name.startsWith('facade')) {
         const [, hue, lit, broken] = name.split(':');

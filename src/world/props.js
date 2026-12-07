@@ -197,6 +197,8 @@ function drawFlag(g, w, h, kind) {
       g.restore();
     }
   } else if (kind === 'enemy') { g.fillStyle = '#8e1b1b'; g.fillRect(0, 0, w, h); g.fillStyle = '#2b2b2b'; g.beginPath(); g.moveTo(0, h * 0.62); g.lineTo(w, h * 0.22); g.lineTo(w, h * 0.42); g.lineTo(0, h * 0.82); g.closePath(); g.fill(); g.strokeStyle = '#e8d8a0'; g.lineWidth = 4; g.beginPath(); g.arc(w * 0.22, h * 0.3, h * 0.14, 0, TAU); g.stroke();
+  } else if (kind === 'nk') { g.fillStyle = '#024fa2'; g.fillRect(0, 0, w, h); g.fillStyle = '#fff'; g.fillRect(0, h * 0.167, w, h * 0.666); g.fillStyle = '#ed1c27'; g.fillRect(0, h * 0.2, w, h * 0.6);
+    const cx = w * 0.35, cy = h / 2, r = h * 0.21; g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, r, 0, TAU); g.fill(); g.fillStyle = '#ed1c27'; g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r * 0.38 : r * 0.95; g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } g.closePath(); g.fill();
   } else if (kind === 'blue') { g.fillStyle = '#5b92e5'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 5; g.beginPath(); g.arc(w / 2, h / 2, h * 0.24, 0, TAU); g.stroke(); }
   else { g.fillStyle = '#555'; g.fillRect(0, 0, w, h); }
 }

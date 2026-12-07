@@ -5,6 +5,7 @@ const STYLES = {
   enemy: { camo: 'enemy', helm: 0x3e454a, vest: 0x4a5048, pants: 'enemy' },
   enemy2: { camo: 'enemy2', helm: 0x3a3e35, vest: 0x45483e, pants: 'enemy2', fur: true },
   officer: { camo: 'rok', helm: 0x2b3a2b, vest: 0x34392a, pants: 'rok', beret: true },
+  kpa: { camo: 'kpa', helm: 0x4a4c34, vest: 0x585a3e, pants: 'kpa' }, /* Korean People's Army: plain olive drab */
 };
 const BOXG = {};
 /* soldier parts are soft-edged, not boxes: anything thick enough gets rounded edges (cloth, pouches, boots, hands), thin bits stay crisp */

@@ -22,7 +22,7 @@ window.__T.auto = async (maxSteps = 20000, dt = 1 / 30) => {
       else if (G.objPos && i % 10 === 0) { P.pos.set(G.objPos.x + 0.3, 0, G.objPos.z + 0.3); P.pos.y = floorAt(P.pos.x, P.pos.z, G.objPos.y + 2); }
       if (curId() === 'binoc') { MS.r = true; P.adsOn = true; P.yaw = 0; P.pitch = 0; } else { MS.r = false; P.adsOn = false; }
       if (G.onExplode && i % 60 === 0 && G.objPos) explode(G.objPos.clone(), { src: PT, radius: 12, noPlayer: true, dmg: 0, vdmg: 0 });
-      if (i % 45 === 0) { for (const a of G.actors) if (a.alive && a.team === 'enemy') a.hurt(9999, PT); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') v.hurt(99999, 'explosive', PT); }
+      if (i % 45 === 0) { for (const a of G.actors) if (a.alive && a.team === 'enemy' && !a.puppet && !a.passive) a.hurt(9999, PT); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') v.hurt(99999, 'explosive', PT); }
     }
     G.time += dt; tick(dt, dt);
     for (let k = 0; k < 6; k++) await null;

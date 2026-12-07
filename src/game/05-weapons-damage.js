@@ -214,7 +214,7 @@ function playerSkip() { return G.vehicles.filter((v) => v.alive && v.team === 'a
 function hitscan(o, d, maxT, dmg, headMul, src) {
   const r = rayWorld(o, d, maxT, false, src === PT ? playerSkip() : null); let best = r.t, what = r.c, head = false, actor = null;
   for (const a of G.actors) {
-    if (!a.alive || a.team !== 'enemy') continue;
+    if (!a.alive || (a.team !== 'enemy' && !(a.team === 'civ' && src === PT && !a.noHit))) continue; /* our own rounds hit civilians too (and fail the mission, see Actor.die) */
     const hy = a.pos.y + a.h - 0.12;
     let t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, a.pos.x, hy, a.pos.z, 0.17);
     if (t >= 0 && t < best) { best = t; actor = a; head = true; what = null; }
@@ -224,7 +224,9 @@ function hitscan(o, d, maxT, dmg, headMul, src) {
     if (t >= 0 && t < best) { best = t; actor = a; head = false; what = null; }
   }
   for (const v of G.vehicles) if (v.alive && v.air) { const t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, v.pos.x, v.pos.y, v.pos.z, v.type === 'drone' ? 1.6 : 2.6); if (t >= 0 && t < best) { best = t; what = { ref: v }; actor = null; } }
+  let crowdHit = null; if (src === PT && G.crowds) for (const c of G.crowds) { const h = c.ray(o, d, best); if (h) { best = h.t; crowdHit = h; actor = null; head = false; what = null; } }
   const point = o.clone().addScaledVector(d, best);
+  if (crowdHit) { FX.blood(point); SFX.hit(); crowdHit.crowd.kill(crowdHit.i, d); civilianShot(); return { point }; }
   if (src === PT) for (const a of G.actors) { if (!a.alive || a.team !== 'enemy' || a === actor) continue; const c = a.chest(v3()); const toA = c.sub(o); const along = toA.dot(d); if (along < 0 || along > best + 1) continue; if (toA.addScaledVector(d, -along).length() < 2.2) a.supp = Math.min(2, (a.supp || 0) + 0.45); }
   if (actor) {
     G.stats.hits++;
@@ -232,6 +234,7 @@ function hitscan(o, d, maxT, dmg, headMul, src) {
     FX.blood(point); showHit(!actor.alive, head && !actor.alive); if (head && !actor.alive) SFX.head(); else SFX.hit();
   } else if (what && what.ref) {
     const v = what.ref; if (v.isVehicle) { v.hurt(dmg, G.hmgShot ? 'hmg' : 'bullet', src); FX.sparks(point, 5); SFX.metal(point); if (v.type === 'truck' || v.air) showHit(false); }
+    else if (v.onShot) { v.onShot(point, src); FX.sparks(point, 4); SFX.metal(point); } /* a scripted prop that reacts to being shot (a chandelier's chain) */
   } else if (what) {
     if (what === 'ground') { if (G.env.snow || G.env.snowGround) FX.snowPuff(point); else FX.dust(point, 6); }
     else { FX.dust(point, 5, [0.55, 0.53, 0.5], 0.15); FX.sparks(point, 2); }

@@ -38,7 +38,7 @@ function squadOnKill(head, range = 0) {
 /* armour or a helicopter brought down with our own rocket */
 function squadOnArmorKill(v) { const t = G.time; if (t - (G.praiseT ?? -99) < 30 || (G.saidTok === G.token && G.said.size >= 4)) return; setGameTimeout(() => { if (squadReact('armor')) G.praiseT = G.time; }, 2.6); } // after the radio's own 'destroyed' call
 function squadCareTick(dt) {
-  if (G.mode !== 'play' || G.cut || !P.alive || G.mission?.id === 'p' || G.mission?.id === 'ep') return;
+  if (G.mode !== 'play' || G.cut || !P.alive || G.noChatter || G.mission?.id === 'p' || G.mission?.id === 'ep') return;
   // hurt badly: someone shouts for him and lays down covering fire on whoever is shooting at him
   if (P.hp < 45 && G.time - P.lastHit < 0.6 && G.time - (G.worryT ?? -99) > 18) {
     const a = squadReact('worry'); if (a) { G.worryT = G.time;
@@ -123,7 +123,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   document.body.classList.remove('cine');
   resetPlayer(m.loadout || {});
   P.bounds = m.bounds || null; P.yawLim = null; P.pitchLim = null; P.locked = false; P.hideVM = false; handsSet(null);
-  G.time = 0; G.timeScale = 1; G.airMode = false; G.navalShip = null; G.navalGun = null; G.bossMusic = null; G.musicMin = 0; G.noMusic = false; G.mInt = 0;
+  G.time = 0; G.timeScale = 1; G.airMode = false; G.navalShip = null; G.navalGun = null; G.bossMusic = null; G.musicMin = 0; G.noMusic = false; G.crowds = null; G.noChatter = !!m.noChatter; G.mInt = 0;
   if (phase === 0) G.stats = { kills: 0, heads: 0, shots: 0, hits: 0, t0: 0 };
   const S = makeS(); G.S = S; S.missionCard = (delay = 0) => S.later(delay, () => { missionCard(S, m); }); // a mission's own moment for the title card
   const wkey = m.phases[phase].world || 'A'; G.worldKey = wkey;

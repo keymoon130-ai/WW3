@@ -17,7 +17,10 @@ vmScene.add(HANDS.g); HANDS.g.visible = false;
     HANDS.arms.push({ s, arm, fore, hand, tool, sh: v3(s * 0.27, -0.5, 0.14), at: v3(), rot: v3() });
   }
 })();
-function handsSet(mode) { HANDS.mode = mode; HANDS.t = 0; HANDS.k = 0; HANDS.g.visible = !!mode; P.hideVM = !!mode; for (const a of HANDS.arms) if (a.tool) a.tool.visible = mode === 'defuse'; }
+function handsSet(mode) { HANDS.mode = mode; HANDS.t = 0; HANDS.k = 0; HANDS.g.visible = !!mode; P.hideVM = !!mode; handsLook(G.mission && G.mission.civHands); for (const a of HANDS.arms) if (a.tool) a.tool.visible = mode === 'defuse'; }
+/* a civilian (the revolution missions): dark jacket sleeves and bare hands instead of camo and gloves */
+function handsLook(civ) { if (HANDS.civ === !!civ) return; HANDS.civ = !!civ; const sl = civ ? mat('hsleeveC', { color: 0x2a2c30, rough: 0.9 }) : mat('hsleeve', { map: 'rok' }), gl = civ ? mat('hskin', { color: 0xc49a7c, rough: 0.7 }) : mat('hglove', { color: 0x2a2b26, rough: 0.9 });
+  for (const a of HANDS.arms) { a.fore.material = sl; for (const c of a.hand.children) if (c.isMesh) c.material = gl; } }
 function handsUpdate(dt) {
   if (!HANDS.mode) return; const t = (HANDS.t += dt), m = HANDS.mode;
   for (const a of HANDS.arms) { const s = a.s, at = a.at, r = a.rot; let ph;
@@ -30,6 +33,8 @@ function handsUpdate(dt) {
       const shove = Math.max(0, Math.sin(t * 7)) * 0.025 * (1 - HANDS.k); at.set(s * 0.15, 0.1 + HANDS.k * 0.18 + shove, -0.28); r.set(-1.3, 0, s * 0.1); }
     else if (m === 'crawl') { // forearms down, one hand reaching forward to pull while the other drags back
       ph = t * 2.6 + (s > 0 ? Math.PI : 0); const reach = 0.5 + 0.5 * Math.sin(ph); at.set(s * 0.19, -0.17 + Math.max(0, Math.cos(ph)) * 0.04, -0.36 - reach * 0.2); r.set(0.5, 0, s * 0.3); }
+    else if (m === 'clap') { // applause: palms meet in front of the chest, the rhythm loose and a little uneven, HANDS.k = how hard
+      const beat = t * 4.6 + Math.sin(t * 1.3) * 0.4, c = Math.pow(Math.abs(Math.cos(beat)), 3); at.set(s * (0.035 + 0.09 * (1 - c)), -0.2 + Math.sin(t * 0.9) * 0.01 + (HANDS.k || 0) * 0.06, -0.34); r.set(0.1, s * -1.35, s * 0.15); }
     else if (m === 'brace') { // after a blast: a hand on the ground, the other brushing dust off the sleeve, then pushing up
       if (s < 0) { at.set(-0.15, -0.2 + HANDS.k * 0.06, -0.38); r.set(1.1, 0, 0.2); } else { const b = Math.sin(t * 9) * 0.06 * (1 - HANDS.k); at.set(0.06 + b, -0.15, -0.34); r.set(0.2, -0.6, -0.6); } }
     // place the hand and stretch the sleeve from the shoulder to the wrist
