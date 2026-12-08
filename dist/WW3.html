@@ -15920,36 +15920,47 @@ function m10Nest(tag, x, y, z, face) {
   return men;
 }
 
-/* the run: dash along the line, break, pedal-turn the door onto the target and circle it while the gun works; the nest done (or long
-   enough), the next dash. One engagement brings an AA gun that makes the pilot jink */
+/* the run: the door is on the left, so every target is on the left (west) of the line. Dash up the line nose-first, bleed off speed
+   and come to a hover abeam the roof, nose still up the line and the door square on it, sliding a little while the gun works; then
+   the nose goes down and on to the next. Never a pedal turn or a circle. Two engagements bring an AA gun that makes the pilot jink */
 async function m10RailRun(S) {
   const Rz = m10RailZ(), H = G.m11H, F = G.m10Fly, town = G.m10Town || [];
   const roof = (b) => v3(b.x, roofAt(b.x, b.z) || b.h, b.z);
-  // the engagements, south to north: the building nearest each mark, alternating sides; 2, 4 and 6 also carry an AA gun
+  // the engagements, south to north: the west-side building nearest each mark; 2, 4 and 6 also carry an AA gun
   const marks = [0.12, 0.27, 0.42, 0.56, 0.7, 0.84].map((f) => Rz.a + (Rz.st + 200 - Rz.a) * f);
-  const used = new Set(), plan = marks.map((zm, i) => { let best = null, bd = 1e9; for (const b of town) { if (used.has(b) || (i % 2 ? b.side < 0 : b.side > 0)) continue; const d = Math.abs(b.z - zm); if (d < bd) { bd = d; best = b; } } if (best) used.add(best); return best; }).filter(Boolean);
+  /* always further up the line than the last one: never back the way we came */
+  let zPrev = 1e9; const used = new Set(), plan = marks.map((zm, i) => { let best = null, bd = 1e9; for (const b of town) { if (used.has(b) || b.side > 0 || b.z > zPrev - 130) continue; const d = Math.abs(b.z - zm); if (d < bd) { bd = d; best = b; } } if (best) { used.add(best); zPrev = best.z; } return best; }).filter(Boolean);
   const engs = plan.map((b, i) => { const p = roof(b), tag = 'rr' + i; const men = m10Nest(tag, p.x, p.y, p.z, v3(m10RX(b.z), 0, b.z)); let zu = null;
     if (i % 2 === 1) { const other = town.find((o) => o !== b && !used.has(o) && Math.abs(o.z - b.z) < 90 && o.side === b.side); const q = other ? (used.add(other), roof(other)) : p.clone().add(v3(0, 0, 4)); zu = m10ZU(q.x + 2, q.y, q.z + 2, 0); for (let k = 0; k < 2; k++) zu.crew.push(enemy(q.x + rand(-1, 1) + 2, q.z + 3.5 + k, { tag, y: q.y, hold: true, view: 400, kind: 'rifle', noShoot: true })); m10ZUFire(S, zu); }
     return { b, p, tag, men, zu }; });
-  const calls = [['박도현 중위', '좌측 옥상, 기관총 진지! 쓸어버려!'], ['한지운 하사', '대공포다! 저거부터 잡아!'], ['윤하린 중사', '우측 건물 옥상, 적 사수 다수!'], ['리선우 병장', '대공포 또 있습네다! 2시 방향!'], ['박도현 중위', '선로 건너편 옥상! 기관총!'], ['한지운 하사', '저기 대공포! 서한준, 갈겨!']];
+  const calls = [['박도현 중위', '좌측 옥상, 기관총 진지! 쓸어버려!'], ['한지운 하사', '9시 방향 대공포! 저거부터 잡아!'], ['윤하린 중사', '좌측 건물 옥상, 적 사수 다수!'], ['리선우 병장', '대공포 또 있습네다! 10시 방향!'], ['박도현 중위', '왼쪽 옥상! 기관총!'], ['한지운 하사', '9시 대공포! 서한준, 갈겨!']];
   const done = ['진지 침묵!', '좋아, 정리됐다!', '대공포 격파!', '옥상 깨끗하다!', '다음!'];
+  const lineYaw = (z) => Math.atan2(-(m10RX(z - 12) - m10RX(z)), 12); /* nose up the line, northbound */
   F.mode = 'goto'; G.heliT.follow = false;
   for (let i = 0; i < engs.length; i++) { const E = engs[i], p = E.p;
-    // the dash: low and fast up the line to a point short of the target, nose down
-    const zA = p.z + 150, ap = v3(m10RX(zA) - E.b.side * 25, 0, zA); F.face = null; F.yaw = null; F.vmax = rand(44, 52); F.acc = rand(11, 14); F.turn = 1.2; F.alt = rand(26, 36); F.tgt.copy(ap);
+    /* the hover: east of the roof across the tracks, abeam it, so the door (left) looks straight at it with the nose up the line */
+    const R0 = rand(62, 78), hv = v3(p.x + R0, 0, p.z + rand(-6, 10)), zA = hv.z + rand(150, 190), ap = v3(m10RX(zA) + rand(6, 16), 0, zA);
+    // the dash: low and fast up the line, nose down
+    F.face = null; F.yaw = null; F.vmax = rand(44, 52); F.acc = rand(11, 14); F.turn = 0.8; F.alt = rand(26, 36); F.tgt.copy(ap);
     if (i === 0) S.radio('독수리 2-1', '꽉 잡아라! 선로 따라 간다!', { dur: 2.2 });
-    await S.until(() => Math.hypot(H.pos.x - ap.x, H.pos.z - ap.z) < 70 || G.mode !== 'play');
-    // the break: the tail kicks round, the door comes onto the roof, a slide sideways while the gun works, then a slow orbit
+    await S.until(() => Math.hypot(H.pos.x - ap.x, H.pos.z - ap.z) < 60 || G.mode !== 'play');
+    // the run-in: speed bleeds off (nose flares up), still pointing up the line, onto the hover point abeam the roof
     S.radio(calls[i % calls.length][0], calls[i % calls.length][1], { dur: 2.2 }); E.men.forEach((a) => { a.marked = true; }); if (E.zu) E.zu.crew.forEach((a) => { a.marked = true; });
-    F.face = p; F.turn = 1.6; F.vmax = 16; F.acc = 10; F.alt = p.y + rand(14, 22);
-    const R0 = rand(60, 80), a0 = Math.atan2(H.pos.x - p.x, H.pos.z - p.z), dir = Math.random() < 0.5 ? 1 : -1, t0 = G.time; let jinked = false;
-    const orbit = G.updaters.push((dt) => { if (F.face !== p) return true; const a = a0 + dir * (G.time - t0) * 0.16; F.tgt.set(p.x + Math.sin(a) * R0, 0, p.z + Math.cos(a) * R0); });
+    F.tgt.copy(hv); F.vmax = 22; F.acc = 8; F.turn = 0.5; F.yaw = lineYaw(hv.z); F.alt = p.y + rand(14, 22);
+    const t0 = G.time; let jinked = false, abeam = false;
+    /* once close, the nose eases a little so the door stays square on the roof (never more than ~35 deg off the line), and a slow slide fore and aft */
+    G.updaters.push(() => { if (F.tgt !== hvRef.v) return true; const d = Math.hypot(H.pos.x - hv.x, H.pos.z - hv.z);
+      if (d < 45) { if (!abeam) { abeam = true; } const ly = lineYaw(hv.z), fy = Math.atan2(-(p.x - H.pos.x), -(p.z - H.pos.z)) - Math.PI / 2; F.face = null; F.yaw = ly + clamp(angDiff(ly, fy), -0.6, 0.6);
+        F.tgt.set(hv.x + Math.sin(G.time * 0.5) * 4, 0, hv.z + Math.sin((G.time - t0) * 0.35) * 14); F.vmax = 8; F.acc = 4; } });
+    const hvRef = { v: F.tgt };
     const clear = () => E.men.every((a) => !a.alive) && (!E.zu || !E.zu.alive);
-    await S.until(() => { if (E.zu && E.zu.alive && !jinked && G.time - t0 > 3.5) { jinked = true; S.radio('독수리 2-1', '대공포 사격! 회피한다!', { dur: 1.8 }); const k = F.tgt.clone(); F.vmax = 30; F.tgt.add(v3(rand(-40, 40), 0, rand(-40, 40))); G.heliT.roll = dir * 0.3; S.later(1.6, () => { G.heliT.roll = 0; F.vmax = 16; }); }
-      return clear() || G.time - t0 > 17 || G.mode !== 'play'; });
+    await S.until(() => { if (E.zu && E.zu.alive && !jinked && abeam && G.time - t0 > 4) { jinked = true; S.radio('독수리 2-1', '대공포 사격! 회피한다!', { dur: 1.8 });
+        const up = rand(10, 16); F.alt += up; F.vmax = 20; G.heliT.roll = -0.18; S.later(1.4, () => { G.heliT.roll = 0; F.alt -= up; F.vmax = 8; }); }
+      return clear() || G.time - t0 > 18 || G.mode !== 'play'; });
+    hvRef.v = null;
     if (!clear()) { for (const a of E.men) if (a.alive) S.later(rand(0.1, 1.2), () => a.alive && a.hurt(9999, null)); if (E.zu && E.zu.alive) S.later(0.6, () => m10ZUKill(E.zu)); explode(p.clone().add(v3(0, 0.5, 0)), { noPlayer: true, size: 2, dmg: 400, vdmg: 0, radius: 7 }); }
     S.radio(pick(['박도현 중위', '독수리 2-1']), done[i % done.length], { dur: 1.6 });
-    F.face = null;
+    F.face = null; F.yaw = null;
     if (i === engs.length - 2) G.m10Sync = true; // the column starts for 서울역 while we take the last one
   }
 }
@@ -15990,8 +16001,8 @@ async function m10Gate(S) {
   await S.until(() => Math.hypot(H.pos.x - ap.x, H.pos.z - ap.z) < 60 || G.mode !== 'play');
   men.forEach((a) => { a.marked = true; });
   await S.radio('박도현 중위', '성곽 위에 적 보병! 문루는 맞히지 마라, 성곽 위만 쓸어!', { dur: 2.8 });
-  const p = v3(gp.x, 9, gp.z); F.face = p; F.vmax = 14; F.acc = 9; F.alt = 34; F.turn = 1.5; const R0 = 75, a0 = Math.atan2(H.pos.x - p.x, H.pos.z - p.z), t0 = G.time;
-  G.updaters.push(() => { if (F.face !== p) return true; const a = a0 - (G.time - t0) * 0.2; F.tgt.set(p.x + Math.sin(a) * R0, 0, p.z + Math.cos(a) * R0); });
+  const p = v3(gp.x, 9, gp.z); const aS = await m10GoSideOn(S, p, 75); F.face = p; F.vmax = 14; F.acc = 9; F.alt = 34; F.turn = 0.6; const R0 = 75, a0 = aS, t0 = G.time;
+  G.updaters.push(() => { if (F.face !== p) return true; const a = a0 + 0.55 * Math.sin((G.time - t0) * 0.2); F.tgt.set(p.x + Math.sin(a) * R0, 0, p.z + Math.cos(a) * R0); });
   await S.until(() => aliveEnemies('gate').length === 0 || G.time - t0 > 22 || G.mode !== 'play');
   for (const a of aliveEnemies('gate')) S.later(rand(0.1, 1), () => a.alive && a.hurt(9999, null));
   F.face = null; S.radio('독수리 2-1', '숭례문 정리. 광화문으로 간다!', { dur: 2.4 });
@@ -16107,11 +16118,18 @@ function m10Wave(tag, c, r, n) { let k = 0; for (let i = 0; i < 40 && k < n; i++
     enemy(x, z, { tag, view: 300, kind: Math.random() < 0.35 ? 'heavy' : 'rifle', goal: c.clone().add(v3(rand(-15, 15), 0, rand(-15, 15))) }); k++; } }
 /* hold over a place, the door on it, fighting, until the column is near enough (eta <= need) or long enough has passed; fresh men
    come out while it lasts so the gun is never idle */
+/* where to sit while working a point: off to the right of the way we came in, so the point is on the left, at the door, and the nose
+   barely has to move. The aircraft then slides to and fro along a short arc there (about +-30 deg), never round the point */
+function m10SideOn(H) { return Math.atan2(Math.cos(H.yaw), -Math.sin(H.yaw)); }
+/* get there nose-first: fly to the spot on the arc (point on the left of the way in) at speed, and only then let the door come onto it */
+async function m10GoSideOn(S, p, R0) { const H = G.m11H, F = G.m10Fly; F.face = null; F.yaw = null; F.vmax = 34; F.acc = 10; F.turn = 0.8;
+  const spot = () => { const dx = p.x - H.pos.x, dz = p.z - H.pos.z, L = Math.hypot(dx, dz) || 1, y = Math.atan2(-dx / L, -dz / L); return v3(p.x + Math.cos(y) * R0, 0, p.z - Math.sin(y) * R0); };
+  const q = spot(); /* fixed once: a spot recomputed from where we are would run away round the point */ F.tgt.copy(q);
+  const t0 = G.time; await S.until(() => Math.hypot(H.pos.x - q.x, H.pos.z - q.z) < 50 || G.time - t0 > 40 || G.mode !== 'play'); return Math.atan2(q.x - p.x, q.z - p.z); }
 async function m10Hold(S, o) {
-  const H = G.m11H, F = G.m10Fly, t0 = G.time, p = o.c; let last = -9;
-  F.face = p; F.vmax = 14; F.acc = 9; F.alt = p.y + 26; F.turn = 1.5; const R0 = 85, a0 = Math.atan2(H.pos.x - p.x, H.pos.z - p.z);
-  G.updaters.push(() => { if (F.face !== p) return true; const a = a0 + (G.time - t0) * 0.14; F.tgt.set(p.x + Math.sin(a) * R0, 0, p.z + Math.cos(a) * R0); });
-  o.spawn(); last = G.time;
+  const H = G.m11H, F = G.m10Fly, p = o.c; let last = -9; o.spawn(); last = G.time; const aS = await m10GoSideOn(S, p, 85); const t0 = G.time;
+  F.face = p; F.vmax = 14; F.acc = 9; F.alt = p.y + 26; F.turn = 0.6; const R0 = 85, a0 = aS;
+  G.updaters.push(() => { if (F.face !== p) return true; const a = a0 + 0.55 * Math.sin((G.time - t0) * 0.14); F.tgt.set(p.x + Math.sin(a) * R0, 0, p.z + Math.cos(a) * R0); });
   await S.until(() => { if (G.mode !== 'play') return true; if (aliveEnemies(o.tag).length < 3 && G.time - last > 6) { o.spawn(); last = G.time; }
     return (o.eta() <= o.need() && G.time - t0 > 8) || G.time - t0 > o.cap; });
   for (const a of aliveEnemies(o.tag)) S.later(rand(0.1, 1.5), () => a.alive && a.hurt(9999, null));
