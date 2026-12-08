@@ -168,7 +168,7 @@ function m10Air(S, z0) {
     for (let q = -z + 15; q < HQ0 + RT.total - 70; q += 12) { const p = hgPath(q, x); v.path.push(v3(p.x, 0, p.z)); v.pathQ.push(q); }
     v.pi = 0; v.q = -z; v.rank = colV.length; colV.push(v); return v; };
   rtInit(); add(-6.5, z0, true); add(-13, z0 + 18, false); add(-6.5, z0 + 36, true); add(-13, z0 + 54, false);
-  G.colStop = z0 - 60; G.colV = colV;
+  G.colStop = z0 - 60; G.colV = colV; m10Escorts(z0);
   S.every(0.25, () => { for (const v of colV) if (v.alive) { v.q = hgQ(v.pos, v.q); v.stopped = -v.q < G.colStop + v.rank * 18; }
     const al = colV.filter((v) => v.alive); G.colFront = al.length ? Math.min(...al.map((v) => -v.q)) : G.colStop; if (G.heliT.follow) G.heliT.z = G.colFront + 50; });
   return H;
@@ -467,4 +467,30 @@ function m10Fill() {
     mark(cx, cz, w, d, h + 3); n++;
   }
   console.log('PROBE fill ' + n + ' blocks');
+}
+
+/* two more of ours over the water on the far (west) side of 한강대교, between it and the rail bridge, each flown its own way: different
+   height, lead and drift, so from our door they hang past the arches and never move as one. Over the north bank they climb and keep
+   station over the column, one each side, all the way up the avenue */
+function m10Escorts(z0) {
+  const tok = G.token, E = [[-62, 23, 18, 0.9, 0.31], [-104, 33, -26, 0.6, 0.23]].map(([d, alt, lead, lag, f], i) => {
+    const v = new Vehicle('heli', d, z0 + 40 + lead, { team: 'ally', armed: false, invuln: true, speed: 0 }); v.m.root.scale.setScalar(1.35); v.m.root.rotation.order = 'YXZ';
+    v.pos.y = alt; return { v, d, alt, lead, lag, f, ph: rand(0, TAU), vel: v3(), bank: 0, i }; });
+  G.updaters.push((dt) => {
+    if (G.token !== tok) return true; if (dt <= 0 || G.mode !== 'play') return;
+    const zf = G.colFront != null ? G.colFront : z0, t = G.time;
+    for (const e of E) { const v = e.v; if (!v.alive) continue;
+      /* over the river: their own lane west of the bridge; once across, up over the column, one either side */
+      const riv = smooth(clamp((zf + 1000) / 180, 0, 1)), d = lerp(e.i ? 38 : -42, e.d, riv), alt = lerp(e.i ? 58 : 46, e.alt, riv);
+      const p = hgPath(-(zf + e.lead + 9 * Math.sin(t * e.f + e.ph)), d + 6 * Math.sin(t * e.f * 0.7 + e.ph * 2));
+      const dx = p.x - v.pos.x, dz = p.z - v.pos.z, D = Math.hypot(dx, dz), sp = Math.min(30, Math.sqrt(2 * 4 * D) * e.lag);
+      const want = D > 0.3 ? v3(dx / D * sp, 0, dz / D * sp) : v3(), dv = want.sub(e.vel), L = dv.length(), mx = 4.5 * dt; if (L > mx) dv.multiplyScalar(mx / L);
+      const ax = dv.x / dt, az = dv.z / dt; e.vel.add(dv); v.pos.x += e.vel.x * dt; v.pos.z += e.vel.z * dt;
+      const top = Math.max(G.groundAt(v.pos.x, v.pos.z), hgTop(v.pos.x, v.pos.z, 14), m10FillTop(v.pos.x, v.pos.z, 14)) + 14;
+      v.pos.y = damp(v.pos.y, Math.max(alt + 3 * Math.sin(t * e.f * 1.3 + e.ph), top), 0.9, dt);
+      if (e.vel.length() > 3) v.yaw += clamp(angDiff(v.yaw, Math.atan2(-e.vel.x, -e.vel.z)), -0.7 * dt, 0.7 * dt);
+      const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw); e.bank = damp(e.bank, clamp(-(ax * rx + az * rz) * 0.05, -0.35, 0.35), 2, dt);
+      v.vel.copy(e.vel); v.m.root.rotation.z = e.bank; }
+  });
+  G.m10Esc = E.map((e) => e.v);
 }

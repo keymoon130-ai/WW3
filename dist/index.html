@@ -15182,7 +15182,6 @@ const M10RADIO = {
   n5: ['해병대 제1사단', '여기는 해병 1사단 선봉대대! 김포 축선을 돌파해 행주대교와 가양대교를 도하했다! 적이 상암과 수색 일대에 구축한 콘크리트 벙커와 대전차 장애물을 돌파 중이다! 내부순환로를 장악해 적의 서북부 퇴로를 차단하겠다, 이상!'],
   n6: ['포병여단 화력지휘소', '남부 전선 전 포병대대에 하달한다! 공중 정찰 자산과 관측반의 연동이 완료되었다! 적이 용산과 남산 일대에 구축한 야전 포병 진지와 지휘 벙커 좌표가 실시간으로 수신되고 있다! 한강 도하 제대를 엄호하기 위해 전 포대 일제 사격을 개시하라, 이상!'],
   n7: ['한강 도하 공병단', '공병단에서 보고한다! 파괴된 마포대교와 양화대교 구간 대신, 온전히 보존된 서강대교와 월드컵대교 북단 진입로의 적 지뢰밭 및 대전차 방벽 제거 작업이 완료되었다! 후속 기갑 제대는 즉시 교량을 통과하여 강북으로 진출하라, 이상!'],
-  n8: ['철도수송지원단', '철도수송단에서 보고한다! 한강철교와 마곡철교, 잠실철교 선로에 대한 공병대의 안전 점검이 완료되었다! 탄약과 중장비를 실은 군용 화물열차가 즉시 한강을 건너 강북 전선으로 추진될 예정이다! 각 사단 군수참모부는 보급 수령을 준비하기 바란다, 이상!'],
   n9: ['제2신속대응사단', '여기는 2신속대응사단 선봉연대! 천호대교와 광진교를 도하하여 아차산과 구리 방면 외곽 순환도로를 차단했다! 강북 동부 지역에 주둔하던 적 예비대 병력이 북쪽으로 퇴각을 시도하고 있다! 화력을 집중하여 저지하겠다, 이상!'],
   n10: ['제30기갑여단', '여기는 30기갑여단! 원효대교를 통과하여 용산역과 삼각지 일대 적 방어선을 돌파했다! 요새화된 건물 내부에서 저항하던 점령군 수비대의 방어선이 붕괴되었다! 한강대로 축선을 따라 북진을 계속하겠다, 이상!'],
   n11: ['제1공수특전여단', '여기는 제1공수특전여단! 한강 이남에서 헬기 강습으로 잠실대교와 올림픽대교 북단 교두보를 확보했다! 적이 교량 폭파를 위해 설치한 기폭 장치를 해체 완료했다! 후속 기계화 부대는 지체 없이 교량을 통과하기 바란다, 이상!'],
@@ -15191,12 +15190,12 @@ const M10RADIO = {
   n14: ['국군수도병원 의무후송단', '의무후송단에서 보고한다! 한강 교량 통제선 확보로 북진 중인 공격 제대의 중상자 후송 경로가 개통되었다! 대형 수송헬기 편대가 여의도와 이촌 한강공원 일대로 진입 중이다! 지상군은 착륙지 주변 경계를 지원하기 바란다, 이상!'],
   n15: ['7군단 전술지휘소', '전 서울 수복 작전 제대에 하달한다! 고성 상륙제대와 한강 도하 주공 제대가 각각 동부 및 남부 포위망을 형성하여 포천과 의정부 축선으로 진출 중이다! 서울 시내 점령군 주력의 북상 퇴로는 차단되었다! 각 제대는 계획된 진격로를 따라 목표 지점을 점령하기 바란다, 이상!'],
 };
-/* the net: n1 first; calls about a place go out while the column is near it (용산 n10, the river crossings early, 한강철교 n8 on the bridge);
+/* the net: n1 first; calls about a place go out while the column is near it (용산 n10, the river crossings early);
    the rest fill the gaps, 20–30 s apart, never over a cutscene */
 function m10RadioNet(S) {
   const near = (z0, z1) => () => G.colFront < z0 && G.colFront > z1, past = (z) => () => G.colFront < z;
   const it = (id, o = {}) => Object.assign({ id, tab: M10RADIO }, o);
-  m7RadioNet(S, [it('n1', { when: () => true }), it('n8', { when: near(-200, -1100), gone: past(-1300) }), it('n3', { when: near(-400, -1400) }), it('n10', { when: near(-1400, zq(RT.V[0] + 200)), gone: past(zq(RT.V[0] + 700)) }),
+  m7RadioNet(S, [it('n1', { when: () => true }), it('n3', { when: near(-400, -1400) }), it('n10', { when: near(-1400, zq(RT.V[0] + 200)), gone: past(zq(RT.V[0] + 700)) }),
     it('n6', { when: near(-1200, zq(RT.V[0] + 600)) }), it('n7'), it('n4'), it('n5'), it('n11'), it('n2'), it('n12'), it('n9'), it('n13'), it('n14'), it('n15')]);
 }
 
@@ -15776,7 +15775,7 @@ function m10Air(S, z0) {
     for (let q = -z + 15; q < HQ0 + RT.total - 70; q += 12) { const p = hgPath(q, x); v.path.push(v3(p.x, 0, p.z)); v.pathQ.push(q); }
     v.pi = 0; v.q = -z; v.rank = colV.length; colV.push(v); return v; };
   rtInit(); add(-6.5, z0, true); add(-13, z0 + 18, false); add(-6.5, z0 + 36, true); add(-13, z0 + 54, false);
-  G.colStop = z0 - 60; G.colV = colV;
+  G.colStop = z0 - 60; G.colV = colV; m10Escorts(z0);
   S.every(0.25, () => { for (const v of colV) if (v.alive) { v.q = hgQ(v.pos, v.q); v.stopped = -v.q < G.colStop + v.rank * 18; }
     const al = colV.filter((v) => v.alive); G.colFront = al.length ? Math.min(...al.map((v) => -v.q)) : G.colStop; if (G.heliT.follow) G.heliT.z = G.colFront + 50; });
   return H;
@@ -16075,6 +16074,32 @@ function m10Fill() {
     mark(cx, cz, w, d, h + 3); n++;
   }
   console.log('PROBE fill ' + n + ' blocks');
+}
+
+/* two more of ours over the water on the far (west) side of 한강대교, between it and the rail bridge, each flown its own way: different
+   height, lead and drift, so from our door they hang past the arches and never move as one. Over the north bank they climb and keep
+   station over the column, one each side, all the way up the avenue */
+function m10Escorts(z0) {
+  const tok = G.token, E = [[-62, 23, 18, 0.9, 0.31], [-104, 33, -26, 0.6, 0.23]].map(([d, alt, lead, lag, f], i) => {
+    const v = new Vehicle('heli', d, z0 + 40 + lead, { team: 'ally', armed: false, invuln: true, speed: 0 }); v.m.root.scale.setScalar(1.35); v.m.root.rotation.order = 'YXZ';
+    v.pos.y = alt; return { v, d, alt, lead, lag, f, ph: rand(0, TAU), vel: v3(), bank: 0, i }; });
+  G.updaters.push((dt) => {
+    if (G.token !== tok) return true; if (dt <= 0 || G.mode !== 'play') return;
+    const zf = G.colFront != null ? G.colFront : z0, t = G.time;
+    for (const e of E) { const v = e.v; if (!v.alive) continue;
+      /* over the river: their own lane west of the bridge; once across, up over the column, one either side */
+      const riv = smooth(clamp((zf + 1000) / 180, 0, 1)), d = lerp(e.i ? 38 : -42, e.d, riv), alt = lerp(e.i ? 58 : 46, e.alt, riv);
+      const p = hgPath(-(zf + e.lead + 9 * Math.sin(t * e.f + e.ph)), d + 6 * Math.sin(t * e.f * 0.7 + e.ph * 2));
+      const dx = p.x - v.pos.x, dz = p.z - v.pos.z, D = Math.hypot(dx, dz), sp = Math.min(30, Math.sqrt(2 * 4 * D) * e.lag);
+      const want = D > 0.3 ? v3(dx / D * sp, 0, dz / D * sp) : v3(), dv = want.sub(e.vel), L = dv.length(), mx = 4.5 * dt; if (L > mx) dv.multiplyScalar(mx / L);
+      const ax = dv.x / dt, az = dv.z / dt; e.vel.add(dv); v.pos.x += e.vel.x * dt; v.pos.z += e.vel.z * dt;
+      const top = Math.max(G.groundAt(v.pos.x, v.pos.z), hgTop(v.pos.x, v.pos.z, 14), m10FillTop(v.pos.x, v.pos.z, 14)) + 14;
+      v.pos.y = damp(v.pos.y, Math.max(alt + 3 * Math.sin(t * e.f * 1.3 + e.ph), top), 0.9, dt);
+      if (e.vel.length() > 3) v.yaw += clamp(angDiff(v.yaw, Math.atan2(-e.vel.x, -e.vel.z)), -0.7 * dt, 0.7 * dt);
+      const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw); e.bank = damp(e.bank, clamp(-(ax * rx + az * rz) * 0.05, -0.35, 0.35), 2, dt);
+      v.vel.copy(e.vel); v.m.root.rotation.z = e.bank; }
+  });
+  G.m10Esc = E.map((e) => e.v);
 }
 
 const PY_DAWN = { sky: [0x4a5468, 0x9a8a84, 0xc09a78], glow: 0xffa060, glowDir: [1, 0.06, -0.2], fog: 0x7a7a80, fogD: 0.0065, hemi: [0xb8c0d4, 0x4a4a4c, 0.9], sun: [0xffb888, 0.75], sunDir: [1, 0.2, -0.2], stars: false, night: false, exposure: 1.15, viewDist: 120 };
