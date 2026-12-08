@@ -379,7 +379,7 @@ function actPose(a, dt) {
     m.gun.rotation.x += 0.45; m.gun.rotation.z += 0.35; m.gun.updateMatrix();
     const mag = v3(0, -0.1, -0.2).applyMatrix4(m.gun.matrix), pouch = v3(0.02, 0.28, -0.24), tgt = k < 0.25 ? mag : k < 0.55 ? mag.clone().lerp(pouch, Math.sin((k - 0.25) / 0.3 * Math.PI)) : k < 0.8 ? mag : mag.clone().add(v3(0, 0.03 * Math.sin(k * 40), 0));
     armIK(m.armL, m.elL, tgt, -1); }
-  else if (a.act) { const A = a.act; A.t += dt; const k = A.t / A.dur; if (k >= 1) { a.act = null; return; }
+  else if (a.act) { const A = a.act; A.t += dt; const k = A.t / A.dur; if (k >= 1) { a.act = null; m.head.rotation.z = 0; return; }
     const env = Math.min(1, Math.min(k, 1 - k) * 5); /* in and out over a fifth of the gesture */
     if (A.kind === 'halt') { aimLimb(m.armL, lerpDir(_actDown, rt.clone().negate().addScaledVector(up, 0.15), env)); m.armL.updateMatrixWorld(true); aimLimb(m.elL, lerpDir(rt.clone().negate(), up, env)); }
     else if (A.kind === 'go') { const sw = Math.sin(Math.min(1, k * 1.4) * Math.PI); aimLimb(m.armL, lerpDir(_actDown, fw.clone().addScaledVector(up, 0.9 * sw).addScaledVector(rt, -0.3), env)); m.armL.updateMatrixWorld(true); aimLimb(m.elL, lerpDir(_actDown, fw.clone().addScaledVector(up, 0.3 * sw), env)); }
@@ -387,7 +387,17 @@ function actPose(a, dt) {
     else if (A.kind === 'point') { const d = A.dir.clone().setY(0.08).normalize(); aimLimb(m.armL, lerpDir(_actDown, d, env)); m.armL.updateMatrixWorld(true); aimLimb(m.elL, lerpDir(_actDown, d, env)); m.head.rotation.y = clamp(angDiff(a.yaw, Math.atan2(-d.x, -d.z)), -0.9, 0.9) * env; }
     else if (A.kind === 'throw') { const wind = k < 0.45 ? k / 0.45 : 1 - (k - 0.45) / 0.55; const back = fw.clone().negate().addScaledVector(up, 0.9).normalize(), fwd = fw.clone().addScaledVector(up, 0.5).normalize();
       aimLimb(m.armR, k < 0.45 ? lerpDir(_actDown, back, wind) : lerpDir(fwd, back, wind)); m.armR.updateMatrixWorld(true); aimLimb(m.elR, k < 0.45 ? lerpDir(_actDown, up, wind) : fwd);
-      if (!A.done && k >= 0.5) { A.done = true; if (A.to) a.throwNade(A.to); } } }
+      if (!A.done && k >= 0.5) { A.done = true; if (A.to) a.throwNade(A.to); } } 
+    /* the talking gestures (S.say(..., { act })): head and left hand; the rifle stays in the right */
+    else if (A.kind === 'nod') m.head.rotation.x = -Math.abs(Math.sin(A.t * 6.5)) * 0.3 * env;
+    else if (A.kind === 'shake') { m.head.rotation.y = Math.sin(A.t * 9) * 0.38 * env; m.head.rotation.x = -0.08 * env; }
+    else if (A.kind === 'shrug') { m.head.rotation.z = 0.2 * env; m.head.rotation.x = 0.06 * env; aimLimb(m.armL, lerpDir(_actDown, rt.clone().negate().multiplyScalar(0.55).addScaledVector(up, -0.8).addScaledVector(fw, 0.2), env)); m.armL.updateMatrixWorld(true); aimLimb(m.elL, lerpDir(_actDown, fw.clone().addScaledVector(rt, -0.6).addScaledVector(up, 0.25), env)); }
+    else if (A.kind === 'chin') { const d = (A.dir || fw).clone().setY(0).normalize(); m.head.rotation.y = clamp(angDiff(a.yaw, Math.atan2(-d.x, -d.z)), -0.9, 0.9) * env; m.head.rotation.x = (0.05 + Math.max(0, Math.sin(Math.min(1, k * 2.2) * Math.PI)) * 0.3) * env; }
+    else if (A.kind === 'beckon') { const c = Math.max(0, Math.sin(A.t * 7)); aimLimb(m.armL, lerpDir(_actDown, fw.clone().addScaledVector(up, -0.15).addScaledVector(rt, -0.25), env)); m.armL.updateMatrixWorld(true); aimLimb(m.elL, lerpDir(_actDown, fw.clone().multiplyScalar(1 - c).addScaledVector(up, 0.4 + c * 1.1).addScaledVector(rt, -0.1), env)); }
+    else if (A.kind === 'radio' || A.kind === 'helmet' || A.kind === 'mag') { /* the hand to a place on the body, held, and back: ear and handset, helmet brim, a magazine pulled and looked at */
+      const rest = v3(-0.2, 0.12, -0.08), at = A.kind === 'radio' ? v3(-0.13, 0.75, 0.0) : A.kind === 'helmet' ? v3(-0.06, 0.86, -0.13 + Math.sin(A.t * 8) * 0.015) : (k < 0.35 ? v3(-0.06, 0.28, -0.24) : v3(-0.04, 0.5, -0.32));
+      armIK(m.armL, m.elL, rest.lerp(at, env), -1);
+      if (A.kind === 'radio') { m.head.rotation.z = -0.16 * env; m.head.rotation.x = -0.12 * env; } else if (A.kind === 'mag') m.head.rotation.x = -0.45 * env; else m.head.rotation.x = -0.1 * env; } }
   if (a.talkT > 0 && !a.act) { /* talking: the head turns to the private (if he is close) and nods with the words; a free hand moves too */
     const near = a.pos.distanceTo(P.pos) < 22, want = near ? clamp(angDiff(a.yaw, Math.atan2(-(P.pos.x - a.pos.x), -(P.pos.z - a.pos.z))), -1.1, 1.1) : 0;
     m.head.rotation.y = damp(m.head.rotation.y || 0, want, 6, dt); m.head.rotation.x = Math.sin(G.time * 9) * 0.05;
@@ -395,15 +405,22 @@ function actPose(a, dt) {
   else if (!a.act && m.head.rotation.y) m.head.rotation.y = damp(m.head.rotation.y, 0, 5, dt);
 }
 /* start a gesture on a soldier: halt, go, down, point (dir), throw (to) */
-function soldierAct(a, kind, o = {}) { if (!a || !a.alive || !a.m || a.m.civ) return; if (a.act && a.act.kind === 'throw') return; a.act = Object.assign({ kind, t: 0, dur: { halt: 1.5, go: 1.1, down: 1.6, point: 1.6, throw: 1.1 }[kind] || 1.2 }, o); }
+function soldierAct(a, kind, o = {}) { if (!a || !a.alive || !a.m || a.m.civ) return; if (a.act && a.act.kind === 'throw') return; a.act = Object.assign({ kind, t: 0, dur: { halt: 1.5, go: 1.1, down: 1.6, point: 1.6, throw: 1.1, nod: 1.1, shake: 1.2, shrug: 1.3, chin: 1.0, beckon: 1.6, radio: 2.6, helmet: 1.3, mag: 2.0 }[kind] || 1.2 }, o);
+  if (a.m.head) a.m.head.rotation.z = 0; }
 /* a line said by a named soldier: he talks with his head and hands; directions in it (12시, 왼쪽, 저기...) make him point */
-function actorSays(who, text, dur) {
+function actorSays(who, text, dur, act) {
   const a = G.actors.find((x) => x.alive && x.name && x.team !== 'enemy' && (x.name === who || who.startsWith(x.name) || x.name.startsWith(who.split(' ')[0]))); if (!a) return;
   a.talkT = Math.min(dur, 4);
+  /* a gesture named by the script wins (string or { kind, dir, delay }); otherwise one read off the words, a direction first */
+  if (act) { const A = typeof act === 'string' ? { kind: act } : act, go = () => soldierAct(a, A.kind, A); if (A.delay) setGameTimeout(go, A.delay); else go(); return; }
   const clock = /(\d{1,2})\s*시/.exec(text), wl = /왼쪽|좌측/.test(text), wr = /오른쪽|우측/.test(text), there = /저기|전방|앞에|보인다|보입/.test(text);
   if (clock || wl || wr || there) { let yaw = a.yaw; const foe = (aliveEnemies ? aliveEnemies() : []).filter((e) => e.pos.distanceTo(a.pos) < 120).sort((p, q) => p.pos.distanceTo(a.pos) - q.pos.distanceTo(a.pos))[0];
     if (clock) yaw = a.yaw - ((+clock[1] % 12) / 12) * Math.PI * 2; else if (wl) yaw = a.yaw + 1.2; else if (wr) yaw = a.yaw - 1.2; else if (foe) yaw = Math.atan2(-(foe.pos.x - a.pos.x), -(foe.pos.z - a.pos.z));
-    soldierAct(a, 'point', { dir: v3(-Math.sin(yaw), 0, -Math.cos(yaw)) }); }
+    soldierAct(a, 'point', { dir: v3(-Math.sin(yaw), 0, -Math.cos(yaw)) }); return; }
+  if (a.act || a.reloadT > 0) return;
+  const kind = /무전|본부|사령부|상황실|교신/.test(text) && /[.!]/.test(text) && Math.random() < 0.6 ? 'radio' : /따라와|이리 와|이쪽으로|붙어|모여/.test(text) ? 'beckon' : /엎드려|숙여|낮춰/.test(text) ? 'down' : /탄약|탄창|몇 발/.test(text) ? 'mag'
+    : /^(아니|안 돼|안돼|못 |글렀|틀렸)|안 됩|안 돼/.test(text) ? 'shake' : /글쎄|모르겠|어쩌겠|별수|뭐 어때/.test(text) ? 'shrug' : /^(알겠|그래|좋아|맞|됐|오케이|확인|네[,.!]|예[,.!])/.test(text) ? 'nod' : null;
+  if (kind) setGameTimeout(() => soldierAct(a, kind), rand(0.15, 0.5));
 }
 function S_say_nade(a) { if (Math.random() < 0.7) subtitle(a.name, pick(['수류탄 투척!', '수류탄 간다!', '파편!']), 1.4); }
 /* where a bounding man goes to ground (missions with G.coverPairs): the cover nearest his slot, shared with his team-mate — the first
