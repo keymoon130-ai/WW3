@@ -1,0 +1,8 @@
+/* 북쪽으로: the river escort (door on the column on 한강대교) and the aircraft's own shadow. MI=12 */
+module.exports = [
+  /* the shell is drawn only into shadows while we ride; for this outside shot it is put back in the view */
+  { name: 'm10_shadow', when: 'G.time > 6 && G.m11H', cam: "(() => { const H = G.m11H; H.m.root.children[0].traverse((o) => { if (o.isMesh) o.layers.enable(0); }); const d = v3().subVectors(sun.position, sun.target.position).normalize(); const g = H.pos.clone().addScaledVector(d, -(H.pos.y - G.groundAt(H.pos.x, H.pos.z)) / d.y); const m = H.pos.clone().lerp(g, 0.5); return [m.x + 34, H.pos.y + 6, m.z + 30, m.x, m.y - 6, m.z]; })()", fov: 62 },
+  { name: 'm10_shadow_ally', when: "G.time > 20 && G.vehicles.some((v) => v.air && v.team === 'ally' && v !== G.m11H && v.pos.y < 60 && v.pos.distanceTo(G.m11H.pos) < 400)", cam: "(() => { const H = G.vehicles.find((v) => v.air && v.team === 'ally' && v !== G.m11H && v.pos.y < 60 && v.pos.distanceTo(G.m11H.pos) < 400); const d = v3().subVectors(sun.position, sun.target.position).normalize(); const g = H.pos.clone().addScaledVector(d, -(H.pos.y - Math.max(0, G.groundAt(H.pos.x, H.pos.z))) / d.y); const m = H.pos.clone().lerp(g, 0.5); return [m.x + 34, H.pos.y + 6, m.z + 30, m.x, m.y - 6, m.z]; })()", fov: 62 },
+  { name: 'm10_river_door', when: "G.m11H && G.m11H.pos.x > 95 && G.colFront < -60 && (window.__rv = (window.__rv || G.time)) && G.time - window.__rv > 2", cam: null },
+  { name: 'm10_river_wide', when: "G.m11H && G.m11H.pos.x > 100 && G.colFront < -250", cam: "(() => { const H = G.m11H; return [H.pos.x + 40, H.pos.y + 16, H.pos.z + 70, H.pos.x - 70, 2, H.pos.z - 40]; })()", fov: 62 },
+];

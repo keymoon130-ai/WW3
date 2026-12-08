@@ -4040,7 +4040,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 1);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 400 });
-sun.shadow.bias = -0.0005;
+sun.shadow.bias = -0.0005; sun.shadow.camera.layers.enable(1); /* layer 1 = drawn into shadows only (a cabin shell we sit inside) */
 sun.shadow.normalBias = 0.04;
 scene.add(hemi, sun, sun.target);
 const PLIGHTS = [];
@@ -5712,7 +5712,7 @@ class Vehicle {
       const hx = (this.air && lowX.length ? Math.max(...lowX) : Math.max(Math.abs(bb.max.x), Math.abs(bb.min.x))) / sc + 0.04, y = bb.min.y / sc + H * (this.air ? 0.5 : 0.36), s0 = Math.min(0.85, H * 0.24);
       for (const sx of [-1, 1]) { const d = new THREE.Mesh(INSIG.plane, ru ? INSIG.ru() : INSIG.star()); d.position.set(sx * (this.air ? hx * 1.02 : hx), y, this.air ? 0.4 : 0.6); d.rotation.y = sx * Math.PI / 2; d.scale.set(ru ? s0 * 1.05 : s0, ru ? s0 * 0.7 : s0, 1); mesh.root.add(d); } }
     this.m = mesh; mesh.root.position.copy(this.pos); mesh.root.rotation.y = this.yaw; G.world.add(mesh.root);
-    mesh.root.traverse((c) => { if (c.isMesh) c.castShadow = true; });
+    mesh.root.traverse((c) => { if (c.isMesh) c.castShadow = !(c.material && c.material.transparent); }); /* see-through parts (the rotor disc) threw a solid round shadow */
     if (!this.air && o.collide !== false) this.col = addCollider(0, 0, 0, 0, 0, 0, { dyn: true, ref: this });
     if (!this.air) this.pos.y = o.y ?? G.groundAt(x, z);
     this.syncCol();
@@ -15705,7 +15705,7 @@ function m10DoorCabin(H) {
   const sq = [['han', '한지운 하사', 1.18, -0.5, Math.PI / 2], ['lee', '리선우 병장', 1.18, 0.4, Math.PI / 2], ['yoon', '윤하린 중사', 1.18, 1.3, Math.PI / 2], ['park', '박도현 중위', -0.85, -0.9, 1.1]];
   const pup = sq.map(([key, name, x, z, yaw], i) => { const m = makeSoldierMesh('rok', { face: faceOf(name) }); m.root.position.set(x, FL + (key === 'park' ? -0.38 : -0.28), z); m.root.rotation.y = yaw; poseSoldier(m, { crouch: 1, aim: key === 'park' ? 0.3 : 0, moving: false }, 1); m.root.traverse((o) => { if (o.isMesh) o.castShadow = false; }); g.add(m.root); return { key, name, m, x, z, yaw, ph: rand(0, TAU), base: m.root.position.y }; });
   const tok = G.token;
-  G.updaters.push((dt) => { if (G.token !== tok || !H.alive) return true; const r = !!(P.ride && P.ride.obj === H.m.root); if (body) body.visible = !r; g.visible = r; dome.visible = r;
+  G.updaters.push((dt) => { if (G.token !== tok || !H.alive) return true; const r = !!(P.ride && P.ride.obj === H.m.root); if (body && body.userData.shL !== r) { body.userData.shL = r; body.traverse((o) => { if (o.isMesh) { if (r) o.layers.set(1); else o.layers.set(0); } }); } g.visible = r; dome.visible = r;
     for (const p of pup) { if (p.gone || p.out) continue; const t = G.time + p.ph; p.m.root.rotation.z = Math.sin(t * 1.3) * 0.02 - (G.m10Fly ? G.m10Fly.roll * 0.25 : 0); if (p.m.head) p.m.head.rotation.y = Math.sin(t * 0.37) * 0.35; } });
   return { g, pup, FL, DX, seat: [-0.5, -1.513, 0.2] };
 }
@@ -15719,31 +15719,34 @@ function m10Air(S, z0) {
   const C = m10DoorCabin(H), GUN = m10DoorGun();
   const F = G.m10Fly = { mode: 'follow', side: 28, alt: 30, tgt: H.pos.clone().setY(0), face: null, yaw: null, vmax: 24, acc: 6, turn: 0.9, vel: v3(), roll: 0, pitch: 0, land: false };
   G.heliT = { z: z0, follow: true, alt: 30, x: 0 }; G.m11H = H; G.m10C = C;
-  let clrT = 0, clr = 0, yawRate = 0, lastYaw = H.yaw, lastRoll = 0, lastPitch = 0, vy = 0, voice = null; const pv = v3(), tok = G.token, ej = v3();
+  let rivS = 0, altS = 30; const rivFace = v3(); let clrT = 0, clr = 0, yawRate = 0, lastYaw = H.yaw, lastRoll = 0, lastPitch = 0, vy = 0, voice = null; const pv = v3(), tok = G.token, ej = v3();
   G.updaters.push((dt) => {
     if (G.token !== tok || G.mode === 'menu') { if (GUN.g.parent) camera.remove(GUN.g); if (voice) voice.stop(); G.rideRoll = 0; return true; }
     if (!H.alive || dt <= 0 || G.mode !== 'play') return;
     const T = G.heliT; H.q = hgQ(H.pos, H.q);
-    if (F.mode === 'follow') { const p = hgPath(-T.z, F.side + (T.x || 0) + 5 * Math.sin(G.time * TAU / 38)); F.tgt.set(p.x, 0, p.z); F.vmax = 26; F.acc = 6; F.yaw = p.yaw; F.face = null; F.alt = T.alt; }
+    if (F.mode === 'follow') { /* over the river it swings out east and flies along the water beside 한강대교, door on the column crossing it; back over the avenue on the north bank */
+      const riv = smooth(clamp((220 - T.z) / 200, 0, 1)) * smooth(clamp((T.z + 1000) / 180, 0, 1)); rivS = damp(rivS, riv, 0.8, dt);
+      const p = hgPath(-T.z, F.side + 95 * rivS + (T.x || 0) + 5 * Math.sin(G.time * TAU / 38)); F.tgt.set(p.x, 0, p.z); F.vmax = 26; F.acc = 6; F.yaw = p.yaw; F.alt = T.alt - 9 * rivS;
+      if (rivS > 0.35 && G.colFront != null) { const c = hgPath(-(G.colFront + 10), 0); F.face = rivFace.set(c.x, 2, c.z); } else F.face = null; }
     const dx = F.tgt.x - H.pos.x, dz = F.tgt.z - H.pos.z, dist = Math.hypot(dx, dz);
     const sp = Math.min(F.vmax, Math.sqrt(2 * F.acc * 0.75 * dist)); const want = dist > 0.2 ? v3(dx / dist * sp, 0, dz / dist * sp) : v3();
     pv.copy(F.vel); const dv = want.sub(F.vel), L = dv.length(), mx = F.acc * dt; if (L > mx) dv.multiplyScalar(mx / L); F.vel.add(dv);
     H.pos.x += F.vel.x * dt; H.pos.z += F.vel.z * dt;
     clrT -= dt; if (clrT <= 0) { clrT = 0.2; clr = 0; for (let k = 0; k <= 4; k++) { const px = H.pos.x + F.vel.x * k * 0.7, pz = H.pos.z + F.vel.z * k * 0.7; clr = Math.max(clr, hgTop(px, pz, 13) + 9, m10FillTop(px, pz, 13) + 9); } }
     const alt = F.land ? F.alt : Math.max(F.alt, clr);
-    vy = lerp(vy, clamp((alt - H.pos.y) * 0.7, -5, 7), Math.min(1, dt * 1.6)); H.pos.y += vy * dt;
+    altS = damp(altS, alt, 1.2, dt); vy = lerp(vy, clamp((altS - H.pos.y) * 0.6, -4, 6), Math.min(1, dt * 1.2)); H.pos.y += vy * dt;
     let wy = H.yaw; if (F.face) wy = Math.atan2(-(F.face.x - H.pos.x), -(F.face.z - H.pos.z)) - Math.PI / 2; else if (F.yaw != null) wy = F.yaw; else if (F.vel.length() > 6) wy = Math.atan2(-F.vel.x, -F.vel.z);
     const tr = F.turn || 0.9; yawRate = damp(yawRate, clamp(angDiff(H.yaw, wy) * 1.8, -tr, tr), 4, dt); H.yaw += yawRate * dt;
     const ax = (F.vel.x - pv.x) / dt, az = (F.vel.z - pv.z) / dt, fx = -Math.sin(H.yaw), fz = -Math.cos(H.yaw), rx = Math.cos(H.yaw), rz = -Math.sin(H.yaw);
     const aF = ax * fx + az * fz, aR = ax * rx + az * rz, vF = F.vel.x * fx + F.vel.z * fz;
-    F.pitch = damp(F.pitch, clamp(-aF * 0.03 - vF * 0.0045, -0.36, 0.3), 3, dt);
-    F.roll = damp(F.roll, clamp(-aR * 0.045 + yawRate * 0.12 + (T.roll || 0) + Math.sin(G.time * 0.9) * 0.012, -0.62, 0.62), 3, dt);
+    F.pitch = damp(F.pitch, clamp(-aF * 0.014 - vF * 0.0025, -0.18, 0.14), 1.6, dt);
+    F.roll = damp(F.roll, clamp(-aR * 0.02 + yawRate * 0.06 + (T.roll || 0) * 0.5, -0.3, 0.3), 1.6, dt); /* only hard manoeuvres lean it visibly */
     H.vel.set(0, 0, 0); H.m.root.position.copy(H.pos); H.m.root.rotation.set(F.pitch, H.yaw, F.roll);
     const riding = P.ride && P.ride.obj === H.m.root;
     if (riding) { // the view goes round with the cabin: yaw, and the aircraft's roll and pitch as the gunner feels them where he is looking
       const rel = angDiff(H.yaw, P.yaw), s = Math.sin(rel), c = Math.cos(rel);
-      P.yaw += angDiff(lastYaw, H.yaw); P.pitch += -(F.roll - lastRoll) * s + (F.pitch - lastPitch) * c;
-      P.yawLim = [H.yaw + Math.PI / 2, 1.0]; P.pitch = clamp(P.pitch, -1.25, 0.4); G.rideRoll = F.roll * c + F.pitch * s;
+      P.yaw += angDiff(lastYaw, H.yaw); P.pitch += (-(F.roll - lastRoll) * s + (F.pitch - lastPitch) * c) * 0.3; /* the gunner's eye holds the horizon: a little of the cabin's motion only */
+      P.yawLim = [H.yaw + Math.PI / 2, 1.0]; P.pitch = clamp(P.pitch, -1.25, 0.4); G.rideRoll = (F.roll * c + F.pitch * s) * 0.3;
       G.extMuzzle = () => GUN.muz.getWorldPosition(v3());
     } else G.rideRoll = 0;
     lastYaw = H.yaw; lastRoll = F.roll; lastPitch = F.pitch;
@@ -15753,7 +15756,7 @@ function m10Air(S, z0) {
     if (!voice && AU.ctx && on) voice = m10GunVoice(); if (voice) voice.set(on ? spin : 0, firing);
     if (on) { GUN.spin.rotation.z += dt * spin * 55; GUN.flash.visible = firing && Math.random() < 0.8; if (GUN.flash.visible) { GUN.flash.rotation.z = rand(0, TAU); const k = rand(0.7, 1.3); GUN.flash.scale.set(k, k, k); }
       GUN.g.position.set(0.1 + (firing ? rand(-0.005, 0.005) : 0), -0.5 + (firing ? rand(-0.005, 0.005) : 0), -0.5 + (firing ? 0.012 : 0));
-      if (firing) { if (Math.random() < 0.5) G.shake = Math.max(G.shake, 0.12); }
+      if (firing) { if (Math.random() < 0.3) G.shake = Math.max(G.shake, 0.04); }
       else if (spin > 0.1 && Math.random() < 0.15) { const m = GUN.muz.getWorldPosition(v3()); particle({ x: m.x, y: m.y, z: m.z, vx: F.vel.x, vy: 0.4, vz: F.vel.z, life: 1.2, size: 0.12, size1: 0.6, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } }
   });
   P.ride = { obj: H.m.root, off: C.seat }; P.yaw = H.yaw + Math.PI / 2; P.pitch = -0.3; P.noFire = false;

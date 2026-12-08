@@ -39,7 +39,7 @@ class Vehicle {
       const hx = (this.air && lowX.length ? Math.max(...lowX) : Math.max(Math.abs(bb.max.x), Math.abs(bb.min.x))) / sc + 0.04, y = bb.min.y / sc + H * (this.air ? 0.5 : 0.36), s0 = Math.min(0.85, H * 0.24);
       for (const sx of [-1, 1]) { const d = new THREE.Mesh(INSIG.plane, ru ? INSIG.ru() : INSIG.star()); d.position.set(sx * (this.air ? hx * 1.02 : hx), y, this.air ? 0.4 : 0.6); d.rotation.y = sx * Math.PI / 2; d.scale.set(ru ? s0 * 1.05 : s0, ru ? s0 * 0.7 : s0, 1); mesh.root.add(d); } }
     this.m = mesh; mesh.root.position.copy(this.pos); mesh.root.rotation.y = this.yaw; G.world.add(mesh.root);
-    mesh.root.traverse((c) => { if (c.isMesh) c.castShadow = true; });
+    mesh.root.traverse((c) => { if (c.isMesh) c.castShadow = !(c.material && c.material.transparent); }); /* see-through parts (the rotor disc) threw a solid round shadow */
     if (!this.air && o.collide !== false) this.col = addCollider(0, 0, 0, 0, 0, 0, { dyn: true, ref: this });
     if (!this.air) this.pos.y = o.y ?? G.groundAt(x, z);
     this.syncCol();

@@ -4,7 +4,7 @@ const sun = new THREE.DirectionalLight(0xffffff, 1);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 Object.assign(sun.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 1, far: 400 });
-sun.shadow.bias = -0.0005;
+sun.shadow.bias = -0.0005; sun.shadow.camera.layers.enable(1); /* layer 1 = drawn into shadows only (a cabin shell we sit inside) */
 sun.shadow.normalBias = 0.04;
 scene.add(hemi, sun, sun.target);
 const PLIGHTS = [];
