@@ -15201,7 +15201,7 @@ function m10DoorGun() {
   const gm = new THREE.MeshStandardMaterial({ color: 0x2b2d2f, metalness: 0.65, roughness: 0.42 }), gd = new THREE.MeshStandardMaterial({ color: 0x1b1c1d, metalness: 0.5, roughness: 0.55 }),
     od = new THREE.MeshStandardMaterial({ color: 0x4a4d3c, roughness: 0.85 }), glove = new THREE.MeshStandardMaterial({ color: 0x2a2a26, roughness: 0.9 }), sleeve = new THREE.MeshStandardMaterial({ color: 0x55593f, roughness: 0.95 }),
     brass = new THREE.MeshStandardMaterial({ color: 0x9a7a34, metalness: 0.7, roughness: 0.35 });
-  const g = new THREE.Group(); g.position.set(0, -0.36, -0.5); g.visible = false; camera.add(g);
+  const g = new THREE.Group(); g.position.set(0.1, -0.5, -0.5); g.rotation.set(0.2, -0.07, 0); g.visible = false; camera.add(g);
   const B = (p, w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); p.add(me); return me; };
   const Cy = (p, r0, r1, h, m, x, y, z, rx = 0, ry = 0, rz = 0, n = 12) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, n), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); p.add(me); return me; };
   B(g, 0.15, 0.15, 0.36, gm, 0, 0, 0); B(g, 0.17, 0.04, 0.3, gd, 0, 0.09, 0.02); // receiver and its top cover
@@ -15235,13 +15235,13 @@ function m10DoorCabin(H) {
   const g = new THREE.Group(); g.scale.setScalar(1 / 1.5); H.m.root.add(g); const body = H.m.root.children[0];
   const FL = -1.8, CE = FL + 1.62, DX = -1.58;
   const M = (c, r = 0.85, m = 0.1) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-  const wall = M(0x6f756c), wallD = M(0x50554e), floor = M(0x2a2c2b, 0.9, 0.2), pad = M(0x3e4138, 1), frame = M(0x55594f, 0.6, 0.35), black = M(0x1e2021), seatM = M(0x4a5236, 0.95), strap = M(0x7a6a3a, 0.9);
+  const wall = M(0x6f756c), wallD = M(0x50554e), floor = M(0x2a2c2b, 0.9, 0.2), pad = M(0x2c2e2b, 1), frame = M(0x55594f, 0.6, 0.35), black = M(0x1e2021), seatM = M(0x4a5236, 0.95), strap = M(0x7a6a3a, 0.9);
   const glass = new THREE.MeshStandardMaterial({ color: 0x9ab0b8, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.1, depthWrite: false });
   const B = (w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); g.add(me); return me; };
   // floor with tie-down rails, the ceiling with its padding, cable trays and the dome light
   B(3.2, 0.06, 4.6, floor, 0, FL - 0.03, 0.3); for (const x of [-0.9, 0, 0.9]) B(0.05, 0.02, 4.4, frame, x, FL + 0.01, 0.3);
   B(3.2, 0.06, 4.6, pad, 0, CE + 0.03, 0.3); for (const x of [-0.6, 0.6]) B(0.12, 0.05, 4.2, black, x, CE - 0.03, 0.3);
-  const dome = B(0.22, 0.03, 0.22, new THREE.MeshBasicMaterial({ color: 0xffe8c8, toneMapped: false }), 0.3, CE - 0.02, 0.6);
+  const dome = B(0.22, 0.03, 0.22, new THREE.MeshBasicMaterial({ color: 0xe8f0ff, toneMapped: false }), 0.3, CE - 0.02, 0.6);
   // right wall: ribs and two windows; rear wall; the left wall either side of the door opening, the door sill
   for (let z = -1.4; z <= 2.3; z += 0.62) B(0.08, 1.6, 0.07, frame, 1.53, FL + 0.8, z);
   B(0.05, 1.62, 4.6, wall, 1.58, FL + 0.81, 0.3); for (const z of [-0.4, 1.0]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.42), glass); w.position.set(1.55, FL + 1.12, z); w.rotation.y = -Math.PI / 2; g.add(w); B(0.03, 0.5, 0.58, black, 1.555, FL + 1.12, z); }
@@ -15259,7 +15259,7 @@ function m10DoorCabin(H) {
   B(0.5, 0.08, 0.5, seatM, -0.55, FL + 0.42, 0.9); B(0.5, 0.7, 0.08, seatM, -0.55, FL + 0.8, 1.15);
   B(0.3, 0.32, 0.45, M(0x4d5536), DX + 0.35, FL + 0.16, 0.2);
   for (let z = -0.8; z <= 2.0; z += 0.55) B(0.03, 0.4, 0.03, strap, 0.95, CE - 0.22, z, 0, 0, rand(-0.15, 0.15));
-  const lamp = new THREE.PointLight(0xffe2c0, 2.4, 4.5, 1.4); lamp.position.set(0.3, CE - 0.25, 0.6); g.add(lamp);
+  const lamp = new THREE.PointLight(0xe8eef4, 0.9, 4, 1.6); lamp.position.set(0.3, CE - 0.25, 0.6); g.add(lamp);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
   // the squad: three on the bench facing the door, the section leader crouched forward by the door with a hand on the strap
   const sq = [['han', '한지운 하사', 1.18, -0.5, Math.PI / 2], ['lee', '리선우 병장', 1.18, 0.4, Math.PI / 2], ['yoon', '윤하린 중사', 1.18, 1.3, Math.PI / 2], ['park', '박도현 중위', -0.85, -0.9, 1.1]];
@@ -15312,8 +15312,8 @@ function m10Air(S, z0) {
     const spin = P.spin || 0, firing = on && G.time - (G.pShotT || -9) < 0.06;
     if (!voice && AU.ctx && on) voice = m10GunVoice(); if (voice) voice.set(on ? spin : 0, firing);
     if (on) { GUN.spin.rotation.z += dt * spin * 55; GUN.flash.visible = firing && Math.random() < 0.8; if (GUN.flash.visible) { GUN.flash.rotation.z = rand(0, TAU); const k = rand(0.7, 1.3); GUN.flash.scale.set(k, k, k); }
-      GUN.g.position.set(firing ? rand(-0.005, 0.005) : 0, -0.36 + (firing ? rand(-0.005, 0.005) : 0), -0.5 + (firing ? 0.012 : 0));
-      if (firing) { if (Math.random() < 0.5) G.shake = Math.max(G.shake, 0.12); GUN.eject.getWorldPosition(ej); for (let i = 0; i < 2; i++) particle({ x: ej.x, y: ej.y, z: ej.z, vx: F.vel.x + rand(-1.5, 1.5) + Math.cos(P.yaw) * 2.5, vy: rand(-0.5, 1), vz: F.vel.z + rand(-1.5, 1.5) - Math.sin(P.yaw) * 2.5, life: 0.9, size: 0.035, color: [0.85, 0.65, 0.28], grav: 9.8 }); }
+      GUN.g.position.set(0.1 + (firing ? rand(-0.005, 0.005) : 0), -0.5 + (firing ? rand(-0.005, 0.005) : 0), -0.5 + (firing ? 0.012 : 0));
+      if (firing) { if (Math.random() < 0.5) G.shake = Math.max(G.shake, 0.12); }
       else if (spin > 0.1 && Math.random() < 0.15) { const m = GUN.muz.getWorldPosition(v3()); particle({ x: m.x, y: m.y, z: m.z, vx: F.vel.x, vy: 0.4, vz: F.vel.z, life: 1.2, size: 0.12, size1: 0.6, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } }
   });
   P.ride = { obj: H.m.root, off: C.seat }; P.yaw = H.yaw + Math.PI / 2; P.pitch = -0.3; P.noFire = false;
@@ -15425,12 +15425,17 @@ async function m10RailRun(S) {
 /* 서울역: the column comes up to the station as we come off the line. Its speed is set every quarter second so it gets there when we do */
 async function m10MeetStation(S) {
   const H = G.m11H, F = G.m10Fly, SS = RT.sSta, meet = rtAt(SS - 40, -70), colQ = HQ0 + SS - 70;
+  G.colStop = zq(SS - 70); m10ColSpeed(18);
+  // the rail yard south of the station: their men keep coming out of the sheds and blocks while the column closes up
+  { const zy = m10RailZ().st + 300, c = v3(m10RX(zy), 2, zy), dashT = () => Math.hypot(H.pos.x - meet.x, H.pos.z - meet.z) / 30 + 2;
+    S.radio('윤하린 중사', '서울역 남쪽 선로 구역, 적 병력 계속 나옵니다!', { dur: 2.4 });
+    await m10Hold(S, { tag: 'yard', c, eta: () => m10ColEta(colQ, 18), need: dashT, cap: 95, spawn: () => m10Wave('yard', c, 70, 5) }); }
   F.face = null; F.yaw = null; F.tgt.set(meet.x, 0, meet.z); F.vmax = 40; F.acc = 12; F.alt = 34;
-  G.colStop = zq(SS - 70);
   const tok = G.token; S.every(0.25, () => { if (G.token !== tok || !G.m10Sync) return true; const dh = Math.hypot(H.pos.x - meet.x, H.pos.z - meet.z), tH = dh / 30 + 1.5;
     const al = (G.colV || []).filter((v) => v.alive); if (!al.length) return true; const front = Math.max(...al.map((v) => v.q)); const dc = colQ - front; if (dc < 15) { m10ColSpeed(8); return; }
-    m10ColSpeed(clamp(dc / tH, 5, 15)); });
+    m10ColSpeed(clamp(dc / tH, 6, 18)); });
   await S.until(() => Math.hypot(H.pos.x - meet.x, H.pos.z - meet.z) < 40 || G.mode !== 'play');
+  { const t0 = G.time; await S.until(() => m10ColEta(colQ, 12) < 3 || G.time - t0 > 15 || G.mode !== 'play'); }
   G.m10Sync = false; m10ColSpeed(11);
   F.face = rtAt(SS - 30, -8); F.face = v3(F.face.x, 0, F.face.z); F.vmax = 10; F.alt = 28; F.tgt.set(meet.x, 0, meet.z);
   S.radio('30기갑 1중대', '독수리 2-1, 본대 서울역 도착. 측방 정리 고맙다!', { dur: 2.8 });
@@ -15463,7 +15468,7 @@ async function m10Gate(S) {
 /* on up the avenue ahead of the column: a pass over 시청, then 광화문 — down first, and the column pulls up as we get out */
 async function m10Gwang(S) {
   const H = G.m11H, F = G.m10Fly, V = RT.V, T = RT.total;
-  m10ColSpeed(13); G.colStop = zq(T - 330);
+  m10ColSpeed(16); G.colStop = zq(T - 330);
   // 시청: a handful in the plaza, taken on the way past
   hgMenQ('sc', 8, V[4] + 80, V[4] + 220, { d0: 30, d1: 110 });
   const c1 = rtAt(V[4] + 100, -20); F.tgt.set(c1.x, 0, c1.z); F.vmax = 44; F.acc = 12; F.alt = 34;
@@ -15475,10 +15480,11 @@ async function m10Gwang(S) {
   const c2 = rtAt(T - 420, -30); F.face = null; F.tgt.set(c2.x, 0, c2.z); F.vmax = 46; F.acc = 13; F.alt = 30;
   await S.until(() => Math.hypot(H.pos.x - c2.x, H.pos.z - c2.z) < 60 || G.mode !== 'play');
   S.radio('박도현 중위', '광화문 광장! 착륙 지점 정리해!', { dur: 2.4 }); const lz = rtAt(T - 300, -30); F.face = v3(lz.x - 30, 0, lz.z - 10); F.vmax = 10; F.tgt.set(lz.x + 40, 0, lz.z + 40);
-  { const t0 = G.time; await S.until(() => aliveEnemies('gw').length <= 2 || G.time - t0 > 20); for (const a of aliveEnemies('gw')) S.later(rand(0, 1.2), () => a.alive && a.hurt(9999, null)); }
+  const colQ = HQ0 + T - 330; m10ColSpeed(18);
+  { const pc = rtAt(T - 300, -45); await m10Hold(S, { tag: 'gw', c: v3(pc.x, 1, pc.z), eta: () => m10ColEta(colQ, 18), need: () => 16, cap: 110, orbit: false, spawn: () => m10Wave('gw', v3(pc.x, 0, pc.z), 90, 5) }); }
   // the column is told how long we will take to set down, and comes up the avenue to arrive as we step off
-  const colQ = HQ0 + T - 330, tok = G.token; G.m10Sync2 = true; const tLand = G.time + 14;
-  S.every(0.25, () => { if (G.token !== tok || !G.m10Sync2) return true; const al = (G.colV || []).filter((v) => v.alive); if (!al.length) return true; const front = Math.max(...al.map((v) => v.q)), dc = colQ - front; if (dc < 10) return; m10ColSpeed(clamp(dc / Math.max(3, tLand - G.time), 5, 16)); });
+  const tok = G.token; G.m10Sync2 = true; const tLand = G.time + 14;
+  S.every(0.25, () => { if (G.token !== tok || !G.m10Sync2) return true; const al = (G.colV || []).filter((v) => v.alive); if (!al.length) return true; const front = Math.max(...al.map((v) => v.q)), dc = colQ - front; if (dc < 10) return; m10ColSpeed(clamp(dc / Math.max(3, tLand - G.time), 5, 18)); });
   await S.radio('독수리 2-1', '착륙한다. 내릴 준비!', { dur: 2 });
   F.face = null; F.yaw = lz.yaw; F.vmax = 8; F.acc = 4; F.tgt.set(lz.x, 0, lz.z);
   await S.until(() => Math.hypot(H.pos.x - lz.x, H.pos.z - lz.z) < 3 || G.mode !== 'play');
@@ -15527,16 +15533,17 @@ async function m10Flight(S) {
   S.radio('윤하린 중사', '노들섬에 적 보병, 교량 위에 전차 한 대!', { dur: 2.6 });
   await m11Seg(S, -420, 'h2', '노들섬 적 진지 제압', 30);
   hgMen('h3', 9, -1020, -1060, { w: 16 }); for (let i = 0; i < 5; i++) enemy(rand(-60, 60), rand(-960, -1000), { tag: 'h3', y: -7, view: 160, hold: true });
-  for (const x of [-9, 10]) new Vehicle('bmp', x, -1080, { team: 'enemy', path: [[x, -1060]], speed: 2.5, armed: true, range: 160, scale: 1.05 });
+  for (const x of [-21, 10]) new Vehicle('bmp', x, -1080, { team: 'enemy', path: [[x, -1060]], speed: 2.5, armed: true, range: 160, scale: 1.05 });
   await m11Seg(S, -900, 'h3', '한강대교 북단 교차로 확보', 30);
   hgMen('h4', 10, -1300, -1500, { w: 16 }); hgMen('h4', 6, -1300, -1500, { w0: 20, w: 30 }); for (const [x, z, y] of [[42, -1106, 42.5], [90, -1300, 45.5], [36, -1440, 18.5]]) enemy(x, z, { tag: 'h4', y, view: 220, hold: true, kind: 'heavy', acc: 1.2 });
   S.radio('박도현 중위', '아파트 옥상! 오른쪽 옥상에 기관총이다!', { dur: 2.6 });
   await m11Seg(S, -1250, 'h4', '한강대로 · 옥상 기관총 제압', 30);
   hgMen('h5', 10, -1680, -1760, { w: 16 }); for (let i = 0; i < 7; i++) enemy(rand(-88, -32), rand(-1640, -1570), { tag: 'h5', view: 160, hold: true });
-  new Vehicle('tank', -9, -1790, { team: 'enemy', path: [[-9, -1760]], speed: 2.5, armed: true, range: 180, scale: 1.05 });
+  new Vehicle('tank', 16, -1790, { team: 'enemy', path: [[16, -1760]], speed: 2.5, armed: true, range: 180, scale: 1.05 });
   await m11Seg(S, -1620, 'h5', '용산역 앞 적 전차 격파', 34);
-  // HQ sends us — only us — up the railway; the column goes on up the avenue at its own pace
-  G.colStop = zq(RT.sSta - 330); m10ColSpeed(9);
+  { const t0 = G.time; await S.until(() => G.colFront < -1590 || G.time - t0 > 30); } // over 용산역 with the column
+  // HQ sends us — only us — up the railway; the column goes on up the avenue at a tank's road speed
+  G.colStop = zq(RT.sSta - 330); m10ColSpeed(16);
   await S.radio('대대 작전과', '독수리 2-1, 대대 작전과. 경부선 선로변 건물에 적 기관총 진지와 대공포 다수. 본대 측방이 노출됐다. 귀기는 본대에서 이탈, 선로 따라 북상하며 소탕하라.', { dur: 4.8 });
   await S.say('박도현 중위', '수신. 기장, 선로 쪽으로 빼!', { dur: 2 });
   S.obj('경부선 선로변 적 진지·대공포 격파');
@@ -15551,6 +15558,27 @@ async function m10Flight(S) {
   await m10Dismount(S, lz);
   S.obj('');
   return lz;
+}
+
+/* how long the column's lead vehicle needs to reach q at speed sp */
+function m10ColEta(q, sp) { const al = (G.colV || []).filter((v) => v.alive); if (!al.length) return 0; return Math.max(0, q - Math.max(...al.map((v) => v.q))) / sp; }
+/* a few of theirs run out where we can't see them come from (behind a block, a wall, out of a doorway) near c */
+function m10Wave(tag, c, r, n) { let k = 0; for (let i = 0; i < 40 && k < n; i++) { const x = c.x + rand(-r, r), z = c.z + rand(-r, r), p = v3(x, G.groundAt(x, z) + 1, z);
+    if (G.colliders.some((q) => q.move && x > q.min.x - 0.5 && x < q.max.x + 0.5 && z > q.min.z - 0.5 && z < q.max.z + 0.5 && q.max.y > p.y - 0.5 && q.min.y < p.y + 1)) continue; /* not inside a block */
+    const v = p.clone().project(camera), dd = p.distanceTo(camera.position), dir = v3().subVectors(p, camera.position).normalize();
+    if (!(v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) && rayWorld(camera.position, dir, dd).t > dd - 1.5) continue; /* in view and in the open: no */
+    enemy(x, z, { tag, view: 300, kind: Math.random() < 0.35 ? 'heavy' : 'rifle', goal: c.clone().add(v3(rand(-15, 15), 0, rand(-15, 15))) }); k++; } }
+/* hold over a place, the door on it, fighting, until the column is near enough (eta <= need) or long enough has passed; fresh men
+   come out while it lasts so the gun is never idle */
+async function m10Hold(S, o) {
+  const H = G.m11H, F = G.m10Fly, t0 = G.time, p = o.c; let last = -9;
+  F.face = p; F.vmax = 14; F.acc = 9; F.alt = p.y + 26; F.turn = 1.5; const R0 = 85, a0 = Math.atan2(H.pos.x - p.x, H.pos.z - p.z);
+  G.updaters.push(() => { if (F.face !== p) return true; const a = a0 + (G.time - t0) * 0.14; F.tgt.set(p.x + Math.sin(a) * R0, 0, p.z + Math.cos(a) * R0); });
+  o.spawn(); last = G.time;
+  await S.until(() => { if (G.mode !== 'play') return true; if (aliveEnemies(o.tag).length < 3 && G.time - last > 6) { o.spawn(); last = G.time; }
+    return (o.eta() <= o.need() && G.time - t0 > 8) || G.time - t0 > o.cap; });
+  for (const a of aliveEnemies(o.tag)) S.later(rand(0.1, 1.5), () => a.alive && a.hurt(9999, null));
+  F.face = null;
 }
 
 const PY_DAWN = { sky: [0x4a5468, 0x9a8a84, 0xc09a78], glow: 0xffa060, glowDir: [1, 0.06, -0.2], fog: 0x7a7a80, fogD: 0.0065, hemi: [0xb8c0d4, 0x4a4a4c, 0.9], sun: [0xffb888, 0.75], sunDir: [1, 0.2, -0.2], stars: false, night: false, exposure: 1.15, viewDist: 120 };
