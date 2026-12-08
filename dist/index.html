@@ -11506,13 +11506,13 @@ async function m7RpgEscape(S, v) {
   const env0 = Object.assign({}, G.env); S.env({ exposure: (env0.exposure ?? 1) * 0.6 }); S.fade(0.65, 0.12); S.blur(8, 0.2); SFX.ring && SFX.ring(6); G.ringT = 5;
   { const y0 = P.yaw, p0 = P.pitch; let t = 0; G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 4), w = (1 - k) * 0.08; P.yaw = y0 + angDiff(y0, v.yaw + 0.5) * smooth(k) + Math.sin(t * 1.4) * w; P.pitch = lerp(p0, 0.75, smooth(k)) + Math.sin(t * 0.8 + 1) * w * 0.7; return t >= 4; }); }
   await S.wait(1.2); S.fade(0.35, 0.8); await S.wait(0.9); S.fade(0.55, 0.6); await S.wait(0.6); S.fade(0.15, 1.2); S.blur(3, 1.4);
-  await S.say('서한준', '콜록… 콜록…', { dur: 1.8 }); handsSet(null);
+  await S.say('서한준', '콜록… 콜록…', { dur: 1.8 }); handsSet(null); P.hideVM = true;
   S.fade(0, 1.2); S.blur(0, 2);
   await S.say('한지운 하사', '서한준! 살아 있으면 뒷문 열어! 불붙는다, 빨리!', { dur: 2.8, act: 'beckon' });
   /* round on the floor to the rear: the ramp's lever is jammed; both hands on the plate, shove, it gives and drops onto the road */
   P.crouchOn = true; { const y0 = P.yaw, p0 = P.pitch; await S.tween(1.1, (k) => { P.yaw = y0 + angDiff(y0, v.yaw) * smooth(k); P.pitch = lerp(p0, 0.02, smooth(k)); P.prone = lerp(0.7, 0.35, k); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp([0.25, 0.66, 1.45][j], [0.1, 0.66, 3.6][j], smooth(k)); }); }
   handsSet('push'); for (let i = 0; i < 2; i++) { await S.tween(0.45, (k) => { HANDS.k = 0.15 + Math.sin(k * Math.PI) * 0.15; }); SFX.metal(P.pos.clone()); G.shake += 0.15; }
-  await S.tween(0.6, (k) => { HANDS.k = 0.3 + k * 0.7; }); k808Ramp(v, true, 0.7); await S.wait(0.4); G.shake += 0.3; SFX.impact(v.pos); handsSet(null);
+  await S.tween(0.6, (k) => { HANDS.k = 0.3 + k * 0.7; }); k808Ramp(v, true, 0.7); await S.wait(0.4); G.shake += 0.3; SFX.impact(v.pos); handsSet(null); P.hideVM = true;
   for (let i = 0; i < 20; i++) { const p = r.localToWorld(v3(rand(-0.6, 0.6), rand(1, 1.8), 4.5)); particle({ x: p.x, y: p.y, z: p.z, vx: rand(-0.6, 0.6), vy: rand(0.5, 1.6), vz: 0, life: rand(2, 4), size: 0.5, size1: 2.2, alpha: 0.35, color: [0.18, 0.17, 0.16], drag: 0.8 }); }
   /* out: down the ramp on hands and knees into the air, onto the road; a hand on the tarmac, up */
   handsSet('crawl'); const out = v.pos.clone().add(v3(Math.sin(v.yaw) * (v.size[2] + 2.4), 0, Math.cos(v.yaw) * (v.size[2] + 2.4))); out.y = G.groundAt(out.x, out.z);
