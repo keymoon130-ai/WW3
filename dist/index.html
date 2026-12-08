@@ -11327,11 +11327,11 @@ function airPass(kind, from, to, o = {}) {
   let m, spin; const pool = airPool(kind === 'osprey' ? 'osprey' : 'cobra');
   if (kind === 'osprey') { m = pool.pop() || makeOsprey(); spin = (dt) => { for (const r of m.rotors) { r.nac.rotation.x = -(o.tilt ?? 1.25); r.hub.rotation.z += dt * 22; } }; }
   else { m = pool.pop() || makeHeliMesh(0x4a5048, true); spin = (dt) => { m.rotor.rotation.y += dt * 30; m.tail.rotation.x += dt * 40; }; }
-  m.root.position.copy(a); m.root.lookAt(b); m.root.rotateY(Math.PI); G.world.add(m.root);
+  /* heading and nose attitude set apart (YXZ): lookAt gave an Euler with x = pi on east-west and northbound legs, and overwriting x every frame then flew those upside down */
+  const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)); m.root.rotation.order = 'YXZ'; m.root.rotation.set(kind === 'osprey' ? 0 : -0.12, yaw, 0); m.root.position.copy(a); G.world.add(m.root);
   const snd = makeLoop(kind === 'osprey' ? 'tilt' : 'rotor'); const fired = new Set();
   G.updaters.push((dt) => {
     t += dt; const k = Math.min(1, (t * sp) / L); m.root.position.lerpVectors(a, b, k); m.root.position.y += Math.sin(G.time * 1.1 + a.x) * 0.3; spin(dt);
-    if (kind !== 'osprey') m.root.rotation.x = -0.12;
     snd.at(m.root.position, 60, kind === 'osprey' ? 1.2 : 0.9);
     (o.rockets || []).forEach((r, i) => { if (fired.has(i)) return; if (r.pos && !r.alive) return; const [rx, rz] = r.pos ? [r.pos.x, r.pos.z] : r; const d = Math.hypot(m.root.position.x - rx, m.root.position.z - rz); if (d > 150) return; fired.add(i);
       for (let n = 0; n < 4; n++) setGameTimeout(() => { const from = m.root.position.clone().add(v3(n % 2 ? 1.4 : -1.4, -0.8, 0)); const tgt = v3(rx + rand(-5, 5), G.groundAt(rx, rz) + 0.4, rz + rand(-5, 5)); SFX.shot('rocket', from); tracer(from, tgt, [1, 0.7, 0.4], 160);
