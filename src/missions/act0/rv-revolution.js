@@ -312,8 +312,8 @@ function rvPoseTick(a, dt, mv) {
   else if (p.mode === 'lift') { aR = [1.4, 0, -0.3]; aL = [1.4, 0, 0.3]; eR = eL = [0.9, 0, 0]; tx = 0.4; lL = 0.5; kL = -0.7; lR = 0.5; kR = -0.7; hipsY = 0.85; }
   else if (p.mode === 'cower') { /* three ways of making yourself small — squatting with the arms over the head, down on both knees bent double, sat on the floor hugging the knees — all of them shaking */
     const v = Math.floor(((a.ph || 0) * 5) % 3), sh = sn(t * 23 + (a.ph || 0)) * 0.02, e = smooth(clamp(t / 0.45, 0, 1));
-    if (v === 0) { hipsY = lerp(0.95, 0.4, e); lL = lR = 1.75 * e; kL = kR = -2.2 * e; tx = 0.95 * e + sh; aR = [2.35, 0, -0.45]; aL = [2.35, 0, 0.45]; eR = eL = [2.1, 0, 0]; hx = 0.65; }
-    else if (v === 1) { hipsY = lerp(0.95, 0.52, e); lL = lR = 0.15 * e; kL = kR = -1.65 * e; tx = 1.15 * e + sh; aR = [2.6, 0, -0.3]; aL = [2.6, 0, 0.3]; eR = eL = [1.8, 0, 0]; hx = 0.5; }
+    if (v === 0) { hipsY = lerp(0.95, 0.4, e); lL = lR = 1.75 * e; kL = kR = -2.2 * e; tx = 0.95 * e + sh; aR = [2.5, 0, -0.6]; aL = [2.5, 0, 0.6]; eR = eL = [2.35, 0, 0]; hx = 0.65; }
+    else if (v === 1) { hipsY = lerp(0.95, 0.52, e); lL = lR = 0.15 * e; kL = kR = -1.65 * e; tx = 1.3 * e + sh; aR = [2.75, 0, -0.55]; aL = [2.75, 0, 0.55]; eR = eL = [2.35, 0, 0]; hx = 0.45; }
     else { hipsY = lerp(0.95, 0.13, e); lL = lR = 2.2 * e; kL = kR = -1.9 * e; tx = 0.5 * e + sh; aR = [1.05, 0, 0.3]; aL = [1.05, 0, -0.3]; eR = eL = [1.35, 0, 0]; hx = 0.75; }
     ty = sn(t * 0.7 + (a.ph || 0)) * 0.08; if (sn(t * 0.5 + (a.ph || 0) * 3) > 0.93) hx -= 0.6; }
   else if (p.mode === 'trip') { const kk = p.k || 0, up = p.up || 0;
@@ -328,12 +328,13 @@ function rvPoseTick(a, dt, mv) {
     const r = a.ph || 0, b = smooth(clamp(t / 0.25, 0, 1)), kk = p.k || 0, fd = p.fd || 1, v = Math.floor((r * 7) % 3), u = b * (1 - kk);
     hipsY = lerp(0.95, 0.68, u); lL = lR = 0.9 * u; kL = kR = -lerp(0.06, 1.3, u);
     if (kk > 0.6) { if (fd > 0) { aR = v === 0 ? [2.8, 0, -0.35] : [0.15, 0, -0.55 - sn(r) * 0.3]; aL = v === 1 ? [2.7, 0, 0.4] : [0.15, 0, 0.6 + sn(r * 2) * 0.4]; eR = [v === 0 ? 0.2 : 0.9, 0, 0]; eL = [0.5, 0, 0]; lL = 0.05; kL = -0.35 - sn(r * 3) * 0.3; lR = 0.02; kR = -0.1; hy = sn(r * 5) > 0 ? 1.15 : -1.15; hx = -0.1; tz = sn(r * 4) * 0.12; }
-      else { aR = [-0.1, 0, -0.9 - sn(r) * 0.5]; aL = [-0.05, 0, 0.5 + sn(r * 2) * 0.7]; eR = [0.4, 0, 0]; eL = [1.1 + sn(r * 3) * 0.4, 0, 0]; lL = 0.35 + sn(r * 7) * 0.25; kL = -0.7; lR = 0.05; kR = -0.12; hx = -0.15; hy = sn(r * 5) * 0.7; } }
+      else { aR = [-0.1, 0, -0.9 - sn(r) * 0.5]; aL = [-0.05, 0, 0.5 + sn(r * 2) * 0.7]; eR = [0.4, 0, 0]; eL = [0.25 + sn(r * 3) * 0.15, 0, 0]; lL = 0.35 + sn(r * 7) * 0.25; kL = -0.7; lR = 0.05; kR = -0.12; hx = -0.15; hy = sn(r * 5) * 0.7; } }
     else { aR = [lerp(0.2, 1.5, kk / 0.6), 0, -0.4]; aL = [lerp(0.2, 1.2, kk / 0.6), 0, 0.4]; eR = eL = [0.4, 0, 0]; tx = fd > 0 ? 0.35 * b : -0.25 * b; hx = fd > 0 ? 0.35 : -0.45; } }
   else if (p.mode === 'desk') { /* sitting at the news desk, forearms on it */ hipsY = 0.52; lL = lR = 1.5; kL = kR = -1.45; aR = [0.75, 0, 0.12]; aL = [0.75, 0, -0.12]; eR = eL = [1.0, 0, 0]; tx = 0.06; hx = p.look ?? 0; }
   m.hips.position.y = damp(m.hips.position.y, hipsY, 9, dt);
-  m.torso.rotation.x = damp(m.torso.rotation.x, tx, 8, dt); m.torso.rotation.y = damp(m.torso.rotation.y, ty, 8, dt); m.torso.rotation.z = damp(m.torso.rotation.z, tz, 8, dt);
-  m.head.rotation.x = damp(m.head.rotation.x, hx, 6, dt); m.head.rotation.y = damp(m.head.rotation.y, hy, 4, dt);
+  /* the poses above are written with + = bowed forward / head down, but the soldier rig bows forward on negative x: flip here */
+  m.torso.rotation.x = damp(m.torso.rotation.x, -tx, 8, dt); m.torso.rotation.y = damp(m.torso.rotation.y, ty, 8, dt); m.torso.rotation.z = damp(m.torso.rotation.z, tz, 8, dt);
+  m.head.rotation.x = damp(m.head.rotation.x, -hx, 6, dt); m.head.rotation.y = damp(m.head.rotation.y, hy, 4, dt);
   m.legL.rotation.x = damp(m.legL.rotation.x, lL, 9, dt); m.legR.rotation.x = damp(m.legR.rotation.x, lR, 9, dt); m.kneeL.rotation.x = damp(m.kneeL.rotation.x, kL, 9, dt); m.kneeR.rotation.x = damp(m.kneeR.rotation.x, kR, 9, dt);
   rvLimb(m.armR, aR[0], aR[1], aR[2], k); rvLimb(m.armL, aL[0], aL[1], aL[2], k); rvLimb(m.elR, eR[0], eR[1], eR[2], k); rvLimb(m.elL, eL[0], eL[1], eL[2], k);
 }

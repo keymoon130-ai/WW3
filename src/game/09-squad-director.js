@@ -178,7 +178,7 @@ function autoCard(S, m) {
   const tok = G.token; let ok = 0, t = 0;
   G.updaters.push((dt) => { if (G.token !== tok || G.cardShown) return true; t += dt;
     const br = $('brief'), ready = G.mode === 'play' && !G.paused && !G.inVideo && (!br || br.hidden || !br.classList.contains('on')) && +getComputedStyle($('fade')).opacity < 0.15;
-    ok = ready ? ok + dt : 0; if (ok >= 0.1 || t > 120) { missionCard(S, m); return true; } }); // the moment the opening black lifts
+    ok = ready ? ok + dt : 0; if (ok >= 4 || t > 120) { missionCard(S, m); return true; } }); // four seconds after the opening black lifts (user: never sooner)
 }
 async function missionCard(S, m) {
   if (G.cardShown) return; G.cardShown = true;
