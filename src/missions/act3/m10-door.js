@@ -126,7 +126,7 @@ function m10Air(S, z0) {
     const sp = Math.min(F.vmax, Math.sqrt(2 * F.acc * 0.75 * dist)); const want = dist > 0.2 ? v3(dx / dist * sp, 0, dz / dist * sp) : v3();
     pv.copy(F.vel); const dv = want.sub(F.vel), L = dv.length(), mx = F.acc * dt; if (L > mx) dv.multiplyScalar(mx / L); F.vel.add(dv);
     H.pos.x += F.vel.x * dt; H.pos.z += F.vel.z * dt;
-    clrT -= dt; if (clrT <= 0) { clrT = 0.2; clr = 0; for (let k = 0; k <= 4; k++) clr = Math.max(clr, hgTop(H.pos.x + F.vel.x * k * 0.7, H.pos.z + F.vel.z * k * 0.7, 13) + 9); }
+    clrT -= dt; if (clrT <= 0) { clrT = 0.2; clr = 0; for (let k = 0; k <= 4; k++) { const px = H.pos.x + F.vel.x * k * 0.7, pz = H.pos.z + F.vel.z * k * 0.7; clr = Math.max(clr, hgTop(px, pz, 13) + 9, m10FillTop(px, pz, 13) + 9); } }
     const alt = F.land ? F.alt : Math.max(F.alt, clr);
     vy = lerp(vy, clamp((alt - H.pos.y) * 0.7, -5, 7), Math.min(1, dt * 1.6)); H.pos.y += vy * dt;
     let wy = H.yaw; if (F.face) wy = Math.atan2(-(F.face.x - H.pos.x), -(F.face.z - H.pos.z)) - Math.PI / 2; else if (F.yaw != null) wy = F.yaw; else if (F.vel.length() > 6) wy = Math.atan2(-F.vel.x, -F.vel.z);
@@ -401,6 +401,7 @@ async function m10Flight(S) {
 function m10ColEta(q, sp) { const al = (G.colV || []).filter((v) => v.alive); if (!al.length) return 0; return Math.max(0, q - Math.max(...al.map((v) => v.q))) / sp; }
 /* a few of theirs run out where we can't see them come from (behind a block, a wall, out of a doorway) near c */
 function m10Wave(tag, c, r, n) { let k = 0; for (let i = 0; i < 40 && k < n; i++) { const x = c.x + rand(-r, r), z = c.z + rand(-r, r), p = v3(x, G.groundAt(x, z) + 1, z);
+    if (m10FillTop(x, z, 3) > 0) continue; /* not inside a filler block */
     if (G.colliders.some((q) => q.move && x > q.min.x - 0.5 && x < q.max.x + 0.5 && z > q.min.z - 0.5 && z < q.max.z + 0.5 && q.max.y > p.y - 0.5 && q.min.y < p.y + 1)) continue; /* not inside a block */
     const v = p.clone().project(camera), dd = p.distanceTo(camera.position), dir = v3().subVectors(p, camera.position).normalize();
     if (!(v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) && rayWorld(camera.position, dir, dd).t > dd - 1.5) continue; /* in view and in the open: no */
@@ -416,4 +417,47 @@ async function m10Hold(S, o) {
     return (o.eta() <= o.need() && G.time - t0 > 8) || G.time - t0 > o.cap; });
   for (const a of aliveEnemies(o.tag)) S.later(rand(0.1, 1.5), () => a.alive && a.hurt(9999, null));
   F.face = null;
+}
+
+/* ---------- the city behind the avenue: blocks of flats, villas, offices, filling the ground out to ~520 m either side of the ride
+   (노량진 bank, 용산, the railway, 서울역 to 광화문), so from the door it reads as Seoul and not a plain. No colliders (they are
+   background, and every collider costs every ray); their tops go in a coarse height grid that the aircraft climbs over
+   (m10FillTop) and spawns stay out of ---------- */
+const M10FG = 40;
+function m10FillTop(x, z, r = 0) { const g = G.m10FillGrid; if (!g) return 0; let m = 0; for (let i = Math.floor((x - r) / M10FG); i <= Math.floor((x + r) / M10FG); i++) for (let j = Math.floor((z - r) / M10FG); j <= Math.floor((z + r) / M10FG); j++) { const v = g.get(i + ',' + j); if (v > m) m = v; } return m; }
+function m10Fill() {
+  rtInit(); const route = []; for (let q = -800; q < HQ0 + RT.total + 200; q += 20) { const p = hgPath(q); route.push(p.x, p.z); }
+  const V = RT.V, T = RT.total, ex = [];
+  for (const [p, r] of [[rtAt(T - 300, -45), 170], [RT.gatePos, 150], [rtAt(V[4] + 150, 70), 130], [rtAt(RT.sSta, -60), 120], [v3(-112, 0, -1655), 90], [rtAt(T - 40, 0), 170], [rtAt(V[3] - 115, 71), 140], [v3(-110, 0, 357), 110]]) if (p) ex.push(p.x, p.z, r);
+  const rz = m10RailZ(), holds = [rtAt(T - 300, -45), RT.gatePos || rtAt(V[3] - 115, 71), v3(m10RX(rz.st + 300), 0, rz.st + 300)];
+  const grid = G.m10FillGrid = new Map(), mark = (x, z, w, d, h) => { for (let i = Math.floor((x - w / 2) / M10FG); i <= Math.floor((x + w / 2) / M10FG); i++) for (let j = Math.floor((z - d / 2) / M10FG); j <= Math.floor((z + d / 2) / M10FG); j++) { const k = i + ',' + j; if (!(grid.get(k) >= h)) grid.set(k, h); } };
+  /* existing solids bucketed so the overlap test is quick */
+  const B = new Map(); for (const c of G.colliders) { if (c.max.y < 1.2) continue; for (let i = Math.floor(c.min.x / 80); i <= Math.floor(c.max.x / 80); i++) for (let j = Math.floor(c.min.z / 80); j <= Math.floor(c.max.z / 80); j++) { const k = i + ',' + j; if (!B.has(k)) B.set(k, []); B.get(k).push(c); } }
+  const hit = (x, z, w, d) => { for (let i = Math.floor((x - w) / 80); i <= Math.floor((x + w) / 80); i++) for (let j = Math.floor((z - d) / 80); j <= Math.floor((z + d) / 80); j++) for (const c of B.get(i + ',' + j) || []) if (c.max.x > x - w / 2 - 5 && c.min.x < x + w / 2 + 5 && c.max.z > z - d / 2 - 5 && c.min.z < z + d / 2 + 5) return true; return false; };
+  const roofM = hgMat('roof', { color: 0x76746e, map: 'concrete', rough: 0.95 }), shopM = hgMat('fac_shop', { rough: 0.7 }); shopM.map = hgFacade('shop');
+  const facM = {}; const fac = (kind, v) => { const k = kind + v; if (facM[k]) return facM[k]; const m = hgMat('fill_' + kind + v, { color: [0xffffff, 0xe8e0d2, 0xd6dbe0, 0xe4d2c0][v], rough: kind === 'glass' ? 0.25 : 0.85, metal: kind === 'glass' ? 0.35 : 0 }); m.map = hgFacade(kind); return (facM[k] = m); };
+  const S = 34; let n = 0;
+  for (let x = -980; x <= 820; x += S) for (let z = 900; z >= -7600; z -= S) {
+    const cx = x + rand(-5, 5), cz = z + rand(-5, 5);
+    let dr = 1e9; for (let i = 0; i < route.length; i += 2) { const dx = route[i] - cx, dz = route[i + 1] - cz; const d2 = dx * dx + dz * dz; if (d2 < dr) dr = d2; } dr = Math.sqrt(dr);
+    if (dr < 46 || dr > 520) continue;
+    const dRail = cz < HR.south && cz > HR.north ? Math.abs(cx - m10RX(cz)) : 1e9; if (dRail < 46) continue;
+    let bad = false; for (let i = 0; i < ex.length; i += 3) if (Math.hypot(ex[i] - cx, ex[i + 1] - cz) < ex[i + 2]) { bad = true; break; } if (bad) continue;
+    if (G.groundAt(cx, cz) < -0.2) continue;
+    const r = Math.random(); let kind, w, d, h, shops = false;
+    if (dr < 130) { if (r < 0.15) { kind = 'glass'; w = rand(22, 28); d = rand(20, 26); h = rand(45, 85); } else { kind = 'mid'; w = rand(18, 27); d = rand(16, 24); h = rand(12, 32); shops = Math.random() < 0.7; } }
+    else if (r < 0.55) { kind = 'apt'; const L = rand(27, 31); if (Math.random() < 0.5) { w = L; d = 13; } else { w = 13; d = L; } h = rand(34, 62); }
+    else if (r < 0.92) { kind = 'mid'; w = rand(15, 24); d = rand(14, 22); h = rand(9, 22); shops = Math.random() < 0.3; }
+    else { kind = 'core'; w = rand(20, 26); d = rand(20, 26); h = rand(40, 70); }
+    /* low where the aircraft works close: along the line and round the places it circles */
+    if (dRail < 160 || holds.some((p) => p && Math.hypot(p.x - cx, p.z - cz) < 230)) h = Math.min(h, rand(12, 22));
+    if (hit(cx, cz, w, d)) continue;
+    const far = dr > 220, base = shops ? 5.2 : 0, [tu, tv] = HGTILE[kind];
+    if (shops) hgMesh(hgBoxUV(w, base, d, 16, 6), shopM, cx, base / 2, cz, { cast: !far });
+    hgMesh(hgBoxUV(w, h - base, d, tu, tv), fac(kind, randi(0, 3)), cx, base + (h - base) / 2, cz, { cast: !far });
+    hgMesh(new THREE.BoxGeometry(w + 0.4, 0.45, d + 0.4), roofM, cx, h + 0.2, cz, { cast: false });
+    if (!far && Math.random() < 0.5) hgMesh(new THREE.BoxGeometry(rand(3, 6), rand(2, 3.5), rand(3, 5)), roofM, cx + rand(-w / 4, w / 4), h + 1.5, cz + rand(-d / 4, d / 4), { cast: false });
+    mark(cx, cz, w, d, h + 3); n++;
+  }
+  console.log('PROBE fill ' + n + ' blocks');
 }
