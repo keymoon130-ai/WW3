@@ -545,11 +545,11 @@ defMission({
         objT(); S.hint('<kbd>3</kbd> 유도탄 · 조준한 채로 유도돼요', 6);
         /* the transports: buses and army trucks full of people, down 23길 under the station front and away south */
         const trans = []; const tPath = [[-107, -1560], [-94, -1552], [-50, -1551], [-14, -1544], [-11, -1450], [-11, -1100]];
-        for (let i = 0; i < 7; i++) S.later(2 + i * 6.5, () => { const kind = i % 3 === 2 ? 'truck' : 'bus', z = -1835 - (i % 2) * 6; const v = new Vehicle(kind, -107, z, { team: 'ally', armed: false, invuln: true, speed: 7.5, yieldPeople: false, color: kind === 'bus' ? pick([0x2a5aa8, 0x2f8a4a, 0xc8b030]) : 0x4d5340, path: tPath.map(([x, z2]) => v3(x, 0, z2)) });
+        for (let i = 0; i < 7; i++) S.later(2 + i * 6.5, () => { const kind = i % 3 === 2 ? 'truck' : 'bus', z = -1835 - (i % 2) * 6; const v = new Vehicle(kind, -107, z, { team: 'ally', armed: false, invuln: true, speed: 7.5, yieldPeople: false, color: kind === 'bus' ? pick([0x2a5aa8, 0x2f8a4a, 0xc8b030]) : 0x4d5340, path: tPath.map(([x, z2]) => [x, z2]) });
           v.yaw = Math.PI; v.m.root.rotation.y = v.yaw; v.o.onArrive = (x) => x.remove(); trans.push(v); });
         /* their armour comes down 한강대로 from 삼각지 and swings into the station street to cut the road */
         const foes = [];
-        const foe = (kind, pts, delay) => S.later(delay, () => { const v = new Vehicle(kind, pts[0][0], pts[0][1], { team: 'enemy', speed: 6, armed: true, reload: kind === 'tank' ? 6 : 3, range: 240, hp: kind === 'tank' ? 800 : 380, path: pts.slice(1).map(([x, z]) => v3(x, 0, z)) });
+        const foe = (kind, pts, delay) => S.later(delay, () => { const v = new Vehicle(kind, pts[0][0], pts[0][1], { team: 'enemy', speed: 6, armed: true, reload: kind === 'tank' ? 6 : 3, range: 240, hp: kind === 'tank' ? 800 : 380, path: pts.slice(1) });
           v.yaw = Math.PI; v.m.root.rotation.y = Math.PI; v.o.onDeath = () => { killed++; objT(); m7Pin(v); }; foes.push(v); });
         foe('tank', [[8, -2080], [7, -1760]], 0); foe('bmp', [[11, -2120], [8, -1700], [-8, -1668], [-34, -1666]], 4); foe('tank', [[6, -2160], [10, -1790]], 9); foe('bmp', [[11, -2200], [8, -1700], [-10, -1669], [-62, -1667]], 14); foe('tank', [[7, -2240], [5, -1825]], 22);
         /* their gunners firing at the transports (scripted rounds landing round the buses: the buses are what they want) */
@@ -593,7 +593,7 @@ defMission({
       async run(S) {
         S.obj('기동수색 K808 합류'); followMode(S, ['han', 'lee', 'yoon'], false);
         const enter = [[-9, -2060], [-9, -1730], [-14, -1676], [-30, -1658], [-70, -1655], [-93, -1651], [-103, -1640]], stops = [-1590, -1610, -1631];
-        const ks = stops.map((sz, i) => { const p0 = v3(-9, 0, -2060 - i * 24); const pts = [...enter.slice(1).map(([x, z]) => v3(x, 0, z)), v3(-104, 0, sz)];
+        const ks = stops.map((sz, i) => { const p0 = v3(-9, 0, -2060 - i * 24); const pts = [...enter.slice(1), [-104, sz]];
           const v = S.allyBMP(p0.x, p0.z, Math.PI, { k808: true, invuln: true, speed: 13, sam: false, rpg: false, path: pts, armed: true }); v.o.acc = 1.2; v.o.noDetour = true; giArrivalFX(v); v.m7stop = sz; return v; });
         const mine = ks[2]; M7.k3 = ks;
         S.later(3, () => S.radio('기동수색 1호차', '용산역, 여기 수색 1호차. 23길 진입 중. 30초.', { dur: 2.6 }));
