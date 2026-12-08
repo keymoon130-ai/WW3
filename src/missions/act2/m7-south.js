@@ -98,7 +98,8 @@ function m7Fly(H, pts, o = {}) {
   }));
 }
 function m7HeliPose(H, p, dt) {
-  const aboard = !!(P.ride && P.ride.obj === H.root), w = H.wob, t = G.time, k = (H.calm ? 0.35 : 1) * (aboard ? 0.3 : 1), lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k, up = Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
+  const aboard = !!(P.ride && P.ride.obj === H.root), w = H.wob, t = G.time, k = (H.calm ? 0.35 : 1) * (aboard ? 0.3 : 1) * (H.landed ? 0 : 1), lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k, up = Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
+  H.cp = (H.cp || v3()).copy(p); /* the clean position, before the drift and bob: hovering starts from it each frame (starting from the shaken one piled the shake up frame on frame) */
   H.root.position.set(p.x + Math.cos(H.yaw) * lat, p.y + up, p.z - Math.sin(H.yaw) * lat);
   H.root.rotation.set(H.pitch + Math.sin(t * w.f[3] + w.p[3]) * w.a[3] * k, H.yaw, -H.roll + Math.sin(t * w.f[2] + w.p[2]) * w.a[2] * k);
   /* sat inside her: the view leans only with part of her smoothed bank and nose (turns, speeding up, slowing); her drift and bob stay out of it, and are damped while we ride */
@@ -109,8 +110,10 @@ function m7HeliPose(H, p, dt) {
 function m7Hover(H, at, yaw, o = {}) {
   let on = true; const tok = G.token;
   G.updaters.push((dt) => { if (!on || G.token !== tok || G.mode !== 'play') return true; H.yawRate = damp(H.yawRate, clamp(angDiff(H.yaw, yaw) * 0.8, -0.4, 0.4), 3, dt); H.yaw += H.yawRate * dt; H.roll = damp(H.roll, H.yawRate * 0.3, 2, dt); H.pitch = damp(H.pitch, o.pitch || 0, 2, dt); H.sp = 0;
-    const p = H.pos.clone(); p.x = damp(p.x, at.x, 1.5, dt); p.z = damp(p.z, at.z, 1.5, dt); p.y = damp(H.root.position.y, at.y, 1.2, dt); m7HeliPose(H, p, dt); });
-  return { stop() { on = false; } };
+    const p = (H.cp || H.pos).clone(); p.x = damp(p.x, at.x, 1.5, dt); p.z = damp(p.z, at.z, 1.5, dt); p.y = damp(p.y, at.y, 1.2, dt);
+    H.landed = at.y < 4 && Math.abs(p.y - at.y) < 0.12 && Math.hypot(p.x - at.x, p.z - at.z) < 0.3; /* skids down: she sits still, only the rotor turns */
+    m7HeliPose(H, p, dt); });
+  return { stop() { on = false; H.landed = false; } };
 }
 /* the cabin of the 수리온 from inside: the shell is hidden while we sit in it and this drawn instead (floor, benches, the bulkhead
    behind the pilots, the roof, the right-hand wall with its windows, the left door open) */

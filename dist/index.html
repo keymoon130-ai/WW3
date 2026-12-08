@@ -10694,8 +10694,12 @@ defMission({
         const lz = m7LZ(); G.objPos = null; m7War(S); if (G.m7war) G.m7war.fight = true;
         await S.say('한지운 하사', '다 살았지? 버스는 그냥 갔다. 서울역 광장, 철수 헬기 집결지까지 뛴다!', { dur: 3.2, act: 'point' });
         S.sayBg('리선우 병장', '한준아, 내 뒤 바짝 붙으라. 고개 들지 말고.', { dur: 2.6 });
-        followMode(S, ['han', 'lee', 'yoon']);
         S.obj('서울역 광장 — 철수 헬기 집결지로', v3(lz.x, 1, lz.z)); G.objPos = v3(lz.x, 1, lz.z);
+        /* 한지운 leads at a run down the west side of the road to the square, the other two bounding after him: no stop-start walk */
+        { const q0 = hgQ(P.pos, HQ0 + RT.V[3]), qE = HQ0 + RT.sSta + 135, pts = [];
+          for (let q = q0 - 40; q > qE; q -= 55) { const p = hgPath(q, -15); pts.push([p.x, p.z, { run: true }]); }
+          const e = hgPath(qE, -24); pts.push([e.x, e.z, { run: true }]); pts.push([lz.x + 6, lz.z + 6, { run: true }]);
+          S.lead('han', pts, { follow: ['lee', 'yoon'], waitDist: 30 }); }
         G.hitMul = 0.6; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 3) P.hp = Math.min(100, P.hp + 3); });
         /* behind: their armour coming down 세종대로 past the burning gate, infantry squads out of the side streets after us */
         const pq = () => hgQ(P.pos, HQ0 + RT.V[3]);
@@ -10716,7 +10720,7 @@ defMission({
           G.m7hov = m7Hover(H, v3(lz.x, 2.35, lz.z), lz.yaw); H.calm = true; addEmitter(v3(lz.x + 6, 0.3, lz.z + 6), 'smoke', 1.2, 4, 60); }
         if (!k2hit && k2.alive) { k2hit = true; m7Lose(k2, 1); S.later(0.6, () => S.say('한지운 하사', 'K2가 당했다! 뛰어! 헬기까지 뛰어!', { dur: 2.4 })); }
         await S.until(() => Math.hypot(P.pos.x - lz.x, P.pos.z - lz.z) < 26);
-        S.stop(chase); G.objPos = null;
+        S.stop(chase); S.stopLead('han'); G.objPos = null;
         /* the squad goes in first, then us: up to the door */
         const door = () => H.root.localToWorld(v3(-2.2, -1.42, 0.3));
         for (const [k, dl] of [['han', 0], ['lee', 0.8], ['yoon', 1.5]]) { const a = S.sq[k]; if (!a) continue; S.later(dl, () => { const d = door(); a.follow = null; S.route(a, [[d.x, d.z, { run: true }]]).then(() => { if (a.alive) { SFX.step(false); a.remove(); } }); S.later(9, () => { if (a.alive) a.remove(); }); }); }
@@ -11552,7 +11556,8 @@ function m7Fly(H, pts, o = {}) {
   }));
 }
 function m7HeliPose(H, p, dt) {
-  const aboard = !!(P.ride && P.ride.obj === H.root), w = H.wob, t = G.time, k = (H.calm ? 0.35 : 1) * (aboard ? 0.3 : 1), lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k, up = Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
+  const aboard = !!(P.ride && P.ride.obj === H.root), w = H.wob, t = G.time, k = (H.calm ? 0.35 : 1) * (aboard ? 0.3 : 1) * (H.landed ? 0 : 1), lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k, up = Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
+  H.cp = (H.cp || v3()).copy(p); /* the clean position, before the drift and bob: hovering starts from it each frame (starting from the shaken one piled the shake up frame on frame) */
   H.root.position.set(p.x + Math.cos(H.yaw) * lat, p.y + up, p.z - Math.sin(H.yaw) * lat);
   H.root.rotation.set(H.pitch + Math.sin(t * w.f[3] + w.p[3]) * w.a[3] * k, H.yaw, -H.roll + Math.sin(t * w.f[2] + w.p[2]) * w.a[2] * k);
   /* sat inside her: the view leans only with part of her smoothed bank and nose (turns, speeding up, slowing); her drift and bob stay out of it, and are damped while we ride */
@@ -11563,8 +11568,10 @@ function m7HeliPose(H, p, dt) {
 function m7Hover(H, at, yaw, o = {}) {
   let on = true; const tok = G.token;
   G.updaters.push((dt) => { if (!on || G.token !== tok || G.mode !== 'play') return true; H.yawRate = damp(H.yawRate, clamp(angDiff(H.yaw, yaw) * 0.8, -0.4, 0.4), 3, dt); H.yaw += H.yawRate * dt; H.roll = damp(H.roll, H.yawRate * 0.3, 2, dt); H.pitch = damp(H.pitch, o.pitch || 0, 2, dt); H.sp = 0;
-    const p = H.pos.clone(); p.x = damp(p.x, at.x, 1.5, dt); p.z = damp(p.z, at.z, 1.5, dt); p.y = damp(H.root.position.y, at.y, 1.2, dt); m7HeliPose(H, p, dt); });
-  return { stop() { on = false; } };
+    const p = (H.cp || H.pos).clone(); p.x = damp(p.x, at.x, 1.5, dt); p.z = damp(p.z, at.z, 1.5, dt); p.y = damp(p.y, at.y, 1.2, dt);
+    H.landed = at.y < 4 && Math.abs(p.y - at.y) < 0.12 && Math.hypot(p.x - at.x, p.z - at.z) < 0.3; /* skids down: she sits still, only the rotor turns */
+    m7HeliPose(H, p, dt); });
+  return { stop() { on = false; H.landed = false; } };
 }
 /* the cabin of the 수리온 from inside: the shell is hidden while we sit in it and this drawn instead (floor, benches, the bulkhead
    behind the pilots, the roof, the right-hand wall with its windows, the left door open) */

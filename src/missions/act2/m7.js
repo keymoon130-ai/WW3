@@ -453,8 +453,12 @@ defMission({
         const lz = m7LZ(); G.objPos = null; m7War(S); if (G.m7war) G.m7war.fight = true;
         await S.say('한지운 하사', '다 살았지? 버스는 그냥 갔다. 서울역 광장, 철수 헬기 집결지까지 뛴다!', { dur: 3.2, act: 'point' });
         S.sayBg('리선우 병장', '한준아, 내 뒤 바짝 붙으라. 고개 들지 말고.', { dur: 2.6 });
-        followMode(S, ['han', 'lee', 'yoon']);
         S.obj('서울역 광장 — 철수 헬기 집결지로', v3(lz.x, 1, lz.z)); G.objPos = v3(lz.x, 1, lz.z);
+        /* 한지운 leads at a run down the west side of the road to the square, the other two bounding after him: no stop-start walk */
+        { const q0 = hgQ(P.pos, HQ0 + RT.V[3]), qE = HQ0 + RT.sSta + 135, pts = [];
+          for (let q = q0 - 40; q > qE; q -= 55) { const p = hgPath(q, -15); pts.push([p.x, p.z, { run: true }]); }
+          const e = hgPath(qE, -24); pts.push([e.x, e.z, { run: true }]); pts.push([lz.x + 6, lz.z + 6, { run: true }]);
+          S.lead('han', pts, { follow: ['lee', 'yoon'], waitDist: 30 }); }
         G.hitMul = 0.6; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 3) P.hp = Math.min(100, P.hp + 3); });
         /* behind: their armour coming down 세종대로 past the burning gate, infantry squads out of the side streets after us */
         const pq = () => hgQ(P.pos, HQ0 + RT.V[3]);
@@ -475,7 +479,7 @@ defMission({
           G.m7hov = m7Hover(H, v3(lz.x, 2.35, lz.z), lz.yaw); H.calm = true; addEmitter(v3(lz.x + 6, 0.3, lz.z + 6), 'smoke', 1.2, 4, 60); }
         if (!k2hit && k2.alive) { k2hit = true; m7Lose(k2, 1); S.later(0.6, () => S.say('한지운 하사', 'K2가 당했다! 뛰어! 헬기까지 뛰어!', { dur: 2.4 })); }
         await S.until(() => Math.hypot(P.pos.x - lz.x, P.pos.z - lz.z) < 26);
-        S.stop(chase); G.objPos = null;
+        S.stop(chase); S.stopLead('han'); G.objPos = null;
         /* the squad goes in first, then us: up to the door */
         const door = () => H.root.localToWorld(v3(-2.2, -1.42, 0.3));
         for (const [k, dl] of [['han', 0], ['lee', 0.8], ['yoon', 1.5]]) { const a = S.sq[k]; if (!a) continue; S.later(dl, () => { const d = door(); a.follow = null; S.route(a, [[d.x, d.z, { run: true }]]).then(() => { if (a.alive) { SFX.step(false); a.remove(); } }); S.later(9, () => { if (a.alive) a.remove(); }); }); }
