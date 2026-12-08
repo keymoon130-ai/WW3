@@ -11552,11 +11552,11 @@ function m7Fly(H, pts, o = {}) {
   }));
 }
 function m7HeliPose(H, p, dt) {
-  const w = H.wob, t = G.time, k = H.calm ? 0.35 : 1, lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k, up = Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
+  const aboard = !!(P.ride && P.ride.obj === H.root), w = H.wob, t = G.time, k = (H.calm ? 0.35 : 1) * (aboard ? 0.3 : 1), lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k, up = Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
   H.root.position.set(p.x + Math.cos(H.yaw) * lat, p.y + up, p.z - Math.sin(H.yaw) * lat);
   H.root.rotation.set(H.pitch + Math.sin(t * w.f[3] + w.p[3]) * w.a[3] * k, H.yaw, -H.roll + Math.sin(t * w.f[2] + w.p[2]) * w.a[2] * k);
-  /* sat inside her: the world tilts with the airframe (the camera turns with her bank and nose) */
-  if (P.ride && P.ride.obj === H.root) { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(H.root.rotation.x, 0, H.root.rotation.z, 'YXZ')), qy = new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), H.yaw); G.camTilt = qy.clone().multiply(q).multiply(qy.invert()); }
+  /* sat inside her: the view leans only with part of her smoothed bank and nose (turns, speeding up, slowing); her drift and bob stay out of it, and are damped while we ride */
+  if (aboard) { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(H.pitch * 0.35, 0, -H.roll * 0.45, 'YXZ')), qy = new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), H.yaw); G.camTilt = qy.clone().multiply(q).multiply(qy.invert()); }
   else if (G.camTilt && (!P.ride || !P.ride.obj || !P.ride.obj.userData.m7heli)) G.camTilt = null;
 }
 /* hold her in a hover over a spot (settling onto it when low), until stop() */
