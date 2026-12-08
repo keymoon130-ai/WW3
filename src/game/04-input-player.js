@@ -128,6 +128,7 @@ function updatePlayer(dt) {
   const roll = (-fx * 0.012 * (P.sprinting ? 1.8 : 1)) + Math.sin(P.bob) * 0.006 * bobA * (P.sprinting ? 2 : 1);
   P.roll = damp(P.roll || 0, roll + (P.ride ? (G.rideRoll || 0) : 0), 6, dt); /* G.rideRoll: the cabin we sit in banking round us */
   camera.rotation.set(P.pitch + P.punchP + rand(-1, 1) * sh * 0.01, P.yaw + P.punchY + rand(-1, 1) * sh * 0.01, P.roll);
+  if (G.camTilt && P.ride) camera.quaternion.premultiply(G.camTilt); /* sat in a banking airframe: the view tilts with it (set by the mission flying it) */
   // FOV: base / sprint widen / ADS narrow — smooth
   let tf = baseFov + (P.cam?.fovAdd || 0);
   if (P.sprinting) tf = baseFov + 11;

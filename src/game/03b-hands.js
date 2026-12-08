@@ -35,6 +35,8 @@ function handsUpdate(dt) {
       ph = t * 2.6 + (s > 0 ? Math.PI : 0); const reach = 0.5 + 0.5 * Math.sin(ph); at.set(s * 0.19, -0.17 + Math.max(0, Math.cos(ph)) * 0.04, -0.36 - reach * 0.2); r.set(0.5, 0, s * 0.3); }
     else if (m === 'clap') { // applause: palms meet in front of the chest, the rhythm loose and a little uneven, HANDS.k = how hard
       const beat = t * 4.6 + Math.sin(t * 1.3) * 0.4, c = Math.pow(Math.abs(Math.cos(beat)), 3); at.set(s * (0.035 + 0.09 * (1 - c)), -0.2 + Math.sin(t * 0.9) * 0.01 + (HANDS.k || 0) * 0.06, -0.34); r.set(0.1, s * -1.35, s * 0.15); }
+    else if (m === 'rope') { // rappelling: the guide hand up on the rope in front, the brake hand down by the hip; HANDS.k opens the brake (the rope runs) and the hand swings out
+      const k = HANDS.k || 0; if (s < 0) { at.set(-0.05, -0.06 + Math.sin(t * 1.7) * 0.006, -0.34); r.set(-0.9, 0.2, 0.5); } else { at.set(0.1 + k * 0.08, -0.36 + k * 0.05, -0.26 + k * 0.04); r.set(-1.2 + k * 0.5, -0.3, -0.4 - k * 0.3); } }
     else if (m === 'brace') { // after a blast: a hand on the ground, the other brushing dust off the sleeve, then pushing up
       if (s < 0) { at.set(-0.15, -0.2 + HANDS.k * 0.06, -0.38); r.set(1.1, 0, 0.2); } else { const b = Math.sin(t * 9) * 0.06 * (1 - HANDS.k); at.set(0.06 + b, -0.15, -0.34); r.set(0.2, -0.6, -0.6); } }
     // place the hand and stretch the sleeve from the shoulder to the wrist
