@@ -61,6 +61,7 @@ missions/act3/m10a-capital.js
 missions/act3/m10-plan.js
 missions/act3/m10-shelter.js
 missions/act3/m10-north.js
+missions/act3/m10-door.js
 missions/act3/m10b-pyongyang.js
 missions/act3/m11-thaw.js
 missions/act3/ep-epilogue.js

@@ -126,7 +126,7 @@ defMission({
   env: { sky: [0x7b8ea4, 0xc0bcb0, 0xd0c4b0], glow: 0xffd2a0, glowDir: [0.7, 0.12, 0.3], fog: 0xbcbab4, fogD: 0.0011, hemi: [0xd4dae2, 0x5a5650, 0.95], sun: [0xfff0dc, 1.35], sunDir: [0.75, 0.55, 0.35], exposure: 1.0, viewDist: 900, battle: 0.5, flashes: 0.08, windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
   bounds: [-3600, -7400, 1400, 600],
-  build(S) { hgCity({ stationDown: true, gate: 'charred', nyDown: true }); G.m10F = m10Gwanghwamun(); G.m10Sh = m10Shelter(); },
+  build(S) { hgCity({ stationDown: true, gate: 'charred', nyDown: true }); m10RailTown(); G.m10F = m10Gwanghwamun(); G.m10Sh = m10Shelter(); },
   phases: [
     /* the ride: 노량진역 → 한강대교 → 한강대로 → 서울역 → 숭례문 → 시청 → 광화문, then down onto the plaza */
     {
@@ -135,26 +135,9 @@ defMission({
         G.menMul = 1.8; // their infantry is everywhere
         m10RadioNet(S); m10Retakes(S); m10CAS(S);
         S.later(9, () => S.sayBg('한지운 하사', '노량진역… 저기서 마지막 열차 탔었지. 반은 아직 저렇게 주저앉아 있네.', { radio: true, dur: 3.4 }));
-        await hgFlight(S, { story: true, z0: 390, gun: 'm134' });
-        G.menMul = 1;
-        await S.radio('박도현 중위', '광장 확보! 독수리 2-1, 내려 줘! 분대, 하차!', { dur: 2.6 });
-        G.hitMul = 1;
-        const T = RT.total, LQ = HQ0 + T - 300, land = rtAt(T - 300, -30), Y = land.yaw, F = G.m10F;
-        // the column halts on the avenue; the K808 nearest the plaza drops its ramp and the squad gets down
-        const apc = (G.colV || []).filter((v) => v.alive && v.type !== 'tank').sort((a, b) => b.q - a.q)[0];
-        await S.cut(async () => {
-          for (const a of aliveEnemies()) a.remove(); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') { v.remove(); v.alive = false; }
-          for (const v of G.colV || []) { v.stopped = true; v.speed = 0; }
-          G.heliT.follow = false; G.heliT.z = -LQ; G.heliT.x = -30; G.heliT.land = true; G.heliT.alt = 24;
-          const H = G.m11H; H.q = LQ + 60; H.d = -30; H.pos.y = 26;
-          const c0 = rtAt(T - 360, -75); await S.cam(v3(c0.x, 8, c0.z), v3(land.x, 10, land.z), 0); S.camFov(55);
-          // the squad comes down off the K808's rear: 박도현 first
-          const back = apc ? apc.pos.clone().add(v3(Math.sin(apc.yaw), 0, Math.cos(apc.yaw)).multiplyScalar(5.5)) : v3(land.x, 0, land.z);
-          squad(S, [['park', '박도현 중위'], ['lee', '리선우 병장'], ['yoon', '윤하린 중사'], ['han', '한지운 하사']].map(([key, name], i) => ({ key, name, x: back.x + (i - 1.5) * 1.3, z: back.z + rand(-0.5, 0.5) })));
-          await S.tween(6, (k) => { G.heliT.alt = lerp(24, 2.4, k); });
-          P.ride = null; P.yawLim = null; S.take('m134'); S.take('km19'); G.extMuzzle = null; S.give('rifle');
-          const pp = rtAt(T - 296, -24); S.player(pp.x, pp.z, Y);
-        });
+        await m10Flight(S);
+        G.menMul = 1; G.hitMul = 1;
+        const T = RT.total, F = G.m10F;
         followMode(S, ['park', 'han', 'lee', 'yoon']);
         const D = G.m10Sh; D.activate();
         await S.radio('박도현 중위', '광화문역에 시민들이 숨어 있다. 6주 동안 저 밑에서 버텼어. 우리가 연다.', { dur: 3.6 });

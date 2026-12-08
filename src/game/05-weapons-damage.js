@@ -21,8 +21,12 @@ function updateWeapon(dt) {
     if (best && (!P.lockTgt || P.lockTgt === best || !P.lockTgt.alive)) { if (P.lockSeek !== best) { P.lockSeek = best; P.lockT = 0; } P.lockT += dt; G.beepT = (G.beepT || 0) - dt; if (G.beepT <= 0) { G.beepT = P.lockT > 1.2 ? 0.08 : 0.22; tone({ dur: 0.07, f: P.lockT > 1.2 ? 1760 : 1100, type: 'square', gain: 0.05, wet: 0 }); } if (P.lockT > 1.2) P.lockTgt = best; }
     else { P.lockT = Math.max(0, (P.lockT || 0) - dt * 2); if (P.lockT <= 0) { P.lockTgt = null; P.lockSeek = null; } }
   } else { P.lockT = 0; P.lockTgt = null; P.lockSeek = null; }
+  // an electric multi-barrel (w.spin): the barrels spin up while the trigger is held and run down after; it fires only at speed,
+  // several rounds a frame if need be, so the rate holds at any frame rate
+  if (w.spin) { const hold = ctl && MS.l && !P.noFire; P.spin = clamp((P.spin || 0) + (hold ? dt / 0.3 : -dt / 0.9), 0, 1); if (!hold || P.spin < 0.9) P.fireCd = Math.max(P.fireCd, 0); } else P.spin = 0;
+  if (w.spin && ctl && MS.l && !P.noFire && P.spin >= 0.9) { let n = 0; while (P.fireCd <= 0 && n++ < 6) { const cd = P.fireCd; fireWeapon(w, st); P.fireCd = cd + 60 / w.rpm; } }
   // fire
-  if (ctl && MS.l && !P.noFire && !w.noFire) {
+  else if (ctl && MS.l && !P.noFire && !w.noFire && !w.spin) {
     if (P.sprinting) { P.sprintBlock = 0.3; }
     else if (P.fireCd <= 0 && P.reloadT <= 0 && P.switchT <= 0 && P.throwT <= 0 && P.meleeT <= 0 && P.sprintK < 0.35 && (w.auto || !P.fireLatch)) {
       P.fireLatch = true;
@@ -124,7 +128,7 @@ function fireWeapon(w, st) {
   const a = rand(0, TAU), r = Math.sqrt(Math.random()) * spread;
   const dir = _d.clone().addScaledVector(_r, Math.cos(a) * r).addScaledVector(camera.up.clone().applyQuaternion(camera.quaternion), Math.sin(a) * r).normalize();
   G.hmgShot = !!w.hmg; const hit = hitscan(camera.position, dir, 400, w.dmg, w.head ?? 3, PT); G.hmgShot = false;
-  tracer(worldMz, hit.point, [1, 0.8, 0.45], 500);
+  if (!w.spin || G.stats.shots % 3 === 0) tracer(worldMz, hit.point, [1, 0.8, 0.45], 500); /* a minigun's belt: one tracer in three, still a stream */
   FX.muzzle(worldMz, _d, w.sup ? 0.3 : 1);
   if (!w.sup && SET.sparks !== false) { flashLight(worldMz, 0xffaa50, w.mounted ? 12 : 6, w.mounted ? 14 : 9, 0.05); vmFlash.intensity = w.mounted ? 6 : 3; }
   if (w.mounted && VM.flash && w.vm !== 'none') { const big = w.mounted ? 1.9 : 0.9; VM.flashT = w.mounted ? 0.055 : 0.04; VM.flash.visible = true; VM.flash.rotation.z = rand(0, TAU); VM.flash.scale.set(big * rand(0.8, 1.2), big * rand(0.8, 1.2), big * rand(0.8, 1.3)); } // fire at the muzzle of the gun we hold

@@ -126,7 +126,7 @@ function updatePlayer(dt) {
     if (G.gunCamCockpit && P.ride) G.gunCamCockpit.visible = !on; /* only while seated: off the aircraft the cockpit stays hidden inside the shell */ document.body.classList.toggle('guncam', on); }
   P.punchP = damp(P.punchP, 0, 12, dt); P.punchY = damp(P.punchY, 0, 12, dt);
   const roll = (-fx * 0.012 * (P.sprinting ? 1.8 : 1)) + Math.sin(P.bob) * 0.006 * bobA * (P.sprinting ? 2 : 1);
-  P.roll = damp(P.roll || 0, roll, 6, dt);
+  P.roll = damp(P.roll || 0, roll + (P.ride ? (G.rideRoll || 0) : 0), 6, dt); /* G.rideRoll: the cabin we sit in banking round us */
   camera.rotation.set(P.pitch + P.punchP + rand(-1, 1) * sh * 0.01, P.yaw + P.punchY + rand(-1, 1) * sh * 0.01, P.roll);
   // FOV: base / sprint widen / ADS narrow — smooth
   let tf = baseFov + (P.cam?.fovAdd || 0);
