@@ -1,0 +1,240 @@
+/* ========== 「남쪽으로」 (2026-12 rework): the RPG at 숭례문, on foot to 서울역, the helicopter down the 경부선 to 용산,
+   the roof and the missiles, the rope down the glass, the three K808s, the CH-47 out of 노량진 ========== */
+
+/* a wreck stays where it stopped. Nothing turns it or shoves it after that (a hit tank used to spin on the spot while an enemy
+   tank pushed through it and drove on), and enemy armour that comes up to it halts short of it */
+function m7Pin(v) {
+  if (v.m7pin) return; v.m7pin = true; const p = v.pos.clone(), yaw = v.yaw; v.path = null; v.stopped = true; v.speed = 0; v.cs = 0; v.o.anchor = true; v.armed = false;
+  G.updaters.push(() => { if (!v.m.root.parent || G.mode !== 'play') return true; v.pos.x = p.x; v.pos.z = p.z; v.yaw = yaw; v.m.root.position.x = p.x; v.m.root.position.z = p.z; v.m.root.rotation.y = yaw; if (v.syncCol) v.syncCol();
+    for (const e of G.vehicles) if (e !== v && e.alive && !e.air && e.team !== v.team && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 18) { e.stopped = true; e.speed = 0; } });
+}
+/* a hit vehicle of ours: it brakes and skids off its line to the kerb under its own momentum, then burns where it stops */
+function m7Lose(v, side = 1, o = {}) {
+  if (!v || v.m7pin) return; const q = hgQ(v.pos, v.q || hgQ(v.pos)), fwd = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), rt = v3(-fwd.z, 0, fwd.x);
+  if (!o.quiet) { explode(v.pos.clone().add(v3(0, 1.6, 0)), { noPlayer: true, size: 3.4, dmg: 0, vdmg: 0, radius: 1 }); SFX.explosion(v.pos, 2); }
+  v.invuln = true; v.armed = false; if (v.snd) { v.snd.stop(); v.snd = null; }
+  const burnt = mat('burnt', { color: 0x1d1b19, rough: 1 }); v.m.root.traverse((c) => { if (c.isMesh && !c.material.transparent && !(v.m.inside && isChildOf(c, v.m.inside))) c.material = burnt; });
+  let sp = Math.max(2, v.cs || 6), t = 0; const p0 = v.pos.clone(), y0 = v.yaw, slew = side * rand(0.25, 0.45); let d = 0, lat = 0;
+  G.updaters.push((dt) => { t += dt; sp = Math.max(0, sp - 9 * dt); d += sp * dt; lat = Math.min(lat + sp * dt * 0.35, 3.2); const k = smooth(Math.min(1, t / 1.6));
+    v.pos.set(p0.x + fwd.x * d + rt.x * lat * side, v.pos.y, p0.z + fwd.z * d + rt.z * lat * side); v.yaw = y0 + slew * k; v.m.root.position.copy(v.pos); v.m.root.rotation.y = v.yaw; if (v.syncCol) v.syncCol();
+    if (sp <= 0) { m7Pin(v); addEmitter(v.pos.clone().add(v3(0, 1.8, 0)), 'fire', 1.4, 24, 120); addEmitter(v.pos.clone().add(v3(0, 3, 0)), 'smoke', 1.6, 3, 160); return true; } });
+  addEmitter(v.pos.clone().add(v3(0, 2, 0)), 'smoke', 1.2, 3, 4);
+}
+function isChildOf(c, p) { for (let o = c; o; o = o.parent) if (o === p) return true; return false; }
+/* an enemy rocket from a window: the backblast, a smoke line across the street, the hit */
+function m7Rocket(from, to, dur = 0.55, onHit) {
+  let t = 0; const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6).rotateX(Math.PI / 2), mat('gunM', { color: 0x1a1b1c })); G.world.add(m); m.position.copy(from); m.lookAt(to);
+  for (let i = 0; i < 10; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-2, 2), vy: rand(-0.5, 1.5), vz: rand(-2, 2), life: rand(1, 2), size: 0.8, size1: 2.6, alpha: 0.4, color: [0.7, 0.68, 0.64], drag: 1.2 });
+  SFX.rpg ? SFX.rpg(from) : SFX.metal(from); let prev = from.clone();
+  G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur), p = from.clone().lerp(to, k); p.y += Math.sin(k * Math.PI) * 0.6; m.position.copy(p); FX.heavyTrail(prev, p, 0.6); prev = p;
+    if (k >= 1) { G.world.remove(m); if (onHit) onHit(p); return true; } });
+}
+
+/* ---------------- 1. the RPG: knocked off the gun into the hull, smoke and fire inside, the rear ramp jammed, kicked open, out onto the road ---------------- */
+function m7HullFire(v) {
+  const r = v.m.root, ins = v.m.inside; if (!ins) return; ins.visible = true; if (v.m.doorway) v.m.doorway.visible = true;
+  const lamp = holdLight(); if (lamp) { lamp.color.set(0xff6020); lamp.distance = 7; lamp.decay = 1.5; }
+  let t = 0; G.updaters.push((dt) => { if (!r.parent || G.mode !== 'play' || !v.m7fire) { if (lamp) releaseLight(lamp); return true; } t += dt;
+    if (lamp) { r.localToWorld(lamp.position.set(0.2, 1.4, -0.4)); lamp.intensity = 2.2 + Math.sin(t * 17) * 0.6 + Math.random() * 0.8; }
+    /* the engine bay forward of the compartment is burning: flame licks back through the bulkhead and the smoke rolls along the roof */
+    if (Math.random() < 0.7) { const p = r.localToWorld(v3(rand(-0.5, 0.6), rand(0.9, 1.6), rand(-0.6, -0.1))); particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-0.3, 0.3), vy: rand(0.4, 1.2), vz: rand(-0.3, 0.3), life: rand(0.3, 0.6), size: rand(0.12, 0.25), size1: 0.05, color: [1, rand(0.45, 0.7), 0.2] }); }
+    if (Math.random() < 0.6) { const p = r.localToWorld(v3(rand(-0.9, 0.9), rand(1.4, 1.9), rand(-0.4, 3))); particle({ x: p.x, y: p.y, z: p.z, vx: rand(-0.2, 0.2), vy: rand(-0.05, 0.1), vz: rand(-0.2, 0.6), life: rand(2.5, 4), size: rand(0.3, 0.5), size1: rand(1, 1.6), alpha: 0.32, color: [0.16, 0.15, 0.14], drag: 0.6 }); }
+    if (Math.random() < 0.04) { const p = r.localToWorld(v3(0.6, 1.5, 0.4)); for (let i = 0; i < 8; i++) particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-1.5, 1.5), vy: rand(-2, 1), vz: rand(-1.5, 1.5), life: 0.4, size: 0.05, color: [1, 0.8, 0.4], grav: 9 }); SFX.metal(p); } });
+}
+async function m7RpgEscape(S, v) {
+  const r = v.m.root; v.m7fire = true;
+  /* the hit: the right side forward, a white flash, the hull bucks; we are thrown down out of the hatch onto the compartment floor */
+  G.shake += 2.4; SFX.explosion(v.pos, 3); flashLight(v.pos.clone().add(v3(0, 2, 0)), 0xffb060, 160, 60, 0.35); explode(r.localToWorld(v3(1.4, 1.4, -1.8)), { noPlayer: true, size: 3.2, dmg: 0, vdmg: 0, radius: 1 });
+  S.take('k21mg'); P.locked = true; P.noFire = true; P.hideVM = true; handsSet('brace'); S.tween(0.6, (k) => { HANDS.k = k * 0.3; });
+  m7HullFire(v); k808Hatch(v, false, 0.25);
+  { const o0 = P.ride.off.slice(), fall = [0.25, 0.66, 1.45]; S.tween(0.5, (k) => { for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(o0[j], fall[j], k * k); P.prone = k * 0.7; }, (k) => k).then(() => { G.shake += 1.1; SFX.impact(P.pos.clone()); }); }
+  const env0 = Object.assign({}, G.env); S.env({ exposure: (env0.exposure ?? 1) * 0.6 }); S.fade(0.65, 0.12); S.blur(8, 0.2); SFX.ring && SFX.ring(6); G.ringT = 5;
+  { const y0 = P.yaw, p0 = P.pitch; let t = 0; G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 4), w = (1 - k) * 0.08; P.yaw = y0 + angDiff(y0, v.yaw + 0.5) * smooth(k) + Math.sin(t * 1.4) * w; P.pitch = lerp(p0, 0.75, smooth(k)) + Math.sin(t * 0.8 + 1) * w * 0.7; return t >= 4; }); }
+  await S.wait(1.2); S.fade(0.35, 0.8); await S.wait(0.9); S.fade(0.55, 0.6); await S.wait(0.6); S.fade(0.15, 1.2); S.blur(3, 1.4);
+  await S.say('서한준', '콜록… 콜록…', { dur: 1.8 }); handsSet(null);
+  S.fade(0, 1.2); S.blur(0, 2);
+  await S.say('한지운 하사', '서한준! 살아 있으면 뒷문 열어! 불붙는다, 빨리!', { dur: 2.8, act: 'beckon' });
+  /* round on the floor to the rear: the ramp's lever is jammed; both hands on the plate, shove, it gives and drops onto the road */
+  P.crouchOn = true; { const y0 = P.yaw, p0 = P.pitch; await S.tween(1.1, (k) => { P.yaw = y0 + angDiff(y0, v.yaw) * smooth(k); P.pitch = lerp(p0, 0.02, smooth(k)); P.prone = lerp(0.7, 0.35, k); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp([0.25, 0.66, 1.45][j], [0.1, 0.66, 3.6][j], smooth(k)); }); }
+  handsSet('push'); for (let i = 0; i < 2; i++) { await S.tween(0.45, (k) => { HANDS.k = 0.15 + Math.sin(k * Math.PI) * 0.15; }); SFX.metal(P.pos.clone()); G.shake += 0.15; }
+  await S.tween(0.6, (k) => { HANDS.k = 0.3 + k * 0.7; }); k808Ramp(v, true, 0.7); await S.wait(0.4); G.shake += 0.3; SFX.impact(v.pos); handsSet(null);
+  for (let i = 0; i < 20; i++) { const p = r.localToWorld(v3(rand(-0.6, 0.6), rand(1, 1.8), 4.5)); particle({ x: p.x, y: p.y, z: p.z, vx: rand(-0.6, 0.6), vy: rand(0.5, 1.6), vz: 0, life: rand(2, 4), size: 0.5, size1: 2.2, alpha: 0.35, color: [0.18, 0.17, 0.16], drag: 0.8 }); }
+  /* out: down the ramp on hands and knees into the air, onto the road; a hand on the tarmac, up */
+  handsSet('crawl'); const out = v.pos.clone().add(v3(Math.sin(v.yaw) * (v.size[2] + 2.4), 0, Math.cos(v.yaw) * (v.size[2] + 2.4))); out.y = G.groundAt(out.x, out.z);
+  const loc = r.worldToLocal(out.clone()); const way = [P.ride.off.slice(), [0.12, 0.6, 4.0], [0.12, 0.1, 4.9], [loc.x, loc.y, loc.z]];
+  await S.tween(2.2, (k) => { HANDS.k = (k * 4) % 1; const f = k * (way.length - 1), i = Math.min(way.length - 2, Math.floor(f)), u = smooth(f - i); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(way[i][j], way[i + 1][j], u); P.prone = lerp(0.35, 0.6, k); if (Math.random() < 0.05) SFX.step(false); }, (k) => k);
+  P.ride = null; setPlayer(out.x, out.z, v.yaw + Math.PI); P.pitch = 0.1; P.prone = 0.6; handsSet('brace'); await S.tween(0.9, (k) => { HANDS.k = k; P.prone = lerp(0.6, 0, smooth(k)); });
+  handsSet(null); P.crouchOn = false; P.prone = 0; P.locked = false; P.noFire = false; P.hideVM = false; S.env({ exposure: env0.exposure ?? 1 });
+  S.give('rifle');
+}
+
+/* ---------------- helicopters of our own: we fly them by hand (path, speed, heading, bank), not through Vehicle ---------------- */
+function m7HeliObj(mesh, o = {}) {
+  const H = { m: mesh, root: mesh.root, pos: mesh.root.position, yaw: o.yaw || 0, roll: 0, pitch: 0, vel: v3(), sp: 0, yawRate: 0, spin: 1, alive: true,
+    wob: { f: [rand(0.25, 0.5), rand(0.6, 1.1), rand(0.3, 0.6), rand(0.4, 0.8)], p: [rand(0, 6.3), rand(0, 6.3), rand(0, 6.3), rand(0, 6.3)], a: o.wob || [0.5, 0.25, 0.035, 0.025] } };
+  mesh.root.rotation.order = 'YXZ'; G.world.add(mesh.root); H.snd = makeLoop('rotor');
+  G.updaters.push((dt) => { if (!H.alive || G.mode !== 'play' || !H.root.parent) { H.snd.stop(); return true; }
+    const rs = dt * 28 * H.spin; if (mesh.rotor) mesh.rotor.rotation.y += rs; if (mesh.tail) mesh.tail.rotation.x += dt * 40 * H.spin; if (mesh.rotors) mesh.rotors.forEach((ro, i) => { ro.rotation.y += rs * (i ? -1 : 1) * 0.8; });
+    H.snd.at(H.pos, 90, 1.3 * Math.max(0.2, H.spin), 46); });
+  return H;
+}
+/* the flight: along a curve at a speed that builds and bleeds off with weight; the nose swings onto the new heading first and the
+   body rolls into the turn after it, the nose dips as she accelerates and comes up to slow; each airframe drifts and bobs on its own */
+function m7Fly(H, pts, o = {}) {
+  const cur = new THREE.CatmullRomCurve3(pts.map((p) => p.clone()), false, 'centripetal', 0.5), L = cur.getLength(), cruise = o.speed || 38, acc = o.acc || 5, dec = o.dec || 4;
+  let u = 0, sp = H.sp || 0, done = false; H.flying = true; const tok = G.token;
+  return new Promise((res) => G.updaters.push((dt) => {
+    if (G.token !== tok || G.mode !== 'play') { res(); return true; }
+    const left = L - u, vmax = Math.min(o.speedAt ? o.speedAt(u / L, cruise) : cruise, Math.sqrt(Math.max(0, 2 * dec * left)) + (o.endSpeed || 0.6)), a = clamp((vmax - sp) * 1.4, -dec, acc);
+    sp = Math.max(0.4, sp + a * dt); u = Math.min(L, u + sp * dt); H.sp = sp;
+    const p = cur.getPointAt(u / L), tn = cur.getTangentAt(Math.min(0.999, u / L)), want = o.faceEnd !== undefined && left < (o.faceDist || 40) ? o.faceEnd : Math.atan2(-tn.x, -tn.z);
+    const rate = clamp(angDiff(H.yaw, want) * (o.turn || 1.3), -(o.maxRate || 0.7), o.maxRate || 0.7); H.yawRate = damp(H.yawRate, rate, 3.2, dt); H.yaw += H.yawRate * dt;
+    const bank = clamp(H.yawRate * sp * 0.045, -0.62, 0.62); H.roll = damp(H.roll, bank, 1.6, dt); /* the roll comes after the nose */
+    H.pitch = damp(H.pitch, clamp(-a * 0.035 - sp * 0.0025, -0.28, 0.16), 2.2, dt);
+    H.vel.subVectors(p, H.pos).divideScalar(Math.max(dt, 1e-4)); m7HeliPose(H, p, dt);
+    if (u >= L - 0.05 && !done) { done = true; H.flying = false; res(); return !o.hold; }
+    if (done) return true;
+  }));
+}
+function m7HeliPose(H, p, dt) {
+  const w = H.wob, t = G.time, k = H.calm ? 0.35 : 1, lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k, up = Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
+  H.root.position.set(p.x + Math.cos(H.yaw) * lat, p.y + up, p.z - Math.sin(H.yaw) * lat);
+  H.root.rotation.set(H.pitch + Math.sin(t * w.f[3] + w.p[3]) * w.a[3] * k, H.yaw, -H.roll + Math.sin(t * w.f[2] + w.p[2]) * w.a[2] * k);
+  /* sat inside her: the world tilts with the airframe (the camera turns with her bank and nose) */
+  if (P.ride && P.ride.obj === H.root) { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(H.root.rotation.x, 0, H.root.rotation.z, 'YXZ')), qy = new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), H.yaw); G.camTilt = qy.clone().multiply(q).multiply(qy.invert()); }
+  else if (G.camTilt && (!P.ride || !P.ride.obj || !P.ride.obj.userData.m7heli)) G.camTilt = null;
+}
+/* hold her in a hover over a spot (settling onto it when low), until stop() */
+function m7Hover(H, at, yaw, o = {}) {
+  let on = true; const tok = G.token;
+  G.updaters.push((dt) => { if (!on || G.token !== tok || G.mode !== 'play') return true; H.yawRate = damp(H.yawRate, clamp(angDiff(H.yaw, yaw) * 0.8, -0.4, 0.4), 3, dt); H.yaw += H.yawRate * dt; H.roll = damp(H.roll, H.yawRate * 0.3, 2, dt); H.pitch = damp(H.pitch, o.pitch || 0, 2, dt); H.sp = 0;
+    const p = H.pos.clone(); p.x = damp(p.x, at.x, 1.5, dt); p.z = damp(p.z, at.z, 1.5, dt); p.y = damp(H.root.position.y, at.y, 1.2, dt); m7HeliPose(H, p, dt); });
+  return { stop() { on = false; } };
+}
+/* the cabin of the 수리온 from inside: the shell is hidden while we sit in it and this drawn instead (floor, benches, the bulkhead
+   behind the pilots, the roof, the right-hand wall with its windows, the left door open) */
+function m7UhCabin(H) {
+  const g = new THREE.Group(); H.root.add(g); g.visible = false; const body = H.root.children[0];
+  const M = (c, r = 0.85, mt = 0.1) => mat('m7cab' + c, { color: c, rough: r, metal: mt }), shell = M(0x7a8078), dark = M(0x2c302c), seat = M(0x4a5040, 0.95), frame = M(0x505650, 0.6, 0.3);
+  const B = (w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(boxGeo(w, h, d), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); g.add(me); return me; };
+  B(2.0, 0.06, 4.2, dark, 0, -1.0, 0.3); B(2.0, 0.06, 4.2, shell, 0, 1.15, 0.3); B(0.06, 2.1, 4.2, shell, 1.02, 0.07, 0.3); B(2.0, 2.1, 0.06, shell, 0, 0.07, 2.4); B(2.0, 1.3, 0.06, shell, 0, 0.5, -1.75);
+  for (const z of [-0.6, 0.7]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.5), mat('m7cabGl', { color: 0x9ab0b8, rough: 0.05, transparent: true, opacity: 0.12, depthWrite: false })); w.position.set(1.0, 0.45, z); w.rotation.y = -Math.PI / 2; g.add(w); }
+  B(1.9, 0.12, 0.5, seat, 0, -0.55, 2.05); B(1.9, 0.6, 0.1, seat, 0, -0.2, 2.32); B(0.5, 0.12, 2.6, seat, 0.7, -0.55, 0.3); B(0.1, 0.6, 2.6, seat, 0.93, -0.2, 0.3);
+  B(0.05, 2.1, 0.06, frame, -1.03, 0.07, -0.8); B(0.05, 2.1, 0.06, frame, -1.03, 0.07, 1.2); B(0.05, 0.06, 2.0, frame, -1.03, 1.1, 0.2); B(0.05, 0.06, 2.0, frame, -1.03, -0.98, 0.2);
+  for (const z of [-0.2, 0.6, 1.4]) B(0.03, 0.03, 0.03, M(0xd0c040), -0.2, 1.1, z);
+  /* the two pilots' backs and helmets through the gap in the bulkhead */
+  for (const s of [-1, 1]) { const pm = makeSoldierMesh(G.allyStyle || 'rok'); poseSoldier(pm, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1); pm.legL.rotation.x = pm.legR.rotation.x = 1.45; pm.kneeL.rotation.x = pm.kneeR.rotation.x = -1.45; pm.hips.position.y = 0.5; pm.root.position.set(s * 0.45, -1.0, -2.3); pm.root.rotation.y = 0; g.add(pm.root); }
+  const tok = G.token; G.updaters.push(() => { if (G.token !== tok || !H.root.parent) return true; const r = !!(P.ride && P.ride.obj === H.root); g.visible = r; if (body) body.visible = !r; });
+  return g;
+}
+function m7Uh(x, y, z, yaw = 0) { const m = makeHeliMesh(0x3e4336, false, true); m.root.scale.setScalar(1.5); m.root.position.set(x, y, z); const H = m7HeliObj(m, { yaw }); H.root.userData.m7heli = true; m7HeliPose(H, v3(x, y, z), 0); return H; }
+/* men seated in the cabin (built when we climb in): their bodies sway with the airframe */
+function m7Seated(parent, list, sc = 1) {
+  const rigs = list.map(([name, x, y, z, ry]) => { const m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(name) }); poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1);
+    m.hips.position.y = 0.5; m.legL.rotation.x = m.legR.rotation.x = 1.45; m.kneeL.rotation.x = m.kneeR.rotation.x = -1.45; m.torso.rotation.x = 0.1; if (m.gun) { m.gun.rotation.x = -1.2; m.gun.position.set(0.05, 0.2, -0.3); }
+    m.root.scale.setScalar(sc); m.root.position.set(x, y, z); m.root.rotation.y = ry; parent.add(m.root); return m; });
+  let t = rand(0, 4); G.updaters.push((dt) => { if (!rigs[0] || !rigs[0].root.parent) return true; t += dt; rigs.forEach((m, i) => { m.torso.rotation.z = Math.sin(t * 1.6 + i) * 0.035; m.head.rotation.x = 0.08 + Math.sin(t * 0.9 + i * 2) * 0.06; m.head.rotation.y = Math.sin(t * 0.37 + i * 1.7) * 0.25; }); });
+  return { rigs, remove() { for (const m of rigs) if (m.root.parent) m.root.parent.remove(m.root); } };
+}
+/* climbing in at the open door: up to the sill, a hand on the grab handle, a step up, turn and sit on the bench facing out */
+async function m7HeliBoard(S, H, seat = [-0.25, -0.62, 0.55]) {
+  const r = H.root; r.updateMatrixWorld(true); const here = r.worldToLocal(P.pos.clone());
+  P.ride = { obj: r, off: [here.x, here.y, here.z] }; P.locked = true; P.noFire = true;
+  const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts], y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], smooth(u)); if (look) { P.yaw = y0 + angDiff(y0, H.yaw + look[0]) * smooth(k); P.pitch = lerp(p0, look[1], smooth(k)); } }, (k) => k); };
+  await walk([[-1.9, -1.55, 0.3]], 0.7, [-Math.PI / 2, -0.1]);
+  handsSet('ladder'); HANDS.dir = 1; SFX.metal(P.pos.clone()); await walk([[-1.35, -1.35, 0.3], [-0.9, -1.0, 0.35]], 0.9, [-Math.PI / 2 + 0.6, 0.05]); handsSet(null); SFX.step(false);
+  P.crouchOn = true; await walk([[-0.4, -0.95, 0.6], seat], 1.0, [Math.PI / 2 + Math.PI, -0.05]); /* turn round and drop onto the bench, looking out of the door */
+  P.ride = { obj: r, off: seat }; P.locked = false; P.noFire = false; P.crouchOn = false;
+}
+/* out of the door again: up off the bench, a hand on the frame, a step down onto whatever is under the skids */
+async function m7HeliOut(S, H, to) {
+  const r = H.root; r.updateMatrixWorld(true); P.locked = true; P.noFire = true; const loc = r.worldToLocal(to.clone());
+  const a = P.ride.off.slice(), segs = [a, [-0.7, -0.95, 0.4], [-1.25, -1.15, 0.35], [loc.x, loc.y, loc.z]], y0 = P.yaw;
+  handsSet('brace'); await S.tween(1.6, (k) => { HANDS.k = k; const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = smooth(f - i); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); P.yaw = y0 + angDiff(y0, H.yaw + Math.PI / 2) * smooth(k); }, (k) => k);
+  handsSet(null); P.ride = null; G.camTilt = null; setPlayer(to.x, to.z, H.yaw + Math.PI / 2, to.y); P.locked = false; P.noFire = false; SFX.step(false); P.landV = -0.8;
+}
+
+/* ---------------- the CH-47 class tandem-rotor transport: long boxy hull, two pylons, three-bladed rotors, a rear ramp ---------------- */
+function m7Chinook() {
+  const M = vmats(0x4a5040), root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const hull = (() => { const g = new THREE.BoxGeometry(3.7, 3.5, 15, 1, 1, 6); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = p.getX(i); if (y > 1) p.setX(i, x * 0.9); } g.computeVertexNormals(); return g; })();
+  mk(body, hull, M.m, 0, 0, 0); mk(body, VB(3.4, 0.3, 14.6), M.m2, 0, 1.85, 0);
+  /* the nose: a rounded cab with its glazing, the window line down the side */
+  mk(body, vg('chNose', () => new THREE.SphereGeometry(1.85, 18, 12, 0, TAU, 0, Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.95, 0.9)), M.m, 0, 0.0, -7.5);
+  mk(body, VB(3.0, 1.0, 1.2), M.gl, 0, 0.75, -8.1, -0.45); for (const s of [-1, 1]) { mk(body, VB(0.05, 0.8, 1.2), M.gl, s * 1.68, 0.6, -7.6); for (let i = 0; i < 6; i++) mk(body, VB(0.05, 0.45, 0.45), M.gl, s * 1.86, 0.55, -5 + i * 1.6); }
+  /* pylons: low at the front, tall at the back over the engines; the engine pods either side of the aft pylon */
+  mk(body, VB(1.6, 0.9, 2.6), M.m2, 0, 2.3, -5.6); mk(body, vg('chPylA', () => { const g = new THREE.BoxGeometry(2.0, 2.6, 4.2); g.translate(0, 1.3, 0); return g; }), M.m2, 0, 1.75, 5.6);
+  for (const s of [-1, 1]) { mk(body, vg('chEng', () => { const g = new THREE.CylinderGeometry(0.55, 0.6, 3.6, 14); g.rotateX(Math.PI / 2); return g; }), M.m2, s * 1.55, 3.1, 5.2); mk(body, VC(0.45, 0.45, 0.3, 12), M.dk, s * 1.55, 3.1, 7.0, Math.PI / 2); }
+  /* sponsons with the fuel, four-wheel gear */
+  for (const s of [-1, 1]) { mk(body, VB(0.7, 0.9, 7.5), M.m, s * 2.1, -1.2, 0.8); for (const z of [-4.2, 3.6]) mk(body, vg('chWh', () => { const g = new THREE.CylinderGeometry(0.45, 0.45, 0.3, 14); g.rotateZ(Math.PI / 2); return g; }), M.rub, s * 1.5, -2.05, z); }
+  const rotors = [rotorAssembly(root, 2.95, 9.0, 3, M, -5.6), rotorAssembly(root, 4.75, 9.0, 3, M, 5.6)];
+  /* the rear ramp: hinged at the floor; open it hangs down to the ground behind */
+  const ramp = new THREE.Group(); ramp.position.set(0, -1.7, 7.5); body.add(ramp); mk(ramp, VB(3.0, 0.14, 3.2), M.m2, 0, 0, 1.6); for (const s of [-1, 1]) mk(ramp, VB(0.1, 0.4, 3.2), M.m, s * 1.45, 0.2, 1.6);
+  ramp.rotation.x = -1.45; /* shut: up in the opening */
+  /* the cabin inside: floor, red troop seats along both walls, the strip lights; shown while the ramp is down or we are inside */
+  const ins = new THREE.Group(); body.add(ins); const red = mat('chSeat', { color: 0x8a2a22, rough: 0.9 }), dk = mat('chIn', { color: 0x3a3e36, rough: 0.9 }), lamp = basicMat('chLamp', 0xffe0b0);
+  mk(ins, VB(3.4, 0.08, 14), dk, 0, -1.68, 0.4); mk(ins, VB(3.3, 0.06, 14), dk, 0, 1.6, 0.4); for (const s of [-1, 1]) { mk(ins, VB(0.06, 3.2, 14), dk, s * 1.72, 0, 0.4); mk(ins, VB(0.45, 0.08, 11), red, s * 1.4, -1.15, 0.6); mk(ins, VB(0.06, 0.6, 11), red, s * 1.66, -0.75, 0.6); }
+  mk(ins, VB(3.4, 3.2, 0.08), dk, 0, 0, -6.6); for (let z = -5.5; z < 7; z += 2.4) mk(ins, VB(0.1, 0.05, 1.2), lamp, 0, 1.55, z);
+  const mesh = { root, body, rotors, ramp, inside: ins };
+  return mesh;
+}
+function m7ChRamp(C, open, dur = 2) { const r = C.m.ramp, a0 = r.rotation.x, a1 = open ? 0.18 : -1.45; let t = 0; SFX.metal(C.pos); return new Promise((res) => G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); r.rotation.x = lerp(a0, a1, e); if (k >= 1) { res(); return true; } })); }
+
+/* ---------------- the rope down 용산역's glass drum ---------------- */
+/* boots and shins in the world at our feet: looking down off the rope you see them braced on the glass */
+function m7Boots() {
+  const g = new THREE.Group(), bm = mat('m7boot', { color: 0x1e1d1a, rough: 0.9 }), pm = mat('m7leg', { map: 'rok' });
+  const legs = [-1, 1].map((s) => { const leg = new THREE.Group(); g.add(leg); const shin = new THREE.Mesh(boxGeo(0.13, 0.13, 0.62), pm); shin.position.z = -0.31; leg.add(shin); const boot = new THREE.Mesh(boxGeo(0.12, 0.14, 0.3), bm); boot.position.set(0, -0.02, -0.68); leg.add(boot); return leg; });
+  G.world.add(g); return { g, legs };
+}
+async function m7Rappel(S, o) {
+  /* o: top (anchor on the roof edge), out (unit vector away from the wall), yGlass (where the glass ends; below it the rope hangs free), ground */
+  const out = o.out, side = v3(-out.z, 0, out.x), ropeX = o.top.x + out.x * 0.35, ropeZ = o.top.z + out.z * 0.35;
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6), mat('m7rope', { color: 0x2c4a2a, rough: 0.8 })); G.world.add(rope);
+  const anchor = new THREE.Group(); G.world.add(anchor); const B = m7Boots();
+  const lean = { d: 0.85, y: o.top.y + 0.6 }; let swing = 0, contact = 1;
+  const yaw = Math.atan2(out.x, out.z); /* facing the wall */
+  const place = () => { const eye = v3(ropeX + out.x * lean.d, lean.y, ropeZ + out.z * lean.d); anchor.position.set(eye.x, eye.y - 1.62, eye.z);
+    const ropeTop = v3(ropeX, o.top.y + 0.2, ropeZ), ropeBot = v3(ropeX + out.x * lean.d * 0.7, Math.max(o.ground + 0.05, lean.y - 30), ropeZ + out.z * lean.d * 0.7), mid = ropeTop.clone().add(ropeBot).multiplyScalar(0.5);
+    rope.position.copy(mid); rope.scale.y = ropeTop.distanceTo(ropeBot); rope.quaternion.setFromUnitVectors(v3(0, 1, 0), ropeTop.clone().sub(ropeBot).normalize());
+    /* the legs from the hips (under the eye) out to the glass: feet planted on it while there is glass, hanging below once there is none */
+    const hip = eye.clone().add(v3(0, -0.95, 0)), wallD = o.free && lean.y < o.yGlass + 1.2 ? lean.d + 0.2 : 0.02, foot = v3(ropeX + out.x * wallD - out.x * 0.35, hip.y - (contact ? 0.25 : 0.85), ropeZ + out.z * wallD - out.z * 0.35);
+    B.g.position.copy(hip); B.legs.forEach((l, i) => { const f = foot.clone().addScaledVector(side, (i ? 1 : -1) * 0.17 + Math.sin(swing + i) * 0.02), off = side.clone().multiplyScalar((i ? 1 : -1) * 0.12); l.position.copy(off); const loc = f.sub(hip).sub(off), len = loc.length(); l.quaternion.setFromUnitVectors(v3(0, 0, -1), loc.normalize()); l.scale.set(1, 1, Math.max(0.6, len / 0.8)); }); };
+  place(); P.ride = { obj: anchor, off: [0, 0, 0] }; P.locked = true; P.noFire = true; P.yaw = yaw; P.pitch = -0.35; handsSet('rope'); HANDS.k = 0;
+  const tween = (dur, fn) => S.tween(dur, (k) => { fn(k); place(); }, (k) => k);
+  /* clip in at the edge, then step back off it: lean out over the drop until the body is near flat, feet on the glass */
+  SFX.metal(o.top.clone()); await S.wait(0.5);
+  { const y0 = P.pitch; await tween(1.6, (k) => { lean.d = lerp(0.85, 1.05, smooth(k)); lean.y = o.top.y + lerp(0.6, -0.55, smooth(k)); P.pitch = lerp(y0, -0.95, smooth(k)); }); }
+  await S.say('윤하린 중사', '브레이크 손 놓지 마. 천천히 끊어서 내려가.', { dur: 2.6 });
+  /* bounds: push off the glass, let the rope run through the brake hand for a couple of metres, plant the feet again; take up, settle */
+  let y = lean.y; const drops = o.drops || [3.2, 4.4, 4.6, 4.8, 4.2];
+  for (let i = 0; i < drops.length && y > o.yGlass + 1; i++) { const h = Math.min(drops[i], y - o.yGlass - 0.5), y0 = y;
+    await tween(0.35, (k) => { lean.d = 1.05 + Math.sin(k * Math.PI / 2) * 0.55; contact = 1 - k; HANDS.k = k * 0.4; P.pitch = lerp(-0.95, -0.7, k); }); SFX.step(false);
+    await tween(0.7 + h * 0.06, (k) => { const e = k < 0.75 ? (k / 0.75) * (k / 0.75) * 0.9 : 0.9 + (1 - Math.pow(1 - (k - 0.75) / 0.25, 2)) * 0.1; lean.y = y0 - h * e; lean.d = 1.6 - smooth(k) * 0.55; swing += 0.05; HANDS.k = 0.4 + Math.sin(k * Math.PI) * 0.6; P.pitch = lerp(-0.7, -1.05, k); if (Math.random() < 0.12) SFX.click(); });
+    contact = 1; y = y0 - h; G.shake += 0.08; SFX.step(false); HANDS.k = 0; await tween(0.35 + rand(0, 0.15), (k) => { P.pitch = lerp(-1.05, -0.92, smooth(k)); lean.d = 1.05; }); }
+  /* under the drum the glass ends: feet come off, a slow free hang down the last metres, turning a little on the rope */
+  o.free = true; contact = 0; const yf = y;
+  await tween(Math.max(1.6, (yf - o.ground - 1.62) * 0.32), (k) => { lean.y = lerp(yf, o.ground + 1.62, smooth(k)); lean.d = lerp(1.05, 0.55, smooth(k)); P.yaw = yaw + Math.sin(k * 5) * 0.12; P.pitch = lerp(-0.92, -0.2, smooth(k)); HANDS.k = 0.3; });
+  SFX.step(false); P.landV = -1; G.shake += 0.1; HANDS.k = 0; await S.wait(0.3);
+  /* unclip, step back off the rope */
+  handsSet(null); G.world.remove(B.g); P.ride = null; const fp = anchor.position.clone(); setPlayer(fp.x, fp.z, yaw + Math.PI); P.locked = false; P.noFire = false;
+  return { rope };
+}
+/* a man of ours going down his own rope beside us: a puppet hanging off the line, feet on the glass, bounding; at the bottom he is a soldier again */
+function m7RopeMan(S, name, top, out, yGlass, ground, delay, done) {
+  const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6), mat('m7rope', { color: 0x2c4a2a, rough: 0.8 })); G.world.add(rope);
+  const m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(name) }); G.world.add(m.root); poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1);
+  const yaw = Math.atan2(out.x, out.z); let y = top.y - 0.6, t = -delay, ph = 'wait', d = 0.9; const drops = []; let hT = 0, h0 = y, hh = 0;
+  G.updaters.push((dt) => { if (G.mode !== 'play') return true; t += dt; if (t < 0) { m.root.visible = false; return; } m.root.visible = true;
+    if (ph === 'wait' || ph === 'stand') { ph = 'stand'; if (t > 0.9) { ph = 'hang'; hT = 0; } }
+    else if (ph === 'hang') { hT += dt; if (hT > 0.5) { ph = 'drop'; hT = 0; h0 = y; hh = Math.min(rand(3.6, 5.2), y - ground - 0.2); } }
+    else if (ph === 'drop') { hT += dt; const k = Math.min(1, hT / (0.75 + hh * 0.06)); y = h0 - hh * (k * k * (3 - 2 * k)); d = 0.9 + Math.sin(k * Math.PI) * 0.6; if (k >= 1) { ph = y > ground + 0.3 ? 'hang' : 'down'; hT = 0; SFX.step(false); } }
+    else if (ph === 'down') { G.world.remove(m.root); G.world.remove(rope); if (done) done(v3(top.x + out.x * 1.3, ground, top.z + out.z * 1.3)); return true; }
+    const free = y < yGlass, px = top.x + out.x * (free ? 0.4 : d), pz = top.z + out.z * (free ? 0.4 : d);
+    m.root.position.set(px, Math.max(ground, y - 1.05), pz); m.root.rotation.set(0, yaw, 0);
+    /* sat back in the harness: legs out level to the wall while on the glass, hanging under him below it */
+    m.legL.rotation.x = m.legR.rotation.x = free ? 0.3 : 1.35; m.kneeL.rotation.x = m.kneeR.rotation.x = free ? -0.2 : -0.25; m.torso.rotation.x = free ? 0.05 : -0.35; m.hips.position.y = 0.9;
+    if (m.armL) { m.armL.quaternion.setFromAxisAngle(v3(1, 0, 0), -2.6); m.armR.quaternion.setFromAxisAngle(v3(1, 0, 0), -0.4); }
+    rope.position.set(top.x + out.x * 0.35, (top.y + Math.max(ground, y - 0.4)) / 2, top.z + out.z * 0.35); rope.scale.y = Math.max(0.1, top.y - Math.max(ground, y - 0.4)); });
+  return rope;
+}
