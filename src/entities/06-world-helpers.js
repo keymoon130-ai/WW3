@@ -47,7 +47,7 @@ function allyDownLine(a) {
   const sp = near[0]; if (!sp) return;
   const full = personOf(a.name), given = full.length > 2 ? full.slice(1) : full, rk = (a.name.split(' ')[1] || '');
   const lines = rankOf(sp.name) > rankOf(a.name) ? [`${vocative(given)}!`, `${full}! 젠장!`, `${full} 쓰러졌다!`, `${vocative(given)}! 정신 차려!`] : [`${full} ${rk}님!`, `${rk}님이 당했습니다!`, `${full} ${rk}님 쓰러졌습니다!`];
-  setGameTimeout(() => { if (sp.alive) subtitle(sp.name, pick(lines), 2); }, 0.6);
+  setGameTimeout(() => { if (sp.alive) bark(sp.name, pick(lines), 2); }, 0.6);
 }
 function alertNear(src, r) { for (const a of G.actors) { if (!a.alive || a.team !== 'enemy' || a === src || a.state === 'combat') continue; const d = a.pos.distanceTo(src.pos); if (d < r || (d < r * 2 && hasLOS(a.eye(v3()), src.eye(v3())))) { a.state = 'combat'; a.sus = 1; a.knownPos = (src.knownPos || P.pos).clone(); a.repath = rand(0.2, 1); } } }
 function aliveEnemies(tag) { return G.actors.filter((a) => a.alive && a.team === 'enemy' && (!tag || a.tag === tag)); }

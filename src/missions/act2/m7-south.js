@@ -42,28 +42,79 @@ function m7HullFire(v) {
     if (Math.random() < 0.6) { const p = r.localToWorld(v3(rand(-0.9, 0.9), rand(1.4, 1.9), rand(-0.4, 3))); particle({ x: p.x, y: p.y, z: p.z, vx: rand(-0.2, 0.2), vy: rand(-0.05, 0.1), vz: rand(-0.2, 0.6), life: rand(2.5, 4), size: rand(0.3, 0.5), size1: rand(1, 1.6), alpha: 0.32, color: [0.16, 0.15, 0.14], drag: 0.6 }); }
     if (Math.random() < 0.04) { const p = r.localToWorld(v3(0.6, 1.5, 0.4)); for (let i = 0; i < 8; i++) particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-1.5, 1.5), vy: rand(-2, 1), vz: rand(-1.5, 1.5), life: 0.4, size: 0.05, color: [1, 0.8, 0.4], grav: 9 }); SFX.metal(p); } });
 }
+/* the emergency release on the inside of the K808's rear door: a yellow-and-black lever on its base plate, the linkage up to the two
+   locking bolts in the top corners, the red stencil plate. Pulling the lever down draws the bolts in and the door is free to fall */
+function m7RampLever(ramp) {
+  if (ramp.userData.lever) return ramp.userData.lever;
+  const B = (par, w, h, d, m, x, y, z) => { const me = new THREE.Mesh(boxGeo(w, h, d), m); me.position.set(x, y, z); me.castShadow = true; par.add(me); return me; };
+  const yel = mat('m7lvY', { color: 0xd6ae1e, rough: 0.6 }), blk = mat('m7lvK', { color: 0x161614, rough: 0.8 }), red = mat('m7lvR', { color: 0xa81c14, rough: 0.6, emissive: 0x300402 }), wht = mat('m7lvW', { color: 0xe8e4d8, rough: 0.7 }), stl = mat('m7lvS', { color: 0x7a7e80, rough: 0.35, metal: 0.6 });
+  B(ramp, 0.17, 0.32, 0.03, blk, 0.36, 0.66, -0.035); B(ramp, 0.06, 0.06, 0.05, stl, 0.36, 0.6, -0.06);
+  const pv = new THREE.Group(); pv.position.set(0.36, 0.6, -0.08); ramp.add(pv);
+  B(pv, 0.045, 0.36, 0.045, yel, 0, 0.18, 0); for (const y of [0.06, 0.16, 0.26]) B(pv, 0.05, 0.035, 0.05, blk, 0, y, 0); B(pv, 0.075, 0.08, 0.075, red, 0, 0.37, 0);
+  B(ramp, 0.15, 0.07, 0.012, red, 0.36, 0.9, -0.025); B(ramp, 0.11, 0.015, 0.014, wht, 0.36, 0.9, -0.03);
+  B(ramp, 0.02, 0.5, 0.02, stl, 0.42, 1.0, -0.05); B(ramp, 0.86, 0.02, 0.02, stl, 0, 1.18, -0.05);
+  const bolts = [-1, 1].map((sx) => { const b = B(ramp, 0.2, 0.045, 0.045, stl, sx * 0.56, 1.18, -0.06); b.userData.x0 = b.position.x; return b; });
+  for (const sx of [-1, 1]) B(ramp, 0.03, 0.05, 0.45, stl, sx * 0.6, 0.35, -0.24); /* the door's check struts */
+  return (ramp.userData.lever = { pv, bolts, handle: () => ramp.localToWorld(v3(0.36, 0.6 + 0.26 * Math.cos(pv.rotation.x), -0.08 + 0.26 * Math.sin(pv.rotation.x))) });
+}
 async function m7RpgEscape(S, v) {
-  const r = v.m.root; v.m7fire = true;
+  const r = v.m.root, ramp = v.m.ramp, lv = m7RampLever(ramp); v.m7fire = true;
+  /* the view is steered at points in the hull: yaw/pitch that put a world point dy/dp off the centre of the view */
+  const aimAt = (pt, dy = 0, dp = 0) => { const e = camera.position; return [Math.atan2(-(pt.x - e.x), -(pt.z - e.z)) + dy, Math.atan2(pt.y - e.y, Math.hypot(pt.x - e.x, pt.z - e.z)) + dp]; };
+  const turnTo = (fn, dur) => { const y0 = P.yaw, p0 = P.pitch; return S.tween(dur, (k) => { const [y, p] = fn(); const e = smooth(k); P.yaw = y0 + angDiff(y0, y) * e; P.pitch = lerp(p0, p, e); }); };
+  const track = (fn) => { let on = true; G.updaters.push(() => { if (!on) return true; const [y, p] = fn(); P.yaw += angDiff(P.yaw, y) * 0.25; P.pitch += (p - P.pitch) * 0.25; }); return () => { on = false; }; };
+  const pathTo = (to, dur, prone) => { const a = P.ride.off.slice(), p0 = P.prone; return S.tween(dur, (k) => { const e = smooth(k); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(a[j], to[j], e); if (prone !== undefined) P.prone = lerp(p0, prone, e); }); };
   /* the hit: the right side forward, a white flash, the hull bucks; we are thrown down out of the hatch onto the compartment floor */
   G.shake += 2.4; SFX.explosion(v.pos, 3); flashLight(v.pos.clone().add(v3(0, 2, 0)), 0xffb060, 160, 60, 0.35); explode(r.localToWorld(v3(1.4, 1.4, -1.8)), { noPlayer: true, size: 3.2, dmg: 0, vdmg: 0, radius: 1 });
-  S.take('k21mg'); P.locked = true; P.noFire = true; P.hideVM = true; handsSet('brace'); S.tween(0.6, (k) => { HANDS.k = k * 0.3; });
+  S.take('k21mg'); P.locked = true; P.noFire = true; P.hideVM = true;
   m7HullFire(v); k808Hatch(v, false, 0.25);
   { const o0 = P.ride.off.slice(), fall = [0.25, 0.66, 1.45]; S.tween(0.5, (k) => { for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(o0[j], fall[j], k * k); P.prone = k * 0.7; }, (k) => k).then(() => { G.shake += 1.1; SFX.impact(P.pos.clone()); }); }
-  const env0 = Object.assign({}, G.env); S.env({ exposure: (env0.exposure ?? 1) * 0.6 }); S.fade(0.65, 0.12); S.blur(8, 0.2); SFX.ring && SFX.ring(6); G.ringT = 5;
-  { const y0 = P.yaw, p0 = P.pitch; let t = 0; G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 4), w = (1 - k) * 0.08; P.yaw = y0 + angDiff(y0, v.yaw + 0.5) * smooth(k) + Math.sin(t * 1.4) * w; P.pitch = lerp(p0, 0.75, smooth(k)) + Math.sin(t * 0.8 + 1) * w * 0.7; return t >= 4; }); }
-  await S.wait(1.2); S.fade(0.35, 0.8); await S.wait(0.9); S.fade(0.55, 0.6); await S.wait(0.6); S.fade(0.15, 1.2); S.blur(3, 1.4);
-  await S.say('서한준', '콜록… 콜록…', { dur: 1.8 }); handsSet(null); P.hideVM = true;
-  S.fade(0, 1.2); S.blur(0, 2);
-  await S.say('한지운 하사', '서한준! 살아 있으면 뒷문 열어! 불붙는다, 빨리!', { dur: 2.8, act: 'beckon' });
-  /* round on the floor to the rear: the ramp's lever is jammed; both hands on the plate, shove, it gives and drops onto the road */
-  P.crouchOn = true; { const y0 = P.yaw, p0 = P.pitch; await S.tween(1.1, (k) => { P.yaw = y0 + angDiff(y0, v.yaw) * smooth(k); P.pitch = lerp(p0, 0.02, smooth(k)); P.prone = lerp(0.7, 0.35, k); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp([0.25, 0.66, 1.45][j], [0.1, 0.66, 3.6][j], smooth(k)); }); }
-  handsSet('push'); for (let i = 0; i < 2; i++) { await S.tween(0.45, (k) => { HANDS.k = 0.15 + Math.sin(k * Math.PI) * 0.15; }); SFX.metal(P.pos.clone()); G.shake += 0.15; }
-  await S.tween(0.6, (k) => { HANDS.k = 0.3 + k * 0.7; }); k808Ramp(v, true, 0.7); await S.wait(0.4); G.shake += 0.3; SFX.impact(v.pos); handsSet(null); P.hideVM = true;
+  const env0 = Object.assign({}, G.env); S.env({ exposure: (env0.exposure ?? 1) * 0.6 }); S.fade(0.93, 0.15); S.blur(10, 0.2); SFX.ring && SFX.ring(9); G.ringT = 8;
+  /* out: lying on the floor looking up at the burning roof, the view drifting */
+  { const y0 = P.yaw, p0 = P.pitch; let t = 0; G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 5), w = (1 - k * 0.6) * 0.07; P.yaw = y0 + angDiff(y0, v.yaw + 0.5) * smooth(k) + Math.sin(t * 1.3) * w; P.pitch = lerp(p0, 0.8, smooth(k)) + Math.sin(t * 0.7 + 1) * w * 0.7; return t >= 5.2; }); }
+  await S.wait(1.7); S.fade(0.5, 0.9); S.blur(7, 0.9); await S.wait(1.1);
+  /* a hand comes up, flat on the floor, tries to push up; the arm gives and down we go again */
+  handsSet('brace'); S.tween(0.9, (k) => { HANDS.k = k * 0.55; }); await S.wait(0.95);
+  G.shake += 0.35; SFX.impact(P.pos.clone()); HANDS.k = 0; S.fade(0.82, 0.3); S.blur(10, 0.3); await S.wait(1.0);
+  S.fade(0.35, 1.2); S.blur(4, 1.4); await S.wait(0.7);
+  await S.say('서한준', '콜록… 콜록…', { dur: 1.6 });
+  /* outside, a fist on the rear door; 한지운's voice through the steel */
+  for (let i = 0; i < 4; i++) { SFX.metal(r.localToWorld(v3(0.15, 1.2, 3.7))); G.shake += 0.06; await S.wait(i === 1 ? 0.5 : 0.26); }
+  S.sayBg('한지운 하사', '서한준! 살아 있으면 뒷문 열어! 불붙는다, 빨리!', { dur: 3.2 });
+  S.fade(0.12, 1.4); S.blur(1.5, 1.6);
+  /* rolled over onto the hands, the view comes round to the door at the far end */
+  HANDS.k = 0.3; await turnTo(() => aimAt(lv.handle(), 0, 0.08), 1.3); HANDS.k = 0.6; await S.wait(0.3);
+  /* along the floor between the benches on the forearms, a cough halfway */
+  handsSet('crawl'); { const stop = track(() => aimAt(lv.handle(), 0, 0.12)); S.later(0.9, () => S.sayBg('서한준', '콜록…', { dur: 1 })); await pathTo([0.3, 0.66, 2.55], 2.2, 0.5); stop(); }
+  /* up on the knees at the door: the right hand on the lever, the left flat on the plate */
+  /* the grip goes where the lever is on screen: its point in the view, carried into the hands' own camera at arm's length */
+  const onLever = () => { let on = true; G.updaters.push(() => { if (!on || HANDS.mode !== 'grip') return true; const n = lv.handle().project(camera), d = 0.4, ty = Math.tan(THREE.MathUtils.degToRad(vmCam.fov / 2)) * d;
+    HANDS.target = (HANDS.target || v3()).set(n.x * ty * vmCam.aspect, n.y * ty, -d); }); return () => { on = false; }; };
+  handsSet('grip'); { const stop = track(() => aimAt(lv.handle(), 0.15, 0.2)), stopL = onLever(); await pathTo([0.3, 0.66, 2.8], 0.6, 0.22);
+    /* the first pull: it does not move; the hand strains and slips back */
+    HANDS.strain = 1; await S.tween(0.6, (k) => { HANDS.k = k * 0.25; lv.pv.rotation.x = -k * 0.12; }); SFX.metal(lv.handle()); G.shake += 0.1;
+    S.sayBg('서한준', '크윽…', { dur: 1 }); await S.wait(0.5); await S.tween(0.3, (k) => { HANDS.k = 0.25 - k * 0.18; lv.pv.rotation.x = -0.12 + k * 0.1; }); HANDS.strain = 0; await S.wait(0.35);
+    /* the second: weight on it, it gives all at once, down to the stop; the bolts in the corners draw in with a clank */
+    HANDS.strain = 0.6; await S.tween(0.25, (k) => { HANDS.k = 0.07 + k * 0.2; lv.pv.rotation.x = -0.02 - k * 0.2; });
+    HANDS.strain = 0; await S.tween(0.3, (k) => { HANDS.k = 0.27 + k * 0.73; lv.pv.rotation.x = -0.22 - k * 1.1; }, (k) => k * k);
+    SFX.impact(lv.handle()); G.shake += 0.25; S.tween(0.25, (k) => { lv.bolts.forEach((b) => { b.position.x = b.userData.x0 * (1 - 0.35 * k); }); }); SFX.metal(ramp.localToWorld(v3(0, 1.18, 0))); await S.wait(0.45); stop(); stopL(); }
+  /* both hands flat on the door: shove; it swings out a hand's width and the light and the air come in, the smoke goes out past us */
+  /* 한지운 hears the bolts go and comes round to the foot of the door, to be there when it drops */
+  { const h = S.sq && S.sq.han; if (h && h.alive) { const f = r.localToWorld(v3(0.95, 0, 6.3)); h.follow = null; h.hold = false; S.route(h, [[f.x, f.z, { run: true }]]).then(() => { if (h.alive) h.yaw = v.yaw + Math.PI; }); } }
+  handsSet('shove'); { const mid = () => ramp.localToWorld(v3(0, 0.75, 0)); const stop = track(() => aimAt(mid(), 0, 0.02));
+    await S.tween(0.55, (k) => { HANDS.k = k * 0.3; ramp.rotation.x = smooth(k) * 0.16; }); SFX.metal(ramp.localToWorld(v3(0, 0.6, 0))); G.shake += 0.12;
+    S.env({ exposure: (env0.exposure ?? 1) * 0.85 }); flashLight(ramp.localToWorld(v3(0, 0.8, 0.6)), 0xffd0a0, 40, 18, 0.5);
+    for (let i = 0; i < 26; i++) { const p = ramp.localToWorld(v3(rand(-0.6, 0.6), rand(0.9, 1.3), rand(0.1, 0.4))); particle({ x: p.x, y: p.y, z: p.z, vx: rand(-0.5, 0.5), vy: rand(0.6, 1.8), vz: rand(-0.3, 0.3), life: rand(1.6, 3), size: 0.4, size1: 1.8, alpha: 0.34, color: [0.17, 0.16, 0.15], drag: 0.8 }); }
+    await S.wait(0.4);
+    /* the weight of the body into it: the door goes past the balance and falls flat onto the road */
+    await S.tween(0.4, (k) => { HANDS.k = 0.3 + k * 0.7; ramp.rotation.x = 0.16 + k * k * 0.5; }); stop(); }
+  await k808Ramp(v, true, 0.5); G.shake += 0.45; SFX.impact(v.pos); S.env({ exposure: env0.exposure ?? 1 });
   for (let i = 0; i < 20; i++) { const p = r.localToWorld(v3(rand(-0.6, 0.6), rand(1, 1.8), 4.5)); particle({ x: p.x, y: p.y, z: p.z, vx: rand(-0.6, 0.6), vy: rand(0.5, 1.6), vz: 0, life: rand(2, 4), size: 0.5, size1: 2.2, alpha: 0.35, color: [0.18, 0.17, 0.16], drag: 0.8 }); }
-  /* out: down the ramp on hands and knees into the air, onto the road; a hand on the tarmac, up */
-  handsSet('crawl'); const out = v.pos.clone().add(v3(Math.sin(v.yaw) * (v.size[2] + 2.4), 0, Math.cos(v.yaw) * (v.size[2] + 2.4))); out.y = G.groundAt(out.x, out.z);
+  /* 한지운 at the foot of it: a hand out to him, he takes it and hauls; down the ramp on the knees and out into the air */
+  S.sayBg('한지운 하사', '잡아!', { dur: 1.2 }); handsSet('reach'); await S.tween(0.6, (k) => { HANDS.k = k; P.pitch = lerp(P.pitch, -0.05, 0.1); });
+  G.shake += 0.15; handsSet('crawl'); const out = v.pos.clone().add(v3(Math.sin(v.yaw) * (v.size[2] + 2.4), 0, Math.cos(v.yaw) * (v.size[2] + 2.4))); out.y = G.groundAt(out.x, out.z);
   const loc = r.worldToLocal(out.clone()); const way = [P.ride.off.slice(), [0.12, 0.6, 4.0], [0.12, 0.1, 4.9], [loc.x, loc.y, loc.z]];
-  await S.tween(2.2, (k) => { HANDS.k = (k * 4) % 1; const f = k * (way.length - 1), i = Math.min(way.length - 2, Math.floor(f)), u = smooth(f - i); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(way[i][j], way[i + 1][j], u); P.prone = lerp(0.35, 0.6, k); if (Math.random() < 0.05) SFX.step(false); }, (k) => k);
+  await S.tween(1.7, (k) => { HANDS.k = (k * 4) % 1; const f = k * (way.length - 1), i = Math.min(way.length - 2, Math.floor(f)), u = smooth(f - i); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(way[i][j], way[i + 1][j], u); P.prone = lerp(0.38, 0.6, k); if (Math.random() < 0.06) SFX.step(false); }, (k) => k);
   P.ride = null; setPlayer(out.x, out.z, v.yaw + Math.PI); P.pitch = 0.1; P.prone = 0.6; handsSet('brace'); await S.tween(0.9, (k) => { HANDS.k = k; P.prone = lerp(0.6, 0, smooth(k)); });
   handsSet(null); P.crouchOn = false; P.prone = 0; P.locked = false; P.noFire = false; P.hideVM = false; S.env({ exposure: env0.exposure ?? 1 });
   S.give('rifle');

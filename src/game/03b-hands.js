@@ -17,7 +17,7 @@ vmScene.add(HANDS.g); HANDS.g.visible = false;
     HANDS.arms.push({ s, arm, fore, hand, tool, sh: v3(s * 0.27, -0.5, 0.14), at: v3(), rot: v3() });
   }
 })();
-function handsSet(mode) { HANDS.mode = mode; HANDS.t = 0; HANDS.k = 0; HANDS.g.visible = !!mode; P.hideVM = !!mode; handsLook(G.mission && G.mission.civHands); for (const a of HANDS.arms) if (a.tool) a.tool.visible = mode === 'defuse'; }
+function handsSet(mode) { HANDS.mode = mode; HANDS.t = 0; HANDS.k = 0; HANDS.strain = 0; HANDS.target = null; HANDS.g.visible = !!mode; P.hideVM = !!mode; handsLook(G.mission && G.mission.civHands); for (const a of HANDS.arms) if (a.tool) a.tool.visible = mode === 'defuse'; }
 /* a civilian (the revolution missions): dark jacket sleeves and bare hands instead of camo and gloves */
 function handsLook(civ) { if (HANDS.civ === !!civ) return; HANDS.civ = !!civ; const sl = civ ? mat('hsleeveC', { color: 0x2a2c30, rough: 0.9 }) : mat('hsleeve', { map: 'rok' }), gl = civ ? mat('hskin', { color: 0xc49a7c, rough: 0.7 }) : mat('hglove', { color: 0x2a2b26, rough: 0.9 });
   for (const a of HANDS.arms) { a.fore.material = sl; for (const c of a.hand.children) if (c.isMesh) c.material = gl; } }
@@ -37,6 +37,13 @@ function handsUpdate(dt) {
       const beat = t * 4.6 + Math.sin(t * 1.3) * 0.4, c = Math.pow(Math.abs(Math.cos(beat)), 3); at.set(s * (0.035 + 0.09 * (1 - c)), -0.2 + Math.sin(t * 0.9) * 0.01 + (HANDS.k || 0) * 0.06, -0.34); r.set(0.1, s * -1.35, s * 0.15); }
     else if (m === 'rope') { // rappelling: the guide hand up on the rope in front, the brake hand down by the hip; HANDS.k opens the brake (the rope runs) and the hand swings out
       const k = HANDS.k || 0; if (s < 0) { at.set(-0.05, -0.06 + Math.sin(t * 1.7) * 0.006, -0.34); r.set(-0.9, 0.2, 0.5); } else { at.set(0.1 + k * 0.08, -0.36 + k * 0.05, -0.26 + k * 0.04); r.set(-1.2 + k * 0.5, -0.3, -0.4 - k * 0.3); } }
+    else if (m === 'grip') { // a lever in front: the right hand closed round it, pulling down and back as HANDS.k goes 0 → 1 (HANDS.strain shakes it); the left flat on the plate beside it
+      const k = HANDS.k || 0, st = (HANDS.strain || 0) * Math.sin(t * 31) * 0.006;
+      if (s < 0) { at.set(-0.17, -0.05 + st * 0.5, -0.42); r.set(1.45, 0, 0.12); } else { if (HANDS.target) at.copy(HANDS.target).add(v3(st, 0, 0)); else at.set(0.1 + st, -0.12 - k * 0.13, -0.37 + k * 0.08); r.set(0.15 + k * 0.35, 0, -1.45); } } /* HANDS.target: where the grip is in the viewmodel's space (a mission puts it on a lever in the world) */
+    else if (m === 'shove') { // both palms flat on a door in front, shoving: HANDS.k is how far it has gone
+      const k = HANDS.k || 0, j = Math.max(0, Math.sin(t * 8)) * 0.02 * (1 - k); at.set(s * 0.16, -0.09 + Math.sin(t * 2 + s) * 0.004, -0.4 - k * 0.14 - j); r.set(1.5, 0, s * -0.12); }
+    else if (m === 'reach') { // one hand out for someone to grab, the other on the floor
+      if (s < 0) { at.set(-0.15, -0.2, -0.38); r.set(1.1, 0, 0.2); } else { const k = HANDS.k || 0; at.set(0.05, -0.06 + k * 0.03, -0.46 - k * 0.06 + Math.sin(t * 5) * 0.006); r.set(0.4, 0, -0.5); } }
     else if (m === 'brace') { // after a blast: a hand on the ground, the other brushing dust off the sleeve, then pushing up
       if (s < 0) { at.set(-0.15, -0.2 + HANDS.k * 0.06, -0.38); r.set(1.1, 0, 0.2); } else { const b = Math.sin(t * 9) * 0.06 * (1 - HANDS.k); at.set(0.06 + b, -0.15, -0.34); r.set(0.2, -0.6, -0.6); } }
     // place the hand and stretch the sleeve from the shoulder to the wrist

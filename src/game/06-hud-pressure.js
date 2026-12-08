@@ -4,7 +4,10 @@ const mmx = hud.mm.getContext('2d');
 /* two subtitle lanes: the radio line above, what someone near you says below. A new line replaces only the line in its own lane,
    so a radio call is never cut off by a squadmate talking over it (and the other way round) */
 const SUBT = { radio: null, say: null };
+/* a squad bark (재장전!, 수류탄!, chatter, praise): never over a story line that is still up, which it would replace */
+function bark(who, text, dur = 1.6) { if (performance.now() < (G.storyUntil || 0)) return false; G.isBark = true; try { subtitle(who, text, dur); } finally { G.isBark = false; } return true; }
 function subtitle(who, text, dur = 3, radio = false) { G.lastSubT = G.time;
+  if (!radio && !G.isBark) G.storyUntil = performance.now() + dur * 1000 / Math.max(G.timeScale || 1, 0.3) + 300;
   if (radio) SFX.radio();
   const kind = radio ? 'radio' : 'say'; let slot = hud.subs.querySelector('.slot-' + kind);
   if (!slot) { slot = document.createElement('div'); slot.className = 'slot slot-' + kind; if (radio) hud.subs.prepend(slot); else hud.subs.appendChild(slot); }

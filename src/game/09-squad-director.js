@@ -24,7 +24,7 @@ function squadReact(kind) {
   const pool = kind === 'worry' || kind === 'ammo' ? [sq[0]] : sq.slice(0, 4).flatMap((a) => (/^(한지운|리선우)/.test(a.name) ? [a, a, a] : /^박도현/.test(a.name) ? [a] : [a, a]));
   for (let tries = 0; tries < 6; tries++) { const a = pick(pool), v = voiceOf(a); if (!v || !v[kind]) continue;
     const lines = praise ? v[kind].filter((l) => !G.said.has(l)) : v[kind]; if (!lines.length) continue;
-    const line = pick(lines); if (praise) G.said.add(line); subtitle(a.name, line, 2); G.chatT = Math.max(G.chatT || 0, 8); return a; }
+    const line = pick(lines); if (praise) G.said.add(line); if (!bark(a.name, line, 2)) return null; G.chatT = Math.max(G.chatT || 0, 8); return a; }
   return false;
 }
 /* our own rifle kills only (G.gunHit = range). praise at most once a minute: 5 kills inside 10 s, a headshot past 60 m, or a fast run of 3 */
@@ -72,7 +72,7 @@ function chatterTick(dt) {
     else if (r < 0.8) line = sup ? pick(['밀어붙여라!', '엄호한다, 이동해라!', '사격 유지해라!', '물러서지 마라!']) : pick(['엄호하겠습니다!', '제압 사격합니다!', '이동합니다!']);
     else if (foes.length > 8) line = pick(['적이 너무 많다!', '끝이 없습니다!', '계속 몰려온다!']);
   } else if (Math.random() < 0.25 && !(G.mission && G.mission.loadout && G.mission.loadout.noFire) && aliveEnemies().some((e) => e.pos.distanceTo(P.pos) < 160)) line = sup ? pick(['주변 경계해라.', '탄약 확인해라.', '정신 바짝 차려라.']) : pick(['이상 없습니다.', '주변 깨끗합니다.']);
-  if (line) { subtitle(sp.name, line, 1.9); G.chatT = rand(15, 25); } else G.chatT = rand(6, 9); // room for the radio and the story lines
+  if (line && bark(sp.name, line, 1.9)) { G.chatT = rand(15, 25); } else G.chatT = rand(6, 9); // room for the radio and the story lines
 }
 function floatText(pos, text) {
   const box = $('shouts'); if (!box) return; const sc = projectToScreen(pos); if (sc.behind) return;

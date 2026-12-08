@@ -311,11 +311,11 @@ class Actor {
     const d = Math.hypot(to.x - from.x, to.z - from.z); const tt = clamp(d / 14, 0.6, 1.8);
     const vel = v3((to.x - from.x) / tt, (to.y - from.y) / tt + 0.5 * 9.8 * tt, (to.z - from.z) / tt);
     new Proj('grenade', from, vel, { owner: this, team: this.team });
-    if (this.team === 'enemy' && to.distanceTo(P.pos) < 14) { const hero = G.actors.find((x) => x.alive && x.hero && x.team === 'ally' && x.name); const who = hero ? hero.name : G.ridersName; if (who) subtitle(who, '수류탄!', 1.6); }
+    if (this.team === 'enemy' && to.distanceTo(P.pos) < 14) { const hero = G.actors.find((x) => x.alive && x.hero && x.team === 'ally' && x.name); const who = hero ? hero.name : G.ridersName; if (who) bark(who, '수류탄!', 1.6); }
   }
   shoot(t) {
     if (this.reloadT > 0) return; /* changing magazines: no fire until it is in */
-    this.rounds = (this.rounds ?? randi(0, 20)) + 1; if (this.rounds >= (this.kind === 'heavy' ? 90 : 30) && this.m.gun) { this.rounds = 0; this.reloadT = rand(2.1, 2.7); this.reloadDur = this.reloadT; if (this.team === 'ally' && this.name && Math.random() < 0.35 && this.pos.distanceTo(P.pos) < 25) subtitle(this.name, pick(['재장전!', '탄창 교체!', '장전 중!']), 1.2); }
+    this.rounds = (this.rounds ?? randi(0, 20)) + 1; if (this.rounds >= (this.kind === 'heavy' ? 90 : 30) && this.m.gun) { this.rounds = 0; this.reloadT = rand(2.1, 2.7); this.reloadDur = this.reloadT; if (this.team === 'ally' && this.name && Math.random() < 0.35 && this.pos.distanceTo(P.pos) < 25) bark(this.name, pick(['재장전!', '탄창 교체!', '장전 중!']), 1.2); }
     const m = this.m; m.muzzle.getWorldPosition(_sw);
     const tp = t.isPlayer ? (Math.random() < 0.2 ? P.eyePos.clone() : P.chestPos.clone()) : t.isVehicle ? t.pos.clone().setY(t.pos.y + 1) : t.chest(v3());
     const dist = _sw.distanceTo(tp);
@@ -422,7 +422,7 @@ function actorSays(who, text, dur, act) {
     : /^(아니|안 돼|안돼|못 |글렀|틀렸)|안 됩|안 돼/.test(text) ? 'shake' : /글쎄|모르겠|어쩌겠|별수|뭐 어때/.test(text) ? 'shrug' : /^(알겠|그래|좋아|맞|됐|오케이|확인|네[,.!]|예[,.!])/.test(text) ? 'nod' : null;
   if (kind) setGameTimeout(() => soldierAct(a, kind), rand(0.15, 0.5));
 }
-function S_say_nade(a) { if (Math.random() < 0.7) subtitle(a.name, pick(['수류탄 투척!', '수류탄 간다!', '파편!']), 1.4); }
+function S_say_nade(a) { if (Math.random() < 0.7) bark(a.name, pick(['수류탄 투척!', '수류탄 간다!', '파편!']), 1.4); }
 /* where a bounding man goes to ground (missions with G.coverPairs): the cover nearest his slot, shared with his team-mate — the first
    of the pair takes one side of it, the second the other side; nobody else's cover, never more than five metres off the slot */
 function pairCover(me, Lr, team, fx, fz) {
