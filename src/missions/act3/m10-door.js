@@ -162,9 +162,9 @@ function m10Air(S, z0) {
   G.hitMul = 0.35; S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2) P.hp = Math.min(100, P.hp + 6); });
   // the column below: two K2s and two K808s on the northbound carriageway
   const colV = [];
-  const add = (x, z, k2) => { const v = k2 ? new Vehicle('tank', x, z, { team: 'ally', k2: true, armed: true, invuln: true, speed: 11, reload: 5, range: 140, accurate: true })
-      : S.allyBMP(x, z, 0, { k808: true, real: true, invuln: true, speed: 11, sam: false, rpg: false });
-    v.o.yieldPeople = false; v.o.yFn = () => 0; v.lane = x; v.pathQ = []; v.path = []; v.baseSpeed = 11;
+  const add = (x, z, k2) => { const v = k2 ? new Vehicle('tank', x, z, { team: 'ally', k2: true, armed: true, invuln: true, speed: 16, reload: 5, range: 140, accurate: true })
+      : S.allyBMP(x, z, 0, { k808: true, real: true, invuln: true, speed: 16, sam: false, rpg: false });
+    v.o.yieldPeople = false; v.o.yFn = () => 0; v.lane = x; v.pathQ = []; v.path = []; v.baseSpeed = 16;
     for (let q = -z + 15; q < HQ0 + RT.total - 70; q += 12) { const p = hgPath(q, x); v.path.push(v3(p.x, 0, p.z)); v.pathQ.push(q); }
     v.pi = 0; v.q = -z; v.rank = colV.length; colV.push(v); return v; };
   rtInit(); add(-6.5, z0, true); add(-13, z0 + 18, false); add(-6.5, z0 + 36, true); add(-13, z0 + 54, false);
@@ -365,26 +365,27 @@ async function m10Flight(S) {
   G.onLeave = () => { hgWarn(null); clearTimeout(HGB.slow); G.timeScale = 1; G.rideRoll = 0; };
   hgBeatA(S); hgBeatB(S); hgBeatC(S); hgBeatD(S); hgWarSky(S);
   S.hint('마우스로 조준 · <kbd>좌클릭</kbd>을 누르고 있으면 총열이 돌다가 쏟아집니다', 7);
+  m10RiverFight(S);
   S.fade(0, 1.5);
   await S.radio('수리온 2-1', '독수리 2-1, 한강대교 상공 진입. 사수, 사격 자유.', { dur: 3 });
   await S.say('한지운 하사', '한 달 반 전에 이 다리를 건너서 도망쳤다.', { dur: 2.6 });
   await S.say('박도현 중위', '이번엔 우리가 위에서 길을 연다. 서한준! 다리 위 바리케이드부터!', { dur: 3 });
   // arches: a barricade and a BMP
   hgMen('h1', 10, -200, -260, { w: 15 }); hgMen('h1', 4, -170, -230, { w0: 16, w: 24 }); new Vehicle('bmp', 8, -280, { team: 'enemy', path: [[8, -250]], speed: 3, armed: true, range: 160, scale: 1.05 });
-  await m11Seg(S, -150, 'h1', '한강대교 아치 구간 바리케이드 제압');
+  await m11Seg(S, -150, 'h1', '한강대교 아치 구간 바리케이드 제압', 12);
   hgMen('h2', 7, -470, -540, { w: 15 }); for (let i = 0; i < 6; i++) enemy(rand(25, 110), rand(-460, -525), { tag: 'h2', view: 160, hold: true, kind: Math.random() < 0.4 ? 'heavy' : 'rifle' });
   new Vehicle('tank', 7, -560, { team: 'enemy', path: [[7, -540]], speed: 2.5, armed: true, range: 180, scale: 1.05 });
   S.radio('윤하린 중사', '노들섬에 적 보병, 교량 위에 전차 한 대!', { dur: 2.6 });
-  await m11Seg(S, -420, 'h2', '노들섬 적 진지 제압', 30);
+  await m11Seg(S, -420, 'h2', '노들섬 적 진지 제압', 13);
   hgMen('h3', 9, -1020, -1060, { w: 16 }); for (let i = 0; i < 5; i++) enemy(rand(-60, 60), rand(-960, -1000), { tag: 'h3', y: -7, view: 160, hold: true });
   for (const x of [-21, 10]) new Vehicle('bmp', x, -1080, { team: 'enemy', path: [[x, -1060]], speed: 2.5, armed: true, range: 160, scale: 1.05 });
-  await m11Seg(S, -900, 'h3', '한강대교 북단 교차로 확보', 30);
+  await m11Seg(S, -900, 'h3', '한강대교 북단 교차로 확보', 13);
   hgMen('h4', 10, -1300, -1500, { w: 16 }); hgMen('h4', 6, -1300, -1500, { w0: 20, w: 30 }); for (const [x, z, y] of [[42, -1106, 42.5], [90, -1300, 45.5], [36, -1440, 18.5]]) enemy(x, z, { tag: 'h4', y, view: 220, hold: true, kind: 'heavy', acc: 1.2 });
   S.radio('박도현 중위', '아파트 옥상! 오른쪽 옥상에 기관총이다!', { dur: 2.6 });
-  await m11Seg(S, -1250, 'h4', '한강대로 · 옥상 기관총 제압', 30);
+  await m11Seg(S, -1250, 'h4', '한강대로 · 옥상 기관총 제압', 14);
   hgMen('h5', 10, -1680, -1760, { w: 16 }); for (let i = 0; i < 7; i++) enemy(rand(-88, -32), rand(-1640, -1570), { tag: 'h5', view: 160, hold: true });
   new Vehicle('tank', 16, -1790, { team: 'enemy', path: [[16, -1760]], speed: 2.5, armed: true, range: 180, scale: 1.05 });
-  await m11Seg(S, -1620, 'h5', '용산역 앞 적 전차 격파', 34);
+  await m11Seg(S, -1620, 'h5', '용산역 앞 적 전차 격파', 15);
   { const t0 = G.time; await S.until(() => G.colFront < -1590 || G.time - t0 > 30); } // over 용산역 with the column
   // HQ sends us — only us — up the railway; the column goes on up the avenue at a tank's road speed
   G.colStop = zq(RT.sSta - 330); m10ColSpeed(16);
@@ -493,4 +494,24 @@ function m10Escorts(z0) {
       v.vel.copy(e.vel); v.m.root.rotation.z = e.bank; }
   });
   G.m10Esc = E.map((e) => e.v);
+}
+
+/* the crossing under fire: both banks and 노들섬 full of them, flak on the island and on the north bank walking bursts at us,
+   RPG teams on the riverside paths, more BMPs on the bridge, and fresh men running down to the water's edge as the column goes.
+   None of it gates the column (tag 'rv') */
+function m10RiverFight(S) {
+  const ok = (x, z) => m10FillTop(x, z, 4) <= 0 && G.groundAt(x, z) > -0.2 && !G.colliders.some((c) => c.max.y > 1.5 && x > c.min.x - 1 && x < c.max.x + 1 && z > c.min.z - 1 && z < c.max.z + 1);
+  const man = (x, z, o = {}) => ok(x, z) ? enemy(x, z, Object.assign({ tag: 'rv', view: 260, hold: Math.random() < 0.6, kind: Math.random() < 0.35 ? 'heavy' : 'rifle', crouch: Math.random() < 0.4 }, o)) : null;
+  /* riverbanks and the island, east of the bridge where our door looks */
+  for (let i = 0; i < 16; i++) man(rand(30, 190), rand(-20, 25));
+  for (let i = 0; i < 18; i++) man(rand(25, 170), rand(-450, -560));
+  for (let i = 0; i < 18; i++) man(rand(30, 200), rand(-905, -960));
+  for (let i = 0; i < 6; i++) man(rand(-70, -25), rand(-450, -560));
+  for (const [x, z] of [[85, -500], [150, -935]]) { const gx = ok(x, z) ? x : x - 30; const y = Math.max(0, G.groundAt(gx, z)); const zu = m10ZU(gx, y, z, Math.PI / 2);
+    for (let k = 0; k < 2; k++) zu.crew.push(enemy(gx + rand(-1, 1), z + 2.5 + k, { tag: 'rv', y, hold: true, view: 400, kind: 'rifle', noShoot: true })); m10ZUFire(S, zu); }
+  for (const [x, z] of [[-13, -640], [7, -760]]) new Vehicle('bmp', x, z, { team: 'enemy', path: [[x, z + 20]], speed: 2.5, armed: true, range: 200, scale: 1.05 });
+  /* reinforcements: every few seconds a handful run out onto the bank ahead of the column, from behind the buildings */
+  const tok = G.token; let n = 0; const h = S.every(3.2, () => { if (G.token !== tok || G.colFront < -1050 || n > 60) { S.stop(h); return; }
+    const z = clamp(G.colFront - rand(80, 260), -980, 30), bank = z > -200 ? rand(-10, 20) : z < -700 ? rand(-960, -905) : rand(-560, -450);
+    for (let i = 0; i < 4; i++) { const x = rand(60, 220); const zz = z > -200 || z < -700 ? bank + rand(-8, 8) : bank; if (!hiddenFromView(v3(x, Math.max(0, G.groundAt(x, zz)), zz))) continue; /* never out of thin air in view */ const a = man(x, zz, { hold: false }); if (a) n++; } });
 }
