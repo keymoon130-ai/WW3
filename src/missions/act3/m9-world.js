@@ -604,7 +604,7 @@ function buildYongyu() {
   landingDressing({ xMin: -150, xMax: 160, zWater: YG.water - 4, zWall: YG.beachTop, smokeZ: -440 });
   for (const [x, z] of [[-12, -410], [52, -410]]) { const y = G.groundAt(x, z); addBox(x, y, z - 2, 9, 2.6, 6, mat('ygpill', { map: 'concrete', color: 0x86827a }), { tile: 2 }); addBox(x, y + 1.3, z + 1.05, 6, 0.5, 0.1, MT.dark(), { collide: false }); } // two pillboxes on the dune
   for (let i = 0; i < 5; i++) duneTrench(-130 + i * 60, -90 + i * 60, -414);
-  for (let i = 0; i < 26; i++) crushable(rand(-120, 130), rand(-392, -350), pick(['hedgehog', 'tooth', 'tetra']));
+  for (let i = 0; i < 30; i++) crushable(rand(-120, 130), rand(-392, -350), pick(['hedgehog', 'tooth', 'tetra']), { s: rand(1.5, 1.9) }); /* big enough for two men to get down behind */
   for (let i = 0; i < 12; i++) crushable(-130 + i * 23, -398, 'wire', { len: 18 });
   // the pension strip along the coast road
   roadStrip(0, YG.road0, 10, 360, Math.PI / 2);

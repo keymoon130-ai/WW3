@@ -335,7 +335,15 @@ defMission({
         // two of their IFVs dug in on the coast road at either end of the beach, until our tanks find them
         const ifvs = [[-112, -455], [136, -455]].map(([x, z]) => new Vehicle('bmp', x, z, { team: 'enemy', armed: true, hp: 500, yaw: Math.PI, reload: 2.2, range: 160 }));
         ifvs.forEach((v, i) => S.later(20 + i * 6, () => { if (!v.alive) return; v.die(); S.sayBg('기갑 소대', i ? '우측 해안도로 장갑차 격파!' : '좌측 해안도로 장갑차 격파!', { dur: 2 }); }));
-        for (let i = 0; i < 26; i++) { const a = ally(rand(-110, 120), rand(-352, -338), { hp: 90 }); beachRun(a, -392); }
+        /* the other sections fight the same fight: they hit what they shoot at, and the dune shoots back at them */
+        for (let i = 0; i < 26; i++) { const a = ally(rand(-110, 120), rand(-352, -338), { hp: 90, acc: 2.6 }); beachRun(a, -392); }
+        G.coverPairs = true; /* our section goes to ground two to an obstacle */
+        /* they do not just sit in the trench: men shift along it to fresh firing spots, and when we reach the gap a section comes down from the pensions to throw us back */
+        const shift = S.every(2.6, () => { const a = pick(aliveEnemies('dune').filter((e) => !e.rush && e.pos.z < -405 && e.pos.z > -425)); if (!a) return; const nx = clamp(a.pos.x + pick([-1, 1]) * rand(6, 16), -125, 145); a.goal = v3(nx, 0, -414 + rand(-1.2, 1.2)); a.home = a.goal.clone(); a.wantCrouch = false; });
+        S.until(() => P.pos.z < -384).then(() => { if (G.phaseI !== 1) return; S.sayBg('윤하린 중사', '언덕 너머 역습! 펜션 쪽에서 내려온다!', { dur: 2.4 }); for (let i = 0; i < 7; i++) S.later(i * 0.45, () => { const e = enemy(rand(-46, 14), -468 + rand(-5, 5), { tag: 'dune', rush: true, acc: 0.8 }); e.state = 'combat'; e.knownPos = P.pos.clone(); }); });
+        /* their other ally kills on the beach: a man of ours with a clear line drops a defender now and then, with his tracer */
+        const others = S.every(2.2, () => { const us = G.actors.filter((a) => a.alive && a.team === 'ally' && !a.name && a.pos.z > -400); const them = aliveEnemies('dune').filter((e) => !hiddenFromView(e.pos) || Math.random() < 0.5); if (!us.length || !them.length) return;
+          const a = pick(us), e = them.sort((p, q) => p.pos.distanceTo(a.pos) - q.pos.distanceTo(a.pos))[0]; if (e.pos.distanceTo(a.pos) > 95) return; const f = a.m.muzzle ? a.m.muzzle.getWorldPosition(v3()) : a.chest(v3()); if (!rayWorld(f, e.chest(v3()).sub(f).normalize(), f.distanceTo(e.chest(v3())) - 0.6).c) { tracer(f, e.chest(v3())); SFX.shot('rifle', f); if (Math.random() < 0.55) e.hurt(999, a); } });
         G.hitMul = 0.7; G.ygShipIn = true; // we are ashore: the fleet lifts its fire inland
         if (!G.ygSky || G.ygSky.tok !== G.token) { G.ygSky = { h: ygWarSky(S), tok: G.token }; } // the background air war, from here to 청라
         // the hovercraft: tanks off first, up through the gaps in the trench line onto the coast road; then the K808s we ride on
@@ -377,7 +385,7 @@ defMission({
           [-20, -420, { run: true, fight: 'dune', leave: 8, fightMax: 12 }],
           [-14, -448, { run: true }],
         ], { follow: ['lee', 'yoon', 'han'], label: '박도현 중위를 따라 해안도로로', waitDist: 16 });
-        pr.stop(); S.stop(mgFire); S.stop(mortars);
+        pr.stop(); S.stop(mgFire); S.stop(mortars); S.stop(shift); S.stop(others); G.coverPairs = false;
         // beach secured: the ships cease fire (the 율곡이이 and the fleet were still shelling)
         if (G.boats && G.boats.token === G.token && G.boats.navalFire) S.stop(G.boats.navalFire); if (G.ddFire) { S.stop(G.ddFire); G.ddFire = null; }
         S.later(1, () => S.radio('함포 통제', '해안 확보 확인. 함포 사격 중지, 사격 중지.', { dur: 2.6 }));

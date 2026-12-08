@@ -194,9 +194,9 @@ class Actor {
            then it gets up and bounds past at a run to its next spot; never a creep of two steps and a halt behind a slot */
         const bd = this.bnd || (this.bnd = { on: false, t: 0 }), team = f.team ?? 0;
         const otherMoving = G.actors.some((a) => a !== this && a.alive && a.bnd && a.bnd.on && a.follow && a.follow.leader === Lr && (a.follow.team ?? 0) !== team);
-        if (!bd.on) { if (dd > 10 || (dd > 4.5 && !otherMoving && G.time - bd.t > 0.6)) { bd.on = true; bd.t = G.time; } }
-        else if (dd < 0.9 || (G.time - bd.t > 9 && dd < 2.5)) { bd.on = false; bd.t = G.time; }
-        if (bd.on) { gx = fx; gz = fz; run = true; }
+        if (!bd.on) { if (dd > 10 || (dd > 4.5 && !otherMoving && G.time - bd.t > 0.6)) { bd.on = true; bd.t = G.time; bd.goal = G.coverPairs ? pairCover(this, Lr, team, fx, fz) : null; } }
+        else { const gd = bd.goal ? Math.hypot(bd.goal.x - this.pos.x, bd.goal.z - this.pos.z) : dd; if (gd < 0.9 || (G.time - bd.t > 9 && gd < 2.5)) { bd.on = false; bd.t = G.time; } }
+        if (bd.on) { gx = bd.goal ? bd.goal.x : fx; gz = bd.goal ? bd.goal.z : fz; run = true; }
         else { this.wantCrouch = !!Lr.wantCrouch || !(this.sees && this.target) || Lr.leadSpeed > 0;
           if (!(this.sees && this.target)) { const hx = Lr.lastDir ? Lr.lastDir[0] : tx / tl, hz = Lr.lastDir ? Lr.lastDir[1] : tz / tl; faceYaw = Math.atan2(-hx, -hz) + (sd > 0 ? -0.45 : sd < 0 ? 0.45 : 0); } } /* set: down on one knee, watching his side of the way ahead */
       }
@@ -406,3 +406,14 @@ function actorSays(who, text, dur) {
     soldierAct(a, 'point', { dir: v3(-Math.sin(yaw), 0, -Math.cos(yaw)) }); }
 }
 function S_say_nade(a) { if (Math.random() < 0.7) subtitle(a.name, pick(['수류탄 투척!', '수류탄 간다!', '파편!']), 1.4); }
+/* where a bounding man goes to ground (missions with G.coverPairs): the cover nearest his slot, shared with his team-mate — the first
+   of the pair takes one side of it, the second the other side; nobody else's cover, never more than five metres off the slot */
+function pairCover(me, Lr, team, fx, fz) {
+  const mate = G.actors.find((a) => a !== me && a.alive && a.follow && a.follow.leader === Lr && (a.follow.team ?? 0) === team && a.bnd && a.bnd.goal && G.time - a.bnd.t < 4);
+  if (mate && mate.bnd.goal.c && Math.hypot(mate.bnd.goal.c.x - fx, mate.bnd.goal.c.z - fz) < 7) { const c = mate.bnd.goal.c, s = -mate.bnd.goal.s; return { x: c.x + s * 0.75, z: c.z, c, s }; }
+  let best = null, bd = 25;
+  for (const c of G.covers) { const d2 = (c.x - fx) ** 2 + (c.z - fz) ** 2; if (d2 >= bd) continue;
+    if (G.actors.some((a) => a !== me && a.alive && a.bnd && a.bnd.goal && a.bnd.goal.c === c && (a.follow ? (a.follow.team ?? 0) !== team || a.follow.leader !== Lr : true))) continue; bd = d2; best = c; }
+  if (!best) return null; const s = Math.random() < 0.5 ? -1 : 1; return { x: best.x + s * 0.75, z: best.z, c: best, s };
+}
+
