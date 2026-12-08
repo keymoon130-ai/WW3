@@ -15257,6 +15257,7 @@ defMission({
   bounds: [-90, PY.station + 18, 100, 90],
   hitMul: 0.85,
   build(S) {
+    G.pySqG = null;
     buildPyongyang();
     squad(S, [
       { key: 'park', name: '박도현 중위', x: -3, z: 40 }, { key: 'lee', name: '리선우 병장', x: 3, z: 40 },
@@ -15270,9 +15271,9 @@ defMission({
       async run(S) {
         S.nvg(true);
         for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) a.remove(); }
-        const mine = makeBoat(); G.world.add(mine); mine.position.set(0, -0.9, PY.south + 30);
-        for (const [x, z] of [[-1.1, -4.1], [0, -4.2], [1.1, -4.0], [-1.2, -3.0], [1.2, -3.0], [0, -1.9], [-1.2, -0.9], [1.2, -0.9], [-1.1, 0.4]]) { const m = makeSoldierMesh('rok'); m.root.position.set(x, 0, z); mine.add(m.root); m.root.userData.soldier = true; }
-        const boats = []; for (const x of [-120, -90, -60, -32, 30, 58, 88, 118, -150, 150]) { const b = makeBoat(); b.position.set(x + rand(-4, 4), -0.9, PY.south + 30 + rand(-8, 14)); G.world.add(b); boats.push(b); for (let i = 0; i < 6; i++) { const m = makeSoldierMesh('rok'); m.root.position.set(rand(-1.2, 1.2), 0, rand(-3.5, 1)); b.add(m.root); m.root.userData.soldier = true; } }
+        G.pyMoor = false; const mine = makeBoat(); G.world.add(mine); mine.position.set(0, -0.9, PY.south + 30);
+        for (const [x, z] of [[-1.1, -4.1], [0, -4.2], [1.1, -4.0], [-1.2, -3.0], [1.2, -3.0], [0, -1.9], [-1.2, -0.9], [1.2, -0.9], [-1.1, 0.4]]) { const m = makeSoldierMesh('rok'); m.root.position.set(x, 0, z); mine.add(m.root); m.root.userData.soldier = true; m.root.userData.sm = m; }
+        const boats = []; for (const x of [-120, -90, -60, -32, 30, 58, 88, 118, -150, 150]) { const b = makeBoat(); b.position.set(x + rand(-4, 4), -0.9, PY.south + 30 + rand(-8, 14)); G.world.add(b); boats.push(b); for (let i = 0; i < 6; i++) { const m = makeSoldierMesh('rok'); m.root.position.set(rand(-1.2, 1.2), 0, rand(-3.5, 1)); b.add(m.root); m.root.userData.soldier = true; m.root.userData.sm = m; } }
         // the quay is held
         for (let i = 0; i < 20; i++) enemy(rand(-70, 70), -206 - rand(0, 4), { tag: 'quay', hold: true, view: 170, crouch: Math.random() < 0.6, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
         for (const x of [-48, 0, 48]) for (let k = 0; k < 2; k++) enemy(x - 0.8 + k * 1.6, -212, { tag: 'quay', kind: 'heavy', hold: true, view: 170, hp: 240 });
@@ -15281,8 +15282,8 @@ defMission({
         const eng = makeLoop('engine'); eng.set(0.25, 0, 48);
         let bt = 0; const stopZ = PY.north + 9;
         G.updaters.push((dt) => { if (G.mode !== 'play') return true; bt += dt;
-          const sp = mine.position.z > stopZ ? 7 : 0; mine.position.z -= sp * dt; mine.position.y = -0.9 + Math.sin(bt * 1.4) * 0.18; mine.rotation.z = Math.sin(bt * 0.9) * 0.04;
-          for (const b of boats) { if (b.userData.sunk) continue; b.position.z -= (b.position.z > stopZ ? 7 * (b.userData.k ??= rand(0.95, 1.05)) : 0) * dt; b.position.y = -0.9 + Math.sin(bt * 1.4 + b.position.x) * 0.18; if (Math.random() < 0.15) particle({ x: b.position.x + rand(-2, 2), y: -0.6, z: b.position.z - 5, vy: rand(1, 2), life: 0.8, size: 0.4, size1: 1.2, alpha: 0.4, color: [0.7, 0.75, 0.78], grav: 4 }); }
+          const sp = mine.position.z > stopZ ? 7 : 0; mine.position.z -= sp * dt; if (!G.pyMoor) mine.position.y = -0.9 + Math.sin(bt * 1.4) * 0.18; mine.rotation.z = Math.sin(bt * 0.9) * 0.04;
+          for (const b of boats) { if (b.userData.sunk) continue; b.position.z -= (b.position.z > stopZ ? 7 * (b.userData.k ??= rand(0.95, 1.05)) : 0) * dt; if (!G.pyMoor) b.position.y = -0.9 + Math.sin(bt * 1.4 + b.position.x) * 0.18; if (Math.random() < 0.15) particle({ x: b.position.x + rand(-2, 2), y: -0.6, z: b.position.z - 5, vy: rand(1, 2), life: 0.8, size: 0.4, size1: 1.2, alpha: 0.4, color: [0.7, 0.75, 0.78], grav: 4 }); }
         });
         // flares and fire from the quay
         illumFlare(-30, -120); S.later(9, () => illumFlare(40, -160)); S.later(20, () => illumFlare(-10, -190)); S.later(30, () => illumFlare(30, -200));
@@ -15303,13 +15304,27 @@ defMission({
         S.say('보트 조타수', '접안! 내려, 내려!', { dur: 1.6 });
         await S.wait(0.8); const ramp = mine.userData.ramp; if (ramp) await S.tween(0.6, (k) => { ramp.rotation.x = -k * 1.45; }, (t) => t * t);
         S.stop(mg); S.stop(geysers); eng.stop(); S.stop(regen); G.hitMul = 1;
-        P.ride = null; P.yawLim = null;
-        for (const c of [...mine.children]) if (c.userData.soldier) mine.remove(c);
-        S.player(mine.position.x, mine.position.z - 7, 0, 0);
-        squad(S, [{ key: 'park', name: '박도현 중위', x: mine.position.x - 1, z: mine.position.z - 6 }, { key: 'lee', name: '리선우 병장', x: mine.position.x + 1.4, z: mine.position.z - 5 }, { key: 'yoon', name: '윤하린 중사', x: mine.position.x - 1.8, z: mine.position.z - 4 }, { key: 'han', name: '한지운 하사', x: mine.position.x + 2, z: mine.position.z - 3.5 }]);
-        const men = []; for (const b of boats) { if (b.userData.sunk) continue; b.children.filter((c) => c.userData.soldier).forEach((c) => b.remove(c)); for (let i = 0; i < 4; i++) men.push(ally(b.position.x + rand(-1.5, 1.5), b.position.z - 7 - i, { hp: 120 })); }
-        men.forEach((a) => { a.goTo = v3(a.pos.x * 0.6 + rand(-4, 4), 0, -200 + rand(-2, 2)); });
-        S.later(1.2, () => { for (const a of men.slice(0, 5)) { if (!a.alive) continue; FX.blood(a.chest(v3())); a.die(); } });
+        G.pyMoor = true; /* the boats hold still against the quay now */
+        /* everybody gets off on his own feet: the men in each boat run up to the bow and down the ramp, one after another, and only there
+           (where they stand) become soldiers; the private follows the squad down the ramp, no cut */
+        const men = [], sqKeys = ['park', 'lee', 'yoon', 'han'], sqNames = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' };
+        const offBoat = (b, own) => { const dm = b.children.filter((c) => c.userData.soldier).sort((p, q) => p.position.z - q.position.z); const out = [];
+          dm.forEach((m, i) => { const sx = m.position.x, sz = m.position.z, lx = sx * 0.55 + rand(-0.3, 0.3), ex = sx * 1.6 + rand(-0.8, 0.8), ez = -7.5 - rand(0, 2.5), wx = b.position.x + ex, wz = b.position.z + ez, gy = floorAt(wx, wz, 10) - b.position.y; let ph = rand(0, 6);
+            S.later(own ? 0.15 + i * 0.32 : rand(0.1, 0.6) + i * 0.35, () => S.tween(1.25, (k) => { const k1 = Math.min(1, k / 0.6), k2 = Math.max(0, (k - 0.6) / 0.4); ph += 0.16;
+              m.position.set(lerp(lerp(sx, lx, k1), ex, k2), k2 > 0 ? lerp(0.15, gy, k2) + Math.sin(k2 * Math.PI) * 0.25 : 0.15 * k1, lerp(lerp(sz, -5.4, k1), ez, k2)); m.rotation.y = 0;
+              const mm = m.userData.sm; if (mm) poseSoldier(mm, { moving: true, speed: 4.2, crouch: 0.25, aim: 0, walk: ph, pitch: 0 }, 1 / 60);
+            }).then(() => { const wp = m.getWorldPosition(v3()); b.remove(m); const key = own ? sqKeys[i] : null;
+              if (key) { squad(S, [{ key, name: sqNames[key], x: wp.x, z: wp.z }]); S.sq[key].yaw = 0; out.push(S.sq[key]); } else { const a = ally(wp.x, wp.z, { hp: 120 }); a.yaw = 0; a.goTo = v3(a.pos.x * 0.6 + rand(-4, 4), 0, -200 + rand(-2, 2)); men.push(a); } })); });
+          return dm.length; };
+        for (const b of boats) if (!b.userData.sunk) offBoat(b, false);
+        const nMine = offBoat(mine, true);
+        await S.wait(0.15 + Math.min(4, nMine) * 0.32 + 0.2);
+        { const o0 = P.ride.off.slice(), o1 = [0, 0.25, -5.0], wz = mine.position.z - 7, wx = mine.position.x, o2 = [0, floorAt(wx, wz, 10) - mine.position.y, -7]; P.yawLim = null;
+          await S.tween(1.0, (k) => { const e = smooth(k); P.ride.off = [lerp(o0[0], o1[0], e), lerp(o0[1], o1[1], e), lerp(o0[2], o1[2], e)]; });
+          await S.tween(0.7, (k) => { const e = smooth(k); P.ride.off = [o1[0], lerp(o1[1], o2[1], e) + Math.sin(k * Math.PI) * 0.18, lerp(o1[2], o2[2], e)]; }); }
+        P.ride = null; S.player(mine.position.x, mine.position.z - 7, 0, 0);
+        await S.until(() => sqKeys.every((k) => S.sq[k] && G.actors.includes(S.sq[k])));
+        S.later(1.0, () => { for (const a of men.slice(0, 5)) { if (!a.alive) continue; FX.blood(a.chest(v3())); a.die(); } });
         G.pyMen = men;
         const pr = S.pressure({ from: [[-60, -250], [60, -250], [0, -260], [-100, -230], [100, -230]], to: () => [rand(-60, 60), -208], tag: 'quay', max: 18, every: 1.4, heavy: 0.2, view: 140 });
         await S.lead('park', [
@@ -15412,6 +15427,7 @@ defMission({
         await S.until(() => !ml.alive);
         S.stop(mk); S.stop(barr);
         await S.radio('사단 포병', '효력사 확인. 발사대 소멸.', { dur: 2.2 });
+        S.every(0.5, () => { if (P.pos.z < -505) { pySquareGarrison(); return true; } }); /* the square's garrison goes in while it is still 140 m off and out of sight */
         await S.lead('park', [[6, -520, { run: true, until: pastTanks(-520) }], [5, -580, { run: true, until: pastTanks(-580) }], [4, PY.sq0 + 30, { run: true }]], { follow: ['lee', 'yoon', 'han'], label: '평양역 광장 앞까지 진격', call: '서한준! 거의 다 왔다!' });
         pr.stop(); air.stop();
         if (G.pyHeli2 && G.pyHeli2.alive) await S.until(() => !G.pyHeli2.alive);
@@ -15431,8 +15447,7 @@ defMission({
         G.armorHold = true;
         const air = pyAirCover(S, arm, { every: 10 });
         // the square: nests, armour, and men pouring out of the station
-        for (const [x, z] of [[-30, SQ - 40], [0, SQ - 52], [30, SQ - 40], [-50, SQ - 80], [50, SQ - 80]]) { sandbagRing(x, z, 2.3, 0); for (let k = 0; k < 2; k++) enemy(x - 0.8 + k * 1.6, z, { tag: 'sq', kind: 'heavy', hold: true, view: 150, hp: 280 }); }
-        for (let i = 0; i < 26; i++) enemy(rand(-60, 60), rand(SQ - 110, SQ - 20), { tag: 'sq', view: 120, crouch: Math.random() < 0.5, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', hold: Math.random() < 0.4 });
+        pySquareGarrison(); for (const e of G.pySqG) if (e.alive && !e.wantHold) e.hold = false; /* the garrison was put in while we were still far off: now it moves */
         const pr = S.pressure({ from: [[-60, PY.station + 20], [0, PY.station + 20], [60, PY.station + 20], [-90, SQ - 60], [90, SQ - 60]], to: () => [rand(-50, 50), rand(SQ - 90, SQ - 30)], tag: 'sq', max: 26, every: 0.8, heavy: 0.3, rush: 0.3, view: 140 });
         const dug = [[-24, SQ - 70], [24, SQ - 74]].map(([x, z]) => { sandbagRing(x, z + 4, 4.2, Math.PI); return new Vehicle('tank', x, z, { path: [[x, z + 2]], speed: 1, reload: 6, hp: 620 }); });
         G.strikeMode = 'air'; S.give('desig');
@@ -15483,6 +15498,12 @@ defMission({
 });
 
 /* ========== MISSION 13 「해빙」 ========== */
+/* the 평양역 square: machine-gun nests and the men around them. Put in once, ahead of time and out of sight (not as we walk up),
+   all holding until the square fight starts */
+function pySquareGarrison() { if (G.pySqG && G.pySqG.some((a) => G.actors.includes(a))) return; const SQ = PY.sq0, out = G.pySqG = [];
+  for (const [x, z] of [[-30, SQ - 40], [0, SQ - 52], [30, SQ - 40], [-50, SQ - 80], [50, SQ - 80]]) { sandbagRing(x, z, 2.3, 0); for (let k = 0; k < 2; k++) { const e = enemy(x - 0.8 + k * 1.6, z, { tag: 'sq', kind: 'heavy', hold: true, view: 150, hp: 280 }); e.wantHold = true; out.push(e); } }
+  for (let i = 0; i < 26; i++) { const h = Math.random() < 0.4, e = enemy(rand(-60, 60), rand(SQ - 110, SQ - 20), { tag: 'sq', view: 120, crouch: Math.random() < 0.5, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', hold: true }); e.wantHold = h; out.push(e); } }
+
 defMission({
   id: 'm11', act: '3막 · 반격', num: '미션 14', title: '해빙(解氷)',
   dateText: '2032년 4월 9일 05:40', dateShort: '2032.04.09', place: '두만강 · 국경 다리 터', placeShort: '두만강', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
