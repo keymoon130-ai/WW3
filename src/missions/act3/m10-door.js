@@ -38,7 +38,7 @@ function m10DoorGun() {
   const gm = new THREE.MeshStandardMaterial({ color: 0x2b2d2f, metalness: 0.65, roughness: 0.42 }), gd = new THREE.MeshStandardMaterial({ color: 0x1b1c1d, metalness: 0.5, roughness: 0.55 }),
     od = new THREE.MeshStandardMaterial({ color: 0x4a4d3c, roughness: 0.85 }), glove = new THREE.MeshStandardMaterial({ color: 0x2a2a26, roughness: 0.9 }), sleeve = new THREE.MeshStandardMaterial({ color: 0x55593f, roughness: 0.95 }),
     brass = new THREE.MeshStandardMaterial({ color: 0x9a7a34, metalness: 0.7, roughness: 0.35 });
-  const g = new THREE.Group(); g.position.set(0.1, -0.5, -0.5); g.rotation.set(0.2, -0.07, 0); g.visible = false; camera.add(g);
+  const g = new THREE.Group(); g.position.set(0.1, -0.64, -0.52); g.rotation.set(0.3, -0.07, 0); g.visible = false; camera.add(g);
   const B = (p, w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); p.add(me); return me; };
   const Cy = (p, r0, r1, h, m, x, y, z, rx = 0, ry = 0, rz = 0, n = 12) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, n), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); p.add(me); return me; };
   B(g, 0.15, 0.15, 0.36, gm, 0, 0, 0); B(g, 0.17, 0.04, 0.3, gd, 0, 0.09, 0.02); // receiver and its top cover
@@ -104,7 +104,7 @@ function m10DoorCabin(H) {
   const tok = G.token;
   G.updaters.push((dt) => { if (G.token !== tok || !H.alive) return true; const r = !!(P.ride && P.ride.obj === H.m.root); if (body && body.userData.shL !== r) { body.userData.shL = r; body.traverse((o) => { if (o.isMesh) { if (r) o.layers.set(1); else o.layers.set(0); } }); } g.visible = r; dome.visible = r;
     for (const p of pup) { if (p.gone || p.out) continue; const t = G.time + p.ph; p.m.root.rotation.z = Math.sin(t * 1.3) * 0.02 - (G.m10Fly ? G.m10Fly.roll * 0.25 : 0); if (p.m.head) p.m.head.rotation.y = Math.sin(t * 0.37) * 0.35; } });
-  return { g, pup, FL, DX, seat: [-0.5, -1.513, 0.2] };
+  return { g, pup, FL, DX, seat: [-0.74, -1.513, 0.2] }; /* close in on the sill, so the door frame sits at the edges of the view */
 }
 
 /* the aircraft: one controller for the whole ride. 'follow' keeps station east of the column's lane, door looking across the avenue;
@@ -116,21 +116,22 @@ function m10Air(S, z0) {
   const C = m10DoorCabin(H), GUN = m10DoorGun();
   const F = G.m10Fly = { mode: 'follow', side: 28, alt: 30, tgt: H.pos.clone().setY(0), face: null, yaw: null, vmax: 24, acc: 6, turn: 0.9, vel: v3(), roll: 0, pitch: 0, land: false };
   G.heliT = { z: z0, follow: true, alt: 30, x: 0 }; G.m11H = H; G.m10C = C;
-  let rivS = 0, altS = 30; const rivFace = v3(); let clrT = 0, clr = 0, yawRate = 0, lastYaw = H.yaw, lastRoll = 0, lastPitch = 0, vy = 0, voice = null; const pv = v3(), tok = G.token, ej = v3();
+  let rivS = 0, altS = 30, rivLook = 0; const rivFace = v3(); let clrT = 0, clr = 0, yawRate = 0, lastYaw = H.yaw, lastRoll = 0, lastPitch = 0, vy = 0, voice = null; const pv = v3(), tok = G.token, ej = v3();
   G.updaters.push((dt) => {
     if (G.token !== tok || G.mode === 'menu') { if (GUN.g.parent) camera.remove(GUN.g); if (voice) voice.stop(); G.rideRoll = 0; return true; }
     if (!H.alive || dt <= 0 || G.mode !== 'play') return;
     const T = G.heliT; H.q = hgQ(H.pos, H.q);
     if (F.mode === 'follow') { /* over the river it swings out east and flies along the water beside 한강대교, door on the column crossing it; back over the avenue on the north bank */
       const riv = smooth(clamp((220 - T.z) / 200, 0, 1)) * smooth(clamp((T.z + 1000) / 180, 0, 1)); rivS = damp(rivS, riv, 0.8, dt);
-      const p = hgPath(-T.z, F.side + 95 * rivS + (T.x || 0) + 5 * Math.sin(G.time * TAU / 38)); F.tgt.set(p.x, 0, p.z); F.vmax = 26; F.acc = 6; F.yaw = p.yaw; F.alt = T.alt - 9 * rivS;
-      if (rivS > 0.35 && G.colFront != null) { const c = hgPath(-(G.colFront + 10), 0); F.face = rivFace.set(c.x, 2, c.z); } else F.face = null; }
+      const p = hgPath(-T.z, F.side + 95 * rivS + (T.x || 0) + 5 * Math.sin(G.time * TAU / 38)); F.tgt.set(p.x, 0, p.z); F.vmax = 26; F.acc = 6; F.yaw = p.yaw; F.alt = lerp(T.alt, 17, rivS); /* low over the water: the horizon, not the ground, fills the door */
+      if (rivS > 0.35 && G.colFront != null) { const c = hgPath(-(G.colFront - 30), 0); /* just ahead of the lead tank: the bridge runs left to right across the door, the north bank behind it */ F.face = rivFace.set(c.x, 2, c.z); } else F.face = null; }
     const dx = F.tgt.x - H.pos.x, dz = F.tgt.z - H.pos.z, dist = Math.hypot(dx, dz);
     const sp = Math.min(F.vmax, Math.sqrt(2 * F.acc * 0.75 * dist)); const want = dist > 0.2 ? v3(dx / dist * sp, 0, dz / dist * sp) : v3();
     pv.copy(F.vel); const dv = want.sub(F.vel), L = dv.length(), mx = F.acc * dt; if (L > mx) dv.multiplyScalar(mx / L); F.vel.add(dv);
     H.pos.x += F.vel.x * dt; H.pos.z += F.vel.z * dt;
     clrT -= dt; if (clrT <= 0) { clrT = 0.2; clr = 0; for (let k = 0; k <= 4; k++) { const px = H.pos.x + F.vel.x * k * 0.7, pz = H.pos.z + F.vel.z * k * 0.7; clr = Math.max(clr, hgTop(px, pz, 13) + 9, m10FillTop(px, pz, 13) + 9); } }
     const alt = F.land ? F.alt : Math.max(F.alt, clr);
+    if (rivS > 0.3 && !rivLook && P.ride && P.ride.obj === H.m.root) rivLook = G.time; if (rivLook && G.time - rivLook < 2.4) P.pitch = damp(P.pitch, -0.05, 1.8, dt); /* the gunner lifts his eyes to the river as it opens up */
     altS = damp(altS, alt, 1.2, dt); vy = lerp(vy, clamp((altS - H.pos.y) * 0.6, -4, 6), Math.min(1, dt * 1.2)); H.pos.y += vy * dt;
     let wy = H.yaw; if (F.face) wy = Math.atan2(-(F.face.x - H.pos.x), -(F.face.z - H.pos.z)) - Math.PI / 2; else if (F.yaw != null) wy = F.yaw; else if (F.vel.length() > 6) wy = Math.atan2(-F.vel.x, -F.vel.z);
     const tr = F.turn || 0.9; yawRate = damp(yawRate, clamp(angDiff(H.yaw, wy) * 1.8, -tr, tr), 4, dt); H.yaw += yawRate * dt;
@@ -152,11 +153,11 @@ function m10Air(S, z0) {
     const spin = P.spin || 0, firing = on && G.time - (G.pShotT || -9) < 0.06;
     if (!voice && AU.ctx && on) voice = m10GunVoice(); if (voice) voice.set(on ? spin : 0, firing);
     if (on) { GUN.spin.rotation.z += dt * spin * 55; GUN.flash.visible = firing && Math.random() < 0.8; if (GUN.flash.visible) { GUN.flash.rotation.z = rand(0, TAU); const k = rand(0.7, 1.3); GUN.flash.scale.set(k, k, k); }
-      GUN.g.position.set(0.1 + (firing ? rand(-0.005, 0.005) : 0), -0.5 + (firing ? rand(-0.005, 0.005) : 0), -0.5 + (firing ? 0.012 : 0));
+      GUN.g.position.set(0.1 + (firing ? rand(-0.005, 0.005) : 0), -0.64 + (firing ? rand(-0.005, 0.005) : 0), -0.52 + (firing ? 0.012 : 0));
       if (firing) { if (Math.random() < 0.3) G.shake = Math.max(G.shake, 0.04); }
       else if (spin > 0.1 && Math.random() < 0.15) { const m = GUN.muz.getWorldPosition(v3()); particle({ x: m.x, y: m.y, z: m.z, vx: F.vel.x, vy: 0.4, vz: F.vel.z, life: 1.2, size: 0.12, size1: 0.6, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } }
   });
-  P.ride = { obj: H.m.root, off: C.seat }; P.yaw = H.yaw + Math.PI / 2; P.pitch = -0.3; P.noFire = false;
+  P.ride = { obj: H.m.root, off: C.seat }; P.yaw = H.yaw + Math.PI / 2; P.pitch = -0.12; P.noFire = false;
   for (const w of ['rifle', 'sniper', 'pistol']) S.take(w); S.give('doorgun134');
   G.hitMul = 0.35; S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2) P.hp = Math.min(100, P.hp + 6); });
   // the column below: two K2s and two K808s on the northbound carriageway
@@ -357,6 +358,9 @@ async function m10Dismount(S, lz) {
 /* ---------- the whole ride: over the bridge with the column to 용산역, then our own way up the line ---------- */
 async function m10Flight(S) {
   m10Air(S, 390);
+  { const T = RT.total, V = RT.V; /* the city burning beyond the river: big columns 300+ m off our line, seen across the water from the door */
+    for (const [p, w, h] of [[rtAt(RT.sSta, -380), 34, 420], [rtAt(V[4], 340), 30, 380], [rtAt(T - 300, -420), 40, 460], [v3(520, 0, -2500), 36, 400], [v3(-620, 0, -1350), 28, 330], [v3(380, 0, -1500), 24, 300], [rtAt(V[3], 420), 30, 360]])
+      if (p) ygSmoke(p.x, Math.max(0, G.groundAt(p.x, p.z)), p.z, { w, h, flames: 3, n: 14 }); }
   G.hgSkip = () => { for (const a of G.actors) if (a.alive && a.team === 'enemy') a.hurt(99999, PT); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') v.hurt(999999, 'explosive', PT); toast('다음 구간으로 이동'); };
   G.onLeave = () => { hgWarn(null); clearTimeout(HGB.slow); G.timeScale = 1; G.rideRoll = 0; };
   hgBeatA(S); hgBeatB(S); hgBeatC(S); hgBeatD(S); hgWarSky(S);
