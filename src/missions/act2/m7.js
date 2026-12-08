@@ -481,16 +481,16 @@ defMission({
         for (const [k, dl] of [['han', 0], ['lee', 0.8], ['yoon', 1.5]]) { const a = S.sq[k]; if (!a) continue; S.later(dl, () => { const d = door(); a.follow = null; S.route(a, [[d.x, d.z, { run: true }]]).then(() => { if (a.alive) { SFX.step(false); a.remove(); } }); S.later(9, () => { if (a.alive) a.remove(); }); }); }
         await S.use(door().add(v3(0, 1, 0)), '헬기 탑승', 3.2);
         S.stop(regen); G.hitMul = 1;
-        H.seated = m7Seated(H.root, [['한지운 하사', -0.45, -0.86, 2.0, 0], ['리선우 병장', 0.25, -0.86, 2.0, 0], ['윤하린 중사', 0.6, -0.86, 1.35, Math.PI / 2]], 1 / 1.5);
+        H.seated = m7Seated(H.root, [['한지운 하사', -0.45, -0.86, 2.0, 0], ['리선우 병장', 0.25, -0.86, 2.0, 0], ['윤하린 중사', 0.55, -0.86, 0.9, Math.PI / 2]], 1 / 1.5);
         for (const k of ['han', 'lee', 'yoon']) { const a = S.sq[k]; if (a && a.alive) a.remove(); }
-        await m7HeliBoard(S, H, [0.55, -1.3, 0.35]);
+        await m7HeliBoard(S, H, [-0.55, -1.3, 0.25]);
       },
     },
     {
       /* down the 경부선 to 용산: low over the tracks, hard banks round the flak, the station roof */
       setup(S) { if (!G.m7heli) { const lz = m7LZ(); const H = m7Uh(lz.x, 2.35, lz.z, lz.yaw); m7UhCabin(H); G.m7heli = H; G.m7hov = m7Hover(H, v3(lz.x, 2.35, lz.z), lz.yaw); H.calm = true; m7War(S);
-          for (const v of [...G.buses, ...G.bmps]) v.remove(); H.seated = m7Seated(H.root, [['한지운 하사', -0.45, -0.86, 2.0, 0], ['리선우 병장', 0.25, -0.86, 2.0, 0], ['윤하린 중사', 0.6, -0.86, 1.35, Math.PI / 2]], 1 / 1.5);
-          P.ride = { obj: H.root, off: [0.55, -1.3, 0.35] }; P.yaw = lz.yaw + Math.PI / 2; P.pitch = -0.05; } },
+          for (const v of [...G.buses, ...G.bmps]) v.remove(); H.seated = m7Seated(H.root, [['한지운 하사', -0.45, -0.86, 2.0, 0], ['리선우 병장', 0.25, -0.86, 2.0, 0], ['윤하린 중사', 0.55, -0.86, 0.9, Math.PI / 2]], 1 / 1.5);
+          P.ride = { obj: H.root, off: [-0.55, -1.3, 0.25] }; P.yaw = lz.yaw + Math.PI / 2; P.pitch = 0; } },
       async run(S) {
         const H = G.m7heli, lz = m7LZ(); P.yawLim = [H.yaw + Math.PI / 2, 1.5]; for (const a of aliveEnemies()) if (a.pos.distanceTo(P.pos) > 50) a.remove();
         S.obj('용산역으로 — 헬기 문에서 엄호'); G.hitMul = 0.35; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2) P.hp = Math.min(100, P.hp + 6); });

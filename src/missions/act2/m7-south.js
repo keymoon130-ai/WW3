@@ -121,7 +121,8 @@ function m7UhCabin(H) {
   B(2.0, 0.06, 4.2, dark, 0, -1.0, 0.3); B(2.0, 0.06, 4.2, shell, 0, 1.15, 0.3); B(0.06, 2.1, 4.2, shell, 1.02, 0.07, 0.3); B(2.0, 2.1, 0.06, shell, 0, 0.07, 2.4); B(2.0, 1.3, 0.06, shell, 0, 0.5, -1.75);
   for (const z of [-0.6, 0.7]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.5), mat('m7cabGl', { color: 0x9ab0b8, rough: 0.05, transparent: true, opacity: 0.12, depthWrite: false })); w.position.set(1.0, 0.45, z); w.rotation.y = -Math.PI / 2; g.add(w); }
   B(1.9, 0.12, 0.5, seat, 0, -0.55, 2.05); B(1.9, 0.6, 0.1, seat, 0, -0.2, 2.32); B(0.5, 0.12, 2.6, seat, 0.7, -0.55, 0.3); B(0.1, 0.6, 2.6, seat, 0.93, -0.2, 0.3);
-  B(0.05, 2.1, 0.06, frame, -1.03, 0.07, -0.8); B(0.05, 2.1, 0.06, frame, -1.03, 0.07, 1.2); B(0.05, 0.06, 2.0, frame, -1.03, 1.1, 0.2); B(0.05, 0.06, 2.0, frame, -1.03, -0.98, 0.2);
+  B(0.05, 2.1, 0.06, frame, -1.03, 0.07, -1.45); B(0.05, 2.1, 0.06, frame, -1.03, 0.07, 1.95); B(0.05, 0.06, 3.4, frame, -1.03, 1.1, 0.25); B(0.05, 0.06, 3.4, frame, -1.03, -0.98, 0.25); /* the door slid right back: a wide opening */
+  B(0.5, 0.1, 1.6, seat, -0.72, -0.62, 0.25); /* a troop seat across the doorway, facing out */
   for (const z of [-0.2, 0.6, 1.4]) B(0.03, 0.03, 0.03, M(0xd0c040), -0.2, 1.1, z);
   /* the two pilots' backs and helmets through the gap in the bulkhead */
   for (const s of [-1, 1]) { const pm = makeSoldierMesh(G.allyStyle || 'rok'); poseSoldier(pm, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1); pm.legL.rotation.x = pm.legR.rotation.x = 1.45; pm.kneeL.rotation.x = pm.kneeR.rotation.x = -1.45; pm.hips.position.y = 0.5; pm.root.position.set(s * 0.45, -1.0, -2.3); pm.root.rotation.y = 0; g.add(pm.root); }
@@ -144,7 +145,7 @@ async function m7HeliBoard(S, H, seat = [-0.25, -0.62, 0.55]) {
   const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts], y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], smooth(u)); if (look) { P.yaw = y0 + angDiff(y0, H.yaw + look[0]) * smooth(k); P.pitch = lerp(p0, look[1], smooth(k)); } }, (k) => k); };
   await walk([[-1.9, -1.55, 0.3]], 0.7, [-Math.PI / 2, -0.1]);
   handsSet('ladder'); HANDS.dir = 1; SFX.metal(P.pos.clone()); await walk([[-1.35, -1.35, 0.3], [-0.9, -1.0, 0.35]], 0.9, [-Math.PI / 2 + 0.6, 0.05]); handsSet(null); SFX.step(false);
-  P.crouchOn = true; await walk([[-0.4, -0.95, 0.6], seat], 1.0, [Math.PI / 2 + Math.PI, -0.05]); /* turn round and drop onto the bench, looking out of the door */
+  P.crouchOn = true; await walk([[-0.4, -0.95, 0.6], seat], 1.0, [Math.PI / 2, 0]); /* turn round and drop onto the bench, looking out of the door */
   P.ride = { obj: r, off: seat }; P.locked = false; P.noFire = false; P.crouchOn = false;
 }
 /* out of the door again: up off the bench, a hand on the frame, a step down onto whatever is under the skids */
