@@ -39,10 +39,9 @@ const SITU = {
   ep: '여덟 달 뒤. 휴전 협정이 맺어지고 국경은 다시 두만강이 되었다. 서한준은 제3초소로 돌아왔다.',
 };
 const BIOS = {
-  '서한준': '제12국경수비대 막내. 전역까지 남은 날을 세는 게 버릇이다. 새해 첫날 두만강 다리를 폭파하고 쓰러진 걸 3분대가 끌어냈다.',
-  '최민석': '제3초소 선임. 잔소리가 많지만 막내 새해 인사는 꼭 받아 준다.',
-  '강태현': '3분대 선임 부사관. 말수 적고 무뚝뚝하지만 분대원을 한 명도 버리고 가지 않는다. 다리에서 서한준을 끌어낸 사람.',
-  '한지운': '막내를 늘 자기 옆에 붙여 두는 사람. 1월 8일 강태현 상사에게서 무전기와 분대를 물려받았다.',
+  '서한준': '제12국경수비대 3분대 이병. 전역까지 남은 날을 세는 게 버릇이다. 새해 첫날 두만강 다리를 날렸다.',
+  '강태현': '3분대 선임 부사관. 말수 적고 무뚝뚝하지만 분대원을 한 명도 버리고 가지 않는다. 0시에 쓰러진 서한준을 일으켜 다리까지 데려갔다.',
+  '한지운': '서한준을 늘 자기 옆에 붙여 두는 사람. 1월 8일 강태현 상사에게서 무전기와 분대를 물려받았다.',
   '리선우': '회령 출신. 통일 전엔 북쪽 사람이었다. 고향 집 식탁엔 식은 밥과 편지만 남아 있었다.',
   '윤하린': '통신·드론 담당. 어떤 상황에서도 목소리가 흔들리지 않는다. 분대의 눈과 귀.',
   '박도현': '반격 작전부터 3분대를 지휘하는 소대장. 앞에서 뛰는 장교.',
@@ -59,7 +58,7 @@ function renderIntel() {
   for (const a of Object.values((G.S && G.S.sq) || {})) if (a && a.alive && a.name) add(a.name);
   // people who matter to the story even when they are not on the field this time
   if (mi >= 2 && mi <= 13 && m.id !== 'm9b') { add('강태현 상사'); add('한지운 하사'); }
-  if (mi <= 1) add('최민석 병장');
+  if (mi <= 1) add('강태현 상사');
   const card = (n, rank, bio, cls = '') => `<div class="in-p ${cls}"><b>${n}</b><span>${rank}</span><p>${bio}</p></div>`;
   const myBio = BIOS[Object.keys(BIOS).find((k) => meName.startsWith(k))] || '';
   let html = `<div><h3>지금 상황</h3><div class="in-sit">${SITU[m.id] || m.desc || ''}</div><div class="in-meta">${m.dateText || ''} · ${m.place || ''}</div></div>`;

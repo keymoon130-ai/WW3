@@ -93,7 +93,7 @@ defMission({
         await S.use(han.eye(v3()), '한지운 하사에게 로켓 받기', 3);
         S.stop(hanMk);
         S.give('rpg', 3);
-        await S.say('한지운 하사', '처음 그 다리처럼. 꼭 맞혀라, 막내!');
+        await S.say('한지운 하사', '처음 그 다리처럼. 꼭 맞혀라, 한준아!');
         han.follow = { offset: [3.5, 5.5] };
         S.obj('볼코프의 지휘 전차를 격파하라', vt.pos);
         S.every(0.2, () => { if (vt.alive) G.objPos = vt.pos.clone(); });

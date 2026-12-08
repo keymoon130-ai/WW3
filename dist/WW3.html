@@ -5620,7 +5620,7 @@ function actPose(a, dt) {
     if (A.kind === 'halt') { aimLimb(m.armL, lerpDir(_actDown, rt.clone().negate().addScaledVector(up, 0.15), env)); m.armL.updateMatrixWorld(true); aimLimb(m.elL, lerpDir(rt.clone().negate(), up, env)); }
     else if (A.kind === 'go') { const sw = Math.sin(Math.min(1, k * 1.4) * Math.PI); aimLimb(m.armL, lerpDir(_actDown, fw.clone().addScaledVector(up, 0.9 * sw).addScaledVector(rt, -0.3), env)); m.armL.updateMatrixWorld(true); aimLimb(m.elL, lerpDir(_actDown, fw.clone().addScaledVector(up, 0.3 * sw), env)); }
     else if (A.kind === 'down') { const pump = 0.25 + Math.abs(Math.sin(A.t * 7)) * 0.35; aimLimb(m.armL, lerpDir(_actDown, rt.clone().negate().addScaledVector(fw, 0.6).addScaledVector(up, -pump), env)); m.armL.updateMatrixWorld(true); aimLimb(m.elL, lerpDir(_actDown, fw.clone().addScaledVector(up, -pump), env)); }
-    else if (A.kind === 'point') { const d = A.dir.clone().setY(0.08).normalize(); aimLimb(m.armL, lerpDir(_actDown, d, env)); m.armL.updateMatrixWorld(true); aimLimb(m.elL, lerpDir(_actDown, d, env)); m.head.rotation.y = clamp(angDiff(a.yaw, Math.atan2(-d.x, -d.z)), -0.9, 0.9) * env; }
+    else if (A.kind === 'point') { const d = (A.dir || fw).clone().setY(0.08).normalize(); aimLimb(m.armL, lerpDir(_actDown, d, env)); m.armL.updateMatrixWorld(true); aimLimb(m.elL, lerpDir(_actDown, d, env)); m.head.rotation.y = clamp(angDiff(a.yaw, Math.atan2(-d.x, -d.z)), -0.9, 0.9) * env; }
     else if (A.kind === 'throw') { const wind = k < 0.45 ? k / 0.45 : 1 - (k - 0.45) / 0.55; const back = fw.clone().negate().addScaledVector(up, 0.9).normalize(), fwd = fw.clone().addScaledVector(up, 0.5).normalize();
       aimLimb(m.armR, k < 0.45 ? lerpDir(_actDown, back, wind) : lerpDir(fwd, back, wind)); m.armR.updateMatrixWorld(true); aimLimb(m.elR, k < 0.45 ? lerpDir(_actDown, up, wind) : fwd);
       if (!A.done && k >= 0.5) { A.done = true; if (A.to) a.throwNade(A.to); } } 
@@ -8251,7 +8251,7 @@ function makeS() {
     async credits() {
       const c = $('credits'); const fallen = (store.get('tumen_fallen', []) || []).slice();
       while (fallen.length < 60) fallen.push(randSoldierName(Math.random() < 0.2 ? 'usmc' : 'rok'));
-      const named = [['최민석 병장', '2032. 1. 1 · 두만강 제3초소'], ['강태현 상사', '2032. 4. 9 · 두만강 부교']];
+      const named = [['강태현 상사', '2032. 4. 9 · 두만강 부교']];
       c.querySelector('.cr-list').innerHTML = named.map(([n, w]) => `<div class="cr-named">${n}<small>${w}</small></div>`).join('') + '<div class="cr-sep"></div>' + fallen.map((n) => `<div>${n}</div>`).join('');
       c.hidden = false; void c.offsetWidth; c.classList.add('on'); playMusic('sad');
       const roll = c.querySelector('.cr-roll'); const H = roll.scrollHeight;
@@ -8509,8 +8509,8 @@ function playerIdentity() { const m = G.mission || {}; return { name: m.whoShort
 /* praise is rare and earned: a run of kills with our own rifle, a long headshot, armour taken out with our own rocket. Short and in
    character — the platoon leader and the old sergeant keep it terse, the rookie's peers are the ones who shout about it */
 const VOICE = {
-  강태현: { praise: ['쓸 만하군.', '그 정도면 됐다. 다음.'], head: ['…한 발에 끝냈군.'], multi: ['막내, 숨 고르고 쏴라. 잘하고 있다.'], armor: ['잘 잡았다. 장전하고 엎드려.'], worry: ['서한준! 머리 숙여!', '막내 맞았다! 엄호해!'], ammo: ['막내, 탄창 받아라.'] },
-  한지운: { praise: ['좋아, 한준아! 계속 쏴!', '봤다! 그대로 가!'], head: ['저 거리에서 머리를? 미쳤네!', '한 방이다! 잘했다!'], multi: ['한준이 오늘 날아다닌다!', '다 쓸어버리네! 좋아!'], armor: ['장갑차 잡았다! 한준이가 잡았어!', '그렇지! 불타는 거 봐라!'], worry: ['한준아! 괜찮냐! 엄폐해!', '막내 맞았다! 내가 엄호한다, 빠져!', '서한준! 내 뒤로 붙어!'], ammo: ['한준아, 탄창 받아!', '막내, 탄 떨어졌지? 이거 써!'] },
+  강태현: { praise: ['쓸 만하군.', '그 정도면 됐다. 다음.'], head: ['…한 발에 끝냈군.'], multi: ['서한준, 숨 고르고 쏴라. 잘하고 있다.'], armor: ['잘 잡았다. 장전하고 엎드려.'], worry: ['서한준! 머리 숙여!', '서한준 맞았다! 엄호해!'], ammo: ['서한준, 탄창 받아라.'] },
+  한지운: { praise: ['좋아, 한준아! 계속 쏴!', '봤다! 그대로 가!'], head: ['저 거리에서 머리를? 미쳤네!', '한 방이다! 잘했다!'], multi: ['한준이 오늘 날아다닌다!', '다 쓸어버리네! 좋아!'], armor: ['장갑차 잡았다! 한준이가 잡았어!', '그렇지! 불타는 거 봐라!'], worry: ['한준아! 괜찮냐! 엄폐해!', '한준이 맞았다! 내가 엄호한다, 빠져!', '서한준! 내 뒤로 붙어!'], ammo: ['한준아, 탄창 받아!', '한준아, 탄 떨어졌지? 이거 써!'] },
   리선우: { praise: ['제법입네다, 서한준!', '잘 맞혔습네다!'], head: ['저 멀리서 머리를 맞췄습네다!'], multi: ['혼자 다 잡습네까? 우리 몫도 남기십시오!'], armor: ['날래 잡았습네다! 잘했습네다!'], worry: ['서한준! 뒤로 빠지십시오, 내레 막갔습네다!', '서한준 맞았습네다! 엄호하십시오!'], ammo: ['서한준, 받으십시오! 아껴 쓰십시오!'] }, // 북한 말씨여도 군대 말투(다·나·까)
   윤하린: { praise: ['명중 확인. 잘했어.'], head: ['원거리 헤드샷 확인. 침착하네.'], multi: ['다섯 명 연속 확인. 좋아.'], armor: ['격파 확인. 직격이야.'], worry: ['서한준, 엄폐부터! 출혈 확인해!', '한준아! 고개 숙여!'], ammo: ['탄창 하나 던진다, 받아!'] },
   박도현: { praise: ['좋다. 계속 가.'], head: ['좋은 사격이다.'], multi: ['서한준, 잘했다. 위치 바꿔라!'], armor: ['좋다! 다음 표적!'], worry: ['서한준 맞았다! 엄호 사격!', '서한준! 엄폐해라!'], ammo: ['서한준, 탄 받아라!'] },
@@ -8753,10 +8753,9 @@ const SITU = {
   ep: '여덟 달 뒤. 휴전 협정이 맺어지고 국경은 다시 두만강이 되었다. 서한준은 제3초소로 돌아왔다.',
 };
 const BIOS = {
-  '서한준': '제12국경수비대 막내. 전역까지 남은 날을 세는 게 버릇이다. 새해 첫날 두만강 다리를 폭파하고 쓰러진 걸 3분대가 끌어냈다.',
-  '최민석': '제3초소 선임. 잔소리가 많지만 막내 새해 인사는 꼭 받아 준다.',
-  '강태현': '3분대 선임 부사관. 말수 적고 무뚝뚝하지만 분대원을 한 명도 버리고 가지 않는다. 다리에서 서한준을 끌어낸 사람.',
-  '한지운': '막내를 늘 자기 옆에 붙여 두는 사람. 1월 8일 강태현 상사에게서 무전기와 분대를 물려받았다.',
+  '서한준': '제12국경수비대 3분대 이병. 전역까지 남은 날을 세는 게 버릇이다. 새해 첫날 두만강 다리를 날렸다.',
+  '강태현': '3분대 선임 부사관. 말수 적고 무뚝뚝하지만 분대원을 한 명도 버리고 가지 않는다. 0시에 쓰러진 서한준을 일으켜 다리까지 데려갔다.',
+  '한지운': '서한준을 늘 자기 옆에 붙여 두는 사람. 1월 8일 강태현 상사에게서 무전기와 분대를 물려받았다.',
   '리선우': '회령 출신. 통일 전엔 북쪽 사람이었다. 고향 집 식탁엔 식은 밥과 편지만 남아 있었다.',
   '윤하린': '통신·드론 담당. 어떤 상황에서도 목소리가 흔들리지 않는다. 분대의 눈과 귀.',
   '박도현': '반격 작전부터 3분대를 지휘하는 소대장. 앞에서 뛰는 장교.',
@@ -8773,7 +8772,7 @@ function renderIntel() {
   for (const a of Object.values((G.S && G.S.sq) || {})) if (a && a.alive && a.name) add(a.name);
   // people who matter to the story even when they are not on the field this time
   if (mi >= 2 && mi <= 13 && m.id !== 'm9b') { add('강태현 상사'); add('한지운 하사'); }
-  if (mi <= 1) add('최민석 병장');
+  if (mi <= 1) add('강태현 상사');
   const card = (n, rank, bio, cls = '') => `<div class="in-p ${cls}"><b>${n}</b><span>${rank}</span><p>${bio}</p></div>`;
   const myBio = BIOS[Object.keys(BIOS).find((k) => meName.startsWith(k))] || '';
   let html = `<div><h3>지금 상황</h3><div class="in-sit">${SITU[m.id] || m.desc || ''}</div><div class="in-meta">${m.dateText || ''} · ${m.place || ''}</div></div>`;
@@ -9189,7 +9188,7 @@ defMission({
     // the ground around the post: frozen scrub, dry grass, a few trees (patrol path kept clear)
     scatterVeg(-40, -36, 40, 10, 140, [[-16, -38, 16, -29]], { tree: 0.15 });
     for (let x = -38; x < 38; x += 4) { if (Math.abs(x) < 16) continue; grassTuft(x + rand(-1, 1), -37.5 + rand(-0.6, 0.6), 1.2); }
-    squad(S, [{ key: 'choi', name: '최민석 병장', x: -0.9, z: -33.6, yaw: Math.atan2(-1.5, -1.2), o: { passive: true, noShoot: true } }]);
+    squad(S, [{ key: 'kang', name: '강태현 상사', x: -0.9, z: -33.6, yaw: Math.atan2(-1.5, -1.2), o: { passive: true, noShoot: true } }]);
   },
   phases: [
     {
@@ -9197,8 +9196,8 @@ defMission({
       async run(S) {
         S.clock('', '23:52');
         S.hint('<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> 이동 · 마우스로 둘러보기', 5);
-        await S.say('최민석 병장', '서한준, 올해 마지막 근무다. 정신 차려라.');
-        await S.say('최민석 병장', '자정 전에 순찰 한 바퀴 돌고 와. 동쪽 진지부터.');
+        await S.say('강태현 상사', '서한준. 올해 마지막 근무다. 정신 차려.', { act: 'chin' });
+        await S.say('강태현 상사', '자정 전에 순찰 한 바퀴. 동쪽 진지부터.', { act: { kind: 'point', dir: v3(1, 0, 0) }, dur: 2.4 });
         await S.reach([12, -34.5], 2.5, '동쪽 경계 진지 확인');
         S.hint('<kbd>Shift</kbd> 누르고 있는 동안 달리기', 4);
         S.clock('', '23:55');
@@ -9207,16 +9206,16 @@ defMission({
         await S.reach([0.4, -32.6], 1.6, '초소로 복귀');
         S.obj('');
         S.clock('', '23:59');
-        await S.say('최민석 병장', '추운데 고생했다. 컵라면 물 올려놨다.');
-        await S.say('서한준', '병장님, 저 전역까지 딱 육백 일 남았습니다.');
-        await S.say('최민석 병장', '그런 건 세는 거 아니다. 자, 곧 넘어간다.');
+        await S.say('강태현 상사', '물 올려놨다. 불기 전에 먹어.', { act: 'chin' });
+        await S.say('서한준', '상사님, 저 전역까지 딱 육백 일 남았습니다.');
+        await S.say('강태현 상사', '세지 마. 넘어간다.', { act: 'shake' });
         // countdown
-        for (let i = 10; i >= 1; i--) { S.clock('2031년 12월 31일', `23:59:${String(60 - i).padStart(2, '0')}`); if (i <= 5) S.sayBg('최민석 병장', String(i), { dur: 0.9 }); await S.wait(1); }
+        for (let i = 10; i >= 1; i--) { S.clock('2031년 12월 31일', `23:59:${String(60 - i).padStart(2, '0')}`); if (i <= 5) S.sayBg('강태현 상사', String(i), { dur: 0.9 }); await S.wait(1); }
         S.clock('2032년 1월 1일', '00:00:00');
         for (let i = 0; i < 8; i++) S.later(i * 0.45, () => firework(rand(-140, 140), rand(200, 260), rand(55, 85)));
         const fw = S.every(1.1, () => firework(rand(-160, 160), rand(190, 270), rand(50, 90)));
-        await S.say('최민석 병장', '새해 복 많이 받아라, 서한준.');
-        await S.say('서한준', '병장님도 새해 복 많이 받으십시오. …서울은 지금 통일 첫 새해라고 불꽃놀이 한답니다.', { dur: 3.4 });
+        await S.say('강태현 상사', '새해다. 복 많이 받아라, 서한준.', { act: 'nod' });
+        await S.say('서한준', '상사님도 새해 복 많이 받으십시오. …서울은 지금 통일 첫 새해라고 불꽃놀이 한답니다.', { dur: 3.4 });
         S.clock('', '00:04');
         await S.wait(1);
         S.give('binoc');
@@ -9227,16 +9226,16 @@ defMission({
         S.later(14, () => { if (P.ads < 0.5) S.hint('강 건너 <b>움직이는 불빛</b>에 쌍안경을 맞춰 보세요', 5); });
         { let seen = 0, lt = G.time; await S.until(() => { const dt = G.time - lt; lt = G.time; const f = camera.getWorldDirection(v3()), c = camera.position;
           const hit = P.ads > 0.9 && cars.some((g) => g.position.clone().add(v3(0, 1.2, 0)).sub(c).normalize().dot(f) > 0.9976); seen = hit ? seen + dt : 0; return seen >= 1; }); } // a truck within ~4° of the centre for a second
-        await S.say('서한준', '…병장님. 강 건너에 차량 불빛이 계속 움직입니다.', { dur: 3 });
-        await S.say('최민석 병장', '이 시간에? 어디 봐.', { dur: 2 });
-        moveSq(S, 'choi', 0.6, -33.9);
-        await S.say('최민석 병장', '…상황실, 여기 제3초소. 강 건너 차량 다수, 동쪽으로 이동 중.', { radio: true });
+        await S.say('서한준', '…상사님. 강 건너에 차량 불빛이 계속 움직입니다.', { dur: 3 });
+        await S.say('강태현 상사', '줘 봐.', { dur: 1.6 });
+        moveSq(S, 'kang', 0.6, -33.9);
+        await S.say('강태현 상사', '…상황실, 여기 제3초소. 강 건너 차량 다수, 동쪽으로 이동 중.', { radio: true });
         await S.say('상황실', '제3초소, 확인한다. 계속 관측하라.', { radio: true });
         S.stop(fw); S.obj('');
         await S.wait(2.5);
         SFX.radio();
         await S.say('사령부', '전 부대에 알린다. 국경 인근 영공에 미확인 항공기 50대 가량 감지된다. 확인 바란다.', { radio: true, dur: 4.2 });
-        await S.say('최민석 병장', '…오십 대?', { dur: 1.6 });
+        await S.say('강태현 상사', '…오십 대.', { dur: 1.6 });
         // fighters stream south overhead: they are not here for us
         for (let i = 0; i < 9; i++) S.later(0.4 + i * 0.55, () => { const x = rand(-140, 140); jetPass([x, rand(70, 110), -700], [x + rand(-80, 80), rand(70, 110), 900], { speed: 210, color: 0x50565c }); });
         await S.wait(1.6);
@@ -9246,7 +9245,7 @@ defMission({
         const flashes = S.every(0.25, () => { const p = v3(rand(-150, 250), rand(-2, 6) + 8, rand(-190, -150)); for (let i = 0; i < 3; i++) particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.25, size: rand(10, 22), alpha: 0.9, color: [1, 0.65, 0.3] }); flashLight(p, 0xff9040, 40, 160, 0.25); SFX.boomFar(p); });
         await S.wait(1.2);
         await S.say('서한준', '저거… 축포가 아닌 것 같습니다.', { dur: 2 });
-        await S.say('최민석 병장', '포격이다! 엎드려!', { dur: 1.6 });
+        await S.say('강태현 상사', '포격이다! 엎드려!', { dur: 1.6, act: 'down' });
         S.arty(40, -10); S.arty(-35, 5, { delay: 0.6 }); S.arty(70, -30, { delay: 1.1 });
         S.later(0.4, () => S.radio('사령부', '전 부대! 중국군 포격 개시! 두만강 전 구간에서 중국 인민해방군 도하 시작, 영공 침범 항공기는 러시아 공군으로 확인! 중·러 연합군 침공이다!', { dur: 5.2 }));
         await S.wait(2.2);
@@ -9254,7 +9253,7 @@ defMission({
         await S.wait(2.8);
         await S.cut(async () => {
           await S.cam(camera.position.clone(), camera.position.clone().add(v3(0.2, 0.3, -5)), 0);
-          S.sayBg('최민석 병장', '서한준!', { dur: 1.5 });
+          S.sayBg('강태현 상사', '서한준!', { dur: 1.5 });
           await S.wait(0.6);
           S.explode([1, 0.5, -33.5], { noPlayer: true, radius: 6, dmg: 0, size: 2.2 });
           S.white(1.5); S.shake(1.6);
@@ -9315,21 +9314,31 @@ defMission({
     scatterVeg(-30, -26, 200, 20, 260, [[-6, -40, 160, -22], [128, -46, 186, -4], [60, -32, 120, -18]], { tree: 0.18 });
     squad(S, [{ key: 'moon', name: '문재혁 중사', x: 153.2, z: -28.2, yaw: 0.6, o: { invuln: true, hold: true, crouch: true } }]); S.sq.moon.wantCrouch = true;
     for (const [x, z] of [[143, -30], [157, -30], [146, -26], [154, -26]]) { const a = ally(x, z, { hold: true, crouch: true, hp: 160 }); a.wantCrouch = true; }
-    // dead choi + rifle
-    const choi = ally(1.2, -31.5, {}); choi.die(); choi.deadT = 5; choi.fall = -1.4;
+    /* 강태현 knelt over the private after the shell: he gets him up and takes him to the bridge */
+    squad(S, [{ key: 'kang', name: '강태현 상사', x: 0.45, z: -32.25, yaw: Math.PI * 0.5, o: { hero: true, invuln: true, crouch: true } }]); S.sq.kang.wantCrouch = true; S.sq.kang.hold = true;
+    { const r = new THREE.Group(); const gm = mat('gunM', { color: 0x1a1b1c }); mk(r, bg(0.06, 0.07, 0.86), gm, 0, 0, 0); mk(r, bg(0.05, 0.16, 0.06), gm, 0, -0.06, 0.08); r.position.set(1.4, G.groundAt(1.4, -31.6) + 0.05, -31.6); r.rotation.set(Math.PI / 2, 0, 0.5); r.rotation.order = 'YXZ'; r.rotation.y = 1.1; G.world.add(r); G.m1Rifle = r; }
   },
   phases: [
     {
-      setup(S) { S.player(-0.6, -32, Math.PI * 0.5); P.crouchOn = true; },
+      setup(S) { S.player(-0.6, -32, -Math.PI * 0.5); P.crouchOn = true; },
       async run(S) {
         S.blur(8); S.fade(1, 0); SFX.ring(7);
         await S.wait(0.5); S.fade(0, 4); S.blur(0, 5);
         await S.wait(1.5);
-        await S.say('서한준', '…병장님? 최 병장님!', { dur: 2.5 });
+        const kang = S.sq.kang;
+        await S.say('강태현 상사', '서한준! 서한준, 눈 떠!', { dur: 2.2, act: 'beckon' });
         S.later(0.3, () => S.arty(-20, -5)); S.later(2, () => S.arty(30, -12));
-        await S.use([1.4, -31.6], '최민석 병장의 소총 줍기', 2.6, { y: 0.5 });
+        await S.say('강태현 상사', '피 안 나지. 그럼 일어나.', { dur: 2.2, act: 'shrug' });
+        await S.use([kang.pos.x, kang.pos.z], '강태현 상사의 손 잡기', 2.4, { y: G.groundAt(kang.pos.x, kang.pos.z) + 1.0 });
+        kang.wantCrouch = false; soldierAct(kang, 'go'); P.crouchOn = false;
+        await S.wait(0.6);
+        await S.say('강태현 상사', '졸지 마, 서한준. 저쪽은 안 존다.', { dur: 2.8, act: 'chin' });
+        await S.say('강태현 상사', '총 챙겨.', { dur: 1.4, act: { kind: 'chin', dir: v3(1, 0, 0) } });
+        await S.use([1.4, -31.6], '소총 줍기', 2.6, { y: G.groundAt(1.4, -31.6) + 0.3 });
+        if (G.m1Rifle) { G.m1Rifle.removeFromParent(); G.m1Rifle = null; }
         S.take('none'); S.give('rifle');
-        P.crouchOn = false;
+        kang.hold = false; followMode(S, ['kang']);
+        S.sayBg('강태현 상사', '다리로 간다. 내 뒤로 붙어.', { dur: 2.2, act: 'go' });
         await S.radio('상황실', '전 초소에 알린다! 적이 강을 건너고 있다! 국경 다리 남단으로 집결하라!');
         S.obj('국경 다리 남단으로 후퇴', [150, -30]);
         S.hint('적이 쏘면 미니맵에 붉게 표시돼요 · <kbd>우클릭</kbd> 정조준', 5);
@@ -9348,6 +9357,7 @@ defMission({
       setup(S) { S.player(148, -24, 0); S.take('none'); S.give('rifle'); },
       async run(S) {
         S.obj('');
+        if (S.sq.kang && S.sq.kang.alive) { const kang = S.sq.kang; kang.follow = null; await S.say('강태현 상사', '문 중사! 서한준 맡긴다. 난 서쪽 진지 막는다.', { dur: 2.8, act: { kind: 'point', dir: v3(-1, 0, 0) } }); S.route(kang, [[140, -24, { run: true }], [118, -22, { run: true }], [96, -20, { run: true }]]); }
         await S.say('문재혁 중사', '이병! 살아 있었구나. 다리에 폭약 설치 중이다!');
         await S.say('문재혁 중사', '설치 끝날 때까지 다리 위로 아무도 못 건너오게 해!');
         S.obj('공병대가 폭약을 설치하는 동안 다리 사수', [150, -45]);
@@ -9576,8 +9586,9 @@ defMission({
         await S.say('리선우 병장', '회령은 제 고향 바로 옆임다. 여긴 한 발짝도 못 내줍네다.');
         await S.say('윤하린 중사', '…통일 석 달 만입니다. 완충지대가 사라지고 우리랑 미군이 국경에 붙으니까, 베이징이랑 모스크바가 그걸 못 참은 겁니다.', { dur: 4.6 });
         await S.say('강태현 상사', '이유는 나중에 따진다. 서한준.');
-        await S.say('강태현 상사', '다리 날린 거 들었다. 그 다리에서 너 끌어낸 게 우리 분대다. 오늘부터 너도 3분대다.', { dur: 3.8 });
-        await S.say('한지운 하사', '막내, 내 옆에만 붙어 있어라. 머리 들지 말고.', { dur: 3 });
+        await S.say('강태현 상사', '다리 날린 게 너라며.', { dur: 2.2, act: 'chin' });
+        await S.say('강태현 상사', '…보초 서다 졸던 놈이.', { dur: 2.4 });
+        await S.say('한지운 하사', '한준아, 내 옆에만 붙어 있어라. 머리 들지 말고.', { dur: 3 });
         await S.say('서한준', '…예, 알겠습니다.', { dur: 2 });
       },
     },
@@ -10173,7 +10184,7 @@ defMission({
         S.later(12, () => { if (aliveEnemies('n').length) { S.sayBg('한지운 하사', '내가 엄호한다! 서한준, 지금 던져!', { dur: 3 }); } });
         let hanDid = false;
         await S.until(() => { const n = aliveEnemies('n'); if (!hanDid && G.time > 25 && n.length > 0) { hanDid = true; S.sayBg('한지운 하사', '수류탄 투척!', { dur: 2 }); const h = S.sq.han; new Proj('grenade', h.eye(v3()), v3((50 - h.pos.x) * 0.06, 7, -15), { team: 'ally', owner: h }); } return n.length === 0; });
-        await S.say('한지운 하사', '진지 제거 확인! 막내, 잘 던졌다!');
+        await S.say('한지운 하사', '진지 제거 확인! 한준아, 잘 던졌다!');
         await S.say('윤하린 중사', '…잠깐, 잡혔습니다! 무전 잡힙니다!');
         await S.radio('항공구조대', '여기는 구조 헬기. 신호 확인했다. 착륙장 표시하라.');
         await S.lead('lee', [[50, -205], [48, -230], [50, -244]], { follow: ['yoon', 'han'], label: '헬기 착륙장으로 이동', call: '서한준, 착륙장이다! 날래 오라우!' });
@@ -15567,7 +15578,7 @@ defMission({
         await S.use(han.eye(v3()), '한지운 하사에게 로켓 받기', 3);
         S.stop(hanMk);
         S.give('rpg', 3);
-        await S.say('한지운 하사', '처음 그 다리처럼. 꼭 맞혀라, 막내!');
+        await S.say('한지운 하사', '처음 그 다리처럼. 꼭 맞혀라, 한준아!');
         han.follow = { offset: [3.5, 5.5] };
         S.obj('볼코프의 지휘 전차를 격파하라', vt.pos);
         S.every(0.2, () => { if (vt.alive) G.objPos = vt.pos.clone(); });
@@ -15769,7 +15780,7 @@ defMission({
         });
         S.clock();
         await S.credits();
-        await S.black(['강태현 상사', '최민석 병장', '그리고 돌아오지 못한 모든 이들에게'], 5.5);
+        await S.black(['강태현 상사', '그리고 돌아오지 못한 모든 이들에게'], 5.5);
       },
     },
   ],

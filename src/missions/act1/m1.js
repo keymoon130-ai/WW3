@@ -44,21 +44,31 @@ defMission({
     scatterVeg(-30, -26, 200, 20, 260, [[-6, -40, 160, -22], [128, -46, 186, -4], [60, -32, 120, -18]], { tree: 0.18 });
     squad(S, [{ key: 'moon', name: '문재혁 중사', x: 153.2, z: -28.2, yaw: 0.6, o: { invuln: true, hold: true, crouch: true } }]); S.sq.moon.wantCrouch = true;
     for (const [x, z] of [[143, -30], [157, -30], [146, -26], [154, -26]]) { const a = ally(x, z, { hold: true, crouch: true, hp: 160 }); a.wantCrouch = true; }
-    // dead choi + rifle
-    const choi = ally(1.2, -31.5, {}); choi.die(); choi.deadT = 5; choi.fall = -1.4;
+    /* 강태현 knelt over the private after the shell: he gets him up and takes him to the bridge */
+    squad(S, [{ key: 'kang', name: '강태현 상사', x: 0.45, z: -32.25, yaw: Math.PI * 0.5, o: { hero: true, invuln: true, crouch: true } }]); S.sq.kang.wantCrouch = true; S.sq.kang.hold = true;
+    { const r = new THREE.Group(); const gm = mat('gunM', { color: 0x1a1b1c }); mk(r, bg(0.06, 0.07, 0.86), gm, 0, 0, 0); mk(r, bg(0.05, 0.16, 0.06), gm, 0, -0.06, 0.08); r.position.set(1.4, G.groundAt(1.4, -31.6) + 0.05, -31.6); r.rotation.set(Math.PI / 2, 0, 0.5); r.rotation.order = 'YXZ'; r.rotation.y = 1.1; G.world.add(r); G.m1Rifle = r; }
   },
   phases: [
     {
-      setup(S) { S.player(-0.6, -32, Math.PI * 0.5); P.crouchOn = true; },
+      setup(S) { S.player(-0.6, -32, -Math.PI * 0.5); P.crouchOn = true; },
       async run(S) {
         S.blur(8); S.fade(1, 0); SFX.ring(7);
         await S.wait(0.5); S.fade(0, 4); S.blur(0, 5);
         await S.wait(1.5);
-        await S.say('서한준', '…병장님? 최 병장님!', { dur: 2.5 });
+        const kang = S.sq.kang;
+        await S.say('강태현 상사', '서한준! 서한준, 눈 떠!', { dur: 2.2, act: 'beckon' });
         S.later(0.3, () => S.arty(-20, -5)); S.later(2, () => S.arty(30, -12));
-        await S.use([1.4, -31.6], '최민석 병장의 소총 줍기', 2.6, { y: 0.5 });
+        await S.say('강태현 상사', '피 안 나지. 그럼 일어나.', { dur: 2.2, act: 'shrug' });
+        await S.use([kang.pos.x, kang.pos.z], '강태현 상사의 손 잡기', 2.4, { y: G.groundAt(kang.pos.x, kang.pos.z) + 1.0 });
+        kang.wantCrouch = false; soldierAct(kang, 'go'); P.crouchOn = false;
+        await S.wait(0.6);
+        await S.say('강태현 상사', '졸지 마, 서한준. 저쪽은 안 존다.', { dur: 2.8, act: 'chin' });
+        await S.say('강태현 상사', '총 챙겨.', { dur: 1.4, act: { kind: 'chin', dir: v3(1, 0, 0) } });
+        await S.use([1.4, -31.6], '소총 줍기', 2.6, { y: G.groundAt(1.4, -31.6) + 0.3 });
+        if (G.m1Rifle) { G.m1Rifle.removeFromParent(); G.m1Rifle = null; }
         S.take('none'); S.give('rifle');
-        P.crouchOn = false;
+        kang.hold = false; followMode(S, ['kang']);
+        S.sayBg('강태현 상사', '다리로 간다. 내 뒤로 붙어.', { dur: 2.2, act: 'go' });
         await S.radio('상황실', '전 초소에 알린다! 적이 강을 건너고 있다! 국경 다리 남단으로 집결하라!');
         S.obj('국경 다리 남단으로 후퇴', [150, -30]);
         S.hint('적이 쏘면 미니맵에 붉게 표시돼요 · <kbd>우클릭</kbd> 정조준', 5);
@@ -77,6 +87,7 @@ defMission({
       setup(S) { S.player(148, -24, 0); S.take('none'); S.give('rifle'); },
       async run(S) {
         S.obj('');
+        if (S.sq.kang && S.sq.kang.alive) { const kang = S.sq.kang; kang.follow = null; await S.say('강태현 상사', '문 중사! 서한준 맡긴다. 난 서쪽 진지 막는다.', { dur: 2.8, act: { kind: 'point', dir: v3(-1, 0, 0) } }); S.route(kang, [[140, -24, { run: true }], [118, -22, { run: true }], [96, -20, { run: true }]]); }
         await S.say('문재혁 중사', '이병! 살아 있었구나. 다리에 폭약 설치 중이다!');
         await S.say('문재혁 중사', '설치 끝날 때까지 다리 위로 아무도 못 건너오게 해!');
         S.obj('공병대가 폭약을 설치하는 동안 다리 사수', [150, -45]);

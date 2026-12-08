@@ -93,7 +93,7 @@ defMission({
         S.later(12, () => { if (aliveEnemies('n').length) { S.sayBg('한지운 하사', '내가 엄호한다! 서한준, 지금 던져!', { dur: 3 }); } });
         let hanDid = false;
         await S.until(() => { const n = aliveEnemies('n'); if (!hanDid && G.time > 25 && n.length > 0) { hanDid = true; S.sayBg('한지운 하사', '수류탄 투척!', { dur: 2 }); const h = S.sq.han; new Proj('grenade', h.eye(v3()), v3((50 - h.pos.x) * 0.06, 7, -15), { team: 'ally', owner: h }); } return n.length === 0; });
-        await S.say('한지운 하사', '진지 제거 확인! 막내, 잘 던졌다!');
+        await S.say('한지운 하사', '진지 제거 확인! 한준아, 잘 던졌다!');
         await S.say('윤하린 중사', '…잠깐, 잡혔습니다! 무전 잡힙니다!');
         await S.radio('항공구조대', '여기는 구조 헬기. 신호 확인했다. 착륙장 표시하라.');
         await S.lead('lee', [[50, -205], [48, -230], [50, -244]], { follow: ['yoon', 'han'], label: '헬기 착륙장으로 이동', call: '서한준, 착륙장이다! 날래 오라우!' });

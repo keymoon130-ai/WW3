@@ -88,7 +88,7 @@ defMission({
         });
         S.clock();
         await S.credits();
-        await S.black(['강태현 상사', '최민석 병장', '그리고 돌아오지 못한 모든 이들에게'], 5.5);
+        await S.black(['강태현 상사', '그리고 돌아오지 못한 모든 이들에게'], 5.5);
       },
     },
   ],
