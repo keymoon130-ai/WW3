@@ -15067,11 +15067,15 @@ defMission({
               S.later(0.45, () => { explode(at.clone().add(v3(1.5, 1, -1)), { noPlayer: true, size: 5, dmg: 0, vdmg: 0 }); SFX.explosion(at, 2.5); }); addEmitter(at.clone().add(v3(0, 1, 0)), 'fire', 1.6, 22); addEmitter(at.clone().add(v3(0, 3, 0)), 'smoke', 2.8, 4);
               G.tunStep = 'crash'; res(); return true; } }); });
         await S.wait(1.2); S.say('서한준 이병', '...어?', { dur: 1.4 });
-        await crashed; await S.wait(0.6);
+        await crashed;
+        /* right on the crash, a pair of our fighters comes over the tunnel wreck low and fast, straight up the road, gone before the sound catches up */
+        S.later(0.25, () => { jetPass([-6, 34, -1420], [26, 60, -3100], { speed: 240 }); G.shake += 0.35; });
+        S.later(0.7, () => { jetPass([14, 42, -1380], [52, 70, -3080], { speed: 235 }); G.shake += 0.25; });
+        await S.wait(0.6);
         await S.say('한지운 하사', '...뭐야. 누가 쐈어?', { dur: 1.8 });
         // the answer comes over the tunnel behind us: the music, and the army's helicopters in a wave, low over our heads and on up the road
         G.tunStep = 'wave'; const wave = []; duckSfx(0.2, 3); /* the fight goes quiet under what is coming */
-        for (let f = 0; f < 6; f++) S.later(0.6 + f * 0.8, () => { for (let k = 0; k < 4; k++) { const x = -54 + f * 19 + (k % 2) * 7 + rand(-3, 3), y = 20 + k * 5 + (f % 2) * 4, z0 = -1640 - k * 16 - rand(0, 12), attack = (f === 1 || f === 4) && k < 2;
+        for (let f = 0; f < 4; f++) S.later(1.4 + f * 0.9, () => { for (let k = 0; k < 4; k++) { const x = -54 + f * 28 + (k % 2) * 7 + rand(-3, 3), y = 20 + k * 5 + (f % 2) * 4, z0 = -1640 - k * 16 - rand(0, 12), attack = (f === 1 || f === 3) && k < 2;
           wave.push(new Vehicle(attack ? 'aheli' : 'heli', x, z0, { team: 'ally', armed: false, invuln: true, y, path: [[x + rand(-6, 6), y, -1900], [x * 0.6 + 70, y + 30, -2500]], speed: rand(20, 25), onArrive: (v) => { if (v.pi >= v.path.length) v.remove(); } })); wave[wave.length - 1].cs = 22; /* slow enough to be seen going over */ /* already at speed: they come over flying, not from a hover */ } });
         /* the music comes in the moment the first of them comes over the wreck into sight above us */
         S.until(() => wave.some((v) => v.pos.z < P.pos.z + 6)).then(() => { const fg = MUSIC.fileGain; MUSIC.fileGain = 1.2; S.music(GI.bgm); MUSIC.fileGain = fg; G.bossMusic = true; G.musicMin = 0.9; S.later(11, () => duckSfx(0.7, 4)); S.later(24, () => duckSfx(1, 4)); /* the music up over a hushed fight, then the guns come back under it */
@@ -15079,7 +15083,7 @@ defMission({
           escorts.forEach((o, i) => S.later(1.8 + i * 1.6, () => { const sh = wave.filter((v) => v.alive && v.type === 'aheli')[i] || wave[i]; const pr = new Proj('missile', sh.pos.clone().add(v3(0, -1, -3)), v3(0, -4, -120), { team: 'ally', guide: () => o.v.pos.clone(), turn: 7, accel: 260, vmax: 480, life: 6, noPlayer: true });
             S.until(() => !pr.alive || pr.pos.distanceTo(o.v.pos) < 5).then(() => { o.on = false; o.v.invuln = false; o.v.die(); explode(o.v.pos.clone(), { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); SFX.explosion(o.v.pos, 2.5); }); })); });
         S.later(2.6, () => { G.shake += 0.25; SFX.radio(); S.radio('항공 통제', '선봉 제대, 육군항공 진입한다. 지상은 머리 숙이고 위치 유지.', { dur: 3.6 }); });
-        for (let i = 0; i < 3; i++) S.later(4 + i * 1.1, () => airPass('cobra', [-24 + i * 24, 22, -1560], [-16 + i * 16, 30, -2300], { speed: 30, rockets: [[rand(-15, 15), -1880], [rand(-15, 15), -1915]] }));
+        for (let i = 0; i < 2; i++) S.later(4 + i * 1.3, () => airPass('cobra', [-18 + i * 34, 22, -1560], [-12 + i * 24, 30, -2300], { speed: 30, rockets: [[rand(-15, 15), -1880], [rand(-15, 15), -1915]] }));
         // then a guided bomb each for what is left of their armour, from high behind us
         foes.filter((v) => v.alive).forEach((tgt, i) => S.later(6.5 + i * 1.3, () => { const pr = new Proj('missile', v3(-20 + i * 20, 420, -1300), v3(0, -120, -260), { team: 'ally', guide: () => tgt.pos.clone().add(v3(0, 1.5, 0)), turn: 6, accel: 300, vmax: 700, life: 6, noPlayer: true });
           S.until(() => !pr.alive || pr.pos.distanceTo(tgt.pos) < 6).then(() => { tgt.invuln = false; tgt.die(); explode(tgt.pos.clone().add(v3(0, 2, 0)), { noPlayer: true, size: 6, dmg: 0, vdmg: 0 }); SFX.explosion(tgt.pos, 3); G.shake += 0.4; }); }));
