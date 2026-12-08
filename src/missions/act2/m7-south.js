@@ -139,7 +139,7 @@ function m7Fly(H, pts, o = {}) {
     if (G.token !== tok || G.mode !== 'play') { res(); return true; }
     const left = L - u, vmax = Math.min(o.speedAt ? o.speedAt(u / L, cruise) : cruise, Math.sqrt(Math.max(0, 2 * dec * left)) + (o.endSpeed || 0.6)), a = clamp((vmax - sp) * 1.4, -dec, acc);
     sp = Math.max(0.4, sp + a * dt); u = Math.min(L, u + sp * dt); H.sp = sp;
-    const p = cur.getPointAt(u / L), tn = cur.getTangentAt(Math.min(0.999, u / L)), want = o.faceEnd !== undefined && left < (o.faceDist || 40) ? o.faceEnd : Math.atan2(-tn.x, -tn.z);
+    const p = cur.getPointAt(u / L), tn = cur.getTangentAt(Math.min(0.999, u / L)), hl = Math.hypot(tn.x, tn.z), want = o.faceEnd !== undefined && left < (o.faceDist || 40) ? o.faceEnd : hl < 0.4 ? H.yaw : Math.atan2(-tn.x, -tn.z); /* going straight up or down she keeps her heading: the flat part of the tangent is too short to steer by */
     const rate = clamp(angDiff(H.yaw, want) * (o.turn || 1.3), -(o.maxRate || 0.7), o.maxRate || 0.7); H.yawRate = damp(H.yawRate, rate, 3.2, dt); H.yaw += H.yawRate * dt;
     const bank = clamp(H.yawRate * sp * 0.045, -0.62, 0.62); H.roll = damp(H.roll, bank, 1.6, dt); /* the roll comes after the nose */
     H.pitch = damp(H.pitch, clamp(-a * 0.035 - sp * 0.0025, -0.28, 0.16), 2.2, dt);
@@ -154,6 +154,8 @@ function m7HeliPose(H, p, dt) {
   H.root.position.set(p.x + Math.cos(H.yaw) * lat, p.y + up, p.z - Math.sin(H.yaw) * lat);
   H.root.rotation.set(H.pitch + Math.sin(t * w.f[3] + w.p[3]) * w.a[3] * k, H.yaw, -H.roll + Math.sin(t * w.f[2] + w.p[2]) * w.a[2] * k);
   /* sat inside her: the view leans only with part of her smoothed bank and nose (turns, speeding up, slowing); her drift and bob stay out of it, and are damped while we ride */
+  /* sat in her, the head turns with her: a turn of the airframe turns the view by as much, so the door stays where it was in it */
+  if (aboard && H.lastYaw !== undefined) P.yaw += angDiff(H.lastYaw, H.yaw); H.lastYaw = H.yaw;
   if (aboard) { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(H.pitch * 0.35, 0, -H.roll * 0.45, 'YXZ')), qy = new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), H.yaw); G.camTilt = qy.clone().multiply(q).multiply(qy.invert()); }
   else if (G.camTilt && (!P.ride || !P.ride.obj || !P.ride.obj.userData.m7heli)) G.camTilt = null;
 }
