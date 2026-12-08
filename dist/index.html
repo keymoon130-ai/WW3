@@ -9168,6 +9168,25 @@ function removeCols(cols) { for (const c of cols) { const i = G.dyn.indexOf(c); 
 function onBridgeY(br) { return (x, z) => { for (const s of br.segs) if (!s.down && z <= s.z0 && z >= s.z1 && Math.abs(x - br.x) < 5) return 0; return G.groundAt(x, z); }; }
 
 /* ========== PROLOGUE 「0시」 ========== */
+/* a wounded man walked out on someone's shoulders: his arm over the helper's neck, the bad (right) leg kept straight and dragged,
+   a dip on every step of the good one, head down. The helper walks his own route; the wounded is a puppet beside him */
+function supportWalk(S, helper, hurt) {
+  let ph = 0; const last = helper.pos.clone(); hurt.follow = null; hurt.goal = null; hurt.hold = true; hurt.noShoot = true;
+  hurt.puppet = (a, dt) => { if (!helper.alive || !G.actors.includes(helper)) { a.puppet = null; a.noShoot = false; return; }
+    const fw = v3(-Math.sin(helper.yaw), 0, -Math.cos(helper.yaw)), rt = v3(-fw.z, 0, fw.x), up = v3(0, 1, 0);
+    const sp = Math.hypot(helper.pos.x - last.x, helper.pos.z - last.z) / Math.max(dt, 1e-3); last.copy(helper.pos);
+    const want = helper.pos.clone().addScaledVector(rt, 0.52).addScaledVector(fw, -0.08);
+    a.pos.x = lerp(a.pos.x, want.x, Math.min(1, dt * 10)); a.pos.z = lerp(a.pos.z, want.z, Math.min(1, dt * 10)); a.pos.y = floorAt(a.pos.x, a.pos.z, a.pos.y + 0.5); a.yaw = helper.yaw; a.lastPos.copy(a.pos);
+    ph += dt * Math.min(sp, 2.2) * 3.0; const m = a.m; m.root.position.copy(a.pos); m.root.rotation.set(0, a.yaw, 0);
+    poseSoldier(m, { moving: sp > 0.25, speed: Math.min(sp, 1.6), crouch: 0, aim: 0, walk: ph, pitch: 0 }, dt);
+    m.legR.rotation.x = m.legR.rotation.x * 0.3 + 0.05; m.kneeR.rotation.x = -0.08; /* the bad leg, stiff */
+    const dip = sp > 0.25 ? Math.max(0, Math.sin(ph)) : 0; m.hips.position.y -= dip * 0.06; m.torso.rotation.z = 0.14 + dip * 0.05; m.torso.rotation.x = -0.18; m.head.rotation.x = -0.3 + dip * 0.1;
+    m.root.updateMatrixWorld(true); const nape = helper.pos.clone().addScaledVector(up, 1.42).addScaledVector(rt, -0.22);
+    const shp = m.armL.getWorldPosition(v3()); aimLimb(m.armL, nape.clone().sub(shp).normalize()); m.armL.updateMatrixWorld(true); aimLimb(m.elL, nape.clone().addScaledVector(rt, -0.3).addScaledVector(up, -0.35).sub(m.elL.getWorldPosition(v3())).normalize());
+  };
+  return { stop() { hurt.puppet = null; hurt.noShoot = false; hurt.hold = false; hurt.follow = { offset: [2.4, 3.2] }; } };
+}
+
 defMission({
   id: 'p', act: '1막 · 국경 붕괴', num: '프롤로그', title: '0시',
   dateText: '2031년 12월 31일 23:52', dateShort: '2031.12.31', place: '두만강 제3초소', who: '서한준 이병 · 제12국경수비대', whoShort: '서한준',
@@ -10054,17 +10073,23 @@ defMission({
           await S.cam(v3(-8, G.groundAt(-8, 10) + 1.4, 11), v3(-2, G.groundAt(-2, 7) + 1, 6.5), 0);
           await S.say('강태현 상사', '참호에 놈들이 들어왔다! 엎드려!', { dur: 2 });
           kang.m.armR.rotation.x = -2.6; await S.wait(0.5);
-          S.explode([-1.5, G.groundAt(-1.5, 6) + 0.3, 6], { noPlayer: true, size: 1.5, dmg: 0 }); e1.die(); kang.wantCrouch = true; kang.downT = 999; kang.m.armR.rotation.x = -1.0;
+          S.explode([-1.5, G.groundAt(-1.5, 6) + 0.3, 6], { noPlayer: true, size: 1.5, dmg: 0 }); e1.die(); kang.wantCrouch = true; kang.downT = 0; kang.noShoot = false; kang.m.armR.rotation.x = -1.0; /* down on the trench floor, and still shooting */
           await S.cam(v3(-6, G.groundAt(-6, 10) + 1.1, 10.5), v3(-3, G.groundAt(-3, 8) + 0.6, 8), 2);
           await S.say('윤하린 중사', '상사님! 상사님!', { dur: 2 });
-          await S.say('강태현 상사', '…괜찮다… 다리만… 젠장.', { dur: 2.5 });
+          await S.say('강태현 상사', '다리 하나다. 시끄럽다. 쏴.', { dur: 2.4, act: 'shake' });
           await S.say('무전 · 사령부', '북부 방어선 붕괴. 전 부대 후퇴하라. 반복한다, 후퇴하라.', { radio: true, dur: 4 });
         });
         for (const a of aliveEnemies()) if (a.pos.z > -40) a.die();
-        await S.say('리선우 병장', '제가 상사님 업겠슴다! 소대장님, 날래 앞장서 주십시오!');
         S.obj('후방 집결지로 후퇴', [0, 120]);
-        followMode(S, ['lee', 'yoon', 'han']);
-        S.sq.kang.downT = 0; S.sq.kang.follow = { offset: [2.4, 3.2] }; S.sq.kang.hold = false;
+        followMode(S, ['yoon', 'han']);
+        /* 리선우 goes to him, gets his arm over his shoulders and walks him out; 강태현 hops on the good leg */
+        { const kang = S.sq.kang, lee = S.sq.lee; kang.downT = 0; kang.hold = true; kang.follow = null;
+          S.sayBg('리선우 병장', '상사님, 제 어깨 잡으십시오!', { dur: 2.2 });
+          if (lee && lee.alive && kang.alive) { await Promise.race([S.route(lee, [[kang.pos.x - 0.55, kang.pos.z + 0.1, { run: true }]]), S.wait(6)]);
+            lee.yaw = 0; kang.wantCrouch = false; const sup = supportWalk(S, lee, kang); lee.noShoot = true;
+            S.later(1.2, () => S.sayBg('강태현 상사', '천천히 가도 안 죽는다. 가.', { dur: 2.2 }));
+            S.route(lee, [[-8.5, 14], [-8, 40], [-4, 80], [-1, 117]]).then(() => { sup.stop(); lee.noShoot = false; }); }
+          else { kang.follow = { offset: [2.4, 3.2] }; kang.hold = false; } }
         const pound2 = S.every(1.8, () => { S.arty(P.pos.x + rand(-30, 30), P.pos.z + rand(-40, -15), { dmg: 120 }); });
         await S.reach([0, 120], 6);
         S.stop(pound2);

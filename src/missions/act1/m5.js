@@ -111,17 +111,23 @@ defMission({
           await S.cam(v3(-8, G.groundAt(-8, 10) + 1.4, 11), v3(-2, G.groundAt(-2, 7) + 1, 6.5), 0);
           await S.say('강태현 상사', '참호에 놈들이 들어왔다! 엎드려!', { dur: 2 });
           kang.m.armR.rotation.x = -2.6; await S.wait(0.5);
-          S.explode([-1.5, G.groundAt(-1.5, 6) + 0.3, 6], { noPlayer: true, size: 1.5, dmg: 0 }); e1.die(); kang.wantCrouch = true; kang.downT = 999; kang.m.armR.rotation.x = -1.0;
+          S.explode([-1.5, G.groundAt(-1.5, 6) + 0.3, 6], { noPlayer: true, size: 1.5, dmg: 0 }); e1.die(); kang.wantCrouch = true; kang.downT = 0; kang.noShoot = false; kang.m.armR.rotation.x = -1.0; /* down on the trench floor, and still shooting */
           await S.cam(v3(-6, G.groundAt(-6, 10) + 1.1, 10.5), v3(-3, G.groundAt(-3, 8) + 0.6, 8), 2);
           await S.say('윤하린 중사', '상사님! 상사님!', { dur: 2 });
-          await S.say('강태현 상사', '…괜찮다… 다리만… 젠장.', { dur: 2.5 });
+          await S.say('강태현 상사', '다리 하나다. 시끄럽다. 쏴.', { dur: 2.4, act: 'shake' });
           await S.say('무전 · 사령부', '북부 방어선 붕괴. 전 부대 후퇴하라. 반복한다, 후퇴하라.', { radio: true, dur: 4 });
         });
         for (const a of aliveEnemies()) if (a.pos.z > -40) a.die();
-        await S.say('리선우 병장', '제가 상사님 업겠슴다! 소대장님, 날래 앞장서 주십시오!');
         S.obj('후방 집결지로 후퇴', [0, 120]);
-        followMode(S, ['lee', 'yoon', 'han']);
-        S.sq.kang.downT = 0; S.sq.kang.follow = { offset: [2.4, 3.2] }; S.sq.kang.hold = false;
+        followMode(S, ['yoon', 'han']);
+        /* 리선우 goes to him, gets his arm over his shoulders and walks him out; 강태현 hops on the good leg */
+        { const kang = S.sq.kang, lee = S.sq.lee; kang.downT = 0; kang.hold = true; kang.follow = null;
+          S.sayBg('리선우 병장', '상사님, 제 어깨 잡으십시오!', { dur: 2.2 });
+          if (lee && lee.alive && kang.alive) { await Promise.race([S.route(lee, [[kang.pos.x - 0.55, kang.pos.z + 0.1, { run: true }]]), S.wait(6)]);
+            lee.yaw = 0; kang.wantCrouch = false; const sup = supportWalk(S, lee, kang); lee.noShoot = true;
+            S.later(1.2, () => S.sayBg('강태현 상사', '천천히 가도 안 죽는다. 가.', { dur: 2.2 }));
+            S.route(lee, [[-8.5, 14], [-8, 40], [-4, 80], [-1, 117]]).then(() => { sup.stop(); lee.noShoot = false; }); }
+          else { kang.follow = { offset: [2.4, 3.2] }; kang.hold = false; } }
         const pound2 = S.every(1.8, () => { S.arty(P.pos.x + rand(-30, 30), P.pos.z + rand(-40, -15), { dmg: 120 }); });
         await S.reach([0, 120], 6);
         S.stop(pound2);

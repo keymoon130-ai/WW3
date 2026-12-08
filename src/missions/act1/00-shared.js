@@ -102,3 +102,21 @@ function removeCols(cols) { for (const c of cols) { const i = G.dyn.indexOf(c); 
 function onBridgeY(br) { return (x, z) => { for (const s of br.segs) if (!s.down && z <= s.z0 && z >= s.z1 && Math.abs(x - br.x) < 5) return 0; return G.groundAt(x, z); }; }
 
 /* ========== PROLOGUE 「0시」 ========== */
+/* a wounded man walked out on someone's shoulders: his arm over the helper's neck, the bad (right) leg kept straight and dragged,
+   a dip on every step of the good one, head down. The helper walks his own route; the wounded is a puppet beside him */
+function supportWalk(S, helper, hurt) {
+  let ph = 0; const last = helper.pos.clone(); hurt.follow = null; hurt.goal = null; hurt.hold = true; hurt.noShoot = true;
+  hurt.puppet = (a, dt) => { if (!helper.alive || !G.actors.includes(helper)) { a.puppet = null; a.noShoot = false; return; }
+    const fw = v3(-Math.sin(helper.yaw), 0, -Math.cos(helper.yaw)), rt = v3(-fw.z, 0, fw.x), up = v3(0, 1, 0);
+    const sp = Math.hypot(helper.pos.x - last.x, helper.pos.z - last.z) / Math.max(dt, 1e-3); last.copy(helper.pos);
+    const want = helper.pos.clone().addScaledVector(rt, 0.52).addScaledVector(fw, -0.08);
+    a.pos.x = lerp(a.pos.x, want.x, Math.min(1, dt * 10)); a.pos.z = lerp(a.pos.z, want.z, Math.min(1, dt * 10)); a.pos.y = floorAt(a.pos.x, a.pos.z, a.pos.y + 0.5); a.yaw = helper.yaw; a.lastPos.copy(a.pos);
+    ph += dt * Math.min(sp, 2.2) * 3.0; const m = a.m; m.root.position.copy(a.pos); m.root.rotation.set(0, a.yaw, 0);
+    poseSoldier(m, { moving: sp > 0.25, speed: Math.min(sp, 1.6), crouch: 0, aim: 0, walk: ph, pitch: 0 }, dt);
+    m.legR.rotation.x = m.legR.rotation.x * 0.3 + 0.05; m.kneeR.rotation.x = -0.08; /* the bad leg, stiff */
+    const dip = sp > 0.25 ? Math.max(0, Math.sin(ph)) : 0; m.hips.position.y -= dip * 0.06; m.torso.rotation.z = 0.14 + dip * 0.05; m.torso.rotation.x = -0.18; m.head.rotation.x = -0.3 + dip * 0.1;
+    m.root.updateMatrixWorld(true); const nape = helper.pos.clone().addScaledVector(up, 1.42).addScaledVector(rt, -0.22);
+    const shp = m.armL.getWorldPosition(v3()); aimLimb(m.armL, nape.clone().sub(shp).normalize()); m.armL.updateMatrixWorld(true); aimLimb(m.elL, nape.clone().addScaledVector(rt, -0.3).addScaledVector(up, -0.35).sub(m.elL.getWorldPosition(v3())).normalize());
+  };
+  return { stop() { hurt.puppet = null; hurt.noShoot = false; hurt.hold = false; hurt.follow = { offset: [2.4, 3.2] }; } };
+}
