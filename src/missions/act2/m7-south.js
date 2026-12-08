@@ -6,7 +6,7 @@
 function m7Pin(v) {
   if (v.m7pin) return; v.m7pin = true; const p = v.pos.clone(), yaw = v.yaw; v.path = null; v.stopped = true; v.speed = 0; v.cs = 0; v.o.anchor = true; v.armed = false;
   G.updaters.push(() => { if (!v.m.root.parent || G.mode !== 'play') return true; v.pos.x = p.x; v.pos.z = p.z; v.yaw = yaw; v.m.root.position.x = p.x; v.m.root.position.z = p.z; v.m.root.rotation.y = yaw; if (v.syncCol) v.syncCol();
-    for (const e of G.vehicles) if (e !== v && e.alive && !e.air && e.team !== v.team && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 18) { e.stopped = true; e.speed = 0; } });
+    for (const e of G.vehicles) if (e !== v && e.alive && !e.air && e.team === 'enemy' && v.team !== 'enemy' && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 18) { e.stopped = true; e.speed = 0; } });
 }
 /* a hit vehicle of ours: it brakes and skids off its line to the kerb under its own momentum, then burns where it stops */
 function m7Lose(v, side = 1, o = {}) {
@@ -14,8 +14,9 @@ function m7Lose(v, side = 1, o = {}) {
   if (!o.quiet) { explode(v.pos.clone().add(v3(0, 1.6, 0)), { noPlayer: true, size: 3.4, dmg: 0, vdmg: 0, radius: 1 }); SFX.explosion(v.pos, 2); }
   v.invuln = true; v.armed = false; if (v.snd) { v.snd.stop(); v.snd = null; }
   const burnt = mat('burnt', { color: 0x1d1b19, rough: 1 }); v.m.root.traverse((c) => { if (c.isMesh && !c.material.transparent && !(v.m.inside && isChildOf(c, v.m.inside))) c.material = burnt; });
+  if (o.toward) side = Math.sign(rt.x * (o.toward.x - v.pos.x) + rt.z * (o.toward.z - v.pos.z)) || side; const LAT = o.lat || 3.2;
   let sp = Math.max(2, v.cs || 6), t = 0; const p0 = v.pos.clone(), y0 = v.yaw, slew = side * rand(0.25, 0.45); let d = 0, lat = 0;
-  G.updaters.push((dt) => { t += dt; sp = Math.max(0, sp - 9 * dt); d += sp * dt; lat = Math.min(lat + sp * dt * 0.35, 3.2); const k = smooth(Math.min(1, t / 1.6));
+  G.updaters.push((dt) => { t += dt; sp = Math.max(0, sp - 9 * dt); d += sp * dt; lat = Math.min(lat + sp * dt * (o.lat ? 0.6 : 0.35), LAT); const k = smooth(Math.min(1, t / 1.6));
     v.pos.set(p0.x + fwd.x * d + rt.x * lat * side, v.pos.y, p0.z + fwd.z * d + rt.z * lat * side); v.yaw = y0 + slew * k; v.m.root.position.copy(v.pos); v.m.root.rotation.y = v.yaw; if (v.syncCol) v.syncCol();
     if (sp <= 0) { m7Pin(v); addEmitter(v.pos.clone().add(v3(0, 1.8, 0)), 'fire', 1.4, 24, 120); addEmitter(v.pos.clone().add(v3(0, 3, 0)), 'smoke', 1.6, 3, 160); return true; } });
   addEmitter(v.pos.clone().add(v3(0, 2, 0)), 'smoke', 1.2, 3, 4);

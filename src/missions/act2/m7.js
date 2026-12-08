@@ -420,7 +420,7 @@ defMission({
           if (firstAmb) { firstAmb = false; S.later(2, () => S.say('윤하린 중사', `서한준! ${side < 0 ? '우측' : '좌측'} 인도에 적 분대! 쏴!`, { dur: 2.2 })); } });
         S.until(() => mine.q < HQ0 + RT.V[4] + 520).then(() => m7CityHallStation(S));
         /* a K21 ahead of us takes a tank round: it skids out of its lane to the median and burns there; it does not turn on the spot */
-        S.later(42, () => { const v = G.bmps[3]; if (!v || !v.alive || G.m7hit) return; const i = conv.indexOf(v); if (i >= 0) conv.splice(i, 1); m7Lose(v, 1); S.later(0.8, () => S.say('리선우 병장', '2호차 피격! 2호차가 당했습네다!', { dur: 2.2 })); });
+        S.later(42, () => { const v = G.bmps[3]; if (!v || !v.alive || G.m7hit) return; const i = conv.indexOf(v); if (i >= 0) conv.splice(i, 1); const md = hgPath(hgQ(v.pos, v.q), -1); m7Lose(v, 1, { toward: v3(md.x, 0, md.z), lat: 6.8 }); S.later(0.8, () => S.say('리선우 병장', '2호차 피격! 2호차가 당했습네다!', { dur: 2.2 })); });
         m7RadioNet(S, [{ id: 'r1', when: () => true }, { id: 'r3', when: () => Math.abs(mine.q - (HQ0 + RT.V[4] + 150)) < 260, gone: () => mine.q < HQ0 + RT.V[4] - 150 }, ...['r15', 'r16', 'r6', 'r8'].map((id) => ({ id, when: null }))]);
         G.m7radio.next = G.time + 3;
         /* 숭례문 burning on its island; a little past it, a rocket from a third-floor window on the right */
@@ -593,6 +593,8 @@ defMission({
       async run(S) {
         S.obj('기동수색 K808 합류'); followMode(S, ['han', 'lee', 'yoon'], false);
         const enter = [[-9, -2060], [-9, -1730], [-14, -1676], [-30, -1658], [-70, -1655], [-93, -1651], [-103, -1640]], stops = [-1590, -1610, -1631];
+        /* a wreck left on 한강대로 by the roof fight would sit across the column's way in: cleared while we were on the roof */
+        for (const v of [...G.vehicles]) if (v.team === 'enemy' && Math.abs(v.pos.x + 9) < 9 && v.pos.z < -1720 && v.pos.z > -2140) v.remove();
         const ks = stops.map((sz, i) => { const p0 = v3(-9, 0, -2060 - i * 24); const pts = [...enter.slice(1), [-104, sz]];
           const v = S.allyBMP(p0.x, p0.z, Math.PI, { k808: true, invuln: true, speed: 13, sam: false, rpg: false, path: pts, armed: true }); v.o.acc = 1.2; v.o.noDetour = true; giArrivalFX(v); v.m7stop = sz; return v; });
         const mine = ks[2]; M7.k3 = ks;
@@ -608,7 +610,7 @@ defMission({
         const exitPts = [[-104, -1570], [-97, -1556], [-60, -1551], [-22, -1549], [-10, -1532]], QS = -400;
         ks.forEach((v, i) => { const pts = []; for (const [x, z] of exitPts) if (z > v.pos.z + 2) pts.push(v3(x, 0, z)); for (let q = 1520; q > QS + i * 22 + 6; q -= 12) { const p = hgPath(q, -9); pts.push(v3(p.x, 0, p.z)); } const e = hgPath(QS + i * 22, -9); pts.push(v3(e.x, 0, e.z));
           v.path = pts; v.pi = 0; v.stopped = false; v.speed = 14; v.o.noDetour = true; v.q = hgQ(v.pos, 1600); });
-        M7.conv = ks.slice(); G.m7war.fight = true;
+        M7.conv = ks.slice(); m7War(S); if (G.m7war) G.m7war.fight = true;
         const qm = () => (mine.q = hgQ(mine.pos, mine.q || 1600));
         const keep = S.every(0.25, () => { const tq = qm(); ks.forEach((v, i) => { if (v === mine || v.m7pin) return; v.q = hgQ(v.pos, v.q); const want = tq - (2 - i) * 22; v.speed = clamp(14 + (v.q - want) * 0.35, 7, 20); }); });
         G.hitMul = 0.45; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 3) P.hp = Math.min(100, P.hp + 4); });
