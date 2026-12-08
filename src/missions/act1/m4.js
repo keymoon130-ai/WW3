@@ -47,6 +47,7 @@ defMission({
       { key: 'lee', name: '리선우 병장', x: 3, z: 93, follow: [2.4, 3] },
     ]);
     for (const k of ['kang', 'lee']) S.sq[k].noShoot = true;
+    followMode(S, ['kang', 'lee']); /* the section leader takes point and the rest go with him, not trailing after the private */
     // Volkov's unit banner: grey wolf head on red
     { const t = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#7a1414'; g.fillRect(0, 0, w, h); g.fillStyle = '#d8d4c8'; g.beginPath(); g.moveTo(70, 70); g.lineTo(100, 120); g.lineTo(156, 120); g.lineTo(186, 70); g.lineTo(175, 150); g.lineTo(128, 210); g.lineTo(81, 150); g.closePath(); g.fill(); g.fillStyle = '#7a1414'; g.fillRect(104, 140, 14, 8); g.fillRect(138, 140, 14, 8); g.fillStyle = '#d8d4c8'; g.font = 'bold 24px serif'; g.fillText('III', 112, 245); });
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.6), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.9 })); pl.position.set(-8, G.groundAt(-8, -7) + 2.2, -7); pl.rotation.y = 0.5; G.world.add(pl); addBox(-8, G.groundAt(-8, -7), -7.05, 0.08, 3, 0.08, MT.metal(), { collide: false }); }

@@ -42,6 +42,7 @@ defMission({
       { key: 'yoon', name: '윤하린 중사', x: -3, z: 105, follow: [-2.2, 2.5] },
       { key: 'han', name: '한지운 하사', x: 3, z: 107, follow: [3.5, 5.5] },
     ]);
+    followMode(S, ['lee', 'yoon', 'han']); /* the section leader takes point and the rest go with him, not trailing after the private */
     // stretcher with Kang carried by two medics following the player
     const st = new THREE.Group(); G.world.add(st);
     const bed = new THREE.Mesh(boxGeo(0.7, 0.1, 2.1), mat('stretch', { color: 0x4e5638 })); bed.position.y = 0.8; st.add(bed);

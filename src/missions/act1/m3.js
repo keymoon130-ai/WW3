@@ -39,6 +39,7 @@ defMission({
       { key: 'han', name: '한지운 하사', x: 3, z: 80, follow: [3.5, 5.5] },
     ]);
     for (const k of ['kang', 'lee', 'yoon', 'han']) S.sq[k].noShoot = true;
+    followMode(S, ['kang', 'lee', 'yoon', 'han']); /* the section leader takes point and the rest go with him, not trailing after the private */
   },
   phases: [
     {
