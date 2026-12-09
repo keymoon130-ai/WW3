@@ -76,10 +76,20 @@ function airPass(kind, from, to, o = {}) {
   if (kind === 'osprey') { m = pool.pop() || makeOsprey(); spin = (dt) => { for (const r of m.rotors) { r.nac.rotation.x = -(o.tilt ?? 1.25); r.hub.rotation.z += dt * 22; } }; }
   else { m = pool.pop() || makeHeliMesh(0x4a5048, true); spin = (dt) => { m.rotor.rotation.y += dt * 30; m.tail.rotation.x += dt * 40; }; }
   /* heading and nose attitude set apart (YXZ): lookAt gave an Euler with x = pi on east-west and northbound legs, and overwriting x every frame then flew those upside down */
-  const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)); m.root.rotation.order = 'YXZ'; m.root.rotation.set(kind === 'osprey' ? 0 : -0.12, yaw, 0); m.root.position.copy(a); G.world.add(m.root);
+  const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)); m.root.rotation.order = 'YXZ'; m.root.rotation.set(kind === 'osprey' ? 0 : -0.12, yaw, 0); m.root.position.copy(a); G.world.add(m.root); m.root.userData.airPass = true;
+  /* flown, not slid along a ruler: each pass weaves gently off the line and back (the ends stay where they were asked for; a gunship on a
+     rocket run holds it straighter), comes in a little slow and opens up to cruise, and its attitude is the heavy airframe's (heliAtt):
+     banked into each bend as it is about to fly it, nose down as it opens up, a dip as it rolls in, never quite still */
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw), A = Math.min(L * 0.04, o.weave ?? rand(8, 18) * (o.rockets ? 0.45 : 1)), lam = rand(420, 700), phi = rand(0, TAU), att = {}, base = v3();
+  const off = (s) => { const k = clamp(s / L, 0, 1); return A * Math.sin(Math.PI * k) * Math.sin(TAU * s / lam + phi); }; /* metres to the right of the line, s metres along it */
+  let s = 0, v = sp * 0.85;
   const snd = makeLoop(kind === 'osprey' ? 'tilt' : 'rotor'); const fired = new Set();
   G.updaters.push((dt) => {
-    t += dt; const k = Math.min(1, (t * sp) / L); m.root.position.lerpVectors(a, b, k); m.root.position.y += Math.sin(G.time * 1.1 + a.x) * 0.3; spin(dt);
+    t += dt; const vc = sp * (0.85 + 0.15 * smooth(clamp(s / (L * 0.25), 0, 1))), aF = dt > 0 ? (vc - v) / dt : 0; v = vc; s += v * dt; const k = Math.min(1, s / L);
+    const la = s + v * 0.25, h = 6, y1 = (off(la + h) - off(la - h)) / (2 * h), y2 = (off(la + h) - 2 * off(la) + off(la - h)) / (h * h), d1 = (off(s + 1) - off(s - 1)) / 2; /* the bend a quarter second ahead, and the heading now */
+    base.lerpVectors(a, b, k); const o2 = heliAtt(att, dt, aF, v * v * y2, v, { calm: 0.8 }), w = off(s);
+    m.root.position.set(base.x + rx * w, base.y + o2.dy + Math.sin(G.time * 1.1 + a.x) * 0.3, base.z + rz * w);
+    m.root.rotation.set((kind === 'osprey' ? 0 : -0.05) + o2.pitch * (kind === 'osprey' ? 0.6 : 1), yaw - Math.atan(d1), o2.roll); spin(dt); /* roll: positive is the left side down */
     snd.at(m.root.position, 60, kind === 'osprey' ? 1.2 : 0.9);
     (o.rockets || []).forEach((r, i) => { if (fired.has(i)) return; if (r.pos && !r.alive) return; const [rx, rz] = r.pos ? [r.pos.x, r.pos.z] : r; const d = Math.hypot(m.root.position.x - rx, m.root.position.z - rz); if (d > 150) return; fired.add(i);
       for (let n = 0; n < 4; n++) setGameTimeout(() => { const from = m.root.position.clone().add(v3(n % 2 ? 1.4 : -1.4, -0.8, 0)); const tgt = v3(rx + rand(-5, 5), G.groundAt(rx, rz) + 0.4, rz + rand(-5, 5)); SFX.shot('rocket', from); tracer(from, tgt, [1, 0.7, 0.4], 160);
