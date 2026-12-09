@@ -322,6 +322,7 @@ class Actor {
     let spread = (this.team === 'enemy' ? 0.05 / DIFF[SET.diff].acc : 0.045) / this.acc * (this.kind === 'heavy' ? 1.35 : 1);
     if (t.isPlayer) { spread *= 1 + Math.min(P.speed / 4.4, 1.5) * 0.55; spread /= (G.hitMul ?? 1); }
     spread *= 1 + (this.supp || 0) * 0.8; spread += Math.min(0.02, dist * 0.00015);
+    if (t.isPlayer && P.ride && G.rideFar && dist > G.rideFar) spread += (dist - G.rideFar) * 0.004; /* a rifleman can't hold a moving aircraft past G.rideFar m: rounds go wide */
     const dir = _su.subVectors(tp, _sw).normalize();
     /* our side never fires through a crowd of civilians: with people in the line, hold */
     if (this.team === 'ally' && G.crowds) for (const c of G.crowds) if (c.ray(_sw, dir, dist - 0.8)) return;

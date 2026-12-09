@@ -142,14 +142,21 @@ function hgBeatC(S) {
     G.heliT.x = 0; hgEnd(); S.radio('독수리 2-1', '…빗나갔다. 강에 처박혔다. 계속 간다!', { dur: 2.6 });
   });
 }
-/* D · 한강대로: an RPG on the apartment roof — a jet comes in low over us and takes the roof off */
+/* a man on a roof stands at the parapet on the avenue's side, where he can be seen (and shot) from the road and the air,
+   not in the middle of a roof that hides him from everything below its own height */
+function hgRoofEdge(x, z) { let c0 = null; for (const c of G.colliders) if (x > c.min.x && x < c.max.x && z > c.min.z && z < c.max.z && c.max.y > 6 && (!c0 || c.max.y > c0.max.y)) c0 = c;
+  if (!c0) return v3(x, G.groundAt(x, z), z); const rx = hgPath(hgQ(v3(x, 0, z))).x; const ex = rx < (c0.min.x + c0.max.x) / 2 ? c0.min.x + 1.3 : c0.max.x - 1.3; return v3(ex, c0.max.y, z); }
+/* D · 한강대로: an RPG on the apartment roof — the door gun gets a few seconds at him; if he's still up, a jet comes in low over us and takes the roof off */
 function hgBeatD(S) {
-  const R = v3(42, 42.5, -1198); const a = enemy(R.x, R.z, { tag: 'hgD', kind: 'heavy', hold: true, noShoot: true, view: 300, y: R.y }); a.beat = true; a.marked = true; hgTube(a);
-  const b = enemy(R.x + 3, R.z - 4, { tag: 'hgD', hold: true, noShoot: true, view: 300, y: R.y }); b.beat = true;
+  const west = G.m10Roofs && G.mission && G.mission.id === 'm10', R = west ? G.m10Roofs[1].clone() : hgRoofEdge(42, -1198), side = west ? '왼쪽' : '오른쪽'; const a = enemy(R.x, R.z, { tag: 'hgD', kind: 'heavy', hold: true, noShoot: true, view: 300, y: R.y }); a.beat = true; a.marked = true; hgTube(a);
+  const b = enemy(R.x + (R.x < 42 ? 1.5 : -1.5), R.z - 4, { tag: 'hgD', hold: true, noShoot: true, view: 300, y: R.y }); b.beat = true;
   hgWhen(S, -1110, async () => {
     const H = G.m11H; hgQuiet(true); if (a.alive) a.yaw = Math.atan2(-(H.pos.x - a.pos.x), -(H.pos.z - a.pos.z));
-    S.radio('박도현 중위', '오른쪽 아파트 옥상, RPG! 헬기를 노린다!', { dur: 2.4 }); hgWarn('RPG 조준', () => a.alive ? a.chest(v3()) : null); hgLook(R.clone().add(v3(0, 1.5, 0)), 0.8); G.beatFov = 40;
-    await S.wait(1.1); S.radio('이글 1-1', '이글 1-1, 옥상 확인. 기총 소사 들어간다!', { dur: 2.4 });
+    S.radio('박도현 중위', side + ' 아파트 옥상, RPG! 헬기를 노린다!', { dur: 2.4 }); hgWarn('RPG 조준', () => a.alive ? a.chest(v3()) : null); hgLook(R.clone().add(v3(0, 1.5, 0)), 0.8); G.beatFov = 40;
+    S.later(0.8, () => { if (G.m10Fly) S.sayBg('한지운 하사', '서한준! 옥상! 쏴!', { dur: 1.6 }); });
+    { const t0 = G.time; await S.until(() => !a.alive || G.time - t0 > (G.m10Fly ? 4.5 : 1.1) || G.mode !== 'play'); }
+    if (!a.alive) { if (b.alive) b.hurt(9999, null); hgEnd(); S.radio('박도현 중위', '옥상 RPG 처리! 잘했다!', { dur: 2.2 }); return; }
+    S.radio('이글 1-1', '이글 1-1, 옥상 확인. 기총 소사 들어간다!', { dur: 2.4 });
     // straight up the line of slabs, high enough to clear every roof on the way (its guns reach down to the target)
     const A = v3(R.x - 6, 0, H.pos.z + 520), B = v3(R.x - 6, 0, R.z - 900); A.y = B.y = Math.max(75, hgTopLine(A, B, 30) + 20);
     const sp = 240, j = jetPass([A.x, A.y, A.z], [B.x, B.y, B.z], { speed: sp }); const tHit = (A.z - R.z) / sp;
