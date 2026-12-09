@@ -53,7 +53,7 @@ function makeLHD() {
   // deck life: parked aircraft, deck-edge lights, a deck-edge elevator
   for (const [x, z, r, k] of [[-10, -70, 0.3, 'h'], [-11, -40, -0.2, 'h'], [-10, -8, 0.1, 'o'], [-11, 26, 0.25, 'o'], [-9, 62, -0.15, 'h'], [4, 86, 0.4, 'h'], [-6, 104, 0.2, 'o']]) {
     const c = k === 'o' ? makeOsprey() : makeHeliMesh(0x5a6066); const r0 = c.root; r0.position.set(x, DY + (k === 'o' ? 1.3 : 1.25), z); r0.rotation.y = r; g.add(r0);
-    if (k === 'o') for (const rr of c.rotors) rr.nac.rotation.x = 0; }
+    if (k === 'o') for (const rr of c.rotors) rr.nac.rotation.x = Math.PI / 2; /* parked with the nacelles up */ }
   const edge = [new THREE.MeshBasicMaterial({ color: 0x40ff70 }), new THREE.MeshBasicMaterial({ color: 0xff4030 }), new THREE.MeshBasicMaterial({ color: 0xfff0c0 })];
   for (let z = -L / 2 + 2; z < L / 2 - 30; z += 8) for (const sx of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.3), edge[sx < 0 ? 1 : 0]); m.position.set(sx * (W / 2 + 2.8), DY + 0.1, z); g.add(m); }
   for (let i = 0; i < 8; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.1, 0.4), edge[2]); m.position.set(-4, DY + 0.06, -L / 2 + 25 + i * 30); g.add(m); }

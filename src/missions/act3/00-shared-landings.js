@@ -55,25 +55,12 @@ function landingDressing(o) {
 /* the column of armour and amphibians as one list the crusher looks at */
 function acvWreck(x, z, rot) { const w = makeACV(0x2a2826); w.root.traverse((m) => { if (m.isMesh) m.material = MT.burnt(); }); w.root.position.set(x, G.groundAt(x, z), z); w.root.rotation.set(rand(-0.1, 0.1), rot, rand(-0.15, 0.15)); G.world.add(w.root); addCollider(x - 2, -1, z - 4.5, x + 2, 2.4, z + 4.5); addEmitter(v3(x, G.groundAt(x, z) + 2.5, z), 'fire', 1.5, 18); addEmitter(v3(x, G.groundAt(x, z) + 4, z), 'smoke', 2.2, 2.5); G.covers.push(v3(x, 0, z + 5.5)); }
 /* ---------------- Goseong air support: Ospreys and Cobras ---------------- */
-function makeOsprey(col = 0x5c6268) {
-  const root = new THREE.Group(); const M = mat('osprey', { color: col, rough: 0.6, metal: 0.3 }), G2 = mat('ospglass', { color: 0x203038, rough: 0.1, metal: 0.6 }), R = mat('osprotor', { color: 0x1a1a1a, rough: 0.8 });
-  const add = (geo, m, x, y, z, r) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); if (r) me.rotation.set(...r); me.castShadow = true; root.add(me); return me; };
-  add(new THREE.BoxGeometry(2.4, 2.5, 13), M, 0, 0, 0);
-  add(new THREE.CylinderGeometry(0.4, 1.25, 3.4, 10), M, 0, -0.1, -8, [-Math.PI / 2, 0, 0]);
-  add(new THREE.BoxGeometry(2.0, 0.9, 1.6), G2, 0, 0.75, -6.6);
-  add(new THREE.BoxGeometry(15.6, 0.35, 2.4), M, 0, 1.45, -0.6);
-  add(new THREE.BoxGeometry(5.6, 0.25, 1.6), M, 0, 1.6, 7.2); for (const s of [-1, 1]) add(new THREE.BoxGeometry(0.2, 2.2, 1.6), M, s * 2.8, 2.3, 7.2);
-  const rotors = [];
-  for (const s of [-1, 1]) { const nac = new THREE.Group(); nac.position.set(s * 7.8, 1.5, -0.6); root.add(nac); const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 4, 10), M); pod.rotation.x = Math.PI / 2; nac.add(pod); nac.rotation.x = 0;
-    const hub = new THREE.Group(); hub.position.set(0, 0, -2.2); nac.add(hub); for (let k = 0; k < 3; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 5.8), R); b.position.set(0, 0, 0); b.rotation.set(Math.PI / 2, (k * TAU) / 3, 0); const piv = new THREE.Group(); piv.rotation.z = (k * TAU) / 3; const bb = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.8, 0.06), R); bb.position.y = 2.9; piv.add(bb); hub.add(piv); }
-    rotors.push({ nac, hub }); }
-  return { root, rotors };
-}
+/* makeOsprey: src/models/05d-osprey.js */
 /* a craft flying a straight line, rotor noise on it; cobras salvo rockets at listed ground targets as they pass */
 function airPass(kind, from, to, o = {}) {
   const a = v3(...from), b = v3(...to); const L = a.distanceTo(b), sp = o.speed ?? (kind === 'osprey' ? 42 : 48); let t = 0;
   let m, spin; const pool = airPool(kind === 'osprey' ? 'osprey' : 'cobra');
-  if (kind === 'osprey') { m = pool.pop() || makeOsprey(); spin = (dt) => { for (const r of m.rotors) { r.nac.rotation.x = -(o.tilt ?? 1.25); r.hub.rotation.z += dt * 22; } }; }
+  if (kind === 'osprey') { m = pool.pop() || makeOsprey(); spin = (dt) => { for (const r of m.rotors) { r.nac.rotation.x = o.tilt ?? 1.25; r.hub.rotation.z += dt * 22 * (r.dir || 1); } }; }
   else { m = pool.pop() || makeHeliMesh(0x4a5048, true); spin = (dt) => { m.rotor.rotation.y += dt * 30; m.tail.rotation.x += dt * 40; }; }
   /* heading and nose attitude set apart (YXZ): lookAt gave an Euler with x = pi on east-west and northbound legs, and overwriting x every frame then flew those upside down */
   const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)); m.root.rotation.order = 'YXZ'; m.root.rotation.set(kind === 'osprey' ? 0 : -0.12, yaw, 0); m.root.position.copy(a); G.world.add(m.root); m.root.userData.airPass = true;
