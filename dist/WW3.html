@@ -10618,7 +10618,7 @@ defMission({
     m7Roof(); /* the station roof solid from the start: we are put down on it from the helicopter (before, it was only made solid after we were already standing there) */
     /* the city behind the avenue, filled out to ~520 m (it read as an empty plain past the first row): kept clear round the 서울역 LZ,
        the 용산역 square we fight over and 노량진; kept low where the helicopter flies the line and comes in to the roof */
-    { const lz = rtAt(RT.sSta + 95, -50); m10Fill({ ex: [[lz, 75], [RT.gatePos, 70], [v3(-112, 0, -1655), 95], [v3(-97, 0, -1705), 50], [v3(-45, 0, -1752), 50], [v3(-110, 0, 357), 110]], holds: [lz, v3(-200, 0, -1760)] }); }
+    { const lz = rtAt(RT.sSta + 95, -50); m10Fill({ ex: [[lz, 75], [RT.gatePos, 150], [v3(-112, 0, -1655), 95], [v3(-97, 0, -1705), 50], [v3(-45, 0, -1752), 50], [v3(-110, 0, 357), 110]], holds: [lz, v3(-200, 0, -1760)] }); }
     G.camTilt = null; G.m7hit = false; G.m7wreck = null; G.m7heli = null; G.m7ch = null; M7.k3 = null; M7.chasers = null;
     // a local frame at the 세종대로 barricade by 광화문역: x across the avenue (east +), z along it (south +)
     const q0 = M7.q0 = HQ0 + RT.V[4] + 760, L = M7.L = (x, z) => hgPath(q0 - z, x), Ls = M7.Ls = (x, z) => { const p = L(x, z); return [p.x, p.z]; };
@@ -16231,13 +16231,28 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of �
   const hit = (x, z, w, d) => { for (let i = Math.floor((x - w) / 80); i <= Math.floor((x + w) / 80); i++) for (let j = Math.floor((z - d) / 80); j <= Math.floor((z + d) / 80); j++) for (const c of B.get(i + ',' + j) || []) if (c.max.x > x - w / 2 - 5 && c.min.x < x + w / 2 + 5 && c.max.z > z - d / 2 - 5 && c.min.z < z + d / 2 + 5) return true; return false; };
   const roofM = hgMat('roof', { color: 0x76746e, map: 'concrete', rough: 0.95 }), shopM = hgMat('fac_shop', { rough: 0.7 }); shopM.map = hgFacade('shop');
   const facM = {}; const fac = (kind, v) => { const k = kind + v; if (facM[k]) return facM[k]; const m = hgMat('fill_' + kind + v, { color: [0xffffff, 0xe8e0d2, 0xd6dbe0, 0xe4d2c0][v], rough: kind === 'glass' ? 0.25 : 0.85, metal: kind === 'glass' ? 0.35 : 0 }); m.map = hgFacade(kind); return (facM[k] = m); };
+  /* the outline of what is already built: every object of the city (buildings, landmarks, walls, trees, lamps; not the ground, roads,
+     the sky or far mountains) marked on a 10 m grid; then out from each point of the route, each side, the built-up ground runs until
+     a gap of 90 m opens. Dummies go only beyond that edge, into the open: never in among the real city or on its landmarks */
+  const OC = new Set(), oc = (x, z) => OC.has(Math.floor(x / 10) + ',' + Math.floor(z / 10)); G.world.updateMatrixWorld(true);
+  { const bb = new THREE.Box3(); G.world.traverse((o) => { if (!(o.isMesh || o.isInstancedMesh) || !o.geometry || o.isSprite) return; if (o.isInstancedMesh) { if (!o.boundingBox) o.computeBoundingBox(); bb.copy(o.boundingBox).applyMatrix4(o.matrixWorld); } else { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); }
+      if (!isFinite(bb.min.x) || bb.max.y - bb.min.y < 1.0 || bb.max.x - bb.min.x > 400 || bb.max.z - bb.min.z > 400) return;
+      if (o.isInstancedMesh) { const m = new THREE.Matrix4(), p = v3(); for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); p.setFromMatrixPosition(m).applyMatrix4(o.matrixWorld); OC.add(Math.floor(p.x / 10) + ',' + Math.floor(p.z / 10)); } return; }
+      for (let x = Math.floor(bb.min.x / 10); x <= Math.floor(bb.max.x / 10); x++) for (let z = Math.floor(bb.min.z / 10); z <= Math.floor(bb.max.z / 10); z++) OC.add(x + ',' + z); }); }
+  const busy = (x, z, r = 1) => { for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) if (oc(x + i * 10, z + j * 10)) return true; return false; };
+  const edge = []; for (let i = 0; i < route.length; i += 2) { const j = Math.min(route.length - 2, i + 2), k = Math.max(0, i - 2), tx = route[j] - route[k], tz = route[j + 1] - route[k + 1], tl = Math.hypot(tx, tz) || 1, nx = -tz / tl, nz = tx / tl;
+    const e = [0, 0]; for (const [si, sd] of [[0, 1], [1, -1]]) { let last = 0, gap = 0; for (let d = 10; d <= 560; d += 10) { if (busy(route[i] + nx * d * sd, route[i + 1] + nz * d * sd)) { last = d; gap = 0; } else if ((gap += 10) > 90) break; } e[si] = last; }
+    edge.push(e); }
+  if (window.__noFill) return; /* test switch: the city as it was, to compare */
   const S = 34; let n = 0;
   /* the whole ride's bounding box out to 520 m (a fixed box missed 세종대로 and 광화문, which lie far to the north-west) */
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < route.length; i += 2) { x0 = Math.min(x0, route[i]); x1 = Math.max(x1, route[i]); z0 = Math.min(z0, route[i + 1]); z1 = Math.max(z1, route[i + 1]); }
   for (let x = Math.floor((x0 - 520) / S) * S; x <= x1 + 520; x += S) for (let z = Math.ceil((z1 + 520) / S) * S; z >= z0 - 520; z -= S) {
     const cx = x + rand(-5, 5), cz = z + rand(-5, 5);
-    let dr = 1e9; for (let i = 0; i < route.length; i += 2) { const dx = route[i] - cx, dz = route[i + 1] - cz; const d2 = dx * dx + dz * dz; if (d2 < dr) dr = d2; } dr = Math.sqrt(dr);
+    let dr = 1e9, ri = 0; for (let i = 0; i < route.length; i += 2) { const dx = route[i] - cx, dz = route[i + 1] - cz; const d2 = dx * dx + dz * dz; if (d2 < dr) { dr = d2; ri = i; } } dr = Math.sqrt(dr);
     if (dr < 46 || dr > 520) continue;
+    { const j = Math.min(route.length - 2, ri + 2), k = Math.max(0, ri - 2), side = (route[j] - route[k]) * (cz - route[ri + 1]) - (route[j + 1] - route[k + 1]) * (cx - route[ri]) > 0 ? 0 : 1; /* which side of the route; same sense as the normal above */
+      if (dr < edge[ri / 2][side] + 40 || busy(cx, cz, 4)) continue; } /* and 40 m clear of anything already standing */
     const dRail = cz < HR.south && cz > HR.north ? Math.abs(cx - m10RX(cz)) : 1e9; if (dRail < 46) continue;
     let bad = false; for (let i = 0; i < ex.length; i += 3) if (Math.hypot(ex[i] - cx, ex[i + 1] - cz) < ex[i + 2]) { bad = true; break; } if (bad) continue;
     if (G.groundAt(cx, cz) < -0.2) continue;
