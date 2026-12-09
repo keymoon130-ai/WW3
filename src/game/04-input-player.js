@@ -120,6 +120,8 @@ function updatePlayer(dt) {
   P.eyePos.set(P.pos.x, P.pos.y + eyeH, P.pos.z); P.chestPos.set(P.pos.x, P.pos.y + eyeH - 0.45, P.pos.z);
   const sh = Math.min(G.shake, 1.5); G.shake = Math.max(0, G.shake - dt * 1.8);
   camera.position.set(P.pos.x + _r.x * bx + rand(-1, 1) * sh * 0.06, P.pos.y + eyeH + by + (P.landY || 0) + rand(-1, 1) * sh * 0.06, P.pos.z + _r.z * bx);
+  /* sat in an aircraft's cabin (P.ride.frame): the eye sits along the cabin's own up, so as the airframe banks and pitches we stay in the seat instead of the floor swinging up through us */
+  if (P.ride && P.ride.frame && P.ride.obj) { const q = P.ride.obj.getWorldQuaternion(new THREE.Quaternion()), u = v3(0, 1, 0).applyQuaternion(q); camera.position.y -= eyeH; camera.position.addScaledVector(u, eyeH); P.eyePos.copy(camera.position); }
   // the gun camera (H): look from just ahead of the K-M19's muzzle instead of from the seat
   { const on = !!(G.gunCam && G.gunCamPod && P.ride && ['km19', 'm134'].includes(curId()) && !G.cut); if (!on && G.gunCam && (!P.ride || !['km19', 'm134'].includes(curId()))) G.gunCam = false;
     if (on) { G.gunCamPod.updateMatrixWorld(); G.gunCamPod.localToWorld(camera.position.set(0, -0.32, -1.7)); camera.position.x += rand(-1, 1) * sh * 0.03; camera.position.y += rand(-1, 1) * sh * 0.03; }
@@ -129,6 +131,7 @@ function updatePlayer(dt) {
   P.roll = damp(P.roll || 0, roll + (P.ride ? (G.rideRoll || 0) : 0), 6, dt); /* G.rideRoll: the cabin we sit in banking round us */
   camera.rotation.set(P.pitch + P.punchP + rand(-1, 1) * sh * 0.01, P.yaw + P.punchY + rand(-1, 1) * sh * 0.01, P.roll);
   if (G.camTilt && P.ride) camera.quaternion.premultiply(G.camTilt); /* sat in a banking airframe: the view tilts with it (set by the mission flying it) */
+  if (G.camHook) G.camHook(); /* things placed against the finished camera (a door gun pinned to its mount) */
   // FOV: base / sprint widen / ADS narrow — smooth
   let tf = baseFov + (P.cam?.fovAdd || 0);
   if (P.sprinting) tf = baseFov + 11;

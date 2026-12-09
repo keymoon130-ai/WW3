@@ -222,7 +222,7 @@ async function m7HeliBoard(S, H, seat = [-0.25, -0.62, 0.55]) {
   await walk([[-1.9, -1.55, 0.3]], 0.7, [-Math.PI / 2, -0.1]);
   handsSet('ladder'); HANDS.dir = 1; SFX.metal(P.pos.clone()); await walk([[-1.35, -1.35, 0.3], [-0.9, -1.0, 0.35]], 0.9, [-Math.PI / 2 + 0.6, 0.05]); handsSet(null); SFX.step(false);
   P.crouchOn = true; await walk([[-0.4, -0.95, 0.6], seat], 1.0, [Math.PI / 2, 0]); /* turn round and drop onto the bench, looking out of the door */
-  P.ride = { obj: r, off: seat }; P.locked = false; P.noFire = false; P.crouchOn = false;
+  P.ride = { obj: r, off: seat, frame: true }; P.locked = false; P.noFire = false; P.crouchOn = false;
 }
 /* out of the door again: up off the bench, a hand on the frame, a step down onto whatever is under the skids */
 async function m7HeliOut(S, H, to) {

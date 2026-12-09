@@ -366,13 +366,13 @@ function haSpring(s, tgt, w, z, dt) { const n = Math.max(1, Math.ceil(dt / 0.02)
 function heliAtt(st, dt, aF, aR, vF, o = {}) {
   st.p = st.p || { x: 0, v: 0 }; st.r = st.r || { x: 0, v: 0 }; st.d = st.d || { x: 0, v: 0 }; const ph = st.ph ?? (st.ph = Math.random() * 60);
   if (dt <= 0) return st.out || (st.out = { pitch: 0, roll: 0, dy: 0 });
-  const pd = (aF >= 0 ? -aF * 2.0 : -aF * 3.0) - clamp(vF, 0, 40) * 0.25; /* degrees: the pull or the brake, and nose down from forward speed alone (about 4 at 15 m/s, 10 at 40) */
-  const pT = (pd < 0 ? -haSoft(-pd, 18) : haSoft(pd, 22)) * HA_D;
+  const pd = (aF >= 0 ? -aF * 2.0 : -aF * 3.0 / 7) - clamp(vF, 0, 40) * 0.25; /* degrees: the pull or the brake, and nose down from forward speed alone (about 4 at 15 m/s, 10 at 40) */
+  const pT = (pd < 0 ? -haSoft(-pd, 18) : haSoft(pd, 22 / 7)) * HA_D; /* braking only lifts the nose a little (a seventh of a full flare: the user found the full one too much) */
   const rT = haSoft(Math.atan2(-aR, 9.81) / HA_D, o.rcap ?? 35) * HA_D;
   const p = haSpring(st.p, pT, 2.6, 0.7, dt), r0 = st.r.x, r = haSpring(st.r, rT, 2.2, 0.7, dt);
   const dip = haSpring(st.d, -clamp(Math.abs(r - r0) / dt * 2.4, 0, 1.4), 1.8, 0.85, dt); /* rolling in, the lift goes partly sideways: it sinks, then is pulled back up */
   const t = G.time, c = o.calm ?? 1, vib = (Math.sin(t * 131 + ph) * 0.6 + Math.sin(t * 97 + ph * 2) * 0.4) * 0.0022 * c;
   const out = st.out || (st.out = {});
-  out.pitch = clamp(p, -18 * HA_D, 22 * HA_D) + vib + Math.sin(t * 0.53 + ph) * 0.011 * c; out.roll = clamp(r, -(o.rcap ?? 35) * HA_D, (o.rcap ?? 35) * HA_D) + vib * 0.7 + Math.sin(t * 0.41 + ph * 1.3) * 0.015 * c; /* the springs overshoot a little, never past the limits */
+  out.pitch = clamp(p, -18 * HA_D, 22 / 7 * HA_D) + vib + Math.sin(t * 0.53 + ph) * 0.011 * c; out.roll = clamp(r, -(o.rcap ?? 35) * HA_D, (o.rcap ?? 35) * HA_D) + vib * 0.7 + Math.sin(t * 0.41 + ph * 1.3) * 0.015 * c; /* the springs overshoot a little, never past the limits */
   out.dy = dip + (Math.sin(t * 0.37 + ph * 0.7) * 0.22 + Math.sin(t * 113 + ph) * 0.006) * c; return out;
 }
