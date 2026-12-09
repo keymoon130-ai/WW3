@@ -19,6 +19,7 @@ models/02-armour.js
 models/03-jet.js
 models/04-wheeled.js
 models/05-helicopters.js
+models/05c-surion.js
 models/06-naval.js
 models/07-acv.js
 models/08-assault-ship.js

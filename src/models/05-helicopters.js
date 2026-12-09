@@ -13,7 +13,7 @@ function hullLoft(secs, rs = 20) {
   for (let i = 0; i < N; i++) { const [z, w, h, yc, n = 2, xc = 0] = secs[i];
     for (let k = 0; k <= rs; k++) { const a = k / rs * TAU, c = Math.cos(a), sn = Math.sin(a); const e = 2 / n;
       pos.push(xc + (w / 2) * Math.sign(c) * Math.pow(Math.abs(c), e), yc + (h / 2) * Math.sign(sn) * Math.pow(Math.abs(sn), e), z); uv.push(k / rs, i / (N - 1)); } }
-  for (let i = 0; i < N - 1; i++) for (let k = 0; k < rs; k++) { const a = i * (rs + 1) + k, b = a + rs + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+  for (let i = 0; i < N - 1; i++) for (let k = 0; k < rs; k++) { const a = i * (rs + 1) + k, b = a + rs + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); } /* wound outward (it was inside out: the near side was culled and you saw into the far wall) */
   for (const [i, flip] of [[0, true], [N - 1, false]]) { const [z, , , yc, , xc = 0] = secs[i]; const ci = pos.length / 3; pos.push(xc, yc, z); uv.push(0.5, 0.5);
     for (let k = 0; k < rs; k++) { const a = i * (rs + 1) + k; flip ? idx.push(ci, a + 1, a) : idx.push(ci, a, a + 1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return g;

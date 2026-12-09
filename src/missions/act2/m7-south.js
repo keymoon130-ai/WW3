@@ -198,14 +198,14 @@ function m7UhCabin(H) {
   B(0.5, 0.1, 1.6, seat, -0.72, -0.62, 0.25); /* a troop seat across the doorway, facing out */
   for (const z of [-0.2, 0.6, 1.4]) B(0.03, 0.03, 0.03, M(0xd0c040), -0.2, 1.1, z);
   /* the two pilots' backs and helmets through the gap in the bulkhead */
-  for (const s of [-1, 1]) { const pm = makeSoldierMesh(G.allyStyle || 'rok'); poseSoldier(pm, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1); pm.legL.rotation.x = pm.legR.rotation.x = 1.45; pm.kneeL.rotation.x = pm.kneeR.rotation.x = -1.45; pm.hips.position.y = 0.5; pm.root.position.set(s * 0.45, -1.0, -2.55); pm.root.rotation.y = 0; g.add(pm.root); }
-  const tok = G.token; G.updaters.push(() => { if (G.token !== tok || !H.root.parent) return true; const r = !!(P.ride && P.ride.obj === H.root); g.visible = r;
+  for (const s of [-1, 1]) { const pm = makeSoldierMesh(G.allyStyle || 'rok'); poseSoldier(pm, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1); pm.legL.rotation.x = pm.legR.rotation.x = 1.45; pm.kneeL.rotation.x = pm.kneeR.rotation.x = -1.45; pm.hips.position.y = 0.5; pm.root.scale.setScalar(1 / 1.5); pm.root.position.set(s * 0.45, -0.86, -2.4); pm.root.rotation.y = 0; H.root.add(pm.root); } /* on the airframe itself: seen through the glazing from outside too */
+  const tok = G.token; G.updaters.push(() => { if (G.token !== tok || !H.root.parent) return true; const r = !!(P.ride && P.ride.obj === H.root) && !window.__camOut; g.visible = r; /* __camOut: test shots from outside while aboard */
     /* sat inside: the shell would hide the cabin, so it goes onto layer 1 (drawn into the shadow only): the ground still gets the whole helicopter's shadow, not a bare rotor cross */
     if (body && body.userData.shL !== r) { body.userData.shL = r; body.traverse((o) => { if (o.isMesh) o.layers.set(r ? 1 : 0); }); } });
   H.root.traverse((o) => { if (o.isMesh && o.material && o.material.transparent) o.castShadow = false; }); /* the rotor disc and glazing threw solid shadows */
   return g;
 }
-function m7Uh(x, y, z, yaw = 0) { const m = makeHeliMesh(0x3e4336, false, true); m.root.scale.setScalar(1.5); m.root.position.set(x, y, z); const H = m7HeliObj(m, { yaw }); H.root.userData.m7heli = true; m7HeliPose(H, v3(x, y, z), 0); return H; }
+function m7Uh(x, y, z, yaw = 0) { const m = makeSurionMesh(0x4a5240); m.root.scale.setScalar(1.5); m.root.position.set(x, y, z); const H = m7HeliObj(m, { yaw }); H.root.userData.m7heli = true; m7HeliPose(H, v3(x, y, z), 0); return H; }
 /* men seated in the cabin (built when we climb in): their bodies sway with the airframe */
 function m7Seated(parent, list, sc = 1) {
   const rigs = list.map(([name, x, y, z, ry]) => { const m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(name) }); poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1);
