@@ -536,7 +536,7 @@ function m10Escorts(z0) {
       v.pos.y = damp(v.pos.y, Math.max(alt + 3 * Math.sin(t * e.f * 1.3 + e.ph), top), 0.9, dt);
       if (e.vel.length() > 3) v.yaw += clamp(angDiff(v.yaw, Math.atan2(-e.vel.x, -e.vel.z)), -0.7 * dt, 0.7 * dt);
       const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw); e.bank = damp(e.bank, clamp(-(ax * rx + az * rz) * 0.05, -0.35, 0.35), 2, dt);
-      v.vel.copy(e.vel); v.m.root.rotation.z = e.bank; }
+      v.vel.copy(e.vel); /* its attitude (bank, nose down as it moves) is the shared heavy-airframe one, from how it really moves */ }
   });
   G.m10Esc = E.map((e) => e.v);
 }
