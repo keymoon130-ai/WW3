@@ -190,13 +190,15 @@ class Vehicle {
         /* how fast it can swing round: aircraft freely; tracked vehicles pivot on the spot but slowly (one track forward, one back);
            wheeled ones only as fast as they roll (a turning circle about 5 m), so standing still they barely turn at all */
         const turn = G.oldTurn ? (this.air ? 1.2 : this.type === 'tank' ? 0.6 : 1.0) : this.air ? 1.2 : tracked ? (cs0 < 1.5 ? 0.35 : 0.6) : clamp(cs0 / 5, 0.07, 1.0); /* G.oldTurn: the old fixed rates, for comparison runs */
-        const dyaw = clamp(angDiff(this.yaw, want), -turn * dt, turn * dt); this.yaw += dyaw; this.yawRate = dyaw / Math.max(dt, 1e-4);
+        let dyaw; if (this.air) { const ys = this.ys || (this.ys = { x: 0, v: 0 }); dyaw = haSpring(ys, clamp(angDiff(this.yaw, want) * 1.5, -turn, turn), 3.0, 0.8, dt) * dt; /* a heavy airframe: the turn rate itself builds and eases */ } else dyaw = clamp(angDiff(this.yaw, want), -turn * dt, turn * dt);
+        this.yaw += dyaw; this.yawRate = dyaw / Math.max(dt, 1e-4);
         // a point it cannot get round to (inside its circle, still well off the nose after a while): give it up rather than circle it for ever
         if (!this.air && !tracked && Math.abs(angDiff(this.yaw, want)) > 1.2 && d < 12) { this.offT = (this.offT || 0) + dt; if (this.offT > 5 && this.pi < this.path.length - 1) { this.pi++; this.offT = 0; } } else this.offT = 0;
         const align = Math.max(0, Math.cos(angDiff(this.yaw, want)));
         const turnMin = !this.air && !tracked && Math.abs(angDiff(this.yaw, want)) > 0.3 ? 1.1 : 0; /* wheels must roll to turn: never stall while pointing the wrong way */
         // speed builds up and bleeds off: no vehicle jumps to full speed or stops dead
         let want2 = Math.max(this.speed * (this.air ? 1 : 0.3 + 0.7 * align), Math.min(this.speed, turnMin));
+        if (this.air && this.pi === this.path.length - 1 && !this.o.loop && !this.o.onArrive) want2 = Math.min(want2, Math.sqrt(2 * (this.o.acc ?? 3.5) * 0.7 * Math.max(0, d - 2)) + 0.5); /* a helicopter coming to a stop where it is going: it brakes into it (and flares), it does not stop dead */
         // never circle a waypoint: a point inside the turning circle gets approached slowly enough to turn onto it
         if (!this.air) { const ad = Math.abs(angDiff(this.yaw, Math.atan2(-dx, -dz))), tr = this.type === 'tank' ? 0.6 : 1.0; if (ad > 0.35) want2 = Math.min(want2, Math.max(0.8, tr * d * 0.45 / Math.max(0.3, Math.sin(Math.min(ad, 1.57))))); }
         const acc = this.o.acc ?? (this.air ? 3.5 : this.type === 'tank' ? 1.4 : this.type === 'truck' || this.type === 'jeep' || this.type === 'car' ? 2.6 : 2.0);
@@ -227,11 +229,14 @@ class Vehicle {
           if (gap > 0) { const k = (0.35 + 0.65 * smooth(clamp(this.cs / Math.max(1.5, want2 * 0.3), 0, 1))) * clamp(0.3 + gap / 2.5, 0.3, 1); this.cs = Math.min(want2, this.cs + acc * k * dt); }
           else this.cs = Math.max(want2, this.cs - acc * 2 * clamp(0.35 - gap / 2, 0.35, 1) * dt); }
         const sp = this.cs;
-        if (this.air) { this.vel.set(dx / d * sp, dy / d * sp, dz / d * sp); this.pos.addScaledVector(this.vel, dt); }
+        if (this.air) { /* the pilot asks for the new velocity at once (so the airframe leans into it now); the airframe answers about a quarter second behind */
+          const tv = this.tv || (this.tv = v3()), ac = this.acmd || (this.acmd = v3()), as = this.aS || (this.aS = v3()); tv.set(dx / d * sp, dy / d * sp, dz / d * sp);
+          ac.subVectors(tv, this.vel).divideScalar(0.6); const lim = Math.max(5, acc * 2); if (ac.length() > lim) ac.setLength(lim);
+          as.lerp(ac, 1 - Math.exp(-dt / 0.25)); this.vel.addScaledVector(as, dt); this.pos.addScaledVector(this.vel, dt); }
         else { this.pos.x -= Math.sin(this.yaw) * sp * dt; this.pos.z -= Math.cos(this.yaw) * sp * dt; }
         moving = true; }
       }
-    } else if (this.air) this.vel.multiplyScalar(0.95);
+    } else if (this.air) { if (this.falling) this.vel.multiplyScalar(0.95); else { /* nowhere to go: it eases to a hover where it is, nose up as it bleeds off the speed */ const ac = this.acmd || (this.acmd = v3()), as = this.aS || (this.aS = v3()); ac.copy(this.vel).multiplyScalar(-1.6); as.lerp(ac, 1 - Math.exp(-dt / 0.25)); this.vel.addScaledVector(as, dt); if (this.vel.lengthSq() < 0.01) this.vel.set(0, 0, 0); this.pos.addScaledVector(this.vel, dt); } }
     if (!moving) this.cs = Math.max(0, (this.cs || 0) - (this.air ? 3.5 : 3) * dt);
     if (!this.air && this.size && this.type !== 'drone') { this.unoverlap(); if (G.vehWalls && !this.o.ghost) this.unwall(); } // per mission: some maps drive armour up rubble over a wall on purpose
     if (!this.air) { const gy = this.o.yFn ? this.o.yFn(this.pos.x, this.pos.z) : (this.o.y ?? G.groundAt(this.pos.x, this.pos.z)); this.pos.y = gy; }
@@ -248,10 +253,13 @@ class Vehicle {
       if (piv && this.pos.distanceToSquared(camera.position) < 160 * 160) { this.pvT = (this.pvT || 0) - dt; if (this.pvT <= 0) { this.pvT = 0.07; const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), L = this.size[2] * 0.85, W = this.size[0] * 0.9, sg = Math.sign(this.yawRate);
           for (const [f, sd] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) { const x = this.pos.x + fx * L * f + -fz * W * sd, z = this.pos.z + fz * L * f + fx * W * sd; particle({ x, y: this.pos.y + 0.3, z, vx: rand(-1.5, 1.5) - fz * sd * sg * 2, vy: rand(0.6, 2), vz: rand(-1.5, 1.5) + fx * sd * sg * 2, life: rand(0.8, 1.6), size: 0.6, size1: 2.4, alpha: 0.35, color: G.env.snowGround ? [0.85, 0.87, 0.9] : [0.5, 0.46, 0.4], drag: 1.5 }); }
           if (Math.random() < 0.12) SFX.metal(this.pos); } } }
-    if (this.air && this.type !== 'drone') { m.root.rotation.x = clamp(-this.vel.length() * 0.012, -0.25, 0.1); m.rotor.rotation.y += dt * 28; m.tail.rotation.x += dt * 40; if (this.o.bob !== false) { /* every airframe its own pilot: its own slow drift off the line, rise and fall, roll and nose, so a flight never moves as one block */
+    if (this.air && this.type !== 'drone') { m.rotor.rotation.y += dt * 28; m.tail.rotation.x += dt * 40;
+      if (!this.o.manual && this.alive && !this.falling) { const rid = P.ride && P.ride.obj === m.root, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), ac = this.acmd || v3(), o2 = heliAtt(this.att || (this.att = {}), dt, ac.x * fx + ac.z * fz, ac.x * -fz + ac.z * fx, this.vel.x * fx + this.vel.z * fz, { calm: rid ? 0.4 : 1 });
+        m.root.rotation.order = 'YXZ'; m.root.rotation.x = o2.pitch; m.root.rotation.z += o2.roll - (this.attR || 0); this.attR = o2.roll; /* the bank as a change, so a scripted roll on top of it survives */ if (this.o.bob !== false) m.root.position.y += o2.dy; }
+      if (this.o.bob !== false) { /* every airframe its own pilot: its own slow drift off the line, rise and fall, roll and nose, so a flight never moves as one block */
         const w = this.wob || (this.wob = { f: [rand(0.25, 0.5), rand(0.6, 1.1), rand(0.3, 0.6), rand(0.4, 0.8)], p: [rand(0, 6.3), rand(0, 6.3), rand(0, 6.3), rand(0, 6.3)], a: [rand(0.8, 2.6), rand(0.4, 1.1), rand(0.03, 0.08), rand(0.02, 0.05)] }), t = G.time, k = P.ride && P.ride.obj === m.root ? 0.25 : 1;
         const lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k; m.root.position.x += Math.cos(this.yaw) * lat; m.root.position.z -= Math.sin(this.yaw) * lat; m.root.position.y += Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
-        const rz = Math.sin(t * w.f[2] + w.p[2]) * w.a[2] * k; m.root.rotation.z += rz - (w.rz || 0); w.rz = rz; /* as a change, so a scripted bank on top of it survives */ m.root.rotation.x += Math.sin(t * w.f[3] + w.p[3]) * w.a[3] * k; } }
+        } } /* its roll and nose wallow are in heliAtt now */
     this.syncCol();
     if (this.snd) this.snd.at(this.pos, this.air ? 70 : 30, this.type === 'drone' ? 0.25 : this.air ? 1.2 : 0.7, this.type === 'drone' ? 140 : moving ? 46 : 34);
     // drone kamikaze
@@ -340,4 +348,27 @@ function makeBusMesh(col) {
   for (const s of [-1, 1]) for (const z of [-3.4, 3.15]) { const w = add(wg, tyre, s * 1.1, 0.5, z, 0, 0, Math.PI / 2); const h = add(hg, hub, s * 1.12, 0.5, z, 0, 0, Math.PI / 2); add(new THREE.BoxGeometry(0.06, 0.55, 1.3), dk, s * 1.255, 1.05, z); }
   root.scale.setScalar(VSCALE);
   return { root };
+}
+
+/* ---------- helicopter attitude: a heavy airframe ----------
+   The targets come from what the pilot asks for (the commanded acceleration, which leads the airframe's actual motion by about a
+   quarter second, so it leans before it moves): nose down when it pulls forward (8-12 degrees at a normal pull, never past 18), nose
+   up in a flare when it brakes (10-15, never past 22), banked into a turn as far as the turn's sideways pull asks (15-25 in a normal
+   turn, never past 35). Every axis goes through a damped spring (a little overshoot, then it settles), it sinks a touch as it rolls
+   into a turn and is pulled back up, and it is never quite still: a fine engine buzz and a slow wallow in the air */
+const HA_D = Math.PI / 180;
+function haSoft(x, cap) { return cap * Math.tanh(x / cap); }
+function haSpring(s, tgt, w, z, dt) { const n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n; for (let i = 0; i < n; i++) { const a = w * w * (tgt - s.x) - 2 * z * w * s.v; s.v += a * h; s.x += s.v * h; } return s.x; }
+function heliAtt(st, dt, aF, aR, vF, o = {}) {
+  st.p = st.p || { x: 0, v: 0 }; st.r = st.r || { x: 0, v: 0 }; st.d = st.d || { x: 0, v: 0 }; const ph = st.ph ?? (st.ph = Math.random() * 60);
+  if (dt <= 0) return st.out || (st.out = { pitch: 0, roll: 0, dy: 0 });
+  const pd = (aF >= 0 ? -aF * 2.0 : -aF * 3.0) - clamp(vF, 0, 70) * 0.08; /* degrees: the pull or the brake, and a few degrees nose down from cruising speed alone */
+  const pT = (pd < 0 ? -haSoft(-pd, 18) : haSoft(pd, 22)) * HA_D;
+  const rT = haSoft(Math.atan2(-aR, 9.81) / HA_D, o.rcap ?? 35) * HA_D;
+  const p = haSpring(st.p, pT, 2.6, 0.7, dt), r0 = st.r.x, r = haSpring(st.r, rT, 2.2, 0.7, dt);
+  const dip = haSpring(st.d, -clamp(Math.abs(r - r0) / dt * 2.4, 0, 1.4), 1.8, 0.85, dt); /* rolling in, the lift goes partly sideways: it sinks, then is pulled back up */
+  const t = G.time, c = o.calm ?? 1, vib = (Math.sin(t * 131 + ph) * 0.6 + Math.sin(t * 97 + ph * 2) * 0.4) * 0.0022 * c;
+  const out = st.out || (st.out = {});
+  out.pitch = clamp(p, -18 * HA_D, 22 * HA_D) + vib + Math.sin(t * 0.53 + ph) * 0.011 * c; out.roll = clamp(r, -(o.rcap ?? 35) * HA_D, (o.rcap ?? 35) * HA_D) + vib * 0.7 + Math.sin(t * 0.41 + ph * 1.3) * 0.015 * c; /* the springs overshoot a little, never past the limits */
+  out.dy = dip + (Math.sin(t * 0.37 + ph * 0.7) * 0.22 + Math.sin(t * 113 + ph) * 0.006) * c; return out;
 }

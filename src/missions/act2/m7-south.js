@@ -140,12 +140,14 @@ function m7Fly(H, pts, o = {}) {
     if (G.token !== tok || G.mode !== 'play') { res(); return true; }
     const left = L - u, slow = o.slow ? Math.sqrt(o.slow[1] * o.slow[1] + 2 * dec * 0.75 * Math.max(0, left - o.slow[0])) : 1e9, vmax = Math.min(o.speedAt ? o.speedAt(u / L, cruise) : cruise, slow, Math.sqrt(Math.max(0, 2 * dec * 0.75 * Math.max(0, left - sp * 0.6))) + (o.endSpeed || 0.6));
     /* the pull itself builds and eases off (no step from coasting to full power): she gathers speed slowly, then harder, and settles onto cruise; braking comes in the same way, a little later than the stopping distance allows so she has room to ease it */
-    H.acc = damp(H.acc || 0, clamp((vmax - sp) * 0.9, -dec, acc), 1.8, dt); const a = H.acc;
+    const aCmd = clamp((vmax - sp) * 0.9, -dec, acc); H.acc = damp(H.acc || 0, aCmd, 1.8, dt); const a = H.acc; /* what the pilot asks for leads what she does: the attitude follows aCmd, the speed follows a */
     sp = Math.max(0.4, sp + a * dt); u = Math.min(L, u + sp * dt); H.sp = sp;
     const p = cur.getPointAt(u / L), tn = cur.getTangentAt(Math.min(0.999, u / L)), hl = Math.hypot(tn.x, tn.z), want = o.faceEnd !== undefined && left < (o.faceDist || 40) ? o.faceEnd : hl < 0.4 ? H.yaw : Math.atan2(-tn.x, -tn.z); /* going straight up or down she keeps her heading: the flat part of the tangent is too short to steer by */
     const rate = clamp(angDiff(H.yaw, want) * (o.turn || 1.3), -(o.maxRate || 0.7), o.maxRate || 0.7); H.yawRate = damp(H.yawRate, rate, 3.2, dt); H.yaw += H.yawRate * dt;
-    const bank = clamp(H.yawRate * sp * 0.045, -0.62, 0.62); H.roll = damp(H.roll, bank, 1.6, dt); /* the roll comes after the nose */
-    H.pitch = damp(H.pitch, clamp(-a * 0.035 - sp * 0.0025, -0.28, 0.16), 2.2, dt);
+    /* the attitude reads the path a quarter second ahead (the bend she is about to fly), so she leans before she moves into it */
+    { const la = Math.min(L, u + sp * 0.25), u2 = Math.min(L, la + 5), t1 = cur.getTangentAt(Math.min(0.999, la / L)), t2 = cur.getTangentAt(Math.min(0.999, u2 / L));
+      const k = u2 - la > 0.5 && Math.hypot(t1.x, t1.z) > 0.4 && Math.hypot(t2.x, t2.z) > 0.4 ? angDiff(Math.atan2(-t1.x, -t1.z), Math.atan2(-t2.x, -t2.z)) / (u2 - la) : 0;
+      H.attIn = { aF: aCmd, aR: -sp * sp * k, vF: sp }; H.pitchBias = damp(H.pitchBias || 0, 0, 2, dt); }
     H.vel.subVectors(p, H.pos).divideScalar(Math.max(dt, 1e-4)); m7HeliPose(H, p, dt);
     if (u >= L - 0.05 && !done) { done = true; H.flying = false; res(); return !o.hold; }
     if (done) return true;
@@ -154,18 +156,23 @@ function m7Fly(H, pts, o = {}) {
 function m7HeliPose(H, p, dt) {
   const aboard = !!(P.ride && P.ride.obj === H.root), w = H.wob, t = G.time, k = (H.calm ? 0.35 : 1) * (aboard ? 0.3 : 1) * (H.landed ? 0 : 1), lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k, up = Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
   H.cp = (H.cp || v3()).copy(p); /* the clean position, before the drift and bob: hovering starts from it each frame (starting from the shaken one piled the shake up frame on frame) */
-  H.root.position.set(p.x + Math.cos(H.yaw) * lat, p.y + up, p.z - Math.sin(H.yaw) * lat);
-  H.root.rotation.set(H.pitch + Math.sin(t * w.f[3] + w.p[3]) * w.a[3] * k, H.yaw, -H.roll + Math.sin(t * w.f[2] + w.p[2]) * w.a[2] * k);
+  /* her attitude (heliAtt): from the flight's look-ahead when she is flying; hovering, she leans against what drift she has left as she settles onto the spot */
+  { const fx = -Math.sin(H.yaw), fz = -Math.cos(H.yaw), inp = H.attIn; H.attIn = null; let aF, aR, vF;
+    if (inp) ({ aF, aR, vF } = inp); else { const v = H.pv && dt > 0 ? p.clone().sub(H.pv).divideScalar(dt) : v3(); vF = v.x * fx + v.z * fz; aF = -vF * 1.2; aR = -(v.x * -fz + v.z * fx) * 1.2; }
+    H.pv = (H.pv || v3()).copy(p); const att = heliAtt(H.att || (H.att = {}), dt, aF, aR, vF, { calm: H.landed ? 0 : aboard ? 0.5 : 1 });
+    H.pitch = att.pitch + (H.pitchBias || 0); H.roll = att.roll; H.dy = H.landed ? 0 : att.dy; }
+  H.root.position.set(p.x + Math.cos(H.yaw) * lat, p.y + up + H.dy, p.z - Math.sin(H.yaw) * lat);
+  H.root.rotation.set(H.pitch, H.yaw, H.roll); /* roll: positive is the left side down */
   /* sat inside her: the view leans only with part of her smoothed bank and nose (turns, speeding up, slowing); her drift and bob stay out of it, and are damped while we ride */
   /* sat in her, the head turns with her: a turn of the airframe turns the view by as much, so the door stays where it was in it */
   if (aboard && H.lastYaw !== undefined) P.yaw += angDiff(H.lastYaw, H.yaw); H.lastYaw = H.yaw;
-  if (aboard) { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(H.pitch * 0.35, 0, -H.roll * 0.45, 'YXZ')), qy = new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), H.yaw); G.camTilt = qy.clone().multiply(q).multiply(qy.invert()); }
+  if (aboard) { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(H.pitch * 0.5, 0, H.roll * 0.4, 'YXZ')), qy = new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), H.yaw); G.camTilt = qy.clone().multiply(q).multiply(qy.invert()); }
   else if (G.camTilt && (!P.ride || !P.ride.obj || !P.ride.obj.userData.m7heli)) G.camTilt = null;
 }
 /* hold her in a hover over a spot (settling onto it when low), until stop() */
 function m7Hover(H, at, yaw, o = {}) {
   let on = true; const tok = G.token;
-  G.updaters.push((dt) => { if (!on || G.token !== tok || G.mode !== 'play') return true; H.yawRate = damp(H.yawRate, clamp(angDiff(H.yaw, yaw) * 0.8, -0.4, 0.4), 3, dt); H.yaw += H.yawRate * dt; H.roll = damp(H.roll, H.yawRate * 0.3, 2, dt); H.pitch = damp(H.pitch, o.pitch || 0, 2, dt); H.sp = 0; H.acc = 0;
+  G.updaters.push((dt) => { if (!on || G.token !== tok || G.mode !== 'play') return true; H.yawRate = damp(H.yawRate, clamp(angDiff(H.yaw, yaw) * 0.8, -0.4, 0.4), 3, dt); H.yaw += H.yawRate * dt; H.pitchBias = damp(H.pitchBias || 0, o.pitch || 0, 2, dt); H.sp = 0; H.acc = 0;
     const p = (H.cp || H.pos).clone(); p.x = damp(p.x, at.x, 1.5, dt); p.z = damp(p.z, at.z, 1.5, dt); p.y = damp(p.y, at.y, 1.2, dt);
     H.landed = at.y < 4 && Math.abs(p.y - at.y) < 0.12 && Math.hypot(p.x - at.x, p.z - at.z) < 0.3; /* skids down: she sits still, only the rotor turns */
     m7HeliPose(H, p, dt); });

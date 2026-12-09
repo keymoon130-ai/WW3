@@ -111,7 +111,7 @@ function m10DoorCabin(H) {
    'goto' flies to F.tgt — hard acceleration, braking that flares the nose up, bank into the turns, and (F.face) a pedal turn that
    swings the open door onto a point. The gunner's view turns, pitches and rolls with the cabin */
 function m10Air(S, z0) {
-  const H = new Vehicle('heli', 28, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false }); H.m.root.scale.setScalar(1.5); H.m.root.rotation.order = 'YXZ';
+  const H = new Vehicle('heli', 28, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false, manual: true }); /* flown and posed here, not by Vehicle */ H.m.root.scale.setScalar(1.5); H.m.root.rotation.order = 'YXZ';
   H.pos.y = 30; H.yaw = 0; H.q = -(z0 + 50); H.m.root.position.copy(H.pos);
   const C = m10DoorCabin(H), GUN = m10DoorGun();
   const F = G.m10Fly = { mode: 'follow', side: 28, alt: 30, tgt: H.pos.clone().setY(0), face: null, yaw: null, vmax: 24, acc: 6, turn: 0.9, vel: v3(), roll: 0, pitch: 0, land: false };
@@ -127,24 +127,27 @@ function m10Air(S, z0) {
       if (rivS > 0.35 && G.colFront != null) { const c = hgPath(-(G.colFront - 30), 0); /* just ahead of the lead tank: the bridge runs left to right across the door, the north bank behind it */ F.face = rivFace.set(c.x, 2, c.z); } else F.face = null; }
     const dx = F.tgt.x - H.pos.x, dz = F.tgt.z - H.pos.z, dist = Math.hypot(dx, dz);
     const sp = Math.min(F.vmax, Math.sqrt(2 * F.acc * 0.75 * dist)); const want = dist > 0.2 ? v3(dx / dist * sp, 0, dz / dist * sp) : v3();
-    pv.copy(F.vel); const dv = want.sub(F.vel), L = dv.length(), mx = F.acc * dt; if (L > mx) dv.multiplyScalar(mx / L); F.vel.add(dv);
+    pv.copy(F.vel); /* the pilot asks for the new velocity now (the airframe leans into it at once); the airframe answers about a quarter second behind */
+    const cmd = F.aC || (F.aC = v3()), aS = F.aS || (F.aS = v3()); cmd.copy(want).sub(F.vel).divideScalar(0.6); if (cmd.length() > F.acc) cmd.setLength(F.acc); aS.lerp(cmd, 1 - Math.exp(-dt / 0.25)); F.vel.addScaledVector(aS, dt);
     H.pos.x += F.vel.x * dt; H.pos.z += F.vel.z * dt;
     clrT -= dt; if (clrT <= 0) { clrT = 0.2; clr = 0; for (let k = 0; k <= 4; k++) { const px = H.pos.x + F.vel.x * k * 0.7, pz = H.pos.z + F.vel.z * k * 0.7; clr = Math.max(clr, hgTop(px, pz, 13) + 9, m10FillTop(px, pz, 13) + 9); } }
     const alt = F.land ? F.alt : Math.max(F.alt, clr, F.mode === 'follow' ? m10NearRoof(H.pos.x, H.pos.z) + 7 : 0);
     if (rivS > 0.3 && !rivLook && P.ride && P.ride.obj === H.m.root) rivLook = G.time; if (rivLook && G.time - rivLook < 2.4) P.pitch = damp(P.pitch, -0.05, 1.8, dt); /* the gunner lifts his eyes to the river as it opens up */
     altS = damp(altS, alt, 1.2, dt); vy = lerp(vy, clamp((altS - H.pos.y) * 0.6, -4, 6), Math.min(1, dt * 1.2)); H.pos.y += vy * dt;
     let wy = H.yaw; if (F.face) wy = Math.atan2(-(F.face.x - H.pos.x), -(F.face.z - H.pos.z)) - Math.PI / 2; else if (F.yaw != null) wy = F.yaw; else if (F.vel.length() > 6) wy = Math.atan2(-F.vel.x, -F.vel.z);
-    const tr = F.turn || 0.9; yawRate = damp(yawRate, clamp(angDiff(H.yaw, wy) * 1.8, -tr, tr), 4, dt); H.yaw += yawRate * dt;
-    const ax = (F.vel.x - pv.x) / dt, az = (F.vel.z - pv.z) / dt, fx = -Math.sin(H.yaw), fz = -Math.cos(H.yaw), rx = Math.cos(H.yaw), rz = -Math.sin(H.yaw);
-    const aF = ax * fx + az * fz, aR = ax * rx + az * rz, vF = F.vel.x * fx + F.vel.z * fz;
-    F.pitch = damp(F.pitch, clamp(-aF * 0.014 - vF * 0.0025, -0.18, 0.14), 1.6, dt);
-    F.roll = damp(F.roll, clamp(-aR * 0.02 + yawRate * 0.06 + (T.roll || 0) * 0.5, -0.3, 0.3), 1.6, dt); /* only hard manoeuvres lean it visibly */
-    H.vel.set(0, 0, 0); H.m.root.position.copy(H.pos); H.m.root.rotation.set(F.pitch, H.yaw, F.roll);
+    const tr = F.turn || 0.9; yawRate = haSpring(F.ys || (F.ys = { x: yawRate, v: 0 }), clamp(angDiff(H.yaw, wy) * 1.8, -tr, tr), 3.0, 0.8, dt); H.yaw += yawRate * dt;
+    const fx = -Math.sin(H.yaw), fz = -Math.cos(H.yaw), rx = Math.cos(H.yaw), rz = -Math.sin(H.yaw);
+    /* a heavy airframe (heliAtt): nose down pulling away, up into a flare braking, banked into turns by their sideways pull, all through
+       damped springs; the turn itself pulls sideways too (speed x turn rate). Firing the door gun the pilot keeps it under 25 degrees */
+    const aF = cmd.x * fx + cmd.z * fz, aR = cmd.x * rx + cmd.z * rz - (F.vel.x * fx + F.vel.z * fz) * yawRate * 0.3, vF = F.vel.x * fx + F.vel.z * fz;
+    const firingNow = G.time - (G.pShotT || -9) < 0.5, att = heliAtt(F.att || (F.att = {}), dt, aF, aR, vF, { rcap: firingNow ? 25 : 35, calm: P.ride && P.ride.obj === H.m.root ? 0.5 : 1 });
+    F.pitch = att.pitch; F.roll = att.roll + (T.roll || 0) * 0.5;
+    H.vel.set(0, 0, 0); H.m.root.position.copy(H.pos); H.m.root.position.y += att.dy; H.m.root.rotation.set(F.pitch, H.yaw, F.roll);
     const riding = P.ride && P.ride.obj === H.m.root;
     if (riding) { // the view goes round with the cabin: yaw, and the aircraft's roll and pitch as the gunner feels them where he is looking
       const rel = angDiff(H.yaw, P.yaw), s = Math.sin(rel), c = Math.cos(rel);
-      P.yaw += angDiff(lastYaw, H.yaw); P.pitch += (-(F.roll - lastRoll) * s + (F.pitch - lastPitch) * c) * 0.3; /* the gunner's eye holds the horizon: a little of the cabin's motion only */
-      P.yawLim = [H.yaw + Math.PI / 2, 1.0]; P.pitch = clamp(P.pitch, -1.25, 0.4); G.rideRoll = (F.roll * c + F.pitch * s) * 0.3;
+      P.yaw += angDiff(lastYaw, H.yaw); P.pitch += -(F.roll - lastRoll) * s * 0.4 + (F.pitch - lastPitch) * c * 0.5; /* the gunner's eye holds the horizon: about 40% of the cabin's roll and half its nose reach the view */
+      P.yawLim = [H.yaw + Math.PI / 2, 1.0]; P.pitch = clamp(P.pitch, -1.25, 0.4); G.rideRoll = F.roll * c * 0.4 + F.pitch * s * 0.5;
       G.extMuzzle = () => GUN.muz.getWorldPosition(v3());
     } else G.rideRoll = 0;
     lastYaw = H.yaw; lastRoll = F.roll; lastPitch = F.pitch;
