@@ -73,7 +73,21 @@ function buildViewmodel() {
     if (id === 'nkpistol') { add(0.042, 0.05, 0.21, mat('vmnkp', { color: 0x1e1f22, rough: 0.4, metal: 0.4 }), 0, 0.02, -0.045); add(0.038, 0.09, 0.05, mat('vmnkpg', { color: 0x3a2a20, rough: 0.6 }), 0, -0.035, 0.035, 0.25); }
     add(0.04, 0.045, 0.2, gm, 0, 0.02, -0.04); VM.mag = add(0.035, 0.12, 0.05, gm2, 0, -0.06, 0.03, 0.25); add(0.006, 0.012, 0.006, gm, 0, 0.048, -0.13); add(0.016, 0.01, 0.008, gm, 0, 0.048, 0.04);
     VM.sy = 0.05; VM.sz = 0.0; VM.muzzle.position.set(0, 0.02, -0.16); rh = v3(0, -0.04, 0.05); lh = v3(-0.03, -0.05, 0.05);
-  } else if (w.vm === 'rpg' || w.vm === 'atgm') {
+  } else if (w.vm === 'atgm') {
+    /* a Javelin-type round: the launch tube with its fat end caps and carry strap, the command launch unit clamped to its left side
+       (the sight box, rubber eyecup, the two handgrips under it, the battery), the round's sling */
+    const od = mat('javT', { color: 0x5a5e40, rough: 0.85 }), cl = mat('javC', { color: 0x3c4030, rough: 0.7 }), rb = mat('javR', { color: 0x161716, rough: 0.95 }), gl = mat('javG', { color: 0x203028, rough: 0.1, metal: 0.4, emissive: 0x0a2a14, ei: 0.4 });
+    const cyl = (r0, r1, L, m, x, y, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, L, 14), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
+    cyl(0.068, 0.068, 1.1, od, 0, 0, -0.12); cyl(0.095, 0.095, 0.2, od, 0, 0, -0.66); cyl(0.088, 0.088, 0.17, od, 0, 0, 0.38); /* tube, front and rear end caps */
+    cyl(0.097, 0.097, 0.03, rb, 0, 0, -0.77); cyl(0.09, 0.09, 0.03, rb, 0, 0, 0.47); for (const z of [-0.4, 0.12]) cyl(0.072, 0.072, 0.025, cl, 0, 0, z); /* rims, the bands round the tube */
+    add(0.02, 0.012, 0.75, rb, 0.075, 0.03, -0.12); /* carry strap along the right */
+    add(0.17, 0.15, 0.26, cl, -0.155, 0.035, 0.0); add(0.13, 0.05, 0.12, cl, -0.155, 0.13, -0.04); /* the CLU and its sight housing */
+    cyl(0.04, 0.045, 0.09, rb, -0.165, 0.07, 0.16); cyl(0.034, 0.034, 0.01, gl, -0.165, 0.07, 0.205); /* eyecup */
+    add(0.09, 0.07, 0.08, gl, -0.155, 0.07, -0.135); /* the objective lens */
+    add(0.035, 0.1, 0.045, rb, -0.2, -0.09, 0.02, 0.2); add(0.035, 0.1, 0.045, rb, -0.11, -0.09, 0.02, 0.2); add(0.08, 0.06, 0.1, cl, -0.155, -0.04, 0.1); /* handgrips, battery */
+    add(0.03, 0.03, 0.06, rb, -0.06, 0.05, -0.08); add(0.03, 0.03, 0.06, rb, -0.06, 0.05, 0.08); /* the clamp onto the tube */
+    VM.sx = -0.165; VM.sy = 0.07; VM.sz = 0.2; VM.muzzle.position.set(0, 0, -0.78); rh = v3(-0.11, -0.12, 0.02); lh = v3(-0.2, -0.12, 0.02);
+  } else if (w.vm === 'rpg') {
     const big = w.vm === 'atgm';
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(big ? 0.075 : 0.05, big ? 0.075 : 0.05, big ? 1.2 : 1.0, 12), mat(big ? 'atgmc' : 'rpgc', { color: big ? 0x4c5338 : 0x4a4e3a, rough: 0.8 })); tube.rotation.x = Math.PI / 2; tube.position.set(0, 0, -0.1); g.add(tube);
     if (!big) { VM.mag = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.28, 10), mat('warhead', { color: 0x4b5a3a })); VM.mag.rotation.x = -Math.PI / 2; VM.mag.position.set(0, 0, -0.74); g.add(VM.mag); const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.14, 10), mat('warhead', { color: 0x4b5a3a })); cyl.rotation.x = Math.PI / 2; cyl.position.set(0, 0, -0.55); VM.mag.add(cyl); cyl.position.set(0, -0.14, 0); cyl.rotation.x = 0; }

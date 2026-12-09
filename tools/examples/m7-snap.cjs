@@ -2,7 +2,7 @@
 const path = require('path'); const { open, start } = require('../_launch.cjs');
 const SHOTS = require(path.resolve(process.env.SHOTS)), OUT = path.resolve(__dirname, '../../shots');
 (async () => {
-  const { browser, page } = await open(); page.on('pageerror', (e) => console.log('PAGEERR', e.message)); page.on('console', (m) => { if (m.text().startsWith('PROBE')) console.log(m.text()); });
+  const { browser, page } = await open(); page.on('pageerror', (e) => console.log('PAGEERR', e.message)); page.on('console', (m) => { if (m.text().startsWith('PROBE') || m.type() === 'error') console.log(m.text()); });
   await start(page, 7, +(process.env.PH || 0));
   for (const s of SHOTS) {
     let ok = false;

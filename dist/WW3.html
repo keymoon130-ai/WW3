@@ -99,8 +99,8 @@ kbd{font-family:var(--f-mono);font-size:.85em;border:1px solid var(--line);borde
 #binocFx.on::after{content:"";position:absolute;left:50%;top:50%;width:1px;height:20vh;margin-top:-10vh;background:repeating-linear-gradient(rgba(200,240,210,.6) 0 1px,transparent 1px 2.5vh)}
 #binocFx.desig .lab{display:block}
 #binocFx .lab{display:none;position:absolute;left:50%;bottom:20%;transform:translateX(-50%);font-family:var(--f-mono);font-size:12px;color:#ff6a50;letter-spacing:.1em}
-#binoc.atgm{background:radial-gradient(circle at 50% 50%,transparent 30vh,rgba(0,0,0,.92) calc(30vh + 2px))}
-#binoc.atgm::after{content:"";position:absolute;left:50%;top:50%;width:80px;height:80px;margin:-40px;border:2px solid rgba(255,90,60,.8)}
+#binoc.atgm{background:linear-gradient(90deg,rgba(0,0,0,.94) 0 calc(50% - 44vh),transparent calc(50% - 44vh) calc(50% + 44vh),rgba(0,0,0,.94) calc(50% + 44vh)),linear-gradient(rgba(0,0,0,.94) 0 9vh,transparent 9vh 91vh,rgba(0,0,0,.94) 91vh),rgba(40,90,50,.14)}
+#binoc.atgm::after{content:"";position:absolute;left:50%;top:50%;width:88vh;height:82vh;margin:-41vh -44vh;border:1px solid rgba(140,255,160,.35);background:linear-gradient(rgba(140,255,160,.5),rgba(140,255,160,.5)) 50% 0/1px 38% no-repeat,linear-gradient(rgba(140,255,160,.5),rgba(140,255,160,.5)) 50% 100%/1px 38% no-repeat,linear-gradient(90deg,rgba(140,255,160,.5),rgba(140,255,160,.5)) 0 50%/40% 1px no-repeat,linear-gradient(90deg,rgba(140,255,160,.5),rgba(140,255,160,.5)) 100% 50%/40% 1px no-repeat}
 #binoc.scope{background:radial-gradient(circle at 50% 50%,rgba(120,150,140,.06) 0,transparent 30vh,rgba(0,0,0,.55) 39.5vh,#000 41vh)}
 #binoc.scope::before{content:"";position:absolute;left:50%;top:50%;width:82vh;height:82vh;margin:-41vh 0 0 -41vh;border-radius:50%;background:linear-gradient(#000,#000) 50% 0/5px 40% no-repeat,linear-gradient(#000,#000) 50% 100%/5px 40% no-repeat,linear-gradient(#000,#000) 0 50%/40% 5px no-repeat,linear-gradient(#000,#000) 100% 50%/40% 5px no-repeat,linear-gradient(rgba(0,0,0,.9),rgba(0,0,0,.9)) 50% 50%/1.5px 100% no-repeat,linear-gradient(rgba(0,0,0,.9),rgba(0,0,0,.9)) 50% 50%/100% 1.5px no-repeat}
 #binoc.scope::after{content:"";position:absolute;left:50%;top:50%;width:16vh;height:16vh;margin:-8vh 0 0 -8vh;background:radial-gradient(circle,#ff3a2a 0 2.5px,transparent 3.5px),repeating-linear-gradient(90deg,transparent 0 calc(2vh - 1px),rgba(0,0,0,.85) calc(2vh - 1px) 2vh) 50% 50%/100% 7px no-repeat,repeating-linear-gradient(0deg,transparent 0 calc(2vh - 1px),rgba(0,0,0,.85) calc(2vh - 1px) 2vh) 50% 50%/7px 100% no-repeat}
@@ -6057,7 +6057,8 @@ class Proj {
       this.mesh.position.copy(this.pos); this.mesh.rotation.x += this.spin.x * dt; this.mesh.rotation.z += this.spin.z * dt;
       return;
     }
-    if (this.kind === 'missile' && this.o.guide) {
+    const coast = this.o.soft && this.age < this.o.soft; if (coast) this.vel.y -= 9.8 * dt; /* soft launch: kicked out of the tube, the flight motor not yet lit */
+    if (this.kind === 'missile' && this.o.guide && !coast) {
       const aim = this.o.guide(); if (aim) { const want = v3().subVectors(aim, this.pos).normalize(); const sp = this.vel.length(); const cur = this.vel.clone().normalize(); cur.lerp(want, Math.min(1, dt * (this.o.turn || 3))).normalize(); this.vel.copy(cur.multiplyScalar(Math.min(sp + dt * (this.o.accel || 30), this.o.vmax || 70))); if (this.o.prox === true && this.pos.distanceTo(aim) < 4.5) { this.boom(this.pos.clone()); return; } }
     }
     if (this.o.prox) for (const v of G.vehicles) if (v.alive && v.air && (this.team === 'enemy' ? v.team !== 'enemy' : v.team === 'enemy') && v.pos.distanceTo(this.pos) < this.o.prox) { v.hurt(900, 'explosive', this.team === 'player' ? PT : this.owner); this.boom(this.pos.clone()); return; }
@@ -6068,7 +6069,7 @@ class Proj {
     if (this.mesh) { this.mesh.position.copy(this.pos); this.mesh.lookAt(this.pos.clone().add(this.vel)); }
     const heavy = this.kind === 'naval' || this.kind === 'mortar' || ((this.kind === 'missile' || this.kind === 'rocket') && this.owner !== PT); // everyone else's shells and missiles draw a thick arc across the sky; our own keep the light trail
     if (heavy && this.age > 0.05) FX.heavyTrail(prev, this.pos, this.kind === 'rocket' ? 0.6 : this.kind === 'naval' ? 1.3 : 1);
-    if ((this.kind === 'rocket' || this.kind === 'missile') && !heavy) { FX.smokeTrail(this.pos, 1); if (Math.random() < 0.5) flashLight(this.pos, 0xff9040, 3, 8, 0.05); }
+    if ((this.kind === 'rocket' || this.kind === 'missile') && !heavy && !coast) { FX.smokeTrail(this.pos, 1); if (Math.random() < 0.5) flashLight(this.pos, 0xff9040, 3, 8, 0.05); }
     else if (heavy && Math.random() < 0.4) flashLight(this.pos, 0xff9040, 3, 8, 0.05);
     if (this.kind === 'shell') particle({ add: true, x: this.pos.x, y: this.pos.y, z: this.pos.z, life: 0.05, size: 0.5, color: [1, 0.6, 0.3] });
     if (this.kind === 'naval' || this.kind === 'mortar') { if (this.age > 0.3) particle({ add: true, x: this.pos.x, y: this.pos.y, z: this.pos.z, life: 0.08, size: 0.6, color: [1, 0.5, 0.2] }); }
@@ -7416,7 +7417,7 @@ const TUTW = {
   sam: '<b>대공미사일</b> — <kbd>우클릭</kbd>으로 헬기를 계속 겨누면 삐- 소리와 함께 <b>LOCK</b> → <kbd>좌클릭</kbd> 발사. 대충 겨눠도 따라가요.',
   desig: '<b>표적지시기</b> — <kbd>우클릭</kbd>으로 들여다보고, 노란 마름모 목표를 가운데 둔 채 <kbd>좌클릭</kbd>. 지원 사격이 떨어져요. 한 번 쓰면 잠깐 재충전돼요.',
   binoc: '<b>쌍안경</b> — <kbd>우클릭</kbd>으로 확대해서 살펴보세요.',
-  atgm: '<b>유도미사일</b> — <kbd>우클릭</kbd>으로 조준한 채로 있으면 미사일이 조준점을 따라가요. 맞을 때까지 계속 겨누세요.',
+  atgm: '<b>유도미사일</b> — <kbd>우클릭</kbd>으로 조준해 전차를 사각 안에 2초 두면 삑 소리가 빨라지며 잠겨요(LOCK). 쏘고 나면 알아서 높이 솟았다가 위에서 내리꽂아요.',
   k21mg: '<b>K808 백호 · K6 중기관총</b> — 마우스로 겨누고 <kbd>좌클릭</kbd>을 누르고 있으면 연사. 탄은 무제한이에요.',
   acvmg: '<b>ACV 기관총</b> — 마우스로 겨누고 <kbd>좌클릭</kbd>을 누르고 있으면 연사. 탄은 무제한이에요.',
   doorgun: '<b>도어건</b> — 마우스로 겨누고 <kbd>좌클릭</kbd> 연사. 아래 아군 행렬 앞의 적을 쓸어주세요.',
@@ -7538,7 +7539,21 @@ function buildViewmodel() {
     if (id === 'nkpistol') { add(0.042, 0.05, 0.21, mat('vmnkp', { color: 0x1e1f22, rough: 0.4, metal: 0.4 }), 0, 0.02, -0.045); add(0.038, 0.09, 0.05, mat('vmnkpg', { color: 0x3a2a20, rough: 0.6 }), 0, -0.035, 0.035, 0.25); }
     add(0.04, 0.045, 0.2, gm, 0, 0.02, -0.04); VM.mag = add(0.035, 0.12, 0.05, gm2, 0, -0.06, 0.03, 0.25); add(0.006, 0.012, 0.006, gm, 0, 0.048, -0.13); add(0.016, 0.01, 0.008, gm, 0, 0.048, 0.04);
     VM.sy = 0.05; VM.sz = 0.0; VM.muzzle.position.set(0, 0.02, -0.16); rh = v3(0, -0.04, 0.05); lh = v3(-0.03, -0.05, 0.05);
-  } else if (w.vm === 'rpg' || w.vm === 'atgm') {
+  } else if (w.vm === 'atgm') {
+    /* a Javelin-type round: the launch tube with its fat end caps and carry strap, the command launch unit clamped to its left side
+       (the sight box, rubber eyecup, the two handgrips under it, the battery), the round's sling */
+    const od = mat('javT', { color: 0x5a5e40, rough: 0.85 }), cl = mat('javC', { color: 0x3c4030, rough: 0.7 }), rb = mat('javR', { color: 0x161716, rough: 0.95 }), gl = mat('javG', { color: 0x203028, rough: 0.1, metal: 0.4, emissive: 0x0a2a14, ei: 0.4 });
+    const cyl = (r0, r1, L, m, x, y, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, L, 14), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
+    cyl(0.068, 0.068, 1.1, od, 0, 0, -0.12); cyl(0.095, 0.095, 0.2, od, 0, 0, -0.66); cyl(0.088, 0.088, 0.17, od, 0, 0, 0.38); /* tube, front and rear end caps */
+    cyl(0.097, 0.097, 0.03, rb, 0, 0, -0.77); cyl(0.09, 0.09, 0.03, rb, 0, 0, 0.47); for (const z of [-0.4, 0.12]) cyl(0.072, 0.072, 0.025, cl, 0, 0, z); /* rims, the bands round the tube */
+    add(0.02, 0.012, 0.75, rb, 0.075, 0.03, -0.12); /* carry strap along the right */
+    add(0.17, 0.15, 0.26, cl, -0.155, 0.035, 0.0); add(0.13, 0.05, 0.12, cl, -0.155, 0.13, -0.04); /* the CLU and its sight housing */
+    cyl(0.04, 0.045, 0.09, rb, -0.165, 0.07, 0.16); cyl(0.034, 0.034, 0.01, gl, -0.165, 0.07, 0.205); /* eyecup */
+    add(0.09, 0.07, 0.08, gl, -0.155, 0.07, -0.135); /* the objective lens */
+    add(0.035, 0.1, 0.045, rb, -0.2, -0.09, 0.02, 0.2); add(0.035, 0.1, 0.045, rb, -0.11, -0.09, 0.02, 0.2); add(0.08, 0.06, 0.1, cl, -0.155, -0.04, 0.1); /* handgrips, battery */
+    add(0.03, 0.03, 0.06, rb, -0.06, 0.05, -0.08); add(0.03, 0.03, 0.06, rb, -0.06, 0.05, 0.08); /* the clamp onto the tube */
+    VM.sx = -0.165; VM.sy = 0.07; VM.sz = 0.2; VM.muzzle.position.set(0, 0, -0.78); rh = v3(-0.11, -0.12, 0.02); lh = v3(-0.2, -0.12, 0.02);
+  } else if (w.vm === 'rpg') {
     const big = w.vm === 'atgm';
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(big ? 0.075 : 0.05, big ? 0.075 : 0.05, big ? 1.2 : 1.0, 12), mat(big ? 'atgmc' : 'rpgc', { color: big ? 0x4c5338 : 0x4a4e3a, rough: 0.8 })); tube.rotation.x = Math.PI / 2; tube.position.set(0, 0, -0.1); g.add(tube);
     if (!big) { VM.mag = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.28, 10), mat('warhead', { color: 0x4b5a3a })); VM.mag.rotation.x = -Math.PI / 2; VM.mag.position.set(0, 0, -0.74); g.add(VM.mag); const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.14, 10), mat('warhead', { color: 0x4b5a3a })); cyl.rotation.x = Math.PI / 2; cyl.position.set(0, 0, -0.55); VM.mag.add(cyl); cyl.position.set(0, -0.14, 0); cyl.rotation.x = 0; }
@@ -7788,6 +7803,12 @@ function updateWeapon(dt) {
     for (const v of G.vehicles) { if (!v.alive || !v.air || v.team !== 'enemy') continue; const dv = v3().subVectors(v.pos, camera.position); const L = dv.length(); if (L > 700) continue; const ang = Math.acos(clamp(dv.normalize().dot(_d), -1, 1)); if (ang < bd) { bd = ang; best = v; } }
     if (best && (!P.lockTgt || P.lockTgt === best || !P.lockTgt.alive)) { if (P.lockSeek !== best) { P.lockSeek = best; P.lockT = 0; } P.lockT += dt; G.beepT = (G.beepT || 0) - dt; if (G.beepT <= 0) { G.beepT = P.lockT > 1.2 ? 0.08 : 0.22; tone({ dur: 0.07, f: P.lockT > 1.2 ? 1760 : 1100, type: 'square', gain: 0.05, wet: 0 }); } if (P.lockT > 1.2) P.lockTgt = best; }
     else { P.lockT = Math.max(0, (P.lockT || 0) - dt * 2); if (P.lockT <= 0) { P.lockTgt = null; P.lockSeek = null; } }
+  } else if (id === 'atgm' && P.ads > 0.8 && ctl && st.mag > 0) {
+    /* the CLU's seeker: hold an armoured vehicle in the track gate ~2 s (a slow tick, then a fast one) and it locks; fire and forget after that */
+    camera.getWorldDirection(_d); let best = null, bd = 1e9;
+    for (const v of G.vehicles) { if (!v.alive || v.air || v.team !== 'enemy') continue; const dv = v3().subVectors(v.pos, camera.position); const L = dv.length(); if (L > 650 || L < 20) continue; const ang = Math.acos(clamp(dv.normalize().dot(_d), -1, 1)); if (ang < Math.max(0.05, 3 / L) && ang < bd) { bd = ang; best = v; } } /* the vehicle nearest the cross, inside the gate */
+    if (best && (!P.lockTgt || P.lockTgt === best || !P.lockTgt.alive)) { if (P.lockSeek !== best) { P.lockSeek = best; P.lockT = 0; } P.lockT += dt; G.beepT = (G.beepT || 0) - dt; if (G.beepT <= 0) { G.beepT = P.lockT > 2 ? 0.09 : 0.3; tone({ dur: P.lockT > 2 ? 0.08 : 0.05, f: P.lockT > 2 ? 1480 : 880, type: 'sine', gain: 0.05, wet: 0 }); } if (P.lockT > 2) P.lockTgt = best; }
+    else { P.lockT = Math.max(0, (P.lockT || 0) - dt * 2); if (P.lockT <= 0) { P.lockTgt = null; P.lockSeek = null; } }
   } else { P.lockT = 0; P.lockTgt = null; P.lockSeek = null; }
   // an electric multi-barrel (w.spin): the barrels spin up while the trigger is held and run down after; it fires only at speed,
   // several rounds a frame if need be, so the rate holds at any frame rate
@@ -7879,6 +7900,7 @@ function fireWeapon(w, st) {
         guide: () => { if (!tgt || !tgt.alive) tgt = seek(pr.pos, pr.vel.clone().normalize(), 1.6); if (!tgt) return null; const lead = tgt.vel ? tgt.vel.clone().multiplyScalar(Math.min(1.5, pr.pos.distanceTo(tgt.pos) / Math.max(30, pr.vel.length()))) : v3(); return tgt.pos.clone().add(lead); } });
       SFX.shot('rpg'); P.kick = 1; G.shake += 0.2; P.lockT = 0; P.lockTgt = null; FX.muzzle(worldMz, _d, 1.4); return;
     }
+    if (w.proj === 'missile' && curId() === 'atgm') { fireJavelin(_d.clone(), worldMz); return; }
     let speed = w.proj === 'gl' ? 95 : w.proj === 'rocket' ? 75 : w.proj === 'missile' ? 32 : 420;
     const dir = _d.clone(); if (w.proj === 'flak') { dir.x += rand(-1, 1) * w.sa; dir.y += rand(-1, 1) * w.sa; dir.z += rand(-1, 1) * w.sa; dir.normalize(); }
     const from = camera.position.clone().addScaledVector(dir, w.proj === 'flak' ? 2.2 : 0.8).add(v3(0, -0.15, 0));
@@ -7906,6 +7928,23 @@ function fireWeapon(w, st) {
   P.pitch += w.rec * recK; P.yaw += rand(-1, 1.2) * w.recH * recK;
   P.punchP += w.rec * 0.6; P.kick = Math.min(1, P.kick + 0.6);
   if (!w.quiet) alertEnemies(55); else alertEnemies(6);
+}
+/* the top-attack shot: a soft launch (the missile is kicked out of the tube and drops a little, then the flight motor lights a few
+   metres out), a steep climb, and a dive onto the roof of whatever it was locked on to (or onto the point it was aimed at) */
+function fireJavelin(dir, mz) {
+  let tgt = (P.lockTgt && P.lockTgt.alive && P.lockTgt) || null; const from = camera.position.clone().addScaledVector(dir, 0.9).add(v3(0, -0.12, 0));
+  const fixed = tgt ? null : (() => { const r = rayWorld(camera.position, dir, 650); return camera.position.clone().addScaledVector(dir, Math.min(r.t, 650)); })();
+  const tp0 = tgt ? tgt.pos : fixed, dh0 = Math.hypot(tp0.x - from.x, tp0.z - from.z), apex = from.y + clamp(dh0 * 0.4, 18, 140); let dive = false, lit = false;
+  const kick = dir.clone(); kick.y = Math.max(kick.y, 0) + 0.32; kick.normalize(); /* the top-attack round leaves the tube pitched up, whatever the sight looks down at: it would fly into the parapet otherwise */
+  const pr = new Proj('missile', from, kick.multiplyScalar(14), { team: 'player', owner: PT, turn: 2.6, accel: 55, vmax: 105, soft: 0.32, life: 16,
+    guide: () => { if (!lit) { lit = true; SFX.shot('rpg'); FX.muzzle(pr.pos.clone(), pr.vel.clone().normalize(), 1.6); flashLight(pr.pos, 0xffa050, 14, 12, 0.1); }
+      const tp = tgt && tgt.alive ? tgt.pos.clone().add(v3(0, 1.4, 0)) : (tgt ? tgt.pos.clone() : fixed.clone()); const dh = Math.hypot(tp.x - pr.pos.x, tp.z - pr.pos.z);
+      if (!dive && (dh < (pr.pos.y - tp.y) * 0.55 || dh0 < 45)) dive = true; /* up to the top of its climb, level, then over nearly vertical onto the roof of it */
+      if (dive) { pr.o.turn = 5; return tp; }
+      const f = Math.min(1, 30 / Math.max(1, dh)); return v3(lerp(pr.pos.x, tp.x, f), apex, lerp(pr.pos.z, tp.z, f)); } });
+  SFX.metal(from); P.kick = 0.6; G.shake += 0.12; P.lockT = 0; P.lockTgt = null; P.lockSeek = null;
+  for (let i = 0; i < 14; i++) particle({ x: camera.position.x - dir.x * 1.1, y: camera.position.y - 0.1, z: camera.position.z - dir.z * 1.1, vx: -dir.x * rand(3, 7) + rand(-1, 1), vy: rand(0, 1), vz: -dir.z * rand(3, 7) + rand(-1, 1), life: rand(0.8, 1.6), size: 0.5, size1: 2, alpha: 0.45, color: [0.8, 0.8, 0.78], drag: 2 });
+  alertEnemies(60);
 }
 function missionMuzzle() { return camera.position; }
 function missileGuide() { if (!(P.ads > 0.5 && curId() === 'atgm')) return null; const d = v3(); camera.getWorldDirection(d); const r = rayWorld(camera.position, d, 600); return camera.position.clone().addScaledVector(d, Math.max(r.t, 20)); }
@@ -8124,7 +8163,7 @@ function updateHUD(dt) {
   if (P.hp < 35 && P.alive) { G.hbT = (G.hbT || 0) - dt; if (G.hbT <= 0) { G.hbT = 0.9; SFX.heartbeat(); } }
   for (const D of dirEls) { if (D.t > 0) { D.t -= dt; D.e.style.opacity = clamp(D.t, 0, 1); } }
   // SAM seeker box
-  { const lb = $('lockBox'); const t = P.lockSeek; if (t && t.alive && curId() === 'sam' && P.ads > 0.8) { const sc = projectToScreen(t.pos); lb.hidden = false; lb.style.transform = `translate(${sc.x}px,${sc.y}px)`; lb.classList.toggle('locked', !!P.lockTgt); lb.textContent = P.lockTgt ? 'LOCK' : ''; } else lb.hidden = true; }
+  { const lb = $('lockBox'); const t = P.lockSeek; if (t && t.alive && (curId() === 'sam' || curId() === 'atgm') && P.ads > 0.8) { const sc = projectToScreen(t.pos); lb.hidden = false; lb.style.transform = `translate(${sc.x}px,${sc.y}px)`; lb.classList.toggle('locked', !!P.lockTgt); lb.textContent = P.lockTgt ? 'LOCK' : ''; } else lb.hidden = true; }
   // overlays
   const ov = (w.overlay && P.ads > 0.85 && !G.cut) ? w.overlay : '';
   hud.binoc.className = ov ? 'on ' + ov : '';
@@ -10060,7 +10099,7 @@ defMission({
         S.obj('벙커에서 유도미사일 챙기기', [0, 24]);
         await S.use([0, 25], 'K-AT 유도미사일 챙기기', 3, { y: G.groundAt(0, 25) + 1 });
         S.give('atgm');
-        S.hint('<kbd>우클릭</kbd> 조준을 유지하면 미사일이 조준점을 따라가요', 7);
+        S.hint('<kbd>우클릭</kbd> 조준 → 전차를 2초 겨눠 잠금(LOCK) → 발사, 위에서 내리꽂아요', 7);
         const tanks = [];
         const mk = (x, z, path) => { const t = new Vehicle('tank', x, z, { path, speed: 3.2, reload: 9, range: 100 }); tanks.push(t); return t; };
         mk(-20, -260, [[-20, -120], [-15, -40]]); mk(20, -280, [[18, -130], [15, -45]]);
@@ -10570,12 +10609,16 @@ const M7L = { K: -9.0, B: -12.0, E1: 9.0, E2: 12.0 };
 defMission({
   id: 'm7', act: '2막 · 대후퇴', num: '미션 7', title: '남쪽으로',
   dateText: '2032년 2월 11일 17:40', dateShort: '2032.02.11', place: '서울 · 세종대로 → 노량진역', placeShort: '서울 철수', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
-  env: { sky: [0x1c1416, 0x4e2a1c, 0xb2532a], glow: 0xff6a28, glowDir: [-0.85, 0.06, 0.35], fog: 0x4c3026, fogD: 0.0024, hemi: [0xb08070, 0x2c1e1a, 0.74], sun: [0xff8c48, 0.8], sunDir: [-0.85, 0.16, 0.35], exposure: 1.12, stars: false, snow: 0.3, ash: true, snowFall: 0.5, viewDist: 420, battle: 1, flashes: 0.3, windSnd: 0.3 },
+  env: { sky: [0x1c1416, 0x4e2a1c, 0xb2532a], glow: 0xff6a28, glowDir: [-0.85, 0.06, 0.35], fog: 0x4c3026, fogD: 0.0017, hemi: [0xb08070, 0x2c1e1a, 0.74], sun: [0xff8c48, 0.8], sunDir: [-0.85, 0.16, 0.35], exposure: 1.12, stars: false, snow: 0.3, ash: true, snowFall: 0.5, viewDist: 420, battle: 1, flashes: 0.3, windSnd: 0.3 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
   introVideo: { file: 'm7-intro.mp4', black: 1.4, fade: 2.2, hold: 4 }, // emergency broadcast, before the title card
   bounds: [-3600, -7400, 1400, 700],
   build(S) {
     hgCity({ gate: 'burn', tower63: 'burn' });
+    m7Roof(); /* the station roof solid from the start: we are put down on it from the helicopter (before, it was only made solid after we were already standing there) */
+    /* the city behind the avenue, filled out to ~520 m (it read as an empty plain past the first row): kept clear round the 서울역 LZ,
+       the 용산역 square we fight over and 노량진; kept low where the helicopter flies the line and comes in to the roof */
+    { const lz = rtAt(RT.sSta + 95, -50); m10Fill({ ex: [[lz, 75], [RT.gatePos, 70], [v3(-112, 0, -1655), 95], [v3(-97, 0, -1705), 50], [v3(-45, 0, -1752), 50], [v3(-110, 0, 357), 110]], holds: [lz, v3(-200, 0, -1760)] }); }
     G.camTilt = null; G.m7hit = false; G.m7wreck = null; G.m7heli = null; G.m7ch = null; M7.k3 = null; M7.chasers = null;
     // a local frame at the 세종대로 barricade by 광화문역: x across the avenue (east +), z along it (south +)
     const q0 = M7.q0 = HQ0 + RT.V[4] + 760, L = M7.L = (x, z) => hgPath(q0 - z, x), Ls = M7.Ls = (x, z) => { const p = L(x, z); return [p.x, p.z]; };
@@ -10754,14 +10797,19 @@ defMission({
         await S.radio('독수리 1', '전원 탑승. 이륙한다, 꽉 잡아!', { dur: 2.4 });
         /* as we lift: their jets come in low over the station and it comes down behind us */
         m7StationStrike(S);
-        if (G.m7hov) G.m7hov.stop(); H.calm = false;
+        const esc = m7Uh(lz.x + 60, 2.35, lz.z + 40, lz.yaw), escH = m7Hover(esc, v3(lz.x + 60, 26, lz.z + 40), lz.yaw); /* our wingman lifts with us and waits off our tail */
+        /* she lifts off and climbs on the spot, swinging slowly round until her open door looks at the station: we watch it come
+           down from the door, then she noses off south */
+        if (G.m7hov) G.m7hov.stop(); H.calm = true;
+        { const c = G.ssC || rtAt(RT.sSta + 10, -110), yd = Math.atan2(-(c.x - lz.x), -(c.z - lz.z)) - Math.PI / 2; G.m7hov = m7Hover(H, v3(lz.x, 22, lz.z), yd);
+          const t0 = G.time; await S.until(() => (typeof SS !== 'undefined' && SS.down) || G.time - t0 > 13); await S.wait(4.5); G.m7hov.stop(); G.m7hov = null; H.calm = false; }
         const top = (x, z) => hgTop(x, z, 16) + 22, at = (x, y, z) => v3(x, Math.max(y, top(x, z)), z), rail = (z, dx, y) => at(hrX(-143.5, z) + dx, y, z);
-        const z0 = lz.z, pts = [v3(lz.x, 2.4, lz.z), v3(lz.x, 16, lz.z + 6), at(lz.x - 40, 34, lz.z + 60)];
+        const z0 = lz.z, pts = [(H.cp || H.pos).clone(), at(lz.x - 40, 34, lz.z + 60)];
         { let k = 0; for (let z = z0 + 220; z < -1950; z += 230) { pts.push(rail(z, (k % 2 ? 1 : -1) * rand(16, 24), rand(38, 50))); k++; } }
-        pts.push(at(-292, 46, -1850), at(-230, 48, -1768), at(-150, 50, -1722), at(-112, 46, -1700), at(-108, 42, -1672), at(-128, 40, -1666), v3(-150, 38.6, -1673), v3(-165, 37.0, -1676));
+        /* the approach to the roof: off the line in a wide sweep over the square, slowing all the way, then a long straight run in heading west, nose up to bleed off the last of it (it used to hook round at 20 m/s and stop dead from 13) */
+        pts.push(at(-292, 46, -1850), at(-215, 46, -1792), at(-130, 46, -1760), at(-72, 44, -1728), at(-58, 42, -1694), v3(-82, 40.5, -1676), v3(-118, 38.8, -1675), v3(-145, 37.6, -1676), v3(-165, 37.0, -1676));
         /* an escort flying our wing a little behind: a MANPADS takes it over 남영 */
-        const esc = m7Uh(lz.x + 60, 2.35, lz.z + 40, lz.yaw);
-        { const ep = pts.map((p, i) => i < 2 ? p.clone().add(v3(60, 0, 40)) : p.clone().add(v3(rand(26, 34), rand(-4, 6), rand(-40, -30)))); ep.splice(ep.length - 6); S.later(1.2, () => m7Fly(esc, ep, { speed: 39, maxRate: 0.75 })); }
+        { escH.stop(); const ep = pts.map((p, i) => i < 1 ? (esc.cp || esc.pos).clone() : p.clone().add(v3(rand(26, 34), rand(-4, 6), rand(-40, -30)))); ep.splice(ep.length - 6); S.later(0.3, () => m7Fly(esc, ep, { speed: 39, maxRate: 0.75 })); }
         const nz = HR ? (rtAt(RT.junc0 + 770).z) : -2900;
         S.until(() => H.pos.z > nz - 60).then(async () => { if (!esc.alive) return; const g = v3(esc.pos.x + 140, 0, esc.pos.z + 90);
           m7Rocket(g, esc.pos.clone().add(v3(0, 0, 30)), 1.4, () => { explode(esc.pos.clone(), { noPlayer: true, size: 3, dmg: 0, vdmg: 0 }); esc.hit = true; });
@@ -10776,7 +10824,7 @@ defMission({
         S.later(6, () => S.radio('독수리 1', '경부선 따라 남하 중. 지상 대공 사격 다수, 기동한다!', { dur: 3 }));
         S.later(20, () => S.say('리선우 병장', '한강대로 보십시오… 전부 적 전차입네다.', { dur: 2.8 }));
         S.later(34, () => S.radio('독수리 1', '용산역 옥상에 내려 준다. 광장에 적 기갑, 민간 수송 차량 통과 중이다!', { dur: 3.2 }));
-        await m7Fly(H, pts, { speed: 40, acc: 5.5, dec: 3.0, maxRate: 0.85, turn: 1.5, faceEnd: Math.PI / 2, faceDist: 30, endSpeed: 0.2, hold: false });
+        await m7Fly(H, pts, { speed: 40, acc: 5.5, dec: 3.5, maxRate: 0.7, turn: 1.3, slow: [190, 11], faceEnd: Math.PI / 2, faceDist: 40, endSpeed: 0.2, hold: false });
         S.stop(flak); S.stop(regen); G.hitMul = 1;
         G.m7hov = m7Hover(H, v3(-165, 36.1, -1676), Math.PI / 2); H.calm = true; G.shake += 0.25; SFX.impact(H.pos);
         await S.wait(0.6);
@@ -10790,24 +10838,26 @@ defMission({
     },
     {
       /* the roof: the missile launcher against their armour on the square, while the buses get through below */
-      setup(S) { if (!S.sq.han || !S.sq.han.alive) { S.player(-160, -1662, -Math.PI / 2, 34); m7Roof(); for (const v of [...G.buses, ...G.bmps]) v.remove(); m7War(S);
+      setup(S) { { m7Unsquad(S); /* the build puts the squad on 세종대로: a checkpoint here moves them (it used to leave us at the map origin) */ S.player(-160, -1662, -Math.PI / 2, 34); m7Roof(); for (const v of [...G.buses, ...G.bmps]) v.remove(); m7War(S);
           squad(S, [['han', '한지운 하사', -158, -1666], ['lee', '리선우 병장', -152, -1660], ['yoon', '윤하린 중사', -156, -1650]].map(([key, name, x, z]) => ({ key, name, x, z, o: { hold: true, y: 34 } }))); } },
       async run(S) {
-        m7Roof(); P.bounds = [-176, -1684, -139.5, -1644];
+        m7Roof(); P.yawLim = null; m7RoofFall(S); /* no invisible walls: the edge is open (they got in the way of the shot); over it is a 34 m fall */
         for (const [k, x, z] of [['han', -145, -1662], ['lee', -144, -1650], ['yoon', -150, -1646]]) { const a = S.sq[k]; if (!a) continue; a.follow = null; a.hold = true; a.home = v3(x, 34, z); a.goal = v3(x, 0, z); a.wantCrouch = true; }
         S.give('atgm'); P.ammo.atgm.res = 8; S.take('rpg');
-        await S.say('한지운 하사', '서한준, 유도탄! 광장에 적 전차, 버스 지나갈 길 막고 있다!', { dur: 3, act: 'point' });
+        await S.say('한지운 하사', '서한준, 유도탄! 옥상 끝에 붙어! 광장에 적 전차, 버스 지나갈 길 막고 있다!', { dur: 3, act: 'point' });
         const NEED = 4; let killed = 0; const objT = () => S.obj(`용산역 광장 적 기갑 격파 (${Math.min(NEED, killed)}/${NEED}) — 수송 차량 엄호`);
-        objT(); S.hint('<kbd>3</kbd> 유도탄 · 조준한 채로 유도돼요', 6);
+        objT(); S.hint('<kbd>3</kbd> 유도탄 · <kbd>우클릭</kbd>으로 전차를 2초 겨눠 잠금(LOCK) → 발사', 6);
         /* the transports: buses and army trucks full of people, down 23길 under the station front and away south */
         const trans = []; const tPath = [[-107, -1560], [-94, -1552], [-50, -1551], [-14, -1544], [-11, -1450], [-11, -1100]];
         for (let i = 0; i < 7; i++) S.later(2 + i * 6.5, () => { const kind = i % 3 === 2 ? 'truck' : 'bus', z = -1835 - (i % 2) * 6; const v = new Vehicle(kind, -107, z, { team: 'ally', armed: false, invuln: true, speed: 7.5, yieldPeople: false, color: kind === 'bus' ? pick([0x2a5aa8, 0x2f8a4a, 0xc8b030]) : 0x4d5340, path: tPath.map(([x, z2]) => [x, z2]) });
           v.yaw = Math.PI; v.m.root.rotation.y = v.yaw; v.o.onArrive = (x) => x.remove(); trans.push(v); });
         /* their armour comes down 한강대로 from 삼각지 and swings into the station street to cut the road */
         const foes = [];
-        const foe = (kind, pts, delay) => S.later(delay, () => { const v = new Vehicle(kind, pts[0][0], pts[0][1], { team: 'enemy', speed: 6, armed: true, reload: kind === 'tank' ? 6 : 3, range: 240, hp: kind === 'tank' ? 800 : 380, path: pts.slice(1) });
+        const foe = (kind, pts, delay) => S.later(delay, () => { const v = new Vehicle(kind, pts[0][0], pts[0][1], { team: 'enemy', speed: 7.5, armed: true, reload: kind === 'tank' ? 6 : 3, range: 240, hp: kind === 'tank' ? 800 : 380, path: pts.slice(1) });
           v.yaw = Math.PI; v.m.root.rotation.y = Math.PI; v.o.onDeath = () => { killed++; objT(); m7Pin(v); }; foes.push(v); });
-        foe('tank', [[8, -2080], [7, -1760]], 0); foe('bmp', [[11, -2120], [8, -1700], [-8, -1668], [-34, -1666]], 4); foe('tank', [[6, -2160], [10, -1790]], 9); foe('bmp', [[11, -2200], [8, -1700], [-10, -1669], [-62, -1667]], 14); foe('tank', [[7, -2240], [5, -1825]], 22);
+        /* they come out from behind the blocks on 한강대로 and stop on the station front where the roof can see them (before, they stopped
+           on 한강대로 south of the square, which the towers by the station hide from the roof: nothing to shoot at) */
+        foe('tank', [[8, -1900], [7, -1700], [4, -1664], [-12, -1652]], 0); foe('bmp', [[11, -1940], [8, -1700], [-8, -1668], [-34, -1666]], 4); foe('tank', [[6, -1980], [10, -1700], [12, -1645], [13, -1622]], 9); foe('bmp', [[11, -2020], [8, -1700], [-10, -1669], [-62, -1667]], 14); foe('tank', [[7, -2060], [5, -1700], [1, -1661]], 22);
         /* their gunners firing at the transports (scripted rounds landing round the buses: the buses are what they want) */
         const shots = S.every(1.6, () => { const live = foes.filter((v) => v.alive && v.pi >= (v.path ? v.path.length - 1 : 0)); const t = trans.filter((v) => v.alive && v.m.root.parent); if (!live.length || !t.length) return; const s = pick(live), b = pick(t);
           const p = b.pos.clone().add(v3(rand(-8, 8), 0.5, rand(-10, 10))); tracer(s.pos.clone().add(v3(0, 2.4, 0)), p, [1, 0.7, 0.3], 600); setGameTimeout(() => { explode(p, { noPlayer: true, size: 2.4, dmg: 0, vdmg: 0, radius: 1 }); }, 0.25); });
@@ -10825,16 +10875,17 @@ defMission({
     },
     {
       /* down the glass drum on a rope */
-      setup(S) { if (!S.sq.han || !S.sq.han.alive) { S.player(-145, -1655, -Math.PI / 2, 34); m7Roof(); for (const v of [...G.buses, ...G.bmps]) v.remove(); m7War(S);
+      setup(S) { { m7Unsquad(S); /* the build puts the squad on 세종대로: a checkpoint here moves them (it used to leave us at the map origin) */ S.player(-145, -1655, -Math.PI / 2, 34); m7Roof(); for (const v of [...G.buses, ...G.bmps]) v.remove(); m7War(S);
           squad(S, [['han', '한지운 하사', -145, -1662], ['lee', '리선우 병장', -144, -1650], ['yoon', '윤하린 중사', -150, -1646]].map(([key, name, x, z]) => ({ key, name, x, z, o: { hold: true, y: 34 } }))); } },
       async run(S) {
-        m7Roof(); P.bounds = [-176, -1684, -139.5, -1644];
+        m7Roof(); P.yawLim = null; const fall = m7RoofFall(S);
         const top = v3(-137.4, 34, -1655), out = v3(1, 0, 0), ground = G.groundAt(-136, -1655) + 0.3;
         /* the ropes go over the edge: three lines, made off to the rooftop plant */
         for (const dz of [-4, 4]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6), mat('m7rope', { color: 0x2c4a2a, rough: 0.8 })); r.position.set(top.x + 0.35, (top.y + ground) / 2, top.z + dz); r.scale.y = top.y - ground; G.world.add(r); }
         await S.say('한지운 하사', '엘리베이터는 없다. 로프로 내려간다. 유리 밟고, 끊어서.', { dur: 3, act: 'point' });
         await S.use(top.clone().add(v3(-1.2, 1, 0)), '레펠 하강', 2.4);
-        P.bounds = null;
+        S.stop(fall);
+        for (const v of [...G.vehicles]) if (v.team === 'enemy' && !v.alive && v.pos.x > -100 && v.pos.x < 25 && v.pos.z < -1600 && v.pos.z > -1720) v.remove(); /* the wrecks on the station front go while our back is to them on the rope (the K808s come in that way) */
         /* the squad goes over beside us: 한지운 left, 리선우 right, 윤하린 after us on our line */
         const land = (k, name) => (p) => { squad(S, [{ key: k, name, x: p.x + 1.2, z: p.z }]); const a = S.sq[k]; if (a) { a.hold = true; a.wantCrouch = true; } };
         for (const [k, name, dz, dl] of [['han', '한지운 하사', -4, 0.4], ['lee', '리선우 병장', 4, 1.3], ['yoon', '윤하린 중사', -4, 9]]) { const a = S.sq[k]; if (a) a.remove(); m7RopeMan(S, name, v3(top.x, top.y, top.z + dz), out, 9.2, ground, dl, land(k, name)); }
@@ -10844,13 +10895,13 @@ defMission({
     },
     {
       /* three K808s for us; aboard the last one, and south to 노량진 */
-      setup(S) { if (!S.sq.han || !S.sq.han.alive) { S.player(-132, -1655, -Math.PI / 2); for (const v of [...G.buses, ...G.bmps]) v.remove(); m7War(S);
+      setup(S) { { m7Unsquad(S); /* the build puts the squad on 세종대로: a checkpoint here moves them (it used to leave us at the map origin) */ S.player(-132, -1655, -Math.PI / 2); for (const v of [...G.buses, ...G.bmps]) v.remove(); m7War(S);
           squad(S, [['han', '한지운 하사', -130, -1650], ['lee', '리선우 병장', -130, -1660], ['yoon', '윤하린 중사', -127, -1655]].map(([key, name, x, z]) => ({ key, name, x, z, o: { hold: true } }))); } },
       async run(S) {
         S.obj('기동수색 K808 합류'); followMode(S, ['han', 'lee', 'yoon'], false);
         const enter = [[-9, -2060], [-9, -1730], [-14, -1676], [-30, -1658], [-70, -1655], [-93, -1651], [-103, -1640]], stops = [-1590, -1610, -1631];
         /* a wreck left on 한강대로 by the roof fight would sit across the column's way in: cleared while we were on the roof */
-        for (const v of [...G.vehicles]) if (v.team === 'enemy' && Math.abs(v.pos.x + 9) < 9 && v.pos.z < -1720 && v.pos.z > -2140) v.remove();
+        for (const v of [...G.vehicles]) if (v.team === 'enemy' && ((Math.abs(v.pos.x + 9) < 9 && v.pos.z < -1720 && v.pos.z > -2140) || (v.pos.x > -100 && v.pos.x < 25 && v.pos.z < -1600 && v.pos.z > -1720))) v.remove(); /* and the ones killed on the station front, across 23길 */
         const ks = stops.map((sz, i) => { const p0 = v3(-9, 0, -2060 - i * 24); const pts = [...enter.slice(1), [-104, sz]];
           const v = S.allyBMP(p0.x, p0.z, Math.PI, { k808: true, invuln: true, speed: 13, sam: false, rpg: false, path: pts, armed: true }); v.o.acc = 1.2; v.o.noDetour = true; giArrivalFX(v); v.m7stop = sz; return v; });
         const mine = ks[2]; M7.k3 = ks;
@@ -10958,6 +11009,9 @@ const M7 = {};
 /* where the evacuation helicopter puts down on 서울역 square (facing south, its open door towards the road) */
 function m7LZ() { const p = rtAt(RT.sSta + 95, -50); return { x: p.x, z: p.z, yaw: p.yaw + Math.PI }; }
 /* the station roof made safe to stand on: the drum's top is solid out to its edge (it used to stop short of it and reach 9 m too high) */
+function m7Unsquad(S) { for (const k of ['han', 'lee', 'yoon', 'park']) if (S.sq[k]) { S.sq[k].remove(); delete S.sq[k]; } }
+/* off the roof edge is a fall of the whole station front: below 28 m without a rope under us, we are dead */
+function m7RoofFall(S) { return S.every(0.1, () => { if (P.alive && !P.ride && P.pos.y < 28 && P.pos.y > 2) damagePlayer(9999, null, true); }); }
 function m7Roof() {
   if (G.m7roof === G.token) return; G.m7roof = G.token;
   for (const c of G.colliders) if (c.min.y > 8.5 && c.min.y < 9.5 && c.max.y > 40 && c.min.x > -164 && c.max.x < -144 && c.min.z > -1670 && c.max.z < -1640) c.max.y = 34;
@@ -11124,7 +11178,10 @@ function m7SquadDriver() {
   G.updaters.push((dt) => { if (G.mode !== 'play') return; acc += dt; if (acc < 0.8) return; acc = 0; const L = G.m7squads || [];
     for (let k = L.length - 1; k >= 0; k--) { const sq = L[k], al = sq.m.filter((a) => a.alive); if (!al.length && (!sq.rally || sq.landed >= (sq.size || 0))) { L.splice(k, 1); continue; } if (!al.length) continue;
       if (!(G.time < sq.keepT) && al.every((a) => a.pos.distanceTo(P.pos) > 420 && hiddenFromView(a.pos))) { al.forEach((a) => a.remove()); L.splice(k, 1); continue; }
-      if (sq.hold || sq.loose) continue;
+      if (sq.hold) { /* holding a corner is not standing still in the open: each man shifts along his bit of cover, drops and comes up again, and keeps his eyes and gun on us */
+        al.forEach((a) => { if (!a.home0) a.home0 = a.pos.clone(); if (a.state !== 'combat') { a.state = 'combat'; a.knownPos = P.pos.clone(); } if (a.pos.distanceTo(P.pos) < 200) a.knownPos = P.pos.clone();
+          if (Math.random() < 0.3) { a.goal = a.home0.clone().add(v3(rand(-2.8, 2.8), 0, rand(-2.8, 2.8))); } if (Math.random() < 0.35) a.wantCrouch = !a.wantCrouch; }); continue; }
+      if (sq.loose) continue;
       const lead = al[0];
       if (sq.rally && !sq.gathered) { if (G.time - sq.t0 > (sq.gatherT || 12) || al.every((a) => a.pos.distanceTo(sq.rally) < 7)) sq.gathered = true;
         al.forEach((a, i) => { a.state = 'combat'; a.knownPos = P.pos.clone(); a.goal = sq.rally.clone().add(v3(Math.cos(i * 2.4) * 2.2, 0, Math.sin(i * 2.4) * 2.2)); a.repath = 3; a.wantCrouch = true; }); continue; }
@@ -11586,6 +11643,7 @@ async function m7RpgEscape(S, v) {
   await S.tween(1.7, (k) => { HANDS.k = (k * 4) % 1; const f = k * (way.length - 1), i = Math.min(way.length - 2, Math.floor(f)), u = smooth(f - i); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(way[i][j], way[i + 1][j], u); P.prone = lerp(0.38, 0.6, k); if (Math.random() < 0.06) SFX.step(false); }, (k) => k);
   P.ride = null; setPlayer(out.x, out.z, v.yaw + Math.PI); P.pitch = 0.1; P.prone = 0.6; handsSet('brace'); await S.tween(0.9, (k) => { HANDS.k = k; P.prone = lerp(0.6, 0, smooth(k)); });
   handsSet(null); P.crouchOn = false; P.prone = 0; P.locked = false; P.noFire = false; P.hideVM = false; S.env({ exposure: env0.exposure ?? 1 });
+  S.fade(0, 1.2); S.blur(0, 1.4); /* the daze clears once we are out (the last of it stayed on for the rest of the mission: the whole screen went milky) */
   S.give('rifle');
 }
 
@@ -11593,7 +11651,7 @@ async function m7RpgEscape(S, v) {
 function m7HeliObj(mesh, o = {}) {
   const H = { m: mesh, root: mesh.root, pos: mesh.root.position, yaw: o.yaw || 0, roll: 0, pitch: 0, vel: v3(), sp: 0, yawRate: 0, spin: 1, alive: true,
     wob: { f: [rand(0.25, 0.5), rand(0.6, 1.1), rand(0.3, 0.6), rand(0.4, 0.8)], p: [rand(0, 6.3), rand(0, 6.3), rand(0, 6.3), rand(0, 6.3)], a: o.wob || [0.5, 0.25, 0.035, 0.025] } };
-  mesh.root.rotation.order = 'YXZ'; G.world.add(mesh.root); H.snd = makeLoop('rotor');
+  mesh.root.rotation.order = 'YXZ'; G.world.add(mesh.root); if (mesh.rotor) mesh.rotor.traverse((o) => { if (o.isMesh) o.castShadow = false; }); /* blades turning at speed leave no crisp cross on the ground */ H.snd = makeLoop('rotor');
   G.updaters.push((dt) => { if (!H.alive || G.mode !== 'play' || !H.root.parent) { H.snd.stop(); return true; }
     const rs = dt * 28 * H.spin; if (mesh.rotor) mesh.rotor.rotation.y += rs; if (mesh.tail) mesh.tail.rotation.x += dt * 40 * H.spin; if (mesh.rotors) mesh.rotors.forEach((ro, i) => { ro.rotation.y += rs * (i ? -1 : 1) * 0.8; });
     H.snd.at(H.pos, 90, 1.3 * Math.max(0.2, H.spin), 46); });
@@ -11606,7 +11664,9 @@ function m7Fly(H, pts, o = {}) {
   let u = 0, sp = H.sp || 0, done = false; H.flying = true; const tok = G.token;
   return new Promise((res) => G.updaters.push((dt) => {
     if (G.token !== tok || G.mode !== 'play') { res(); return true; }
-    const left = L - u, vmax = Math.min(o.speedAt ? o.speedAt(u / L, cruise) : cruise, Math.sqrt(Math.max(0, 2 * dec * left)) + (o.endSpeed || 0.6)), a = clamp((vmax - sp) * 1.4, -dec, acc);
+    const left = L - u, slow = o.slow ? Math.sqrt(o.slow[1] * o.slow[1] + 2 * dec * 0.75 * Math.max(0, left - o.slow[0])) : 1e9, vmax = Math.min(o.speedAt ? o.speedAt(u / L, cruise) : cruise, slow, Math.sqrt(Math.max(0, 2 * dec * 0.75 * Math.max(0, left - sp * 0.6))) + (o.endSpeed || 0.6));
+    /* the pull itself builds and eases off (no step from coasting to full power): she gathers speed slowly, then harder, and settles onto cruise; braking comes in the same way, a little later than the stopping distance allows so she has room to ease it */
+    H.acc = damp(H.acc || 0, clamp((vmax - sp) * 0.9, -dec, acc), 1.8, dt); const a = H.acc;
     sp = Math.max(0.4, sp + a * dt); u = Math.min(L, u + sp * dt); H.sp = sp;
     const p = cur.getPointAt(u / L), tn = cur.getTangentAt(Math.min(0.999, u / L)), hl = Math.hypot(tn.x, tn.z), want = o.faceEnd !== undefined && left < (o.faceDist || 40) ? o.faceEnd : hl < 0.4 ? H.yaw : Math.atan2(-tn.x, -tn.z); /* going straight up or down she keeps her heading: the flat part of the tangent is too short to steer by */
     const rate = clamp(angDiff(H.yaw, want) * (o.turn || 1.3), -(o.maxRate || 0.7), o.maxRate || 0.7); H.yawRate = damp(H.yawRate, rate, 3.2, dt); H.yaw += H.yawRate * dt;
@@ -11631,7 +11691,7 @@ function m7HeliPose(H, p, dt) {
 /* hold her in a hover over a spot (settling onto it when low), until stop() */
 function m7Hover(H, at, yaw, o = {}) {
   let on = true; const tok = G.token;
-  G.updaters.push((dt) => { if (!on || G.token !== tok || G.mode !== 'play') return true; H.yawRate = damp(H.yawRate, clamp(angDiff(H.yaw, yaw) * 0.8, -0.4, 0.4), 3, dt); H.yaw += H.yawRate * dt; H.roll = damp(H.roll, H.yawRate * 0.3, 2, dt); H.pitch = damp(H.pitch, o.pitch || 0, 2, dt); H.sp = 0;
+  G.updaters.push((dt) => { if (!on || G.token !== tok || G.mode !== 'play') return true; H.yawRate = damp(H.yawRate, clamp(angDiff(H.yaw, yaw) * 0.8, -0.4, 0.4), 3, dt); H.yaw += H.yawRate * dt; H.roll = damp(H.roll, H.yawRate * 0.3, 2, dt); H.pitch = damp(H.pitch, o.pitch || 0, 2, dt); H.sp = 0; H.acc = 0;
     const p = (H.cp || H.pos).clone(); p.x = damp(p.x, at.x, 1.5, dt); p.z = damp(p.z, at.z, 1.5, dt); p.y = damp(p.y, at.y, 1.2, dt);
     H.landed = at.y < 4 && Math.abs(p.y - at.y) < 0.12 && Math.hypot(p.x - at.x, p.z - at.z) < 0.3; /* skids down: she sits still, only the rotor turns */
     m7HeliPose(H, p, dt); });
@@ -11643,15 +11703,25 @@ function m7UhCabin(H) {
   const g = new THREE.Group(); H.root.add(g); g.visible = false; const body = H.root.children[0];
   const M = (c, r = 0.85, mt = 0.1) => mat('m7cab' + c, { color: c, rough: r, metal: mt }), shell = M(0x7a8078), dark = M(0x2c302c), seat = M(0x4a5040, 0.95), frame = M(0x505650, 0.6, 0.3);
   const B = (w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(boxGeo(w, h, d), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); g.add(me); return me; };
-  B(2.0, 0.06, 4.2, dark, 0, -1.0, 0.3); B(2.0, 0.06, 4.2, shell, 0, 1.15, 0.3); B(0.06, 2.1, 4.2, shell, 1.02, 0.07, 0.3); B(2.0, 2.1, 0.06, shell, 0, 0.07, 2.4); B(2.0, 1.3, 0.06, shell, 0, 0.5, -1.75);
+  B(2.0, 0.06, 4.2, dark, 0, -1.0, 0.3); B(2.0, 0.06, 4.2, shell, 0, 1.15, 0.3); B(0.06, 2.2, 4.2, shell, 1.02, 0.07, 0.3); B(2.1, 2.2, 0.06, shell, 0, 0.07, 2.4);
+  B(0.06, 2.2, 0.34, shell, -1.02, 0.07, -1.62); B(0.06, 2.2, 0.5, shell, -1.02, 0.07, 2.18); /* the side wall fore and aft of the door opening (it was open air either side of it) */
+  /* the bulkhead behind the pilots: whole, with one pass-through over the console (it used to stop at knee height and showed the street under it) */
+  B(2.1, 1.05, 0.06, shell, 0, -0.5, -1.75); B(2.1, 0.25, 0.06, shell, 0, 1.03, -1.75); for (const s of [-1, 1]) B(0.58, 0.9, 0.06, shell, s * 0.76, 0.45, -1.75);
+  /* the cockpit beyond it: floor, roof, side walls with their windows, the instrument panel and the glazing over it */
+  B(2.0, 0.06, 1.7, dark, 0, -1.0, -2.6); B(2.0, 0.06, 1.7, shell, 0, 1.15, -2.6); for (const s of [-1, 1]) { B(0.06, 0.95, 1.7, shell, s * 1.0, -0.5, -2.6); B(0.06, 0.25, 1.7, shell, s * 1.0, 1.03, -2.6); B(0.06, 0.8, 0.25, shell, s * 1.0, 0.45, -1.88); B(0.06, 0.8, 0.2, shell, s * 1.0, 0.45, -3.35); }
+  B(1.9, 0.5, 0.5, dark, 0, -0.35, -3.2, -0.3); for (const [x, y] of [[-0.5, -0.12], [-0.15, -0.12], [0.2, -0.12], [0.55, -0.12], [-0.3, -0.35], [0.35, -0.35]]) B(0.16, 0.12, 0.02, mat('m7cabMfd', { color: 0x203020, emissive: 0x3a8a4a, ei: 0.6 }), x, y, -2.94, -0.3);
+  { const gl = mat('m7cabWs', { color: 0x8aa0a8, rough: 0.05, transparent: true, opacity: 0.1, depthWrite: false }); const w = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.2), gl); w.position.set(0, 0.55, -3.45); w.rotation.x = 0.35; g.add(w); B(0.05, 1.2, 0.05, frame, 0, 0.55, -3.45, 0.35); }
   for (const z of [-0.6, 0.7]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.5), mat('m7cabGl', { color: 0x9ab0b8, rough: 0.05, transparent: true, opacity: 0.12, depthWrite: false })); w.position.set(1.0, 0.45, z); w.rotation.y = -Math.PI / 2; g.add(w); }
   B(1.9, 0.12, 0.5, seat, 0, -0.55, 2.05); B(1.9, 0.6, 0.1, seat, 0, -0.2, 2.32); B(0.5, 0.12, 2.6, seat, 0.7, -0.55, 0.3); B(0.1, 0.6, 2.6, seat, 0.93, -0.2, 0.3);
   B(0.05, 2.1, 0.06, frame, -1.03, 0.07, -1.45); B(0.05, 2.1, 0.06, frame, -1.03, 0.07, 1.95); B(0.05, 0.06, 3.4, frame, -1.03, 1.1, 0.25); B(0.05, 0.06, 3.4, frame, -1.03, -0.98, 0.25); /* the door slid right back: a wide opening */
   B(0.5, 0.1, 1.6, seat, -0.72, -0.62, 0.25); /* a troop seat across the doorway, facing out */
   for (const z of [-0.2, 0.6, 1.4]) B(0.03, 0.03, 0.03, M(0xd0c040), -0.2, 1.1, z);
   /* the two pilots' backs and helmets through the gap in the bulkhead */
-  for (const s of [-1, 1]) { const pm = makeSoldierMesh(G.allyStyle || 'rok'); poseSoldier(pm, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1); pm.legL.rotation.x = pm.legR.rotation.x = 1.45; pm.kneeL.rotation.x = pm.kneeR.rotation.x = -1.45; pm.hips.position.y = 0.5; pm.root.position.set(s * 0.45, -1.0, -2.3); pm.root.rotation.y = 0; g.add(pm.root); }
-  const tok = G.token; G.updaters.push(() => { if (G.token !== tok || !H.root.parent) return true; const r = !!(P.ride && P.ride.obj === H.root); g.visible = r; if (body) body.visible = !r; });
+  for (const s of [-1, 1]) { const pm = makeSoldierMesh(G.allyStyle || 'rok'); poseSoldier(pm, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1); pm.legL.rotation.x = pm.legR.rotation.x = 1.45; pm.kneeL.rotation.x = pm.kneeR.rotation.x = -1.45; pm.hips.position.y = 0.5; pm.root.position.set(s * 0.45, -1.0, -2.55); pm.root.rotation.y = 0; g.add(pm.root); }
+  const tok = G.token; G.updaters.push(() => { if (G.token !== tok || !H.root.parent) return true; const r = !!(P.ride && P.ride.obj === H.root); g.visible = r;
+    /* sat inside: the shell would hide the cabin, so it goes onto layer 1 (drawn into the shadow only): the ground still gets the whole helicopter's shadow, not a bare rotor cross */
+    if (body && body.userData.shL !== r) { body.userData.shL = r; body.traverse((o) => { if (o.isMesh) o.layers.set(r ? 1 : 0); }); } });
+  H.root.traverse((o) => { if (o.isMesh && o.material && o.material.transparent) o.castShadow = false; }); /* the rotor disc and glazing threw solid shadows */
   return g;
 }
 function m7Uh(x, y, z, yaw = 0) { const m = makeHeliMesh(0x3e4336, false, true); m.root.scale.setScalar(1.5); m.root.position.set(x, y, z); const H = m7HeliObj(m, { yaw }); H.root.userData.m7heli = true; m7HeliPose(H, v3(x, y, z), 0); return H; }
@@ -11678,7 +11748,7 @@ async function m7HeliOut(S, H, to) {
   const r = H.root; r.updateMatrixWorld(true); P.locked = true; P.noFire = true; const loc = r.worldToLocal(to.clone());
   const a = P.ride.off.slice(), segs = [a, [-0.7, -0.95, 0.4], [-1.25, -1.15, 0.35], [loc.x, loc.y, loc.z]], y0 = P.yaw;
   handsSet('brace'); await S.tween(1.6, (k) => { HANDS.k = k; const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = smooth(f - i); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); P.yaw = y0 + angDiff(y0, H.yaw + Math.PI / 2) * smooth(k); }, (k) => k);
-  handsSet(null); P.ride = null; G.camTilt = null; setPlayer(to.x, to.z, H.yaw + Math.PI / 2, to.y); P.locked = false; P.noFire = false; SFX.step(false); P.landV = -0.8;
+  handsSet(null); P.ride = null; G.camTilt = null; P.yawLim = null; /* the door-side limit on the view goes with the seat (it stayed on, and up on the roof we could not turn round) */ setPlayer(to.x, to.z, H.yaw + Math.PI / 2, to.y); P.locked = false; P.noFire = false; SFX.step(false); P.landV = -0.8;
 }
 
 /* ---------------- the CH-47 class tandem-rotor transport: long boxy hull, two pylons, three-bladed rotors, a rear ramp ---------------- */
@@ -16150,11 +16220,11 @@ async function m10Hold(S, o) {
    (m10FillTop) and spawns stay out of ---------- */
 const M10FG = 40;
 function m10FillTop(x, z, r = 0) { const g = G.m10FillGrid; if (!g) return 0; let m = 0; for (let i = Math.floor((x - r) / M10FG); i <= Math.floor((x + r) / M10FG); i++) for (let j = Math.floor((z - r) / M10FG); j <= Math.floor((z + r) / M10FG); j++) { const v = g.get(i + ',' + j); if (v > m) m = v; } return m; }
-function m10Fill() {
+function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of 북쪽으로's own; o.holds: points the aircraft works low round */
   rtInit(); const route = []; for (let q = -800; q < HQ0 + RT.total + 200; q += 20) { const p = hgPath(q); route.push(p.x, p.z); }
   const V = RT.V, T = RT.total, ex = [];
-  for (const [p, r] of [[rtAt(T - 300, -45), 170], [RT.gatePos, 150], [rtAt(V[4] + 150, 70), 130], [rtAt(RT.sSta, -60), 120], [v3(-112, 0, -1655), 90], [rtAt(T - 40, 0), 170], [rtAt(V[3] - 115, 71), 140], [v3(-110, 0, 357), 110]]) if (p) ex.push(p.x, p.z, r);
-  const rz = m10RailZ(), holds = [rtAt(T - 300, -45), RT.gatePos || rtAt(V[3] - 115, 71), v3(m10RX(rz.st + 300), 0, rz.st + 300)];
+  for (const [p, r] of o.ex || [[rtAt(T - 300, -45), 170], [RT.gatePos, 150], [rtAt(V[4] + 150, 70), 130], [rtAt(RT.sSta, -60), 120], [v3(-112, 0, -1655), 90], [rtAt(T - 40, 0), 170], [rtAt(V[3] - 115, 71), 140], [v3(-110, 0, 357), 110]]) if (p) ex.push(p.x, p.z, r);
+  const rz = m10RailZ(), holds = o.holds || [rtAt(T - 300, -45), RT.gatePos || rtAt(V[3] - 115, 71), v3(m10RX(rz.st + 300), 0, rz.st + 300)];
   const grid = G.m10FillGrid = new Map(), mark = (x, z, w, d, h) => { for (let i = Math.floor((x - w / 2) / M10FG); i <= Math.floor((x + w / 2) / M10FG); i++) for (let j = Math.floor((z - d / 2) / M10FG); j <= Math.floor((z + d / 2) / M10FG); j++) { const k = i + ',' + j; if (!(grid.get(k) >= h)) grid.set(k, h); } };
   /* existing solids bucketed so the overlap test is quick */
   const B = new Map(); for (const c of G.colliders) { if (c.max.y < 1.2) continue; for (let i = Math.floor(c.min.x / 80); i <= Math.floor(c.max.x / 80); i++) for (let j = Math.floor(c.min.z / 80); j <= Math.floor(c.max.z / 80); j++) { const k = i + ',' + j; if (!B.has(k)) B.set(k, []); B.get(k).push(c); } }
@@ -16162,7 +16232,9 @@ function m10Fill() {
   const roofM = hgMat('roof', { color: 0x76746e, map: 'concrete', rough: 0.95 }), shopM = hgMat('fac_shop', { rough: 0.7 }); shopM.map = hgFacade('shop');
   const facM = {}; const fac = (kind, v) => { const k = kind + v; if (facM[k]) return facM[k]; const m = hgMat('fill_' + kind + v, { color: [0xffffff, 0xe8e0d2, 0xd6dbe0, 0xe4d2c0][v], rough: kind === 'glass' ? 0.25 : 0.85, metal: kind === 'glass' ? 0.35 : 0 }); m.map = hgFacade(kind); return (facM[k] = m); };
   const S = 34; let n = 0;
-  for (let x = -980; x <= 820; x += S) for (let z = 900; z >= -7600; z -= S) {
+  /* the whole ride's bounding box out to 520 m (a fixed box missed 세종대로 and 광화문, which lie far to the north-west) */
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < route.length; i += 2) { x0 = Math.min(x0, route[i]); x1 = Math.max(x1, route[i]); z0 = Math.min(z0, route[i + 1]); z1 = Math.max(z1, route[i + 1]); }
+  for (let x = Math.floor((x0 - 520) / S) * S; x <= x1 + 520; x += S) for (let z = Math.ceil((z1 + 520) / S) * S; z >= z0 - 520; z -= S) {
     const cx = x + rand(-5, 5), cz = z + rand(-5, 5);
     let dr = 1e9; for (let i = 0; i < route.length; i += 2) { const dx = route[i] - cx, dz = route[i + 1] - cz; const d2 = dx * dx + dz * dz; if (d2 < dr) dr = d2; } dr = Math.sqrt(dr);
     if (dr < 46 || dr > 520) continue;
@@ -18842,7 +18914,7 @@ function ssBlocks(K, M) {
     ssGeo(g, M.cwO, new THREE.CylinderGeometry(11, 11, 19.2, 64, 1, true), cx, 7.1 + 9.6, z);
     for (let k = 0; k < 60; k++) { const a = k / 60 * TAU; ssGeo(g, M.mull, SSBOX, cx + Math.sin(a) * 11.08, 16.7, z + Math.cos(a) * 11.08, a, 0, 0, 0.1, 19.2, 0.22); }
     for (let y = 9.7; y < 26; y += 3.3) ssGeo(g, M.white, new THREE.CylinderGeometry(11.18, 11.18, 0.42, 64, 1, true), cx, y, z);
-    const sg = new THREE.CylinderGeometry(11.24, 11.24, 2.6, 40, 1, true, Math.PI / 2 - 0.75, 1.5); ssGeo(g, M.signDrum, sg, cx, 23.9, z); sg.dispose();
+    const sg = new THREE.CylinderGeometry(11.24, 11.24, 2.6, 40, 1, true, 2.2 - 0.75, 1.5) /* turned to face the square: it wrapped away round the drum and its first letter went out of sight */; ssGeo(g, M.signDrum, sg, cx, 23.9, z); sg.dispose();
     ssGeo(g, M.white, new THREE.CylinderGeometry(11.5, 11.5, 1.6, 64), cx, 27.1, z); ssGeo(g, M.concD, new THREE.CylinderGeometry(11.0, 11.0, 0.2, 48), cx, 27.95, z);
     ssCol(cx - 7, cx + 7, cs - 7, cs + 7, 0, 28, null); }
   // a block: cladding above a glazed ground floor; over the tracks (d < -135) it stands on columns from 10 m
@@ -18866,7 +18938,7 @@ function ssBlocks(K, M) {
   // the glazed top storey of the outlets, set back; a stair tower; the 서울역 sign on the cladding by the drum
   ssBox(g, M.cwO, -118, -96, 27.1, 32.6, 80, 118); ssBox(g, M.white, -118.3, -95.7, 32.6, 33.0, 79.7, 118.3); for (let s = 80; s <= 118; s += 2) ssBox(g, M.mull, -96.1, -95.85, 27.1, 32.6, s - 0.05, s + 0.05);
   ssBox(g, M.white, -190, -182, 27, 33, 70, 78); ssBox(g, M.white, -160, -154, 27, 31, 120, 126);
-  ssBox(g, M.panel, -94, -92.4, 20.6, 25.8, 66, 86); ssGeo(g, M.signSS, new THREE.PlaneGeometry(19, 4.75), -92.35, 23.2, -76, Math.PI / 2);
+  ssBox(g, M.panel, -94, -92.4, 20.6, 25.8, 75, 95); ssGeo(g, M.signSS, new THREE.PlaneGeometry(19, 4.75), -92.35, 23.2, -85, Math.PI / 2); /* clear of the glass drum (it stood in front of the first letter) */
   // the mart behind the old station, its tents on the deck and the tall white sign tower; a glass bridge to the outlets
   block(-215, -118, 132, 216, 25, [[14.0, 18.0]], { cars: 10 });
   ssBox(g, M.panel, -120, -118.4, 19.2, 23.8, 133.5, 148.5); ssGeo(g, M.signMart, new THREE.PlaneGeometry(14, 3.5), -118.35, 21.5, -141, Math.PI / 2);

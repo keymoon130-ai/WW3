@@ -402,7 +402,7 @@ function ssBlocks(K, M) {
     ssGeo(g, M.cwO, new THREE.CylinderGeometry(11, 11, 19.2, 64, 1, true), cx, 7.1 + 9.6, z);
     for (let k = 0; k < 60; k++) { const a = k / 60 * TAU; ssGeo(g, M.mull, SSBOX, cx + Math.sin(a) * 11.08, 16.7, z + Math.cos(a) * 11.08, a, 0, 0, 0.1, 19.2, 0.22); }
     for (let y = 9.7; y < 26; y += 3.3) ssGeo(g, M.white, new THREE.CylinderGeometry(11.18, 11.18, 0.42, 64, 1, true), cx, y, z);
-    const sg = new THREE.CylinderGeometry(11.24, 11.24, 2.6, 40, 1, true, Math.PI / 2 - 0.75, 1.5); ssGeo(g, M.signDrum, sg, cx, 23.9, z); sg.dispose();
+    const sg = new THREE.CylinderGeometry(11.24, 11.24, 2.6, 40, 1, true, 2.2 - 0.75, 1.5) /* turned to face the square: it wrapped away round the drum and its first letter went out of sight */; ssGeo(g, M.signDrum, sg, cx, 23.9, z); sg.dispose();
     ssGeo(g, M.white, new THREE.CylinderGeometry(11.5, 11.5, 1.6, 64), cx, 27.1, z); ssGeo(g, M.concD, new THREE.CylinderGeometry(11.0, 11.0, 0.2, 48), cx, 27.95, z);
     ssCol(cx - 7, cx + 7, cs - 7, cs + 7, 0, 28, null); }
   // a block: cladding above a glazed ground floor; over the tracks (d < -135) it stands on columns from 10 m
@@ -426,7 +426,7 @@ function ssBlocks(K, M) {
   // the glazed top storey of the outlets, set back; a stair tower; the 서울역 sign on the cladding by the drum
   ssBox(g, M.cwO, -118, -96, 27.1, 32.6, 80, 118); ssBox(g, M.white, -118.3, -95.7, 32.6, 33.0, 79.7, 118.3); for (let s = 80; s <= 118; s += 2) ssBox(g, M.mull, -96.1, -95.85, 27.1, 32.6, s - 0.05, s + 0.05);
   ssBox(g, M.white, -190, -182, 27, 33, 70, 78); ssBox(g, M.white, -160, -154, 27, 31, 120, 126);
-  ssBox(g, M.panel, -94, -92.4, 20.6, 25.8, 66, 86); ssGeo(g, M.signSS, new THREE.PlaneGeometry(19, 4.75), -92.35, 23.2, -76, Math.PI / 2);
+  ssBox(g, M.panel, -94, -92.4, 20.6, 25.8, 75, 95); ssGeo(g, M.signSS, new THREE.PlaneGeometry(19, 4.75), -92.35, 23.2, -85, Math.PI / 2); /* clear of the glass drum (it stood in front of the first letter) */
   // the mart behind the old station, its tents on the deck and the tall white sign tower; a glass bridge to the outlets
   block(-215, -118, 132, 216, 25, [[14.0, 18.0]], { cars: 10 });
   ssBox(g, M.panel, -120, -118.4, 19.2, 23.8, 133.5, 148.5); ssGeo(g, M.signMart, new THREE.PlaneGeometry(14, 3.5), -118.35, 21.5, -141, Math.PI / 2);

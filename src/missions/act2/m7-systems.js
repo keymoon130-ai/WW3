@@ -9,7 +9,10 @@ function m7SquadDriver() {
   G.updaters.push((dt) => { if (G.mode !== 'play') return; acc += dt; if (acc < 0.8) return; acc = 0; const L = G.m7squads || [];
     for (let k = L.length - 1; k >= 0; k--) { const sq = L[k], al = sq.m.filter((a) => a.alive); if (!al.length && (!sq.rally || sq.landed >= (sq.size || 0))) { L.splice(k, 1); continue; } if (!al.length) continue;
       if (!(G.time < sq.keepT) && al.every((a) => a.pos.distanceTo(P.pos) > 420 && hiddenFromView(a.pos))) { al.forEach((a) => a.remove()); L.splice(k, 1); continue; }
-      if (sq.hold || sq.loose) continue;
+      if (sq.hold) { /* holding a corner is not standing still in the open: each man shifts along his bit of cover, drops and comes up again, and keeps his eyes and gun on us */
+        al.forEach((a) => { if (!a.home0) a.home0 = a.pos.clone(); if (a.state !== 'combat') { a.state = 'combat'; a.knownPos = P.pos.clone(); } if (a.pos.distanceTo(P.pos) < 200) a.knownPos = P.pos.clone();
+          if (Math.random() < 0.3) { a.goal = a.home0.clone().add(v3(rand(-2.8, 2.8), 0, rand(-2.8, 2.8))); } if (Math.random() < 0.35) a.wantCrouch = !a.wantCrouch; }); continue; }
+      if (sq.loose) continue;
       const lead = al[0];
       if (sq.rally && !sq.gathered) { if (G.time - sq.t0 > (sq.gatherT || 12) || al.every((a) => a.pos.distanceTo(sq.rally) < 7)) sq.gathered = true;
         al.forEach((a, i) => { a.state = 'combat'; a.knownPos = P.pos.clone(); a.goal = sq.rally.clone().add(v3(Math.cos(i * 2.4) * 2.2, 0, Math.sin(i * 2.4) * 2.2)); a.repath = 3; a.wantCrouch = true; }); continue; }

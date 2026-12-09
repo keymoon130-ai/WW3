@@ -1,0 +1,2 @@
+/* 남쪽으로: the approach to the 용산역 roof, sampled (MI=7 PH=3): PROBE lines of position / heading / roll / speed */
+module.exports = [{ name: 'm7l_probe', step: 1, when: `G.phaseI === 3 && G.m7heli && (() => { const H = G.m7heli; if (H.pos.z < -1500 || window.__lp) { window.__lp = 1; console.log('PROBE ' + [G.time.toFixed(1), H.pos.x.toFixed(1), H.pos.y.toFixed(1), H.pos.z.toFixed(1), H.yaw.toFixed(2), H.roll.toFixed(2), H.pitch.toFixed(2), (H.sp||0).toFixed(1), P.ride ? 1 : 0].join(' ')); } return !P.ride && window.__lp; })()`, cam: null }];

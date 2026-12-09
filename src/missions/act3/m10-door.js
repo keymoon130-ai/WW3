@@ -458,11 +458,11 @@ async function m10Hold(S, o) {
    (m10FillTop) and spawns stay out of ---------- */
 const M10FG = 40;
 function m10FillTop(x, z, r = 0) { const g = G.m10FillGrid; if (!g) return 0; let m = 0; for (let i = Math.floor((x - r) / M10FG); i <= Math.floor((x + r) / M10FG); i++) for (let j = Math.floor((z - r) / M10FG); j <= Math.floor((z + r) / M10FG); j++) { const v = g.get(i + ',' + j); if (v > m) m = v; } return m; }
-function m10Fill() {
+function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of 북쪽으로's own; o.holds: points the aircraft works low round */
   rtInit(); const route = []; for (let q = -800; q < HQ0 + RT.total + 200; q += 20) { const p = hgPath(q); route.push(p.x, p.z); }
   const V = RT.V, T = RT.total, ex = [];
-  for (const [p, r] of [[rtAt(T - 300, -45), 170], [RT.gatePos, 150], [rtAt(V[4] + 150, 70), 130], [rtAt(RT.sSta, -60), 120], [v3(-112, 0, -1655), 90], [rtAt(T - 40, 0), 170], [rtAt(V[3] - 115, 71), 140], [v3(-110, 0, 357), 110]]) if (p) ex.push(p.x, p.z, r);
-  const rz = m10RailZ(), holds = [rtAt(T - 300, -45), RT.gatePos || rtAt(V[3] - 115, 71), v3(m10RX(rz.st + 300), 0, rz.st + 300)];
+  for (const [p, r] of o.ex || [[rtAt(T - 300, -45), 170], [RT.gatePos, 150], [rtAt(V[4] + 150, 70), 130], [rtAt(RT.sSta, -60), 120], [v3(-112, 0, -1655), 90], [rtAt(T - 40, 0), 170], [rtAt(V[3] - 115, 71), 140], [v3(-110, 0, 357), 110]]) if (p) ex.push(p.x, p.z, r);
+  const rz = m10RailZ(), holds = o.holds || [rtAt(T - 300, -45), RT.gatePos || rtAt(V[3] - 115, 71), v3(m10RX(rz.st + 300), 0, rz.st + 300)];
   const grid = G.m10FillGrid = new Map(), mark = (x, z, w, d, h) => { for (let i = Math.floor((x - w / 2) / M10FG); i <= Math.floor((x + w / 2) / M10FG); i++) for (let j = Math.floor((z - d / 2) / M10FG); j <= Math.floor((z + d / 2) / M10FG); j++) { const k = i + ',' + j; if (!(grid.get(k) >= h)) grid.set(k, h); } };
   /* existing solids bucketed so the overlap test is quick */
   const B = new Map(); for (const c of G.colliders) { if (c.max.y < 1.2) continue; for (let i = Math.floor(c.min.x / 80); i <= Math.floor(c.max.x / 80); i++) for (let j = Math.floor(c.min.z / 80); j <= Math.floor(c.max.z / 80); j++) { const k = i + ',' + j; if (!B.has(k)) B.set(k, []); B.get(k).push(c); } }
@@ -470,7 +470,9 @@ function m10Fill() {
   const roofM = hgMat('roof', { color: 0x76746e, map: 'concrete', rough: 0.95 }), shopM = hgMat('fac_shop', { rough: 0.7 }); shopM.map = hgFacade('shop');
   const facM = {}; const fac = (kind, v) => { const k = kind + v; if (facM[k]) return facM[k]; const m = hgMat('fill_' + kind + v, { color: [0xffffff, 0xe8e0d2, 0xd6dbe0, 0xe4d2c0][v], rough: kind === 'glass' ? 0.25 : 0.85, metal: kind === 'glass' ? 0.35 : 0 }); m.map = hgFacade(kind); return (facM[k] = m); };
   const S = 34; let n = 0;
-  for (let x = -980; x <= 820; x += S) for (let z = 900; z >= -7600; z -= S) {
+  /* the whole ride's bounding box out to 520 m (a fixed box missed 세종대로 and 광화문, which lie far to the north-west) */
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < route.length; i += 2) { x0 = Math.min(x0, route[i]); x1 = Math.max(x1, route[i]); z0 = Math.min(z0, route[i + 1]); z1 = Math.max(z1, route[i + 1]); }
+  for (let x = Math.floor((x0 - 520) / S) * S; x <= x1 + 520; x += S) for (let z = Math.ceil((z1 + 520) / S) * S; z >= z0 - 520; z -= S) {
     const cx = x + rand(-5, 5), cz = z + rand(-5, 5);
     let dr = 1e9; for (let i = 0; i < route.length; i += 2) { const dx = route[i] - cx, dz = route[i + 1] - cz; const d2 = dx * dx + dz * dz; if (d2 < dr) dr = d2; } dr = Math.sqrt(dr);
     if (dr < 46 || dr > 520) continue;

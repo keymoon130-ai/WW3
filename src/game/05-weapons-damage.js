@@ -20,6 +20,12 @@ function updateWeapon(dt) {
     for (const v of G.vehicles) { if (!v.alive || !v.air || v.team !== 'enemy') continue; const dv = v3().subVectors(v.pos, camera.position); const L = dv.length(); if (L > 700) continue; const ang = Math.acos(clamp(dv.normalize().dot(_d), -1, 1)); if (ang < bd) { bd = ang; best = v; } }
     if (best && (!P.lockTgt || P.lockTgt === best || !P.lockTgt.alive)) { if (P.lockSeek !== best) { P.lockSeek = best; P.lockT = 0; } P.lockT += dt; G.beepT = (G.beepT || 0) - dt; if (G.beepT <= 0) { G.beepT = P.lockT > 1.2 ? 0.08 : 0.22; tone({ dur: 0.07, f: P.lockT > 1.2 ? 1760 : 1100, type: 'square', gain: 0.05, wet: 0 }); } if (P.lockT > 1.2) P.lockTgt = best; }
     else { P.lockT = Math.max(0, (P.lockT || 0) - dt * 2); if (P.lockT <= 0) { P.lockTgt = null; P.lockSeek = null; } }
+  } else if (id === 'atgm' && P.ads > 0.8 && ctl && st.mag > 0) {
+    /* the CLU's seeker: hold an armoured vehicle in the track gate ~2 s (a slow tick, then a fast one) and it locks; fire and forget after that */
+    camera.getWorldDirection(_d); let best = null, bd = 1e9;
+    for (const v of G.vehicles) { if (!v.alive || v.air || v.team !== 'enemy') continue; const dv = v3().subVectors(v.pos, camera.position); const L = dv.length(); if (L > 650 || L < 20) continue; const ang = Math.acos(clamp(dv.normalize().dot(_d), -1, 1)); if (ang < Math.max(0.05, 3 / L) && ang < bd) { bd = ang; best = v; } } /* the vehicle nearest the cross, inside the gate */
+    if (best && (!P.lockTgt || P.lockTgt === best || !P.lockTgt.alive)) { if (P.lockSeek !== best) { P.lockSeek = best; P.lockT = 0; } P.lockT += dt; G.beepT = (G.beepT || 0) - dt; if (G.beepT <= 0) { G.beepT = P.lockT > 2 ? 0.09 : 0.3; tone({ dur: P.lockT > 2 ? 0.08 : 0.05, f: P.lockT > 2 ? 1480 : 880, type: 'sine', gain: 0.05, wet: 0 }); } if (P.lockT > 2) P.lockTgt = best; }
+    else { P.lockT = Math.max(0, (P.lockT || 0) - dt * 2); if (P.lockT <= 0) { P.lockTgt = null; P.lockSeek = null; } }
   } else { P.lockT = 0; P.lockTgt = null; P.lockSeek = null; }
   // an electric multi-barrel (w.spin): the barrels spin up while the trigger is held and run down after; it fires only at speed,
   // several rounds a frame if need be, so the rate holds at any frame rate
@@ -111,6 +117,7 @@ function fireWeapon(w, st) {
         guide: () => { if (!tgt || !tgt.alive) tgt = seek(pr.pos, pr.vel.clone().normalize(), 1.6); if (!tgt) return null; const lead = tgt.vel ? tgt.vel.clone().multiplyScalar(Math.min(1.5, pr.pos.distanceTo(tgt.pos) / Math.max(30, pr.vel.length()))) : v3(); return tgt.pos.clone().add(lead); } });
       SFX.shot('rpg'); P.kick = 1; G.shake += 0.2; P.lockT = 0; P.lockTgt = null; FX.muzzle(worldMz, _d, 1.4); return;
     }
+    if (w.proj === 'missile' && curId() === 'atgm') { fireJavelin(_d.clone(), worldMz); return; }
     let speed = w.proj === 'gl' ? 95 : w.proj === 'rocket' ? 75 : w.proj === 'missile' ? 32 : 420;
     const dir = _d.clone(); if (w.proj === 'flak') { dir.x += rand(-1, 1) * w.sa; dir.y += rand(-1, 1) * w.sa; dir.z += rand(-1, 1) * w.sa; dir.normalize(); }
     const from = camera.position.clone().addScaledVector(dir, w.proj === 'flak' ? 2.2 : 0.8).add(v3(0, -0.15, 0));
@@ -138,6 +145,23 @@ function fireWeapon(w, st) {
   P.pitch += w.rec * recK; P.yaw += rand(-1, 1.2) * w.recH * recK;
   P.punchP += w.rec * 0.6; P.kick = Math.min(1, P.kick + 0.6);
   if (!w.quiet) alertEnemies(55); else alertEnemies(6);
+}
+/* the top-attack shot: a soft launch (the missile is kicked out of the tube and drops a little, then the flight motor lights a few
+   metres out), a steep climb, and a dive onto the roof of whatever it was locked on to (or onto the point it was aimed at) */
+function fireJavelin(dir, mz) {
+  let tgt = (P.lockTgt && P.lockTgt.alive && P.lockTgt) || null; const from = camera.position.clone().addScaledVector(dir, 0.9).add(v3(0, -0.12, 0));
+  const fixed = tgt ? null : (() => { const r = rayWorld(camera.position, dir, 650); return camera.position.clone().addScaledVector(dir, Math.min(r.t, 650)); })();
+  const tp0 = tgt ? tgt.pos : fixed, dh0 = Math.hypot(tp0.x - from.x, tp0.z - from.z), apex = from.y + clamp(dh0 * 0.4, 18, 140); let dive = false, lit = false;
+  const kick = dir.clone(); kick.y = Math.max(kick.y, 0) + 0.32; kick.normalize(); /* the top-attack round leaves the tube pitched up, whatever the sight looks down at: it would fly into the parapet otherwise */
+  const pr = new Proj('missile', from, kick.multiplyScalar(14), { team: 'player', owner: PT, turn: 2.6, accel: 55, vmax: 105, soft: 0.32, life: 16,
+    guide: () => { if (!lit) { lit = true; SFX.shot('rpg'); FX.muzzle(pr.pos.clone(), pr.vel.clone().normalize(), 1.6); flashLight(pr.pos, 0xffa050, 14, 12, 0.1); }
+      const tp = tgt && tgt.alive ? tgt.pos.clone().add(v3(0, 1.4, 0)) : (tgt ? tgt.pos.clone() : fixed.clone()); const dh = Math.hypot(tp.x - pr.pos.x, tp.z - pr.pos.z);
+      if (!dive && (dh < (pr.pos.y - tp.y) * 0.55 || dh0 < 45)) dive = true; /* up to the top of its climb, level, then over nearly vertical onto the roof of it */
+      if (dive) { pr.o.turn = 5; return tp; }
+      const f = Math.min(1, 30 / Math.max(1, dh)); return v3(lerp(pr.pos.x, tp.x, f), apex, lerp(pr.pos.z, tp.z, f)); } });
+  SFX.metal(from); P.kick = 0.6; G.shake += 0.12; P.lockT = 0; P.lockTgt = null; P.lockSeek = null;
+  for (let i = 0; i < 14; i++) particle({ x: camera.position.x - dir.x * 1.1, y: camera.position.y - 0.1, z: camera.position.z - dir.z * 1.1, vx: -dir.x * rand(3, 7) + rand(-1, 1), vy: rand(0, 1), vz: -dir.z * rand(3, 7) + rand(-1, 1), life: rand(0.8, 1.6), size: 0.5, size1: 2, alpha: 0.45, color: [0.8, 0.8, 0.78], drag: 2 });
+  alertEnemies(60);
 }
 function missionMuzzle() { return camera.position; }
 function missileGuide() { if (!(P.ads > 0.5 && curId() === 'atgm')) return null; const d = v3(); camera.getWorldDirection(d); const r = rayWorld(camera.position, d, 600); return camera.position.clone().addScaledVector(d, Math.max(r.t, 20)); }

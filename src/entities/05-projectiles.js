@@ -39,7 +39,8 @@ class Proj {
       this.mesh.position.copy(this.pos); this.mesh.rotation.x += this.spin.x * dt; this.mesh.rotation.z += this.spin.z * dt;
       return;
     }
-    if (this.kind === 'missile' && this.o.guide) {
+    const coast = this.o.soft && this.age < this.o.soft; if (coast) this.vel.y -= 9.8 * dt; /* soft launch: kicked out of the tube, the flight motor not yet lit */
+    if (this.kind === 'missile' && this.o.guide && !coast) {
       const aim = this.o.guide(); if (aim) { const want = v3().subVectors(aim, this.pos).normalize(); const sp = this.vel.length(); const cur = this.vel.clone().normalize(); cur.lerp(want, Math.min(1, dt * (this.o.turn || 3))).normalize(); this.vel.copy(cur.multiplyScalar(Math.min(sp + dt * (this.o.accel || 30), this.o.vmax || 70))); if (this.o.prox === true && this.pos.distanceTo(aim) < 4.5) { this.boom(this.pos.clone()); return; } }
     }
     if (this.o.prox) for (const v of G.vehicles) if (v.alive && v.air && (this.team === 'enemy' ? v.team !== 'enemy' : v.team === 'enemy') && v.pos.distanceTo(this.pos) < this.o.prox) { v.hurt(900, 'explosive', this.team === 'player' ? PT : this.owner); this.boom(this.pos.clone()); return; }
@@ -50,7 +51,7 @@ class Proj {
     if (this.mesh) { this.mesh.position.copy(this.pos); this.mesh.lookAt(this.pos.clone().add(this.vel)); }
     const heavy = this.kind === 'naval' || this.kind === 'mortar' || ((this.kind === 'missile' || this.kind === 'rocket') && this.owner !== PT); // everyone else's shells and missiles draw a thick arc across the sky; our own keep the light trail
     if (heavy && this.age > 0.05) FX.heavyTrail(prev, this.pos, this.kind === 'rocket' ? 0.6 : this.kind === 'naval' ? 1.3 : 1);
-    if ((this.kind === 'rocket' || this.kind === 'missile') && !heavy) { FX.smokeTrail(this.pos, 1); if (Math.random() < 0.5) flashLight(this.pos, 0xff9040, 3, 8, 0.05); }
+    if ((this.kind === 'rocket' || this.kind === 'missile') && !heavy && !coast) { FX.smokeTrail(this.pos, 1); if (Math.random() < 0.5) flashLight(this.pos, 0xff9040, 3, 8, 0.05); }
     else if (heavy && Math.random() < 0.4) flashLight(this.pos, 0xff9040, 3, 8, 0.05);
     if (this.kind === 'shell') particle({ add: true, x: this.pos.x, y: this.pos.y, z: this.pos.z, life: 0.05, size: 0.5, color: [1, 0.6, 0.3] });
     if (this.kind === 'naval' || this.kind === 'mortar') { if (this.age > 0.3) particle({ add: true, x: this.pos.x, y: this.pos.y, z: this.pos.z, life: 0.08, size: 0.6, color: [1, 0.5, 0.2] }); }
