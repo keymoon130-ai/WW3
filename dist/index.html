@@ -16162,7 +16162,10 @@ defMission({
   build(S) { hgCity({ stationDown: true, gate: 'charred', nyDown: true }); m10RailTown(); m10WestRoofs(); m10Fill(); G.m10F = m10Gwanghwamun(); G.m10Sh = m10Shelter(); },
   phases: [
     /* the ride: 노량진역 → 한강대교 → 한강대로 → 서울역 → 숭례문 → 시청 → 광화문, then down onto the plaza */
-    { name: '노량진 → 한강대교 → 경부선 → 서울역 → 광화문 비행 (게임 중 T = 다음 구간)',
+    { name: '노량진 → 한강대교 (처음부터)',
+      /* checkpoints inside the flight, for the admin panel (F3): reached by playing the flight forward unseen */
+      jumps: [{ name: '노들섬', obj: '노들섬' }, { name: '한강대교 북단', obj: '북단 교차로' }, { name: '한강대로 옥상', obj: '옥상 기관총' }, { name: '용산역 앞', obj: '용산역 앞' },
+        { name: '경부선 이탈', obj: '경부선 선로변' }, { name: '서울역 합류', obj: '서울역에서 본대와' }, { name: '숭례문', obj: '숭례문' }, { name: '광화문 착륙', obj: '광화문 착륙' }],
       setup(S) { S.player(-30, 420, 0); },
       async run(S) {
         G.menMul = 2.4; // their infantry is everywhere (more of them since the column can be lost to them)
@@ -21459,10 +21462,11 @@ function cpPanelOpen() {
 #cpPanel button{margin:2px 4px 2px 0;background:#1b2a22;color:#cfe;border:1px solid #476;border-radius:3px;padding:3px 8px;cursor:pointer;font:inherit}
 #cpPanel button:hover{background:#2e5a40;color:#fff}#cpPanel button.cur{border-color:#ff6;color:#ff6}#cpPanel .hint{color:#8a9;font-size:12px}`;
     document.head.appendChild(st); document.body.appendChild(el);
-    el.addEventListener('click', (e) => { const b = e.target.closest('button[data-mi]'); if (!b) return; cpPanelClose(true); startMission(+b.dataset.mi, +b.dataset.ph); }); }
-  el.innerHTML = '<h3>체크포인트 이동 (관리자 · F3 / Esc 닫기)</h3><div class="hint">버튼을 누르면 그 체크포인트부터 미션을 다시 시작해요. 이름은 그 구간의 첫 목표 문구예요(없으면 첫 대사). 북쪽으로·인천·수도는 게임 중 T로 구간 안에서 더 건너뛸 수 있어요.</div>' +
+    el.addEventListener('click', (e) => { const b = e.target.closest('button[data-mi]'); if (!b) return; cpPanelClose(true); if (b.dataset.j != null) cpJump(+b.dataset.mi, +b.dataset.ph, +b.dataset.j); else startMission(+b.dataset.mi, +b.dataset.ph); }); }
+  el.innerHTML = '<h3>체크포인트 이동 (관리자 · F3 / Esc 닫기)</h3><div class="hint">버튼을 누르면 그 체크포인트부터 미션을 다시 시작해요. 이름은 그 구간의 첫 목표 문구예요(없으면 첫 대사). 「0-1」 같은 버튼은 긴 구간 안의 체크포인트예요: 그 구간을 화면 없이 빨리 감아 그 지점까지 가요(몇 초~수십 초).</div>' +
     MISSIONS.map((m, mi) => `<div class="ms${mi === G.missionIdx && G.mode === 'play' ? ' cur' : ''}">${mi}. ${m.title} <span class="hint">(${m.id})</span></div>` +
-      (m.phases || []).map((ph, i) => `<button data-mi="${mi}" data-ph="${i}"${mi === G.missionIdx && i === G.phaseI && G.mode === 'play' ? ' class="cur"' : ''}>${i}. ${cpPhaseName(ph, i)}</button>`).join('')).join('');
+      (m.phases || []).map((ph, i) => `<button data-mi="${mi}" data-ph="${i}"${mi === G.missionIdx && i === G.phaseI && G.mode === 'play' ? ' class="cur"' : ''}>${i}. ${cpPhaseName(ph, i)}</button>` +
+        (ph.jumps || []).map((J, j) => `<button data-mi="${mi}" data-ph="${i}" data-j="${j}">${i}-${j + 1}. ${J.name}</button>`).join('')).join('')).join('');
   el.hidden = false; G.cpPanel = true; if (document.pointerLockElement) document.exitPointerLock();
   const cur = el.querySelector('.ms.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
 }
@@ -21471,6 +21475,22 @@ addEventListener('keydown', (e) => {
   if (e.code === 'F3' && G.admin) { e.preventDefault(); e.stopImmediatePropagation(); if (G.cpPanel) cpPanelClose(); else cpPanelOpen(); return; }
   if (G.cpPanel && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); cpPanelClose(); }
 }, true);
+/* a checkpoint inside one long phase (phase.jumps = [{ name, obj }]): the phase is started and played forward unseen, fast, as the
+   test bot plays it (their men and armour die as they appear, we cannot be hurt, nothing on our side can be lost) until the objective
+   reads obj. What we arrive at is the real state of the mission there, not a set-up imitation of it */
+async function cpJump(mi, ph, j) {
+  const m = MISSIONS[mi], J = m.phases[ph].jumps[j]; startMission(mi, ph); const tok = G.token; /* not awaited: it resolves only when the mission ends; the token is taken at once */
+  await new Promise((r) => { const w = () => (G.token !== tok || (G.mode === 'play' && $('loading').hidden) ? r() : setTimeout(w, 50)); w(); }); if (G.token !== tok) return;
+  const b = $('skipBlack'), txt = b.textContent; b.textContent = `체크포인트로 빨리 감는 중… (${J.name})`; b.classList.add('on'); audioHold(true);
+  const dt = 1 / 30, t0 = G.time; let i = 0;
+  while (G.token === tok && G.mode === 'play' && !$('objText').textContent.includes(J.obj) && G.time - t0 < 1500) {
+    P.hp = 100; P.god = true; if (G.colHP != null) G.colHP = 1000; G.paused = false;
+    if (i % 45 === 0) { for (const a of G.actors) if (a.alive && a.team === 'enemy' && !a.puppet && !a.passive) a.hurt(9999, PT); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') v.hurt(99999, 'explosive', PT); }
+    G.time += dt; tick(dt, dt); for (let k = 0; k < 6; k++) await null; if (++i % 300 === 0) await new Promise((r) => setTimeout(r, 0));
+  }
+  P.god = false; b.classList.remove('on'); b.textContent = txt; audioHold(false); hud.subs.innerHTML = '';
+  if (G.token === tok) toast(G.time - t0 >= 1500 ? '체크포인트를 못 찾았어요: ' + J.name : '체크포인트: ' + J.name);
+}
 
 /* ---------------- boot ---------------- */
 addEventListener('unhandledrejection', (e) => { if (e.reason instanceof Abort) e.preventDefault(); });

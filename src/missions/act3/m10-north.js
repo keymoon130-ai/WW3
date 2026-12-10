@@ -129,7 +129,10 @@ defMission({
   build(S) { hgCity({ stationDown: true, gate: 'charred', nyDown: true }); m10RailTown(); m10WestRoofs(); m10Fill(); G.m10F = m10Gwanghwamun(); G.m10Sh = m10Shelter(); },
   phases: [
     /* the ride: 노량진역 → 한강대교 → 한강대로 → 서울역 → 숭례문 → 시청 → 광화문, then down onto the plaza */
-    { name: '노량진 → 한강대교 → 경부선 → 서울역 → 광화문 비행 (게임 중 T = 다음 구간)',
+    { name: '노량진 → 한강대교 (처음부터)',
+      /* checkpoints inside the flight, for the admin panel (F3): reached by playing the flight forward unseen */
+      jumps: [{ name: '노들섬', obj: '노들섬' }, { name: '한강대교 북단', obj: '북단 교차로' }, { name: '한강대로 옥상', obj: '옥상 기관총' }, { name: '용산역 앞', obj: '용산역 앞' },
+        { name: '경부선 이탈', obj: '경부선 선로변' }, { name: '서울역 합류', obj: '서울역에서 본대와' }, { name: '숭례문', obj: '숭례문' }, { name: '광화문 착륙', obj: '광화문 착륙' }],
       setup(S) { S.player(-30, 420, 0); },
       async run(S) {
         G.menMul = 2.4; // their infantry is everywhere (more of them since the column can be lost to them)
