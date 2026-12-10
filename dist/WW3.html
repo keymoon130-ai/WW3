@@ -16162,7 +16162,7 @@ defMission({
   build(S) { hgCity({ stationDown: true, gate: 'charred', nyDown: true }); m10RailTown(); m10WestRoofs(); m10Fill(); G.m10F = m10Gwanghwamun(); G.m10Sh = m10Shelter(); },
   phases: [
     /* the ride: 노량진역 → 한강대교 → 한강대로 → 서울역 → 숭례문 → 시청 → 광화문, then down onto the plaza */
-    {
+    { name: '노량진 → 한강대교 → 경부선 → 서울역 → 광화문 비행 (게임 중 T = 다음 구간)',
       setup(S) { S.player(-30, 420, 0); },
       async run(S) {
         G.menMul = 2.4; // their infantry is everywhere (more of them since the column can be lost to them)
@@ -21439,6 +21439,38 @@ ${wsSlider('wsTbl', '흐림', 0, 8, 0.25, ov.blur, (v) => (+v).toFixed(2))}${wsS
   $('wsTR').onclick = () => { const L = wsLocal(); L.tex[name] = null; wsSave(); for (const t of wsTexTargets(name)) artTexReset(t); wsPickTex(name); };
   prev();
 }
+
+/* ---- admin checkpoint panel (F3): every mission and every one of its checkpoints (phases), one click to start there.
+   A phase is named by its first objective text found in its code (or its own name), so the list keeps up with mission edits by itself ---- */
+function cpPhaseName(ph, i) {
+  if (ph.name) return ph.name;
+  const objIn = (src) => { const m = src.match(/S\.obj\(\s*(['"`])((?:(?!\1).){1,60})\1/); return m && m[2].replace(/\$\{[^}]*\}/g, '…'); };
+  const src = String(ph.run || '') + String(ph.setup || ''); let t = objIn(src);
+  /* not in the phase itself: look one step down, in the mission functions it calls (same script scope, so they can be found by name) */
+  if (!t) for (const [, fn] of src.matchAll(/\b([a-z][A-Za-z0-9]{2,})\(S\b/g)) { let f; try { f = eval(fn); } catch (e) {} if (typeof f === 'function' && (t = objIn(String(f)))) break; }
+  if (!t) { const m = src.match(/S\.(?:say|radio)\(\s*'[^']*',\s*(['"`])((?:(?!\1).){1,40})/); if (m) t = '「' + m[2] + '…」'; }
+  return t || '페이즈 ' + i;
+}
+function cpPanelOpen() {
+  let el = $('cpPanel');
+  if (!el) { el = document.createElement('div'); el.id = 'cpPanel';
+    const st = document.createElement('style'); st.textContent = `#cpPanel{position:fixed;inset:4vh 8vw;z-index:400;background:rgba(8,12,10,.94);border:1px solid #6c8;color:#cfe;font:13px/1.45 'Nanum Gothic Coding',monospace;overflow:auto;padding:14px 18px;border-radius:6px}
+#cpPanel h3{margin:0 0 8px;color:#8f8;font-size:15px}#cpPanel .ms{margin:8px 0 2px;color:#fff;font-weight:bold}#cpPanel .ms.cur{color:#ff6}
+#cpPanel button{margin:2px 4px 2px 0;background:#1b2a22;color:#cfe;border:1px solid #476;border-radius:3px;padding:3px 8px;cursor:pointer;font:inherit}
+#cpPanel button:hover{background:#2e5a40;color:#fff}#cpPanel button.cur{border-color:#ff6;color:#ff6}#cpPanel .hint{color:#8a9;font-size:12px}`;
+    document.head.appendChild(st); document.body.appendChild(el);
+    el.addEventListener('click', (e) => { const b = e.target.closest('button[data-mi]'); if (!b) return; cpPanelClose(true); startMission(+b.dataset.mi, +b.dataset.ph); }); }
+  el.innerHTML = '<h3>체크포인트 이동 (관리자 · F3 / Esc 닫기)</h3><div class="hint">버튼을 누르면 그 체크포인트부터 미션을 다시 시작해요. 이름은 그 구간의 첫 목표 문구예요(없으면 첫 대사). 북쪽으로·인천·수도는 게임 중 T로 구간 안에서 더 건너뛸 수 있어요.</div>' +
+    MISSIONS.map((m, mi) => `<div class="ms${mi === G.missionIdx && G.mode === 'play' ? ' cur' : ''}">${mi}. ${m.title} <span class="hint">(${m.id})</span></div>` +
+      (m.phases || []).map((ph, i) => `<button data-mi="${mi}" data-ph="${i}"${mi === G.missionIdx && i === G.phaseI && G.mode === 'play' ? ' class="cur"' : ''}>${i}. ${cpPhaseName(ph, i)}</button>`).join('')).join('');
+  el.hidden = false; G.cpPanel = true; if (document.pointerLockElement) document.exitPointerLock();
+  const cur = el.querySelector('.ms.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
+}
+function cpPanelClose(going) { const el = $('cpPanel'); if (el) el.hidden = true; G.cpPanel = false; if (!going && G.mode === 'play' && G.paused) resume(); }
+addEventListener('keydown', (e) => {
+  if (e.code === 'F3' && G.admin) { e.preventDefault(); e.stopImmediatePropagation(); if (G.cpPanel) cpPanelClose(); else cpPanelOpen(); return; }
+  if (G.cpPanel && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); cpPanelClose(); }
+}, true);
 
 /* ---------------- boot ---------------- */
 addEventListener('unhandledrejection', (e) => { if (e.reason instanceof Abort) e.preventDefault(); });

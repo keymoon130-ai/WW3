@@ -129,7 +129,7 @@ defMission({
   build(S) { hgCity({ stationDown: true, gate: 'charred', nyDown: true }); m10RailTown(); m10WestRoofs(); m10Fill(); G.m10F = m10Gwanghwamun(); G.m10Sh = m10Shelter(); },
   phases: [
     /* the ride: 노량진역 → 한강대교 → 한강대로 → 서울역 → 숭례문 → 시청 → 광화문, then down onto the plaza */
-    {
+    { name: '노량진 → 한강대교 → 경부선 → 서울역 → 광화문 비행 (게임 중 T = 다음 구간)',
       setup(S) { S.player(-30, 420, 0); },
       async run(S) {
         G.menMul = 2.4; // their infantry is everywhere (more of them since the column can be lost to them)
