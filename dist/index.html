@@ -16862,13 +16862,11 @@ function m10WestRoofs() {
    runs out the mission is failed — "아군을 도우십쇼." Kept up by killing what shoots at it. Runs from the bridge to the landing. */
 function m10ColGuard(S) {
   const tok = G.token, MAX = 1000; G.colHP = MAX; G.colGuard = true;
-  let bar = $('colBar'); if (!bar) { bar = document.createElement('div'); bar.id = 'colBar'; bar.innerHTML = '<span>아군 기갑 행렬</span><i><b></b></i>'; $('hud').appendChild(bar);
-    const st = document.createElement('style'); st.textContent = "#colBar{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:260px;text-align:center;font:12px 'Share Tech Mono','Nanum Gothic Coding',monospace;color:#cfe8c8;text-shadow:0 0 3px #000;pointer-events:none}#colBar i{display:block;height:7px;margin-top:4px;background:rgba(0,0,0,.5);border:1px solid rgba(180,230,170,.5)}#colBar b{display:block;height:100%;background:#7fd36a;transition:width .3s}#colBar.low b{background:#e0a030}#colBar.crit b{background:#e03a2a}#colBar.hit{animation:colHit .35s}@keyframes colHit{0%{filter:brightness(2.2)}100%{filter:none}}"; document.head.appendChild(st); }
-  bar.hidden = false; let flashT = 0;
+  let flashT = 0; /* no bar on screen: the column's strength is unseen, felt through the radio and the burning vehicles */
   const hurt = (d) => { if (!G.colGuard || G.token !== tok || G.cut) return; G.colHP = Math.max(0, G.colHP - d); flashT = 0.35; };
   for (const v of G.colV || []) { const h0 = v.hurt.bind(v); v.hurt = (d, k, src) => { if (src !== PT && v.team === 'ally') hurt(Math.min(60, d * 0.08)); return h0(d, k, src); }; }
   let warned = 0;
-  S.every(0.5, () => { if (G.token !== tok) { bar.hidden = true; return true; } if (!G.colGuard) { bar.hidden = true; return true; }
+  S.every(0.5, () => { if (G.token !== tok || !G.colGuard) return true;
     const col = (G.colV || []).filter((v) => v.alive && v.m.root.parent); if (!col.length) return;
     /* every enemy rifleman within reach of the column with nothing better to do puts rounds into it: tracers you can see from the door */
     let near = 0;
@@ -16880,10 +16878,12 @@ function m10ColGuard(S) {
     /* enemy armour near it turns its guns on the column */
     for (const v of G.vehicles) if (v.alive && v.team === 'enemy' && !v.air && v.armed && v.o.target !== 'veh') { const d = Math.min(...col.map((c) => c.pos.distanceTo(v.pos))); if (d < 220) v.o.target = 'veh'; }
     if (!near) G.colHP = Math.min(MAX, G.colHP + 3); /* the crews put out fires and patch up when nothing is shooting */
-    const k = G.colHP / MAX; bar.querySelector('b').style.width = (k * 100).toFixed(1) + '%'; bar.className = k < 0.25 ? 'crit' : k < 0.5 ? 'low' : ''; if (flashT > 0) { flashT -= 0.5; bar.classList.add('hit'); }
+    const k = G.colHP / MAX; if (flashT > 0) flashT -= 0.5;
     if (k < 0.5 && warned < 1) { warned = 1; S.radio('대대 작전과', '독수리 2-1, 지상 제대 피해 누적. 엄호 강화하라.', { dur: 2.8 }); }
     if (k < 0.25 && warned < 2) { warned = 2; S.sayBg('박도현 중위', '서한준! 행렬이 당하고 있다! 행렬 쪽 적부터 쓸어!', { dur: 2.8 }); }
-    if (G.colHP <= 0 && P.alive) { G.colGuard = false; bar.hidden = true; S.fail('아군을 도우십쇼.'); } });
+    if (G.colHP <= 0 && P.alive) { G.colGuard = false; /* the column goes up, vehicle after vehicle, where we can see it; then the mission is lost */
+      col.forEach((v, i) => S.later(i * 0.45, () => { if (!v.m.root.parent) return; v.o.invuln = false; v.invuln = false; explode(v.pos.clone().add(v3(0, 1.5, 0)), { noPlayer: true, size: 3.4, dmg: 0, vdmg: 0, radius: 1 }); if (v.alive) v.die(); }));
+      S.sayBg('박도현 중위', '행렬이… 행렬이 당했다!', { dur: 2.2 }); S.later(2.6, () => S.fail('아군을 도우십쇼.')); } });
 }
 function m10ColRocket(from, to) { const pr = new Proj('rocket', from, to.clone().sub(from).normalize().multiplyScalar(70), { team: 'enemy', life: 4 }); }
 
