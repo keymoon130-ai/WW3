@@ -94,9 +94,15 @@ function gsWarSky(S) {
 /* the landing's own air: something of ours over the beach every few seconds while the boats go in and the Marines fight up off the sand.
    Gunship pairs come in over the boats and rocket the waterfront, F-35Bs bomb the town behind it, Ospreys and Super Stallions lift
    the next wave inland, a pair of Cobras runs the length of the beach. Every pass its own height, speed, spacing and line */
+/* the radio after a shoot-down: it waits for the missile to be on its way (a few seconds), not ahead of what we see */
+function gsDownRadio(S, call, m0) { m0.onHit = () => S.later(0.8, () => { if (G.mode === 'play') S.radio('항공 통제', `${call} 피격! 추락한다! 휴대용 대공미사일, 마을 쪽이다!`, { dur: 2.8 }); }); } /* said on the hit, not ahead of it */
 function gsLandAir(S) {
   if (G.gsAir && G.gsAir.tok === G.token && G.updaters.includes(G.gsAir.h)) return G.gsAir;
-  let next = 1, last = -1;
+  let next = 1, last = -1, downs = 0, lastDown = G.time;
+  /* now and then one of them is taken by a shoulder-fired missile from the town: at most three a landing, well apart */
+  const mp = () => { if (downs >= 3 || G.time - lastDown < 45 || Math.random() > 0.35) return null; downs++; lastDown = G.time;
+    return { manpads: true, onLaunch: () => { S.later(0.4, () => S.sayBg(pick(['레예스 상병', '밀러 일병', '브룩스 하사']), pick(['스팅어! 아니, 저놈들 휴대용 대공미사일!', '미사일! 마을에서 대공미사일 쐈다!', '옥상에서 미사일! 헬기 노린다!']), { dur: 2 })); },
+      onDown: true }; };
   const shore = () => { const live = aliveEnemies().filter((e) => e.pos.z < -30 && e.pos.z > -130 && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) > 28);
     return live.length && Math.random() < 0.6 ? pick(live) : [rand(-110, 120), rand(-48, -70)]; };
   const inland = () => { let x = rand(-260, 260); if (Math.abs(x) < 30) x += Math.sign(x || 1) * 40; return [x, rand(-170, -440)]; };
@@ -105,13 +111,13 @@ function gsLandAir(S) {
     const bx = P.pos.x + rand(-140, 140), sea = Math.max(P.pos.z, 0) + rand(520, 720);
     if (r === 0) { // two Cobras in over the boats, rockets into the houses on the front
       const n = Math.random() < 0.3 ? 3 : 2; for (let k = 0; k < n; k++) S.later(k * rand(0.5, 1.4), () => { const x = bx + k * rand(14, 26) * (k % 2 ? -1 : 1), y = rand(24, 40);
-        airPass('cobra', [x, y, sea + k * rand(10, 40)], [x + rand(-90, 90), y + rand(4, 14), -900], { speed: rand(47, 56), rockets: [shore(), shore()] }); }); }
+        const m0 = k === 0 ? mp() : null; if (m0) gsDownRadio(S, '바이퍼 2-' + randi(1, 4), m0); airPass('cobra', [x, y, sea + k * rand(10, 40)], [x + rand(-90, 90), y + rand(4, 14), -900], Object.assign({ speed: rand(47, 56), rockets: [shore(), shore()] }, m0 || {})); }); }
     else if (r === 1) { // F-35Bs low and fast, bombs on the town behind the beach
       const n = randi(2, 3), x0 = rand(-200, 200), y0 = rand(70, 120); for (let k = 0; k < n; k++) S.later(k * rand(0.35, 0.8), () => { const [tx, tz] = inland(), [ux, uz] = inland();
         jetPass([x0 + k * rand(25, 45), y0 + k * rand(6, 14), sea + 300], [tx + rand(-60, 60), y0 + rand(20, 50), -1600], { speed: rand(230, 270), bombs: [[tx, tz], [ux, uz]], noPlayer: true, dmg: 0, pool: true }); }); }
     else if (r === 2) { // the next wave lifting inland: Ospreys, staggered
       const n = randi(2, 4), x0 = rand(-260, 220); for (let k = 0; k < n; k++) S.later(k * rand(0.8, 2.2), () => { const y = rand(48, 86), x = x0 + k * rand(20, 36) + rand(-8, 8);
-        airPass('osprey', [x, y, sea + k * rand(20, 60)], [x + rand(-180, 60), y + rand(4, 18), -1300], { tilt: rand(0.8, 1.05), speed: rand(40, 50) }); }); }
+        const m0 = k === n - 1 ? mp() : null; if (m0) gsDownRadio(S, '레이븐 ' + randi(11, 24), m0); airPass('osprey', [x, y, sea + k * rand(20, 60)], [x + rand(-180, 60), y + rand(4, 18), -1300], Object.assign({ tilt: rand(0.8, 1.05), speed: rand(40, 50) }, m0 || {})); }); }
     else if (r === 3) { // a pair of Cobras along the beach, low over the surf, raking the front as they go
       const dir = Math.random() < 0.5 ? 1 : -1, z0 = rand(18, 60); for (let k = 0; k < 2; k++) S.later(k * rand(0.7, 1.3), () => { const y = rand(20, 32), z = z0 + k * rand(10, 22);
         airPass('cobra', [-dir * 700, y, z], [dir * 700, y + rand(2, 10), z + rand(-40, 30)], { speed: rand(46, 54), rockets: [shore(), shore(), shore()] }); }); }

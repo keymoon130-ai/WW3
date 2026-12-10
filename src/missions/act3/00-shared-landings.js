@@ -71,7 +71,10 @@ function airPass(kind, from, to, o = {}) {
   const off = (s) => { const k = clamp(s / L, 0, 1); return A * Math.sin(Math.PI * k) * Math.sin(TAU * s / lam + phi); }; /* metres to the right of the line, s metres along it */
   let s = 0, v = sp * 0.85;
   const snd = makeLoop(kind === 'osprey' ? 'tilt' : 'rotor'); const fired = new Set();
+  const D = o.manpads ? { phase: 0 } : null; /* o.manpads: this one is shot down by a shoulder-fired missile from the town once it is in sight */
   G.updaters.push((dt) => {
+    if (D && D.phase === 2) return airDown(m, D, dt, snd, spin);
+    if (D && D.phase === 0 && s > L * 0.22 && G.mode === 'play') { const pv = m.root.position.clone().project(camera); if (pv.z < 1 && Math.abs(pv.x) < 0.65 && Math.abs(pv.y) < 0.7 && m.root.position.distanceTo(camera.position) < 900) { D.phase = 1; airManpads(m, D, o, () => { D.phase = 2; D.vel = v3(-Math.sin(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2)), 0, -Math.cos(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2))).multiplyScalar(v); if (o.onHit) o.onHit(); }); } }
     t += dt; const vc = sp * (0.85 + 0.15 * smooth(clamp(s / (L * 0.25), 0, 1))), aF = dt > 0 ? (vc - v) / dt : 0; v = vc; s += v * dt; const k = Math.min(1, s / L);
     const la = s + v * 0.25, h = 6, y1 = (off(la + h) - off(la - h)) / (2 * h), y2 = (off(la + h) - 2 * off(la) + off(la - h)) / (h * h), d1 = (off(s + 1) - off(s - 1)) / 2; /* the bend a quarter second ahead, and the heading now */
     base.lerpVectors(a, b, k); const o2 = heliAtt(att, dt, aF, v * v * y2, v, { calm: 0.8 }), w = off(s);
@@ -81,9 +84,35 @@ function airPass(kind, from, to, o = {}) {
     (o.rockets || []).forEach((r, i) => { if (fired.has(i)) return; if (r.pos && !r.alive) return; const [rx, rz] = r.pos ? [r.pos.x, r.pos.z] : r; const d = Math.hypot(m.root.position.x - rx, m.root.position.z - rz); if (d > 150) return; fired.add(i);
       for (let n = 0; n < 4; n++) setGameTimeout(() => { const from = m.root.position.clone().add(v3(n % 2 ? 1.4 : -1.4, -0.8, 0)); const tgt = v3(rx + rand(-5, 5), G.groundAt(rx, rz) + 0.4, rz + rand(-5, 5)); SFX.shot('rocket', from); tracer(from, tgt, [1, 0.7, 0.4], 160);
         setGameTimeout(() => { if (r.pos) tgt.copy(r.pos).setY(r.pos.y + 0.8); explode(tgt, { radius: 7, dmg: 220, vdmg: o.vdmg ?? 260, size: 1.8, noPlayer: true, noAlly: true }); }, Math.max(0.25, from.distanceTo(tgt) / 160)); }, n * 0.16); });
-    if (k >= 1 || G.mode !== 'play') { G.world.remove(m.root); snd.stop(); if (G.mode === 'play') pool.push(m); return true; }
+    if (k >= 1 || G.mode !== 'play') { if (D && D.phase === 1) { D.phase = 3; } G.world.remove(m.root); snd.stop(); if (G.mode === 'play') pool.push(m); return true; }
   });
   return m;
+}
+/* a MANPADS shot at a passing aircraft: a pop and a white streak climbing from a roof or a yard ahead of it, flares spat out too late,
+   then the hit (onHit) */
+function airManpads(m, D, o, onHit) {
+  const ap = m.root.position, fwd = v3(-Math.sin(m.root.rotation.y), 0, -Math.cos(m.root.rotation.y)), rt = v3(-fwd.z, 0, fwd.x);
+  const gx = ap.x + fwd.x * rand(140, 220) + rt.x * rand(-90, 90), gz = ap.z + fwd.z * rand(140, 220) + rt.z * rand(-90, 90), from = v3(gx, Math.max(G.groundAt(gx, gz), hgTopSafe(gx, gz)) + 1.2, gz);
+  const mis = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 6).rotateX(Math.PI / 2), mat('gunM', { color: 0x1a1b1c })); mis.position.copy(from); G.world.add(mis);
+  SFX.shot('rocket', from); for (let i = 0; i < 10; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-3, 3), vy: rand(0, 2), vz: rand(-3, 3), life: rand(1, 2.2), size: 1, size1: 3.5, alpha: 0.5, color: [0.8, 0.78, 0.74], drag: 1.2 });
+  if (o.onLaunch) o.onLaunch(from); const dir = m.root.position.clone().sub(from).normalize(); let t = 0, sp = 60, flares = false; const prev = from.clone();
+  G.updaters.push((dt) => { t += dt; if (!m.root.parent || G.mode !== 'play') { G.world.remove(mis); return true; }
+    const tg = m.root.position.clone(); dir.lerp(tg.clone().sub(mis.position).normalize(), Math.min(1, dt * 4)).normalize(); sp = Math.min(260, sp + dt * 260); mis.position.addScaledVector(dir, sp * dt); mis.lookAt(mis.position.clone().add(dir));
+    FX.heavyTrail(prev, mis.position, 0.45); prev.copy(mis.position); if (Math.random() < 0.6) flashLight(mis.position, 0xffc080, 3, 10, 0.05);
+    const d = mis.position.distanceTo(tg); if (!flares && d < 110) { flares = true; for (let i = 0; i < 14; i++) setGameTimeout(() => { if (!m.root.parent) return; const p = m.root.position; particle({ add: true, x: p.x, y: p.y - 1, z: p.z, vx: rand(-14, 14), vy: rand(-6, 4), vz: rand(-14, 14), life: rand(1.2, 2.2), size: 1.3, size1: 0.6, color: [1, 0.85, 0.5], grav: 4 }); }, i * 0.06); }
+    if (d < 4 || t > 7) { G.world.remove(mis); if (t <= 7) onHit(); return true; } });
+}
+function hgTopSafe(x, z) { try { return typeof hgTop === 'function' ? Math.min(hgTop(x, z, 3), 40) : 0; } catch (e) { return 0; } }
+/* hit: a fireball, the tail gone — it spins and falls trailing fire and black smoke, carrying on the way it flew, into the ground */
+function airDown(m, D, dt, snd, spin) {
+  const r = m.root, p = r.position;
+  if (!D.init) { D.init = true; D.t = 0; if (G.testMode) console.log('PROBE MANPADS hit ' + p.x.toFixed(0) + ',' + p.y.toFixed(0) + ',' + p.z.toFixed(0)); D.spin = rand(1.2, 2) * pick([-1, 1]); explode(p.clone(), { noPlayer: true, size: 3, dmg: 0, vdmg: 0, radius: 1 }); flashLight(p.clone(), 0xffa050, 120, 120, 0.4); SFX.explosion(p, 2);
+    D.trail = [addEmitter(p.clone(), 'smoke', 1.8, 16, 20), addEmitter(p.clone(), 'fire', 1.3, 30, 20)]; }
+  D.t += dt; D.vel.y -= 6.5 * dt; D.vel.x *= 1 - dt * 0.2; D.vel.z *= 1 - dt * 0.2; p.addScaledVector(D.vel, dt); D.spin += Math.sign(D.spin) * dt * 1.6;
+  r.rotation.y += D.spin * dt; r.rotation.x = Math.min(0.6, D.t * 0.15); r.rotation.z = Math.sin(D.t * 2.3) * 0.35; spin(dt * 0.4); for (const e of D.trail) e.pos.copy(p); snd.at(p, 60, 0.9);
+  const gy = G.groundAt(p.x, p.z), hit = p.y <= gy + 1 || (D.t > 0.3 && rayWorld(p.clone().add(v3(0, 1, 0)), v3(0, -1, 0), 2.5).c);
+  if (hit || D.t > 20 || G.mode !== 'play') { for (const e of D.trail) e.life = 0.01; if (hit) { explode(p.clone(), { noPlayer: p.distanceTo(P.pos) > 16, radius: 10, dmg: 80, size: 3.8 }); SFX.explosion(p, 2.5); addEmitter(p.clone().add(v3(0, 1, 0)), 'fire', 1.8, 30, 90); addEmitter(p.clone().add(v3(0, 3, 0)), 'smoke', 2.2, 4, 150); }
+    G.world.remove(r); snd.stop(); return true; } /* the wreck is not flown again */
 }
 /* aircraft that have flown their pass wait here to fly the next: building a gunship or a tiltrotor costs a frame hitch, and the
    landings send one over every few seconds. Per mission start (G.token), since a new world disposes the old geometry */

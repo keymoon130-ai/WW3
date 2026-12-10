@@ -65,7 +65,16 @@ async function m7RpgEscape(S, v) {
   const track = (fn) => { let on = true; G.updaters.push(() => { if (!on) return true; const [y, p] = fn(); P.yaw += angDiff(P.yaw, y) * 0.25; P.pitch += (p - P.pitch) * 0.25; }); return () => { on = false; }; };
   const pathTo = (to, dur, prone) => { const a = P.ride.off.slice(), p0 = P.prone; return S.tween(dur, (k) => { const e = smooth(k); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(a[j], to[j], e); if (prone !== undefined) P.prone = lerp(p0, prone, e); }); };
   /* the hit: the right side forward, a white flash, the hull bucks; we are thrown down out of the hatch onto the compartment floor */
-  G.shake += 2.4; SFX.explosion(v.pos, 3); flashLight(v.pos.clone().add(v3(0, 2, 0)), 0xffb060, 160, 60, 0.35); explode(r.localToWorld(v3(1.4, 1.4, -1.8)), { noPlayer: true, size: 3.2, dmg: 0, vdmg: 0, radius: 1 });
+  /* it has to feel like being inside the blast: a white-out, the crack and the slam right on top of us (no distance delay), the whole
+     hull jumping, the view thrown sideways, a fireball out of the side and through the hatch past our head, sparks and steel flying */
+  G.shake += 3.6; S.white(0.9); SFX.explosion(v.pos, 4.5, false); SFX.explosion(r.localToWorld(v3(1.4, 1.4, -1.8)), 3, false);
+  if (AU.ctx) { tone({ dur: 1.4, f: 55, f2: 22, type: 'sine', gain: 1.4 }); noiseBurst({ dur: 0.5, f: 2400, f2: 400, type: 'bandpass', q: 0.8, gain: 1.1, wet: 0.3 }); noiseBurst({ t: 0.04, dur: 0.35, f: 3800, type: 'bandpass', q: 5, gain: 0.5, wet: 0.2 }); } /* the steel itself ringing */
+  flashLight(v.pos.clone().add(v3(0, 2, 0)), 0xffb060, 260, 70, 0.5);
+  explode(r.localToWorld(v3(1.4, 1.4, -1.8)), { noPlayer: true, size: 4.2, dmg: 0, vdmg: 0, radius: 1 }); S.later(0.12, () => explode(r.localToWorld(v3(0.6, 2.6, -0.4)), { noPlayer: true, size: 2.6, dmg: 0, vdmg: 0, radius: 1 }));
+  { const hp = r.localToWorld(v3(0.45, 2.4, 1.0)); for (let i = 0; i < 30; i++) particle({ add: true, x: hp.x, y: hp.y, z: hp.z, vx: rand(-5, 5), vy: rand(2, 9), vz: rand(-5, 5), life: rand(0.25, 0.7), size: rand(0.5, 1.4), size1: 2.6, color: [1, rand(0.5, 0.75), 0.25], drag: 2 });
+    FX.sparks(hp, 30); for (let i = 0; i < 16; i++) particle({ x: hp.x, y: hp.y, z: hp.z, vx: rand(-3, 3), vy: rand(1, 5), vz: rand(-3, 3), life: rand(1.5, 3), size: 1.2, size1: 4, alpha: 0.7, color: [0.12, 0.11, 0.1], drag: 1.2 }); }
+  { const y0 = P.yaw, p0 = P.pitch; S.tween(0.35, (k) => { const e = 1 - (1 - k) * (1 - k); P.yaw = y0 - 0.55 * e; P.pitch = p0 + 0.4 * e; }); } /* thrown */
+  v.m.root.position.y += 0.35; S.tween(0.5, (k) => { v.m.root.rotation.z = Math.sin(k * Math.PI * 3) * 0.06 * (1 - k); });
   S.take('k21mg'); P.locked = true; P.noFire = true; P.hideVM = true;
   m7HullFire(v); k808Hatch(v, false, 0.25);
   { const o0 = P.ride.off.slice(), fall = [0.25, 0.66, 1.45]; S.tween(0.5, (k) => { for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(o0[j], fall[j], k * k); P.prone = k * 0.7; }, (k) => k).then(() => { G.shake += 1.1; SFX.impact(P.pos.clone()); }); }
@@ -74,8 +83,8 @@ async function m7RpgEscape(S, v) {
   { const y0 = P.yaw, p0 = P.pitch; let t = 0; G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 5), w = (1 - k * 0.6) * 0.07; P.yaw = y0 + angDiff(y0, v.yaw + 0.5) * smooth(k) + Math.sin(t * 1.3) * w; P.pitch = lerp(p0, 0.8, smooth(k)) + Math.sin(t * 0.7 + 1) * w * 0.7; return t >= 5.2; }); }
   await S.wait(1.7); S.fade(0.5, 0.9); S.blur(7, 0.9); await S.wait(1.1);
   /* a hand comes up, flat on the floor, tries to push up; the arm gives and down we go again */
-  handsSet('brace'); S.tween(0.9, (k) => { HANDS.k = k * 0.55; }); await S.wait(0.95);
-  G.shake += 0.35; SFX.impact(P.pos.clone()); HANDS.k = 0; S.fade(0.82, 0.3); S.blur(10, 0.3); await S.wait(1.0);
+  handsSet('floor'); HANDS.strain = 1; S.tween(0.9, (k) => { HANDS.k = smooth(k) * 0.6; }); await S.wait(0.95);
+  G.shake += 0.35; SFX.impact(P.pos.clone()); HANDS.strain = 0; S.tween(0.2, (k) => { HANDS.k = 0.6 * (1 - k); }); S.fade(0.82, 0.3); S.blur(10, 0.3); await S.wait(1.0);
   S.fade(0.35, 1.2); S.blur(4, 1.4); await S.wait(0.7);
   await S.say('서한준', '콜록… 콜록…', { dur: 1.6 });
   /* outside, a fist on the rear door; 한지운's voice through the steel */

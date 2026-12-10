@@ -86,7 +86,8 @@ function updateHUD(dt) {
   if (P.hp < 35 && P.alive) { G.hbT = (G.hbT || 0) - dt; if (G.hbT <= 0) { G.hbT = 0.9; SFX.heartbeat(); } }
   for (const D of dirEls) { if (D.t > 0) { D.t -= dt; D.e.style.opacity = clamp(D.t, 0, 1); } }
   // SAM seeker box
-  { const lb = $('lockBox'); const t = P.lockSeek; if (t && t.alive && (curId() === 'sam' || curId() === 'atgm') && P.ads > 0.8) { const sc = projectToScreen(t.pos); lb.hidden = false; lb.style.transform = `translate(${sc.x}px,${sc.y}px)`; lb.classList.toggle('locked', !!P.lockTgt); lb.textContent = P.lockTgt ? 'LOCK' : ''; } else lb.hidden = true; }
+  { const lb = $('lockBox'); const t = P.lockSeek; if (t && t.alive && curId() === 'sam' && P.ads > 0.8) { const sc = projectToScreen(t.pos); lb.hidden = false; lb.style.transform = `translate(${sc.x}px,${sc.y}px)`; lb.classList.toggle('locked', !!P.lockTgt); lb.textContent = P.lockTgt ? 'LOCK' : ''; } else lb.hidden = true; }
+  jvHud();
   // overlays
   const ov = (w.overlay && P.ads > 0.85 && !G.cut) ? w.overlay : '';
   hud.binoc.className = ov ? 'on ' + ov : '';
@@ -168,4 +169,16 @@ function drawMinimap() {
   // north tick
   const nd = tr(P.pos.x, P.pos.z - 1); const nl = Math.hypot(nd[0], nd[1]) || 1;
   c.fillStyle = '#f0b43c'; c.font = '600 11px "IBM Plex Mono", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('N', W / 2 + nd[0] / nl * R * 0.84, W / 2 + nd[1] / nl * R * 0.84);
+}
+
+/* 유도미사일 boxes: one square per enemy armoured vehicle in range (jvBox), dim when idle, bright and closing in while the seeker
+   counts, solid red with LOCK once locked */
+function jvHud() {
+  const host = $('jvBoxes'); if (!host) return; const pool = jvHud.pool || (jvHud.pool = []); let n = 0;
+  if (curId() === 'atgm' && !G.cut && P.alive && G.mode === 'play') for (const v of G.vehicles) { const b = jvBox(v); if (!b) continue;
+    let e = pool[n]; if (!e) { e = document.createElement('div'); e.className = 'jvb'; e.appendChild(document.createElement('span')); host.appendChild(e); pool.push(e); } n++;
+    const lock = P.lockTgt === v, seek = !lock && P.lockSeek === v && P.lockT > 0, k = seek ? clamp(P.lockT / 1.78, 0, 1) : 0, sh = seek ? 1 + 0.5 * (1 - k) : 1;
+    e.style.display = ''; e.style.transform = `translate(${(b.x - (b.w * sh) / 2).toFixed(1)}px,${(b.y - (b.h * sh) / 2).toFixed(1)}px)`; e.style.width = (b.w * sh).toFixed(1) + 'px'; e.style.height = (b.h * sh).toFixed(1) + 'px';
+    const cl = lock ? 'jvb lock' : seek ? 'jvb seek' : 'jvb'; if (e.className !== cl) e.className = cl; const tx = lock ? 'LOCK' : seek ? Math.round(b.d) + 'm' : ''; if (e.firstChild.textContent !== tx) e.firstChild.textContent = tx; }
+  for (let i = n; i < pool.length; i++) pool[i].style.display = 'none';
 }

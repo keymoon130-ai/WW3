@@ -43,7 +43,7 @@ class Vehicle {
     if (!this.air && o.collide !== false) this.col = addCollider(0, 0, 0, 0, 0, 0, { dyn: true, ref: this });
     if (!this.air) this.pos.y = o.y ?? G.groundAt(x, z);
     this.syncCol();
-    if (type === 'tank' || type === 'apc' || type === 'bmp' || type === 'acv' || type === 'truck' || type === 'bus') this.snd = makeLoop('engine');
+    if (type === 'tank' || type === 'apc' || type === 'bmp' || type === 'acv' || type === 'truck' || type === 'bus') this.snd = makeLoop(type === 'tank' || type === 'apc' || (type === 'bmp' && !o.k808) ? 'diesel-t' : 'diesel');
     if (this.air && type !== 'drone') this.snd = makeLoop('rotor');
     if (type === 'drone') this.snd = makeLoop('engine');
     G.vehicles.push(this);
@@ -147,7 +147,12 @@ class Vehicle {
     this.m.root.traverse((c) => { if (!c.isMesh) return; if (c.material.transparent) { c.visible = false; return; } if (c.material !== basicMat('dronelight', 0xff3020)) c.material = burnt; });
     if (this.m.turret && (this.type === 'tank' || this.type === 'bmp')) { this.m.turret.position.y += 0.4; this.m.turret.rotation.z = rand(-0.3, 0.3); this.m.turret.rotation.y += rand(-0.5, 0.5); }
     if (this.snd) this.snd.stop();
-    if (this.air) { this.falling = true; this.vel.set(rand(-4, 4), -2, rand(-4, 4)); }
+    if (this.air && this.type !== 'drone') { /* a helicopter hit: a fireball, and it goes on flying the way it was going while it falls, spinning up as the tail goes,
+         trailing fire and black smoke all the way down, so it can be followed from far off */
+      this.falling = true; const fv = (this.ovel && this.ovel.lengthSq() > 1 ? this.ovel : this.vel).clone(); fv.y = Math.min(fv.y, 0) - 1; this.vel.copy(fv.clampLength(0, 45)); this.spinR = rand(0.6, 1.2) * pick([-1, 1]); this.fallT = 0;
+      explode(this.pos.clone().add(v3(0, 1, 0)), { noPlayer: true, size: 3.2, dmg: 0, vdmg: 0, radius: 1 }); flashLight(this.pos.clone(), 0xffa050, 120, 90, 0.4);
+      this.trail = [addEmitter(this.pos.clone(), 'smoke', 1.6, 14, 30), addEmitter(this.pos.clone(), 'fire', 1.2, 30, 30)]; }
+    else if (this.air) { this.falling = true; this.vel.set(rand(-4, 4), -2, rand(-4, 4)); }
     if (src === PT || src === 'player') { addKillFeed(this.type === 'tank' ? '전차 격파' : this.type === 'apc' || this.type === 'bmp' ? '장갑차 격파' : this.type === 'drone' ? '드론 격추' : this.air ? '헬기 격추' : '차량 파괴'); G.stats.kills++;
       const ls = G.lastShot; if (ls && G.time - ls.t < 8 && ['rpg', 'atgm', 'sam'].includes(ls.id) && this.type !== 'drone' && this.type !== 'truck') squadOnArmorKill(this); } // our own rocket, not an air strike
     if (this.o.onDeath) this.o.onDeath(this);
@@ -171,7 +176,15 @@ class Vehicle {
   update(dt) {
     const m = this.m;
     if (!this.alive) {
-      if (this.falling) { this.vel.y -= 9.8 * dt; this.pos.addScaledVector(this.vel, dt); m.root.rotation.y += dt * 3; const gy = G.groundAt(this.pos.x, this.pos.z); if (this.pos.y <= gy + 0.5) { this.pos.y = gy + 0.5; this.falling = false; if (this.type !== 'drone') { explode(this.pos.clone(), { radius: 8, dmg: 80, size: 1.8 }); addEmitter(this.pos.clone().add(v3(0, 1, 0)), 'fire', 1.4, 25, 60); addEmitter(this.pos.clone().add(v3(0, 2, 0)), 'smoke', 1, 3, 90); } else this.remove(); } m.root.position.copy(this.pos); }
+      if (this.falling) { this.fallT = (this.fallT || 0) + dt; this.vel.y -= (this.trail ? 6.5 : 9.8) * dt; this.vel.x *= 1 - dt * 0.15; this.vel.z *= 1 - dt * 0.15; this.pos.addScaledVector(this.vel, dt);
+        if (this.trail) { this.spinR += Math.sign(this.spinR) * dt * 2.2; m.root.rotation.y += dt * this.spinR; m.root.rotation.x = Math.min(0.5, this.fallT * 0.12); m.root.rotation.z = Math.sin(this.fallT * 2) * 0.25; for (const e of this.trail) if (e && e.pos) e.pos.copy(this.pos); if (m.rotor) m.rotor.rotation.y += dt * 8; }
+        else m.root.rotation.y += dt * 3;
+        const gy = G.groundAt(this.pos.x, this.pos.z), roof = this.trail && G.colliders ? rayWorld(this.pos.clone().add(v3(0, 1, 0)), v3(0, -1, 0), 2.5) : null;
+        if (this.pos.y <= gy + 0.5 || (roof && roof.c)) { if (!(roof && roof.c)) this.pos.y = gy + 0.5; this.falling = false;
+          if (this.trail) { for (const e of this.trail) if (e) e.life = 0.01; this.trail = null; explode(this.pos.clone(), { radius: 10, dmg: 80, size: 3.6, noPlayer: this.pos.distanceTo(P.pos) > 14 }); SFX.explosion(this.pos, 2.4); flashLight(this.pos.clone().add(v3(0, 3, 0)), 0xff9040, 160, 110, 0.6);
+            for (let i = 0; i < 20; i++) particle({ add: true, x: this.pos.x, y: this.pos.y + 1, z: this.pos.z, vx: rand(-12, 12), vy: rand(4, 16), vz: rand(-12, 12), life: rand(0.6, 1.6), size: rand(0.8, 2), size1: 3, color: [1, 0.6, 0.25], drag: 1, grav: 9.8 });
+            addEmitter(this.pos.clone().add(v3(0, 1, 0)), 'fire', 1.8, 30, 90); addEmitter(this.pos.clone().add(v3(0, 3, 0)), 'smoke', 2.2, 4, 150); }
+          else if (this.type !== 'drone') { explode(this.pos.clone(), { radius: 8, dmg: 80, size: 1.8 }); addEmitter(this.pos.clone().add(v3(0, 1, 0)), 'fire', 1.4, 25, 60); addEmitter(this.pos.clone().add(v3(0, 2, 0)), 'smoke', 1, 3, 90); } else this.remove(); } m.root.position.copy(this.pos); }
       return;
     }
     // path follow
@@ -265,7 +278,9 @@ class Vehicle {
         const lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k; m.root.position.x += Math.cos(this.yaw) * lat; m.root.position.z -= Math.sin(this.yaw) * lat; m.root.position.y += Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
         } } /* its roll and nose wallow are in heliAtt now */
     this.syncCol();
-    if (this.snd) this.snd.at(this.pos, this.air ? 70 : 30, this.type === 'drone' ? 0.25 : this.air ? 1.2 : 0.7, this.type === 'drone' ? 140 : moving ? 46 : 34);
+    if (this.snd && !this.air && this.type !== 'drone') { const E = engineTick(this, dt), rid = P.ride && P.ride.obj === m.root; const d2 = this.pos.distanceToSquared(camera.position);
+      if (d2 < 260 * 260) { this.snd.at(this.pos, rid ? 14 : 30, (0.55 + 0.45 * E.l) * (0.75 + 0.35 * E.r) * (rid ? 0.75 : 0.8)); this.snd.eng(E.r, E.l, E.sp); } else this.snd.set(0, 0); }
+    else if (this.snd) this.snd.at(this.pos, this.air ? 70 : 30, this.type === 'drone' ? 0.25 : this.air ? 1.2 : 0.7, this.type === 'drone' ? 140 : moving ? 46 : 34);
     // drone kamikaze
     if (this.type === 'drone' && this.o.dive) {
       const t = this.o.dive; if (this.pos.distanceTo(t) < 4) { this.alive = false; explode(this.pos.clone(), { radius: 9, dmg: 160, size: 1.5 }); this.remove(); if (this.o.onImpact) this.o.onImpact(this); return; }
@@ -375,4 +390,13 @@ function heliAtt(st, dt, aF, aR, vF, o = {}) {
   const out = st.out || (st.out = {});
   out.pitch = clamp(p, -18 * HA_D, 22 / 7 * HA_D) + vib + Math.sin(t * 0.53 + ph) * 0.011 * c; out.roll = clamp(r, -(o.rcap ?? 35) * HA_D, (o.rcap ?? 35) * HA_D) + vib * 0.7 + Math.sin(t * 0.41 + ph * 1.3) * 0.015 * c; /* the springs overshoot a little, never past the limits */
   out.dy = dip + (Math.sin(t * 0.37 + ph * 0.7) * 0.22 + Math.sin(t * 113 + ph) * 0.006) * c; return out;
+}
+
+/* resolves once a point is where the player can see it (on screen, in range, not behind a building) or after maxT seconds:
+   scripted shoot-downs wait for it, so what the radio calls is in front of us rather than behind our back */
+function whenSeen(getPos, maxT = 10, range = 1100) {
+  const t0 = G.time, tok = G.token, pv = v3(); let chk = 0;
+  return new Promise((res) => G.updaters.push((dt) => { if (G.token !== tok) { res(false); return true; } const p = getPos(); if (!p) { res(false); return true; } if (G.time - t0 > maxT) { res(false); return true; }
+    pv.copy(p).project(camera); if (pv.z > 1 || Math.abs(pv.x) > 0.7 || Math.abs(pv.y) > 0.75 || p.distanceTo(camera.position) > range) return;
+    if ((chk = (chk + 1) % 4) !== 0) return; const d = p.clone().sub(camera.position), L = d.length(); d.divideScalar(L); const r = rayWorld(camera.position, d, L - 8); if (r.c && r.t < L - 8) return; res(true); return true; }));
 }

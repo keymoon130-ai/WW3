@@ -105,6 +105,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   const m = MISSIONS[idx]; if (!m) return;
   lockPointer(); initAudio(); stopMusic();
   abortScripts(); G.token++; const tok = G.token;
+  G.pShotT = -9; P.spin = 0; MS.l = MS.r = false; /* the last mission's shot time outlived it: a new clock read it as firing right now (the door gun roared at the start) */
   if (m.id === 'p' && phase === 0) { try { store.set('tumen_fallen', []); } catch (e) {} }
   if (m.id === 'p' && phase === 0 && !G.testMode && !window.__skipNews) { hideScreens(); await playNews(); if (tok !== G.token) return; }
   if (!keepSub || !G.cpSub || G.cpSub.key !== idx + ':' + phase) G.cpSub = null;
@@ -134,7 +135,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   setObjective(''); hud.subs.innerHTML = ''; $('fade').style.transition = 'none'; $('fade').style.opacity = phase === 0 && m.card !== false ? 1 : 0;
   if (AU.wind) AU.wind.set((G.env.windSnd ?? 0.4) * 0.35);
   $('loading').hidden = true; $('hud').hidden = false;
-  G.mode = 'play'; G.paused = false;
+  G.mode = 'play'; G.paused = false; audioHold(false);
   lockPointer();
   try {
     const ph0 = m.phases[phase];

@@ -44,6 +44,9 @@ function handsUpdate(dt) {
       const k = HANDS.k || 0, j = Math.max(0, Math.sin(t * 8)) * 0.02 * (1 - k); at.set(s * 0.16, -0.09 + Math.sin(t * 2 + s) * 0.004, -0.4 - k * 0.14 - j); r.set(1.5, 0, s * -0.12); }
     else if (m === 'reach') { // one hand out for someone to grab, the other on the floor
       if (s < 0) { at.set(-0.15, -0.2, -0.38); r.set(1.1, 0, 0.2); } else { const k = HANDS.k || 0; at.set(0.05, -0.06 + k * 0.03, -0.46 - k * 0.06 + Math.sin(t * 5) * 0.006); r.set(0.4, 0, -0.5); } }
+    else if (m === 'floor') { // knocked flat: both palms planted wide on the floor; HANDS.k pushes up (elbows lock, the arms tremble with the effort), HANDS.strain shakes them
+      const k = HANDS.k || 0, tr = (0.004 + (HANDS.strain || 0) * 0.008) * Math.sin(t * 23 + s * 2) * k, sp = s * (0.27 - k * 0.04);
+      at.set(sp + tr, -0.27 + k * 0.07 + tr * 0.5, -0.36 - k * 0.04 + (s > 0 ? 0.03 : 0)); r.set(1.35 - k * 0.15, s * -0.15, s * 0.45); }
     else if (m === 'brace') { // after a blast: a hand on the ground, the other brushing dust off the sleeve, then pushing up
       if (s < 0) { at.set(-0.15, -0.2 + HANDS.k * 0.06, -0.38); r.set(1.1, 0, 0.2); } else { const b = Math.sin(t * 9) * 0.06 * (1 - HANDS.k); at.set(0.06 + b, -0.15, -0.34); r.set(0.2, -0.6, -0.6); } }
     // place the hand and stretch the sleeve from the shoulder to the wrist

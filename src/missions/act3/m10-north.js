@@ -132,9 +132,8 @@ defMission({
     {
       setup(S) { S.player(-30, 420, 0); },
       async run(S) {
-        G.menMul = 1.8; // their infantry is everywhere
+        G.menMul = 2.4; // their infantry is everywhere (more of them since the column can be lost to them)
         m10RadioNet(S); m10Retakes(S); m10CAS(S);
-        S.later(9, () => S.sayBg('한지운 하사', '노량진역… 저기서 마지막 열차 탔었지. 반은 아직 저렇게 주저앉아 있네.', { radio: true, dur: 3.4 }));
         await m10Flight(S);
         G.menMul = 1; G.hitMul = 1;
         const T = RT.total, F = G.m10F;

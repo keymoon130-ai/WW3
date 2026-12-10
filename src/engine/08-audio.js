@@ -4,10 +4,12 @@ function initAudio() {
   if (AU.ctx) { if (AU.ctx.state !== 'running') AU.ctx.resume(); return; }
   const c = new (window.AudioContext || window.webkitAudioContext)(); AU.ctx = c;
   AU.master = c.createGain(); AU.master.gain.value = SET.vol; AU.master.connect(c.destination);
-  const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.connect(AU.master);
+  /* AU.hold: everything (effects and music) passes through it, so pausing can silence the whole game at once and un-pausing bring it back */
+  AU.hold = c.createGain(); AU.hold.connect(AU.master);
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.connect(AU.hold);
   AU.out = comp;
   AU.sfx = c.createGain(); AU.sfx.connect(comp);
-  AU.music = c.createGain(); AU.music.gain.value = SET.music * 0.5; AU.music.connect(AU.master);
+  AU.music = c.createGain(); AU.music.gain.value = SET.music * 0.5; AU.music.connect(AU.hold);
   // reverb
   const len = c.sampleRate * 2.2, ir = c.createBuffer(2, len, c.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
@@ -86,12 +88,28 @@ const SFX = {
     else if (kind === 'pistol') { noiseBurst({ t: delay, dur: 0.12, f: 4200, gain: 0.7 * g, pan: sp.pan }); tone({ t: delay, dur: 0.08, f: 200, f2: 60, gain: 0.5 * g }); }
     else if (kind === 'sd') { noiseBurst({ t: delay, dur: 0.07, f: 1800, type: 'bandpass', q: 1.2, gain: 0.35 * g, pan: sp.pan, wet: 0.05 }); tone({ t: delay, dur: 0.05, f: 90, f2: 40, gain: 0.25 * g }); }
     else if (kind === 'mg') { noiseBurst({ t: delay, dur: 0.12, f: Math.min(2400, sp.lp), gain: 0.85 * g, pan: sp.pan, wet: 0.6 }); tone({ t: delay, dur: 0.1, f: 90, f2: 40, gain: 0.6 * g, pan: sp.pan }); }
+    else if (kind === 'hmg') { /* a heavy mounted gun under our own hands (K6 / M2 / M60D): crack, a chest-thump, the receiver's clank and the roll of it off the street — as hard as the door minigun */
+      const n = (AU.hmgN = (AU.hmgN || 0) + 1);
+      noiseBurst({ t: delay, dur: 0.06, f: 5200, type: 'highpass', gain: 0.75 * g, pan: sp.pan, wet: 0.2 });
+      noiseBurst({ t: delay, dur: 0.2, f: Math.min(1500, sp.lp), f2: 300, type: 'lowpass', gain: 1.35 * g, pan: sp.pan, att: 0.001, wet: 0.55 });
+      tone({ t: delay, dur: 0.16, f: 82, f2: 34, type: 'sine', gain: 1.25 * g, pan: sp.pan }); tone({ t: delay, dur: 0.26, f: 46, f2: 30, type: 'sine', gain: 0.8 * g, pan: sp.pan });
+      noiseBurst({ t: delay + 0.012, dur: 0.05, f: 3300, type: 'bandpass', q: 6, gain: 0.32 * g, pan: sp.pan, wet: 0.05 });
+      if (n % 2 === 0) noiseBurst({ t: delay + 0.04, dur: 1.3, f: 420, f2: 120, type: 'lowpass', gain: 0.4 * g, pan: sp.pan, att: 0.02, wet: 0.95, brown: true }); }
     else if (kind === 'rpg') { noiseBurst({ t: delay, dur: 0.9, f: 1800, f2: 300, gain: 0.9 * g, pan: sp.pan, att: 0.01, wet: 0.5 }); tone({ t: delay, dur: 0.25, f: 80, f2: 30, gain: 0.7 * g }); }
     else if (kind === 'cannon') { noiseBurst({ t: delay, dur: 1.2, f: Math.min(1400, sp.lp), f2: 120, gain: 1.2 * g, pan: sp.pan, att: 0.004, wet: 0.7, brown: false }); tone({ t: delay, dur: 0.5, f: 60, f2: 25, gain: 1 * g, pan: sp.pan });
       const far = spatial(pos, 150); if (sp.d > 60) { noiseBurst({ t: delay, dur: 2.4, f: 240, f2: 70, type: 'lowpass', gain: 0.75 * far.g, pan: far.pan, att: 0.02, wet: 0.85 }); tone({ t: delay, dur: 1.3, f: 44, f2: 22, type: 'sine', gain: 0.65 * far.g, pan: far.pan }); } }
     else if (kind === 'rocket') { noiseBurst({ t: delay, dur: 0.95, f: 2600, f2: 520, type: 'bandpass', q: 0.9, gain: 0.85 * g, pan: sp.pan, att: 0.008, wet: 0.45 }); tone({ t: delay, dur: 0.16, f: 190, f2: 60, gain: 0.55 * g, pan: sp.pan }); noiseBurst({ t: delay + 0.05, dur: 0.6, f: 900, f2: 300, type: 'lowpass', gain: 0.4 * g, pan: sp.pan, wet: 0.3 }); }
     else if (kind === 'flak') { noiseBurst({ t: delay, dur: 0.1, f: 3000, gain: 0.7 * g, pan: sp.pan }); tone({ t: delay, dur: 0.09, f: 110, f2: 45, gain: 0.7 * g }); }
   },
+  /* 유도미사일: the soft launch — a hollow thump as the round is kicked out of the tube */
+  javPop() { if (!AU.ctx) return; tone({ dur: 0.22, f: 120, f2: 48, type: 'sine', gain: 1.1 }); noiseBurst({ dur: 0.18, f: 900, f2: 200, type: 'lowpass', gain: 0.9, wet: 0.35 }); noiseBurst({ t: 0.01, dur: 0.05, f: 2600, type: 'bandpass', q: 3, gain: 0.35, wet: 0.1 }); },
+  /* …and the motor lighting a beat later: 피슝 — a rising, tearing whoosh with a whistle sweeping up through it */
+  jav(pos) { if (!AU.ctx) return; const sp = spatial(pos, 30);
+    noiseBurst({ dur: 0.08, f: 3000, type: 'highpass', gain: 0.8 * sp.g, pan: sp.pan, wet: 0.2 });
+    noiseBurst({ dur: 1.6, f: 700, f2: 3600, type: 'bandpass', q: 1.1, gain: 1.15 * sp.g, pan: sp.pan, att: 0.02, wet: 0.5 });
+    tone({ dur: 1.1, f: 900, f2: 2600, type: 'sawtooth', gain: 0.12 * sp.g, pan: sp.pan, att: 0.03, wet: 0.4 });
+    tone({ dur: 0.5, f: 95, f2: 40, type: 'sine', gain: 0.9 * sp.g, pan: sp.pan });
+    noiseBurst({ t: 0.25, dur: 2.2, f: 600, f2: 150, type: 'lowpass', gain: 0.45 * sp.g, pan: sp.pan, att: 0.1, wet: 0.9, brown: true }); },
   explosion(pos, big = 1, delayed = true) {
     if (!AU.ctx) return; const sp = spatial(pos, 60 * big); const delay = delayed ? sp.d / 340 : 0; const g = Math.min(1.6, sp.g * big);
     if (g < 0.01) return;
@@ -154,23 +172,91 @@ function makeLoop(kind) {
   else if (kind === 'sea') { const s = c.createBufferSource(); s.buffer = AU.noise; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 700; const l = c.createOscillator(); l.frequency.value = 0.12; const lg = c.createGain(); lg.gain.value = 0.5; const am = c.createGain(); am.gain.value = 0.6; l.connect(lg); lg.connect(am.gain); s.connect(f); f.connect(am); am.connect(out); s.start(); l.start(); nodes = [s, l]; }
   else if (kind === 'fire') { const s = c.createBufferSource(); s.buffer = AU.noise; s.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1200; f.Q.value = 0.4; s.connect(f); f.connect(out); s.start(); nodes = [s]; }
   else if (kind === 'hum') { const o = c.createOscillator(); o.type = 'sine'; o.frequency.value = 110; o.connect(out); o.start(); nodes = [o]; }
+  let D = null; if (kind === 'diesel' || kind === 'diesel-t') D = dieselVoice(c, out, kind === 'diesel-t');
+  if (D) nodes = D.nodes;
   if (pan) { out.connect(pan); pan.connect(AU.sfx); } else out.connect(AU.sfx);
   const L = {
     vol: 0,
     set(v, p = 0, pitch) { const t = c.currentTime; out.gain.setTargetAtTime(v, t, 0.1); if (pan) pan.pan.setTargetAtTime(p, t, 0.1); if (pitch && out._o) out._o.frequency.setTargetAtTime(pitch, t, 0.2); },
     at(pos, ref, base = 1, pitch) { const sp = spatial(pos, ref); this.set(sp.g * base, sp.pan, pitch); },
+    /* a diesel: rpm 0..1 (idle..red line), load 0..1 (closed..full throttle), speed m/s (tracks / tyres) */
+    eng(rpm, load, spd) { if (D) D.set(rpm, load, spd); },
     stop() { if (L.dead) return; L.dead = true; const i = AU.loops.indexOf(L); if (i >= 0) AU.loops.splice(i, 1); try { out.gain.setTargetAtTime(0, c.currentTime, 0.1); setTimeout(() => { nodes.forEach((n) => { try { n.stop(); } catch (e) {} }); out.disconnect(); }, 600); } catch (e) {} },
   };
   if (kind !== 'wind') (AU.loops = AU.loops || []).push(L); // every engine, rotor, sea… is known, so leaving a mission can silence them all
   return L;
 }
+/* a big diesel, built from what makes one sound like one: the firing pulse (a narrow pulse train at the firing frequency, through
+   a soft clip, then a low-pass that opens with throttle - a loaded engine is brighter and harsher, a coasting one dull), a sub an
+   octave below (the block and the exhaust), combustion rumble (brown noise gated by the firing pulse, so it chugs), the turbo whine
+   that rises with rpm and only sings under load, intake/exhaust hiss with load, and for a tracked vehicle the clank of track links
+   (noise struck at a rate that follows ground speed) or for a wheeled one the tyre roar. Everything is set together from rpm and load. */
+function dieselVoice(c, out, tracked) {
+  const N = []; const mk = (t, f) => { const o = c.createOscillator(); o.type = t; o.frequency.value = f; o.start(); N.push(o); return o; };
+  const noise = (buf) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.start(Math.random()); N.push(s); return s; };
+  const gain = (v) => { const g = c.createGain(); g.gain.value = v; return g; }, filt = (type, f, q = 0.7) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
+  /* firing pulse: two detuned saws through a soft clip */
+  const f0 = tracked ? 34 : 40, p1 = mk('sawtooth', f0), p2 = mk('sawtooth', f0 * 1.007), pm = gain(0.5), sh = c.createWaveShaper();
+  const cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 3.2) * 0.8; } sh.curve = cv;
+  p1.connect(pm); p2.connect(pm); pm.connect(sh); const tone = filt('lowpass', 300, 2.2), toneG = gain(0.32); sh.connect(tone); tone.connect(toneG); toneG.connect(out);
+  /* sub an octave down */
+  const sub = mk('sine', f0 / 2), subG = gain(0.5); sub.connect(subG); subG.connect(out);
+  /* combustion rumble: brown noise, gated by the firing rate */
+  const rn = noise(AU.brown), rf = filt('bandpass', 140, 0.9), rgate = gain(0.4), lfo = mk('square', f0 / 2), lfoG = gain(0.35); rn.connect(rf); rf.connect(rgate); lfo.connect(lfoG); lfoG.connect(rgate.gain); const rG = gain(0.9); rgate.connect(rG); rG.connect(out);
+  /* turbo whine and hiss */
+  const tw = mk('sine', 1400), twG = gain(0); tw.connect(twG); twG.connect(out);
+  const hs = noise(AU.noise), hf = filt('bandpass', 2600, 0.6), hG = gain(0); hs.connect(hf); hf.connect(hG); hG.connect(out);
+  /* tracks: link clank struck at a rate set by speed; wheels: tyre roar */
+  let tk = null, tkG = gain(0); { const s = noise(AU.noise), f = filt(tracked ? 'bandpass' : 'lowpass', tracked ? 900 : 420, tracked ? 1.4 : 0.6), am = gain(tracked ? 0.2 : 1); s.connect(f); f.connect(am); am.connect(tkG); tkG.connect(out);
+    if (tracked) { tk = mk('square', 4); const kg = gain(0.8); tk.connect(kg); kg.connect(am.gain); } }
+  const D = { nodes: N, r: 0.2, l: 0.3,
+    set(rpm, load, spd) {
+      const t = c.currentTime, f = f0 * (1 + rpm * 3.6), k = 0.09;
+      p1.frequency.setTargetAtTime(f, t, k); p2.frequency.setTargetAtTime(f * 1.007, t, k); sub.frequency.setTargetAtTime(f / 2, t, k); lfo.frequency.setTargetAtTime(f / 2, t, k);
+      rf.frequency.setTargetAtTime(110 + f * 1.3, t, k);
+      tone.frequency.setTargetAtTime(160 + 260 * rpm + 2100 * load * (0.4 + rpm), t, 0.07); tone.Q.setTargetAtTime(1.2 + load * 2.5, t, 0.1);
+      toneG.gain.setTargetAtTime(0.16 + 0.3 * load, t, 0.07); rG.gain.setTargetAtTime(0.55 + 0.7 * load, t, 0.08); subG.gain.setTargetAtTime(0.35 + 0.3 * load + 0.15 * rpm, t, 0.1);
+      tw.frequency.setTargetAtTime(900 + 3800 * rpm * rpm, t, 0.25); twG.gain.setTargetAtTime(0.022 * load * rpm + 0.004 * rpm, t, 0.2);
+      hG.gain.setTargetAtTime(0.03 + 0.12 * load * (0.3 + rpm), t, 0.1);
+      const v = Math.abs(spd || 0); tkG.gain.setTargetAtTime(tracked ? clamp(v / 6, 0, 1) * 0.5 : clamp(v / 14, 0, 1) * 0.55, t, 0.15); if (tk) tk.frequency.setTargetAtTime(1 + v * 2.6, t, 0.15);
+    } };
+  return D;
+}
+/* every vehicle's engine reads how it is really moving: a gearbox (each gear a speed band; rpm climbs through it, drops on the
+   change-up with a short throttle lift), load from the acceleration it is asking for, idle when it stands. Smoothed, so it is a
+   machine labouring and settling, not a number. */
+function engineTick(v, dt) {
+  const E = v.eng || (v.eng = { r: 0.15, l: 0.2, g: 0, shift: 0, op: v.pos.clone(), sp: 0, a: 0 });
+  if (dt <= 0) return E; const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+  const sp = ((v.pos.x - E.op.x) * fx + (v.pos.z - E.op.z) * fz) / dt; E.op.copy(v.pos); const spd = Math.abs(sp) > 60 ? E.sp : sp;
+  const a = (spd - E.sp) / dt; E.sp += (spd - E.sp) * (1 - Math.exp(-dt / 0.12)); E.a += (clamp(a, -12, 12) - E.a) * (1 - Math.exp(-dt / 0.25));
+  const tracked = v.type === 'tank' || v.type === 'apc' || (v.type === 'bmp' && !v.o.k808), bands = tracked ? [0, 2.5, 5.5, 9, 13.5, 99] : [0, 3, 6.5, 11, 16, 99];
+  const s = Math.abs(E.sp); let g = E.g; while (g < bands.length - 2 && s > bands[g + 1] + 0.4) { g++; E.shift = 0.32; } while (g > 0 && s < bands[g] - 0.6) g--; E.g = g;
+  const lo = bands[g], hi = g === bands.length - 2 ? (tracked ? 20 : 26) : bands[g + 1], fr = clamp((s - lo) / (hi - lo), 0, 1);
+  const moving = s > 0.25, accel = E.a * Math.sign(E.sp || 1);
+  let rT = moving ? 0.3 + 0.62 * fr : 0.12, lT = !v.alive ? 0 : moving ? clamp(0.32 + accel / 2.2, 0.04, 1) : 0.18;
+  if (!moving && (v.cs || 0) > 0.05) { rT = 0.42; lT = 0.85; } /* pulling away: clutch slipping, revs up before the wheels move */
+  if (E.shift > 0) { E.shift -= dt; lT *= 0.15; rT *= 0.82; }
+  if (accel < -0.6) lT = 0.05; rT += lT * 0.06;
+  E.r += (rT - E.r) * (1 - Math.exp(-dt / (rT > E.r ? 0.22 : 0.35))); E.l += (lT - E.l) * (1 - Math.exp(-dt / 0.12));
+  return E;
+}
 /* leaving a mission (to the menu, or restarting): every engine, rotor and sea loop and every jet stops */
 /* every sound effect (shots, blasts, engines, rotors) runs through AU.sfx: turn it down so a piece of music can carry a moment, then back */
 function duckSfx(level, secs = 2) { if (!AU.ctx) return; const g = AU.sfx.gain, t = AU.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(level, t, Math.max(0.05, secs / 3)); }
 function stopAllSounds() {
-  if (!AU.ctx) return; duckSfx(1, 0.1); for (const L of [...(AU.loops || [])]) L.stop(); AU.loops = [];
+  if (!AU.ctx) return; for (const L of [...(AU.loops || [])]) L.stop(); AU.loops = [];
   for (const v of AU.jets || []) v.stop(); AU.jets = [];
+  /* and anything else still sounding (a door gun's motor, a fire, a reverb tail fed by one): the effects bus and the reverb send are
+     swapped for fresh ones and the old ones faded and cut loose, so nothing from the mission carries on under the menu */
+  const c = AU.ctx, t = c.currentTime, oldS = AU.sfx, oldR = AU.revIn;
+  oldS.gain.cancelScheduledValues(t); oldS.gain.setTargetAtTime(0, t, 0.04); oldR.gain.setTargetAtTime(0, t, 0.04);
+  setTimeout(() => { try { oldS.disconnect(); oldR.disconnect(); } catch (e) {} }, 400);
+  AU.sfx = c.createGain(); AU.sfx.connect(AU.out); AU.revIn = c.createGain(); AU.revIn.gain.value = 0.35; AU.revIn.connect(AU.rev);
+  if (AU.wind) { AU.wind.stop && AU.wind.stop(); } AU.wind = makeLoop('wind'); audioHold(false);
 }
+/* pause: the whole mix fades out (loops would otherwise drone on, their last sound held, while the game stands still) and comes back on resume */
+function audioHold(on) { if (!AU.ctx || !AU.hold) return; const t = AU.ctx.currentTime; AU.hold.gain.cancelScheduledValues(t); AU.hold.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.03 : 0.08); }
 function startAmbience() { AU.wind = makeLoop('wind'); }
 const MUSIC = { nodes: [], playing: null, fileGain: 0.8 }; // fileGain: a recorded track against the built-in score's level
 /* a recorded track from media/ (kind = its file name): streamed through the music bus at the score's level and looped; if the
@@ -186,6 +272,7 @@ function playMusicFile(file) {
 function playMusic(kind) {
   if (!AU.ctx) return; dmStop(); if (MUSIC.playing === kind) return; stopMusic(); MUSIC.playing = kind;
   if (/\.(mp3|ogg|m4a)$/.test(kind)) { playMusicFile(kind); return; }
+  if (kind !== 'title') return; /* the built-in synth score is off in the game (the user disliked it); recorded tracks only, until the user's own arrive */
   const c = AU.ctx; const out = c.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(1, c.currentTime, 1.5); out.connect(AU.music);
   const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = kind === 'sad' ? 900 : 1200; f.connect(out);
   const rv = c.createGain(); rv.gain.value = 0.6; f.connect(rv); rv.connect(AU.revIn);
@@ -212,6 +299,7 @@ function dmVoice(t, { f, f2, type = 'sawtooth', dur = 0.2, gain = 0.1, att = 0.0
   node.connect(g); g.connect(dest || DM.out); src.start(t, noise ? Math.random() : 0); src.stop(t + dur + 0.05); src.onended = () => { DM.voices--; };
 }
 function dmStart() {
+  return; /* the built-in combat score is off (the user disliked it): missions are scored with recorded tracks only */
   if (!AU.ctx || DM.on) return; const c = AU.ctx; DM.on = true;
   const out = c.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(1, c.currentTime, 1.2); out.connect(AU.music); DM.out = out;
   const rv = c.createGain(); rv.gain.value = 0.3; rv.connect(AU.revIn); DM.rv = rv;

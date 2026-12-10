@@ -1,0 +1,9 @@
+/* PRE for probe-run.cjs: installs a per-frame hook in the game (via __T.ev) that records the ride helicopter's height over game time:
+   every 30 s it prints the height range, how often it turned from climbing to sinking (or back) by more than 3 m, and any moment it
+   came within 6 m of something standing at its height (colliders, the 북쪽으로 fill blocks) */
+setInterval(() => { try { if (!window.__T) return; __T.ev(`(() => { if (G.__haTok === G.token) return; G.__haTok = G.token; const A = { ys: [], bad: [], t0: G.time };
+  G.updaters.push(() => { if (G.__haTok !== G.token) return true; if (!P.ride || !P.ride.obj || !P.ride.frame) return; const p = P.ride.obj.position, y = p.y; A.ys.push(y);
+    let dmin = 1e9; for (const c of G.colliders) { if (c.max.y < y - 3 || c.min.y > y + 4) continue; const dx = Math.max(c.min.x - p.x, 0, p.x - c.max.x), dz = Math.max(c.min.z - p.z, 0, p.z - c.max.z); dmin = Math.min(dmin, Math.hypot(dx, dz)); }
+    const ft = typeof m10FillTop === 'function' ? m10FillTop(p.x, p.z, 6) : 0; if (dmin < 6 || ft > y - 3) A.bad.push('t=' + (G.time | 0) + ' (' + (p.x | 0) + ',' + (y | 0) + ',' + (p.z | 0) + ') col ' + dmin.toFixed(1) + ' fill ' + (ft | 0));
+    if (G.time - A.t0 > 30) { let rev = 0, dir = 0, ext = A.ys[0]; for (const yy of A.ys) { if (dir >= 0 && yy < ext - 3) { if (dir > 0) rev++; dir = -1; ext = yy; } else if (dir <= 0 && yy > ext + 3) { if (dir < 0) rev++; dir = 1; ext = yy; } else if (dir > 0) ext = Math.max(ext, yy); else if (dir < 0) ext = Math.min(ext, yy); }
+      console.log('PROBE ALT t=' + (A.t0 | 0) + '-' + (G.time | 0) + ' y ' + (Math.min(...A.ys) | 0) + '-' + (Math.max(...A.ys) | 0) + ' reversals ' + rev + (A.bad.length ? ' CLOSE ' + A.bad.length + ' ' + A.bad.slice(0, 3).join(' | ') : '')); A.ys = []; A.bad = []; A.t0 = G.time; } }); })()`); } catch (e) {} }, 200);

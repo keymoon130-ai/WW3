@@ -80,7 +80,7 @@ defMission({
         S.obj('벙커에서 유도미사일 챙기기', [0, 24]);
         await S.use([0, 25], 'K-AT 유도미사일 챙기기', 3, { y: G.groundAt(0, 25) + 1 });
         S.give('atgm');
-        S.hint('<kbd>우클릭</kbd> 조준 → 전차를 2초 겨눠 잠금(LOCK) → 발사, 위에서 내리꽂아요', 7);
+        S.hint('전차의 네모 박스를 조준점 안에 넣고 기다리면 잠금(LOCK) → <kbd>좌클릭</kbd> 발사, 위에서 내리꽂아요', 7);
         const tanks = [];
         const mk = (x, z, path) => { const t = new Vehicle('tank', x, z, { path, speed: 3.2, reload: 9, range: 100 }); tanks.push(t); return t; };
         mk(-20, -260, [[-20, -120], [-15, -40]]); mk(20, -280, [[18, -130], [15, -45]]);

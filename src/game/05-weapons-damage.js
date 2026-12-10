@@ -18,14 +18,20 @@ function updateWeapon(dt) {
   if (id === 'sam' && P.ads > 0.8 && ctl && (st.mag > 0)) {
     camera.getWorldDirection(_d); let best = null, bd = 0.07;
     for (const v of G.vehicles) { if (!v.alive || !v.air || v.team !== 'enemy') continue; const dv = v3().subVectors(v.pos, camera.position); const L = dv.length(); if (L > 700) continue; const ang = Math.acos(clamp(dv.normalize().dot(_d), -1, 1)); if (ang < bd) { bd = ang; best = v; } }
-    if (best && (!P.lockTgt || P.lockTgt === best || !P.lockTgt.alive)) { if (P.lockSeek !== best) { P.lockSeek = best; P.lockT = 0; } P.lockT += dt; G.beepT = (G.beepT || 0) - dt; if (G.beepT <= 0) { G.beepT = P.lockT > 1.2 ? 0.08 : 0.22; tone({ dur: 0.07, f: P.lockT > 1.2 ? 1760 : 1100, type: 'square', gain: 0.05, wet: 0 }); } if (P.lockT > 1.2) P.lockTgt = best; }
+    if (best && (!P.lockTgt || P.lockTgt === best || !P.lockTgt.alive)) { if (P.lockSeek !== best) { P.lockSeek = best; P.lockT = 0; } P.lockT += dt; G.beepT = (G.beepT || 0) - dt; if (G.beepT <= 0) { G.beepT = P.lockT > 1.2 ? 0.08 : 0.22; jvBeep(P.lockT > 1.2 ? 1760 : 1100, 0.07, 0.8); } if (P.lockT > 1.2) P.lockTgt = best; }
     else { P.lockT = Math.max(0, (P.lockT || 0) - dt * 2); if (P.lockT <= 0) { P.lockTgt = null; P.lockSeek = null; } }
-  } else if (id === 'atgm' && P.ads > 0.8 && ctl && st.mag > 0) {
-    /* the CLU's seeker: hold an armoured vehicle in the track gate ~2 s (a slow tick, then a fast one) and it locks; fire and forget after that */
-    camera.getWorldDirection(_d); let best = null, bd = 1e9;
-    for (const v of G.vehicles) { if (!v.alive || v.air || v.team !== 'enemy') continue; const dv = v3().subVectors(v.pos, camera.position); const L = dv.length(); if (L > 650 || L < 20) continue; const ang = Math.acos(clamp(dv.normalize().dot(_d), -1, 1)); if (ang < Math.max(0.05, 3 / L) && ang < bd) { bd = ang; best = v; } } /* the vehicle nearest the cross, inside the gate */
-    if (best && (!P.lockTgt || P.lockTgt === best || !P.lockTgt.alive)) { if (P.lockSeek !== best) { P.lockSeek = best; P.lockT = 0; } P.lockT += dt; G.beepT = (G.beepT || 0) - dt; if (G.beepT <= 0) { G.beepT = P.lockT > 2 ? 0.09 : 0.3; tone({ dur: P.lockT > 2 ? 0.08 : 0.05, f: P.lockT > 2 ? 1480 : 880, type: 'sine', gain: 0.05, wet: 0 }); } if (P.lockT > 2) P.lockTgt = best; }
-    else { P.lockT = Math.max(0, (P.lockT || 0) - dt * 2); if (P.lockT <= 0) { P.lockTgt = null; P.lockSeek = null; } }
+  } else if (id === 'atgm' && ctl && st.mag > 0 && P.switchT <= 0 && P.reloadT <= 0) {
+    /* every enemy armoured vehicle in range wears a box (jvBox); put the cross inside one and the seeker starts: 삑 삑 삑 삑 … 삐비빅 → LOCK.
+       Keep it in the box till then; lose it and the count drains back. Locked, it stays locked while the box stays on screen. */
+    const cx = innerWidth / 2, cy = innerHeight / 2; let best = null, bd = 1e9;
+    for (const v of G.vehicles) { const b = jvBox(v); if (!b) continue; const dx = Math.abs(b.x - cx), dy = Math.abs(b.y - cy); if (dx < b.w / 2 + 6 && dy < b.h / 2 + 6 && dx + dy < bd) { bd = dx + dy; best = v; } }
+    if (P.lockTgt && (!P.lockTgt.alive || !jvBox(P.lockTgt))) { P.lockTgt = null; P.lockT = 0; }
+    if (best && !P.lockTgt) { if (P.lockSeek !== best) { P.lockSeek = best; P.lockT = 0; P.jvN = 0; } P.lockT += dt;
+      const beats = [0.05, 0.42, 0.79, 1.16, 1.5, 1.58, 1.66]; /* 삑 삑 삑 삑, then 삐비빅 */
+      while (P.jvN < beats.length && P.lockT >= beats[P.jvN]) { const k = P.jvN++; jvBeep(k < 4 ? 1046 : 1568, k < 4 ? 0.09 : 0.055, k < 4 ? 1 : 1.1); }
+      if (P.lockT >= 1.78) { P.lockTgt = best; P.jvTone = 0; jvBeep(2093, 0.32, 1.15); } }
+    else if (!best && !P.lockTgt) { P.lockT = Math.max(0, (P.lockT || 0) - dt * 2.5); if (P.lockT <= 0) { P.lockSeek = null; P.jvN = 0; } }
+    if (P.lockTgt) { P.jvTone = (P.jvTone || 0) - dt; if (P.jvTone <= 0) { P.jvTone = 0.6; jvBeep(2093, 0.07, 0.55); } P.lockSeek = P.lockTgt; }
   } else { P.lockT = 0; P.lockTgt = null; P.lockSeek = null; }
   // an electric multi-barrel (w.spin): the barrels spin up while the trigger is held and run down after; it fires only at speed,
   // several rounds a frame if need be, so the rate holds at any frame rate
@@ -44,7 +50,7 @@ function updateWeapon(dt) {
   if (ctl && st.mag <= 0 && st.res > 0 && P.reloadT <= 0 && !w.noFire && !w.noAmmo && P.fireCd <= 0 && P.switchT <= 0) startReload();
   // viewmodel pose
   const ads = P.ads, sp = P.sprintK;
-  const hip = w.vm === 'aa' ? [0, -0.05, 0] : w.vm === 'pintle' ? [0, -0.2, -0.05] : w.heavy ? [0.17, -0.13, -0.3] : w.vm === 'binoc' ? [0.0, -0.13, -0.3] : w.vm === 'pistol' ? [0.14, -0.15, -0.38] : [0.135, -0.15, -0.4];
+  const hip = w.vm === 'atgm' ? [0.32, -0.27, -0.46] /* carried low on the right: the CLU box no longer fills half the view */ : w.vm === 'aa' ? [0, -0.05, 0] : w.vm === 'pintle' ? [0, -0.2, -0.05] : w.heavy ? [0.17, -0.13, -0.3] : w.vm === 'binoc' ? [0.0, -0.13, -0.3] : w.vm === 'pistol' ? [0.14, -0.15, -0.38] : [0.135, -0.15, -0.4];
   const adsP = [-VM.sx, -VM.sy, -0.24 - VM.sz];
   let px = lerp(hip[0], adsP[0], ads), py = lerp(hip[1], adsP[1], ads), pz = lerp(hip[2], adsP[2], ads);
   let rx = 0, ry = 0, rz = 0;
@@ -154,12 +160,12 @@ function fireJavelin(dir, mz) {
   const tp0 = tgt ? tgt.pos : fixed, dh0 = Math.hypot(tp0.x - from.x, tp0.z - from.z), apex = from.y + clamp(dh0 * 0.4, 18, 140); let dive = false, lit = false;
   const kick = dir.clone(); kick.y = Math.max(kick.y, 0) + 0.32; kick.normalize(); /* the top-attack round leaves the tube pitched up, whatever the sight looks down at: it would fly into the parapet otherwise */
   const pr = new Proj('missile', from, kick.multiplyScalar(14), { team: 'player', owner: PT, turn: 2.6, accel: 55, vmax: 105, soft: 0.32, life: 16,
-    guide: () => { if (!lit) { lit = true; SFX.shot('rpg'); FX.muzzle(pr.pos.clone(), pr.vel.clone().normalize(), 1.6); flashLight(pr.pos, 0xffa050, 14, 12, 0.1); }
+    guide: () => { if (!lit) { lit = true; SFX.jav(pr.pos); FX.muzzle(pr.pos.clone(), pr.vel.clone().normalize(), 1.6); flashLight(pr.pos, 0xffa050, 14, 12, 0.1); }
       const tp = tgt && tgt.alive ? tgt.pos.clone().add(v3(0, 1.4, 0)) : (tgt ? tgt.pos.clone() : fixed.clone()); const dh = Math.hypot(tp.x - pr.pos.x, tp.z - pr.pos.z);
       if (!dive && (dh < (pr.pos.y - tp.y) * 0.55 || dh0 < 45)) dive = true; /* up to the top of its climb, level, then over nearly vertical onto the roof of it */
       if (dive) { pr.o.turn = 5; return tp; }
       const f = Math.min(1, 30 / Math.max(1, dh)); return v3(lerp(pr.pos.x, tp.x, f), apex, lerp(pr.pos.z, tp.z, f)); } });
-  SFX.metal(from); P.kick = 0.6; G.shake += 0.12; P.lockT = 0; P.lockTgt = null; P.lockSeek = null;
+  SFX.javPop(); P.kick = 0.6; G.shake += 0.12; P.lockT = 0; P.lockTgt = null; P.lockSeek = null; P.jvN = 0;
   for (let i = 0; i < 14; i++) particle({ x: camera.position.x - dir.x * 1.1, y: camera.position.y - 0.1, z: camera.position.z - dir.z * 1.1, vx: -dir.x * rand(3, 7) + rand(-1, 1), vy: rand(0, 1), vz: -dir.z * rand(3, 7) + rand(-1, 1), life: rand(0.8, 1.6), size: 0.5, size1: 2, alpha: 0.45, color: [0.8, 0.8, 0.78], drag: 2 });
   alertEnemies(60);
 }
@@ -291,3 +297,20 @@ const FAIL_TIPS = [
   '쓰러진 적 위를 지나가면 탄약을 주울 수 있어요.',
   '수류탄(G)으로 엄폐한 적을 몰아내세요.',
 ];
+
+/* the box an enemy armoured vehicle wears on screen while we hold the 유도미사일: sized from its hull, null if out of range or off screen */
+function jvBox(v) {
+  if (!v || !v.alive || v.air || v.team !== 'enemy' || !v.m || !v.m.root.visible) return null; const d = v.pos.distanceTo(camera.position); if (d < 20 || d > 650) return null;
+  const c = v.pos.clone(); c.y += (v.size ? v.size[1] : 2.4) * 0.5;
+  if (!v.jvSeen || G.time - v.jvSeen.t > 0.25 || G.time < v.jvSeen.t) { const dir = c.clone().sub(camera.position), L = dir.length(); dir.divideScalar(L); const r = rayWorld(camera.position, dir, L, false, playerSkip()); v.jvSeen = { t: G.time, ok: !r.c || r.t > L - 4.5 || (r.c.ref && r.c.ref === v) }; } /* only what we can see: a tank behind a building wears no box */
+  if (!v.jvSeen.ok) return null; _pv.copy(c).project(camera); if (_pv.z > 1 || Math.abs(_pv.x) > 1.02 || Math.abs(_pv.y) > 1.02) return null;
+  const f = innerHeight / 2 / Math.tan((camera.fov * Math.PI) / 360), sz = v.size || [3.6, 2.4, 7], wd = Math.max(sz[0], sz[2] * 0.8);
+  return { x: (_pv.x * 0.5 + 0.5) * innerWidth, y: (-_pv.y * 0.5 + 0.5) * innerHeight, w: Math.max(26, (wd / d) * f * 1.15), h: Math.max(20, (sz[1] / d) * f * 1.4), d };
+}
+/* the seeker's tone: two square waves a hair apart and a sine an octave down, through a low-pass, so it is a fat electronic 삑, not a thin whistle */
+function jvBeep(f, dur, k = 1) {
+  const c = AU.ctx; if (!c) return; const t = c.currentTime, g = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400; lp.Q.value = 1.5;
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.32 * k, t + 0.006); g.gain.setValueAtTime(0.32 * k, t + dur * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  for (const [ty, fr, gn] of [['square', f, 0.5], ['square', f * 1.006, 0.5], ['sine', f / 2, 0.9], ['triangle', f * 2, 0.15]]) { const o = c.createOscillator(); o.type = ty; o.frequency.value = fr; const og = c.createGain(); og.gain.value = gn; o.connect(og); og.connect(lp); o.start(t); o.stop(t + dur + 0.02); }
+  lp.connect(g); g.connect(AU.sfx); const w = c.createGain(); w.gain.value = 0.12; g.connect(w); w.connect(AU.revIn);
+}

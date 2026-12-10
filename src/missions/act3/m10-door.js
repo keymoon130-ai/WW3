@@ -140,13 +140,28 @@ function m10Air(S, z0) {
         if (d < R) av.addScaledVector(v3(ex / d, 0, ez / d), (R - d) * 1.2); }
       if (av.length() > 14) av.setLength(14); }
     if (F.av && F.av.lengthSq() > 0.01) { const n = F.av.clone().normalize(), into = want.dot(n); if (into < 0) want.addScaledVector(n, -into); want.add(F.av); } /* never closer: the part of where it wants to go that runs into the building is dropped */
+    /* a building ahead standing as high as we fly: the pilot goes round it, left or right (whichever side is clear and nearer), at the
+       height he is at — no more hopping up over every roof and back down. Only when both sides are walled does he climb, and slowly */
+    const topAt = (x, z) => Math.max(hgTop(x, z, 11), m10FillTop(x, z, 11));
+    F.dgT = (F.dgT || 0) - dt; if (F.dgT <= 0 && !F.land) { F.dgT = 0.2; const dg = F.dg || (F.dg = v3()); dg.set(0, 0, 0); F.need = 0; const hv = Math.hypot(want.x, want.z), cy = (F.cruise || H.pos.y) - 8;
+      if (hv > 2) { const ux = want.x / hv, uz = want.z / hv, px = -uz, pz = ux; let blockD = 0, blockTop = 0;
+        for (let k = 1; k <= 6 && !blockD; k++) { const d = Math.max(14, hv * k * 0.8), t = topAt(H.pos.x + ux * d, H.pos.z + uz * d); if (t > cy) { blockD = d; blockTop = t; } }
+        if (blockD) { let best = null;
+          for (const off of [14, 24, 36, 50, 66]) { for (const sd of [1, -1]) { if (best && best.off <= off) continue; const ox = px * sd * off, oz = pz * sd * off;
+              if (topAt(H.pos.x + ux * blockD + ox, H.pos.z + uz * blockD + oz) < cy && topAt(H.pos.x + ux * blockD * 0.5 + ox * 0.6, H.pos.z + uz * blockD * 0.5 + oz * 0.6) < cy && topAt(H.pos.x + ox * 0.4, H.pos.z + oz * 0.4) < cy) best = { sd, off }; } }
+          if (best) { const sdK = (F.dgSide && F.dgSide !== best.sd && G.time - (F.dgSet || 0) < 2) ? F.dgSide : best.sd; F.dgSide = sdK; F.dgSet = G.time; const ls = clamp(best.off / Math.max(1.2, blockD / Math.max(hv, 4)), 3, 9); dg.set(px * sdK * ls, 0, pz * sdK * ls); }
+          else F.need = blockTop + 9; } } }
+    if (F.dg && F.dg.lengthSq() > 0.01 && !F.land) want.add(F.dg);
     pv.copy(F.vel); /* the pilot asks for the new velocity now (the airframe leans into it at once); the airframe answers about a quarter second behind */
     const cmd = F.aC || (F.aC = v3()), aS = F.aS || (F.aS = v3()); cmd.copy(want).sub(F.vel).divideScalar(1.2); if (cmd.length() > aMax) cmd.setLength(aMax); aS.lerp(cmd, 1 - Math.exp(-dt / 0.25)); F.vel.addScaledVector(aS, dt);
     H.pos.x += F.vel.x * dt; H.pos.z += F.vel.z * dt;
-    clrT -= dt; if (clrT <= 0) { clrT = 0.2; clr = 0; for (let k = 0; k <= 4; k++) { const px = H.pos.x + F.vel.x * k * 0.7, pz = H.pos.z + F.vel.z * k * 0.7; clr = Math.max(clr, hgTop(px, pz, 13) + 9, m10FillTop(px, pz, 13) + 9); } }
-    const alt = F.land ? F.alt : Math.max(F.alt, clr, F.mode === 'follow' ? m10NearRoof(H.pos.x, H.pos.z) + 7 : 0);
+    /* the height it flies at: what the job asks (F.alt, over the roofs it watches) and right under it never less than the roof below + 9.
+       Up at once when it has to; down only once it has been clear of the reason for a good few seconds, so it holds a level, not a bounce */
+    clrT -= dt; if (clrT <= 0) { clrT = 0.2; clr = Math.max(hgTop(H.pos.x, H.pos.z, 9), m10FillTop(H.pos.x, H.pos.z, 9)) + 9; }
+    let alt = F.land ? F.alt : Math.max(F.alt, clr, F.need || 0, F.mode === 'follow' ? m10NearRoof(H.pos.x, H.pos.z) + 7 : 0);
+    if (!F.land) { if (F.cruise == null || alt > F.cruise) { F.cruise = alt; F.lowT = 0; } else if (alt < F.cruise - 1) { F.lowT = (F.lowT || 0) + dt; if (F.lowT > 6) F.cruise = Math.max(alt, F.cruise - 1.6 * dt); } else F.lowT = 0; alt = F.cruise; } else F.cruise = null;
     if (rivS > 0.3 && !rivLook && P.ride && P.ride.obj === H.m.root) rivLook = G.time; if (rivLook && G.time - rivLook < 2.4) P.pitch = damp(P.pitch, -0.05, 1.8, dt); /* the gunner lifts his eyes to the river as it opens up */
-    altS = damp(altS, alt, 1.2, dt); vy = lerp(vy, clamp((altS - H.pos.y) * 0.6, -4, 6), Math.min(1, dt * 1.2)); H.pos.y += vy * dt; if (F.land && F.wheel) { const g0 = G.groundAt(H.pos.x, H.pos.z) + F.wheel; if (H.pos.y < g0) { H.pos.y = g0; vy = Math.max(0, vy); } }
+    altS = damp(altS, alt, 0.7, dt); vy = lerp(vy, clamp((altS - H.pos.y) * 0.5, -2.5, F.land ? 3 : 4.5), Math.min(1, dt * 0.9)); H.pos.y += vy * dt; if (F.land && F.wheel) { const g0 = G.groundAt(H.pos.x, H.pos.z) + F.wheel; if (H.pos.y < g0) { H.pos.y = g0; vy = Math.max(0, vy); } }
     let wy = H.yaw; if (F.face) wy = Math.atan2(-(F.face.x - H.pos.x), -(F.face.z - H.pos.z)) - Math.PI / 2; else if (F.yaw != null) wy = F.yaw; else if (F.vel.length() > 6) wy = Math.atan2(-F.vel.x, -F.vel.z);
     if (F.travel > 0 && dist > 2) wy += angDiff(wy, Math.atan2(-dx, -dz)) * F.travel; /* going somewhere: nose to where it is going */
     const tr = Math.min(F.turn || 0.9, 0.45); yawRate = haSpring(F.ys || (F.ys = { x: yawRate, v: 0 }), clamp(angDiff(H.yaw, wy) * 1.8, -tr, tr), 3.0, 0.8, dt); H.yaw += yawRate * dt;
@@ -168,7 +183,7 @@ function m10Air(S, z0) {
     lastYaw = H.yaw; lastRoll = F.roll; lastPitch = F.pitch;
     // the gun: shown on the door, barrels spinning with the motor, flash and brass while it fires, the whole thing shaking
     const on = riding && curId() === 'doorgun134' && !G.cut && P.alive; GUN.g.visible = on;
-    const spin = P.spin || 0, firing = on && G.time - (G.pShotT || -9) < 0.06;
+    const spin = P.spin || 0, sinceShot = G.time - (G.pShotT ?? -9), firing = on && sinceShot >= 0 && sinceShot < 0.06;
     if (!voice && AU.ctx && on) voice = m10GunVoice(); if (voice) voice.set(on ? spin : 0, firing);
     if (on) { GUN.spin.rotation.z += dt * spin * 55; GUN.flash.visible = firing && Math.random() < 0.8; if (GUN.flash.visible) { GUN.flash.rotation.z = rand(0, TAU); const k = rand(0.7, 1.3); GUN.flash.scale.set(k, k, k); }
       if (firing) { if (Math.random() < 0.3) G.shake = Math.max(G.shake, 0.04); }
@@ -305,7 +320,7 @@ async function m10MeetStation(S) {
   // the rail yard south of the station: their men keep coming out of the sheds and blocks while the column closes up
   { const zy = m10RailZ().st + 300, c = v3(m10RX(zy), 2, zy), dashT = () => Math.hypot(H.pos.x - meet.x, H.pos.z - meet.z) / 30 + 2;
     S.radio('윤하린 중사', '서울역 남쪽 선로 구역, 적 병력 계속 나옵니다!', { dur: 2.4 });
-    await m10Hold(S, { tag: 'yard', c, eta: () => m10ColEta(colQ, 18), need: dashT, cap: 95, spawn: () => m10Wave('yard', c, 70, 5) }); }
+    await m10Hold(S, { tag: 'yard', c, eta: () => m10ColEta(colQ, 18), need: dashT, cap: 40, waves: 2, spawn: () => m10Wave('yard', c, 70, 5) }); } /* shorter: it dragged */
   F.face = null; F.yaw = null; F.tgt.set(meet.x, 0, meet.z); F.vmax = 40; F.acc = 12; F.alt = 34;
   const tok = G.token; S.every(0.25, () => { if (G.token !== tok || !G.m10Sync) return true; const dh = Math.hypot(H.pos.x - meet.x, H.pos.z - meet.z), tH = dh / 30 + 1.5;
     const al = (G.colV || []).filter((v) => v.alive); if (!al.length) return true; const front = Math.max(...al.map((v) => v.q)); const dc = colQ - front; if (dc < 15) { m10ColSpeed(8); return; }
@@ -370,7 +385,7 @@ async function m10Gwang(S) {
 }
 /* getting out: the squad get up off the bench one after another, step to the door and jump down, and become themselves on the ground;
    then we take our hands off the gun and step out after them. No cut: it all happens in front of us */
-async function m10Dismount(S, lz) {
+async function m10Dismount(S, lz) { G.colGuard = false;
   const H = G.m11H, F = G.m10Fly, C = G.m10C;
   S.radio('박도현 중위', '하차! 하차! 이동!', { dur: 1.8 });
   const outAt = (z) => { H.m.root.updateMatrixWorld(); const p = C.g.localToWorld(v3(C.DX - 1.2, C.FL, z)); return v3(p.x, 0, p.z); };
@@ -399,7 +414,7 @@ async function m10Flight(S) {
       if (p) ygSmoke(p.x, Math.max(0, G.groundAt(p.x, p.z)), p.z, { w, h, flames: 3, n: 14 }); }
   G.hgSkip = () => { for (const a of G.actors) if (a.alive && a.team === 'enemy') a.hurt(99999, PT); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') v.hurt(999999, 'explosive', PT); toast('다음 구간으로 이동'); };
   G.onLeave = () => { hgWarn(null); clearTimeout(HGB.slow); G.timeScale = 1; G.rideRoll = 0; };
-  hgBeatA(S); hgBeatB(S); hgBeatC(S); hgBeatD(S); hgWarSky(S);
+  hgWarSky(S); m10ColGuard(S); /* the scripted lock-on beats (hgBeatA-D) are gone: their beeping, and you barely saw them. Instead their men and armour shoot at the column, which can be lost */
   S.hint('마우스로 조준 · <kbd>좌클릭</kbd>을 누르고 있으면 총열이 돌다가 쏟아집니다', 7);
   m10RiverFight(S);
   S.fade(0, 1.5);
@@ -470,8 +485,8 @@ async function m10GoSideOn(S, p, R0) { const H = G.m11H, F = G.m10Fly; F.face = 
 async function m10Hold(S, o) {
   const H = G.m11H, F = G.m10Fly, p = o.c; let last = -9; o.spawn(); last = G.time; const aS = await m10GoSideOn(S, p, 85); const t0 = G.time;
   F.face = p; F.vmax = 14; F.acc = 9; F.alt = p.y + 26; F.turn = 0.6; const R0 = 85, a0 = aS;
-  G.updaters.push(() => { if (F.face !== p) return true; const a = a0 + 0.55 * Math.sin((G.time - t0) * 0.14); F.tgt.set(p.x + Math.sin(a) * R0, 0, p.z + Math.cos(a) * R0); });
-  await S.until(() => { if (G.mode !== 'play') return true; if (aliveEnemies(o.tag).length < 3 && G.time - last > 6) { o.spawn(); last = G.time; }
+  G.updaters.push(() => { if (F.face !== p) return true; const a = a0 + 0.55 * Math.sin((G.time - t0) * 0.14), nx = p.x + Math.sin(a) * R0, nz = p.z + Math.cos(a) * R0; if (Math.max(hgTop(nx, nz, 16), m10FillTop(nx, nz, 16)) < F.alt - 8) F.tgt.set(nx, 0, nz); }); /* the arc stops short of anything standing as high as it hovers */
+  let waves = 1; await S.until(() => { if (G.mode !== 'play') return true; if (aliveEnemies(o.tag).length < 3 && G.time - last > 6 && waves < (o.waves || 99)) { o.spawn(); last = G.time; waves++; }
     return (o.eta() <= o.need() && G.time - t0 > 8) || G.time - t0 > o.cap; });
   for (const a of aliveEnemies(o.tag)) S.later(rand(0.1, 1.5), () => a.alive && a.hurt(9999, null));
   F.face = null;
@@ -600,3 +615,32 @@ function m10WestRoofs() {
   }
   G.m10Roofs = out;
 }
+
+/* the column can be lost: their infantry and armour fire on it (not just on us), its tanks and K808s share one strength bar, and if it
+   runs out the mission is failed — "아군을 도우십쇼." Kept up by killing what shoots at it. Runs from the bridge to the landing. */
+function m10ColGuard(S) {
+  const tok = G.token, MAX = 1000; G.colHP = MAX; G.colGuard = true;
+  let bar = $('colBar'); if (!bar) { bar = document.createElement('div'); bar.id = 'colBar'; bar.innerHTML = '<span>아군 기갑 행렬</span><i><b></b></i>'; $('hud').appendChild(bar);
+    const st = document.createElement('style'); st.textContent = "#colBar{position:absolute;top:18px;left:50%;transform:translateX(-50%);width:260px;text-align:center;font:12px 'Share Tech Mono','Nanum Gothic Coding',monospace;color:#cfe8c8;text-shadow:0 0 3px #000;pointer-events:none}#colBar i{display:block;height:7px;margin-top:4px;background:rgba(0,0,0,.5);border:1px solid rgba(180,230,170,.5)}#colBar b{display:block;height:100%;background:#7fd36a;transition:width .3s}#colBar.low b{background:#e0a030}#colBar.crit b{background:#e03a2a}#colBar.hit{animation:colHit .35s}@keyframes colHit{0%{filter:brightness(2.2)}100%{filter:none}}"; document.head.appendChild(st); }
+  bar.hidden = false; let flashT = 0;
+  const hurt = (d) => { if (!G.colGuard || G.token !== tok || G.cut) return; G.colHP = Math.max(0, G.colHP - d); flashT = 0.35; };
+  for (const v of G.colV || []) { const h0 = v.hurt.bind(v); v.hurt = (d, k, src) => { if (src !== PT && v.team === 'ally') hurt(Math.min(60, d * 0.08)); return h0(d, k, src); }; }
+  let warned = 0;
+  S.every(0.5, () => { if (G.token !== tok) { bar.hidden = true; return true; } if (!G.colGuard) { bar.hidden = true; return true; }
+    const col = (G.colV || []).filter((v) => v.alive && v.m.root.parent); if (!col.length) return;
+    /* every enemy rifleman within reach of the column with nothing better to do puts rounds into it: tracers you can see from the door */
+    let near = 0;
+    for (const a of G.actors) { if (!a.alive || a.team !== 'enemy' || a.o.passive) continue; let best = null, bd = 190; for (const v of col) { const d = a.pos.distanceTo(v.pos); if (d < bd) { bd = d; best = v; } } if (!best) continue; near++;
+      if (Math.random() > 0.4) continue; const from = a.chest ? a.chest(v3()) : a.pos.clone().add(v3(0, 1.4, 0)), to = best.pos.clone().add(v3(rand(-1.5, 1.5), rand(1, 2.4), rand(-2, 2)));
+      a.yaw = Math.atan2(-(to.x - from.x), -(to.z - from.z)); tracer(from, to, [1, 0.75, 0.4], 420); SFX.shot('enemy', from); setGameTimeout(() => FX.sparks && FX.sparks(to, 3), 0.15);
+      if (a.kind === 'heavy' || a.o.kind === 'heavy') hurt(1.4); else hurt(0.6);
+      if (Math.random() < 0.025 && bd > 35) { hurt(22); const mid = from.clone(); m10ColRocket(from, best.pos.clone().add(v3(0, 1.6, 0))); } }
+    /* enemy armour near it turns its guns on the column */
+    for (const v of G.vehicles) if (v.alive && v.team === 'enemy' && !v.air && v.armed && v.o.target !== 'veh') { const d = Math.min(...col.map((c) => c.pos.distanceTo(v.pos))); if (d < 220) v.o.target = 'veh'; }
+    if (!near) G.colHP = Math.min(MAX, G.colHP + 3); /* the crews put out fires and patch up when nothing is shooting */
+    const k = G.colHP / MAX; bar.querySelector('b').style.width = (k * 100).toFixed(1) + '%'; bar.className = k < 0.25 ? 'crit' : k < 0.5 ? 'low' : ''; if (flashT > 0) { flashT -= 0.5; bar.classList.add('hit'); }
+    if (k < 0.5 && warned < 1) { warned = 1; S.radio('대대 작전과', '독수리 2-1, 지상 제대 피해 누적. 엄호 강화하라.', { dur: 2.8 }); }
+    if (k < 0.25 && warned < 2) { warned = 2; S.sayBg('박도현 중위', '서한준! 행렬이 당하고 있다! 행렬 쪽 적부터 쓸어!', { dur: 2.8 }); }
+    if (G.colHP <= 0 && P.alive) { G.colGuard = false; bar.hidden = true; S.fail('아군을 도우십쇼.'); } });
+}
+function m10ColRocket(from, to) { const pr = new Proj('rocket', from, to.clone().sub(from).normalize().multiplyScalar(70), { team: 'enemy', life: 4 }); }

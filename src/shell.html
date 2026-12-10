@@ -94,6 +94,9 @@ kbd{font-family:var(--f-mono);font-size:.85em;border:1px solid var(--line);borde
 #binocFx.on::after{content:"";position:absolute;left:50%;top:50%;width:1px;height:20vh;margin-top:-10vh;background:repeating-linear-gradient(rgba(200,240,210,.6) 0 1px,transparent 1px 2.5vh)}
 #binocFx.desig .lab{display:block}
 #binocFx .lab{display:none;position:absolute;left:50%;bottom:20%;transform:translateX(-50%);font-family:var(--f-mono);font-size:12px;color:#ff6a50;letter-spacing:.1em}
+#lockBox{position:absolute;left:-22px;top:-22px;width:44px;height:44px;border:2px solid rgba(140,255,160,.8);pointer-events:none;font:bold 11px monospace;color:#8f8;text-align:center;line-height:44px}#lockBox.locked{border-color:#f44;color:#f66}
+#jvBoxes{position:absolute;inset:0;pointer-events:none;z-index:6}.jvb{position:absolute;left:0;top:0;border:1.5px solid rgba(150,255,170,.55);box-shadow:0 0 4px rgba(120,255,140,.3)}.jvb span{position:absolute;left:0;right:0;top:100%;margin-top:3px;text-align:center;font:bold 12px 'Share Tech Mono',monospace;color:#9f9;text-shadow:0 0 3px #000}
+.jvb.seek{border:2px solid #b6ff8a;box-shadow:0 0 8px rgba(160,255,120,.7)}.jvb.lock{border:2.5px solid #ff3c32;box-shadow:0 0 10px rgba(255,60,50,.8)}.jvb.lock span{color:#ff5a4a}
 #binoc.atgm{background:linear-gradient(90deg,rgba(0,0,0,.94) 0 calc(50% - 44vh),transparent calc(50% - 44vh) calc(50% + 44vh),rgba(0,0,0,.94) calc(50% + 44vh)),linear-gradient(rgba(0,0,0,.94) 0 9vh,transparent 9vh 91vh,rgba(0,0,0,.94) 91vh),rgba(40,90,50,.14)}
 #binoc.atgm::after{content:"";position:absolute;left:50%;top:50%;width:88vh;height:82vh;margin:-41vh -44vh;border:1px solid rgba(140,255,160,.35);background:linear-gradient(rgba(140,255,160,.5),rgba(140,255,160,.5)) 50% 0/1px 38% no-repeat,linear-gradient(rgba(140,255,160,.5),rgba(140,255,160,.5)) 50% 100%/1px 38% no-repeat,linear-gradient(90deg,rgba(140,255,160,.5),rgba(140,255,160,.5)) 0 50%/40% 1px no-repeat,linear-gradient(90deg,rgba(140,255,160,.5),rgba(140,255,160,.5)) 100% 50%/40% 1px no-repeat}
 #binoc.scope{background:radial-gradient(circle at 50% 50%,rgba(120,150,140,.06) 0,transparent 30vh,rgba(0,0,0,.55) 39.5vh,#000 41vh)}
@@ -288,7 +291,7 @@ input[type=range]{accent-color:var(--amber);width:100%}
 
 <canvas id="game"></canvas>
 <div id="hud" hidden>
-  <div id="vig"></div><div id="dmgvig"></div><div id="ringfx"></div><div id="binoc"></div><div id="lockBox" hidden></div><div id="shouts"></div><div id="binocFx"><span class="lab">좌클릭 · 함포 사격 요청</span></div><div id="flash"></div><div id="underwater"></div>
+  <div id="vig"></div><div id="dmgvig"></div><div id="ringfx"></div><div id="binoc"></div><div id="lockBox" hidden></div><div id="jvBoxes"></div><div id="shouts"></div><div id="binocFx"><span class="lab">좌클릭 · 함포 사격 요청</span></div><div id="flash"></div><div id="underwater"></div>
   <div id="xh"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b class="dot"></b></div>
   <div id="mdot" aria-hidden="true"></div>
   <svg id="gsight" viewBox="-60 -60 120 120" aria-hidden="true"><circle r="34" fill="none" stroke-width="1.6"/><circle r="2.2"/><path d="M0 -50V-40M0 40V50M-50 0H-40M40 0H50M-12 0H-6M6 0H12M0 -12V-6M0 6V12" fill="none" stroke-width="1.6"/><path d="M-24 -24l4 4M24 -24l-4 4M-24 24l4 -4M24 24l-4 -4" fill="none" stroke-width="1.2"/></svg>

@@ -489,6 +489,8 @@ async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로', na
 }
 /* and out: down off the hatch into the hull, the ramp drops, out down it onto the road behind */
 async function giDismount(S, v) {
+  for (const id of [...P.weapons]) if (WD[id] && WD[id].mounted) takeWeapon(id); /* the hatch gun stays on the vehicle */
+  if (!P.weapons.includes('rifle') && !P.weapons.includes('usrifle')) giveWeapon('rifle', true);
   const out = giRear(v, 1.2); out.y = G.groundAt(out.x, out.z);
   if (!v.m.ramp || !P.ride) { await S.cut(async () => { const back = v3(Math.sin(v.yaw), 0, Math.cos(v.yaw)); SFX.metal(out); await S.cam(out.clone().add(v3(0, 1.62, 0)), out.clone().add(v3(0, 1.5, 0)).addScaledVector(back, -12), 0.9); }); P.ride = null; setPlayer(out.x, out.z, v.yaw); P.vel.set(0, 0, 0); return; }
   const root = v.m.root; P.locked = true; P.noFire = true; v.m.inside.visible = true;

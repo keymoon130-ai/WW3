@@ -23,7 +23,9 @@ function makeS() {
     hint, toast,
     async reach(pos, r = 3, text) { if (text) S.obj(text, pos); const p = pos.isVector3 ? pos : v3(pos[0], 0, pos[1]); await S.until(() => Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < r); },
     async killAll(tag, leave = 0) { await S.until(() => aliveEnemies(tag).length <= leave); },
-    use(pos, label, r = 2.4, o = {}) { const p = pos.isVector3 ? pos : v3(pos[0], (o.y ?? G.groundAt(pos[0], pos[1]) + 1), pos[1]); tut('use', `노란 마름모 위치로 가서 <kbd>F</kbd>를 누르세요 — <b>${label}</b>`, p, 12); return new Promise((res, rej) => { const it = { pos: p, label, r, res, onUse: o.onUse }; G.interactables.push(it); G.waiters.push({ t: 1e12, res() {}, rej }); }); },
+    use(pos, label, r = 2.4, o = {}) { const p = pos.isVector3 ? pos : v3(pos[0], (o.y ?? G.groundAt(pos[0], pos[1]) + 1), pos[1]); tut('use', `노란 마름모 위치로 가서 <kbd>F</kbd>를 누르세요 — <b>${label}</b>`, p, 12); /* where to press F wears the yellow diamond (when nothing else has it), gone once used */
+      const mk = !G.objPos && o.mark !== false; if (mk) G.objPos = p.clone();
+      return new Promise((res, rej) => { const it = { pos: p, label, r, res: (v) => { if (mk && G.objPos && G.objPos.distanceTo(p) < 0.01) G.objPos = null; res(v); }, onUse: o.onUse }; G.interactables.push(it); G.waiters.push({ t: 1e12, res() {}, rej }); }); },
     /* a quiet moment: walk up to a squadmate and press F to talk. lines: [['them'|'me'|name, text, dur?], ...] */
     chat(key, lines, o = {}) {
       const a = typeof key === 'string' ? S.sq[key] : key; if (!a || !a.alive) return null;
@@ -79,7 +81,7 @@ function makeS() {
       const realWait = (sec) => new Promise((r) => { const t0 = performance.now(); const f = () => { if (G.creditSkip || performance.now() - t0 > sec * 1000) r(); else requestAnimationFrame(f); }; requestAnimationFrame(f); });
       c.querySelector('.cr-end').classList.add('on'); await realWait(G.creditSkip ? 0.8 : 4.5);
       c.classList.remove('on'); await realWait(1); c.hidden = true; c.querySelector('.cr-end').classList.remove('on'); G.creditsDone = true; // inCredits stays on until the mission closes, so a lost mouse lock cannot pause the last card
-      if (G.paused) { G.paused = false; hideScreens(); }
+      if (G.paused) { G.paused = false; hideScreens(); audioHold(false); }
     },
     async black(lines, dur = 3) { const b = $('blacktext'); b.innerHTML = lines.map((l) => `<div>${l}</div>`).join(''); b.classList.add('on'); await S.wait(dur); b.classList.remove('on'); await S.wait(0.6); },
     async cut(fn, o = {}) {
@@ -100,7 +102,9 @@ function makeS() {
     /* a checkpoint inside a phase: retrying resumes from step n of the same phase */
     cp(n) { const key = G.missionIdx + ':' + G.phaseI; const had = G.cpSub && G.cpSub.key === key ? G.cpSub.v : 0; G.cpSub = { key, v: n }; if (n > had) toast('체크포인트'); },
     cpGet() { return G.cpSub && G.cpSub.key === G.missionIdx + ':' + G.phaseI ? G.cpSub.v : 0; },
-    ammoCrate(x, z) { const y = G.groundAt(x, z); tut('ammo', '<b>탄약 상자</b>(노란 마름모)에서 <kbd>F</kbd> — 탄약과 수류탄이 가득 차요.', v3(x, y + 0.8, z), 8); addBox(x, y, z, 1.2, 0.6, 0.7, mat('ammobox', { color: 0x4e5638 }), { dynamic: true }); addBox(x, y + 0.6, z, 0.3, 0.05, 0.5, mat('ammotxt', { color: 0xd8c47a }), { dynamic: true, collide: false }); return S.station(v3(x, y + 0.8, z), '탄약 보급', () => refillAmmo(), 2.2); },
+    ammoCrate(x, z) { const y = G.groundAt(x, z), tk = G.token; /* the hint waits until we are near the crate (a crate 4 km off announced on a restart only confused) */
+      const say = () => tut('ammo', '<b>탄약 상자</b>(노란 마름모)에서 <kbd>F</kbd> — 탄약과 수류탄이 가득 차요.', v3(x, y + 0.8, z), 8);
+      if (Math.hypot(P.pos.x - x, P.pos.z - z) < 45) say(); else G.updaters.push(() => { if (G.token !== tk) return true; if (Math.hypot(P.pos.x - x, P.pos.z - z) < 40) { say(); return true; } }); addBox(x, y, z, 1.2, 0.6, 0.7, mat('ammobox', { color: 0x4e5638 }), { dynamic: true }); addBox(x, y + 0.6, z, 0.3, 0.05, 0.5, mat('ammotxt', { color: 0xd8c47a }), { dynamic: true, collide: false }); return S.station(v3(x, y + 0.8, z), '탄약 보급', () => refillAmmo(), 2.2); },
     pickupWeapon(x, z, id, label, rot = 0) {
       const y = G.groundAt(x, z); const grp = new THREE.Group(); const m = mat('pickw', { color: 0x4a4e3a });
       const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.1, 8), m); tube.rotation.z = Math.PI / 2; grp.add(tube); grp.position.set(x, y + 0.12, z); grp.rotation.y = rot; G.world.add(grp);
