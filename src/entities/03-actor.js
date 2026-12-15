@@ -32,6 +32,7 @@ class Actor {
   chest(out = v3()) { return out.set(this.pos.x, this.pos.y + this.h * 0.68, this.pos.z); }
   hurt(dmg, src, head = false) {
     if (!this.alive) return;
+    if (this.tier === 'scripted') promote(this, 'hit'); /* a set-piece man hit is a man in the fight, straight away */
     if (this.invuln && !this.hero) return;
     this.hp -= dmg;
     this.flinch = 1; this.flinchDir = Math.random() < 0.5 ? -1 : 1;
@@ -64,9 +65,15 @@ class Actor {
     return out;
   }
   think() {
+    if (TIER.losT === G.time && TIER.losN >= TIER.losCap) { this.losT = rand(0.02, 0.12); return; } /* this frame's sight checks are spent (a spike): a look a moment later, spread out */
     // choose target
     const list = this.visibleTargets(); const eye = this.eye(_v);
     let best = null, bd = 1e9;
+    // spread the fire: only some soldiers go looking for the player, the rest take whoever is nearest (allies, our vehicles)
+    if (this.prefP === undefined) this.prefP = this.team === 'enemy' && Math.random() < 0.35;
+    /* everyone in range and in his arc, ranked by weight; the sight lines are then checked best first and the first clear one is
+       the pick (the same pick as checking them all, with a fraction of the sight checks) */
+    const C = TIER.cand; let nc = 0;
     for (const t of list) {
       const tp = t.isPlayer ? P.eyePos : (t.isVehicle ? t.pos : t.chest(_u));
       const d = eye.distanceTo(tp);
@@ -75,11 +82,11 @@ class Actor {
       if (d > range) continue;
       // facing cone when not alert
       if (this.state !== 'combat' && d > 8) { const a = Math.atan2(-(tp.x - this.pos.x), -(tp.z - this.pos.z)); if (Math.abs(angDiff(this.yaw, a)) > 1.2) continue; }
-      if (!hasLOS(eye, tp)) continue;
-      // spread the fire: only some soldiers go looking for the player, the rest take whoever is nearest (allies, our vehicles)
-      if (this.prefP === undefined) this.prefP = this.team === 'enemy' && Math.random() < 0.35;
-      const w = t.isPlayer ? d * (this.prefP ? 0.85 : 1.35) : t.isVehicle ? d * 1.1 : d; if (w < bd) { bd = w; best = t; }
+      const w = t.isPlayer ? d * (this.prefP ? 0.85 : 1.35) : t.isVehicle ? d * 1.1 : d;
+      const e = C[nc] || (C[nc] = { w: 0, t: null, p: v3() }); e.w = w; e.t = t; e.p.copy(tp); nc++;
     }
+    if (nc > 1) { const A = TIER.candS; A.length = nc; for (let i = 0; i < nc; i++) A[i] = C[i]; A.sort((a, b) => a.w - b.w); for (let i = 0; i < nc; i++) { losBudget(); if (hasLOS(eye, A[i].p)) { best = A[i].t; bd = A[i].w; break; } } }
+    else if (nc === 1) { losBudget(); if (hasLOS(eye, C[0].p)) { best = C[0].t; bd = C[0].w; } }
     const now = G.time, tdt = Math.min(0.6, now - (this.lastThink ?? now)); this.lastThink = now;
     // stealth missions: the player is noticed gradually (suspicion meter) instead of instantly
     if (G.stealth && this.team === 'enemy' && this.state !== 'combat') {
@@ -145,9 +152,11 @@ class Actor {
     if (this.downT > 0) { this.downT -= dt; if (this.downT <= 0) { this.hp = this.maxHp; } }
     this.supp = Math.max(0, (this.supp || 0) - dt * 0.5); if (this.supp > 0.8 && this.team === 'enemy' && !this.rush) this.wantCrouch = true;
     // perception
-    this.losT -= dt; if (this.losT <= 0 && this.team !== 'civ' && !this.passive) { this.losT = rand(0.2, 0.4); this.think(); }
+    if (this.tier === 'scripted') scriptCheck(this, dt); else if (this.scr0) demoteCheck(this, dt);
+    this.losT -= dt; if (this.losT <= 0 && this.team !== 'civ' && !this.passive && this.tier !== 'scripted') { const far = this.pos.distanceToSquared(P.pos) > 6400; this.losT = far ? rand(1, 1.3) : rand(0.2, 0.4); this.think(); } /* past 80 m: a look round once a second */
     let moveDir = null, speed = this.speed, faceYaw = null;
-    if (this.leading) {
+    if (this.tier === 'scripted') { const r = scriptStep(this, dt); moveDir = r.d; speed = r.s; faceYaw = r.f; }
+    else if (this.leading) {
       const lt = this.trail[this.trail.length - 1]; if (lt.distanceToSquared(this.pos) > 0.5) { this.trail.push(this.pos.clone()); if (this.trail.length > 300) this.trail.shift(); }
       if (this.pausedForPlayer) { faceYaw = Math.atan2(-(P.pos.x - this.pos.x), -(P.pos.z - this.pos.z)); }
       else if (this.goal && Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) > 0.9) { moveDir = _md.set(this.goal.x - this.pos.x, 0, this.goal.z - this.pos.z).normalize(); speed = this.leadSpeed || 3.4; }
@@ -300,7 +309,10 @@ class Actor {
     if (this.recoilT > 0) this.recoilT -= dt;
     let pitch = 0; if (this.target && this.sees) { const tp = this.target.isPlayer ? P.eyePos : this.target.isVehicle ? this.target.pos : this.target.chest(_u); const ey = this.pos.y + 1.45; pitch = Math.atan2(tp.y - ey, Math.hypot(tp.x - this.pos.x, tp.z - this.pos.z)); }
     const near = this.pos.distanceToSquared(camera.position) < 90 * 90;
-    poseSoldier(m, { moving, speed: moving ? speed : 0, crouch: this.crouch, aim: (this.state === 'combat' && this.sees && !moving) || this.aimHold ? 1 : (this.state === 'combat' ? 0.35 : 0), walk: this.walk, pitch, sprint: moving && speed > 4.6 && this.state !== 'combat', flinch: this.flinch * (this.flinchDir || 1), recoil: this.recoilT > 0 ? 1 : 0, skipIK: !near }, dt);
+    /* off screen and past 60 m: the joints are worked out every third frame (with the time that went by), not every frame */
+    this.poseAcc = (this.poseAcc || 0) + dt; const poseNow = near && this.pos.distanceToSquared(camera.position) < 3600 || (this.poseN = ((this.poseN || 0) + 1) % 3) === 0 || inFrustum(this.pos);
+    if (poseNow) { const pdt = this.poseAcc; this.poseAcc = 0;
+      poseSoldier(m, { moving, speed: moving ? speed : 0, crouch: this.crouch, aim: (this.state === 'combat' && this.sees && !moving) || this.aimHold ? 1 : (this.state === 'combat' ? 0.35 : 0), walk: this.walk, pitch, sprint: moving && speed > 4.6 && this.state !== 'combat', flinch: this.flinch * (this.flinchDir || 1), recoil: this.recoilT > 0 ? 1 : 0, skipIK: !near }, pdt); }
     if (this.crutch) { m.armL.quaternion.setFromEuler(_limpE.set(0.08, 0, -0.22)); m.elL.quaternion.setFromEuler(_limpE.set(-0.15, 0, 0)); this.crutch.rotation.x = moving ? Math.sin(this.walk) * 0.32 : 0; m.legR.rotation.x *= 0.35; m.kneeR.rotation.x *= 0.4; m.hips.rotation.z = moving ? Math.max(0, Math.sin(this.walk)) * 0.07 : 0.03; }
     m.root.position.copy(this.pos); m.root.rotation.y = this.yaw;
     if (this.reloadT > 0) this.reloadT -= dt; if (this.talkT > 0) this.talkT -= dt;

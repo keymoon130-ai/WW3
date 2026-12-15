@@ -11,6 +11,7 @@ engine/08-audio.js
 entities/01-tracers.js
 entities/02-soldier-mesh.js
 entities/03-actor.js
+entities/03b-actor-tiers.js
 entities/04-vehicle.js
 entities/05-projectiles.js
 entities/06-world-helpers.js

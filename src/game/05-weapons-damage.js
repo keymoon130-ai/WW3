@@ -247,6 +247,7 @@ function alertEnemies(r) { for (const a of G.actors) if (a.alive && a.team === '
 function playerSkip() { return G.vehicles.filter((v) => v.alive && v.team === 'ally' && !v.air); }
 function hitscan(o, d, maxT, dmg, headMul, src) {
   const r = rayWorld(o, d, maxT, false, src === PT ? playerSkip() : null); let best = r.t, what = r.c, head = false, actor = null;
+  if (src === PT) scriptedNearShot(o, d, best); /* set-piece men our rounds go close to are in the fight now */
   for (const a of G.actors) {
     if (!a.alive || a.noHit || (a.team !== 'enemy' && !(a.team === 'civ' && src === PT))) continue; /* our own rounds hit civilians too (and fail the mission, see Actor.die) */
     const hy = a.pos.y + a.h - 0.12;

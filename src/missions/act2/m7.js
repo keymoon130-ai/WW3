@@ -473,7 +473,10 @@ defMission({
         for (const [dq, d, kind] of [[300, 8, 'tank'], [340, -6, 'tank'], [380, 10, 'bmp'], [430, -9, 'tank']]) { const q = HQ0 + RT.V[3] + dq, p = hgPath(q, d), e = hgPath(q - 150, d);
           const v = new Vehicle(kind, p.x, p.z, { team: 'enemy', speed: 3.2, reload: 6, range: 260, hp: kind === 'tank' ? 900 : 400, path: [[e.x, e.z]] }); v.yaw = p.yaw + Math.PI; v.m.root.rotation.y = v.yaw; }
         const chase = S.every(8, () => { if ((G.m7squads || []).filter((q) => q.tag === 'foot' && q.m.some((a) => a.alive)).length > 2) return; const q = pq() + rand(90, 150), side = pick([-1, 1]), p = hgPath(q, side * rand(22, 30));
-          if (!hiddenFromView(v3(p.x, 1, p.z))) return; m7Squad(v3(p.x, 0, p.z), randi(6, 8), { dest: P.pos.clone(), free: 30, tag: 'foot', spread: 3 }); });
+          if (!hiddenFromView(v3(p.x, 1, p.z))) return; const sq = m7Squad(v3(p.x, 0, p.z), randi(6, 8), { dest: P.pos.clone(), free: 30, tag: 'foot', spread: 3 });
+          /* set-piece men (saver mode) until the fight reaches them: they come down the road in bounds, dropping behind cover to fire up it */
+          const pts = []; for (let qq = q - rand(18, 26), k = 0; qq > pq() + 15 && k < 8; qq -= rand(20, 28), k++) { const pp = hgPath(qq, side * rand(12, 26)); pts.push([pp.x, pp.z, { run: true, wait: rand(1.5, 3.5), fire: 'player', fireMove: true }]); }
+          S.scripted(sq.m, pts, { spread: 2.2 }); });
         S.later(9, () => S.say('윤하린 중사', '뒤에 적 전차! 숭례문 쪽에서 내려옵니다!', { dur: 2.4, act: 'point' }));
         /* ahead: the perimeter round the square — our men behind sandbags, a K2 on the road covering the approach */
         const k2p = rtAt(RT.sSta + 210, -9), k2 = new Vehicle('tank', k2p.x, k2p.z, { team: 'ally', armed: true, invuln: true, speed: 0, reload: 5, range: 300 }); k2.yaw = k2p.yaw; k2.m.root.rotation.y = k2.yaw; k2.path = null;

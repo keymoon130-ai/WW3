@@ -168,6 +168,9 @@ function makeS() {
       a.follow = null; a.leading = false; a.goTo = null; a.hold = true;
       return new Promise((res) => { a.route = { pts: pts.map((p) => Array.isArray(p) ? Object.assign({ x: p[0], z: p[1] }, p[2] || {}) : p), i: 0, waitT: 0, done: res }; });
     },
+    /* set-piece men (saver mode): they run the given route and fire for show until the fight reaches them (see 03b-actor-tiers.js)
+       pts: [[x, z, { run, crouch, wait, fire, fireMove }], ...]; o: { onActive, spread, loop } */
+    scripted(men, pts, o = {}) { return setScripted(men, pts, o); },
     pressure(o) { return makePressure(o); },
     /* one big threat: announced on the radio, the player deals with it */
     async threat(kind, o = {}) {

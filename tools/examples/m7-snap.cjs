@@ -4,7 +4,7 @@ const SHOTS = require(path.resolve(process.env.SHOTS)), OUT = path.resolve(__dir
 (async () => {
   const { browser, page } = await open(); page.on('pageerror', (e) => console.log('PAGEERR', e.message)); page.on('console', (m) => { if (m.text().startsWith('PROBE') || m.type() === 'error') console.log(m.text()); });
   if (process.env.PRE) await page.evaluate((c) => eval(c), process.env.PRE); /* PRE: JS run in the page before the mission starts */
-  await start(page, 7, +(process.env.PH || 0));
+  await start(page, process.env.MI || 'm7', +(process.env.PH || 0));
   for (const s of SHOTS) {
     let ok = false;
     for (let k = 0; k < +(process.env.MAXK || 600) && !ok; k++) { ok = await page.evaluate((c) => __T.ev(`!!(${c})`), s.when); if (!ok) { await page.evaluate((n) => __T.auto(n), s.step || +(process.env.STEP || 6)); if (await page.evaluate(() => __T.G.mode !== 'play')) break; } }
