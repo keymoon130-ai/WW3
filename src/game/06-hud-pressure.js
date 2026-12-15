@@ -1,3 +1,4 @@
+const _mmL = []; /* grid query scratch for the minimap */
 /* ---------------- HUD ---------------- */
 const hud = { xh: $('xh'), mag: $('mag'), res: $('res'), wname: $('wname'), nades: $('nades'), obj: $('objText'), objBox: $('obj'), subs: $('subs'), prompt: $('prompt'), marker: $('marker'), vig: $('dmgvig'), mm: $('minimap'), ally: $('allyname'), kf: $('killfeed'), timer: $('timer'), hitm: $('hitm'), hint: $('hint'), cp: $('cpmsg'), dirs: $('dmgdirs'), binoc: $('binoc'), nvg: $('nvg'), ring: $('ringfx'), white: $('flash') };
 const mmx = hud.mm.getContext('2d');
@@ -148,7 +149,7 @@ function drawMinimap() {
   const cy = Math.cos(P.yaw), sy = Math.sin(P.yaw);
   const tr = (x, z) => { const dx = x - P.pos.x, dz = z - P.pos.z; return [(dx * cy - dz * sy) * scale, (dx * sy + dz * cy) * scale]; };
   c.fillStyle = 'rgba(160,165,155,.28)';
-  for (const col of G.colliders) {
+  for (const col of colsIn(P.pos.x - 160, P.pos.z - 160, P.pos.x + 160, P.pos.z + 160, _mmL, true)) {
     if (col.max.y - col.min.y < 1.6 || col.min.y > P.pos.y + 4) continue;
     const mx = (col.min.x + col.max.x) / 2, mz = (col.min.z + col.max.z) / 2; if (Math.abs(mx - P.pos.x) > 100 || Math.abs(mz - P.pos.z) > 100) continue;
     const pts = [tr(col.min.x, col.min.z), tr(col.max.x, col.min.z), tr(col.max.x, col.max.z), tr(col.min.x, col.max.z)];

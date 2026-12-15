@@ -801,7 +801,7 @@ async function rvBoardTruck(S, at, oh) {
   if (oh && oh.alive && !(oh.pp && oh.pp.ride)) rvTruckClimb(oh, T, -0.55, 2.0);
   /* a hand from the bed: I step up to the tailboard from wherever I stand, hands on the boards, a knee up, over and in */
   rvPup(men[4], 'reach', { ride: T, rx: 0.3, ry: 1.31, rz: 2.7, yawOff: Math.PI });
-  const di = G.dyn.indexOf(T.col); if (di >= 0) G.dyn.splice(di, 1);
+  removeCollider(T.col);
   T.updateMatrixWorld(); const lo = T.worldToLocal(P.pos.clone()); P.ride = { obj: T, off: [lo.x, 0, lo.z] }; P.vel.set(0, 0, 0); const y0 = P.yaw, fwd = T.rotation.y;
   await S.tween(0.7, (k) => { P.ride.off = [lerp(lo.x, 0.15, k), 0, lerp(lo.z, 3.72, k)]; P.yaw = y0 + angDiff(y0, fwd) * k; });
   handsSet('ladder'); HANDS.dir = 1;
@@ -811,7 +811,7 @@ async function rvBoardTruck(S, at, oh) {
   { const y1 = P.yaw; await S.tween(1.1, (k) => { P.yaw = y1 + angDiff(y1, fwd + Math.PI) * k; P.ride.off = [lerp(0.15, 0.5, k), 1.31, lerp(2.3, 1.6, k)]; P.pitch = lerp(-0.1, 0, k); }); }
   await S.say('혁명군', '선철 동무! 다들 주석궁으로 간다!', { dur: 2.6 });
   T.driving = true; rvDrive(T, [[at.x, at.z + 40], [at.x - 1.5, at.z + 140], [at.x - 3, at.z + 420]], 9);
-  RVX.trucks2.forEach((T2, k) => S.later(1.6 + k * 1.5, () => { const j = G.dyn.indexOf(T2.col); if (j >= 0) G.dyn.splice(j, 1); T2.driving = true; rvDrive(T2, [[T2.position.x, at.z - 2], [at.x + rand(-0.5, 0.5), at.z + 40], [at.x - 1.5, at.z + 140], [at.x - 3, at.z + 420]], 9); }));
+  RVX.trucks2.forEach((T2, k) => S.later(1.6 + k * 1.5, () => { removeCollider(T2.col); T2.driving = true; rvDrive(T2, [[T2.position.x, at.z - 2], [at.x + rand(-0.5, 0.5), at.z + 40], [at.x - 1.5, at.z + 140], [at.x - 3, at.z + 420]], 9); }));
   await S.wait(2.2);
   await S.say('오광명', '…가자.', { dur: 1.6 });
   await S.wait(2.5);

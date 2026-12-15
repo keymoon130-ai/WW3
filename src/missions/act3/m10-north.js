@@ -146,7 +146,7 @@ defMission({
         // the street door
         await S.reach(D.door1Pos, 4, '광화문역 대피소로');
         await S.use(D.door1Pos, '방폭문 열기');
-        { const d = D.door1, y0 = d.position.y; SFX.metal(D.door1Pos); const k = G.colliders.indexOf(d.userData.col); if (k >= 0) G.colliders.splice(k, 1); const h = 3.2 - 0.3; await S.tween(2.6, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = 3.2 - h * s / 2; }); }
+        { const d = D.door1, y0 = d.position.y; SFX.metal(D.door1Pos); removeCollider(d.userData.col); const h = 3.2 - 0.3; await S.tween(2.6, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = 3.2 - h * s / 2; }); }
         await S.say('한지운 하사', '내려간다. 발밑 조심해.', { dur: 2 });
         await S.reach(D.landing, 2.5, '계단 아래로');
         await S.reach(D.stairFoot, 2.5, '계단 아래로');
@@ -154,7 +154,7 @@ defMission({
         S.sayBg('윤하린 중사', '안에서… 아이 우는 소리 들립니다.', { dur: 2.6 });
         await S.use(D.door2Pos, '대피소 방폭문 열기');
         // the hall: a moment of nothing, then they see the uniforms
-        { const d = D.door2, y0 = d.position.y; SFX.metal(D.door2Pos); const k = G.colliders.indexOf(d.userData.col); if (k >= 0) G.colliders.splice(k, 1); const top = y0 + 1.7; await S.tween(2.4, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = top - 3.4 * s / 2; }); }
+        { const d = D.door2, y0 = d.position.y; SFX.metal(D.door2Pos); removeCollider(d.userData.col); const top = y0 + 1.7; await S.tween(2.4, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = top - 3.4 * s / 2; }); }
         await S.say('박도현 중위', '대한민국 국군입니다! 서울… 되찾았습니다!', { dur: 2.8 });
         await S.wait(0.6);
         SFX.cheer(D.door2Pos, 5); S.later(1.5, () => SFX.cheer(D.door2Pos, 5));

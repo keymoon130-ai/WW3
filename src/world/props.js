@@ -265,7 +265,7 @@ function smashProp(kind, x, z, rot = 0, o = {}) {
   const it = { kind, g, col, x, z, r, h, hit: false }; (G.smash = G.smash || []).push(it); return it;
 }
 function smashIt(s, v) {
-  s.hit = true; const i = G.colliders.indexOf(s.col); if (i >= 0) G.colliders.splice(i, 1);
+  s.hit = true; removeCollider(s.col);
   if (s.g.userData.fire) for (const e of s.g.userData.fire) e.life = 0;
   const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), side = Math.sign((s.x - v.pos.x) * fz - (s.z - v.pos.z) * fx) || (Math.random() < 0.5 ? 1 : -1), rx = fz * side, rz = -fx * side;
   const sp = v.cs || 8, heavy = s.kind === 'car', light = s.kind === 'bags';

@@ -98,7 +98,7 @@ function buildBridge(x = 150) {
   for (const z of [-58, -72, -86]) { const p = new THREE.Mesh(boxGeo(6, 5.6, 2.4, 2), MT.concrete()); p.position.set(x, -3.6, z); p.castShadow = true; G.world.add(p); piers.push(p); addCollider(x - 3, -6.5, z - 1.2, x + 3, -0.8, z + 1.2, { dyn: true }); }
   return { segs, piers, x };
 }
-function removeCols(cols) { for (const c of cols) { const i = G.dyn.indexOf(c); if (i >= 0) G.dyn.splice(i, 1); } }
+function removeCols(cols) { for (const c of cols) { removeCollider(c); } }
 function onBridgeY(br) { return (x, z) => { for (const s of br.segs) if (!s.down && z <= s.z0 && z >= s.z1 && Math.abs(x - br.x) < 5) return 0; return G.groundAt(x, z); }; }
 
 /* ========== PROLOGUE 「0시」 ========== */

@@ -543,7 +543,7 @@ function hgSeoulStation2() {
 function hgStationFall(instant) {
   if (!SS.fall || SS.down) return; SS.down = true;
   const F = SS.fall, R = SS.ruin, Hp = SS.heap, PV = SS.pivot;
-  for (const c of SS.fallCols) { const i = G.colliders.indexOf(c); if (i >= 0) G.colliders.splice(i, 1); }
+  for (const c of SS.fallCols) { removeCollider(c); }
   const show = () => { if (R.visible) return; R.visible = true; for (const c of SS.heapDef || []) SS.heapCols.push(addCollider(c[0], c[1], c[2], c[3], c[4], c[5], {})); ssRuinFx(); };
   if (instant) { F.parent && F.parent.remove(F); show(); return; }
   const dust = (n, big) => { for (let k = 0; k < n; k++) { const s = rand(-55, SS.CUT + 4), d = rand(-140, -70), p = ssW(d, rand(1, big ? 18 : 8), s), c = ssW(-110, 0, -10), dx = p.x - c.x, dz = p.z - c.z, l = Math.hypot(dx, dz) || 1;

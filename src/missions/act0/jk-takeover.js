@@ -85,7 +85,7 @@ function buildPalace() {
   for (const sx of [-1, 1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 12), new THREE.MeshStandardMaterial({ map: rvBannerTex(sx < 0 ? '위대한김전성동지만세' : '조선로동당만세'), roughness: 0.9 })); b.position.set(sx * 27.8, P4 + 8, -120); b.rotation.y = -sx * Math.PI / 2; G.staticRoot.add(b); }
 }
 function jkDropChandelier(g) {
-  if (g.userData.down) return; g.userData.down = true; const i = G.colliders.indexOf(JK.chandCol); if (i >= 0) G.colliders.splice(i, 1);
+  if (g.userData.down) return; g.userData.down = true; removeCollider(JK.chandCol);
   SFX.metal(g.position); let v = 0, t = 0; const y1 = JK.landY + 0.2;
   G.updaters.push((dt) => { t += dt; v += 9.8 * dt; g.position.y -= v * dt; g.rotation.z += dt * 0.6; if (g.position.y <= y1) { g.position.y = y1; g.rotation.z = 0.25;
       FX.sparks(g.position.clone().add(v3(0, 0.5, 0)), 30); FX.dust(g.position, 16, [0.7, 0.65, 0.55], 0.8); SFX.explosion(g.position, 0.5); G.shake += 0.3;
@@ -302,7 +302,7 @@ defMission({
         await S.until(() => (!ga.pp.path || !ga.pp.path.length) && (!gb.pp.path || !gb.pp.path.length)); await S.wait(0.6);
         SFX.metal(v3(0, 1.5, JK.gateZ));
         await S.tween(4, (k) => { const e = smooth(k); for (const g of JK.gate) g.rotation.y = -g.userData.sx * 1.55 * e; for (const [a, g] of [[ga, gL], [gb, gR]]) if (a.alive && a.pp) { const p = hold(g, e); a.pos.x = p.x; a.pos.z = p.z; a.pp.face = Math.atan2(-(g.position.x - a.pos.x), -(g.position.z - a.pos.z)) + Math.PI * 0.5 * -g.userData.sx * 0; } });
-        for (const g of JK.gate) { const i = G.colliders.indexOf(g.userData.col); if (i >= 0) G.colliders.splice(i, 1); const sx = g.userData.sx; addCollider(sx * 8 - 0.12, 0, JK.gateZ - 8.2, sx * 8 + 0.12, 3, JK.gateZ, { bullet: false }); }
+        for (const g of JK.gate) { removeCollider(g.userData.col); const sx = g.userData.sx; addCollider(sx * 8 - 0.12, 0, JK.gateZ - 8.2, sx * 8 + 0.12, 3, JK.gateZ, { bullet: false }); }
         /* the loyal ones: the officer shoots the man at the left leaf in the back, then they fall back to the sandbags at the palace steps and fight from there */
         const off = loyal[0]; if (ga.alive) { tracer(rvMuzzle(off), ga.chest(v3())); SFX.shot('enemy', off.pos); rvFree(ga); ga.blast = v3(0, 0, 0.6); ga.hurt(999, off); }
         S.sayBg('경비병', '배신자 놈!');
@@ -332,7 +332,7 @@ defMission({
         await S.until(() => P.pos.z < -92);
         S.sayBg('혁명군', '하나, 둘, 밀라!'); SFX.metal(v3(0, 6, JK.door));
         await S.tween(2.8, (k) => { for (const g of JK.doors) g.rotation.y = -g.userData.sx * 1.4 * smooth(k) * (k < 0.2 ? 0.3 : 1); });
-        for (const g of JK.doors) { const i = G.colliders.indexOf(g.userData.col); if (i >= 0) G.colliders.splice(i, 1); }
+        for (const g of JK.doors) { removeCollider(g.userData.col); }
         /* and everybody comes in: the plaza empties up the steps and through the doors, a jam in the doorway, the hall floor filling wall to wall */
         const flood = S.every(0.35, () => { let n = 0; for (let i = 0; i < C.n && n < 26; i++) { const q = C.p[i]; if (!q.alive || q.gone || q.fixed || q.inPal || q.x < -60 || q.x > 60) continue; if (q.z > 80) continue; q.inPal = true; n++;
           const gate = q.z > JK.gateZ + 0.5 ? [[rand(-6, 6), JK.gateZ + 3], [rand(-6, 6), JK.gateZ - 4]] : [];

@@ -21,7 +21,7 @@ function crushable(x, z, kind, o = {}) {
   return it;
 }
 function crushIt(it, by) {
-  it.alive = false; const i = G.colliders.indexOf(it.col); if (i >= 0) G.colliders.splice(i, 1);
+  it.alive = false; removeCollider(it.col);
   const p = v3(it.x, G.groundAt(it.x, it.z) + 0.5, it.z); FX.dust(p, 14, [0.62, 0.58, 0.52], 1.2); SFX.metal(p); if (it.kind === 'tooth' || it.kind === 'tetra') SFX.explosion(p, 0.25);
   const dir = v3(it.x - by.x, 0, it.z - by.z).normalize(); const g = it.g; const r0 = g.rotation.clone(); let t = 0;
   G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 0.6); g.position.x = it.x + dir.x * 2.2 * k; g.position.z = it.z + dir.z * 2.2 * k - 1.5 * k; g.rotation.x = r0.x + 1.4 * k; g.rotation.z = r0.z + 0.8 * k; g.scale.y = 1 - 0.55 * k; return k >= 1; });
@@ -319,7 +319,7 @@ function inAcvAt(x, z, n) { const a = makeACV(0x5b6150, n); a.root.position.set(
 function inOpenGap(i, fx = true, by = null) {
   const w = G.gapWalls[i]; if (!w || !w.parent) return; const gx = G.breachX[i];
   if (by && by.alive && by.m.turret) { by.m.turret.rotation.y = 0; by.m.barrel.rotation.x = 0.05; const mz = by.m.muzzle.getWorldPosition(v3()); FX.muzzle(mz, v3(0, 0, -1), 5); SFX.shot('cannon', mz); flashLight(mz, 0xffa050, 40, 40, 0.2); }
-  G.world.remove(w); const c = w.userData.col; const ci = G.colliders.indexOf(c); if (ci >= 0) G.colliders.splice(ci, 1);
+  G.world.remove(w); const c = w.userData.col; removeCollider(c);
   rubble(gx - 5.6, -400.5, 1); rubble(gx + 5.6, -400.5, 1);
   if (fx) { explode(v3(gx, 2.5, -403.5), { noPlayer: true, size: 2.5, dmg: 0, vdmg: 0 }); for (let k = 0; k < 26; k++) particle({ x: gx + rand(-5, 5), y: rand(1, 4), z: -403 + rand(-1, 1), vx: rand(-6, 6), vy: rand(2, 9), vz: rand(2, 8), life: rand(1, 2), size: rand(0.2, 0.5), alpha: 1, color: [0.55, 0.53, 0.5], grav: 14, drag: 0.4 }); }
 }

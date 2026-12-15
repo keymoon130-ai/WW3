@@ -130,7 +130,7 @@ function buildSeoulStation() {
   addCollider(x0 - 8 * k, 0, z0 + 8 * k, x0 + 8 * k, 13 * k, z0 + 25 * k);
   const fires = [[4, 13.5, 12], [-2, 13.5, 18], [6, 8, 22], [0, 13.5, 6]]; for (const [lx, ly, lz] of fires) { const p = v3(x0 + lx * k, ly * k, z0 + lz * k); addEmitter(p, 'fire', 2.2, 18); addEmitter(p.clone().add(v3(0, 6, 0)), 'smoke', 2.6, 3); }
   const base = v3(x0, 4, z0 + 16 * k);
-  const seoulDebris = () => { for (let i = 0; i < 14; i++) { const w = rand(5, 13); addMesh(boxGeo(w, rand(2, 5), rand(5, 11), 2), Math.random() < 0.7 ? brick : stone, x0 + rand(-16, 16), rand(0, 3), z0 + rand(9, 25) * k, { rot: [rand(-0.5, 0.5), rand(0, 3), rand(-0.5, 0.5)] }); } addMesh(new THREE.SphereGeometry(2.2 * k, 12, 8, 0, TAU, 0, Math.PI / 2), copper, x0 + 10, 1, z0 + 22 * k, { rot: [1.9, 0, 0.4] }); for (let i = 0; i < 9; i++) rubble(x0 + rand(-14, 14), z0 + rand(9, 25) * k, rand(2.2, 3.4)); for (let i = 0; i < 4; i++) addEmitter(v3(x0 + rand(-12, 12), 3, z0 + rand(10, 24) * k), 'fire', 2, 18); addEmitter(base.clone().add(v3(0, 10, 0)), 'smoke', 4, 4, 200); const ci = G.colliders.findIndex((c) => Math.abs(c.min.x - (x0 - 8 * k)) < 0.01 && Math.abs(c.min.z - (z0 + 8 * k)) < 0.01); if (ci >= 0) G.colliders.splice(ci, 1); };
+  const seoulDebris = () => { for (let i = 0; i < 14; i++) { const w = rand(5, 13); addMesh(boxGeo(w, rand(2, 5), rand(5, 11), 2), Math.random() < 0.7 ? brick : stone, x0 + rand(-16, 16), rand(0, 3), z0 + rand(9, 25) * k, { rot: [rand(-0.5, 0.5), rand(0, 3), rand(-0.5, 0.5)] }); } addMesh(new THREE.SphereGeometry(2.2 * k, 12, 8, 0, TAU, 0, Math.PI / 2), copper, x0 + 10, 1, z0 + 22 * k, { rot: [1.9, 0, 0.4] }); for (let i = 0; i < 9; i++) rubble(x0 + rand(-14, 14), z0 + rand(9, 25) * k, rand(2.2, 3.4)); for (let i = 0; i < 4; i++) addEmitter(v3(x0 + rand(-12, 12), 3, z0 + rand(10, 24) * k), 'fire', 2, 18); addEmitter(base.clone().add(v3(0, 10, 0)), 'smoke', 4, 4, 200); removeCollider(G.colliders[G.colliders.findIndex((c) => Math.abs(c.min.x - (x0 - 8 * k)) < 0.01 && Math.abs(c.min.z - (z0 + 8 * k)) < 0.01)]); };
   G.seoulCollapse = (instant) => {
     if (wing.userData.down) return; wing.userData.down = true;
     if (instant) { wing.visible = false; seoulDebris(); return; }
@@ -734,7 +734,7 @@ function m7Unsquad(S) { for (const k of ['han', 'lee', 'yoon', 'park']) if (S.sq
 function m7RoofFall(S) { return S.every(0.1, () => { if (P.alive && !P.ride && P.pos.y < 28 && P.pos.y > 2) damagePlayer(9999, null, true); }); }
 function m7Roof() {
   if (G.m7roof === G.token) return; G.m7roof = G.token;
-  for (const c of G.colliders) if (c.min.y > 8.5 && c.min.y < 9.5 && c.max.y > 40 && c.min.x > -164 && c.max.x < -144 && c.min.z > -1670 && c.max.z < -1640) c.max.y = 34;
+  for (const c of G.colliders) if (c.min.y > 8.5 && c.min.y < 9.5 && c.max.y > 40 && c.min.x > -164 && c.max.x < -144 && c.min.z > -1670 && c.max.z < -1640) { c.max.y = 34; colliderMoved(c); }
   addCollider(-146.5, 9, -1665, -137.8, 34, -1645, {}); addCollider(-171, 9, -1668, -146, 34, -1643.5, {});
 }
 

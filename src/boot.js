@@ -39,4 +39,4 @@ window.__T.walkTo = async (x, z, maxSec = 20) => {
   }
   K.KeyW = false; return P.pos.toArray().map((v) => +v.toFixed(2));
 };
-window.__T.openGap = () => { G.world.remove(G.gapWall); const c = G.gapWall.userData.col; const i = G.colliders.indexOf(c); if (i >= 0) G.colliders.splice(i, 1); };
+window.__T.openGap = () => { G.world.remove(G.gapWall); const c = G.gapWall.userData.col; removeCollider(c); };

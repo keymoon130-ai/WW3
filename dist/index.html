@@ -4303,16 +4303,61 @@ function newWorld() {
   }
   G.world = new THREE.Group(); scene.add(G.world); lampLight.intensity = 0;
   G.staticRoot = new THREE.Group(); G.world.add(G.staticRoot);
+  cgReset();
   Object.assign(G, { colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, objPos: null });
   clearParticles();
 }
 
 /* colliders */
-function addCollider(minX, minY, minZ, maxX, maxY, maxZ, o = {}) {
-  const c = { min: { x: minX, y: minY, z: minZ }, max: { x: maxX, y: maxY, z: maxZ }, bullet: o.bullet ?? true, move: o.move ?? true, ref: o.ref || null };
-  (o.dyn ? G.dyn : G.colliders).push(c); return c;
+/* The static colliders (G.colliders) also live in a spatial hash of CG.S m square cells on x/z, so a query looks only at the cells
+   near it (a ray walks only the cells it passes through) instead of every box in the map. G.colliders stays the list of record, in
+   insertion order; change it only through addCollider / removeCollider / colliderMoved (a box whose min/max were edited in place).
+   A box over CG.big cells (ground slabs, sea walls) sits in CG.big and is looked at by every query. G.dyn (vehicle hulls, a few
+   dozen, moving every frame) is still searched in full. cgSync() catches anything that edits G.colliders behind our back: it
+   rebuilds the grid and says so (PROBE GRIDSYNC) so the place can be found and routed through these functions */
+const CG = { S: 12, cells: new Map(), big: [], arr: null, len: 0, q: 0, id: 0, bigN: 400 };
+const cgK = (i, j) => (i + 32768) * 65536 + (j + 32768);
+function cgReset() { CG.cells = new Map(); CG.big = []; CG.arr = null; CG.len = 0; }
+function cgIns(c) {
+  const S = CG.S, i0 = Math.floor((c.min.x - 0.01) / S), i1 = Math.floor((c.max.x + 0.01) / S), j0 = Math.floor((c.min.z - 0.01) / S), j1 = Math.floor((c.max.z + 0.01) / S);
+  if (!(i1 - i0 < 5000 && j1 - j0 < 5000) || (i1 - i0 + 1) * (j1 - j0 + 1) > CG.bigN) { c._cg = 'big'; CG.big.push(c); return; }
+  c._cg = [i0, i1, j0, j1]; for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = cgK(i, j); let L = CG.cells.get(k); if (!L) CG.cells.set(k, (L = [])); L.push(c); }
 }
-function setColliderFromBox(c, cx, cy, cz, hx, hy, hz) { c.min.x = cx - hx; c.min.y = cy - hy; c.min.z = cz - hz; c.max.x = cx + hx; c.max.y = cy + hy; c.max.z = cz + hz; }
+function cgDel(c) {
+  const g = c._cg; if (!g) return; c._cg = null;
+  if (g === 'big') { const i = CG.big.indexOf(c); if (i >= 0) CG.big.splice(i, 1); return; }
+  for (let i = g[0]; i <= g[1]; i++) for (let j = g[2]; j <= g[3]; j++) { const L = CG.cells.get(cgK(i, j)); if (!L) continue; const k = L.indexOf(c); if (k >= 0) { L[k] = L[L.length - 1]; L.pop(); } }
+}
+function cgSync() {
+  if (G.colliders === CG.arr && G.colliders.length === CG.len) return;
+  if (CG.arr === G.colliders) console.log('PROBE GRIDSYNC G.colliders changed outside addCollider/removeCollider (' + CG.len + ' -> ' + G.colliders.length + ')');
+  CG.cells = new Map(); CG.big = []; for (const c of G.colliders) { c._cg = null; if (!c._id) c._id = ++CG.id; cgIns(c); } CG.arr = G.colliders; CG.len = G.colliders.length;
+}
+function addCollider(minX, minY, minZ, maxX, maxY, maxZ, o = {}) {
+  const c = { min: { x: minX, y: minY, z: minZ }, max: { x: maxX, y: maxY, z: maxZ }, bullet: o.bullet ?? true, move: o.move ?? true, ref: o.ref || null, _id: ++CG.id, _cg: null };
+  if (o.dyn) { G.dyn.push(c); return c; }
+  cgSync(); G.colliders.push(c); cgIns(c); CG.len = G.colliders.length; return c;
+}
+/* take a collider out (static or dynamic): a wall knocked down, a door opened, a span dropped. Returns whether it was there */
+function removeCollider(c) {
+  if (!c) return false; cgSync(); let i = G.colliders.indexOf(c);
+  if (i >= 0) { G.colliders.splice(i, 1); cgDel(c); CG.len = G.colliders.length; return true; }
+  i = G.dyn.indexOf(c); if (i >= 0) { G.dyn.splice(i, 1); return true; } return false;
+}
+/* a static collider whose min/max were changed in place (a pier sinking, a span settling): re-file it in the grid */
+function colliderMoved(c) { if (!c || !c._cg) return; cgDel(c); cgIns(c); }
+/* the static colliders whose cells overlap the x/z box (plus the big ones), each once; out is reused by the caller. sorted: in
+   G.colliders order, for callers whose result depends on the order boxes are visited in (sequential push-outs) */
+function colsIn(x0, z0, x1, z1, out, sorted = false) {
+  cgSync(); out.length = 0; const q = ++CG.q, S = CG.S;
+  for (const c of CG.big) { c._q = q; out.push(c); }
+  const i0 = Math.floor(x0 / S), i1 = Math.floor(x1 / S), j0 = Math.floor(z0 / S), j1 = Math.floor(z1 / S);
+  if ((i1 - i0 + 1) * (j1 - j0 + 1) > 4000) { out.length = 0; for (const c of G.colliders) out.push(c); return out; } /* a query the size of the map: the list itself */
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const L = CG.cells.get(cgK(i, j)); if (!L) continue; for (const c of L) if (c._q !== q) { c._q = q; out.push(c); } }
+  if (sorted && out.length > 1) out.sort((a, b) => a._id - b._id);
+  return out;
+}
+function setColliderFromBox(c, cx, cy, cz, hx, hy, hz) { c.min.x = cx - hx; c.min.y = cy - hy; c.min.z = cz - hz; c.max.x = cx + hx; c.max.y = cy + hy; c.max.z = cz + hz; if (c._cg) colliderMoved(c); }
 
 /* box placed with its bottom at y */
 function addBox(x, y, z, w, h, d, material, o = {}) {
@@ -4383,16 +4428,20 @@ function raySphere(ox, oy, oz, dx, dy, dz, cx, cy, cz, r) {
   const d2 = lx * lx + ly * ly + lz * lz - tca * tca; if (d2 > r * r) return -1; return tca - Math.sqrt(r * r - d2);
 }
 /* world-only raycast. returns distance to first hit (or maxT) and normal axis */
-const _hitN = v3();
+const _hitN = v3(), _rw = { best: 0, c: null, q: 0, skip: null, o: null, d: null };
+function rwTest(c) { const R = _rw; c._q = R.q; if (!c.bullet) return; if (R.skip && c.ref && R.skip.includes(c.ref)) return; const o = R.o, d = R.d, t = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, c, R.best); if (t >= 0 && t < R.best) { R.best = t; R.c = c; } }
 function rayWorld(o, d, maxT, ignoreDyn = false, skip = null) {
-  let best = maxT, bestC = null;
-  const lists = ignoreDyn ? [G.colliders] : [G.colliders, G.dyn];
-  for (const L of lists) for (const c of L) {
-    if (!c.bullet) continue;
-    if (skip && c.ref && skip.includes(c.ref)) continue;
-    const t = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, c, best);
-    if (t >= 0 && t < best) { best = t; bestC = c; }
-  }
+  cgSync(); const q = ++CG.q, ox = o.x, oy = o.y, oz = o.z, dx = d.x, dy = d.y, dz = d.z; const R = _rw; R.best = maxT; R.c = null; R.q = q; R.skip = skip; R.o = o; R.d = d;
+  for (const c of CG.big) rwTest(c);
+  /* walk the cells the ray crosses on x/z (DDA), nearest first; stop once the best hit is nearer than the edge of the cell being searched */
+  { const S = CG.S; let i = Math.floor(ox / S), j = Math.floor(oz / S); const si = dx > 0 ? 1 : -1, sj = dz > 0 ? 1 : -1;
+    const tdx = Math.abs(dx) > 1e-9 ? S / Math.abs(dx) : Infinity, tdz = Math.abs(dz) > 1e-9 ? S / Math.abs(dz) : Infinity;
+    let tx = Math.abs(dx) > 1e-9 ? ((dx > 0 ? (i + 1) * S - ox : ox - i * S) / Math.abs(dx)) : Infinity, tz = Math.abs(dz) > 1e-9 ? ((dz > 0 ? (j + 1) * S - oz : oz - j * S) / Math.abs(dz)) : Infinity;
+    for (let n = 0; n < 4000; n++) { const L = CG.cells.get(cgK(i, j)); if (L) for (const c of L) if (c._q !== q) rwTest(c);
+      const tOut = tx < tz ? tx : tz; if (R.best <= tOut || tOut >= maxT) break;
+      if (tx < tz) { i += si; tx += tdx; } else { j += sj; tz += tdz; } } }
+  if (!ignoreDyn) for (const c of G.dyn) rwTest(c);
+  let best = R.best, bestC = R.c; R.skip = null;
   // ground (heightfield) march
   if (d.y < 0 || G.groundAt !== flatGround) {
     const step = 1.5; for (let t = 0; t < best; t += step) {
@@ -4417,12 +4466,15 @@ function hasLOS(a, b, skip) {
 }
 
 /* circle-vs-AABB slide movement (XZ), returns true if blocked */
+const _mcL = [], _pfL = [], _faL = [], _mcLists = [_mcL, null], _pfLists = [_pfL, null], _faLists = [_faL, null];
 function moveCircle(pos, dx, dz, rad, feetY, height, maxPush = 0) {
   let blocked = false;
   const steps = Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / 0.25) || 1;
+  { const m = rad + (maxPush || rad) + 1.5; colsIn(Math.min(pos.x, pos.x + dx) - m, Math.min(pos.z, pos.z + dz) - m, Math.max(pos.x, pos.x + dx) + m, Math.max(pos.z, pos.z + dz) + m, _mcL, true); }
+  _mcLists[1] = G.dyn;
   for (let s = 0; s < steps; s++) {
     pos.x += dx / steps; pos.z += dz / steps;
-    for (const L of [G.colliders, G.dyn]) for (const c of L) {
+    for (const L of _mcLists) for (const c of L) {
       if (!c.move) continue;
       if (c.max.y <= feetY + 0.55 || c.min.y >= feetY + height) continue;
       const nx = clamp(pos.x, c.min.x, c.max.x), nz = clamp(pos.z, c.min.z, c.max.z);
@@ -4442,18 +4494,23 @@ function moveCircle(pos, dx, dz, rad, feetY, height, maxPush = 0) {
 }
 /* is a straight walk of length len along dir free of blocking colliders? (checks at knee and chest height) */
 function probeFree(pos, dx, dz, len, feetY) {
+  { const ex = pos.x + dx * len, ez = pos.z + dz * len; colsIn(Math.min(pos.x, ex) - 0.5, Math.min(pos.z, ez) - 0.5, Math.max(pos.x, ex) + 0.5, Math.max(pos.z, ez) + 0.5, _pfL); } _pfLists[1] = G.dyn;
   for (const hy of [0.7, 1.4]) { const oy = feetY + hy;
-    for (const L of [G.colliders, G.dyn]) for (const c of L) {
+    for (const L of _pfLists) for (const c of L) {
       if (!c.move || c.max.y <= feetY + 0.55 || c.min.y >= feetY + 1.8) continue;
-      const t = rayAABB(pos.x, oy, pos.z, dx, 0, dz, { min: { x: c.min.x - 0.3, y: c.min.y, z: c.min.z - 0.3 }, max: { x: c.max.x + 0.3, y: c.max.y, z: c.max.z + 0.3 } }, len);
+      /* the box grown 0.3 m round on x/z, the walk a flat ray at this height (no objects made per box) */
+      if (oy < c.min.y || oy > c.max.y) continue; let t0 = 0, t1 = len;
+      if (Math.abs(dx) < 1e-9) { if (pos.x < c.min.x - 0.3 || pos.x > c.max.x + 0.3) continue; } else { let a = (c.min.x - 0.3 - pos.x) / dx, b = (c.max.x + 0.3 - pos.x) / dx; if (a > b) { const s = a; a = b; b = s; } if (a > t0) t0 = a; if (b < t1) t1 = b; if (t0 > t1) continue; }
+      if (Math.abs(dz) < 1e-9) { if (pos.z < c.min.z - 0.3 || pos.z > c.max.z + 0.3) continue; } else { let a = (c.min.z - 0.3 - pos.z) / dz, b = (c.max.z + 0.3 - pos.z) / dz; if (a > b) { const s = a; a = b; b = s; } if (a > t0) t0 = a; if (b < t1) t1 = b; if (t0 > t1) continue; }
+      const t = t0;
       /* a step further along a stair is not a wall: its top only has to clear the climb a walker makes getting there (≈30° flight + one riser) */
       if (t >= 0 && t < len && (t < 0.6 || c.max.y > feetY + 0.55 + t * 0.62)) return false;
     } }
   return true;
 }
 function floorAt(x, z, feetY, rad = 0.25) {
-  let y = G.groundAt(x, z);
-  for (const L of [G.colliders, G.dyn]) for (const c of L) {
+  let y = G.groundAt(x, z); colsIn(x - rad, z - rad, x + rad, z + rad, _faL); _faLists[1] = G.dyn;
+  for (const L of _faLists) for (const c of L) {
     if (!c.move) continue;
     if (x < c.min.x - rad * 0.5 || x > c.max.x + rad * 0.5 || z < c.min.z - rad * 0.5 || z > c.max.z + rad * 0.5) continue;
     if (c.max.y <= feetY + 0.6 && c.max.y > y) y = c.max.y;
@@ -5774,6 +5831,7 @@ function makeDroneMesh() {
   return { root };
 }
 
+const _vwL = []; /* grid query scratch for wallOn / unwall */
 class Vehicle {
   constructor(type, x, z, o = {}) {
     this.type = type; this.o = o; this.isVehicle = true; this.team = o.team || 'enemy';
@@ -5837,7 +5895,7 @@ class Vehicle {
   /* does the strip a hull sweeps from (ax,az) to (bx,bz) cross anything solid and tall (walls, container stacks, buildings)? */
   wallOn(ax, az, bx, bz) {
     const hw = this.size[0] + 0.25, /* a wider margin here left narrow streets (남쪽으로) with no way round anything: vehicles waited for ever */ x0 = Math.min(ax, bx) - hw, x1 = Math.max(ax, bx) + hw, z0 = Math.min(az, bz) - hw, z1 = Math.max(az, bz) + hw, L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 1.2));
-    for (const c of G.colliders) { if (c.max.x < x0 || c.min.x > x1 || c.max.z < z0 || c.min.z > z1) continue;
+    for (const c of colsIn(x0, z0, x1, z1, _vwL)) { if (c.max.x < x0 || c.min.x > x1 || c.max.z < z0 || c.min.z > z1) continue;
       for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n; if (x + hw < c.min.x || x - hw > c.max.x || z + hw < c.min.z || z - hw > c.max.z) continue;
         const gy = G.groundAt(x, z); if (c.max.y > gy + 0.8 && c.min.y < gy + 2.2) return true; } } // low barriers count too: a median or a jersey wall is never driven over
     return false;
@@ -5848,7 +5906,7 @@ class Vehicle {
   unwall() {
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = -fz, rz = fx, L = this.size[2] * 0.92, W = this.size[0] * 0.92;
     const x0 = this.pos.x - L - W, x1 = this.pos.x + L + W, z0 = this.pos.z - L - W, z1 = this.pos.z + L + W, gy = this.pos.y;
-    for (const c of G.colliders) { if (c.max.x < x0 || c.min.x > x1 || c.max.z < z0 || c.min.z > z1 || c.max.y < gy + 1.6 || c.min.y > gy + 1.5 || c.ghost) continue;
+    for (const c of colsIn(x0, z0, x1, z1, _vwL, true)) { if (c.max.x < x0 || c.min.x > x1 || c.max.z < z0 || c.min.z > z1 || c.max.y < gy + 1.6 || c.min.y > gy + 1.5 || c.ghost) continue;
       let px = 0, pz = 0, hit = false;
       for (const a of [-1, -0.5, 0, 0.5, 1]) for (const b of [-1, 0, 1]) { const sx = this.pos.x + fx * L * a + rx * W * b, sz = this.pos.z + fz * L * a + rz * W * b;
         if (sx <= c.min.x || sx >= c.max.x || sz <= c.min.z || sz >= c.max.z) continue; hit = true;
@@ -5922,7 +5980,7 @@ class Vehicle {
       const ls = G.lastShot; if (ls && G.time - ls.t < 8 && ['rpg', 'atgm', 'sam'].includes(ls.id) && this.type !== 'drone' && this.type !== 'truck') squadOnArmorKill(this); } // our own rocket, not an air strike
     if (this.o.onDeath) this.o.onDeath(this);
   }
-  remove() { G.world.remove(this.m.root); if (this.col) { const i = G.dyn.indexOf(this.col); if (i >= 0) G.dyn.splice(i, 1); } if (this.snd) this.snd.stop(); const i = G.vehicles.indexOf(this); if (i >= 0) G.vehicles.splice(i, 1); }
+  remove() { G.world.remove(this.m.root); if (this.col) { removeCollider(this.col); } if (this.snd) this.snd.stop(); const i = G.vehicles.indexOf(this); if (i >= 0) G.vehicles.splice(i, 1); }
   findTarget() {
     if (this.o.target === 'player') return P.alive ? PT : null;
     const rng = this.o.range || (this.team === 'enemy' && !this.air ? 85 : 160); let best = null, bd = rng, blind = null, blindD = 1e9; const from = this.pos.clone().add(v3(0, this.air ? -1 : 3.4, 0));
@@ -6171,6 +6229,7 @@ const PROJ_MESH = {
   rocket: (() => { const g = new THREE.CylinderGeometry(0.05, 0.05, 0.6, 6); g.rotateX(Math.PI / 2); g.userData.keep = true; return g; })(),
   grenade: (() => { const g = new THREE.SphereGeometry(0.06, 8, 6); g.scale(1, 1.3, 1); g.userData.keep = true; return g; })(),
 };
+const _prL = []; /* grid query scratch for the grenade's wall bounce */
 class Proj {
   constructor(kind, pos, vel, o = {}) {
     this.kind = kind; this.pos = pos.clone(); this.vel = vel.clone(); this.o = o; this.team = o.team || 'player'; this.owner = o.owner || null;
@@ -6203,7 +6262,7 @@ class Proj {
       const gy = floorAt(this.pos.x, this.pos.z, this.pos.y + 0.3, 0.05);
       if (this.pos.y < gy + 0.06) { this.pos.y = gy + 0.06; this.vel.y = Math.abs(this.vel.y) * 0.3; this.vel.x *= 0.6; this.vel.z *= 0.6; if (Math.abs(this.vel.y) > 1) SFX.metal(this.pos); }
       // wall bounce
-      for (const c of G.colliders) { if (this.pos.x > c.min.x && this.pos.x < c.max.x && this.pos.z > c.min.z && this.pos.z < c.max.z && this.pos.y > c.min.y && this.pos.y < c.max.y - 0.1) { if (prev.x <= c.min.x || prev.x >= c.max.x) this.vel.x *= -0.4; else this.vel.z *= -0.4; this.pos.x = prev.x; this.pos.z = prev.z; } }
+      for (const c of colsIn(this.pos.x - 0.5, this.pos.z - 0.5, this.pos.x + 0.5, this.pos.z + 0.5, _prL, true)) { if (this.pos.x > c.min.x && this.pos.x < c.max.x && this.pos.z > c.min.z && this.pos.z < c.max.z && this.pos.y > c.min.y && this.pos.y < c.max.y - 0.1) { if (prev.x <= c.min.x || prev.x >= c.max.x) this.vel.x *= -0.4; else this.vel.z *= -0.4; this.pos.x = prev.x; this.pos.z = prev.z; } }
       this.mesh.position.copy(this.pos); this.mesh.rotation.x += this.spin.x * dt; this.mesh.rotation.z += this.spin.z * dt;
       return;
     }
@@ -7744,7 +7803,7 @@ function smashProp(kind, x, z, rot = 0, o = {}) {
   const it = { kind, g, col, x, z, r, h, hit: false }; (G.smash = G.smash || []).push(it); return it;
 }
 function smashIt(s, v) {
-  s.hit = true; const i = G.colliders.indexOf(s.col); if (i >= 0) G.colliders.splice(i, 1);
+  s.hit = true; removeCollider(s.col);
   if (s.g.userData.fire) for (const e of s.g.userData.fire) e.life = 0;
   const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), side = Math.sign((s.x - v.pos.x) * fz - (s.z - v.pos.z) * fx) || (Math.random() < 0.5 ? 1 : -1), rx = fz * side, rz = -fx * side;
   const sp = v.cs || 8, heavy = s.kind === 'car', light = s.kind === 'bags';
@@ -8515,6 +8574,7 @@ function jvBeep(f, dur, k = 1) {
   lp.connect(g); g.connect(AU.sfx); const w = c.createGain(); w.gain.value = 0.12; g.connect(w); w.connect(AU.revIn);
 }
 
+const _mmL = []; /* grid query scratch for the minimap */
 /* ---------------- HUD ---------------- */
 const hud = { xh: $('xh'), mag: $('mag'), res: $('res'), wname: $('wname'), nades: $('nades'), obj: $('objText'), objBox: $('obj'), subs: $('subs'), prompt: $('prompt'), marker: $('marker'), vig: $('dmgvig'), mm: $('minimap'), ally: $('allyname'), kf: $('killfeed'), timer: $('timer'), hitm: $('hitm'), hint: $('hint'), cp: $('cpmsg'), dirs: $('dmgdirs'), binoc: $('binoc'), nvg: $('nvg'), ring: $('ringfx'), white: $('flash') };
 const mmx = hud.mm.getContext('2d');
@@ -8665,7 +8725,7 @@ function drawMinimap() {
   const cy = Math.cos(P.yaw), sy = Math.sin(P.yaw);
   const tr = (x, z) => { const dx = x - P.pos.x, dz = z - P.pos.z; return [(dx * cy - dz * sy) * scale, (dx * sy + dz * cy) * scale]; };
   c.fillStyle = 'rgba(160,165,155,.28)';
-  for (const col of G.colliders) {
+  for (const col of colsIn(P.pos.x - 160, P.pos.z - 160, P.pos.x + 160, P.pos.z + 160, _mmL, true)) {
     if (col.max.y - col.min.y < 1.6 || col.min.y > P.pos.y + 4) continue;
     const mx = (col.min.x + col.max.x) / 2, mz = (col.min.z + col.max.z) / 2; if (Math.abs(mx - P.pos.x) > 100 || Math.abs(mz - P.pos.z) > 100) continue;
     const pts = [tr(col.min.x, col.min.z), tr(col.max.x, col.min.z), tr(col.max.x, col.max.z), tr(col.min.x, col.max.z)];
@@ -9676,7 +9736,7 @@ function buildBridge(x = 150) {
   for (const z of [-58, -72, -86]) { const p = new THREE.Mesh(boxGeo(6, 5.6, 2.4, 2), MT.concrete()); p.position.set(x, -3.6, z); p.castShadow = true; G.world.add(p); piers.push(p); addCollider(x - 3, -6.5, z - 1.2, x + 3, -0.8, z + 1.2, { dyn: true }); }
   return { segs, piers, x };
 }
-function removeCols(cols) { for (const c of cols) { const i = G.dyn.indexOf(c); if (i >= 0) G.dyn.splice(i, 1); } }
+function removeCols(cols) { for (const c of cols) { removeCollider(c); } }
 function onBridgeY(br) { return (x, z) => { for (const s of br.segs) if (!s.down && z <= s.z0 && z >= s.z1 && Math.abs(x - br.x) < 5) return 0; return G.groundAt(x, z); }; }
 
 /* ========== PROLOGUE 「0시」 ========== */
@@ -10763,7 +10823,7 @@ function buildSeoulStation() {
   addCollider(x0 - 8 * k, 0, z0 + 8 * k, x0 + 8 * k, 13 * k, z0 + 25 * k);
   const fires = [[4, 13.5, 12], [-2, 13.5, 18], [6, 8, 22], [0, 13.5, 6]]; for (const [lx, ly, lz] of fires) { const p = v3(x0 + lx * k, ly * k, z0 + lz * k); addEmitter(p, 'fire', 2.2, 18); addEmitter(p.clone().add(v3(0, 6, 0)), 'smoke', 2.6, 3); }
   const base = v3(x0, 4, z0 + 16 * k);
-  const seoulDebris = () => { for (let i = 0; i < 14; i++) { const w = rand(5, 13); addMesh(boxGeo(w, rand(2, 5), rand(5, 11), 2), Math.random() < 0.7 ? brick : stone, x0 + rand(-16, 16), rand(0, 3), z0 + rand(9, 25) * k, { rot: [rand(-0.5, 0.5), rand(0, 3), rand(-0.5, 0.5)] }); } addMesh(new THREE.SphereGeometry(2.2 * k, 12, 8, 0, TAU, 0, Math.PI / 2), copper, x0 + 10, 1, z0 + 22 * k, { rot: [1.9, 0, 0.4] }); for (let i = 0; i < 9; i++) rubble(x0 + rand(-14, 14), z0 + rand(9, 25) * k, rand(2.2, 3.4)); for (let i = 0; i < 4; i++) addEmitter(v3(x0 + rand(-12, 12), 3, z0 + rand(10, 24) * k), 'fire', 2, 18); addEmitter(base.clone().add(v3(0, 10, 0)), 'smoke', 4, 4, 200); const ci = G.colliders.findIndex((c) => Math.abs(c.min.x - (x0 - 8 * k)) < 0.01 && Math.abs(c.min.z - (z0 + 8 * k)) < 0.01); if (ci >= 0) G.colliders.splice(ci, 1); };
+  const seoulDebris = () => { for (let i = 0; i < 14; i++) { const w = rand(5, 13); addMesh(boxGeo(w, rand(2, 5), rand(5, 11), 2), Math.random() < 0.7 ? brick : stone, x0 + rand(-16, 16), rand(0, 3), z0 + rand(9, 25) * k, { rot: [rand(-0.5, 0.5), rand(0, 3), rand(-0.5, 0.5)] }); } addMesh(new THREE.SphereGeometry(2.2 * k, 12, 8, 0, TAU, 0, Math.PI / 2), copper, x0 + 10, 1, z0 + 22 * k, { rot: [1.9, 0, 0.4] }); for (let i = 0; i < 9; i++) rubble(x0 + rand(-14, 14), z0 + rand(9, 25) * k, rand(2.2, 3.4)); for (let i = 0; i < 4; i++) addEmitter(v3(x0 + rand(-12, 12), 3, z0 + rand(10, 24) * k), 'fire', 2, 18); addEmitter(base.clone().add(v3(0, 10, 0)), 'smoke', 4, 4, 200); removeCollider(G.colliders[G.colliders.findIndex((c) => Math.abs(c.min.x - (x0 - 8 * k)) < 0.01 && Math.abs(c.min.z - (z0 + 8 * k)) < 0.01)]); };
   G.seoulCollapse = (instant) => {
     if (wing.userData.down) return; wing.userData.down = true;
     if (instant) { wing.visible = false; seoulDebris(); return; }
@@ -11367,7 +11427,7 @@ function m7Unsquad(S) { for (const k of ['han', 'lee', 'yoon', 'park']) if (S.sq
 function m7RoofFall(S) { return S.every(0.1, () => { if (P.alive && !P.ride && P.pos.y < 28 && P.pos.y > 2) damagePlayer(9999, null, true); }); }
 function m7Roof() {
   if (G.m7roof === G.token) return; G.m7roof = G.token;
-  for (const c of G.colliders) if (c.min.y > 8.5 && c.min.y < 9.5 && c.max.y > 40 && c.min.x > -164 && c.max.x < -144 && c.min.z > -1670 && c.max.z < -1640) c.max.y = 34;
+  for (const c of G.colliders) if (c.min.y > 8.5 && c.min.y < 9.5 && c.max.y > 40 && c.min.x > -164 && c.max.x < -144 && c.min.z > -1670 && c.max.z < -1640) { c.max.y = 34; colliderMoved(c); }
   addCollider(-146.5, 9, -1665, -137.8, 34, -1645, {}); addCollider(-171, 9, -1668, -146, 34, -1643.5, {});
 }
 
@@ -11851,7 +11911,7 @@ function m7NyDropRoof(r, R) {
       return true; } });
 }
 function m7NyDropWall(w) {
-  w.userData.fallen = true; if (w.userData.col) { const i = G.colliders.indexOf(w.userData.col); if (i >= 0) G.colliders.splice(i, 1); w.userData.col = null; }
+  w.userData.fallen = true; if (w.userData.col) { removeCollider(w.userData.col); w.userData.col = null; }
   const out = w.position.z < (NY.z0 + NY.z1) / 2 ? -1 : 1; let vy = 0, vz = out * rand(0.5, 1.5);
   G.updaters.push((dt) => { vy -= 9.8 * dt; w.position.y += vy * dt; w.position.z += vz * dt; w.rotation.x += out * dt * 0.9; if (w.position.y < -2) { w.visible = false; return true; } });
 }
@@ -11862,8 +11922,8 @@ function m7NyFallAll() {
   const inSpan = (m) => m.position.x < -111 && m.position.x > -147;
   const pieces = [...NY.floor, ...NY.roof, ...NY.wall].filter((m) => inSpan(m) && m.visible).sort((a, b) => b.position.x - a.position.x);
   pieces.forEach((m, i) => setGameTimeout(() => {
-    if (m.userData.col) { const k = G.colliders.indexOf(m.userData.col); if (k >= 0) G.colliders.splice(k, 1); m.userData.col = null; }
-    if (m.userData.restCol) { const k = G.colliders.indexOf(m.userData.restCol); if (k >= 0) G.colliders.splice(k, 1); }
+    if (m.userData.col) { removeCollider(m.userData.col); m.userData.col = null; }
+    if (m.userData.restCol) { removeCollider(m.userData.restCol); }
     let vy = -rand(0, 1); const rx = rand(-0.4, 0.4), rz = rand(-0.25, 0.25), floorY = HR.deck + 0.6 + rand(0, 1.2);
     G.updaters.push((dt) => { vy -= 9.8 * dt; m.position.y += vy * dt; m.rotation.x += rx * dt; m.rotation.z += rz * dt;
       if (m.position.y <= floorY) { m.position.y = floorY; if (Math.random() < 0.5) { const p = m.position.clone(); FX.dust(p, 30, [0.7, 0.68, 0.64], 2.4); addEmitter(p, 'smoke', 2.6, 3, 30); } return true; } });
@@ -11871,7 +11931,7 @@ function m7NyFallAll() {
   }, 0.12 * Math.floor(i / 2)));
   // the stairs: torn from the falling floor at the top, they swing down about their foot until the top lands on the platform
   for (const s of NY.stairs || []) setGameTimeout(() => {
-    for (const c of s.cols) { const k = G.colliders.indexOf(c); if (k >= 0) G.colliders.splice(k, 1); }
+    for (const c of s.cols) { removeCollider(c); }
     const end = -Math.atan2(s.h - 0.6, s.L) * 0.92; let a = 0, w = 0;
     G.updaters.push((dt) => { w += 2.2 * dt; a -= w * dt; if (a <= end) { a = end; s.g.rotation.x = a; const p = s.g.position.clone().add(v3(0, 0.5, -s.L * 0.9)); FX.dust(p, 26, [0.7, 0.68, 0.64], 2); SFX.explosion(p, 0.7); return true; } s.g.rotation.x = a; });
   }, 0.4 + (s.x + 112) * -0.02);
@@ -12228,7 +12288,7 @@ function crushable(x, z, kind, o = {}) {
   return it;
 }
 function crushIt(it, by) {
-  it.alive = false; const i = G.colliders.indexOf(it.col); if (i >= 0) G.colliders.splice(i, 1);
+  it.alive = false; removeCollider(it.col);
   const p = v3(it.x, G.groundAt(it.x, it.z) + 0.5, it.z); FX.dust(p, 14, [0.62, 0.58, 0.52], 1.2); SFX.metal(p); if (it.kind === 'tooth' || it.kind === 'tetra') SFX.explosion(p, 0.25);
   const dir = v3(it.x - by.x, 0, it.z - by.z).normalize(); const g = it.g; const r0 = g.rotation.clone(); let t = 0;
   G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 0.6); g.position.x = it.x + dir.x * 2.2 * k; g.position.z = it.z + dir.z * 2.2 * k - 1.5 * k; g.rotation.x = r0.x + 1.4 * k; g.rotation.z = r0.z + 0.8 * k; g.scale.y = 1 - 0.55 * k; return k >= 1; });
@@ -12526,7 +12586,7 @@ function inAcvAt(x, z, n) { const a = makeACV(0x5b6150, n); a.root.position.set(
 function inOpenGap(i, fx = true, by = null) {
   const w = G.gapWalls[i]; if (!w || !w.parent) return; const gx = G.breachX[i];
   if (by && by.alive && by.m.turret) { by.m.turret.rotation.y = 0; by.m.barrel.rotation.x = 0.05; const mz = by.m.muzzle.getWorldPosition(v3()); FX.muzzle(mz, v3(0, 0, -1), 5); SFX.shot('cannon', mz); flashLight(mz, 0xffa050, 40, 40, 0.2); }
-  G.world.remove(w); const c = w.userData.col; const ci = G.colliders.indexOf(c); if (ci >= 0) G.colliders.splice(ci, 1);
+  G.world.remove(w); const c = w.userData.col; removeCollider(c);
   rubble(gx - 5.6, -400.5, 1); rubble(gx + 5.6, -400.5, 1);
   if (fx) { explode(v3(gx, 2.5, -403.5), { noPlayer: true, size: 2.5, dmg: 0, vdmg: 0 }); for (let k = 0; k < 26; k++) particle({ x: gx + rand(-5, 5), y: rand(1, 4), z: -403 + rand(-1, 1), vx: rand(-6, 6), vy: rand(2, 9), vz: rand(2, 8), life: rand(1, 2), size: rand(0.2, 0.5), alpha: 1, color: [0.55, 0.53, 0.5], grav: 14, drag: 0.4 }); }
 }
@@ -13232,7 +13292,7 @@ function ygFallingPension(x, z) {
   signBoard(x, grp.position.y + 2.4, z + d / 2 + 0.1, '노을펜션', { w: 6, bg: '#1e5aa0', size: 60 });
   return { grp, col, fall: () => { const y0 = grp.position.y; G.shake += 0.8; SFX.explosion(grp.position.clone().add(v3(0, 4, 0)), 1.6);
     for (let i = 0; i < 60; i++) particle({ x: x + rand(-8, 8), y: y0 + rand(0, 8), z: z + rand(-7, 7), vx: rand(-4, 4), vy: rand(1, 6), vz: rand(-4, 4), life: rand(2, 4), size: rand(1.5, 3), size1: rand(6, 10), alpha: 0.6, color: [0.62, 0.58, 0.52], drag: 1.4 });
-    let t = 0; G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 2.2), e = k * k; grp.position.y = y0 - e * (h * 0.7); grp.rotation.z = e * 0.22; grp.rotation.x = e * 0.12; if (k >= 1) { col.max.y = y0 + h * 0.35; for (let i = 0; i < 5; i++) rubble(x + rand(-6, 6), z + rand(-5, 5), rand(1, 1.6)); addEmitter(v3(x, y0 + 3, z), 'smoke', 3, 2.4); addEmitter(v3(x, y0 + 1, z), 'fire', 1.6, 14); return true; } }); } };
+    let t = 0; G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 2.2), e = k * k; grp.position.y = y0 - e * (h * 0.7); grp.rotation.z = e * 0.22; grp.rotation.x = e * 0.12; if (k >= 1) { col.max.y = y0 + h * 0.35; colliderMoved(col); for (let i = 0; i < 5; i++) rubble(x + rand(-6, 6), z + rand(-5, 5), rand(1, 1.6)); addEmitter(v3(x, y0 + 3, z), 'smoke', 3, 2.4); addEmitter(v3(x, y0 + 1, z), 'fire', 1.6, 14); return true; } }); } };
 }
 /* a barricade across the road the column cannot pass until it is blown away: kept off the static mesh so it can go */
 function ygBarricade(z, o = {}) {
@@ -13243,7 +13303,7 @@ function ygBarricade(z, o = {}) {
   for (const [x, r] of [[-3, 0.8], [3.5, -0.6]]) add(boxGeo(1.8, 1.4, 4.3), MT.burnt(), x, y + 0.7, z - 1.5, r);
   cols.push(addCollider(ox - 14, y, z - 10, ox + 14, y + 3.2, z + 0.4));
   if (o.fire) addEmitter(v3(ox, y + 1.5, z - 3), 'fire', 2, 16);
-  return { z, items, cols, alive: true, blow() { if (!this.alive) return; this.alive = false; for (const c of cols) { const i = G.colliders.indexOf(c); if (i >= 0) G.colliders.splice(i, 1); } for (const m of items) G.world.remove(m);
+  return { z, items, cols, alive: true, blow() { if (!this.alive) return; this.alive = false; for (const c of cols) { removeCollider(c); } for (const m of items) G.world.remove(m);
     for (const x of [-16.5, 16.5]) for (let k = 0; k < 3; k++) rubble(ox + x + rand(-0.8, 0.8), z - 2 - k * 3, rand(0.8, 1.2)); /* heaped on the verges, the lanes clear */ addEmitter(v3(ox, y + 2, z - 3), 'smoke', 4, 2.4); } };
 }
 /* the airlift: an Il-76 that has been sitting on the runway threshold all along, engines turning, beacon flashing. When we reach the
@@ -14748,8 +14808,8 @@ function gsBlown() {
   const [sa, sb] = G.gsSpans || []; const drop = Math.atan2(GS.deck - G.groundAt(GS.pier0, GS.VZ) - 1.2, 30);
   if (G.gsPier) { G.gsPier.position.y = -9; G.gsPier.rotation.z = 0.5; }
   for (const [s, px, dir] of [[sa, GS.cutA, -1], [sb, GS.cutB, 1]]) { if (!s) continue; const pv = new THREE.Object3D(); pv.position.set(px, GS.deck, GS.VZ); G.world.add(pv); pv.attach(s); pv.rotation.z = dir * drop; }
-  for (const c of G.gsPierCols || []) { const i = G.colliders.indexOf(c); if (i >= 0) G.colliders.splice(i, 1); }
-  { const i = G.colliders.indexOf(G.gsCutCol); if (i >= 0) G.colliders.splice(i, 1); }
+  for (const c of G.gsPierCols || []) { removeCollider(c); }
+  { removeCollider(G.gsCutCol); }
   gsSmoke(GS.pier0, G.groundAt(GS.pier0, GS.VZ) + 2, GS.VZ, { h: 300, w: 26, flames: 4, speed: 9 });
 }
 async function gsBlow(S, onSpan) {
@@ -14782,13 +14842,13 @@ async function gsBlow(S, onSpan) {
   for (let i = 0; i < 9; i++) S.later(i * 0.12, () => { const q = v3(GS.pier0 + rand(-20, 20), rand(base.y + 1, GS.deck + 2), GS.VZ + rand(-9, 9)); FX.explosion(q, rand(2.4, 3.8)); SFX.explosion(q, 2.2, false); });
   // the pier breaks up: the columns sink and lean out, the cap drops
   if (G.gsPier) { const pr = G.gsPier; S.tween(1.6, (k) => { pr.position.y = -9 * k * k; pr.rotation.z = 0.5 * k; pr.rotation.x = -0.12 * k; }, (k) => k); }
-  for (const c of G.gsPierCols || []) { const i = G.colliders.indexOf(c); if (i >= 0) G.colliders.splice(i, 1); }
-  { const i = G.colliders.indexOf(G.gsCutCol); if (i >= 0) G.colliders.splice(i, 1); }
+  for (const c of G.gsPierCols || []) { removeCollider(c); }
+  { removeCollider(G.gsCutCol); }
   // both spans hinge on their far piers and fall, broken ends to the ground, with what was on them
   const drop = Math.atan2(GS.deck - base.y - 1.2, 30); const [sa, sb] = G.gsSpans || [];
   for (const v of onSpan) { if (v.alive) v.die(); }
   const pivots = []; for (const [s, px, dir] of [[sa, GS.cutA, -1], [sb, GS.cutB, 1]]) { if (!s) continue; const pv = new THREE.Object3D(); pv.position.set(px, GS.deck, GS.VZ); G.world.add(pv); pv.attach(s);
-    for (const v of onSpan) if ((dir < 0 && v.pos.x < GS.pier0) || (dir > 0 && v.pos.x >= GS.pier0)) { pv.attach(v.m.root); const i = G.vehicles.indexOf(v); if (i >= 0) G.vehicles.splice(i, 1); if (v.col) { const j = G.dyn.indexOf(v.col); if (j >= 0) G.dyn.splice(j, 1); } }
+    for (const v of onSpan) if ((dir < 0 && v.pos.x < GS.pier0) || (dir > 0 && v.pos.x >= GS.pier0)) { pv.attach(v.m.root); const i = G.vehicles.indexOf(v); if (i >= 0) G.vehicles.splice(i, 1); if (v.col) { removeCollider(v.col); } }
     pivots.push([pv, dir]); }
   await S.wait(0.45);
   G.timeScale = 1;
@@ -16152,7 +16212,7 @@ defMission({
         // the street door
         await S.reach(D.door1Pos, 4, '광화문역 대피소로');
         await S.use(D.door1Pos, '방폭문 열기');
-        { const d = D.door1, y0 = d.position.y; SFX.metal(D.door1Pos); const k = G.colliders.indexOf(d.userData.col); if (k >= 0) G.colliders.splice(k, 1); const h = 3.2 - 0.3; await S.tween(2.6, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = 3.2 - h * s / 2; }); }
+        { const d = D.door1, y0 = d.position.y; SFX.metal(D.door1Pos); removeCollider(d.userData.col); const h = 3.2 - 0.3; await S.tween(2.6, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = 3.2 - h * s / 2; }); }
         await S.say('한지운 하사', '내려간다. 발밑 조심해.', { dur: 2 });
         await S.reach(D.landing, 2.5, '계단 아래로');
         await S.reach(D.stairFoot, 2.5, '계단 아래로');
@@ -16160,7 +16220,7 @@ defMission({
         S.sayBg('윤하린 중사', '안에서… 아이 우는 소리 들립니다.', { dur: 2.6 });
         await S.use(D.door2Pos, '대피소 방폭문 열기');
         // the hall: a moment of nothing, then they see the uniforms
-        { const d = D.door2, y0 = d.position.y; SFX.metal(D.door2Pos); const k = G.colliders.indexOf(d.userData.col); if (k >= 0) G.colliders.splice(k, 1); const top = y0 + 1.7; await S.tween(2.4, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = top - 3.4 * s / 2; }); }
+        { const d = D.door2, y0 = d.position.y; SFX.metal(D.door2Pos); removeCollider(d.userData.col); const top = y0 + 1.7; await S.tween(2.4, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = top - 3.4 * s / 2; }); }
         await S.say('박도현 중위', '대한민국 국군입니다! 서울… 되찾았습니다!', { dur: 2.8 });
         await S.wait(0.6);
         SFX.cheer(D.door2Pos, 5); S.later(1.5, () => SFX.cheer(D.door2Pos, 5));
@@ -16352,7 +16412,7 @@ function m10Air(S, z0) {
     /* and it keeps its rotor clear of anything standing as high as it flies: a building within 18 m of the hub pushes it away (it used
        to drift past 서울역's towers a metre off, or into them, while it climbed) */
     F.avT = (F.avT || 0) - dt; if (F.avT <= 0) { F.avT = 0.1; const av = F.av || (F.av = v3()); av.set(0, 0, 0); const R = 22, y = H.pos.y;
-      for (const c of G.colliders) { if (c.max.y < y - 6 || c.max.x < H.pos.x - R || c.min.x > H.pos.x + R || c.max.z < H.pos.z - R || c.min.z > H.pos.z + R) continue;
+      for (const c of colsIn(H.pos.x - R, H.pos.z - R, H.pos.x + R, H.pos.z + R, F.avL || (F.avL = []), true)) { if (c.max.y < y - 6 || c.max.x < H.pos.x - R || c.min.x > H.pos.x + R || c.max.z < H.pos.z - R || c.min.z > H.pos.z + R) continue;
         const nx = clamp(H.pos.x, c.min.x, c.max.x), nz = clamp(H.pos.z, c.min.z, c.max.z); let ex = H.pos.x - nx, ez = H.pos.z - nz, d = Math.hypot(ex, ez);
         if (d < 0.01) { ex = H.pos.x - (c.min.x + c.max.x) / 2; ez = H.pos.z - (c.min.z + c.max.z) / 2; d = Math.max(0.01, Math.hypot(ex, ez)); }
         if (d < R) av.addScaledVector(v3(ex / d, 0, ez / d), (R - d) * 1.2); }
@@ -16463,7 +16523,7 @@ function m10ZU(x, y, z, yaw) {
 function m10ZUKill(U) {
   if (!U.alive) return; U.alive = false; explode(U.pos.clone(), { noPlayer: true, size: 2.4, dmg: 400, vdmg: 0, radius: 7 }); G.shake += 0.15;
   U.cr.rotation.x = -0.5; U.tur.rotation.z = 0.2; addEmitter(U.pos.clone(), 'fire', 1.0, 12, 40); addEmitter(U.pos.clone().add(v3(0, 1, 0)), 'smoke', 1.6, 2, 90);
-  for (const a of U.crew) if (a.alive) a.hurt(9999, PT); const k = G.colliders.indexOf(U.col); if (k >= 0) G.colliders.splice(k, 1);
+  for (const a of U.crew) if (a.alive) a.hurt(9999, PT); removeCollider(U.col);
 }
 /* while its crew lives the gun swings onto us and fires bursts that walk past the cabin */
 function m10ZUFire(S, U) {
@@ -19602,7 +19662,7 @@ function hgSeoulStation2() {
 function hgStationFall(instant) {
   if (!SS.fall || SS.down) return; SS.down = true;
   const F = SS.fall, R = SS.ruin, Hp = SS.heap, PV = SS.pivot;
-  for (const c of SS.fallCols) { const i = G.colliders.indexOf(c); if (i >= 0) G.colliders.splice(i, 1); }
+  for (const c of SS.fallCols) { removeCollider(c); }
   const show = () => { if (R.visible) return; R.visible = true; for (const c of SS.heapDef || []) SS.heapCols.push(addCollider(c[0], c[1], c[2], c[3], c[4], c[5], {})); ssRuinFx(); };
   if (instant) { F.parent && F.parent.remove(F); show(); return; }
   const dust = (n, big) => { for (let k = 0; k < n; k++) { const s = rand(-55, SS.CUT + 4), d = rand(-140, -70), p = ssW(d, rand(1, big ? 18 : 8), s), c = ssW(-110, 0, -10), dx = p.x - c.x, dz = p.z - c.z, l = Math.hypot(dx, dz) || 1;
@@ -19826,13 +19886,13 @@ function m7wallSplit(gaps, a, b) { let segs = [[a, b]]; for (const g of gaps) { 
 /* 노량진역 as 「남쪽으로」 left it, six weeks on: the roof at the street end lying on the concourse floor, the middle of the concourse
    down on the first two track pairs with its stairs folded onto their platforms, the west end over the low platform still standing */
 function hgNoryangjinRuin() {
-  const unc = (m) => { if (m.userData.col) { const k = G.colliders.indexOf(m.userData.col); if (k >= 0) G.colliders.splice(k, 1); m.userData.col = null; } };
+  const unc = (m) => { if (m.userData.col) { removeCollider(m.userData.col); m.userData.col = null; } };
   for (const r of NY.roof) { const x = r.position.x;
     if (x > -104) { r.position.y = NY.FY + 0.6; r.rotation.set(rand(-0.06, 0.06), 0, rand(-0.04, 0.04)); for (const l of r.children) l.visible = false; addCollider(x - 3, NY.FY, NY.z0, x + 3, NY.FY + 1.6, NY.z1, {}); }
     else if (x < -111 && x > -147) { r.position.y = HR.deck + 1.6 + rand(0, 1); r.rotation.set(rand(-0.3, 0.3), 0, rand(-0.2, 0.2)); for (const l of r.children) l.visible = false; } }
   for (const w of NY.wall) { const x = w.position.x; if (x > -104 || (x < -111 && x > -147)) { unc(w); w.visible = false; } }
   for (const f of NY.floor) { const x = f.position.x; if (x < -111 && x > -147) { unc(f); f.position.y = HR.deck + 0.8 + rand(0, 0.8); f.rotation.set(rand(-0.25, 0.25), 0, rand(-0.15, 0.15)); } }
-  for (const s of NY.stairs || []) { for (const c of s.cols) { const k = G.colliders.indexOf(c); if (k >= 0) G.colliders.splice(k, 1); } s.g.rotation.x = -Math.atan2(s.h - 0.6, s.L) * 0.92; }
+  for (const s of NY.stairs || []) { for (const c of s.cols) { removeCollider(c); } s.g.rotation.x = -Math.atan2(s.h - 0.6, s.L) * 0.92; }
   // rubble along the fallen stretch, and the scorched forecourt door
   const rub = mat('nyRub', { color: 0x9c958a, rough: 1 });
   for (let i = 0; i < 40; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(rand(0.4, 1.8), rand(0.3, 0.8), rand(0.4, 1.4)), rub); b.position.set(rand(-146, -112), HR.deck + rand(0.4, 1.4), rand(NY.z0 - 2, NY.z1 + 2)); b.rotation.set(rand(-0.6, 0.6), rand(0, TAU), rand(-0.6, 0.6)); b.castShadow = true; G.world.add(b); }
@@ -20641,7 +20701,7 @@ async function rvBoardTruck(S, at, oh) {
   if (oh && oh.alive && !(oh.pp && oh.pp.ride)) rvTruckClimb(oh, T, -0.55, 2.0);
   /* a hand from the bed: I step up to the tailboard from wherever I stand, hands on the boards, a knee up, over and in */
   rvPup(men[4], 'reach', { ride: T, rx: 0.3, ry: 1.31, rz: 2.7, yawOff: Math.PI });
-  const di = G.dyn.indexOf(T.col); if (di >= 0) G.dyn.splice(di, 1);
+  removeCollider(T.col);
   T.updateMatrixWorld(); const lo = T.worldToLocal(P.pos.clone()); P.ride = { obj: T, off: [lo.x, 0, lo.z] }; P.vel.set(0, 0, 0); const y0 = P.yaw, fwd = T.rotation.y;
   await S.tween(0.7, (k) => { P.ride.off = [lerp(lo.x, 0.15, k), 0, lerp(lo.z, 3.72, k)]; P.yaw = y0 + angDiff(y0, fwd) * k; });
   handsSet('ladder'); HANDS.dir = 1;
@@ -20651,7 +20711,7 @@ async function rvBoardTruck(S, at, oh) {
   { const y1 = P.yaw; await S.tween(1.1, (k) => { P.yaw = y1 + angDiff(y1, fwd + Math.PI) * k; P.ride.off = [lerp(0.15, 0.5, k), 1.31, lerp(2.3, 1.6, k)]; P.pitch = lerp(-0.1, 0, k); }); }
   await S.say('혁명군', '선철 동무! 다들 주석궁으로 간다!', { dur: 2.6 });
   T.driving = true; rvDrive(T, [[at.x, at.z + 40], [at.x - 1.5, at.z + 140], [at.x - 3, at.z + 420]], 9);
-  RVX.trucks2.forEach((T2, k) => S.later(1.6 + k * 1.5, () => { const j = G.dyn.indexOf(T2.col); if (j >= 0) G.dyn.splice(j, 1); T2.driving = true; rvDrive(T2, [[T2.position.x, at.z - 2], [at.x + rand(-0.5, 0.5), at.z + 40], [at.x - 1.5, at.z + 140], [at.x - 3, at.z + 420]], 9); }));
+  RVX.trucks2.forEach((T2, k) => S.later(1.6 + k * 1.5, () => { removeCollider(T2.col); T2.driving = true; rvDrive(T2, [[T2.position.x, at.z - 2], [at.x + rand(-0.5, 0.5), at.z + 40], [at.x - 1.5, at.z + 140], [at.x - 3, at.z + 420]], 9); }));
   await S.wait(2.2);
   await S.say('오광명', '…가자.', { dur: 1.6 });
   await S.wait(2.5);
@@ -20756,7 +20816,7 @@ function buildPalace() {
   for (const sx of [-1, 1]) { const b = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 12), new THREE.MeshStandardMaterial({ map: rvBannerTex(sx < 0 ? '위대한김전성동지만세' : '조선로동당만세'), roughness: 0.9 })); b.position.set(sx * 27.8, P4 + 8, -120); b.rotation.y = -sx * Math.PI / 2; G.staticRoot.add(b); }
 }
 function jkDropChandelier(g) {
-  if (g.userData.down) return; g.userData.down = true; const i = G.colliders.indexOf(JK.chandCol); if (i >= 0) G.colliders.splice(i, 1);
+  if (g.userData.down) return; g.userData.down = true; removeCollider(JK.chandCol);
   SFX.metal(g.position); let v = 0, t = 0; const y1 = JK.landY + 0.2;
   G.updaters.push((dt) => { t += dt; v += 9.8 * dt; g.position.y -= v * dt; g.rotation.z += dt * 0.6; if (g.position.y <= y1) { g.position.y = y1; g.rotation.z = 0.25;
       FX.sparks(g.position.clone().add(v3(0, 0.5, 0)), 30); FX.dust(g.position, 16, [0.7, 0.65, 0.55], 0.8); SFX.explosion(g.position, 0.5); G.shake += 0.3;
@@ -20973,7 +21033,7 @@ defMission({
         await S.until(() => (!ga.pp.path || !ga.pp.path.length) && (!gb.pp.path || !gb.pp.path.length)); await S.wait(0.6);
         SFX.metal(v3(0, 1.5, JK.gateZ));
         await S.tween(4, (k) => { const e = smooth(k); for (const g of JK.gate) g.rotation.y = -g.userData.sx * 1.55 * e; for (const [a, g] of [[ga, gL], [gb, gR]]) if (a.alive && a.pp) { const p = hold(g, e); a.pos.x = p.x; a.pos.z = p.z; a.pp.face = Math.atan2(-(g.position.x - a.pos.x), -(g.position.z - a.pos.z)) + Math.PI * 0.5 * -g.userData.sx * 0; } });
-        for (const g of JK.gate) { const i = G.colliders.indexOf(g.userData.col); if (i >= 0) G.colliders.splice(i, 1); const sx = g.userData.sx; addCollider(sx * 8 - 0.12, 0, JK.gateZ - 8.2, sx * 8 + 0.12, 3, JK.gateZ, { bullet: false }); }
+        for (const g of JK.gate) { removeCollider(g.userData.col); const sx = g.userData.sx; addCollider(sx * 8 - 0.12, 0, JK.gateZ - 8.2, sx * 8 + 0.12, 3, JK.gateZ, { bullet: false }); }
         /* the loyal ones: the officer shoots the man at the left leaf in the back, then they fall back to the sandbags at the palace steps and fight from there */
         const off = loyal[0]; if (ga.alive) { tracer(rvMuzzle(off), ga.chest(v3())); SFX.shot('enemy', off.pos); rvFree(ga); ga.blast = v3(0, 0, 0.6); ga.hurt(999, off); }
         S.sayBg('경비병', '배신자 놈!');
@@ -21003,7 +21063,7 @@ defMission({
         await S.until(() => P.pos.z < -92);
         S.sayBg('혁명군', '하나, 둘, 밀라!'); SFX.metal(v3(0, 6, JK.door));
         await S.tween(2.8, (k) => { for (const g of JK.doors) g.rotation.y = -g.userData.sx * 1.4 * smooth(k) * (k < 0.2 ? 0.3 : 1); });
-        for (const g of JK.doors) { const i = G.colliders.indexOf(g.userData.col); if (i >= 0) G.colliders.splice(i, 1); }
+        for (const g of JK.doors) { removeCollider(g.userData.col); }
         /* and everybody comes in: the plaza empties up the steps and through the doors, a jam in the doorway, the hall floor filling wall to wall */
         const flood = S.every(0.35, () => { let n = 0; for (let i = 0; i < C.n && n < 26; i++) { const q = C.p[i]; if (!q.alive || q.gone || q.fixed || q.inPal || q.x < -60 || q.x > 60) continue; if (q.z > 80) continue; q.inPal = true; n++;
           const gate = q.z > JK.gateZ + 0.5 ? [[rand(-6, 6), JK.gateZ + 3], [rand(-6, 6), JK.gateZ - 4]] : [];
@@ -21513,7 +21573,7 @@ window.__T.walkTo = async (x, z, maxSec = 20) => {
   }
   K.KeyW = false; return P.pos.toArray().map((v) => +v.toFixed(2));
 };
-window.__T.openGap = () => { G.world.remove(G.gapWall); const c = G.gapWall.userData.col; const i = G.colliders.indexOf(c); if (i >= 0) G.colliders.splice(i, 1); };
+window.__T.openGap = () => { G.world.remove(G.gapWall); const c = G.gapWall.userData.col; removeCollider(c); };
 
 </script>
 </body>

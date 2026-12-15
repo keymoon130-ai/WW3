@@ -550,8 +550,8 @@ function gsBlown() {
   const [sa, sb] = G.gsSpans || []; const drop = Math.atan2(GS.deck - G.groundAt(GS.pier0, GS.VZ) - 1.2, 30);
   if (G.gsPier) { G.gsPier.position.y = -9; G.gsPier.rotation.z = 0.5; }
   for (const [s, px, dir] of [[sa, GS.cutA, -1], [sb, GS.cutB, 1]]) { if (!s) continue; const pv = new THREE.Object3D(); pv.position.set(px, GS.deck, GS.VZ); G.world.add(pv); pv.attach(s); pv.rotation.z = dir * drop; }
-  for (const c of G.gsPierCols || []) { const i = G.colliders.indexOf(c); if (i >= 0) G.colliders.splice(i, 1); }
-  { const i = G.colliders.indexOf(G.gsCutCol); if (i >= 0) G.colliders.splice(i, 1); }
+  for (const c of G.gsPierCols || []) { removeCollider(c); }
+  { removeCollider(G.gsCutCol); }
   gsSmoke(GS.pier0, G.groundAt(GS.pier0, GS.VZ) + 2, GS.VZ, { h: 300, w: 26, flames: 4, speed: 9 });
 }
 async function gsBlow(S, onSpan) {
@@ -584,13 +584,13 @@ async function gsBlow(S, onSpan) {
   for (let i = 0; i < 9; i++) S.later(i * 0.12, () => { const q = v3(GS.pier0 + rand(-20, 20), rand(base.y + 1, GS.deck + 2), GS.VZ + rand(-9, 9)); FX.explosion(q, rand(2.4, 3.8)); SFX.explosion(q, 2.2, false); });
   // the pier breaks up: the columns sink and lean out, the cap drops
   if (G.gsPier) { const pr = G.gsPier; S.tween(1.6, (k) => { pr.position.y = -9 * k * k; pr.rotation.z = 0.5 * k; pr.rotation.x = -0.12 * k; }, (k) => k); }
-  for (const c of G.gsPierCols || []) { const i = G.colliders.indexOf(c); if (i >= 0) G.colliders.splice(i, 1); }
-  { const i = G.colliders.indexOf(G.gsCutCol); if (i >= 0) G.colliders.splice(i, 1); }
+  for (const c of G.gsPierCols || []) { removeCollider(c); }
+  { removeCollider(G.gsCutCol); }
   // both spans hinge on their far piers and fall, broken ends to the ground, with what was on them
   const drop = Math.atan2(GS.deck - base.y - 1.2, 30); const [sa, sb] = G.gsSpans || [];
   for (const v of onSpan) { if (v.alive) v.die(); }
   const pivots = []; for (const [s, px, dir] of [[sa, GS.cutA, -1], [sb, GS.cutB, 1]]) { if (!s) continue; const pv = new THREE.Object3D(); pv.position.set(px, GS.deck, GS.VZ); G.world.add(pv); pv.attach(s);
-    for (const v of onSpan) if ((dir < 0 && v.pos.x < GS.pier0) || (dir > 0 && v.pos.x >= GS.pier0)) { pv.attach(v.m.root); const i = G.vehicles.indexOf(v); if (i >= 0) G.vehicles.splice(i, 1); if (v.col) { const j = G.dyn.indexOf(v.col); if (j >= 0) G.dyn.splice(j, 1); } }
+    for (const v of onSpan) if ((dir < 0 && v.pos.x < GS.pier0) || (dir > 0 && v.pos.x >= GS.pier0)) { pv.attach(v.m.root); const i = G.vehicles.indexOf(v); if (i >= 0) G.vehicles.splice(i, 1); if (v.col) { removeCollider(v.col); } }
     pivots.push([pv, dir]); }
   await S.wait(0.45);
   G.timeScale = 1;

@@ -3,6 +3,7 @@ const PROJ_MESH = {
   rocket: (() => { const g = new THREE.CylinderGeometry(0.05, 0.05, 0.6, 6); g.rotateX(Math.PI / 2); g.userData.keep = true; return g; })(),
   grenade: (() => { const g = new THREE.SphereGeometry(0.06, 8, 6); g.scale(1, 1.3, 1); g.userData.keep = true; return g; })(),
 };
+const _prL = []; /* grid query scratch for the grenade's wall bounce */
 class Proj {
   constructor(kind, pos, vel, o = {}) {
     this.kind = kind; this.pos = pos.clone(); this.vel = vel.clone(); this.o = o; this.team = o.team || 'player'; this.owner = o.owner || null;
@@ -35,7 +36,7 @@ class Proj {
       const gy = floorAt(this.pos.x, this.pos.z, this.pos.y + 0.3, 0.05);
       if (this.pos.y < gy + 0.06) { this.pos.y = gy + 0.06; this.vel.y = Math.abs(this.vel.y) * 0.3; this.vel.x *= 0.6; this.vel.z *= 0.6; if (Math.abs(this.vel.y) > 1) SFX.metal(this.pos); }
       // wall bounce
-      for (const c of G.colliders) { if (this.pos.x > c.min.x && this.pos.x < c.max.x && this.pos.z > c.min.z && this.pos.z < c.max.z && this.pos.y > c.min.y && this.pos.y < c.max.y - 0.1) { if (prev.x <= c.min.x || prev.x >= c.max.x) this.vel.x *= -0.4; else this.vel.z *= -0.4; this.pos.x = prev.x; this.pos.z = prev.z; } }
+      for (const c of colsIn(this.pos.x - 0.5, this.pos.z - 0.5, this.pos.x + 0.5, this.pos.z + 0.5, _prL, true)) { if (this.pos.x > c.min.x && this.pos.x < c.max.x && this.pos.z > c.min.z && this.pos.z < c.max.z && this.pos.y > c.min.y && this.pos.y < c.max.y - 0.1) { if (prev.x <= c.min.x || prev.x >= c.max.x) this.vel.x *= -0.4; else this.vel.z *= -0.4; this.pos.x = prev.x; this.pos.z = prev.z; } }
       this.mesh.position.copy(this.pos); this.mesh.rotation.x += this.spin.x * dt; this.mesh.rotation.z += this.spin.z * dt;
       return;
     }

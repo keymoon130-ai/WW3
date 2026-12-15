@@ -82,7 +82,7 @@ function m7NyDropRoof(r, R) {
       return true; } });
 }
 function m7NyDropWall(w) {
-  w.userData.fallen = true; if (w.userData.col) { const i = G.colliders.indexOf(w.userData.col); if (i >= 0) G.colliders.splice(i, 1); w.userData.col = null; }
+  w.userData.fallen = true; if (w.userData.col) { removeCollider(w.userData.col); w.userData.col = null; }
   const out = w.position.z < (NY.z0 + NY.z1) / 2 ? -1 : 1; let vy = 0, vz = out * rand(0.5, 1.5);
   G.updaters.push((dt) => { vy -= 9.8 * dt; w.position.y += vy * dt; w.position.z += vz * dt; w.rotation.x += out * dt * 0.9; if (w.position.y < -2) { w.visible = false; return true; } });
 }
@@ -93,8 +93,8 @@ function m7NyFallAll() {
   const inSpan = (m) => m.position.x < -111 && m.position.x > -147;
   const pieces = [...NY.floor, ...NY.roof, ...NY.wall].filter((m) => inSpan(m) && m.visible).sort((a, b) => b.position.x - a.position.x);
   pieces.forEach((m, i) => setGameTimeout(() => {
-    if (m.userData.col) { const k = G.colliders.indexOf(m.userData.col); if (k >= 0) G.colliders.splice(k, 1); m.userData.col = null; }
-    if (m.userData.restCol) { const k = G.colliders.indexOf(m.userData.restCol); if (k >= 0) G.colliders.splice(k, 1); }
+    if (m.userData.col) { removeCollider(m.userData.col); m.userData.col = null; }
+    if (m.userData.restCol) { removeCollider(m.userData.restCol); }
     let vy = -rand(0, 1); const rx = rand(-0.4, 0.4), rz = rand(-0.25, 0.25), floorY = HR.deck + 0.6 + rand(0, 1.2);
     G.updaters.push((dt) => { vy -= 9.8 * dt; m.position.y += vy * dt; m.rotation.x += rx * dt; m.rotation.z += rz * dt;
       if (m.position.y <= floorY) { m.position.y = floorY; if (Math.random() < 0.5) { const p = m.position.clone(); FX.dust(p, 30, [0.7, 0.68, 0.64], 2.4); addEmitter(p, 'smoke', 2.6, 3, 30); } return true; } });
@@ -102,7 +102,7 @@ function m7NyFallAll() {
   }, 0.12 * Math.floor(i / 2)));
   // the stairs: torn from the falling floor at the top, they swing down about their foot until the top lands on the platform
   for (const s of NY.stairs || []) setGameTimeout(() => {
-    for (const c of s.cols) { const k = G.colliders.indexOf(c); if (k >= 0) G.colliders.splice(k, 1); }
+    for (const c of s.cols) { removeCollider(c); }
     const end = -Math.atan2(s.h - 0.6, s.L) * 0.92; let a = 0, w = 0;
     G.updaters.push((dt) => { w += 2.2 * dt; a -= w * dt; if (a <= end) { a = end; s.g.rotation.x = a; const p = s.g.position.clone().add(v3(0, 0.5, -s.L * 0.9)); FX.dust(p, 26, [0.7, 0.68, 0.64], 2); SFX.explosion(p, 0.7); return true; } s.g.rotation.x = a; });
   }, 0.4 + (s.x + 112) * -0.02);

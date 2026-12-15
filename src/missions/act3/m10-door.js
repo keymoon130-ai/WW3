@@ -134,7 +134,7 @@ function m10Air(S, z0) {
     /* and it keeps its rotor clear of anything standing as high as it flies: a building within 18 m of the hub pushes it away (it used
        to drift past 서울역's towers a metre off, or into them, while it climbed) */
     F.avT = (F.avT || 0) - dt; if (F.avT <= 0) { F.avT = 0.1; const av = F.av || (F.av = v3()); av.set(0, 0, 0); const R = 22, y = H.pos.y;
-      for (const c of G.colliders) { if (c.max.y < y - 6 || c.max.x < H.pos.x - R || c.min.x > H.pos.x + R || c.max.z < H.pos.z - R || c.min.z > H.pos.z + R) continue;
+      for (const c of colsIn(H.pos.x - R, H.pos.z - R, H.pos.x + R, H.pos.z + R, F.avL || (F.avL = []), true)) { if (c.max.y < y - 6 || c.max.x < H.pos.x - R || c.min.x > H.pos.x + R || c.max.z < H.pos.z - R || c.min.z > H.pos.z + R) continue;
         const nx = clamp(H.pos.x, c.min.x, c.max.x), nz = clamp(H.pos.z, c.min.z, c.max.z); let ex = H.pos.x - nx, ez = H.pos.z - nz, d = Math.hypot(ex, ez);
         if (d < 0.01) { ex = H.pos.x - (c.min.x + c.max.x) / 2; ez = H.pos.z - (c.min.z + c.max.z) / 2; d = Math.max(0.01, Math.hypot(ex, ez)); }
         if (d < R) av.addScaledVector(v3(ex / d, 0, ez / d), (R - d) * 1.2); }
@@ -245,7 +245,7 @@ function m10ZU(x, y, z, yaw) {
 function m10ZUKill(U) {
   if (!U.alive) return; U.alive = false; explode(U.pos.clone(), { noPlayer: true, size: 2.4, dmg: 400, vdmg: 0, radius: 7 }); G.shake += 0.15;
   U.cr.rotation.x = -0.5; U.tur.rotation.z = 0.2; addEmitter(U.pos.clone(), 'fire', 1.0, 12, 40); addEmitter(U.pos.clone().add(v3(0, 1, 0)), 'smoke', 1.6, 2, 90);
-  for (const a of U.crew) if (a.alive) a.hurt(9999, PT); const k = G.colliders.indexOf(U.col); if (k >= 0) G.colliders.splice(k, 1);
+  for (const a of U.crew) if (a.alive) a.hurt(9999, PT); removeCollider(U.col);
 }
 /* while its crew lives the gun swings onto us and fires bursts that walk past the cabin */
 function m10ZUFire(S, U) {

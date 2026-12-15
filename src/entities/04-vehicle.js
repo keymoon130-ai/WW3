@@ -9,6 +9,7 @@ function makeDroneMesh() {
   return { root };
 }
 
+const _vwL = []; /* grid query scratch for wallOn / unwall */
 class Vehicle {
   constructor(type, x, z, o = {}) {
     this.type = type; this.o = o; this.isVehicle = true; this.team = o.team || 'enemy';
@@ -72,7 +73,7 @@ class Vehicle {
   /* does the strip a hull sweeps from (ax,az) to (bx,bz) cross anything solid and tall (walls, container stacks, buildings)? */
   wallOn(ax, az, bx, bz) {
     const hw = this.size[0] + 0.25, /* a wider margin here left narrow streets (남쪽으로) with no way round anything: vehicles waited for ever */ x0 = Math.min(ax, bx) - hw, x1 = Math.max(ax, bx) + hw, z0 = Math.min(az, bz) - hw, z1 = Math.max(az, bz) + hw, L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / 1.2));
-    for (const c of G.colliders) { if (c.max.x < x0 || c.min.x > x1 || c.max.z < z0 || c.min.z > z1) continue;
+    for (const c of colsIn(x0, z0, x1, z1, _vwL)) { if (c.max.x < x0 || c.min.x > x1 || c.max.z < z0 || c.min.z > z1) continue;
       for (let i = 0; i <= n; i++) { const x = ax + (bx - ax) * i / n, z = az + (bz - az) * i / n; if (x + hw < c.min.x || x - hw > c.max.x || z + hw < c.min.z || z - hw > c.max.z) continue;
         const gy = G.groundAt(x, z); if (c.max.y > gy + 0.8 && c.min.y < gy + 2.2) return true; } } // low barriers count too: a median or a jersey wall is never driven over
     return false;
@@ -83,7 +84,7 @@ class Vehicle {
   unwall() {
     const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = -fz, rz = fx, L = this.size[2] * 0.92, W = this.size[0] * 0.92;
     const x0 = this.pos.x - L - W, x1 = this.pos.x + L + W, z0 = this.pos.z - L - W, z1 = this.pos.z + L + W, gy = this.pos.y;
-    for (const c of G.colliders) { if (c.max.x < x0 || c.min.x > x1 || c.max.z < z0 || c.min.z > z1 || c.max.y < gy + 1.6 || c.min.y > gy + 1.5 || c.ghost) continue;
+    for (const c of colsIn(x0, z0, x1, z1, _vwL, true)) { if (c.max.x < x0 || c.min.x > x1 || c.max.z < z0 || c.min.z > z1 || c.max.y < gy + 1.6 || c.min.y > gy + 1.5 || c.ghost) continue;
       let px = 0, pz = 0, hit = false;
       for (const a of [-1, -0.5, 0, 0.5, 1]) for (const b of [-1, 0, 1]) { const sx = this.pos.x + fx * L * a + rx * W * b, sz = this.pos.z + fz * L * a + rz * W * b;
         if (sx <= c.min.x || sx >= c.max.x || sz <= c.min.z || sz >= c.max.z) continue; hit = true;
@@ -157,7 +158,7 @@ class Vehicle {
       const ls = G.lastShot; if (ls && G.time - ls.t < 8 && ['rpg', 'atgm', 'sam'].includes(ls.id) && this.type !== 'drone' && this.type !== 'truck') squadOnArmorKill(this); } // our own rocket, not an air strike
     if (this.o.onDeath) this.o.onDeath(this);
   }
-  remove() { G.world.remove(this.m.root); if (this.col) { const i = G.dyn.indexOf(this.col); if (i >= 0) G.dyn.splice(i, 1); } if (this.snd) this.snd.stop(); const i = G.vehicles.indexOf(this); if (i >= 0) G.vehicles.splice(i, 1); }
+  remove() { G.world.remove(this.m.root); if (this.col) { removeCollider(this.col); } if (this.snd) this.snd.stop(); const i = G.vehicles.indexOf(this); if (i >= 0) G.vehicles.splice(i, 1); }
   findTarget() {
     if (this.o.target === 'player') return P.alive ? PT : null;
     const rng = this.o.range || (this.team === 'enemy' && !this.air ? 85 : 160); let best = null, bd = rng, blind = null, blindD = 1e9; const from = this.pos.clone().add(v3(0, this.air ? -1 : 3.4, 0));
