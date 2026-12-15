@@ -1,5 +1,5 @@
 defMission({
-  id: 'm11', act: '3막 · 반격', num: '미션 14', title: '해빙(解氷)',
+  id: 'm11', act: '3막 · 반격', num: '미션 13', title: '해빙(解氷)',
   dateText: '2032년 4월 9일 05:40', dateShort: '2032.04.09', place: '두만강 · 국경 다리 터', placeShort: '두만강', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x58626e, 0x8a9096, 0x969a9c], glow: 0xd8b090, glowDir: [1, 0.1, 0.3], fog: 0x868c90, fogD: 0.009, hemi: [0xb8c0c8, 0x4a4842, 0.85], sun: [0xf0e4d4, 0.7], sunDir: [0.7, 0.6, 0.3], snow: 0, viewDist: 90, battle: 0.2, windSnd: 0.4 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
@@ -25,9 +25,9 @@ defMission({
     for (let i = 0; i < 20; i++) bareTree(rand(-70, 220), rand(10, 60), rand(0.8, 1.3));
     squad(S, [
       { key: 'park', name: '박도현 중위', x: -58, z: 4 },
-      { key: 'lee', name: '리선우 병장', x: -60, z: 2, follow: [-2.2, 2.5] },
-      { key: 'yoon', name: '윤하린 중사', x: -60, z: 6, follow: [2.4, 3] },
-      { key: 'han', name: '한지운 하사', x: -63, z: 4, follow: [3.5, 5.5] },
+      { key: 'lee', name: '리선우 병장', x: -60, z: 2 },
+      { key: 'yoon', name: '윤하린 중사', x: -60, z: 6 },
+      { key: 'han', name: '한지운 하사', x: -63, z: 4 },
       { key: 'cole', name: '에단 콜 하사', x: -40, z: 10, o: { style: 'usmc', passive: true } },
       { key: 'reyes', name: '레예스 상병', x: -42, z: 13, o: { style: 'usmc', passive: true } },
     ]);
@@ -36,6 +36,7 @@ defMission({
     {
       setup(S) { S.player(-62, 0, -Math.PI / 2); },
       async run(S) {
+        followMode(S, ['park', 'lee', 'yoon', 'han']);
         await S.say('윤하린 중사', '강이 녹았습니다. 석 달 전엔 저 위를 걸어서 넘어왔는데 말입니다.');
         // last quiet minutes before the final fight
         const chats = [
@@ -86,6 +87,7 @@ defMission({
       async run(S) {
         const yFn = (x, z) => Math.max(G.groundAt(x, z), (Math.abs(x - 150) < 4 && z < -40 && z > -106) ? -5.05 : -99);
         const vt = new Vehicle('tank', 172, -6, { command: true, path: [[156, -14], [150, -26], [150, -44], [150, -104], [150, -122], [150, -170]], speed: 3.2, hp: 640, reload: 7, yFn, color: 0x4a4e48, onArrive: () => S.fail('볼코프가 국경을 넘어 탈출했어요.'), onHurt: (v) => { if (v.hp <= 200 && !v.disabled) { v.hp = 200; v.disabled = true; v.invuln = true; v.stopped = true; v.armed = false; if (v.snd) v.snd.stop(); addEmitter(v.pos.clone().add(v3(0, 3.4, 2.2)), 'smoke', 1.2, 4); addEmitter(v.pos.clone().add(v3(0, 2.3, 3.4)), 'fire', 0.6, 10, 40); } } });
+        followMode(S, ['park', 'lee', 'yoon', 'han']);
         await S.say('박도현 중위', '놓치면 끝이다! 전원 부교 쪽으로!', { dur: 2.2 });
         await S.say('한지운 하사', '서한준! 이거 받아라!');
         const han = S.sq.han; han.follow = null; han.goal = null; han.route = null; han.pos.set(P.pos.x + 2, P.pos.y, P.pos.z + 1); han.faceYaw = Math.atan2(-(P.pos.x - han.pos.x), -(P.pos.z - han.pos.z));
@@ -94,7 +96,7 @@ defMission({
         S.stop(hanMk);
         S.give('rpg', 3);
         await S.say('한지운 하사', '처음 그 다리처럼. 꼭 맞혀라, 한준아!');
-        han.follow = { offset: [3.5, 5.5] };
+        followMode(S, ['park', 'lee', 'yoon', 'han']);
         S.obj('볼코프의 지휘 전차를 격파하라', vt.pos);
         S.every(0.2, () => { if (vt.alive) G.objPos = vt.pos.clone(); });
         for (let i = 0; i < 6; i++) enemy(rand(140, 170), rand(-30, -10), { tag: 'esc', view: 70 });
@@ -146,6 +148,7 @@ defMission({
     {
       setup(S) { S.player(140, -24, Math.PI); },
       async run(S) {
+        followMode(S, ['park', 'lee', 'yoon', 'han']);
         await S.radio('윤하린 중사', '북쪽 강변에 적 증원! 트럭과 장갑차, 부교로 내려옵니다!');
         for (let i = 0; i < 4; i++) new Vehicle(i % 2 ? 'apc' : 'truck', 150 + rand(-4, 4), -200 - i * 20, { path: [[150, -130], [150, -122]], speed: 5, hp: 400, mg: true });
         S.wave({ n: 10, from: [[140, -150], [160, -150]], to: [[150, -110]], tag: 'n', interval: 0.6 });

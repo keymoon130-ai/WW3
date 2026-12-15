@@ -528,7 +528,7 @@ addEventListener('keydown', (e) => {
 
 /* ========== MISSION 10 「수도」 ========== */
 defMission({
-  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 11', title: '수도',
+  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 10', title: '수도',
   dateText: '2032년 3월 20일 05:30', dateShort: '2032.03.20', place: '경인고속도로 · 서인천IC → 신월IC → 국회대로 → 여의도', placeShort: '경인고속도로', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x2a3448, 0x8a8078, 0xa89070], glow: 0xffa060, glowDir: [0, 0.08, -1], fog: 0x8a8680, fogD: 0.0042, hemi: [0xc0c4cc, 0x504a44, 0.85], sun: [0xffc090, 0.9], sunDir: [0.1, 0.3, -1], snow: 0, viewDist: 140, battle: 0.7, flashes: 0.25, flashDir: [0, -1], windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },

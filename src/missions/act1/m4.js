@@ -29,7 +29,7 @@ function buildFactory() {
 
 /* ========== MISSION 4 「늑대의 이름」 ========== */
 defMission({
-  id: 'm4', act: '1막 · 국경 붕괴', num: '미션 4', title: '늑대의 이름', stealth: true,
+  id: 'm4', act: '1막 · 국경 붕괴', num: '미션 3', title: '늑대의 이름', stealth: true,
   dateText: '2032년 1월 5일 02:10', dateShort: '2032.01.05', place: '무산 인근 · 적 전방 지휘소 (폐공장)', placeShort: '적 전방 지휘소', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: Object.assign({}, ENV.nightSnow, { snow: 0.3, exposure: 1.0, viewDist: 28, hemi: [0x4a5870, 0x080808, 0.22], sun: [0x6a7898, 0.15] }),
   loadout: { weapons: ['rifleSD', 'pistol'], nades: 2 },

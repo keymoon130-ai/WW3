@@ -316,7 +316,7 @@ function m7RadioNet(S, items) {
 }
 const M7L = { K: -9.0, B: -12.0, E1: 9.0, E2: 12.0 };
 defMission({
-  id: 'm7', act: '2막 · 대후퇴', num: '미션 7', title: '남쪽으로',
+  id: 'm7', act: '2막 · 대후퇴', num: '미션 6', title: '남쪽으로',
   dateText: '2032년 2월 11일 17:40', dateShort: '2032.02.11', place: '서울 · 세종대로 → 노량진역', placeShort: '서울 철수', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x1c1416, 0x4e2a1c, 0xb2532a], glow: 0xff6a28, glowDir: [-0.85, 0.06, 0.35], fog: 0x4c3026, fogD: 0.0017, hemi: [0xb08070, 0x2c1e1a, 0.74], sun: [0xff8c48, 0.8], sunDir: [-0.85, 0.16, 0.35], exposure: 1.12, stars: false, snow: 0.3, ash: true, snowFall: 0.5, viewDist: 420, battle: 1, flashes: 0.3, windSnd: 0.3 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },

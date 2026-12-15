@@ -8896,7 +8896,6 @@ const MISSIONS = [];
 /* who we are fighting, mission by mission: cn = Chinese PLA, ru = Russian forces, mix = both */
 const FOES = {
   p: ['mix', '중·러 연합군 — 중국 인민해방군 북부전구 · 러시아 동부군관구'], m1: ['cn', '중국 인민해방군 북부전구 제78집단군'], m2: ['cn', '중국 인민해방군 제78집단군 기계화보병'],
-  m3: ['cn', '중국 인민해방군 점령 부대'], m4: ['ru', '러시아 지상군 제3전차사단 전방 지휘소'], m5: ['ru', '러시아 지상군 제3전차사단'], m6: ['mix', '중·러 연합군 추격 부대'],
   m7: ['mix', '중·러 연합군 서울 진입 부대'], m9: ['cn', '중국 인민해방군 서해안 방어 부대'], m9b: ['ru', '러시아 태평양함대 해군보병'], m10a: ['cn', '중국 인민해방군 수도권 점령 부대'],
   m10: ['cn', '중국 인민해방군 서울 방어 부대'], m10b: ['mix', '중·러 연합군 평양 방어 사령부'], m11: ['mix', '중·러 연합군 잔존 부대'],
 };
@@ -8905,7 +8904,6 @@ const DESC = {
   p: '통일 이후 첫 새해에 모두가 들뜬 사이 북쪽에서는 새로운 혼란이 시작되려 하고 있습니다.',
   m1: '공격은 시작됐고, 국경수비대는 다리를 폭파시켜 진격을 지연시키기로 합니다.',
   m2: '적군의 남하가 시작됩니다.',
-  m3: '리선우 병장의 마을엔 식은 밥과 편지뿐이었습니다.',
   m4: '침공의 배후가 드러나기 시작합니다.',
   m5: '국군은 서서히 밀려납니다. 막아보지만 끝은 후퇴뿐입니다.',
   m6: '적군은 끊이지 않습니다. 부상자가 발생해 후퇴를 결정합니다.',
@@ -9219,7 +9217,6 @@ const SITU = {
   p: '통일 후 첫 새해를 앞둔 밤. 두만강 건너편에 중·러 병력이 모여 있다는 뉴스가 돌지만, 정부는 "통상 훈련"이라고만 한다.',
   m1: '자정, 중·러 연합군이 두만강을 넘었다. 국경수비대는 국경 다리를 폭파해 적의 진격을 늦춰야 한다.',
   m2: '회령. 다리는 무너졌지만 적은 얼음 위로 부교를 깔고 넘어온다. 증원군이 올 때까지 광장을 지킨다.',
-  m3: '회령이 넘어갔다. 후퇴로가 리선우 병장의 고향 마을을 지난다. 주어진 시간은 30분.',
   m4: '무전에 계속 나오던 이름, 볼코프. 그의 전방 지휘소(폐공장)에 잠입해 작전 문서를 빼 온다.',
   m5: '빼낸 문서대로 러시아 제3전차사단이 무산 고개로 온다. 고개 방어선을 지킨다.',
   m6: '고개도 넘어갔다. 강태현 상사가 크게 다쳤다. 적 후방에 고립된 3분대는 폐광산을 지나 구조 헬기를 부른다.',
@@ -10202,119 +10199,6 @@ defMission({
 });
 
 /* ---------------- village ---------------- */
-function buildVillage(o = {}) {
-  G.groundAt = (x, z) => Math.sin(x * 0.02) * 1.2 + Math.cos(z * 0.025) * 1 + (Math.abs(x) > 70 ? (Math.abs(x) - 70) * 0.18 : 0);
-  buildTerrain(600, 140, 'snow', 8);
-  buildMountains(600, 34, 0x8a929c, 80, 170);
-  for (let i = 0; i < 60; i++) { const x = pick([-1, 1]) * rand(75, 200), z = rand(-200, 150); pine(x, z, rand(1, 1.7)); }
-  for (let i = 0; i < 16; i++) bareTree(rand(-60, 60), rand(-150, 100), rand(0.8, 1.2));
-  // lane
-  addMesh(boxGeo(6, 0.05, 260, 1), mat('lane', { map: 'snowdirt' }), 0, 0.03, -30, { cast: false });
-  const houses = [[-20, -40], [-22, -5], [-20, 30], [20, -60], [22, -22], [20, 15], [-24, -80], [24, -95], [-45, -20], [45, 5]];
-  for (const [x, z] of houses) house(x, z, rand(8, 10), rand(6, 7), { openings: [{ side: x < 0 ? 'e' : 'w', at: 0, w: 1.1 }, { side: 's', at: -1.5, w: 1.2, y0: 1, y1: 2 }, { side: 'n', at: 1.5, w: 1.2, y0: 1, y1: 2 }] });
-  for (const [x, z] of houses) { fence(x - 6, z + 6, x + 6, z + 6, 1.2); }
-  for (let i = 0; i < 12; i++) crate(rand(-30, 30), rand(-100, 50), rand(0.8, 1.1), rand(0, 3));
-}
-
-/* ========== MISSION 3 「식은 밥상」 ========== */
-defMission({
-  id: 'm3', act: '1막 · 국경 붕괴', num: '미션 3', title: '식은 밥상', stealth: true,
-  dateText: '2032년 1월 3일 16:50', dateShort: '2032.01.03', place: '회령 남쪽 · 리선우의 고향 마을', placeShort: '선우의 고향 마을', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
-  env: ENV.dusk, loadout: { weapons: ['rifle', 'pistol'], nades: 3 },
-  bounds: [-70, -150, 70, 90],
-  build(S) {
-    buildVillage();
-    // inside seon-woo's house: table with bowls
-    const hx = -20, hz = -40, y = G.groundAt(hx, hz);
-    addBox(hx - 1, y, hz, 1.6, 0.35, 0.9, MT.wood(), { dynamic: true, collide: false });
-    for (let i = 0; i < 4; i++) addMesh(new THREE.CylinderGeometry(0.1, 0.07, 0.08, 10), mat('bowl', { color: 0xd8d2c4 }), hx - 1.5 + i * 0.32, y + 0.39, hz + rand(-0.2, 0.2), { dynamic: true });
-    addBox(hx - 0.6, y + 0.36, hz + 0.25, 0.18, 0.005, 0.12, basicMat('note', 0xece4d0), { dynamic: true, collide: false, cast: false });
-    // enemy patrols
-    enemy(-6, -10, { patrol: [[-6, -10], [6, -10], [6, -50], [-6, -50]], tag: 'p' });
-    enemy(-4, -12, { patrol: [[-4, -12], [8, -12], [8, -52], [-4, -52]], tag: 'p' });
-    enemy(30, -40, { patrol: [[30, -40], [30, 0]], tag: 'p' });
-    enemy(-35, -60, { patrol: [[-35, -60], [-35, -20]], tag: 'p' });
-    enemy(10, -75, { tag: 'p', crouch: true }); enemy(-10, -78, { tag: 'p' });
-    truckProp(8, -70, 0.2, 0x5c6156);
-    squad(S, [
-      { key: 'kang', name: '강태현 상사', x: -2, z: 75, follow: [-2.2, 2.5] },
-      { key: 'lee', name: '리선우 병장', x: 2, z: 76, follow: [2.4, 3] },
-      { key: 'yoon', name: '윤하린 중사', x: -3, z: 79, follow: [-3.5, 5] },
-      { key: 'han', name: '한지운 하사', x: 3, z: 80, follow: [3.5, 5.5] },
-    ]);
-    for (const k of ['kang', 'lee', 'yoon', 'han']) S.sq[k].noShoot = true;
-    followMode(S, ['kang', 'lee', 'yoon', 'han']); /* the section leader takes point and the rest go with him, not trailing after the private */
-  },
-  phases: [
-    {
-      setup(S) { S.player(0, 72, 0); P.crouchOn = true; },
-      async run(S) {
-        await S.say('강태현 상사', '후퇴로가 리 병장 고향 마을을 지난다. 30분 준다. 그 이상은 안 된다.');
-        await S.say('리선우 병장', '…고맙슴다, 상사님.');
-        await S.say('강태현 상사', '마을에 적 순찰조가 있다. 조용히 간다. 먼저 쏘지 마라. 나 따라와.');
-        S.hint('<kbd>C</kbd> 앉아서 이동하면 덜 들켜요 · 적 머리 위 <b>?</b> 게이지가 다 차면 발각돼요', 7);
-        let alerted = false;
-        for (const a of aliveEnemies('p')) a.o.onAlert = () => { if (!alerted) { alerted = true; S.sayBg('강태현 상사', '들켰다! 사격 개시!', { dur: 2.5 }); for (const k of ['kang', 'lee', 'yoon', 'han']) S.sq[k].noShoot = false; } };
-        await S.lead('kang', [
-          [-4, 58, { crouch: true }],
-          [-30, 46, { crouch: true, say: ['강태현 상사', '집 뒤로 붙는다.'], bg: true }],
-          [-32, 18, { crouch: true }],
-          [-33, -12, { crouch: true, say: ['윤하린 중사', '큰길 순찰조 두 명, 남쪽으로 이동 중입니다.'], bg: true }],
-          [-31, -29, { crouch: true, say: ['강태현 상사', '정지. …지금이다, 이동.'], bg: true, wait: 2 }],
-          [-13, -45, { crouch: true }],
-        ], { follow: ['lee', 'yoon', 'han'], label: '강태현 상사를 따라가라', call: '서한준, 붙어라!' });
-        if (!alerted) await S.say('윤하린 중사', '순찰조, 아직 저희를 못 봤습니다.', { dur: 2 });
-        for (const [k, x, z] of [['kang', -12.5, -37.5], ['yoon', -12, -43.5], ['han', -10.5, -40.5]]) { const a = S.sq[k]; a.follow = null; holdAt(a, x, z); a.wantCrouch = true; }
-        const lee = S.sq.lee; lee.follow = null; lee.leadSpeed = 5; lee.goal = v3(-18.6, 0, -39.4); lee.hold = true;
-        await S.say('리선우 병장', '어마이! 아바이!', { dur: 1.6 });
-        S.obj('선우를 따라 집 안 확인', v3(-20.6, G.groundAt(-20, -40) + 0.5, -39.75));
-        await S.use(v3(-20.6, G.groundAt(-20, -40) + 0.5, -39.75), '식탁 살펴보기', 2.4);
-        S.obj('');
-        await S.say('리선우 병장', '어마이… 아바이…', { dur: 2.5 });
-        await S.say('리선우 병장', '밥이… 그대로 있슴다. 숟가락도 안 대셨슴다.', { dur: 3 });
-        await S.black(['"남쪽으로 간다."', '"선우야, 살아만 있어라."'], 4.5);
-        await S.wait(0.8);
-        await S.say('리선우 병장', '살아 계심다. 남쪽으로 가셨슴다.', { dur: 3 });
-        await S.say('강태현 상사', '그럼 우리도 남쪽으로 간다. 거기서 만나면 된다.');
-      },
-    },
-    {
-      setup(S) { S.player(-17, -40, Math.PI / 2); for (const k of ['kang', 'lee', 'yoon', 'han']) S.sq[k].noShoot = false; },
-      async run(S) {
-        for (const k of ['kang', 'lee', 'yoon', 'han']) S.sq[k].noShoot = false;
-        SFX.radio(); await S.wait(0.5);
-        await S.say('윤하린 중사', '북쪽에서 트럭 접근! 수색조입니다, 이쪽으로 옵니다!');
-        let unloaded = false;
-        const unload = (v) => { if (unloaded) return; unloaded = true; for (let i = 0; i < 8; i++) enemy(v.pos.x + rand(-3, 3), v.pos.z + 3 + rand(0, 3), { tag: 'q', goTo: [-15 + rand(-6, 6), -40 + rand(-6, 6)] }); };
-        const tr = new Vehicle('truck', 0, -150, { path: [[0, -90], [0, -62]], speed: 9, armed: false, onArrive: unload, onDeath: unload });
-        for (const a of aliveEnemies('p')) { a.state = 'combat'; a.knownPos = P.pos.clone(); }
-        for (const k of ['kang', 'yoon', 'han', 'lee']) { const a = S.sq[k]; a.hold = false; a.wantCrouch = false; }
-        S.obj('수색조 격퇴');
-        await S.until(() => unloaded);
-        await S.wait(2);
-        await S.killAll('q', 2); await S.killAll('p', 1);
-        await S.say('강태현 상사', '더 몰려오기 전에 빠진다! 남쪽 출구로! 따라와!');
-        S.later(6, () => { for (let i = 0; i < 5; i++) enemy(rand(-10, 10), -110 + rand(-5, 5), { tag: 'r', goTo: [0, 0] }); });
-        await S.lead('kang', [
-          [-10, -30, { run: true }], [-9, 0, { run: true }], [-9, 30, { run: true }], [-5, 50, { run: true }], [0, 70, { run: true }],
-        ], { follow: ['lee', 'yoon', 'han'], label: '강태현 상사를 따라 마을 남쪽 출구로', call: '뛰어! 멈추지 마!', waitDist: 16 });
-        await S.cut(async () => {
-          const lee = S.sq.lee; lee.follow = null; lee.goal = null; lee.pos.set(1.5, G.groundAt(1.5, 78), 78); lee.wantCrouch = true; lee.yaw = Math.PI;
-          const han = S.sq.han; han.follow = null; han.goal = null; han.pos.set(2.6, G.groundAt(2.6, 78.4), 78.4); han.wantCrouch = true; han.yaw = Math.PI;
-          for (const a of aliveEnemies()) a.remove();
-          await S.cam(v3(-2, G.groundAt(-2, 82) + 1.4, 82.5), v3(2, G.groundAt(2, 78) + 0.8, 78), 0);
-          await S.cam(v3(-0.5, G.groundAt(0, 81) + 1.2, 81.5), v3(2, G.groundAt(2, 78) + 0.8, 78), 6, (t) => t);
-          await S.say('리선우 병장', '……', { dur: 2 });
-          await S.say('한지운 하사', '…', { dur: 1.5 });
-          await S.wait(1.5);
-          await S.fade(1, 2);
-        });
-      },
-    },
-  ],
-});
-
-/* ---------------- factory ---------------- */
 function buildFactory() {
   G.groundAt = (x, z) => Math.sin(x * 0.015) * 0.5 + Math.cos(z * 0.02) * 0.4;
   buildTerrain(600, 120, 'snowdirt', 8);
@@ -10346,7 +10230,7 @@ function buildFactory() {
 
 /* ========== MISSION 4 「늑대의 이름」 ========== */
 defMission({
-  id: 'm4', act: '1막 · 국경 붕괴', num: '미션 4', title: '늑대의 이름', stealth: true,
+  id: 'm4', act: '1막 · 국경 붕괴', num: '미션 3', title: '늑대의 이름', stealth: true,
   dateText: '2032년 1월 5일 02:10', dateShort: '2032.01.05', place: '무산 인근 · 적 전방 지휘소 (폐공장)', placeShort: '적 전방 지휘소', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: Object.assign({}, ENV.nightSnow, { snow: 0.3, exposure: 1.0, viewDist: 28, hemi: [0x4a5870, 0x080808, 0.22], sun: [0x6a7898, 0.15] }),
   loadout: { weapons: ['rifleSD', 'pistol'], nades: 2 },
@@ -10450,7 +10334,7 @@ function passGround() {
 
 /* ========== MISSION 5 「철의 겨울」 ========== */
 defMission({
-  id: 'm5', act: '1막 · 국경 붕괴', num: '미션 5', title: '철의 겨울',
+  id: 'm5', act: '1막 · 국경 붕괴', num: '미션 4', title: '철의 겨울',
   dateText: '2032년 1월 7일 09:30', dateShort: '2032.01.07', place: '무산 방면 고개 방어선', placeShort: '무산 고개', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: ENV.blizzard, loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
   bounds: [-70, -40, 70, 140],
@@ -10596,7 +10480,7 @@ function corridor(x0, z0, x1, z1, w = 5, h = 4, m) {
 
 /* ========== MISSION 6 「공백」 ========== */
 defMission({
-  id: 'm6', act: '2막 · 대후퇴', num: '미션 6', title: '공백', hitMul: 0.72,
+  id: 'm6', act: '2막 · 대후퇴', num: '미션 5', title: '공백', hitMul: 0.72,
   dateText: '2032년 1월 8일 14:20', dateShort: '2032.01.08', place: '무산 남쪽 산악지대 · 폐광산', placeShort: '폐광산', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: Object.assign({}, ENV.overcast, { snow: 0.6, fogD: 0.018, battle: 0.15, flashes: 0.05, sky: [0x7a8088, 0x9da3a9, 0xa8acb0] }),
   loadout: { weapons: ['rifle', 'pistol'], nades: 3 },
@@ -11031,7 +10915,7 @@ function m7RadioNet(S, items) {
 }
 const M7L = { K: -9.0, B: -12.0, E1: 9.0, E2: 12.0 };
 defMission({
-  id: 'm7', act: '2막 · 대후퇴', num: '미션 7', title: '남쪽으로',
+  id: 'm7', act: '2막 · 대후퇴', num: '미션 6', title: '남쪽으로',
   dateText: '2032년 2월 11일 17:40', dateShort: '2032.02.11', place: '서울 · 세종대로 → 노량진역', placeShort: '서울 철수', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x1c1416, 0x4e2a1c, 0xb2532a], glow: 0xff6a28, glowDir: [-0.85, 0.06, 0.35], fog: 0x4c3026, fogD: 0.0017, hemi: [0xb08070, 0x2c1e1a, 0.74], sun: [0xff8c48, 0.8], sunDir: [-0.85, 0.16, 0.35], exposure: 1.12, stars: false, snow: 0.3, ash: true, snowFall: 0.5, viewDist: 420, battle: 1, flashes: 0.3, windSnd: 0.3 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
@@ -11504,7 +11388,7 @@ function makeOpsMap() {
   return { tex: t, S: S_, draw };
 }
 defMission({
-  id: 'm8', act: '2막 · 대후퇴', num: '미션 8', title: '잠룡(潛龍)',
+  id: 'm8', act: '2막 · 대후퇴', num: '미션 7', title: '잠룡(潛龍)',
   dateText: '2032년 3월 10일 07:00', dateShort: '2032.03.10', place: '평택 · 캠프 험프리스', placeShort: '캠프 험프리스', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x6a8098, 0xb8b0a0, 0xc8b8a0], glow: 0xf0c080, glowDir: [1, 0.08, 0.2], fog: 0xb0aca4, fogD: 0.003, hemi: [0xd8dce4, 0x5a5448, 0.9], sun: [0xffe0c0, 1.1], sunDir: [1, 0.4, 0.3], snow: 0, viewDist: 140, battle: 0, windSnd: 0.25, exposure: 1 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 0, noFire: true },
@@ -13453,7 +13337,7 @@ function ygHeloWave(S, z0) {
 }
 
 defMission({
-  cardAt: 'manual', id: 'm9', act: '3막 · 반격', num: '미션 9', title: '작전명 쌍룡-인천',
+  cardAt: 'manual', id: 'm9', act: '3막 · 반격', num: '미션 8', title: '작전명 쌍룡-인천',
   dateText: '2032년 3월 15일 05:40', dateShort: '2032.03.15', place: '영종도 · 용유도 해변 → 인천공항 → 청라하늘대교', placeShort: '영종도', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x7d858e, 0xa5a9ae, 0xc0beb8], glow: 0xd8a878, glowDir: [0.3, 0.05, 1], fog: 0x9a9fa5, fogD: 0.0021, hemi: [0xc8ccd2, 0x6a665e, 1.0], sun: [0xf0d8c0, 0.95], sunDir: [0.3, 0.35, 1], snow: 0, viewDist: 220, battle: 0.45, windSnd: 0.6, exposure: 1.12, flashes: 0.65, flashDir: [0, -1] }, // an overcast grey morning, as in the reference photos; the guns flickering under the cloud
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
@@ -14422,7 +14306,7 @@ function gsTanks(S, a, b) {
 }
 
 defMission({
-  id: 'm9b', act: '3막 · 반격', num: '미션 10', title: '작전명 쌍룡-고성',
+  id: 'm9b', act: '3막 · 반격', num: '미션 9', title: '작전명 쌍룡-고성',
   dateText: '2032년 3월 15일 05:40', dateShort: '2032.03.15', place: '동해 · 강원도 고성 거진', placeShort: '고성', who: '에단 콜 하사 · 미 해병대', whoShort: '에단 콜',
   env: { sky: [0x6e7884, 0x9aa0a6, 0xb8b2a8], glow: 0xe8b080, glowDir: [0.15, 0.08, 1], fog: 0x969ba0, fogD: 0.0032, hemi: [0xc0c6cc, 0x5e5a52, 0.95], sun: [0xf2d6b8, 0.9], sunDir: [0.25, 0.32, 1], snow: 0, viewDist: 170, battle: 0.45, windSnd: 0.55, exposure: 1.1, flashes: 0.55, flashDir: [0, -1] },
   allyStyle: 'usmc', loadout: { weapons: ['usrifle', 'pistol'], nades: 4 },
@@ -15403,7 +15287,7 @@ addEventListener('keydown', (e) => {
 
 /* ========== MISSION 10 「수도」 ========== */
 defMission({
-  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 11', title: '수도',
+  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 10', title: '수도',
   dateText: '2032년 3월 20일 05:30', dateShort: '2032.03.20', place: '경인고속도로 · 서인천IC → 신월IC → 국회대로 → 여의도', placeShort: '경인고속도로', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x2a3448, 0x8a8078, 0xa89070], glow: 0xffa060, glowDir: [0, 0.08, -1], fog: 0x8a8680, fogD: 0.0042, hemi: [0xc0c4cc, 0x504a44, 0.85], sun: [0xffc090, 0.9], sunDir: [0.1, 0.3, -1], snow: 0, viewDist: 140, battle: 0.7, flashes: 0.25, flashDir: [0, -1], windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
@@ -16154,7 +16038,7 @@ function m11Roof(tag, pts, marked) { for (const [x0, z] of pts) { const x = RX(x
 
 /* ========== MISSION 11 「북쪽으로」 ========== */
 defMission({
-  id: 'm10', act: '3막 · 반격', num: '미션 12', title: '북쪽으로',
+  id: 'm10', act: '3막 · 반격', num: '미션 11', title: '북쪽으로',
   dateText: '2032년 3월 28일 06:30', dateShort: '2032.03.28', place: '서울 · 노량진역 → 한강대교 → 서울역 → 광화문', placeShort: '서울 탈환', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x7b8ea4, 0xc0bcb0, 0xd0c4b0], glow: 0xffd2a0, glowDir: [0.7, 0.12, 0.3], fog: 0xbcbab4, fogD: 0.0011, hemi: [0xd4dae2, 0x5a5650, 0.95], sun: [0xfff0dc, 1.35], sunDir: [0.75, 0.55, 0.35], exposure: 1.0, viewDist: 900, battle: 0.5, flashes: 0.08, windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
@@ -16991,7 +16875,7 @@ function pyAirCover(S, arm, o = {}) {
 
 /* ========== MISSION 12 「평양」 ========== */
 defMission({
-  id: 'm10b', act: '3막 · 반격', num: '미션 13', title: '평양',
+  id: 'm10b', act: '3막 · 반격', num: '미션 12', title: '평양',
   dateText: '2032년 4월 3일 04:10', dateShort: '2032.04.03', place: '평양 · 대동강 → 평양역', placeShort: '평양', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x0e1626, 0x26324a, 0x3a3e4c], glow: 0xff7040, glowDir: [0, 0.05, -1], fog: 0x262e3c, fogD: 0.009, hemi: [0x9aa8c8, 0x2a2c34, 0.78], sun: [0xa8b8e0, 0.45], sunDir: [-0.3, 1, -0.5], stars: true, night: true, exposure: 1.4, snow: 0, viewDist: 80, battle: 0.8, flashes: 0.4, flashDir: [0, -1], windSnd: 0.3 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
@@ -17246,7 +17130,7 @@ function pySquareGarrison() { if (G.pySqG && G.pySqG.some((a) => G.actors.includ
   for (let i = 0; i < 26; i++) { const h = Math.random() < 0.4, e = enemy(rand(-60, 60), rand(SQ - 110, SQ - 20), { tag: 'sq', view: 120, crouch: Math.random() < 0.5, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', hold: true }); e.wantHold = h; out.push(e); } }
 
 defMission({
-  id: 'm11', act: '3막 · 반격', num: '미션 14', title: '해빙(解氷)',
+  id: 'm11', act: '3막 · 반격', num: '미션 13', title: '해빙(解氷)',
   dateText: '2032년 4월 9일 05:40', dateShort: '2032.04.09', place: '두만강 · 국경 다리 터', placeShort: '두만강', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x58626e, 0x8a9096, 0x969a9c], glow: 0xd8b090, glowDir: [1, 0.1, 0.3], fog: 0x868c90, fogD: 0.009, hemi: [0xb8c0c8, 0x4a4842, 0.85], sun: [0xf0e4d4, 0.7], sunDir: [0.7, 0.6, 0.3], snow: 0, viewDist: 90, battle: 0.2, windSnd: 0.4 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
@@ -17272,9 +17156,9 @@ defMission({
     for (let i = 0; i < 20; i++) bareTree(rand(-70, 220), rand(10, 60), rand(0.8, 1.3));
     squad(S, [
       { key: 'park', name: '박도현 중위', x: -58, z: 4 },
-      { key: 'lee', name: '리선우 병장', x: -60, z: 2, follow: [-2.2, 2.5] },
-      { key: 'yoon', name: '윤하린 중사', x: -60, z: 6, follow: [2.4, 3] },
-      { key: 'han', name: '한지운 하사', x: -63, z: 4, follow: [3.5, 5.5] },
+      { key: 'lee', name: '리선우 병장', x: -60, z: 2 },
+      { key: 'yoon', name: '윤하린 중사', x: -60, z: 6 },
+      { key: 'han', name: '한지운 하사', x: -63, z: 4 },
       { key: 'cole', name: '에단 콜 하사', x: -40, z: 10, o: { style: 'usmc', passive: true } },
       { key: 'reyes', name: '레예스 상병', x: -42, z: 13, o: { style: 'usmc', passive: true } },
     ]);
@@ -17283,6 +17167,7 @@ defMission({
     {
       setup(S) { S.player(-62, 0, -Math.PI / 2); },
       async run(S) {
+        followMode(S, ['park', 'lee', 'yoon', 'han']);
         await S.say('윤하린 중사', '강이 녹았습니다. 석 달 전엔 저 위를 걸어서 넘어왔는데 말입니다.');
         // last quiet minutes before the final fight
         const chats = [
@@ -17333,6 +17218,7 @@ defMission({
       async run(S) {
         const yFn = (x, z) => Math.max(G.groundAt(x, z), (Math.abs(x - 150) < 4 && z < -40 && z > -106) ? -5.05 : -99);
         const vt = new Vehicle('tank', 172, -6, { command: true, path: [[156, -14], [150, -26], [150, -44], [150, -104], [150, -122], [150, -170]], speed: 3.2, hp: 640, reload: 7, yFn, color: 0x4a4e48, onArrive: () => S.fail('볼코프가 국경을 넘어 탈출했어요.'), onHurt: (v) => { if (v.hp <= 200 && !v.disabled) { v.hp = 200; v.disabled = true; v.invuln = true; v.stopped = true; v.armed = false; if (v.snd) v.snd.stop(); addEmitter(v.pos.clone().add(v3(0, 3.4, 2.2)), 'smoke', 1.2, 4); addEmitter(v.pos.clone().add(v3(0, 2.3, 3.4)), 'fire', 0.6, 10, 40); } } });
+        followMode(S, ['park', 'lee', 'yoon', 'han']);
         await S.say('박도현 중위', '놓치면 끝이다! 전원 부교 쪽으로!', { dur: 2.2 });
         await S.say('한지운 하사', '서한준! 이거 받아라!');
         const han = S.sq.han; han.follow = null; han.goal = null; han.route = null; han.pos.set(P.pos.x + 2, P.pos.y, P.pos.z + 1); han.faceYaw = Math.atan2(-(P.pos.x - han.pos.x), -(P.pos.z - han.pos.z));
@@ -17341,7 +17227,7 @@ defMission({
         S.stop(hanMk);
         S.give('rpg', 3);
         await S.say('한지운 하사', '처음 그 다리처럼. 꼭 맞혀라, 한준아!');
-        han.follow = { offset: [3.5, 5.5] };
+        followMode(S, ['park', 'lee', 'yoon', 'han']);
         S.obj('볼코프의 지휘 전차를 격파하라', vt.pos);
         S.every(0.2, () => { if (vt.alive) G.objPos = vt.pos.clone(); });
         for (let i = 0; i < 6; i++) enemy(rand(140, 170), rand(-30, -10), { tag: 'esc', view: 70 });
@@ -17393,6 +17279,7 @@ defMission({
     {
       setup(S) { S.player(140, -24, Math.PI); },
       async run(S) {
+        followMode(S, ['park', 'lee', 'yoon', 'han']);
         await S.radio('윤하린 중사', '북쪽 강변에 적 증원! 트럭과 장갑차, 부교로 내려옵니다!');
         for (let i = 0; i < 4; i++) new Vehicle(i % 2 ? 'apc' : 'truck', 150 + rand(-4, 4), -200 - i * 20, { path: [[150, -130], [150, -122]], speed: 5, hp: 400, mg: true });
         S.wave({ n: 10, from: [[140, -150], [160, -150]], to: [[150, -110]], tag: 'n', interval: 0.6 });

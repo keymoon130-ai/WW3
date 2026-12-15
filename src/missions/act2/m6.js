@@ -1,5 +1,5 @@
 defMission({
-  id: 'm6', act: '2막 · 대후퇴', num: '미션 6', title: '공백', hitMul: 0.72,
+  id: 'm6', act: '2막 · 대후퇴', num: '미션 5', title: '공백', hitMul: 0.72,
   dateText: '2032년 1월 8일 14:20', dateShort: '2032.01.08', place: '무산 남쪽 산악지대 · 폐광산', placeShort: '폐광산', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: Object.assign({}, ENV.overcast, { snow: 0.6, fogD: 0.018, battle: 0.15, flashes: 0.05, sky: [0x7a8088, 0x9da3a9, 0xa8acb0] }),
   loadout: { weapons: ['rifle', 'pistol'], nades: 3 },

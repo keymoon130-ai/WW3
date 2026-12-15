@@ -7,7 +7,7 @@ function passGround() {
 
 /* ========== MISSION 5 「철의 겨울」 ========== */
 defMission({
-  id: 'm5', act: '1막 · 국경 붕괴', num: '미션 5', title: '철의 겨울',
+  id: 'm5', act: '1막 · 국경 붕괴', num: '미션 4', title: '철의 겨울',
   dateText: '2032년 1월 7일 09:30', dateShort: '2032.01.07', place: '무산 방면 고개 방어선', placeShort: '무산 고개', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: ENV.blizzard, loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
   bounds: [-70, -40, 70, 140],
