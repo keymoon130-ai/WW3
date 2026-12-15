@@ -260,6 +260,7 @@ function hitscan(o, d, maxT, dmg, headMul, src) {
   }
   for (const v of G.vehicles) if (v.alive && v.air) { const t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, v.pos.x, v.pos.y, v.pos.z, v.type === 'drone' ? 1.6 : 2.6); if (t >= 0 && t < best) { best = t; what = { ref: v }; actor = null; } }
   let crowdHit = null; if (src === PT && G.crowds) for (const c of G.crowds) { const h = c.ray(o, d, best); if (h) { best = h.t; crowdHit = h; actor = null; head = false; what = null; } }
+  if (src === PT && BG.troops.length) { const bt = bgShot(o, d, best); if (bt >= 0) { const pt = o.clone().addScaledVector(d, bt); G.stats.hits++; showHit(true); SFX.hit(); return { point: pt }; } } /* background troops on the line of fire */
   const point = o.clone().addScaledVector(d, best);
   if (crowdHit) { FX.blood(point); SFX.hit(); crowdHit.crowd.kill(crowdHit.i, d); civilianShot(); return { point }; }
   if (src === PT) for (const a of G.actors) { if (!a.alive || a.team !== 'enemy' || a === actor) continue; const c = a.chest(v3()); const toA = c.sub(o); const along = toA.dot(d); if (along < 0 || along > best + 1) continue; if (toA.addScaledVector(d, -along).length() < 2.2) a.supp = Math.min(2, (a.supp || 0) + 0.45); }

@@ -79,6 +79,7 @@ function updateProjs(dt) { for (let i = G.projs.length - 1; i >= 0; i--) { const
 function explode(pos, o = {}) {
   const r = o.radius ?? 6, dmg = o.dmg ?? 200, vd = o.vdmg ?? dmg, s = o.size ?? 1;
   if (G.onExplode) G.onExplode(pos, o);
+  if (BG.troops.length && !o.water) bgBlast(pos, r); /* background troops caught in it */
   if (o.water) { FX.splash(pos, 2.2 * s); FX.explosion(pos, s * 0.4); SFX.explosion(pos, s * 0.8, o.delayed !== false); }
   else {
     FX.explosion(pos, s);

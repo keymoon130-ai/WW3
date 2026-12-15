@@ -41,6 +41,7 @@ function scriptStep(a, dt) {
 /* show fire: the gun goes off toward the fight (a point given, or past the private), tracer and all, aimed to miss everything */
 function scriptFire(a, w, dt) {
   const s = a.scr; s.fireT -= dt; if (s.fireT > 0 || !a.m.muzzle) return; const shots = (s.burst = (s.burst ?? randi(2, 4)) - 1); s.fireT = shots > 0 ? 0.13 : rand(1.2, 2.8); if (shots <= 0) s.burst = randi(2, 4);
+  if (!w.fire && a.team !== 'enemy') return; /* our men fire for show only where they are told to, never past the private */
   const f = w.fire === 'player' || !w.fire ? null : w.fire; let tx, ty, tz;
   if (f) { tx = f[0] + rand(-3, 3); ty = f[1] + rand(0, 2); tz = f[2] + rand(-3, 3); }
   else { const ang = rand(0, TAU), off = rand(3, 7); tx = P.pos.x + Math.cos(ang) * off; ty = P.pos.y + rand(0.5, 3.5); tz = P.pos.z + Math.sin(ang) * off; } /* 3-7 m wide of the private: the crack overhead, never the hit */

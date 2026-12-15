@@ -171,6 +171,8 @@ function makeS() {
     /* set-piece men (saver mode): they run the given route and fire for show until the fight reaches them (see 03b-actor-tiers.js)
        pts: [[x, z, { run, crouch, wait, fire, fireMove }], ...]; o: { onActive, spread, loop } */
     scripted(men, pts, o = {}) { return setScripted(men, pts, o); },
+    /* background troops (no AI, instanced, see 03c-bg-troops.js): S.bgTroops({ team, n, at, spread, path: [[x, z, { run, wait, crouch, fire, end }]], walk, run, handoff }) */
+    bgTroops(o = {}) { return bgTroops(o); },
     pressure(o) { return makePressure(o); },
     /* one big threat: announced on the radio, the player deals with it */
     async threat(kind, o = {}) {

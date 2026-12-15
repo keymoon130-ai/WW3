@@ -5875,6 +5875,7 @@ function scriptStep(a, dt) {
 /* show fire: the gun goes off toward the fight (a point given, or past the private), tracer and all, aimed to miss everything */
 function scriptFire(a, w, dt) {
   const s = a.scr; s.fireT -= dt; if (s.fireT > 0 || !a.m.muzzle) return; const shots = (s.burst = (s.burst ?? randi(2, 4)) - 1); s.fireT = shots > 0 ? 0.13 : rand(1.2, 2.8); if (shots <= 0) s.burst = randi(2, 4);
+  if (!w.fire && a.team !== 'enemy') return; /* our men fire for show only where they are told to, never past the private */
   const f = w.fire === 'player' || !w.fire ? null : w.fire; let tx, ty, tz;
   if (f) { tx = f[0] + rand(-3, 3); ty = f[1] + rand(0, 2); tz = f[2] + rand(-3, 3); }
   else { const ang = rand(0, TAU), off = rand(3, 7); tx = P.pos.x + Math.cos(ang) * off; ty = P.pos.y + rand(0.5, 3.5); tz = P.pos.z + Math.sin(ang) * off; } /* 3-7 m wide of the private: the crack overhead, never the hit */
@@ -5907,6 +5908,189 @@ function scriptedNearShot(o, d, len) {
   for (const a of G.actors) { if (a.tier !== 'scripted' || !a.alive) continue; const px = a.pos.x - o.x, py = a.pos.y + 1 - o.y, pz = a.pos.z - o.z, t = px * d.x + py * d.y + pz * d.z; if (t < 0 || t > len + 2) continue;
     const qx = px - d.x * t, qy = py - d.y * t, qz = pz - d.z * t; if (qx * qx + qy * qy + qz * qz < 4) promote(a, 'shot'); }
 }
+
+/* ---------------- background troops (BgTroop) ----------------
+   Infantry for scale: hundreds of men advancing, holding a line, firing up a street, with no AI at all. Not Actors and nothing to do
+   with drones. Every man of one look is one instance of a body baked from the real soldier model (port arms, rifle held across the
+   chest); each part of that body is one InstancedMesh, so 300 men are a dozen or so draw calls.
+   The legs move in the vertex shader: every vertex knows its joint (hips, left/right thigh, left/right shin, torso) and the shader
+   turns it round that joint's pivot from four numbers per man — gait phase, gait weight, run, crouch — with the same angles the full
+   soldier rig uses (poseSoldier), so a background man and an Actor walk alike. The phase runs with the distance actually covered
+   (one stride cycle per 4 leg-lengths × sin(swing)), so the feet do not slide, and every man has his own phase, cadence and speed.
+   Movement: each man has his own place in the group, eases into his speed and out of it, swings round turns in an arc (never a turn
+   on the spot), keeps out of walls (moveCircle), follows the ground. At a point he can drop to a knee and fire for show (flash,
+   tracer, sound) at a given place or past the private.
+   Close up he becomes a real soldier: inside o.handoff m (enemies 55, ours 35 by default) he is swapped, where he stands and at his speed, for
+   a set-piece Actor (03b-actor-tiers.js) that runs the rest of his route. He can die: the private's rounds (hitscan) and explosions
+   kill him and he falls; the body stays until it is out of sight. */
+const BG = { tok: -1, batches: new Map(), troops: [], groups: [], tpl: new Map(), hand: 0, snd: 0, sndT: 0, _p: v3(), _q: v3(), _m: new THREE.Matrix4(), _qt: new THREE.Quaternion(), _e: new THREE.Euler(0, 0, 0, 'YXZ'), _s: v3(1, 1, 1), up: v3(0, 1, 0) };
+const BG_GLSL_DECL = `attribute float aBone; attribute vec4 iA; attribute vec4 iB; uniform vec3 bgHipL; uniform vec3 bgHipR; uniform vec3 bgKneeL; uniform vec3 bgKneeR; uniform vec3 bgTorso;
+vec3 bgRX(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x, v.y * c - v.z * s, v.y * s + v.z * c); }
+vec3 bgRY(vec3 v, float a) { float c = cos(a), s = sin(a); return vec3(v.x * c + v.z * s, v.y, -v.x * s + v.z * c); }
+/* joint angles from (phase, gait weight, crouch, run): the poseSoldier numbers */
+void bgAngles(out float tL, out float tR, out float kL, out float kR, out float hy, out float lean) {
+  float ph = iA.x, mv = iA.y, cr = iA.z, run = iB.z, sn = sin(ph), cs = cos(ph);
+  float amp = mix(0.42, 0.75, run) * mv * (1.0 - cr * 0.35);
+  tL = amp * sn; tR = -amp * sn;
+  float kk = mv * mix(0.55, 1.15, run); kL = -(0.08 + kk * max(0.0, cs)); kR = -(0.08 + kk * max(0.0, -cs));
+  hy = 0.95 - mv * abs(sn) * 0.03;
+  tL = mix(tL, mix(1.45, 0.75 + tL * 0.8, mv), cr); tR = mix(tR, mix(0.12, 0.75 + tR * 0.8, mv), cr);
+  kL = mix(kL, mix(-1.5, -1.15 + min(0.0, kL + 0.08) * 0.5, mv), cr); kR = mix(kR, mix(-1.7, -1.15 + min(0.0, kR + 0.08) * 0.5, mv), cr);
+  hy = mix(hy, mix(0.6, 0.72, mv), cr);
+  lean = -(0.08 * mv + 0.25 * run) - cr * 0.12 * mv + iA.w;
+}
+vec3 bgPose(vec3 p, float isN) {
+  float tL, tR, kL, kR, hy, lean; bgAngles(tL, tR, kL, kR, hy, lean);
+  float b = aBone; float pv = 1.0 - isN; /* normals turn, they do not move */
+  if (b > 2.5 && b < 3.5) p = bgRX(p - bgKneeL * pv, kL) + bgKneeL * pv;
+  if (b > 3.5 && b < 4.5) p = bgRX(p - bgKneeR * pv, kR) + bgKneeR * pv;
+  if ((b > 0.5 && b < 1.5) || (b > 2.5 && b < 3.5)) p = bgRX(p - bgHipL * pv, tL) + bgHipL * pv;
+  if ((b > 1.5 && b < 2.5) || (b > 3.5 && b < 4.5)) p = bgRX(p - bgHipR * pv, tR) + bgHipR * pv;
+  if (b > 4.5) { p = bgRY(bgRX(p - bgTorso * pv, lean), iB.y) + bgTorso * pv; }
+  p.y += (hy - 0.95) * pv;
+  /* falling: the whole man goes over round his feet, back (iB.x > 0) or forward (< 0) */
+  float f = iB.x; if (abs(f) > 0.001) { p = bgRX(p, f * 1.5); p.y += abs(f) * 0.12 * pv; }
+  return p;
+}`;
+/* the shader patch, for the body material and for its shadow (depth) material */
+function bgPatch(m, U) {
+  m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + BG_GLSL_DECL)
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = bgPose(transformed, 0.0);');
+    if (sh.vertexShader.includes('#include <beginnormal_vertex>')) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(bgPose(objectNormal, 1.0));'); };
+  m.customProgramCacheKey = () => 'bgTroop'; return m;
+}
+/* one look (style + rifle) baked once a mission: the soldier model posed at port arms, legs straight, then every mesh in root space
+   with the joint it hangs from; everything but the see-through insignia kept, face included */
+function bgTemplate(style, ak, v = 0) {
+  const key = style + (ak ? '|ak' : '') + '|' + v; let t = BG.tpl.get(key); if (t && t.tok === G.token) return t;
+  const m = buildSoldierMesh(style, { _tpl: true, armband: style.startsWith('enemy'), ak });
+  soldierFace(m, randomFace(style.startsWith('enemy') ? 'foe' : 'rok')); /* a real face (nose, brows, eyes, jaw), one per look variant */
+  for (let i = 0; i < 6; i++) poseSoldier(m, { moving: true, speed: 3, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
+  for (const g of [m.legL, m.legR, m.kneeL, m.kneeR, m.torso]) g.rotation.set(0, 0, 0); m.hips.position.y = 0.95; m.root.updateMatrixWorld(true);
+  const wp = (o) => o.getWorldPosition(v3()), det = new Set();
+  const U = { bgHipL: { value: wp(m.legL) }, bgHipR: { value: wp(m.legR) }, bgKneeL: { value: wp(m.kneeL) }, bgKneeR: { value: wp(m.kneeR) }, bgTorso: { value: wp(m.torso) } };
+  const by = new Map();
+  m.root.traverse((c) => { if (!c.isMesh || det.has(c) || c.material.transparent) return;
+    let b = 0; for (let p = c.parent; p; p = p.parent) { if (p === m.kneeL) { b = 3; break; } if (p === m.kneeR) { b = 4; break; } if (p === m.legL) { b = 1; break; } if (p === m.legR) { b = 2; break; } if (p === m.torso) { b = 5; break; } }
+    const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(); g.clearGroups(); g.applyMatrix4(c.matrixWorld);
+    const k = c.material.uuid; if (!by.has(k)) by.set(k, { m: c.material, g: [], b: [] }); const e = by.get(k); e.g.push(g); e.b.push(b); });
+  const parts = [];
+  for (const { m: mt, g, b } of by.values()) { const geo = concatGeos(g); const n = geo.attributes.position.count, ab = new Float32Array(n); let o = 0; g.forEach((gg, i) => { ab.fill(b[i], o, o + gg.attributes.position.count); o += gg.attributes.position.count; });
+    geo.setAttribute('aBone', new THREE.BufferAttribute(ab, 1)); const mm = bgPatch(mt.clone(), U); const dm = bgPatch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U); parts.push({ geo, mat: mm, depth: dm }); }
+  const mz = m.muzzle ? wp(m.muzzle) : v3(0.06, 1.3, -0.9);
+  t = { tok: G.token, parts, muzzle: mz, U }; BG.tpl.set(key, t); return t;
+}
+/* the instanced meshes of one look: grow by doubling (rebuilt, rare) */
+function bgBatch(style, ak, v = 0) {
+  const key = style + (ak ? '|ak' : '') + '|' + v; let b = BG.batches.get(key); if (b) return b;
+  b = { key, tpl: bgTemplate(style, ak, v), cap: 0, n: 0, free: [], meshes: [], dirty: false }; BG.batches.set(key, b); bgGrow(b, 64); return b;
+}
+function bgGrow(b, cap) {
+  const im = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16), iA = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), iB = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
+  if (b.im) { im.array.set(b.im.array); iA.array.set(b.iA.array); iB.array.set(b.iB.array); } for (const me of b.meshes) G.world.remove(me);
+  im.setUsage(THREE.DynamicDrawUsage); iA.setUsage(THREE.DynamicDrawUsage); iB.setUsage(THREE.DynamicDrawUsage);
+  b.meshes = b.tpl.parts.map((p) => { const geo = p.geo.clone(); geo.setAttribute('iA', iA); geo.setAttribute('iB', iB); const me = new THREE.InstancedMesh(geo, p.mat, cap); me.instanceMatrix = im; me.customDepthMaterial = p.depth;
+    me.frustumCulled = false; me.castShadow = true; me.receiveShadow = true; me.count = b.n; me.userData.bgTroop = true; G.world.add(me); return me; });
+  for (let i = b.cap; i < cap; i++) im.array.set([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -999, 0, 1], i * 16); /* unused: shrunk away under the map */
+  b.im = im; b.iA = iA; b.iB = iB; b.cap = cap; (G.noAO ||= []).push(...b.meshes); /* the AO pass would draw them unbent */
+}
+function bgSlot(b) { if (b.free.length) return b.free.pop(); if (b.n >= b.cap) bgGrow(b, b.cap * 2); const s = b.n++; for (const me of b.meshes) me.count = b.n; return s; }
+function bgFreeSlot(b, s) { b.im.array.fill(0, s * 16, s * 16 + 16); b.im.array[s * 16 + 13] = -999; b.im.array[s * 16 + 15] = 1; b.free.push(s); b.dirty = true; }
+function bgReset() { if (BG.tok === G.token) return; BG.tok = G.token; BG.batches = new Map(); BG.troops = []; BG.groups = []; BG.tpl = new Map();
+  G.updaters.push((dt) => { if (BG.tok !== G.token) return true; bgTick(dt); }); }
+
+/* S.bgTroops: a body of men. o: { team 'enemy'|'ally', style, ak, n, at: [x, z], spread (m), yaw, path: [[x, z, { run, wait, crouch,
+   fire: [x, y, z] | 'player', end: 'hold' | 'remove' }], ...], walk / run (m/s, each man ±10 %), delay: [a, b] s per man, loop,
+   handoff (m, 0 = never; enemies 55 by default), onHand(actor) }. Returns { men, alive(), kill(k), remove() } */
+function bgTroops(o = {}) {
+  bgReset(); const team = o.team || 'enemy', style = o.style || (team === 'enemy' ? foeStyle() : (G.allyStyle || 'rok')), bs = [0, 1, 2].map((v) => bgBatch(style, !!o.ak || style === 'kpa', v)); /* three faces per look, mixed through the body of men */
+  const pts = (o.path || []).map((p) => (Array.isArray(p) ? Object.assign({ x: p[0], z: p[1] }, p[2] || {}) : p)), n = o.n || 10, sp = o.spread ?? 2.2;
+  const [cx, cz] = o.at || (pts[0] ? [pts[0].x, pts[0].z] : [P.pos.x, P.pos.z]); const men = [];
+  const gr = { men, o, team, alive() { return men.filter((t) => t.alive); }, kill(k) { bgKill(men[k]); }, remove() { men.forEach((t) => bgDrop(t)); } };
+  for (let k = 0; k < n; k++) { const ang = k * 2.39996, r = k ? sp * Math.sqrt(k) * 0.62 : 0, ox = Math.cos(ang) * r, oz = Math.sin(ang) * r;
+    let x = cx + ox, z = cz + oz, y = floorAt(x, z, G.groundAt(x, z) + 0.3);
+    { const q = v3(x, y, z); for (let i = 0; i < 3; i++) moveCircle(q, 0, 0, 0.32, y, 1.7); x = q.x; z = q.z; } /* never placed inside a wall or a wreck: out to its edge */
+    const b = bs[k % 3]; const t = { b, slot: bgSlot(b), team, gr, p: v3(x, y, z), yaw: o.yaw ?? (pts[0] ? Math.atan2(-(pts[0].x - x), -(pts[0].z - z)) : 0), sp: 0, ph: rand(0, TAU), mv: 0, run: 0, cr: o.crouch ? 1 : 0, lean: 0, tw: 0,
+      fall: 0, fdir: 1, alive: true, deadT: 0, i: 0, ox: ox + rand(-0.4, 0.4), oz: oz + rand(-0.4, 0.4), waitT: 0, delay: rand(...(o.delay || [0, 0.8])) + k * 0.05,
+      walk: (o.walk || 2.3) * rand(0.9, 1.1), runSp: (o.run || 4.9) * rand(0.9, 1.1), cad: rand(0.94, 1.06), fireT: rand(0.4, 2.5), burst: 0, breath: rand(0, TAU), yv: 0, hp: 1 };
+    men.push(t); BG.troops.push(t); bgWrite(t); }
+  gr.pts = pts; BG.groups.push(gr); return gr;
+}
+/* one man's instance data: matrix (place, heading) and the four joint numbers */
+function bgWrite(t) {
+  const b = t.b, s = t.slot; BG._qt.setFromAxisAngle(BG.up, t.yaw); BG._m.compose(t.p, BG._qt, BG._s); BG._m.toArray(b.im.array, s * 16);
+  const A = b.iA.array, B = b.iB.array; A[s * 4] = t.ph; A[s * 4 + 1] = t.mv; A[s * 4 + 2] = t.cr; A[s * 4 + 3] = t.lean; B[s * 4] = t.fall * t.fdir; B[s * 4 + 1] = t.tw; B[s * 4 + 2] = t.run; B[s * 4 + 3] = 0; b.dirty = true;
+}
+function bgDrop(t) { if (t.gone) return; t.gone = true; t.alive = false; bgFreeSlot(t.b, t.slot); }
+function bgKill(t, dir) { if (!t || !t.alive) return; t.alive = false; t.deadT = 0; t.fdir = dir ?? (Math.random() < 0.65 ? 1 : -1); }
+/* the muzzle of a man in the world (the rifle's muzzle in the template, turned and lowered with him) */
+function bgMuzzle(t, out) { const m = t.b.tpl.muzzle, c = Math.cos(t.yaw), s = Math.sin(t.yaw); const drop = (0.95 - lerp(0.95, 0.6, t.cr)); return out.set(t.p.x + m.x * c + m.z * s, t.p.y + m.y - drop, t.p.z - m.x * s + m.z * c); }
+function bgFire(t, w, dt) {
+  if ((t.fireT -= dt) > 0) return; t.burst = t.burst > 0 ? t.burst - 1 : randi(2, 5); t.fireT = t.burst > 0 ? rand(0.11, 0.16) : rand(1.3, 3.2);
+  let tx, ty, tz; const f = w.fire;
+  if (Array.isArray(f)) { tx = f[0] + rand(-4, 4); ty = f[1] + rand(0, 2.5); tz = f[2] + rand(-4, 4); } else { const a = rand(0, TAU), r = rand(3, 8); tx = P.pos.x + Math.cos(a) * r; ty = P.pos.y + rand(0.5, 4); tz = P.pos.z + Math.sin(a) * r; }
+  const want = Math.atan2(-(tx - t.p.x), -(tz - t.p.z)); t.yaw += clamp(angDiff(t.yaw, want), -0.5, 0.5);
+  const mz = bgMuzzle(t, BG._p), d = BG._q.set(tx - mz.x, ty - mz.y, tz - mz.z), L = d.length(); d.divideScalar(L);
+  tracer(mz, BG._q.set(tx, ty, tz), t.team === 'enemy' ? [0.6, 1, 0.5] : [1, 0.75, 0.4]);
+  const dc = mz.distanceToSquared(camera.position); if (dc < 140 * 140) FX.muzzle(mz, d, 0.7);
+  if (dc < 240 * 240 && BG.snd < 14) { BG.snd++; SFX.shot(t.team === 'enemy' ? 'enemy' : 'rifle', mz.clone()); } /* at most 14 reports a second from the whole background */
+}
+function bgTick(dt) {
+  if (!BG.troops.length) return; if ((BG.sndT += dt) > 1) { BG.sndT = 0; BG.snd = 0; } BG.hand = 0;
+  const L = BG.troops;
+  for (let k = L.length - 1; k >= 0; k--) { const t = L[k]; if (t.gone) { L.splice(k, 1); continue; }
+    if (!t.alive) { /* falling, then lying still until nobody is looking */
+      t.deadT += dt; if (t.fall < 1) { t.fall = Math.min(1, t.fall + dt * (0.8 + t.fall * 3.2)); t.mv = Math.max(0, t.mv - dt * 4); t.sp = Math.max(0, t.sp - dt * 6); moveCircle(t.p, -Math.sin(t.yaw) * t.sp * dt, -Math.cos(t.yaw) * t.sp * dt, 0.3, t.p.y, 1.7, 0.1); bgWrite(t); }
+      else if (t.deadT > 40 && hiddenFromView(t.p)) bgDrop(t); continue; }
+    bgMove(t, dt);
+    const ho = t.gr.o.handoff ?? (t.team === 'enemy' ? 55 : 35); /* ours closer in: past that nobody sees they have no faces */
+    if (ho && BG.hand < 1 && t.p.distanceToSquared(P.pos) < ho * ho) { BG.hand++; bgHand(t); continue; }
+    bgWrite(t); }
+  for (const b of BG.batches.values()) if (b.dirty) { b.dirty = false; b.im.needsUpdate = true; b.iA.needsUpdate = true; b.iB.needsUpdate = true; }
+}
+function bgMove(t, dt) {
+  const pts = t.gr.pts, o = t.gr.o; let w = pts[t.i], tsp = 0, cr = 0;
+  if (t.delay > 0) t.delay -= dt;
+  else if (w) {
+    const gx = w.x + t.ox, gz = w.z + t.oz, dx = gx - t.p.x, dz = gz - t.p.z, d = Math.hypot(dx, dz);
+    if (t.waitT > 0) { t.waitT -= dt; cr = w.crouch === false ? 0 : 1; if (w.fire) bgFire(t, w, dt); if (t.waitT <= 0) t.i++; }
+    else if (d < 0.8 || (t.bi === t.i && G.time - t.bt > 10 && d < 3)) { if (w.wait) t.waitT = w.wait * rand(0.8, 1.25); else t.i++; }
+    else { if (t.bi !== t.i) { t.bi = t.i; t.bt = G.time; }
+      const want = Math.atan2(-dx, -dz), err = angDiff(t.yaw, want), full = w.run ? t.runSp : t.walk;
+      const brake = w.wait || !pts[t.i + 1] ? Math.sqrt(2 * 3.2 * Math.max(0, d - 0.5)) : 99; /* easing into the stop: a step or two, not a dead halt */
+      tsp = Math.min(full * clamp(0.35 + 0.65 * Math.cos(err), 0.25, 1), brake);
+      const turn = clamp(err * 2.6, -2.6, 2.6) * dt * (0.4 + 0.6 * clamp(t.sp / 2, 0, 1)); t.yaw += turn; } /* a turn is an arc: slow men turn slowly */
+  } else { if (o.loop && pts.length) t.i = 0; else if (pts.length && pts[pts.length - 1].end === 'remove' && hiddenFromView(t.p)) { bgDrop(t); return; } cr = pts.length && pts[pts.length - 1].crouch ? 1 : 0; const lw = pts[pts.length - 1]; if (lw && lw.fire) bgFire(t, lw, dt); }
+  const acc = tsp > t.sp ? 2.6 : 4.2, prev = t.sp; t.sp += clamp(tsp - t.sp, -acc * dt, acc * dt);
+  if (t.sp > 0.02) { const vx = -Math.sin(t.yaw) * t.sp * dt, vz = -Math.cos(t.yaw) * t.sp * dt; const x0 = t.p.x, z0 = t.p.z; moveCircle(t.p, vx, vz, 0.3, t.p.y, 1.7); /* full push-back: never worked through a thin wall */
+    const moved = Math.hypot(t.p.x - x0, t.p.z - z0); if (moved < Math.hypot(vx, vz) * 0.3) t.sp *= 0.85; /* against a wall: slows, slides along it */
+    t.run = damp(t.run, clamp((t.sp - 3.2) / 2, 0, 1), 6, dt); const amp = lerp(0.42, 0.75, t.run) * (1 - t.cr * 0.35);
+    t.ph += moved * TAU / (3.8 * Math.sin(Math.max(0.3, amp))) * t.cad; } /* one stride cycle per distance the legs really cover: no sliding feet */
+  t.mv = damp(t.mv, clamp(t.sp / 1.1, 0, 1), 7, dt); t.cr = damp(t.cr, t.sp > 0.6 ? 0 : cr, 5, dt);
+  t.lean = clamp(-(t.sp - prev) / Math.max(dt, 1e-3) * 0.025, -0.12, 0.08) * 0.5 + t.lean * 0.5 + (t.sp < 0.3 ? Math.sin(G.time * 1.7 + t.breath) * 0.015 : 0); /* weight forward when he sets off, back when he stops; breathing at rest */
+  t.tw = Math.sin(t.ph) * 0.06 * t.mv;
+  if ((t.yT = (t.yT || 0) - dt) <= 0) { t.yT = 0.1; t.fy = floorAt(t.p.x, t.p.z, t.p.y + 0.5); } if (t.fy !== undefined) t.p.y = damp(t.p.y, t.fy, 10, dt);
+}
+/* close up: the same man, same place, same pace, as a set-piece Actor running the rest of his route */
+function bgHand(t) {
+  const o = t.gr.o; const a = t.team === 'enemy' ? enemy(t.p.x, t.p.z, { style: t.b.key.split('|')[0], keepStyle: true, yaw: t.yaw, y: t.p.y }) : ally(t.p.x, t.p.z, { style: t.b.key.split('|')[0], yaw: t.yaw, y: t.p.y });
+  a.yaw = t.yaw; a.walk = t.ph; a.crouch = t.cr; a.mvx = -Math.sin(t.yaw) * t.sp; a.mvz = -Math.cos(t.yaw) * t.sp;
+  const rest = t.gr.pts.slice(t.i).map((w) => [w.x + t.ox, w.z + t.oz, Object.assign({}, w, { fire: Array.isArray(w.fire) ? w.fire : t.team === 'enemy' ? 'player' : null })]);
+  setScripted([a], rest, { spread: 0 }); a.scr.delay = 0; a.scr.ox = a.scr.oz = 0; if (t.waitT > 0) a.scr.waitT = t.waitT;
+  poseSoldier(a.m, { moving: t.sp > 0.3, speed: t.sp, crouch: t.cr, aim: 0, walk: t.ph, pitch: 0 }, 1); a.m.root.position.copy(a.pos); a.m.root.rotation.y = a.yaw;
+  bgDrop(t); if (o.onHand) o.onHand(a); return a;
+}
+/* the private's rounds (enemy troops only): a man on the line of fire (a 0.35 m column, head to boots) is hit and falls */
+function bgShot(o, d, maxT) {
+  let best = maxT, hit = null;
+  for (const t of BG.troops) { if (!t.alive || t.gone || t.team !== 'enemy') continue; const px = t.p.x - o.x, pz = t.p.z - o.z, tt = px * d.x + pz * d.z, hl = Math.hypot(d.x, d.z) || 1e-6; const tc = tt / (hl * hl); if (tc < 0 || tc > best) continue;
+    const qx = px - d.x * tc, qz = pz - d.z * tc; if (qx * qx + qz * qz > 0.35 * 0.35) continue; const y = o.y + d.y * tc - t.p.y, h = lerp(1.78, 1.2, t.cr); if (y < 0 || y > h) continue; best = tc; hit = t; }
+  if (hit) { bgKill(hit, Math.sign(d.x * Math.sin(hit.yaw) + d.z * Math.cos(hit.yaw)) || 1); FX.blood(BG._p.set(o.x + d.x * best, o.y + d.y * best, o.z + d.z * best)); }
+  return hit ? best : -1;
+}
+/* explosions kill the men inside 1.2 × the radius and knock them over away from the blast */
+function bgBlast(pos, r) { for (const t of BG.troops) { if (!t.alive || t.gone) continue; const dx = t.p.x - pos.x, dz = t.p.z - pos.z; if (dx * dx + dz * dz < r * r * 1.44) bgKill(t, (dx * -Math.sin(t.yaw) + dz * -Math.cos(t.yaw)) > 0 ? -1 : 1); } }
 
 /* ---------------- vehicles ---------------- */
 function makeDroneMesh() {
@@ -6393,6 +6577,7 @@ function updateProjs(dt) { for (let i = G.projs.length - 1; i >= 0; i--) { const
 function explode(pos, o = {}) {
   const r = o.radius ?? 6, dmg = o.dmg ?? 200, vd = o.vdmg ?? dmg, s = o.size ?? 1;
   if (G.onExplode) G.onExplode(pos, o);
+  if (BG.troops.length && !o.water) bgBlast(pos, r); /* background troops caught in it */
   if (o.water) { FX.splash(pos, 2.2 * s); FX.explosion(pos, s * 0.4); SFX.explosion(pos, s * 0.8, o.delayed !== false); }
   else {
     FX.explosion(pos, s);
@@ -8607,6 +8792,7 @@ function hitscan(o, d, maxT, dmg, headMul, src) {
   }
   for (const v of G.vehicles) if (v.alive && v.air) { const t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, v.pos.x, v.pos.y, v.pos.z, v.type === 'drone' ? 1.6 : 2.6); if (t >= 0 && t < best) { best = t; what = { ref: v }; actor = null; } }
   let crowdHit = null; if (src === PT && G.crowds) for (const c of G.crowds) { const h = c.ray(o, d, best); if (h) { best = h.t; crowdHit = h; actor = null; head = false; what = null; } }
+  if (src === PT && BG.troops.length) { const bt = bgShot(o, d, best); if (bt >= 0) { const pt = o.clone().addScaledVector(d, bt); G.stats.hits++; showHit(true); SFX.hit(); return { point: pt }; } } /* background troops on the line of fire */
   const point = o.clone().addScaledVector(d, best);
   if (crowdHit) { FX.blood(point); SFX.hit(); crowdHit.crowd.kill(crowdHit.i, d); civilianShot(); return { point }; }
   if (src === PT) for (const a of G.actors) { if (!a.alive || a.team !== 'enemy' || a === actor) continue; const c = a.chest(v3()); const toA = c.sub(o); const along = toA.dot(d); if (along < 0 || along > best + 1) continue; if (toA.addScaledVector(d, -along).length() < 2.2) a.supp = Math.min(2, (a.supp || 0) + 0.45); }
@@ -9022,6 +9208,8 @@ function makeS() {
     /* set-piece men (saver mode): they run the given route and fire for show until the fight reaches them (see 03b-actor-tiers.js)
        pts: [[x, z, { run, crouch, wait, fire, fireMove }], ...]; o: { onActive, spread, loop } */
     scripted(men, pts, o = {}) { return setScripted(men, pts, o); },
+    /* background troops (no AI, instanced, see 03c-bg-troops.js): S.bgTroops({ team, n, at, spread, path: [[x, z, { run, wait, crouch, fire, end }]], walk, run, handoff }) */
+    bgTroops(o = {}) { return bgTroops(o); },
     pressure(o) { return makePressure(o); },
     /* one big threat: announced on the radio, the player deals with it */
     async threat(kind, o = {}) {
