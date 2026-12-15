@@ -1,6 +1,40 @@
 /* ---------------- world helpers for missions ---------------- */
 function enemy(x, z, o = {}) { return new Actor('enemy', x, z, o); }
 function ally(x, z, o = {}) { const a = new Actor('ally', x, z, o); if (!a.name) a.name = randSoldierName(o.style || G.allyStyle); return a; }
+/* another section of ours fighting its own way forward beside us, never a backdrop: two fire teams bounding cover to cover (one down
+   on a knee firing on its sector while the other runs, then the other way round), each man on his own delay, speed and spot along the
+   frontage, the team leader waving them on and halting them; they shoot, get shot and their kills are real (Actor fire, acc).
+   pts: [[x, z, { w: frontage m, hold: s, gate: () => bool (must hold before they go on to it), maxWait: s }], ...]; o: { style, hp, acc, lead: m (bound on to the next point only once
+   the private is within this distance of it along the way they are going, default 40; Infinity = never wait), until: () => bool (stop where they are and fight), fast: both teams on the move at once, a couple of
+   seconds apart (to keep up with armour), name: radio call for barks, men: [actors already there to use instead of making n new ones] }. Returns { men, stop(), done: Promise } */
+function allyTeam(S, n, x, z, pts, o = {}) {
+  const men = [], tok = G.token; let stopped = false;
+  for (const a of (o.men || []).filter((m) => m && m.alive)) { a.follow = null; a.route = null; a.hold = true; a.fireTeam = men.length % 2; a.state = 'combat'; men.push(a); } /* men already on the ground take it up */
+  for (let i = men.length ? n : 0; i < n; i++) { const a = ally(x + rand(-2.5, 2.5), z + rand(-2.5, 2.5), { style: o.style || G.allyStyle, hp: o.hp ?? 140, acc: o.acc ?? 1.7, y: o.y }); a.fireTeam = i % 2; a.hold = true; a.state = 'combat'; a.knownPos = v3(pts[0][0], 0, pts[0][1]); a.wantCrouch = true; men.push(a); }
+  const live = () => !stopped && G.token === tok && G.mode === 'play' && men.some((m) => m.alive), out = () => stopped || (o.until && o.until());
+  const say = (a, lines) => { if (a && a.alive && a.name && a.pos.distanceTo(P.pos) < 30 && Math.random() < 0.45) bark(a.name, pick(lines), 1.3); };
+  const done = (async () => { let prev = v3(x, 0, z);
+    for (let i = 0; i < pts.length && live() && !out(); i++) { const [px, pz, w = {}] = pts[i], wp = v3(px, 0, pz), lead = w.lead ?? o.lead ?? 40, d0 = wp.clone().sub(prev).setY(0).normalize();
+      const near = () => (P.pos.x - wp.x) * d0.x + (P.pos.z - wp.z) * d0.z > -lead; /* how far along the way the private is, wherever he is across it */
+      const t0 = G.time; await S.until(() => !live() || out() || (!w.gate || w.gate()) && (near() || G.time - t0 > (w.maxWait ?? 90))); if (!live() || out()) break;
+      const dir = wp.clone().sub(prev).setY(0); if (dir.lengthSq() < 0.01) dir.set(0, 0, -1); dir.normalize(); const side = v3(-dir.z, 0, dir.x), fw = w.w ?? 9;
+      for (const ft of [0, 1]) { if (!live() || out()) break; const grp = men.filter((m) => m.alive && m.fireTeam === ft); if (!grp.length) continue;
+        /* the other team gets down and covers */
+        for (const m of men) if (m.alive && m.fireTeam !== ft && !m.goTo) m.wantCrouch = !(m.sees && m.target) || Math.random() < 0.5;
+        soldierAct(grp[0], 'go'); say(grp[0], ['이동!', '전진, 전진!', '엄호해! 간다!', '따라붙어!']);
+        grp.forEach((m, k) => { const lat = (k / Math.max(1, grp.length - 1) - 0.5) * fw + (ft ? fw * 0.18 : -fw * 0.18) + rand(-1.2, 1.2), back = ft ? rand(-2.5, -0.5) : rand(0, 2);
+          S.later(rand(0.05, 0.9) + k * 0.12, () => { if (!m.alive || stopped) return; const c = coverNear(px + side.x * lat + dir.x * back, pz + side.z * lat + dir.z * back, 4); m.hold = false; m.goTo = c; m.o.speed = rand(4.3, 5.3); m.wantCrouch = false; }); });
+        const t1 = G.time, cap = 4 + Math.max(...grp.map((m) => Math.hypot(px - m.pos.x, pz - m.pos.z))) / 3.8;
+        if (o.fast && !ft) { await S.wait(rand(1.6, 2.6)); continue; } /* keeping up with armour: the second team goes while the first is still running */
+        await S.until(() => !live() || G.time - t1 > 1.8 && (G.time - t1 > cap || men.every((m) => !m.alive || !m.goTo || m.pos.distanceTo(m.goTo) < 1.6)));
+        for (const m of (o.fast ? men : grp)) if (m.alive) { m.goTo = null; m.hold = true; m.home = m.pos.clone(); m.goal = null; m.wantCrouch = !(m.sees && m.target); } /* set: they fight from here, not off after cover of their own */
+        if (grp[0].alive) soldierAct(grp[0], aliveEnemies().some((e) => e.pos.distanceTo(grp[0].pos) < 60) ? 'down' : 'halt');
+        if (!ft) say(grp[0], ['자리 잡았다! 엄호한다!', '엄호 중! 와!', '좋아, 2조 이동!']);
+        await S.wait(rand(0.6, 1.4)); }
+      prev = wp; await S.wait(w.hold ?? rand(1.5, 3.5)); }
+    for (const m of men) if (m.alive) { m.goTo = null; m.home = m.pos.clone(); } })();
+  return { men, done, stop() { stopped = true; for (const m of men) if (m.alive) m.goTo = null; } };
+}
 /* every soldier gets a name, so the dead are people */
 const SUR = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황', '안', '송', '전', '홍', '유', '고', '문', '양', '손', '배', '백', '허', '노', '남'];
 const GIV = ['도윤', '서준', '민준', '하준', '지호', '준우', '현우', '건우', '우진', '선우', '지훈', '승민', '태윤', '민재', '시우', '유찬', '은호', '재원', '동현', '성민', '준혁', '영호', '태민', '정우', '상훈', '경수', '진혁', '세진', '형준', '대현'];

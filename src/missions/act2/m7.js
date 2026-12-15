@@ -462,7 +462,11 @@ defMission({
         { const q0 = hgQ(P.pos, HQ0 + RT.V[3]), qE = HQ0 + RT.sSta + 135, pts = [];
           for (let q = q0 - 40; q > qE; q -= 55) { const p = hgPath(q, -15); pts.push([p.x, p.z, { run: true }]); }
           const e = hgPath(qE, -24); pts.push([e.x, e.z, { run: true }]); pts.push([lz.x + 6, lz.z + 6, { run: true }]);
-          S.lead('han', pts, { follow: ['lee', 'yoon'], waitDist: 30 }); }
+          S.lead('han', pts, { follow: ['lee', 'yoon'], waitDist: 30 });
+          /* across the road, the rearguard of another unit pulling back the same way: one fire team down behind whatever is there
+             shooting up the road at the squads coming after us while the other runs back past it, then the other way round */
+          const rg = []; for (let q = q0 - 25; q > qE; q -= 48) { const p = hgPath(q, rand(14, 18)); rg.push([p.x, p.z, { w: 6, lead: 46 }]); } { const p = hgPath(qE + 10, 20); rg.push([p.x, p.z, { w: 6, lead: 46 }]); }
+          const s0 = hgPath(q0 + 30, 17); allyTeam(S, 6, s0.x, s0.z, rg, { acc: 1.9, hp: 260 }); }
         G.hitMul = 0.6; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 3) P.hp = Math.min(100, P.hp + 3); });
         /* behind: their armour coming down 세종대로 past the burning gate, infantry squads out of the side streets after us */
         const pq = () => hgQ(P.pos, HQ0 + RT.V[3]);

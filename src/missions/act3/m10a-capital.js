@@ -476,6 +476,11 @@ async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로', na
   const root = v.m.root; root.updateMatrixWorld(true); const here = root.worldToLocal(P.pos.clone()), riders = k808Riders(v, names || ['박도현 중위', '윤하린 중사']);
   P.ride = { obj: root, off: [here.x, here.y, here.z] }; P.locked = true; P.noFire = true; P.crouchOn = false;
   const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts]; const y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); if (look) { P.yaw = y0 + angDiff(y0, v.yaw + look[0]) * smooth(k); P.pitch = lerp(p0, look[1], smooth(k)); } P.bob += 0.15; }, (k) => k); };
+  /* come round to the foot of the ramp first: from beside the hull a straight line to the ramp would cut through its rear corner
+     (hull 1.25 half-wide, rear face at 3.5, ramp 1.34 wide on x 0.15; all local) */
+  { const cl = 1.25 + 0.4, pts = []; let { x, z } = here;
+    if (z < 4.9 && Math.abs(x - 0.15) > 0.55) { if (Math.abs(x) < cl) { x = (x < 0.15 ? -1 : 1) * cl; pts.push([x, 0, z]); } pts.push([x, 0, 5.15]); }
+    if (pts.length) { pts.push([lerp(x, 0.15, 0.6), 0.05, 5.0]); await walk(pts, 0.5 + pts.length * 0.35, [0, -0.1]); } }
   // up the ramp and in, bent under the roof, along the left bench and sit
   await walk([[0.15, 0.1, 4.6], [0.15, 0.64, 3.35], [-0.2, 0.64, 2.6], [-0.62, 0.64, 2.1]], 2.6, [0, -0.12]); P.crouchOn = true; SFX.step(false);
   await walk([[-0.72, 0.72, 2.0]], 0.5, [-Math.PI / 2, -0.05]); /* down onto the bench, looking across at the men opposite */
@@ -502,7 +507,27 @@ async function giDismount(S, v) {
   S.later(2.5, () => { k808Ramp(v, false, 1.4).then(() => { v.m.inside.visible = false; }); });
 }
 /* soldiers climbing into the back of a vehicle: walk to the hatch, then they are inside */
-function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) k808Ramp(v, true); S.route(a, [[giRear(v, 0.5).x, giRear(v, 0.5).z, { run: true }]]).then(() => { if (a.alive) { SFX.metal(a.pos); a.remove(); } }); S.later(14, () => { if (a.alive && hiddenFromView(a.pos)) a.remove(); }); }
+/* soldiers climbing into the back of a vehicle: round the hull (never through it: vehicles are not colliders, a straight run from in
+   front would go through the body), to the foot of the ramp, then up it bent under the door frame and into the dark of the doorway */
+function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) k808Ramp(v, true);
+  const loc = (p) => { const d = v3().subVectors(p, v.pos), c = Math.cos(v.yaw), s = Math.sin(v.yaw); return [d.x * c - d.z * s, d.x * s + d.z * c]; }; /* [across, back] in metres */
+  const wld = (lx, lb) => { const c = Math.cos(v.yaw), s = Math.sin(v.yaw); return [v.pos.x + lx * c + lb * s, v.pos.z - lx * s + lb * c]; };
+  const hw = 1.25 * VSCALE + 0.9, hl = (v.size ? v.size[2] : 3.5 * VSCALE) + 0.9, [ax, ab] = loc(a.pos), side = ax < 0 ? -1 : 1, pts = [];
+  if (ab < hl - 0.3) { if (ab < -hl + 0.3 && Math.abs(ax) < hw) pts.push(wld(side * hw, -hl)); if (Math.abs(ax) < hw || ab < -hl + 0.3) pts.push(wld(side * hw, Math.max(ab, -hl))); pts.push(wld(side * hw, hl)); }
+  const foot = giRear(v, 0.5); pts.push([foot.x, foot.z]);
+  S.route(a, pts.map(([x, z], i) => [x, z, { run: true }])).then(() => { if (!a.alive) return;
+    if (!v.m.ramp || !v.alive) { SFX.metal(a.pos); a.remove(); return; }
+    /* up the ramp: the figure is moved by hand along the hull's own frame (it may already be rolling), stooping under the frame */
+    const root = v.m.root, path = [[0.15, 0, (v.size ? v.size[2] / VSCALE : 3.5) + 0.5 / VSCALE], [0.15, 0.08, 4.6], [0.15, 0.64, 3.5], [0.2, 0.64, 2.7]]; let t = -rand(0, 0.25), ph = 0, said = false;
+    a.noShoot = true; a.puppet = (b, dt) => { if (!v.alive || !root.parent) { b.puppet = null; b.noShoot = false; return; }
+      if (v.m.ramp.rotation.x < 1.9) { b.m.root.position.copy(b.pos); poseSoldier(b.m, { moving: false, speed: 0, crouch: 0.2, aim: 0, walk: 0, pitch: 0 }, dt); return; } /* ramp still coming down */
+      t += dt / 1.5; const k = clamp(t, 0, 1), f = k * (path.length - 1), i = Math.min(path.length - 2, Math.floor(f)), u = f - i, p = path[i].map((q, j) => lerp(q, path[i + 1][j], u));
+      root.updateMatrixWorld(true); const w = v3(p[0], p[1], p[2]).applyMatrix4(root.matrixWorld); b.pos.copy(w); b.lastPos.copy(w); b.yaw = v.yaw; ph += dt * 9;
+      b.m.root.position.copy(w); b.m.root.rotation.set(0, b.yaw, 0); poseSoldier(b.m, { moving: true, speed: 2.4, crouch: k > 0.35 ? 0.75 : 0.25, aim: 0, walk: ph, pitch: 0 }, dt); b.m.torso.rotation.x -= k > 0.35 ? 0.25 : 0.1;
+      if (!said && k > 0.45) { said = true; SFX.metal(w); }
+      if (k >= 1) { b.remove(); return; } };
+  });
+  S.later(18, () => { if (a.alive && !a.puppet && hiddenFromView(a.pos)) a.remove(); }); }
 /* the 신월IC line: dug-in tanks on the ramps, MG nests behind the jersey barriers, riflemen. Put in place well before anyone can see it */
 function giDefenders() {
   if (G.m10aDef && G.m10aDef.tok === G.token) return G.m10aDef;
@@ -600,7 +625,7 @@ defMission({
           squad(S, [{ key: 'park', name: '박도현 중위', x: p.x, z: p.z }, { key: 'yoon', name: '윤하린 중사', x: q.x, z: q.z }, { key: 'lee', name: '리선우 병장', x: r.x, z: r.z }, { key: 'han', name: '한지운 하사', x: s.x, z: s.z }]); }
         const ifv = col.filter((v) => v.type === 'bmp'), inf = [];
         for (let i = 0; i < 12; i++) { const v = ifv.length ? ifv[i % ifv.length] : null, p = v ? giRear(v, 1.2 + (i / ifv.length | 0) * 0.9).add(v3(rand(-0.8, 0.8), 0, 0)) : v3(rand(-12, 12), 0, GI.ramp + 150 + i * 1.5);
-          S.later(v ? 0.35 * i : 0, () => { const a = ally(p.x, p.z, { hp: 150 }); a.follow = { leader: S.sq.park, back: 7 + (i >> 1) * 2, side: i % 2 ? 4 : -4 }; inf.push(a); if (v) SFX.metal(p); }); }
+          S.later(v ? 0.35 * i : 0, () => { const a = ally(p.x, p.z, { hp: 150 }); a.follow = { leader: S.sq.park, back: 7 + (i >> 1) * 2, side: i % 2 ? 4 : -4 }; inf.push(a); if (v) SFX.metal(p); }); } G.m10aInf = { tok: G.token, inf };
         giDefenders(); // the line at the ramps is manned long before we get there
         // the column's armour goes on in front of us, the last stretch to the line
         const push = S.armorPush([
@@ -628,6 +653,11 @@ defMission({
         G.armorHold = true; G.strikeMode = 'air'; S.give('desig');
         const D = giDefenders(), tanks = D.tanks, nests = D.nests, nestMen = D.nestMen; for (const v of tanks) v.invuln = false;
         giAptDefenders(); // the apartments past the IC fill up now, out of sight 200 m on
+        /* the infantry who came off the IFVs with us split: five of them go up the left carriageway as their own section, pinned
+           at the barrier line until the buried tanks are gone, then over it at the same time as us (a restart makes them there) */
+        { const pool = G.m10aInf && G.m10aInf.tok === G.token ? G.m10aInf.inf.filter((a) => a.alive).slice(0, 5) : [];
+          const T = allyTeam(S, 5, -9, GI.ramp + 66, [[-9, GI.ramp + 44, { w: 6 }], [-9.5, GI.ramp + 26, { w: 6, gate: () => tanks.every((v) => !v.alive) }], [-10, GI.ramp + 6, { w: 7 }], [-10, GI.ramp - 16, { w: 7 }], [-8.5, GI.ramp - 42, { w: 6 }]], { men: pool, lead: 34, acc: 1.8, hp: 150 });
+          G.m10aTeam = { tok: G.token, men: T.men }; }
         const pr = S.pressure({ from: [[-22, GI.nb - 8], [22, GI.nb - 8], [-41, GI.ramp - 140], [41, GI.ramp - 140], [-12, GI.nb + 30], [12, GI.nb + 30]], ahead: 25, to: () => [rand(-15, 15), GI.ramp - rand(5, 30)], tag: 'ramp', max: 16, every: 1.1, heavy: 0.25 });
         await S.say('박도현 중위', '램프 위에 전차 둘이 묻혀 있다! 서한준, 표적지시기! 공군 불러라!', { dur: 3 });
         S.hint('<kbd>4</kbd> 표적지시기 · 조준 후 <kbd>좌클릭</kbd> 공습 요청', 6);
@@ -664,6 +694,10 @@ defMission({
         ], { lead: 18 });
         G.m10aPush = push;
         giAptDefenders();
+        /* that section keeps going up the left carriageway beside us, clearing the near blocks' windows with us (a restart makes it) */
+        { const old = G.m10aTeam && G.m10aTeam.tok === G.token ? G.m10aTeam.men.filter((a) => a.alive) : [];
+          const T = allyTeam(S, 5, -9, GI.ramp - 46, [[-10, GI.apt0 - 20, { w: 6 }], [-11, GI.apt0 - 70, { w: 7 }], [-10, GI.apt0 - 120, { w: 7 }], [-11, GI.apt0 - 180, { w: 7 }], [-10, GI.apt0 - 240, { w: 7 }], [-9, GI.apt0 - 290, { w: 6 }], [-8, GI.bank + 30, { w: 6 }]], { men: old, lead: 40, acc: 1.8, hp: 150 });
+          G.m10aTeam = { tok: G.token, men: T.men }; }
         const pr = S.pressure({ from: [[-12, GI.apt0 - 150], [12, GI.apt0 - 200], [-12, GI.apt0 - 300], [12, GI.apt0 - 340], [-22, -1304], [22, -1304]], ahead: 30, to: () => [rand(-14, 14), P.pos.z - rand(40, 80)], tag: 'apt', max: 14, every: 1.0, heavy: 0.2 });
         await S.say('윤하린 중사', '아파트 창문에 저격수! 높은 층입니다!', { dur: 2.4 });
         S.hint('<kbd>2</kbd> K-S01 저격총으로 창가 저격수를 노리세요', 5);

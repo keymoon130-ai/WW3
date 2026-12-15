@@ -252,6 +252,10 @@ defMission({
         for (const v of arm) v.o.noDetour = true;
         const air = pyAirCover(S, arm); S.later(3, () => S.radio('항공 통제', '매 편대 상공 진입. 전차 앞길은 우리가 쓸어 준다. 전차 지나간 자리엔 아무것도 안 남긴다.', { dur: 3.4 }));
         const pastTanks = (z) => () => air.front() < z - 10; // the infantry stays behind the hulls
+        /* half the infantry is its own section on the right pavement: shop front to shop front behind the right-hand hulls, clearing
+           the doorways and the men the jets leave, bounding while the other half of it covers (never ahead of the tanks) */
+        { const right = inf.slice(6); for (const a of right) a.follow = null; const pts = []; for (let z = -280; z > PY.sq0 + 40; z -= 55) pts.push([rand(12.5, 15), z, { w: 5, gate: pastTanks(z), lead: 60, hold: rand(0.6, 1.4) }]);
+          allyTeam(S, 6, 13, -232, pts, { men: right, acc: 1.9, hp: 160, fast: true }); }
         for (let i = 0; i < 24; i++) enemy(pick([-1, 1]) * rand(6, 16), rand(-520, -280), { tag: 'ave', view: 100, crouch: Math.random() < 0.5, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
         for (const [sx, z, h] of [[-1, -300, 22], [1, -380, 28], [-1, -430, 26], [1, -520, 32], [-1, -580, 24]]) { const a = enemy(sx * 20.6, z, { tag: 'snip', hold: true, view: 220, acc: 1.4, y: h, yaw: sx < 0 ? -Math.PI / 2 : Math.PI / 2 }); a.marked = true; addBox(sx * 19.2, h - 0.3, z, 2.6, 0.3, 3.4, MT.concreteD()); addBox(sx * 18.0, h, z, 0.15, 1.0, 3.4, MT.metal(), { bullet: false }); }
         const pr = S.pressure({ from: [[-90, -330], [90, -330], [-90, -480], [90, -480], [0, -620]], to: () => [rand(-14, 14), P.pos.z - rand(35, 70)], tag: 'ave', max: 16, every: 0.9, heavy: 0.25, rush: 0.25 });

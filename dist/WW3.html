@@ -6269,6 +6269,40 @@ function explode(pos, o = {}) {
 /* ---------------- world helpers for missions ---------------- */
 function enemy(x, z, o = {}) { return new Actor('enemy', x, z, o); }
 function ally(x, z, o = {}) { const a = new Actor('ally', x, z, o); if (!a.name) a.name = randSoldierName(o.style || G.allyStyle); return a; }
+/* another section of ours fighting its own way forward beside us, never a backdrop: two fire teams bounding cover to cover (one down
+   on a knee firing on its sector while the other runs, then the other way round), each man on his own delay, speed and spot along the
+   frontage, the team leader waving them on and halting them; they shoot, get shot and their kills are real (Actor fire, acc).
+   pts: [[x, z, { w: frontage m, hold: s, gate: () => bool (must hold before they go on to it), maxWait: s }], ...]; o: { style, hp, acc, lead: m (bound on to the next point only once
+   the private is within this distance of it along the way they are going, default 40; Infinity = never wait), until: () => bool (stop where they are and fight), fast: both teams on the move at once, a couple of
+   seconds apart (to keep up with armour), name: radio call for barks, men: [actors already there to use instead of making n new ones] }. Returns { men, stop(), done: Promise } */
+function allyTeam(S, n, x, z, pts, o = {}) {
+  const men = [], tok = G.token; let stopped = false;
+  for (const a of (o.men || []).filter((m) => m && m.alive)) { a.follow = null; a.route = null; a.hold = true; a.fireTeam = men.length % 2; a.state = 'combat'; men.push(a); } /* men already on the ground take it up */
+  for (let i = men.length ? n : 0; i < n; i++) { const a = ally(x + rand(-2.5, 2.5), z + rand(-2.5, 2.5), { style: o.style || G.allyStyle, hp: o.hp ?? 140, acc: o.acc ?? 1.7, y: o.y }); a.fireTeam = i % 2; a.hold = true; a.state = 'combat'; a.knownPos = v3(pts[0][0], 0, pts[0][1]); a.wantCrouch = true; men.push(a); }
+  const live = () => !stopped && G.token === tok && G.mode === 'play' && men.some((m) => m.alive), out = () => stopped || (o.until && o.until());
+  const say = (a, lines) => { if (a && a.alive && a.name && a.pos.distanceTo(P.pos) < 30 && Math.random() < 0.45) bark(a.name, pick(lines), 1.3); };
+  const done = (async () => { let prev = v3(x, 0, z);
+    for (let i = 0; i < pts.length && live() && !out(); i++) { const [px, pz, w = {}] = pts[i], wp = v3(px, 0, pz), lead = w.lead ?? o.lead ?? 40, d0 = wp.clone().sub(prev).setY(0).normalize();
+      const near = () => (P.pos.x - wp.x) * d0.x + (P.pos.z - wp.z) * d0.z > -lead; /* how far along the way the private is, wherever he is across it */
+      const t0 = G.time; await S.until(() => !live() || out() || (!w.gate || w.gate()) && (near() || G.time - t0 > (w.maxWait ?? 90))); if (!live() || out()) break;
+      const dir = wp.clone().sub(prev).setY(0); if (dir.lengthSq() < 0.01) dir.set(0, 0, -1); dir.normalize(); const side = v3(-dir.z, 0, dir.x), fw = w.w ?? 9;
+      for (const ft of [0, 1]) { if (!live() || out()) break; const grp = men.filter((m) => m.alive && m.fireTeam === ft); if (!grp.length) continue;
+        /* the other team gets down and covers */
+        for (const m of men) if (m.alive && m.fireTeam !== ft && !m.goTo) m.wantCrouch = !(m.sees && m.target) || Math.random() < 0.5;
+        soldierAct(grp[0], 'go'); say(grp[0], ['이동!', '전진, 전진!', '엄호해! 간다!', '따라붙어!']);
+        grp.forEach((m, k) => { const lat = (k / Math.max(1, grp.length - 1) - 0.5) * fw + (ft ? fw * 0.18 : -fw * 0.18) + rand(-1.2, 1.2), back = ft ? rand(-2.5, -0.5) : rand(0, 2);
+          S.later(rand(0.05, 0.9) + k * 0.12, () => { if (!m.alive || stopped) return; const c = coverNear(px + side.x * lat + dir.x * back, pz + side.z * lat + dir.z * back, 4); m.hold = false; m.goTo = c; m.o.speed = rand(4.3, 5.3); m.wantCrouch = false; }); });
+        const t1 = G.time, cap = 4 + Math.max(...grp.map((m) => Math.hypot(px - m.pos.x, pz - m.pos.z))) / 3.8;
+        if (o.fast && !ft) { await S.wait(rand(1.6, 2.6)); continue; } /* keeping up with armour: the second team goes while the first is still running */
+        await S.until(() => !live() || G.time - t1 > 1.8 && (G.time - t1 > cap || men.every((m) => !m.alive || !m.goTo || m.pos.distanceTo(m.goTo) < 1.6)));
+        for (const m of (o.fast ? men : grp)) if (m.alive) { m.goTo = null; m.hold = true; m.home = m.pos.clone(); m.goal = null; m.wantCrouch = !(m.sees && m.target); } /* set: they fight from here, not off after cover of their own */
+        if (grp[0].alive) soldierAct(grp[0], aliveEnemies().some((e) => e.pos.distanceTo(grp[0].pos) < 60) ? 'down' : 'halt');
+        if (!ft) say(grp[0], ['자리 잡았다! 엄호한다!', '엄호 중! 와!', '좋아, 2조 이동!']);
+        await S.wait(rand(0.6, 1.4)); }
+      prev = wp; await S.wait(w.hold ?? rand(1.5, 3.5)); }
+    for (const m of men) if (m.alive) { m.goTo = null; m.home = m.pos.clone(); } })();
+  return { men, done, stop() { stopped = true; for (const m of men) if (m.alive) m.goTo = null; } };
+}
 /* every soldier gets a name, so the dead are people */
 const SUR = ['김', '이', '박', '최', '정', '강', '조', '윤', '장', '임', '한', '오', '서', '신', '권', '황', '안', '송', '전', '홍', '유', '고', '문', '양', '손', '배', '백', '허', '노', '남'];
 const GIV = ['도윤', '서준', '민준', '하준', '지호', '준우', '현우', '건우', '우진', '선우', '지훈', '승민', '태윤', '민재', '시우', '유찬', '은호', '재원', '동현', '성민', '준혁', '영호', '태민', '정우', '상훈', '경수', '진혁', '세진', '형준', '대현'];
@@ -11061,7 +11095,11 @@ defMission({
         { const q0 = hgQ(P.pos, HQ0 + RT.V[3]), qE = HQ0 + RT.sSta + 135, pts = [];
           for (let q = q0 - 40; q > qE; q -= 55) { const p = hgPath(q, -15); pts.push([p.x, p.z, { run: true }]); }
           const e = hgPath(qE, -24); pts.push([e.x, e.z, { run: true }]); pts.push([lz.x + 6, lz.z + 6, { run: true }]);
-          S.lead('han', pts, { follow: ['lee', 'yoon'], waitDist: 30 }); }
+          S.lead('han', pts, { follow: ['lee', 'yoon'], waitDist: 30 });
+          /* across the road, the rearguard of another unit pulling back the same way: one fire team down behind whatever is there
+             shooting up the road at the squads coming after us while the other runs back past it, then the other way round */
+          const rg = []; for (let q = q0 - 25; q > qE; q -= 48) { const p = hgPath(q, rand(14, 18)); rg.push([p.x, p.z, { w: 6, lead: 46 }]); } { const p = hgPath(qE + 10, 20); rg.push([p.x, p.z, { w: 6, lead: 46 }]); }
+          const s0 = hgPath(q0 + 30, 17); allyTeam(S, 6, s0.x, s0.z, rg, { acc: 1.9, hp: 260 }); }
         G.hitMul = 0.6; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 3) P.hp = Math.min(100, P.hp + 3); });
         /* behind: their armour coming down 세종대로 past the burning gate, infantry squads out of the side streets after us */
         const pq = () => hgQ(P.pos, HQ0 + RT.V[3]);
@@ -13163,6 +13201,17 @@ function buildYongyu() {
    About ten minutes: something big every minute or so, the vehicles never stand still for long, long distances skipped on a card. */
 
 /* a gun firing from a ship and its round arcing across the sky to the target, smoke drawn behind it (the trail is the projectile's own) */
+/* men told to hold a spot are not statues: once we are within reach each one is in the fight, shifts along his bit of cover, drops
+   and comes up again, and keeps his eyes and gun on us. Roof men stay inside their roof (a.box), pillbox men in their slot */
+function ygHoldAlive() {
+  if (G.ygHold === G.token) return; G.ygHold = G.token; let acc = 0, tok = G.token;
+  G.updaters.push((dt) => { if (G.token !== tok || G.mode === 'menu') return true; if ((acc += dt) < 0.7) return; acc = 0;
+    for (const a of G.actors) { if (a.team !== 'enemy' || !a.alive || !a.hold || a.puppet) continue; const d = a.pos.distanceTo(P.pos); if (d > 240) continue;
+      if (!a.home0) a.home0 = a.pos.clone(); if (a.state !== 'combat') { a.state = 'combat'; a.knownPos = P.pos.clone(); a.repath = rand(1, 4); } if (d < 200) a.knownPos = P.pos.clone();
+      const r = a.slot ? 0.5 : a.box ? 1.6 : 2.6;
+      if (Math.random() < 0.28) { const g = a.home0.clone().add(v3(rand(-r, r), 0, rand(-r * 0.6, r * 0.6))); if (a.box) { g.x = clamp(g.x, a.box[0], a.box[1]); g.z = clamp(g.z, a.box[2], a.box[3]); } a.goal = g; }
+      if (Math.random() < (a.sees ? 0.22 : 0.4)) a.wantCrouch = !a.wantCrouch; } });
+}
 function ygShipShot(from, target, T = 6) {
   for (let i = 0; i < 4; i++) particle({ add: true, x: from.x, y: from.y, z: from.z, vx: rand(-3, 3), vy: rand(0, 2), vz: rand(-3, 3), life: 0.3, size: rand(6, 12), color: [1, 0.72, 0.4] });
   for (let i = 0; i < 6; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-2, 2), vy: rand(0.5, 2), vz: rand(-2, 2), life: 3, size: 2, size1: 7, alpha: 0.35, color: [0.75, 0.75, 0.72] });
@@ -13278,7 +13327,7 @@ function ygFleet(S, mine) {
   // the 청라 waterfront positions the guns are laid on: sandbagged gun pits with men in them, along the shore beside the road
   const tgts = []; for (let k = 0; k < 7; k++) { const s = k % 2 ? 1 : -1, x = s * rand(70, 250), z = rand(-3285, -3264), y = G.groundAt(x, z);
     sandbags(x, z + 2.5, 5, 0); addBox(x, y, z, 2.4, 0.9, 2.4, MT.dark(), { collide: false }); addMesh(new THREE.CylinderGeometry(0.12, 0.12, 3.4, 6), MT.dark(), x, y + 1.6, z - 1.2, { rot: [-0.9, 0, 0] });
-    for (let j = 0; j < 3; j++) enemy(x + rand(-2.5, 2.5), z - rand(0, 2.5), { tag: 'cs', hold: true, view: 220, crouch: true, kind: j ? 'rifle' : 'heavy' });
+    ygHoldAlive(); for (let j = 0; j < 3; j++) enemy(x + rand(-2.5, 2.5), z - rand(0, 2.5), { tag: 'cs', hold: true, view: 220, crouch: true, kind: j ? 'rifle' : 'heavy' });
     tgts.push({ p: v3(x, y + 1, z), hits: 0 }); }
   const shoot = (from, T) => { const t = pick(tgts.filter((q) => q.hits < 3)) || pick(tgts); const aim = t.p.clone().add(v3(rand(-6, 6), 0, rand(-6, 6))); const tt = clamp(from.distanceTo(aim) / 160, 2.5, 6); ygShipShot(from, aim, tt);
     S.later(tt, () => { t.hits++; if (t.hits === 2) { addEmitter(t.p.clone().add(v3(0, 1, 0)), 'fire', 1.6, 16); addEmitter(t.p.clone().add(v3(0, 3, 0)), 'smoke', 3, 2.2); } }); };
@@ -13488,22 +13537,26 @@ defMission({
         const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' };
         if (!S.sq.park || !S.sq.park.alive) squad(S, [{ key: 'park', name: names.park, x: P.pos.x + 0.5, z: P.pos.z - 2.5 }, { key: 'lee', name: names.lee, x: P.pos.x - 1.5, z: P.pos.z - 1 }, { key: 'yoon', name: names.yoon, x: P.pos.x + 1.5, z: P.pos.z - 1 }, { key: 'han', name: names.han, x: P.pos.x, z: P.pos.z + 1 }]);
         // defenders: the two pillboxes on the dune, riflemen in the trench line, more coming down between the pensions
-        for (const bx of [-12, 52]) for (let i = 0; i < 3; i++) enemy(bx - 1.5 + i * 1.5, -413, { tag: 'pill' + bx, kind: i === 1 ? 'heavy' : 'rifle', hold: true, view: 140, hp: 160, acc: 1.1 });
+        for (const bx of [-12, 52]) for (let i = 0; i < 3; i++) enemy(bx - 1.5 + i * 1.5, -413, { tag: 'pill' + bx, kind: i === 1 ? 'heavy' : 'rifle', hold: true, view: 140, hp: 160, acc: 1.1 }).slot = true;
+        ygHoldAlive();
         for (let i = 0; i < 30; i++) enemy(rand(-125, 145), -414 + rand(-1.5, 1.5), { tag: 'dune', hold: true, view: 130, crouch: Math.random() < 0.6, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
         const pr = S.pressure({ from: [[-130, -500], [-70, -505], [-25, -500], [30, -505], [110, -500], [150, -495]], ahead: 25, to: () => [rand(-110, 130), rand(-430, -415)], tag: 'dune', max: 28, every: 0.8, heavy: 0.3 });
         // riflemen and MG teams on the restaurant roofs along the coast road, firing down over the dune line
-        for (const s of G.ygShopPos || []) { if (Math.abs(s.x) < 26) continue; for (let k = 0; k < (Math.random() < 0.45 ? 2 : 1); k++) enemy(s.x + rand(-s.w / 3, s.w / 3), s.z + rand(-s.d / 4, s.d / 4), { y: s.y, tag: 'roof', hold: true, view: 170, crouch: Math.random() < 0.4, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', acc: 0.9 }); }
+        for (const s of G.ygShopPos || []) { if (Math.abs(s.x) < 26) continue; for (let k = 0; k < (Math.random() < 0.45 ? 2 : 1); k++) enemy(s.x + rand(-s.w / 3, s.w / 3), s.z + rand(-s.d / 4, s.d / 4), { y: s.y, tag: 'roof', hold: true, view: 170, crouch: Math.random() < 0.4, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', acc: 0.9 }).box = [s.x - s.w / 2 + 0.9, s.x + s.w / 2 - 0.9, s.z - s.d / 2 + 0.9, s.z + s.d / 2 - 0.9]; }
         // two of their IFVs dug in on the coast road at either end of the beach, until our tanks find them
         const ifvs = [[-112, -455], [136, -455]].map(([x, z]) => new Vehicle('bmp', x, z, { team: 'enemy', armed: true, hp: 500, yaw: Math.PI, reload: 2.2, range: 160 }));
         ifvs.forEach((v, i) => S.later(20 + i * 6, () => { if (!v.alive) return; v.die(); S.sayBg('기갑 소대', i ? '우측 해안도로 장갑차 격파!' : '좌측 해안도로 장갑차 격파!', { dur: 2 }); }));
         /* the other sections fight the same fight: they hit what they shoot at, and the dune shoots back at them */
         for (let i = 0; i < 26; i++) { const a = ally(rand(-110, 120), rand(-352, -338), { hp: 90, acc: 2.6 }); beachRun(a, -392); }
         G.coverPairs = true; /* our section goes to ground two to an obstacle */
+        /* 2소대 2분대 on our right: their own assault on the dune line through the open ground right of the right pillbox (the tanks
+           take the gaps at x 39 and -24, the K808s run up x 100), bounding cover to cover, into the trench once the pillbox is gone */
+        const right = allyTeam(S, 6, 86, -347, [[88, -366, { w: 10 }], [86, -384, { w: 9 }], [84, -398, { w: 8, gate: () => !aliveEnemies('pill52').length }], [82, -414, { w: 10 }], [76, -432, { w: 9 }], [66, -444, { w: 8 }]], { lead: 30, acc: 1.9, hp: 420 });
         /* they do not just sit in the trench: men shift along it to fresh firing spots, and when we reach the gap a section comes down from the pensions to throw us back */
         const shift = S.every(2.6, () => { const a = pick(aliveEnemies('dune').filter((e) => !e.rush && e.pos.z < -405 && e.pos.z > -425)); if (!a) return; const nx = clamp(a.pos.x + pick([-1, 1]) * rand(6, 16), -125, 145); a.goal = v3(nx, 0, -414 + rand(-1.2, 1.2)); a.home = a.goal.clone(); a.wantCrouch = false; });
         S.until(() => P.pos.z < -384).then(() => { if (G.phaseI !== 1) return; S.sayBg('윤하린 중사', '언덕 너머 역습! 펜션 쪽에서 내려온다!', { dur: 2.4 }); for (let i = 0; i < 7; i++) S.later(i * 0.45, () => { const e = enemy(rand(-46, 14), -468 + rand(-5, 5), { tag: 'dune', rush: true, acc: 0.8 }); e.state = 'combat'; e.knownPos = P.pos.clone(); }); });
         /* their other ally kills on the beach: a man of ours with a clear line drops a defender now and then, with his tracer */
-        const others = S.every(2.2, () => { const us = G.actors.filter((a) => a.alive && a.team === 'ally' && !a.name && a.pos.z > -400); const them = aliveEnemies('dune').filter((e) => !hiddenFromView(e.pos) || Math.random() < 0.5); if (!us.length || !them.length) return;
+        const others = S.every(2.2, () => { const us = G.actors.filter((a) => a.alive && a.team === 'ally' && (!a.name || a.fireTeam !== undefined) && a.pos.z > -430); const them = aliveEnemies('dune').filter((e) => !hiddenFromView(e.pos) || Math.random() < 0.5); if (!us.length || !them.length) return;
           const a = pick(us), e = them.sort((p, q) => p.pos.distanceTo(a.pos) - q.pos.distanceTo(a.pos))[0]; if (e.pos.distanceTo(a.pos) > 95) return; const f = a.m.muzzle ? a.m.muzzle.getWorldPosition(v3()) : a.chest(v3()); if (!rayWorld(f, e.chest(v3()).sub(f).normalize(), f.distanceTo(e.chest(v3())) - 0.6).c) { tracer(f, e.chest(v3())); SFX.shot('rifle', f); if (Math.random() < 0.55) e.hurt(999, a); } });
         G.hitMul = 0.7; G.ygShipIn = true; // we are ashore: the fleet lifts its fire inland
         if (!G.ygSky || G.ygSky.tok !== G.token) { G.ygSky = { h: ygWarSky(S), tok: G.token }; } // the background air war, from here to 청라
@@ -13535,7 +13588,7 @@ defMission({
         const mortars = S.every(2.3, () => { if (P.pos.z < -445) return; let p = null; for (let k = 0; k < 8; k++) { const q = v3(P.pos.x + rand(-40, 40), 0, P.pos.z + rand(-40, 25)); if (Math.hypot(q.x - P.pos.x, q.z - P.pos.z) > (Math.random() < 0.2 ? 6.5 : 10)) { p = q; break; } } if (!p) return; p.y = G.groundAt(p.x, p.z);
           S.later(0.7, () => { explode(p.clone().add(v3(0, 0.4, 0)), { radius: 5, dmg: 45, size: 1.4 }); flashLight(p.clone().add(v3(0, 2, 0)), 0xffa050, 55, 90, 0.25); }); });
         const mgFire = S.every(0.08, () => { const nx = pick([-12, 52]); if (!aliveEnemies('pill' + nx).length) return; const from = v3(nx + rand(-1, 1), YG.land + 2.6, -411); const to = v3(rand(-80, 90), rand(0.2, 1.6), rand(-395, -350)); tracer(from, to, [1, 0.55, 0.3], 480); if (Math.random() < 0.15) FX.dust(to, 2, [0.6, 0.56, 0.5], 0.3); if (Math.random() < 0.18) flashLight(from, 0xffc070, 14, 34, 0.06); }); // the pillbox guns' muzzle flash lights the dune
-        S.later(16, () => { for (const nx of [-12, 52]) S.later(nx < 0 ? 0 : 2.2, () => { const p = v3(nx, YG.land + 1.5, -410); explode(p, { noPlayer: true, size: 2.6, radius: 6, dmg: 900, delayed: false }); addEmitter(p.clone().add(v3(0, 2, 0)), 'smoke', 3, 2.2); S.sayBg('기갑 소대', nx < 0 ? '좌측 토치카 격파!' : '우측 토치카 격파!', { dur: 2 }); }); });
+        S.later(16, () => { for (const nx of [-12, 52]) S.later(nx < 0 ? 0 : 2.2, () => { const p = v3(nx, YG.land + 1.5, -410); explode(p, { noPlayer: true, size: 2.6, radius: 6, dmg: 900, delayed: false }); for (const a of aliveEnemies('pill' + nx)) a.hurt(9999, null); /* the crew inside goes with it (they sit up to 3 m back in the slot, outside the blast radius) */ addEmitter(p.clone().add(v3(0, 2, 0)), 'smoke', 3, 2.2); S.sayBg('기갑 소대', nx < 0 ? '좌측 토치카 격파!' : '우측 토치카 격파!', { dur: 2 }); }); });
         // the gunships' rockets bring the pension down in front of us
         S.later(24, () => { airPass('cobra', [140, 30, -150], [-200, 36, -700], { speed: 55, rockets: [[80, -474]] }); S.later(4, () => { if (G.ygPension) G.ygPension.fall(); S.sayBg('윤하린 중사', '건물 무너진다! 엎드려!', { dur: 2 }); }); });
         for (const [t, who, line] of [[5, '해병 2대대', '2대대 상륙! 을왕리 쪽 해변 확보 중!'], [13, '상륙함 통제', '2제대 출수 개시! 해안까지 4분!'], [30, '해병 2대대', '위생병! 위생병 어디 있어!']]) S.later(t, () => S.radio(who, line, { dur: 2.6 }));
@@ -13602,7 +13655,7 @@ defMission({
            sandbags — the column slows to a crawl through it and the hatch gun does the work (no air strike, no halt) */
         const kz = YG.barr, kc = ygCx(kz);
         for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const z = kz + 30 - k * 20, x = kc + s * rand(15.5, 17); sandbags(x, z, 4, Math.PI / 2); }
-        for (let i = 0; i < 34; i++) { const s = i % 2 ? 1 : -1, z = kz + rand(-40, 45), x = ygCx(z) + s * rand(16.5, 30); enemy(x, z, { tag: 'kz', hold: Math.random() < 0.7, view: 150, crouch: Math.random() < 0.5, kind: Math.random() < 0.25 ? 'heavy' : 'rifle', acc: 0.8 }); }
+        ygHoldAlive(); for (let i = 0; i < 34; i++) { const s = i % 2 ? 1 : -1, z = kz + rand(-40, 45), x = ygCx(z) + s * rand(16.5, 30); enemy(x, z, { tag: 'kz', hold: Math.random() < 0.7, view: 150, crouch: Math.random() < 0.5, kind: Math.random() < 0.25 ? 'heavy' : 'rifle', acc: 0.8 }); }
         S.until(() => mine.pos.z < kz + 150).then(() => { S.sayBg('윤하린 중사', '교차로에 적 보병 다수! 양쪽 인도입니다!', { dur: 2.4 }); for (const v of col) v.speed = 4.5; });
         S.until(() => mine.pos.z < kz - 60 || (aliveEnemies('kz').length < 4 && mine.pos.z < kz + 40)).then(() => { for (const v of col) v.speed = 10; S.sayBg('박도현 중위', '뚫었다! 다리까지 밟아!', { dur: 2.2 }); });
         const amb2 = ambushRun(S, mine, [[30, -1640, 4], [-30, -1760, 4]].map(([x, z, n]) => ({ x: ygCx(z) + x, z, n, w: 1.4 })));
@@ -13616,7 +13669,7 @@ defMission({
         S.until(() => mine.pos.z < YG.pyl - 60).then(() => S.threat('heli', { x: 600, z: -3200, path: [[200, 70, -2900], [60, 60, -2700], [-120, 70, -2900], [40, 66, -3100]], line: '공격 헬기! 다리 오른쪽입니다!' }));
         const amb3 = ambushRun(S, mine, [[12, -2470, 4]].map(([x, z, n]) => { carProp(Math.sign(x) * 12.6, z + 6, 0.2, 0x777777, true); return { x, z, n, w: 1.2 }; }));
         // the engineers' covering party already on the deck beyond the barricade, dug in round the first tower
-        const D = YG.deck; for (let i = 0; i < 16; i++) { const x = (i % 2 ? 1 : -1) * rand(2, 12.8), z = rand(-2622, -2690); enemy(x, z, { y: D + 0.05, tag: 'deck', hold: Math.random() < 0.75, view: 160, crouch: Math.random() < 0.5, kind: Math.random() < 0.3 ? 'heavy' : 'rifle' }); }
+        ygHoldAlive(); const D = YG.deck; for (let i = 0; i < 16; i++) { const x = (i % 2 ? 1 : -1) * rand(2, 12.8), z = rand(-2622, -2690); enemy(x, z, { y: D + 0.05, tag: 'deck', hold: Math.random() < 0.75, view: 160, crouch: Math.random() < 0.5, kind: Math.random() < 0.3 ? 'heavy' : 'rifle' }); }
         for (const [x, z] of [[-9, -2628], [6, -2632], [-4, -2660], [10, -2668]]) sandbags(x, z, 3.2, 0);
         // as the column comes onto the bridge, 영종대교 off to the left goes up
         // out over the water, the patrol boats tear past on our left towards 영종대교 — eyes follow them — and then it goes
@@ -13634,6 +13687,8 @@ defMission({
           squad(S, ['park', 'lee', 'yoon', 'han'].map((k, i) => ({ key: k, name: names[k], x: b.x + (i - 1.5) * 1.3, z: b.z + rand(-0.5, 0.5), o: { y: D + 0.05 } }))); followMode(S, ['park', 'han', 'lee', 'yoon']); }
         await S.say('박도현 중위', '후퇴는 없다, 우리가 뚫는다! 상판 엄호 병력을 제압하겠다! 전원 엄폐하고 사격 개시!', { dur: 3.6 });
         // nobody goes below until every one of them on the deck is down
+        /* the section off the K808 behind ours goes up the right side of the deck while we take the left: a fight on both sides of the road */
+        { const b2 = mine.pos.clone().add(v3(Math.sin(mine.yaw) * 14, 0, Math.cos(mine.yaw) * 14)); allyTeam(S, 4, 9.5, b2.z, [[10, -2606, { w: 4 }], [9.5, -2622, { w: 4 }], [9, -2640, { w: 4 }], [8.5, -2660, { w: 4 }]], { y: D + 0.05, lead: 26, acc: 1.8, hp: 150, until: () => !aliveEnemies('deck').length }); }
         const cnt = S.every(0.5, () => { const n = aliveEnemies('deck').length; S.obj(`상판 적 엄호 병력 제압 (남은 적 ${n})`); if (!n) return true; });
         bridgeBar.blow(); /* the column's lead tank shoves the barricade aside as we dismount */
         await S.until(() => aliveEnemies('deck').length === 0);
@@ -15235,6 +15290,11 @@ async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로', na
   const root = v.m.root; root.updateMatrixWorld(true); const here = root.worldToLocal(P.pos.clone()), riders = k808Riders(v, names || ['박도현 중위', '윤하린 중사']);
   P.ride = { obj: root, off: [here.x, here.y, here.z] }; P.locked = true; P.noFire = true; P.crouchOn = false;
   const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts]; const y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); if (look) { P.yaw = y0 + angDiff(y0, v.yaw + look[0]) * smooth(k); P.pitch = lerp(p0, look[1], smooth(k)); } P.bob += 0.15; }, (k) => k); };
+  /* come round to the foot of the ramp first: from beside the hull a straight line to the ramp would cut through its rear corner
+     (hull 1.25 half-wide, rear face at 3.5, ramp 1.34 wide on x 0.15; all local) */
+  { const cl = 1.25 + 0.4, pts = []; let { x, z } = here;
+    if (z < 4.9 && Math.abs(x - 0.15) > 0.55) { if (Math.abs(x) < cl) { x = (x < 0.15 ? -1 : 1) * cl; pts.push([x, 0, z]); } pts.push([x, 0, 5.15]); }
+    if (pts.length) { pts.push([lerp(x, 0.15, 0.6), 0.05, 5.0]); await walk(pts, 0.5 + pts.length * 0.35, [0, -0.1]); } }
   // up the ramp and in, bent under the roof, along the left bench and sit
   await walk([[0.15, 0.1, 4.6], [0.15, 0.64, 3.35], [-0.2, 0.64, 2.6], [-0.62, 0.64, 2.1]], 2.6, [0, -0.12]); P.crouchOn = true; SFX.step(false);
   await walk([[-0.72, 0.72, 2.0]], 0.5, [-Math.PI / 2, -0.05]); /* down onto the bench, looking across at the men opposite */
@@ -15261,7 +15321,27 @@ async function giDismount(S, v) {
   S.later(2.5, () => { k808Ramp(v, false, 1.4).then(() => { v.m.inside.visible = false; }); });
 }
 /* soldiers climbing into the back of a vehicle: walk to the hatch, then they are inside */
-function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) k808Ramp(v, true); S.route(a, [[giRear(v, 0.5).x, giRear(v, 0.5).z, { run: true }]]).then(() => { if (a.alive) { SFX.metal(a.pos); a.remove(); } }); S.later(14, () => { if (a.alive && hiddenFromView(a.pos)) a.remove(); }); }
+/* soldiers climbing into the back of a vehicle: round the hull (never through it: vehicles are not colliders, a straight run from in
+   front would go through the body), to the foot of the ramp, then up it bent under the door frame and into the dark of the doorway */
+function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) k808Ramp(v, true);
+  const loc = (p) => { const d = v3().subVectors(p, v.pos), c = Math.cos(v.yaw), s = Math.sin(v.yaw); return [d.x * c - d.z * s, d.x * s + d.z * c]; }; /* [across, back] in metres */
+  const wld = (lx, lb) => { const c = Math.cos(v.yaw), s = Math.sin(v.yaw); return [v.pos.x + lx * c + lb * s, v.pos.z - lx * s + lb * c]; };
+  const hw = 1.25 * VSCALE + 0.9, hl = (v.size ? v.size[2] : 3.5 * VSCALE) + 0.9, [ax, ab] = loc(a.pos), side = ax < 0 ? -1 : 1, pts = [];
+  if (ab < hl - 0.3) { if (ab < -hl + 0.3 && Math.abs(ax) < hw) pts.push(wld(side * hw, -hl)); if (Math.abs(ax) < hw || ab < -hl + 0.3) pts.push(wld(side * hw, Math.max(ab, -hl))); pts.push(wld(side * hw, hl)); }
+  const foot = giRear(v, 0.5); pts.push([foot.x, foot.z]);
+  S.route(a, pts.map(([x, z], i) => [x, z, { run: true }])).then(() => { if (!a.alive) return;
+    if (!v.m.ramp || !v.alive) { SFX.metal(a.pos); a.remove(); return; }
+    /* up the ramp: the figure is moved by hand along the hull's own frame (it may already be rolling), stooping under the frame */
+    const root = v.m.root, path = [[0.15, 0, (v.size ? v.size[2] / VSCALE : 3.5) + 0.5 / VSCALE], [0.15, 0.08, 4.6], [0.15, 0.64, 3.5], [0.2, 0.64, 2.7]]; let t = -rand(0, 0.25), ph = 0, said = false;
+    a.noShoot = true; a.puppet = (b, dt) => { if (!v.alive || !root.parent) { b.puppet = null; b.noShoot = false; return; }
+      if (v.m.ramp.rotation.x < 1.9) { b.m.root.position.copy(b.pos); poseSoldier(b.m, { moving: false, speed: 0, crouch: 0.2, aim: 0, walk: 0, pitch: 0 }, dt); return; } /* ramp still coming down */
+      t += dt / 1.5; const k = clamp(t, 0, 1), f = k * (path.length - 1), i = Math.min(path.length - 2, Math.floor(f)), u = f - i, p = path[i].map((q, j) => lerp(q, path[i + 1][j], u));
+      root.updateMatrixWorld(true); const w = v3(p[0], p[1], p[2]).applyMatrix4(root.matrixWorld); b.pos.copy(w); b.lastPos.copy(w); b.yaw = v.yaw; ph += dt * 9;
+      b.m.root.position.copy(w); b.m.root.rotation.set(0, b.yaw, 0); poseSoldier(b.m, { moving: true, speed: 2.4, crouch: k > 0.35 ? 0.75 : 0.25, aim: 0, walk: ph, pitch: 0 }, dt); b.m.torso.rotation.x -= k > 0.35 ? 0.25 : 0.1;
+      if (!said && k > 0.45) { said = true; SFX.metal(w); }
+      if (k >= 1) { b.remove(); return; } };
+  });
+  S.later(18, () => { if (a.alive && !a.puppet && hiddenFromView(a.pos)) a.remove(); }); }
 /* the 신월IC line: dug-in tanks on the ramps, MG nests behind the jersey barriers, riflemen. Put in place well before anyone can see it */
 function giDefenders() {
   if (G.m10aDef && G.m10aDef.tok === G.token) return G.m10aDef;
@@ -15359,7 +15439,7 @@ defMission({
           squad(S, [{ key: 'park', name: '박도현 중위', x: p.x, z: p.z }, { key: 'yoon', name: '윤하린 중사', x: q.x, z: q.z }, { key: 'lee', name: '리선우 병장', x: r.x, z: r.z }, { key: 'han', name: '한지운 하사', x: s.x, z: s.z }]); }
         const ifv = col.filter((v) => v.type === 'bmp'), inf = [];
         for (let i = 0; i < 12; i++) { const v = ifv.length ? ifv[i % ifv.length] : null, p = v ? giRear(v, 1.2 + (i / ifv.length | 0) * 0.9).add(v3(rand(-0.8, 0.8), 0, 0)) : v3(rand(-12, 12), 0, GI.ramp + 150 + i * 1.5);
-          S.later(v ? 0.35 * i : 0, () => { const a = ally(p.x, p.z, { hp: 150 }); a.follow = { leader: S.sq.park, back: 7 + (i >> 1) * 2, side: i % 2 ? 4 : -4 }; inf.push(a); if (v) SFX.metal(p); }); }
+          S.later(v ? 0.35 * i : 0, () => { const a = ally(p.x, p.z, { hp: 150 }); a.follow = { leader: S.sq.park, back: 7 + (i >> 1) * 2, side: i % 2 ? 4 : -4 }; inf.push(a); if (v) SFX.metal(p); }); } G.m10aInf = { tok: G.token, inf };
         giDefenders(); // the line at the ramps is manned long before we get there
         // the column's armour goes on in front of us, the last stretch to the line
         const push = S.armorPush([
@@ -15387,6 +15467,11 @@ defMission({
         G.armorHold = true; G.strikeMode = 'air'; S.give('desig');
         const D = giDefenders(), tanks = D.tanks, nests = D.nests, nestMen = D.nestMen; for (const v of tanks) v.invuln = false;
         giAptDefenders(); // the apartments past the IC fill up now, out of sight 200 m on
+        /* the infantry who came off the IFVs with us split: five of them go up the left carriageway as their own section, pinned
+           at the barrier line until the buried tanks are gone, then over it at the same time as us (a restart makes them there) */
+        { const pool = G.m10aInf && G.m10aInf.tok === G.token ? G.m10aInf.inf.filter((a) => a.alive).slice(0, 5) : [];
+          const T = allyTeam(S, 5, -9, GI.ramp + 66, [[-9, GI.ramp + 44, { w: 6 }], [-9.5, GI.ramp + 26, { w: 6, gate: () => tanks.every((v) => !v.alive) }], [-10, GI.ramp + 6, { w: 7 }], [-10, GI.ramp - 16, { w: 7 }], [-8.5, GI.ramp - 42, { w: 6 }]], { men: pool, lead: 34, acc: 1.8, hp: 150 });
+          G.m10aTeam = { tok: G.token, men: T.men }; }
         const pr = S.pressure({ from: [[-22, GI.nb - 8], [22, GI.nb - 8], [-41, GI.ramp - 140], [41, GI.ramp - 140], [-12, GI.nb + 30], [12, GI.nb + 30]], ahead: 25, to: () => [rand(-15, 15), GI.ramp - rand(5, 30)], tag: 'ramp', max: 16, every: 1.1, heavy: 0.25 });
         await S.say('박도현 중위', '램프 위에 전차 둘이 묻혀 있다! 서한준, 표적지시기! 공군 불러라!', { dur: 3 });
         S.hint('<kbd>4</kbd> 표적지시기 · 조준 후 <kbd>좌클릭</kbd> 공습 요청', 6);
@@ -15423,6 +15508,10 @@ defMission({
         ], { lead: 18 });
         G.m10aPush = push;
         giAptDefenders();
+        /* that section keeps going up the left carriageway beside us, clearing the near blocks' windows with us (a restart makes it) */
+        { const old = G.m10aTeam && G.m10aTeam.tok === G.token ? G.m10aTeam.men.filter((a) => a.alive) : [];
+          const T = allyTeam(S, 5, -9, GI.ramp - 46, [[-10, GI.apt0 - 20, { w: 6 }], [-11, GI.apt0 - 70, { w: 7 }], [-10, GI.apt0 - 120, { w: 7 }], [-11, GI.apt0 - 180, { w: 7 }], [-10, GI.apt0 - 240, { w: 7 }], [-9, GI.apt0 - 290, { w: 6 }], [-8, GI.bank + 30, { w: 6 }]], { men: old, lead: 40, acc: 1.8, hp: 150 });
+          G.m10aTeam = { tok: G.token, men: T.men }; }
         const pr = S.pressure({ from: [[-12, GI.apt0 - 150], [12, GI.apt0 - 200], [-12, GI.apt0 - 300], [12, GI.apt0 - 340], [-22, -1304], [22, -1304]], ahead: 30, to: () => [rand(-14, 14), P.pos.z - rand(40, 80)], tag: 'apt', max: 14, every: 1.0, heavy: 0.2 });
         await S.say('윤하린 중사', '아파트 창문에 저격수! 높은 층입니다!', { dur: 2.4 });
         S.hint('<kbd>2</kbd> K-S01 저격총으로 창가 저격수를 노리세요', 5);
@@ -17028,6 +17117,10 @@ defMission({
         for (const v of arm) v.o.noDetour = true;
         const air = pyAirCover(S, arm); S.later(3, () => S.radio('항공 통제', '매 편대 상공 진입. 전차 앞길은 우리가 쓸어 준다. 전차 지나간 자리엔 아무것도 안 남긴다.', { dur: 3.4 }));
         const pastTanks = (z) => () => air.front() < z - 10; // the infantry stays behind the hulls
+        /* half the infantry is its own section on the right pavement: shop front to shop front behind the right-hand hulls, clearing
+           the doorways and the men the jets leave, bounding while the other half of it covers (never ahead of the tanks) */
+        { const right = inf.slice(6); for (const a of right) a.follow = null; const pts = []; for (let z = -280; z > PY.sq0 + 40; z -= 55) pts.push([rand(12.5, 15), z, { w: 5, gate: pastTanks(z), lead: 60, hold: rand(0.6, 1.4) }]);
+          allyTeam(S, 6, 13, -232, pts, { men: right, acc: 1.9, hp: 160, fast: true }); }
         for (let i = 0; i < 24; i++) enemy(pick([-1, 1]) * rand(6, 16), rand(-520, -280), { tag: 'ave', view: 100, crouch: Math.random() < 0.5, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
         for (const [sx, z, h] of [[-1, -300, 22], [1, -380, 28], [-1, -430, 26], [1, -520, 32], [-1, -580, 24]]) { const a = enemy(sx * 20.6, z, { tag: 'snip', hold: true, view: 220, acc: 1.4, y: h, yaw: sx < 0 ? -Math.PI / 2 : Math.PI / 2 }); a.marked = true; addBox(sx * 19.2, h - 0.3, z, 2.6, 0.3, 3.4, MT.concreteD()); addBox(sx * 18.0, h, z, 0.15, 1.0, 3.4, MT.metal(), { bullet: false }); }
         const pr = S.pressure({ from: [[-90, -330], [90, -330], [-90, -480], [90, -480], [0, -620]], to: () => [rand(-14, 14), P.pos.z - rand(35, 70)], tag: 'ave', max: 16, every: 0.9, heavy: 0.25, rush: 0.25 });
