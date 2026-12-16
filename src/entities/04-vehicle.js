@@ -43,9 +43,11 @@ class Vehicle {
     mesh.root.traverse((c) => { if (c.isMesh) c.castShadow = !(c.material && c.material.transparent); }); /* see-through parts (the rotor disc) threw a solid round shadow */
     if (!this.air && o.collide !== false) this.col = addCollider(0, 0, 0, 0, 0, 0, { dyn: true, ref: this });
     if (!this.air) this.pos.y = o.y ?? G.groundAt(x, z);
+    else if (type !== 'drone') this.pos.y = o.y ?? (this.path && this.path[0] && this.path[0].y > 0 ? this.path[0].y : this.pos.y); /* an aircraft with no height given starts at its route's height, not on the ground (it used to rise out of the street) */
     this.syncCol();
     if (type === 'tank' || type === 'apc' || type === 'bmp' || type === 'acv' || type === 'truck' || type === 'bus') this.snd = makeLoop(type === 'tank' || type === 'apc' || (type === 'bmp' && !o.k808) ? 'diesel-t' : 'diesel');
     if (this.air && type !== 'drone') this.snd = makeLoop('rotor');
+    if (this.air && this.m && this.m.root.userData.fly) this.m.root.userData.veh = true; /* the guard: in its own steering while it follows a path (vehAir), else lifted on top of wherever it was put (flyGuardTick after the vehicles) */
     if (type === 'drone') this.snd = makeLoop('engine');
     G.vehicles.push(this);
   }
@@ -148,6 +150,7 @@ class Vehicle {
     this.m.root.traverse((c) => { if (!c.isMesh) return; if (c.material.transparent) { c.visible = false; return; } if (c.material !== basicMat('dronelight', 0xff3020)) c.material = burnt; });
     if (this.m.turret && (this.type === 'tank' || this.type === 'bmp')) { this.m.turret.position.y += 0.4; this.m.turret.rotation.z = rand(-0.3, 0.3); this.m.turret.rotation.y += rand(-0.5, 0.5); }
     if (this.snd) this.snd.stop();
+    if (this.air && this.m) this.m.root.userData.noGuard = true; /* going down: meant to hit */
     if (this.air && this.type !== 'drone') { /* a helicopter hit: a fireball, and it goes on flying the way it was going while it falls, spinning up as the tail goes,
          trailing fire and black smoke all the way down, so it can be followed from far off */
       this.falling = true; const fv = (this.ovel && this.ovel.lengthSq() > 1 ? this.ovel : this.vel).clone(); fv.y = Math.min(fv.y, 0) - 1; this.vel.copy(fv.clampLength(0, 45)); this.spinR = rand(0.6, 1.2) * pick([-1, 1]); this.fallT = 0;
@@ -190,8 +193,11 @@ class Vehicle {
     }
     // path follow
     let moving = false;
+    if (this.air && m.root.userData.veh) { const own = !!(this.path && this.pi < this.path.length && !this.stopped), f = m.root.userData.fly;
+      if (own && !m.root.userData.flyOwn && f && f.off > 0) { this.pos.y += f.off; f.off = f.ov = 0; } /* handing over from the lift to its own steering, at the same height */
+      m.root.userData.flyOwn = own; }
     if (this.path && this.pi < this.path.length && !this.stopped) {
-      const p = this.path[this.pi]; const dx = p.x - this.pos.x, dz = p.z - this.pos.z; const dy = this.air ? p.y - this.pos.y : 0; const d = Math.hypot(dx, dz, dy);
+      const p = this.path[this.pi]; if (this.air && this.liftP !== p) { this.liftP = p; flySegLift(this, p); } const dx = p.x - this.pos.x, dz = p.z - this.pos.z; const dy = this.air ? p.y - this.pos.y : 0; const d = Math.hypot(dx, dz, dy);
       if (d < (this.air ? 4 : 2)) { this.pi++; if (this.pi >= this.path.length) { if (this.o.loop) this.pi = 0; else if (this.o.onArrive) this.o.onArrive(this); } }
       else {
         if (!this.air && this.o.yieldPeople !== false) { const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); let block = false; const reach = this.size[2] + 2.5;
@@ -245,6 +251,8 @@ class Vehicle {
         const sp = this.cs;
         if (this.air) { /* the pilot asks for the new velocity at once (so the airframe leans into it now); the airframe answers about a quarter second behind */
           const tv = this.tv || (this.tv = v3()), ac = this.acmd || (this.acmd = v3()), as = this.aS || (this.aS = v3()); tv.set(dx / d * sp, dy / d * sp, dz / d * sp);
+          { const fl = vehAir(this, dt); if (fl != null && this.pos.y < fl) { tv.y = Math.max(tv.y, Math.min(14, (fl - this.pos.y) * 1.2 + 1));
+              const h = this.flyHit; if (h && h.up > 0) { const need = h.up / 9 + 0.8, k = clamp(h.t / need, 0.15, 1); tv.x *= k; tv.z *= k; } } } /* clear of buildings and ground ahead (07d-flight): climbs, and slows if it cannot climb in time */
           ac.subVectors(tv, this.vel).divideScalar(0.6); const lim = Math.max(5, acc * 2); if (ac.length() > lim) ac.setLength(lim);
           as.lerp(ac, 1 - Math.exp(-dt / 0.25)); this.vel.addScaledVector(as, dt); this.pos.addScaledVector(this.vel, dt); }
         else { this.pos.x -= Math.sin(this.yaw) * sp * dt; this.pos.z -= Math.cos(this.yaw) * sp * dt; }

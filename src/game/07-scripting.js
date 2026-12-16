@@ -175,6 +175,9 @@ function makeS() {
     bgTroops(o = {}) { return bgTroops(o); },
     pressure(o) { return makePressure(o); },
     /* one big threat: announced on the radio, the player deals with it */
+    /* hand-flown aircraft (9-4 step 7): the open door looks at a point; round a point with the door toward it */
+    doorView(H, target) { flyDoorView(H, target); },
+    orbit(H, c, r, o) { return flyOrbit(H, c, r, o); },
     async threat(kind, o = {}) {
       if (!o.noTut) tut('th_' + (kind === 'heli' ? 'heli' : kind === 'mg' ? 'mg' : P.weapons.includes('km19') ? 'armor_heli' : 'armor'), kind === 'heli' ? '<b>적 헬기!</b> 대공미사일을 꺼내(장갑차 뒤 노란 마름모 · <kbd>F</kbd>) <kbd>우클릭</kbd>으로 겨누고 LOCK 되면 <kbd>좌클릭</kbd>. 도어건·기관총으로도 떨굴 수 있어요.' : kind === 'mg' ? '<b>기관총 진지</b> — 정면으로 가지 말고 표적지시기나 수류탄으로.' : (P.weapons.includes('km19') ? '<b>적 장갑차!</b> 노란 마름모를 노리고 기관총을 계속 퍼부으세요. 아군 전차도 함께 쏴요.' : '<b>적 장갑차!</b> 총알은 안 들어가요. RPG·로켓으로 노란 마름모를 노리세요. 아군 전차도 함께 쏴요.'), null, 9);
       const who = o.who || '윤하린 중사';

@@ -22,7 +22,7 @@ function hgGateFire(level) {
   else addEmitter(v3(g.x, 24, g.z), 'smoke', 2.2, 1);
 }
 /* the highest solid thing within r of (x, z), and the highest along a line: aircraft keep above these */
-function hgTop(x, z, r) { let m = 0; for (const c of G.colliders) if (c.max.y > m && c.max.x > x - r && c.min.x < x + r && c.max.z > z - r && c.min.z < z + r) m = c.max.y; return m; }
+function hgTop(x, z, r = 0) { return Math.max(0, skyTop(x, z, r)); } /* buildings, fill blocks and ground (SKY height map) */
 function hgTopLine(a, b, r) { const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(L / 12)); let m = 0; for (let i = 0; i <= n; i++) { const t = i / n; m = Math.max(m, hgTop(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, r)); } return m; }
 /* ---------- the whole ride as one line: q = metres along it from the 노량진 end. Up to 삼각지 it is the straight 한강대로 (x = d, z = -q);
    after that it is the real route (rtAt). zq(s) gives the "z-equivalent" (-q) of a point s metres along the route, so the old

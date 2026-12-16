@@ -852,6 +852,7 @@ defMission({
           await S.until(() => !pr.alive || pr.pos.distanceTo(tail()) < 5); }
         /* the tail rotor goes: it spins down on its own torque, across the road and straight onto their tank below; both go up together */
         hv.off = true; explode(heli.pos.clone().add(v3(Math.sin(heli.yaw) * 6.5, 0.4, Math.cos(heli.yaw) * 6.5)), { noPlayer: true, size: 2.4, dmg: 0, vdmg: 0 }); SFX.explosion(heli.pos, 2);
+        heli.m.root.userData.noGuard = true; /* its crash onto the tank is meant to hit */
         const crashed = new Promise((res) => { const p0 = heli.pos.clone(), end = prey.pos.clone().add(v3(0, 2.4, 0)), T = 3.2; let t = 0, spin = 0;
           G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / T); spin += dt * (3.5 + t * 3.2); heli.yaw += dt * (3.5 + t * 3.2);
             heli.pos.set(lerp(p0.x, end.x, smooth(k)) + Math.sin(spin * 0.5) * (1 - k) * 3, lerp(p0.y, end.y, k * k), lerp(p0.z, end.z, smooth(k)) + Math.cos(spin * 0.5) * (1 - k) * 3);

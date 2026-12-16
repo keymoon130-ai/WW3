@@ -7,7 +7,7 @@ function buildBase() {
   addMesh(boxGeo(700, 0.05, 46, 1), mat('runway', { map: 'asphalt', color: 0x9a9a9a }), 0, 0.03, -160, { cast: false });
   for (let x = -330; x < 330; x += 26) addMesh(boxGeo(14, 0.06, 1.2, 1), basicMat('rwline', 0xd8d4c8), x, 0.06, -160, { cast: false });
   addMesh(boxGeo(500, 0.05, 30, 1), mat('apron', { map: 'concrete', color: 0xa8a8a4 }), 0, 0.03, -112, { cast: false });
-  for (let i = 0; i < 6; i++) { const j = makeJetMesh(i % 2 ? 0x6e747a : 0x5e6a74); j.root.position.set(-200 + i * 28, 2.0, -112); j.root.rotation.y = Math.PI; G.world.add(j.root); addCollider(-206 + i * 28, 0, -120, -194 + i * 28, 3, -104); }
+  for (let i = 0; i < 6; i++) { const j = makeJetMesh(i % 2 ? 0x6e747a : 0x5e6a74); j.root.position.set(-200 + i * 28, 2.0, -112); j.root.rotation.y = Math.PI; G.world.add(j.root); flyPark(j.root); addCollider(-206 + i * 28, 0, -120, -194 + i * 28, 3, -104); }
   // hangars (big, open)
   for (const x of [-120, -55, 55, 120]) { room(x, -78, 44, 30, 16, [{ side: 'n', at: 0, w: 36, y1: 14 }], { mat: MT.metal(), roofMat: MT.rust(), floor: true, tile: 3 }); signBoard(x, 14.5, -93.3, `HANGAR ${x < 0 ? (x < -100 ? 1 : 2) : x < 100 ? 3 : 4}`, { w: 8, bg: '#333' }); }
   // control tower

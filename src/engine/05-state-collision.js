@@ -19,7 +19,7 @@ function newWorld() {
   G.world = new THREE.Group(); scene.add(G.world); lampLight.intensity = 0;
   G.staticRoot = new THREE.Group(); G.world.add(G.staticRoot);
   cgReset();
-  Object.assign(G, { colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, objPos: null });
+  Object.assign(G, { colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
   clearParticles();
 }
 
@@ -46,21 +46,21 @@ function cgDel(c) {
 function cgSync() {
   if (G.colliders === CG.arr && G.colliders.length === CG.len) return;
   if (CG.arr === G.colliders) console.log('PROBE GRIDSYNC G.colliders changed outside addCollider/removeCollider (' + CG.len + ' -> ' + G.colliders.length + ')');
-  CG.cells = new Map(); CG.big = []; for (const c of G.colliders) { c._cg = null; if (!c._id) c._id = ++CG.id; cgIns(c); } CG.arr = G.colliders; CG.len = G.colliders.length;
+  SKY.tiles = new Map(); CG.cells = new Map(); CG.big = []; for (const c of G.colliders) { c._cg = null; if (!c._id) c._id = ++CG.id; cgIns(c); } CG.arr = G.colliders; CG.len = G.colliders.length;
 }
 function addCollider(minX, minY, minZ, maxX, maxY, maxZ, o = {}) {
   const c = { min: { x: minX, y: minY, z: minZ }, max: { x: maxX, y: maxY, z: maxZ }, bullet: o.bullet ?? true, move: o.move ?? true, ref: o.ref || null, _id: ++CG.id, _cg: null };
   if (o.dyn) { G.dyn.push(c); return c; }
-  cgSync(); G.colliders.push(c); cgIns(c); CG.len = G.colliders.length; return c;
+  cgSync(); G.colliders.push(c); cgIns(c); CG.len = G.colliders.length; skyDirty(c); return c;
 }
 /* take a collider out (static or dynamic): a wall knocked down, a door opened, a span dropped. Returns whether it was there */
 function removeCollider(c) {
   if (!c) return false; cgSync(); let i = G.colliders.indexOf(c);
-  if (i >= 0) { G.colliders.splice(i, 1); cgDel(c); CG.len = G.colliders.length; return true; }
+  if (i >= 0) { G.colliders.splice(i, 1); cgDel(c); CG.len = G.colliders.length; skyDirty(c); return true; }
   i = G.dyn.indexOf(c); if (i >= 0) { G.dyn.splice(i, 1); return true; } return false;
 }
 /* a static collider whose min/max were changed in place (a pier sinking, a span settling): re-file it in the grid */
-function colliderMoved(c) { if (!c || !c._cg) return; cgDel(c); cgIns(c); }
+function colliderMoved(c) { if (!c || !c._cg) return; cgDel(c); cgIns(c); SKY.tiles = new Map(); } /* (old extent unknown here: all tiles rebuilt lazily) */
 /* the static colliders whose cells overlap the x/z box (plus the big ones), each once; out is reused by the caller. sorted: in
    G.colliders order, for callers whose result depends on the order boxes are visited in (sequential push-outs) */
 function colsIn(x0, z0, x1, z1, out, sorted = false) {
@@ -106,6 +106,8 @@ function mergeStatic() {
     if (!groups.has(key)) groups.set(key, { mat: o.material, cast: o.castShadow, rec: o.receiveShadow, geos: [] });
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(o.matrixWorld); groups.get(key).geos.push(g);
+    { g.computeBoundingBox(); const b = g.boundingBox, gy = G.groundAt ? G.groundAt((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2) : 0; /* tall and building-sized: the height map keeps it (sky) */
+      if (b.max.y - gy > 5 && b.max.x - b.min.x < 150 && b.max.z - b.min.z < 150 && !o.material.transparent) (G.skyStatic ||= []).push([b.min.x, b.max.x, b.min.z, b.max.z, b.max.y]); }
     o.geometry.dispose();
   });
   G.world.remove(G.staticRoot);

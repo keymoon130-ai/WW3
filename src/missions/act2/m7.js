@@ -490,7 +490,7 @@ defMission({
         let H = null;
         await S.until(() => Math.hypot(P.pos.x - lz.x, P.pos.z - lz.z) < 300);
         { const s0 = rtAt(RT.sSta - 520, -120); H = m7Uh(s0.x, 70, s0.z, lz.yaw); m7UhCabin(H); G.m7heli = H; S.radio('독수리 1', '여기 독수리 1, 서울역 광장 진입한다. 집결지 연막 확인!', { dur: 3 });
-          await m7Fly(H, [v3(s0.x, 70, s0.z), v3(lz.x - 30, 50, lz.z + 120), v3(lz.x + 8, 22, lz.z + 30), v3(lz.x, 6, lz.z)], { speed: 30, dec: 3.2, faceEnd: lz.yaw, faceDist: 60, endSpeed: 0.3 });
+          await flyPath(H, [v3(s0.x, 70, s0.z), v3(lz.x - 30, 50, lz.z + 120), v3(lz.x + 8, 22, lz.z + 30), v3(lz.x, 6, lz.z)], { speed: 30, dec: 3.2, faceEnd: lz.yaw, faceDist: 60, endSpeed: 0.3, at: 30 }); /* the shared flight model (07d-flight) */
           G.m7hov = m7Hover(H, v3(lz.x, 2.35, lz.z), lz.yaw); H.calm = true; addEmitter(v3(lz.x + 6, 0.3, lz.z + 6), 'smoke', 1.2, 4, 60); }
         if (!k2hit && k2.alive) { k2hit = true; m7Lose(k2, 1); S.later(0.6, () => S.say('한지운 하사', 'K2가 당했다! 뛰어! 헬기까지 뛰어!', { dur: 2.4 })); }
         await S.until(() => Math.hypot(P.pos.x - lz.x, P.pos.z - lz.z) < 26);
@@ -550,7 +550,7 @@ defMission({
         S.later(6, () => S.radio('독수리 1', '경부선 따라 남하 중. 지상 대공 사격 다수, 기동한다!', { dur: 3 }));
         S.later(20, () => S.say('리선우 병장', '문 밖 보십시오, 한강대로… 전부 적 전차입네다.', { dur: 2.8, act: 'point' }));
         S.later(34, () => S.radio('독수리 1', '용산역 옥상에 내려 준다. 광장에 적 기갑, 민간 수송 차량 통과 중이다!', { dur: 3.2 }));
-        await m7Fly(H, pts, { speed: 40, acc: 5.5, dec: 3.5, maxRate: 0.7, turn: 1.3, slow: [190, 11], faceEnd: Math.PI, faceDist: 60, endSpeed: 0.2, hold: false });
+        await flyPath(H, pts, { speed: 40, acc: 5.5, dec: 3.5, maxRate: 0.7, turn: 1.3, slow: [190, 11], faceEnd: Math.PI, faceDist: 60, endSpeed: 0.2, hold: false, at: 100 }); /* on the roof 100 s after lifting: the radio on the way is timed on it */
         S.stop(flak); S.stop(regen); G.hitMul = 1;
         G.m7hov = m7Hover(H, v3(-165, 36.1, -1676), Math.PI); H.calm = true; G.shake += 0.25; SFX.impact(H.pos);
         await S.wait(0.6);
@@ -559,7 +559,7 @@ defMission({
         await m7HeliOut(S, H, v3(-165.5, 34, -1671.5));
         if (H.seated) H.seated.remove();
         squad(S, [['han', '한지운 하사', -168, -1670], ['lee', '리선우 병장', -163, -1670.5], ['yoon', '윤하린 중사', -166, -1669]].map(([key, name, x, z]) => ({ key, name, x, z, o: { hold: true, y: 34 } })));
-        S.later(2.5, () => { if (G.m7hov) G.m7hov.stop(); H.calm = false; m7Fly(H, [H.pos.clone(), v3(-160, 60, -1640), v3(-120, 90, -1400), v3(-60, 120, -900)], { speed: 40 }).then(() => { H.alive = false; G.world.remove(H.root); }); });
+        S.later(2.5, () => { if (G.m7hov) G.m7hov.stop(); H.calm = false; flyPath(H, [H.pos.clone(), v3(-160, 60, -1640), v3(-120, 90, -1400), v3(-60, 120, -900)], { speed: 40 }).then(() => { H.alive = false; G.world.remove(H.root); }); });
       },
     },
     {

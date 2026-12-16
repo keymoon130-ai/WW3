@@ -549,7 +549,7 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of ë
     hgMesh(hgBoxUV(w, h - base, d, tu, tv), fac(kind, randi(0, 3)), cx, base + (h - base) / 2, cz, { cast: !far });
     hgMesh(new THREE.BoxGeometry(w + 0.4, 0.45, d + 0.4), roofM, cx, h + 0.2, cz, { cast: false });
     if (!far && Math.random() < 0.5) hgMesh(new THREE.BoxGeometry(rand(3, 6), rand(2, 3.5), rand(3, 5)), roofM, cx + rand(-w / 4, w / 4), h + 1.5, cz + rand(-d / 4, d / 4), { cast: false });
-    mark(cx, cz, w, d, h + 3); n++;
+    mark(cx, cz, w, d, h + 3); (G.m10FillBoxes ||= []).push([cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2, h + 3]); n++;
   }
   console.log('PROBE fill ' + n + ' blocks');
 }

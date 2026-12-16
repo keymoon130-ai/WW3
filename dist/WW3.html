@@ -4304,7 +4304,7 @@ function newWorld() {
   G.world = new THREE.Group(); scene.add(G.world); lampLight.intensity = 0;
   G.staticRoot = new THREE.Group(); G.world.add(G.staticRoot);
   cgReset();
-  Object.assign(G, { colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, objPos: null });
+  Object.assign(G, { colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
   clearParticles();
 }
 
@@ -4331,21 +4331,21 @@ function cgDel(c) {
 function cgSync() {
   if (G.colliders === CG.arr && G.colliders.length === CG.len) return;
   if (CG.arr === G.colliders) console.log('PROBE GRIDSYNC G.colliders changed outside addCollider/removeCollider (' + CG.len + ' -> ' + G.colliders.length + ')');
-  CG.cells = new Map(); CG.big = []; for (const c of G.colliders) { c._cg = null; if (!c._id) c._id = ++CG.id; cgIns(c); } CG.arr = G.colliders; CG.len = G.colliders.length;
+  SKY.tiles = new Map(); CG.cells = new Map(); CG.big = []; for (const c of G.colliders) { c._cg = null; if (!c._id) c._id = ++CG.id; cgIns(c); } CG.arr = G.colliders; CG.len = G.colliders.length;
 }
 function addCollider(minX, minY, minZ, maxX, maxY, maxZ, o = {}) {
   const c = { min: { x: minX, y: minY, z: minZ }, max: { x: maxX, y: maxY, z: maxZ }, bullet: o.bullet ?? true, move: o.move ?? true, ref: o.ref || null, _id: ++CG.id, _cg: null };
   if (o.dyn) { G.dyn.push(c); return c; }
-  cgSync(); G.colliders.push(c); cgIns(c); CG.len = G.colliders.length; return c;
+  cgSync(); G.colliders.push(c); cgIns(c); CG.len = G.colliders.length; skyDirty(c); return c;
 }
 /* take a collider out (static or dynamic): a wall knocked down, a door opened, a span dropped. Returns whether it was there */
 function removeCollider(c) {
   if (!c) return false; cgSync(); let i = G.colliders.indexOf(c);
-  if (i >= 0) { G.colliders.splice(i, 1); cgDel(c); CG.len = G.colliders.length; return true; }
+  if (i >= 0) { G.colliders.splice(i, 1); cgDel(c); CG.len = G.colliders.length; skyDirty(c); return true; }
   i = G.dyn.indexOf(c); if (i >= 0) { G.dyn.splice(i, 1); return true; } return false;
 }
 /* a static collider whose min/max were changed in place (a pier sinking, a span settling): re-file it in the grid */
-function colliderMoved(c) { if (!c || !c._cg) return; cgDel(c); cgIns(c); }
+function colliderMoved(c) { if (!c || !c._cg) return; cgDel(c); cgIns(c); SKY.tiles = new Map(); } /* (old extent unknown here: all tiles rebuilt lazily) */
 /* the static colliders whose cells overlap the x/z box (plus the big ones), each once; out is reused by the caller. sorted: in
    G.colliders order, for callers whose result depends on the order boxes are visited in (sequential push-outs) */
 function colsIn(x0, z0, x1, z1, out, sorted = false) {
@@ -4391,6 +4391,8 @@ function mergeStatic() {
     if (!groups.has(key)) groups.set(key, { mat: o.material, cast: o.castShadow, rec: o.receiveShadow, geos: [] });
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(o.matrixWorld); groups.get(key).geos.push(g);
+    { g.computeBoundingBox(); const b = g.boundingBox, gy = G.groundAt ? G.groundAt((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2) : 0; /* tall and building-sized: the height map keeps it (sky) */
+      if (b.max.y - gy > 5 && b.max.x - b.min.x < 150 && b.max.z - b.min.z < 150 && !o.material.transparent) (G.skyStatic ||= []).push([b.min.x, b.max.x, b.min.z, b.max.z, b.max.y]); }
     o.geometry.dispose();
   });
   G.world.remove(G.staticRoot);
@@ -4517,6 +4519,37 @@ function floorAt(x, z, feetY, rad = 0.25) {
   }
   return y;
 }
+
+/* ---------------- the height map of everything that stands (9-4 step 7) ----------------
+   One 6 m cell holds the top of whatever stands in it: buildings and other solid boxes (static colliders), the dummy blocks that fill
+   the city's far edge (no colliders, G.m10FillBoxes), tall static meshes with no collider (G.skyStatic, kept by mergeStatic) — and,
+   apart, the highest ground in the cell (G.groundAt, hills and mountains). Built lazily in 384 m tiles the first time something asks;
+   a tile is dropped and rebuilt when a collider in it is added, removed or moved (a span falling, a building coming down).
+   skyTop(x, z, r): the highest of all of it within r; skyB / skyG: buildings only / ground only. hgTop reads this now. */
+const SKY = { S: 6, T: 64, tok: -1, tiles: new Map(), tmp: [] };
+function skyReset() { if (SKY.tok === G.token) return; SKY.tok = G.token; SKY.tiles = new Map(); }
+function skyTile(ti, tj) {
+  skyReset(); const k = ti * 100003 + tj; let t = SKY.tiles.get(k); if (t) return t;
+  const S = SKY.S, T = SKY.T, x0 = ti * T * S, z0 = tj * T * S, B = new Float32Array(T * T).fill(-1e9), Gd = new Float32Array(T * T);
+  const put = (ax, bx, az, bz, top) => { const i0 = Math.max(0, Math.floor((ax - x0) / S)), i1 = Math.min(T - 1, Math.floor((bx - x0) / S)), j0 = Math.max(0, Math.floor((az - z0) / S)), j1 = Math.min(T - 1, Math.floor((bz - z0) / S));
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const q = j * T + i; if (B[q] < top) B[q] = top; } };
+  if (G.colliders) for (const c of colsIn(x0, z0, x0 + T * S, z0 + T * S, SKY.tmp)) if (c.max.x > x0 && c.min.x < x0 + T * S && c.max.z > z0 && c.min.z < z0 + T * S) put(c.min.x, c.max.x, c.min.z, c.max.z, c.max.y);
+  for (const f of G.m10FillBoxes || []) if (f[1] > x0 && f[0] < x0 + T * S && f[3] > z0 && f[2] < z0 + T * S) put(f[0], f[1], f[2], f[3], f[4]);
+  for (const f of G.skyStatic || []) if (f[1] > x0 && f[0] < x0 + T * S && f[3] > z0 && f[2] < z0 + T * S) put(f[0], f[1], f[2], f[3], f[4]);
+  for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const cx = x0 + i * S, cz = z0 + j * S; let m = -1e9;
+    for (const [u, v] of [[0, 0], [S, 0], [0, S], [S, S], [S / 2, S / 2]]) { const y = G.groundAt ? G.groundAt(cx + u, cz + v) : 0; if (y > m) m = y; } Gd[j * T + i] = m; }
+  t = { B, G: Gd }; SKY.tiles.set(k, t); return t;
+}
+function skyCells(x, z, r, fn) {
+  const S = SKY.S, T = SKY.T, i0 = Math.floor((x - r) / S), i1 = Math.floor((x + r) / S), j0 = Math.floor((z - r) / S), j1 = Math.floor((z + r) / S);
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { if (r > S) { const dx = Math.max(i * S - x, 0, x - (i + 1) * S), dz = Math.max(j * S - z, 0, z - (j + 1) * S); if (dx * dx + dz * dz > r * r) continue; } /* a circle, not its square: the corners reached 1.4 times as far */ const ti = Math.floor(i / T), tj = Math.floor(j / T), t = skyTile(ti, tj), q = (j - tj * T) * T + (i - ti * T); fn(t.B[q], t.G[q]); }
+}
+function skyTop(x, z, r = 0) { let m = -1e9; skyCells(x, z, r, (b, g) => { if (b > m) m = b; if (g > m) m = g; }); return m; }
+function skyB(x, z, r = 0) { let m = -1e9; skyCells(x, z, r, (b) => { if (b > m) m = b; }); return m; }
+function skyG(x, z, r = 0) { let m = -1e9; skyCells(x, z, r, (b, g) => { if (g > m) m = g; }); return m; }
+/* a collider came, went or moved: the tiles under it are built again when next asked */
+function skyDirty(c) { if (SKY.tok !== G.token || !c) return; const S = SKY.S * SKY.T;
+  for (let i = Math.floor(c.min.x / S); i <= Math.floor(c.max.x / S); i++) for (let j = Math.floor(c.min.z / S); j <= Math.floor(c.max.z / S); j++) SKY.tiles.delete(i * 100003 + j); }
 
 /* ---------------- particles ---------------- */
 const PMAX = 5000;
@@ -6297,9 +6330,11 @@ class Vehicle {
     mesh.root.traverse((c) => { if (c.isMesh) c.castShadow = !(c.material && c.material.transparent); }); /* see-through parts (the rotor disc) threw a solid round shadow */
     if (!this.air && o.collide !== false) this.col = addCollider(0, 0, 0, 0, 0, 0, { dyn: true, ref: this });
     if (!this.air) this.pos.y = o.y ?? G.groundAt(x, z);
+    else if (type !== 'drone') this.pos.y = o.y ?? (this.path && this.path[0] && this.path[0].y > 0 ? this.path[0].y : this.pos.y); /* an aircraft with no height given starts at its route's height, not on the ground (it used to rise out of the street) */
     this.syncCol();
     if (type === 'tank' || type === 'apc' || type === 'bmp' || type === 'acv' || type === 'truck' || type === 'bus') this.snd = makeLoop(type === 'tank' || type === 'apc' || (type === 'bmp' && !o.k808) ? 'diesel-t' : 'diesel');
     if (this.air && type !== 'drone') this.snd = makeLoop('rotor');
+    if (this.air && this.m && this.m.root.userData.fly) this.m.root.userData.veh = true; /* the guard: in its own steering while it follows a path (vehAir), else lifted on top of wherever it was put (flyGuardTick after the vehicles) */
     if (type === 'drone') this.snd = makeLoop('engine');
     G.vehicles.push(this);
   }
@@ -6402,6 +6437,7 @@ class Vehicle {
     this.m.root.traverse((c) => { if (!c.isMesh) return; if (c.material.transparent) { c.visible = false; return; } if (c.material !== basicMat('dronelight', 0xff3020)) c.material = burnt; });
     if (this.m.turret && (this.type === 'tank' || this.type === 'bmp')) { this.m.turret.position.y += 0.4; this.m.turret.rotation.z = rand(-0.3, 0.3); this.m.turret.rotation.y += rand(-0.5, 0.5); }
     if (this.snd) this.snd.stop();
+    if (this.air && this.m) this.m.root.userData.noGuard = true; /* going down: meant to hit */
     if (this.air && this.type !== 'drone') { /* a helicopter hit: a fireball, and it goes on flying the way it was going while it falls, spinning up as the tail goes,
          trailing fire and black smoke all the way down, so it can be followed from far off */
       this.falling = true; const fv = (this.ovel && this.ovel.lengthSq() > 1 ? this.ovel : this.vel).clone(); fv.y = Math.min(fv.y, 0) - 1; this.vel.copy(fv.clampLength(0, 45)); this.spinR = rand(0.6, 1.2) * pick([-1, 1]); this.fallT = 0;
@@ -6444,8 +6480,11 @@ class Vehicle {
     }
     // path follow
     let moving = false;
+    if (this.air && m.root.userData.veh) { const own = !!(this.path && this.pi < this.path.length && !this.stopped), f = m.root.userData.fly;
+      if (own && !m.root.userData.flyOwn && f && f.off > 0) { this.pos.y += f.off; f.off = f.ov = 0; } /* handing over from the lift to its own steering, at the same height */
+      m.root.userData.flyOwn = own; }
     if (this.path && this.pi < this.path.length && !this.stopped) {
-      const p = this.path[this.pi]; const dx = p.x - this.pos.x, dz = p.z - this.pos.z; const dy = this.air ? p.y - this.pos.y : 0; const d = Math.hypot(dx, dz, dy);
+      const p = this.path[this.pi]; if (this.air && this.liftP !== p) { this.liftP = p; flySegLift(this, p); } const dx = p.x - this.pos.x, dz = p.z - this.pos.z; const dy = this.air ? p.y - this.pos.y : 0; const d = Math.hypot(dx, dz, dy);
       if (d < (this.air ? 4 : 2)) { this.pi++; if (this.pi >= this.path.length) { if (this.o.loop) this.pi = 0; else if (this.o.onArrive) this.o.onArrive(this); } }
       else {
         if (!this.air && this.o.yieldPeople !== false) { const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); let block = false; const reach = this.size[2] + 2.5;
@@ -6499,6 +6538,8 @@ class Vehicle {
         const sp = this.cs;
         if (this.air) { /* the pilot asks for the new velocity at once (so the airframe leans into it now); the airframe answers about a quarter second behind */
           const tv = this.tv || (this.tv = v3()), ac = this.acmd || (this.acmd = v3()), as = this.aS || (this.aS = v3()); tv.set(dx / d * sp, dy / d * sp, dz / d * sp);
+          { const fl = vehAir(this, dt); if (fl != null && this.pos.y < fl) { tv.y = Math.max(tv.y, Math.min(14, (fl - this.pos.y) * 1.2 + 1));
+              const h = this.flyHit; if (h && h.up > 0) { const need = h.up / 9 + 0.8, k = clamp(h.t / need, 0.15, 1); tv.x *= k; tv.z *= k; } } } /* clear of buildings and ground ahead (07d-flight): climbs, and slows if it cannot climb in time */
           ac.subVectors(tv, this.vel).divideScalar(0.6); const lim = Math.max(5, acc * 2); if (ac.length() > lim) ac.setLength(lim);
           as.lerp(ac, 1 - Math.exp(-dt / 0.25)); this.vel.addScaledVector(as, dt); this.pos.addScaledVector(this.vel, dt); }
         else { this.pos.x -= Math.sin(this.yaw) * sp * dt; this.pos.z -= Math.cos(this.yaw) * sp * dt; }
@@ -9372,6 +9413,9 @@ function makeS() {
     bgTroops(o = {}) { return bgTroops(o); },
     pressure(o) { return makePressure(o); },
     /* one big threat: announced on the radio, the player deals with it */
+    /* hand-flown aircraft (9-4 step 7): the open door looks at a point; round a point with the door toward it */
+    doorView(H, target) { flyDoorView(H, target); },
+    orbit(H, c, r, o) { return flyOrbit(H, c, r, o); },
     async threat(kind, o = {}) {
       if (!o.noTut) tut('th_' + (kind === 'heli' ? 'heli' : kind === 'mg' ? 'mg' : P.weapons.includes('km19') ? 'armor_heli' : 'armor'), kind === 'heli' ? '<b>적 헬기!</b> 대공미사일을 꺼내(장갑차 뒤 노란 마름모 · <kbd>F</kbd>) <kbd>우클릭</kbd>으로 겨누고 LOCK 되면 <kbd>좌클릭</kbd>. 도어건·기관총으로도 떨굴 수 있어요.' : kind === 'mg' ? '<b>기관총 진지</b> — 정면으로 가지 말고 표적지시기나 수류탄으로.' : (P.weapons.includes('km19') ? '<b>적 장갑차!</b> 노란 마름모를 노리고 기관총을 계속 퍼부으세요. 아군 전차도 함께 쏴요.' : '<b>적 장갑차!</b> 총알은 안 들어가요. RPG·로켓으로 노란 마름모를 노리세요. 아군 전차도 함께 쏴요.'), null, 9);
       const who = o.who || '윤하린 중사';
@@ -9698,6 +9742,178 @@ function bzTruckTick(h, tr, dt) {
     setScripted([a], [[p.x - fx * 2.5, p.z - fz * 2.5, { run: true }], [s.p.x, s.p.z, { run: true }], [s.p.x, s.p.z, { wait: 1e9, crouch: true, fire: bzAim(h, 'enemy', true) }]], { endActive: false, spread: 0 });
     a.scr.delay = 0; a.zoneCap = () => bzActive(h) >= ((h.o.enemy || {}).activeCap ?? 14); h.act.enemy.push(a); tr.made++; tr.t = rand(0.35, 0.6); }
 }
+
+/* ---------------- every aircraft keeps clear of buildings and ground (9-4 step 7) ----------------
+   Every aircraft model (helicopters, jets, transports, Osprey, Surion, Chinook) is registered as it is made (the makers are wrapped
+   below), so nothing new can slip past. Each frame, after the mission's scripts have placed them:
+   - it looks ahead along where it is going (2 to 5 s by speed) on the height map (SKY: buildings, fill blocks, tall statics, ground)
+     with its own size: body bottom under it, rotor or wingspan round it, plus 3 m over buildings (1.5 m over bare ground);
+   - an aircraft flown by a script that sets its position every frame (passes, formations, transports, the ride helicopters' own
+     flight code) is lifted by an offset on top of the script's position, eased up with the climb rate and acceleration its type has
+     (it starts climbing early because it looks ahead), and comes back down only after 6 s of clear sky ahead;
+   - an aircraft that flies itself (Vehicle helicopters) gets the same answer as a floor for its own target height (vehAir below);
+   - if neither is enough to clear what lies less than 1 s ahead, it is pushed clear at once, harder than its type allows: not going
+     through comes first. Every such case is logged (PROBE FLYEMERG, mission, where, how much) since the path there wants fixing.
+   An aircraft on purpose touching something (landing, parked, a crash, falling burning) is left alone: root.userData.noGuard, or
+   slow and down near the ground. */
+const FLY = { tok: -1, list: [], _v: v3(), _b: new THREE.Box3(), _m: new THREE.Matrix4(), _c: [v3(), v3(), v3(), v3(), v3(), v3(), v3(), v3()], emerg: 0 };
+function flyReset() { if (FLY.tok === G.token) return; FLY.tok = G.token; FLY.list = []; FLY.emerg = 0; }
+function flyReg(root, kind) {
+  if (!root || root.userData.fly) return root; flyReset();
+  const f = { root, kind, off: 0, ov: 0, clearT: 0, emT: -9, base: v3(), pbase: null, out: null, vel: v3(), box: null, full: null };
+  root.userData.fly = f; FLY.list.push(f); return root;
+}
+/* the airframe's own box (and the box with rotor discs), in its own frame, worked out once */
+function flyBoxes(f) {
+  if (f.box && f.sc === f.root.scale.x) return; f.sc = f.root.scale.x; const r = f.root, p = r.position.clone(), q = r.quaternion.clone(), s = r.scale.clone(), par = r.parent;
+  r.position.set(0, 0, 0); r.quaternion.identity(); r.scale.set(1, 1, 1); r.updateMatrixWorld(true);
+  const body = new THREE.Box3(), full = new THREE.Box3(), inv = par ? new THREE.Matrix4().copy(par.matrixWorld).invert() : null;
+  r.traverse((o) => { if (!o.isMesh || !o.geometry) return; if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); const b = FLY._b.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); if (inv) b.applyMatrix4(inv);
+    full.union(b); if (!(o.material && o.material.transparent)) body.union(b); });
+  r.position.copy(p); r.quaternion.copy(q); r.scale.copy(s); r.updateMatrixWorld(true);
+  if (body.isEmpty()) body.set(v3(-2, -1, -4), v3(2, 1, 4)); if (full.isEmpty()) full.copy(body);
+  f.box = body; f.full = full; f.rad = Math.max(-full.min.x, full.max.x, -full.min.z, full.max.z); /* its longest arm (rotor radius, nose or tail): the box's corner is no part of it */
+  f.jet = f.kind === 'jet' || f.kind === 'transport'; f.rad *= Math.max(r.scale.x, r.scale.z); /* scaled-up airframes (escorts at 1.35) have the bigger rotor */
+}
+/* the lowest point of the airframe under its origin as it sits now (banked, nosed down) */
+function flyBottom(f) { const r = f.root, b = f.full; let m = 1e9; for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) { const v = FLY._v.set(x, y, z).multiply(r.scale).applyQuaternion(r.quaternion); if (v.y < m) m = v.y; } return m; }
+/* the height its origin must keep at (x, z): over buildings by 3 m, over the ground by 1.5 m (0.4 when slow and low: settling) */
+function flyNeed(f, x, z, bot, slow) { const r = f.rad + (slow ? 1 : 3); return Math.max(skyB(x, z, r) + 3, skyG(x, z, f.rad) + (slow ? 0.4 : 1.5)) - bot; }
+/* the airframe itself touching (no margin): what counts as an emergency */
+function flyHard(f, x, z, bot) { const r = Math.max(1, f.rad - SKY.S / 2); /* a 6 m cell reaches past what stands in it by 3 m on average */ return Math.max(skyB(x, z, r) + 0.2, skyG(x, z, r) + 0.1) - bot; }
+function flyLog(f, why, need, y, at) {
+  if (G.time - f.emT < 2) return; f.emT = G.time; FLY.emerg++; const p = at || f.root.position;
+  console.log('PROBE FLYEMERG ' + (G.mission ? G.mission.id : '?') + ' ph ' + G.phaseI + ' t ' + G.time.toFixed(1) + ' ' + f.kind + '/' + ((P.ride && P.ride.obj === f.root) ? 'ride' : f.root.userData.airPass ? 'airPass' : f.root.userData.flyOwn ? 'vehicle' : 'script') + ' ' + why + ' at ' + p.x.toFixed(0) + ',' + p.y.toFixed(0) + ',' + p.z.toFixed(0) + ' short ' + (need - y).toFixed(1) + 'm' + (f.hx ? ' (toward ' + f.hx[0].toFixed(0) + ',' + f.hx[1].toFixed(0) + ': ' + flySrc(f.hx[0], f.hx[1], f.rad) + ')' : ''));
+}
+/* what stands at (x, z) within r: the tallest thing, for the log */
+function flySrc(x, z, r) { let best = 'ground ' + skyG(x, z, r).toFixed(0), top = skyG(x, z, r); const tmp = [];
+  for (const c of colsIn(x - r, z - r, x + r, z + r, tmp)) if (c.max.y > top) { top = c.max.y; best = 'collider top ' + c.max.y.toFixed(0) + (c.dyn ? ' (moving)' : ''); }
+  for (const [k, L] of [['fill', G.m10FillBoxes], ['mesh', G.skyStatic]]) for (const b of L || []) if (b[1] > x - r && b[0] < x + r && b[3] > z - r && b[2] < z + r && b[4] > top) { top = b[4]; best = k + ' top ' + b[4].toFixed(0); }
+  const old = skyB(x, z, r); SKY.tiles = new Map(); const fresh = skyB(x, z, r); if (Math.abs(old - fresh) > 0.5) best += ' | map said ' + old.toFixed(0) + ', rebuilt ' + fresh.toFixed(0);
+  return best; }
+function flyGuardTick(dt, late) {
+  if (FLY.tok !== G.token || !dt) return;
+  for (let i = FLY.list.length - 1; i >= 0; i--) { const f = FLY.list[i], r = f.root; if (!!r.userData.veh !== !!late) continue; /* Vehicle aircraft: after the vehicles moved them */
+    if (!r.parent) { f.pbase = null; f.out = null; f.off = f.ov = 0; f.seen = false; continue; }
+    if (r.userData.flyOwn) continue; /* flies itself: see vehAir */
+    flyBoxes(f);
+    /* the script's own position this frame: if it did not touch the aircraft, it is still where we put it */
+    const fresh = !f.out || r.position.distanceToSquared(f.out) > 1e-8; if (fresh) f.base.copy(r.position); else if (!f.off) { f.pbase = null; continue; }
+    /* its velocity, smoothed over about a quarter second: scripts that move it in steps (not every frame, or with a jump) made the
+       one-frame difference spike, and the prediction dived it into the ground */
+    if (f.pbase) { const vx = (f.base.x - f.pbase.x) / dt, vy = (f.base.y - f.pbase.y) / dt, vz = (f.base.z - f.pbase.z) / dt; if (vx * vx + vy * vy + vz * vz < 400 * 400) { const k = 1 - Math.exp(-dt / 0.25); f.vel.x += (vx - f.vel.x) * k; f.vel.y += (vy - f.vel.y) * k; f.vel.z += (vz - f.vel.z) * k; } } else f.vel.set(0, 0, 0); (f.pbase ||= v3()).copy(f.base);
+    const vyP = clamp(f.vel.y, f.jet ? -60 : -15, f.jet ? 60 : 15); /* what it can really do in the next second */
+    const sp = f.vel.length(), bot = flyBottom(f), gy = skyG(f.base.x, f.base.z, 0), slow = sp < 4 && f.base.y + bot - gy < 4;
+    if (r.userData.noGuard || slow) { f.off = Math.max(0, f.off - dt * 4); f.ov = 0; r.position.y = f.base.y + f.off; (f.out ||= v3()).copy(r.position); continue; }
+    /* what the next seconds ask for */
+    const T = clamp(2 + sp / 15, 3, 8), up = f.jet ? 40 : 12, acc = f.jet ? 18 : 6; let want = 0, now = 0, hard = 0; f.hx = null;
+    for (let t = 0; t <= T + 1e-6; t += 0.25) { const x = f.base.x + f.vel.x * t, z = f.base.z + f.vel.z * t, y = f.base.y + vyP * t, need = flyNeed(f, x, z, bot, false) - y; if (need > want) want = need; if (t <= 1) { if (need > now) now = need; const h = flyHard(f, x, z, bot) - y; if (h > hard) { hard = h; f.hx = [x, z]; } } }
+    /* within a second: can the eased climb make it? if not, at once */
+    /* within a second: can the eased climb make it? the 3 m margin may be eaten into faster than the type allows (no log);
+       if even the airframe itself would touch, it is put clear at once and logged */
+    const reach = f.off + Math.max(0, f.ov) * 1 + 0.5 * acc;
+    if (hard > reach) { flyLog(f, f.seen ? 'pushed' : 'spawn', f.base.y + hard, f.base.y + reach); f.off = Math.max(f.off, hard + 0.3); f.ov = Math.max(f.ov, 0); }
+    if (now > reach + 0.05) f.ov = Math.max(f.ov, now - f.off);
+    if (want > f.off + 0.01) { f.clearT = 0; const vT = Math.min(up, Math.sqrt(2 * acc * (want - f.off)) + 0.5); f.ov = Math.min(vT, f.ov + acc * dt); f.off = Math.min(want, f.off + f.ov * dt); }
+    else { f.clearT += dt; if (f.clearT > 6 && f.off > 0) { f.ov = Math.max(-up * 0.4, f.ov - acc * 0.5 * dt); f.off = Math.max(want, f.off + f.ov * dt); if (f.off <= want) f.ov = 0; } else f.ov = Math.max(0, f.ov - acc * dt); }
+    r.position.y = f.base.y + f.off; (f.out ||= v3()).copy(r.position); f.seen = true;
+  }
+}
+/* a Vehicle helicopter flies itself: the same look ahead gives a floor for the height it steers to (tv.y), and a floor it is pushed to
+   at once when a second is not enough. Returns the floor for its origin now and the most the next seconds ask for */
+function vehAir(v, dt) {
+  const r = v.m.root, f = r.userData.fly; if (!f || r.userData.noGuard || v.dead || v.falling) return null; flyBoxes(f);
+  const sp = v.vel.length(), bot = flyBottom(f), gy = skyG(v.pos.x, v.pos.z, 0), slow = sp < 4 && v.pos.y + bot - gy < 4; if (slow) return null;
+  const T = clamp(2 + sp / 15, 3, 8); let want = -1e9, now = -1e9, hard = -1e9, tHit = 1e9; f.hx = null;
+  for (let t = 0; t <= T + 1e-6; t += 0.25) { const x = v.pos.x + v.vel.x * t, z = v.pos.z + v.vel.z * t, need = flyNeed(f, x, z, bot, false); if (need > want) want = need; if (t <= 1) { if (need > now) now = need; const h = flyHard(f, x, z, bot); if (h > hard) { hard = h; f.hx = [x, z]; } } if (tHit > 1e8 && need > v.pos.y + 6 * t) tHit = t; }
+  v.flyHit = tHit < 1e8 ? { t: tHit, up: want - v.pos.y } : null; /* something ahead it cannot simply climb over at this speed: it slows (path follow) */
+  const first = !f.seen; f.seen = true;
+  /* the airframe itself would touch within a second: clear at once, logged; inside the 3 m margin: climbs at up to 15 m/s, no log */
+  if (v.pos.y + Math.max(0, v.vel.y) < hard) { flyLog(f, first ? 'spawn' : 'pushed', hard, v.pos.y + Math.max(0, v.vel.y), v.pos); v.pos.y = Math.max(v.pos.y, hard - Math.max(0, v.vel.y) + 0.3); }
+  if (v.pos.y < now - 0.5) { v.pos.y = Math.min(now - 0.5, v.pos.y + 15 * dt); v.vel.y = Math.max(v.vel.y, 0); }
+  return want;
+}
+/* a Vehicle aircraft heading for its next path point: the point is raised (never lowered) so the straight climb or descent from
+   where it is clears everything on the way with the margin, worked out once per leg. The look-ahead guard (vehAir) is still there for
+   what the straight line does not cover (the turn onto the leg, its lag) */
+function flySegLift(v, p) { const f = v.m.root.userData.fly; if (!f || v.m.root.userData.noGuard) return; flyBoxes(f);
+  const bot = flyBottom(f), x0 = v.pos.x, z0 = v.pos.z, y0 = v.pos.y, L = Math.hypot(p.x - x0, p.z - z0), n = Math.max(1, Math.ceil(L / 6)); let Y = p.y;
+  for (let i = 1; i <= n; i++) { const t = i / n; if (t * L < 25) continue; const need = flyNeed(f, x0 + (p.x - x0) * t, z0 + (p.z - z0) * t, bot, false); const req = y0 + (need - y0) / t; if (req > Y) Y = req; }
+  { const need = flyNeed(f, p.x, p.z, bot, false); if (need > Y) Y = need; }
+  if (Y > p.y + 0.01) { p.y = Y; } }
+/* a straight pass (a to b, flown on a line): lifted whole, keeping its slope, if anything under the line (with r round it) would come
+   within m of it — done once, when the pass starts, so the guard has nothing to do on it */
+function flyLineLift(a, b, r = 10, m = 4) { const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(L / 6)); let lift = 0;
+  for (let i = 0; i <= n; i++) { const t = i / n, y = a.y + (b.y - a.y) * t, top = skyTop(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, r) + m + 2; if (top - y > lift) lift = top - y; }
+  if (lift > 0) { a.y += lift; b.y += lift; } return lift; }
+/* a parked aircraft: stood on the ground by its lowest part (it used to float or sink by a fixed height), and left alone by the guard */
+function flyPark(root) { const f = root.userData.fly; root.userData.noGuard = true; root.userData.parked = true; if (!f) return root; f.box = null; flyBoxes(f);
+  root.position.y = G.groundAt(root.position.x, root.position.z) - f.box.min.y * root.scale.y; return root; }
+/* every maker of an aircraft registers what it makes */
+function flyWrap(fn, kind) { return function (...a) { const m = fn.apply(this, a); flyReg(m && m.root ? m.root : m, kind); return m; }; }
+makeHeliMesh = flyWrap(makeHeliMesh, 'heli'); makeSurionMesh = flyWrap(makeSurionMesh, 'heli'); m7Chinook = flyWrap(m7Chinook, 'heli');
+makeOsprey = flyWrap(makeOsprey, 'osprey'); makeJetMesh = flyWrap(makeJetMesh, 'jet'); makeTransportMesh = flyWrap(makeTransportMesh, 'transport');
+
+/* ---------------- the flight model for an aircraft we fly by hand along a route (9-4 step 7; first: the 남쪽으로 ride helicopter) ----------------
+   flyPath(H, pts, o): H is a hand-flown airframe (m7HeliObj: pos, yaw, roll, pitch, sp, root; its pose by m7HeliPose).
+   - Route: a Catmull-Rom curve through the points, sampled every 3 m once. A point may be { p: v3, see: v3 | () => v3 } (from there
+     on the open door looks at that, as far as the speed allows) — plain v3 works as before.
+   - Speed: cruise, but never faster than a bend allows at the bank limit (coordinated turn: bank = atan(v²·κ / g), o.bank, 30°), braking
+     ahead for bends and for the end with the deceleration it has; power and braking come in gradually (no step in the pull).
+   - o.at: seconds to arrival. The cruise is worked out again every half second from the time left, so it lands within ±2 s
+     (the radio and the scenes on the way are timed on it); PROBE FLYARR says by how much.
+   - Bank: from the turn it is about to fly (a quarter second ahead), limited to the bank limit and to a roll rate (o.rollRate, 20°/s).
+   - Heading: along its flight path (a helicopter in forward flight points where it goes); slow, the nose may come round so the door
+     faces what it should (S.doorView / see), up to 180° in the hover, 35° at 20 m/s and over.
+   - Clear of buildings and ground: it reads the height map along the curve ahead (8 s of flight, 100 m at least) and climbs early
+     at most 10 m/s with 4 m/s² (nose a touch up), coming back down to the route 4 s after the way ahead is clear. */
+function flyPath(H, pts, o = {}) {
+  const tok = G.token, P0 = pts.map((q) => (q.isVector3 ? q : q.p)), cur = new THREE.CatmullRomCurve3(P0.map((p) => p.clone()), false, 'centripetal', 0.5), L = cur.getLength();
+  const ST = 3, N = Math.max(2, Math.ceil(L / ST) + 1), X = new Float32Array(N), Y = new Float32Array(N), Z = new Float32Array(N), HD = new Float32Array(N), K = new Float32Array(N), VL = new Float32Array(N), SEE = new Array(N);
+  for (let i = 0; i < N; i++) { const u = Math.min(1, (i * ST) / L), p = cur.getPointAt(u), t = cur.getTangentAt(Math.min(0.999, u)); X[i] = p.x; Y[i] = p.y; Z[i] = p.z; HD[i] = Math.hypot(t.x, t.z) < 0.4 ? NaN : Math.atan2(-t.x, -t.z); }
+  for (let i = 0; i < N; i++) { const a = HD[Math.max(0, i - 2)], b = HD[Math.min(N - 1, i + 2)]; K[i] = isNaN(a) || isNaN(b) ? 0 : angDiff(a, b) / (ST * (Math.min(N - 1, i + 2) - Math.max(0, i - 2)) || 1); }
+  { let see = null, j = 0; for (let i = 0; i < pts.length; i++) { const q = pts[i]; let bi = 0, bd = 1e18; for (let s = j; s < N; s++) { const d = (X[s] - P0[i].x) ** 2 + (Z[s] - P0[i].z) ** 2 + (Y[s] - P0[i].y) ** 2; if (d < bd) { bd = d; bi = s; } } j = bi; if (!q.isVector3 && 'see' in q) see = q.see; for (let s = bi; s < N; s++) SEE[s] = see; } }
+  const g = 9.8, bank = (o.bank ?? 30) * Math.PI / 180, aLat = g * Math.tan(bank), acc = o.acc || 5, dec = o.dec || 4, rollRate = (o.rollRate ?? 20) * Math.PI / 180, endV = o.endSpeed || 0.6;
+  /* the fastest it may be at each sample: bends at the bank limit, and every bend and the end braked for ahead of time */
+  const prof = (cruise) => { for (let i = 0; i < N; i++) VL[i] = Math.min(cruise, K[i] > 1e-5 ? Math.sqrt(aLat / K[i]) : 1e9); VL[N - 1] = Math.min(VL[N - 1], endV);
+    if (o.slow) for (let i = 0; i < N; i++) if (L - i * ST < o.slow[0]) VL[i] = Math.min(VL[i], o.slow[1]);
+    for (let i = N - 2; i >= 0; i--) VL[i] = Math.min(VL[i], Math.sqrt(VL[i + 1] * VL[i + 1] + 2 * dec * 0.75 * ST)); };
+  const tGo = (i0, sp0) => { let t = 0, v = sp0; for (let i = i0; i < N - 1; i++) { const vt = VL[i + 1]; const vn = vt > v ? Math.min(vt, Math.sqrt(v * v + 2 * acc * 0.7 * ST)) : vt; t += ST / Math.max(0.5, (v + vn) / 2); v = vn; } return t; };
+  let cruise = o.speed || 38; prof(cruise);
+  const f = H.root.userData.fly; if (f) flyBoxes(f);
+  let u = 0, sp = H.sp || 0, done = false, retime = 0, lift = H.lift || 0, liftV = 0, clearT = 0, aR = 0; const t0 = G.time, tArr = o.at ? t0 + o.at : null; H.flying = true;
+  const at = (s) => Math.min(N - 1, Math.max(0, s / ST)), lerpA = (A, s) => { const x = at(s), i = Math.floor(x), k = x - i; return i >= N - 1 ? A[N - 1] : A[i] + (A[i + 1] - A[i]) * k; };
+  return new Promise((res) => G.updaters.push((dt) => {
+    if (G.token !== tok || G.mode !== 'play') { res(); return true; } if (done) return true; if (dt <= 0) return;
+    const left = L - u, i0 = Math.floor(at(u));
+    /* on time: the cruise that brings it in at the time asked for */
+    if (tArr && (retime -= dt) <= 0) { retime = 0.5; const R = tArr - G.time; if (R > 1) { let lo = 8, hi = o.maxSpeed || 60; for (let it = 0; it < 14; it++) { const c = (lo + hi) / 2; prof(c); if (tGo(i0, sp) > R) lo = c; else hi = c; } cruise = hi; prof(cruise); } }
+    const vmax = Math.min(lerpA(VL, u), Math.sqrt(Math.max(0, 2 * dec * 0.75 * Math.max(0, left - sp * 0.6))) + endV);
+    const aCmd = clamp((vmax - sp) * 0.9, -dec, acc); H.acc = damp(H.acc || 0, aCmd, 1.8, dt); sp = Math.max(0.4, sp + H.acc * dt); u = Math.min(L, u + sp * dt); H.sp = sp;
+    /* the bank it should have for the bend a quarter second ahead, held to the bank limit and the roll rate */
+    { const k = lerpA(K, Math.min(L, u + sp * 0.25)), want = clamp(-sp * sp * k, -aLat, aLat), lim = g * rollRate * dt; aR += clamp(want - aR, -lim, lim); }
+    /* clear of what stands ahead on the curve */
+    if (f) { const bot = flyBottom(f), D = Math.max(100, sp * 8); let need = 0; for (let s = u; s <= Math.min(L, u + D); s += 6) { const y = lerpA(Y, s), n = flyNeed(f, lerpA(X, s), lerpA(Z, s), bot, false) - y; const tt = (s - u) / Math.max(sp, 1); /* what it can still climb by then */ if (n > need) need = n; }
+      if (need > lift + 0.01) { clearT = 0; const vT = Math.min(10, Math.sqrt(2 * 4 * (need - lift)) + 0.3); liftV = Math.min(vT, liftV + 4 * dt); }
+      else { clearT += dt; liftV = clearT > 4 && lift > need ? Math.max(-3, liftV - 2 * dt) : Math.max(0, liftV - 4 * dt); }
+      lift = Math.max(need > lift ? lift : 0, lift + liftV * dt); if (lift < 0) lift = 0; H.lift = lift; }
+    const p = v3(lerpA(X, u), lerpA(Y, u) + lift, lerpA(Z, u));
+    /* heading: where it flies; slow, it may come round toward what the door should face */
+    let want = lerpA(HD, u); if (isNaN(want)) want = H.yaw; const see = H.doorT !== undefined && H.doorT !== null ? H.doorT : SEE[Math.min(N - 1, Math.round(at(u)))];
+    if (see) { const q = typeof see === 'function' ? see() : see; if (q) { const dy = angDiff(want, Math.atan2(-(q.x - p.x), -(q.z - p.z)) - Math.PI / 2), mx = lerp(Math.PI, 0.6, clamp(sp / 20, 0, 1)); want += clamp(dy, -mx, mx); } }
+    if (o.faceEnd !== undefined && left < (o.faceDist || 40)) want = o.faceEnd;
+    const rate = clamp(angDiff(H.yaw, want) * (o.turn || 1.3), -(o.maxRate || 0.7), o.maxRate || 0.7); H.yawRate = damp(H.yawRate, rate, 3.2, dt); H.yaw += H.yawRate * dt;
+    H.attIn = { aF: H.acc, aR, vF: sp }; H.pitchBias = damp(H.pitchBias || 0, clamp(liftV * 0.012, 0, 0.1), 2, dt);
+    H.vel.subVectors(p, H.cp || H.pos).divideScalar(Math.max(dt, 1e-4)); m7HeliPose(H, p, dt);
+    if (u >= L - 0.05) { done = true; H.flying = false; if (tArr) console.log('PROBE FLYARR ' + (G.mission ? G.mission.id : '?') + ' asked ' + o.at.toFixed(1) + ' s, took ' + (G.time - t0).toFixed(1) + ' s (' + (G.time - tArr >= 0 ? '+' : '') + (G.time - tArr).toFixed(1) + ')'); res(); return !o.hold; }
+  }));
+}
+/* the open door looks at a point (v3, or a function giving one) while it flies or hovers, as far as its speed lets it; null lets it go */
+function flyDoorView(H, target) { H.doorT = target || null; }
+/* round a point with the door (left) toward it: r metres out, at height y, n times round (or until stop), speed sp */
+function flyOrbit(H, c, r, o = {}) { const y = o.y ?? H.pos.y, n = o.turns ?? 1, a0 = Math.atan2(H.pos.z - c.z, H.pos.x - c.x), pts = [(H.cp || H.pos).clone()];
+  for (let s = 1; s <= Math.ceil(n * 24); s++) { const a = a0 - s * (Math.PI * 2 / 24); pts.push(v3(c.x + Math.cos(a) * r, y, c.z + Math.sin(a) * r)); }
+  flyDoorView(H, c); return flyPath(H, pts, Object.assign({ speed: o.speed || 22, endSpeed: o.endSpeed ?? 8 }, o)).then(() => { if (H.doorT === c) flyDoorView(H, null); }); }
 
 /* ---------------- missions runtime ---------------- */
 const MISSIONS = [];
@@ -10213,10 +10429,12 @@ function musicTick(dt) {
 function tick(dt, rdt) {
   updateScripts(); musicTick(rdt); chatterTick(dt); squadCareTick(dt);
   for (let i = G.updaters.length - 1; i >= 0; i--) { if (G.updaters[i](dt) === true) G.updaters.splice(i, 1); }
+  flyGuardTick(dt); /* aircraft clear of buildings and ground, after the scripts placed them */
   updatePlayer(rdt * (G.timeScale < 1 ? Math.max(G.timeScale, 0.35) : 1));
   updateWeapon(dt);
   for (let i = G.actors.length - 1; i >= 0; i--) { const a = G.actors[i]; if (a) a.update(dt); }
   for (let i = G.vehicles.length - 1; i >= 0; i--) { const v = G.vehicles[i]; if (v) v.update(dt); }
+  flyGuardTick(dt, true); /* Vehicle aircraft not on a path of their own (held, or flown by a script) */
   updateProjs(dt); updateEmitters(dt); updateParticles(dt); updateTracers(dt); updateSnow(dt); updateLights(dt); ambientBattle(dt);
   if (AU.wind) AU.wind.set((G.env.windSnd ?? 0.4) * 0.35 * (G.cut ? 0.6 : 1));
   G.expoK = lerp(G.expoK ?? 1, G.cut && G.cut.expo ? G.cut.expo : 1, Math.min(1, rdt * 2));
@@ -10818,7 +11036,7 @@ function cityProps() {
 /* ---- set-piece helpers for the siege ---- */
 // fast jet pass: flies a straight line, drops bombs on targets it crosses
 function jetPass(from, to, o = {}) {
-  const pool = o.pool ? airPool('jet' + (o.color ?? '')) : null, j = (pool && pool.pop()) || makeJetMesh(o.color); j.voice = null; /* o.pool: reuse jets that have flown (only where nobody keeps hold of the returned jet) */ const a = v3(...from), b = v3(...to); j.root.position.copy(a); j.root.lookAt(b); j.root.rotateY(Math.PI); G.world.add(j.root);
+  const pool = o.pool ? airPool('jet' + (o.color ?? '')) : null, j = (pool && pool.pop()) || makeJetMesh(o.color); j.voice = null; /* o.pool: reuse jets that have flown (only where nobody keeps hold of the returned jet) */ const a = v3(...from), b = v3(...to); flyLineLift(a, b, 9, 6); j.root.position.copy(a); j.root.lookAt(b); j.root.rotateY(Math.PI); G.world.add(j.root);
   const L = a.distanceTo(b), sp = o.speed ?? 150; let t = 0, roared = false;
   for (const [bx, bz, by] of o.bombs || []) { // time when the jet is over the target, plus fall time
     const k = clamp(((bx - a.x) * (b.x - a.x) + (bz - a.z) * (b.z - a.z)) / (L * L), 0, 1);
@@ -11275,7 +11493,7 @@ defMission({
    ACT 2 「대후퇴」
    ========================================================= */
 function parkedTank(x, z, rot = 0, col = 0x4f5539, apc = false) { const t = makeTankMesh(col, apc); t.root.position.set(x, G.groundAt(x, z), z); t.root.rotation.y = rot; G.staticRoot.add(t.root); const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); const hx = (1.8 * c + 3.5 * s) * VSCALE, hz = (1.8 * s + 3.5 * c) * VSCALE; addCollider(x - hx, G.groundAt(x, z), z - hz, x + hx, G.groundAt(x, z) + 2.6 * VSCALE, z + hz); G.covers.push(v3(x + hx + 1, 0, z), v3(x - hx - 1, 0, z)); return t; }
-function parkedHeli(x, z, rot = 0, attack = false) { const h = makeHeliMesh(0x3e4336, attack); h.root.position.set(x, G.groundAt(x, z) + 1.3, z); h.root.rotation.y = rot; G.world.add(h.root); addCollider(x - 1.4, 0, z - 4, x + 1.4, 2.6, z + 4); return h; }
+function parkedHeli(x, z, rot = 0, attack = false) { const h = makeHeliMesh(0x3e4336, attack); h.root.position.set(x, G.groundAt(x, z) + 1.3, z); h.root.rotation.y = rot; G.world.add(h.root); flyPark(h.root); addCollider(x - 1.4, 0, z - 4, x + 1.4, 2.6, z + 4); return h; }
 function corridor(x0, z0, x1, z1, w = 5, h = 4, m) {
   const y = G.groundAt((x0 + x1) / 2, (z0 + z1) / 2); m = m || mat('rock', { map: 'concrete', color: 0x5a554e });
   if (x0 === x1) { const L = Math.abs(z1 - z0), cz = (z0 + z1) / 2; addBox(x0 - w / 2, y, cz, 0.6, h, L, m, { tile: 2 }); addBox(x0 + w / 2, y, cz, 0.6, h, L, m, { tile: 2 }); addBox(x0, y + h, cz, w + 1.2, 0.6, L, m, { tile: 2 }); }
@@ -11896,7 +12114,7 @@ defMission({
         let H = null;
         await S.until(() => Math.hypot(P.pos.x - lz.x, P.pos.z - lz.z) < 300);
         { const s0 = rtAt(RT.sSta - 520, -120); H = m7Uh(s0.x, 70, s0.z, lz.yaw); m7UhCabin(H); G.m7heli = H; S.radio('독수리 1', '여기 독수리 1, 서울역 광장 진입한다. 집결지 연막 확인!', { dur: 3 });
-          await m7Fly(H, [v3(s0.x, 70, s0.z), v3(lz.x - 30, 50, lz.z + 120), v3(lz.x + 8, 22, lz.z + 30), v3(lz.x, 6, lz.z)], { speed: 30, dec: 3.2, faceEnd: lz.yaw, faceDist: 60, endSpeed: 0.3 });
+          await flyPath(H, [v3(s0.x, 70, s0.z), v3(lz.x - 30, 50, lz.z + 120), v3(lz.x + 8, 22, lz.z + 30), v3(lz.x, 6, lz.z)], { speed: 30, dec: 3.2, faceEnd: lz.yaw, faceDist: 60, endSpeed: 0.3, at: 30 }); /* the shared flight model (07d-flight) */
           G.m7hov = m7Hover(H, v3(lz.x, 2.35, lz.z), lz.yaw); H.calm = true; addEmitter(v3(lz.x + 6, 0.3, lz.z + 6), 'smoke', 1.2, 4, 60); }
         if (!k2hit && k2.alive) { k2hit = true; m7Lose(k2, 1); S.later(0.6, () => S.say('한지운 하사', 'K2가 당했다! 뛰어! 헬기까지 뛰어!', { dur: 2.4 })); }
         await S.until(() => Math.hypot(P.pos.x - lz.x, P.pos.z - lz.z) < 26);
@@ -11956,7 +12174,7 @@ defMission({
         S.later(6, () => S.radio('독수리 1', '경부선 따라 남하 중. 지상 대공 사격 다수, 기동한다!', { dur: 3 }));
         S.later(20, () => S.say('리선우 병장', '문 밖 보십시오, 한강대로… 전부 적 전차입네다.', { dur: 2.8, act: 'point' }));
         S.later(34, () => S.radio('독수리 1', '용산역 옥상에 내려 준다. 광장에 적 기갑, 민간 수송 차량 통과 중이다!', { dur: 3.2 }));
-        await m7Fly(H, pts, { speed: 40, acc: 5.5, dec: 3.5, maxRate: 0.7, turn: 1.3, slow: [190, 11], faceEnd: Math.PI, faceDist: 60, endSpeed: 0.2, hold: false });
+        await flyPath(H, pts, { speed: 40, acc: 5.5, dec: 3.5, maxRate: 0.7, turn: 1.3, slow: [190, 11], faceEnd: Math.PI, faceDist: 60, endSpeed: 0.2, hold: false, at: 100 }); /* on the roof 100 s after lifting: the radio on the way is timed on it */
         S.stop(flak); S.stop(regen); G.hitMul = 1;
         G.m7hov = m7Hover(H, v3(-165, 36.1, -1676), Math.PI); H.calm = true; G.shake += 0.25; SFX.impact(H.pos);
         await S.wait(0.6);
@@ -11965,7 +12183,7 @@ defMission({
         await m7HeliOut(S, H, v3(-165.5, 34, -1671.5));
         if (H.seated) H.seated.remove();
         squad(S, [['han', '한지운 하사', -168, -1670], ['lee', '리선우 병장', -163, -1670.5], ['yoon', '윤하린 중사', -166, -1669]].map(([key, name, x, z]) => ({ key, name, x, z, o: { hold: true, y: 34 } })));
-        S.later(2.5, () => { if (G.m7hov) G.m7hov.stop(); H.calm = false; m7Fly(H, [H.pos.clone(), v3(-160, 60, -1640), v3(-120, 90, -1400), v3(-60, 120, -900)], { speed: 40 }).then(() => { H.alive = false; G.world.remove(H.root); }); });
+        S.later(2.5, () => { if (G.m7hov) G.m7hov.stop(); H.calm = false; flyPath(H, [H.pos.clone(), v3(-160, 60, -1640), v3(-120, 90, -1400), v3(-60, 120, -900)], { speed: 40 }).then(() => { H.alive = false; G.world.remove(H.root); }); });
       },
     },
     {
@@ -12164,7 +12382,7 @@ function buildBase() {
   addMesh(boxGeo(700, 0.05, 46, 1), mat('runway', { map: 'asphalt', color: 0x9a9a9a }), 0, 0.03, -160, { cast: false });
   for (let x = -330; x < 330; x += 26) addMesh(boxGeo(14, 0.06, 1.2, 1), basicMat('rwline', 0xd8d4c8), x, 0.06, -160, { cast: false });
   addMesh(boxGeo(500, 0.05, 30, 1), mat('apron', { map: 'concrete', color: 0xa8a8a4 }), 0, 0.03, -112, { cast: false });
-  for (let i = 0; i < 6; i++) { const j = makeJetMesh(i % 2 ? 0x6e747a : 0x5e6a74); j.root.position.set(-200 + i * 28, 2.0, -112); j.root.rotation.y = Math.PI; G.world.add(j.root); addCollider(-206 + i * 28, 0, -120, -194 + i * 28, 3, -104); }
+  for (let i = 0; i < 6; i++) { const j = makeJetMesh(i % 2 ? 0x6e747a : 0x5e6a74); j.root.position.set(-200 + i * 28, 2.0, -112); j.root.rotation.y = Math.PI; G.world.add(j.root); flyPark(j.root); addCollider(-206 + i * 28, 0, -120, -194 + i * 28, 3, -104); }
   // hangars (big, open)
   for (const x of [-120, -55, 55, 120]) { room(x, -78, 44, 30, 16, [{ side: 'n', at: 0, w: 36, y1: 14 }], { mat: MT.metal(), roofMat: MT.rust(), floor: true, tile: 3 }); signBoard(x, 14.5, -93.3, `HANGAR ${x < 0 ? (x < -100 ? 1 : 2) : x < 100 ? 3 : 4}`, { w: 8, bg: '#333' }); }
   // control tower
@@ -13050,7 +13268,7 @@ function acvWreck(x, z, rot) { const w = makeACV(0x2a2826); w.root.traverse((m) 
 /* makeOsprey: src/models/05d-osprey.js */
 /* a craft flying a straight line, rotor noise on it; cobras salvo rockets at listed ground targets as they pass */
 function airPass(kind, from, to, o = {}) {
-  const a = v3(...from), b = v3(...to); const L = a.distanceTo(b), sp = o.speed ?? (kind === 'osprey' ? 42 : 48); let t = 0;
+  const a = v3(...from), b = v3(...to); flyLineLift(a, b, kind === 'osprey' ? 15 : 10, 3); const L = a.distanceTo(b), sp = o.speed ?? (kind === 'osprey' ? 42 : 48); let t = 0;
   let m, spin; const pool = airPool(kind === 'osprey' ? 'osprey' : 'cobra');
   if (kind === 'osprey') { m = pool.pop() || makeOsprey(); spin = (dt) => { for (const r of m.rotors) { r.nac.rotation.x = o.tilt ?? 1.25; r.hub.rotation.z += dt * 22 * (r.dir || 1); } }; }
   else { m = pool.pop() || makeHeliMesh(0x4a5048, true); spin = (dt) => { m.rotor.rotation.y += dt * 30; m.tail.rotation.x += dt * 40; }; }
@@ -13097,7 +13315,7 @@ function airManpads(m, D, o, onHit) {
 function hgTopSafe(x, z) { try { return typeof hgTop === 'function' ? Math.min(hgTop(x, z, 3), 40) : 0; } catch (e) { return 0; } }
 /* hit: a fireball, the tail gone — it spins and falls trailing fire and black smoke, carrying on the way it flew, into the ground */
 function airDown(m, D, dt, snd, spin) {
-  const r = m.root, p = r.position;
+  const r = m.root, p = r.position; r.userData.noGuard = true; /* going down burning: meant to hit */
   if (!D.init) { D.init = true; D.t = 0; if (G.testMode) console.log('PROBE MANPADS hit ' + p.x.toFixed(0) + ',' + p.y.toFixed(0) + ',' + p.z.toFixed(0)); D.spin = rand(1.2, 2) * pick([-1, 1]); explode(p.clone(), { noPlayer: true, size: 3, dmg: 0, vdmg: 0, radius: 1 }); flashLight(p.clone(), 0xffa050, 120, 120, 0.4); SFX.explosion(p, 2);
     D.trail = [addEmitter(p.clone(), 'smoke', 1.8, 16, 20), addEmitter(p.clone(), 'fire', 1.3, 30, 20)]; }
   D.t += dt; D.vel.y -= 6.5 * dt; D.vel.x *= 1 - dt * 0.2; D.vel.z *= 1 - dt * 0.2; p.addScaledVector(D.vel, dt); D.spin += Math.sign(D.spin) * dt * 1.6;
@@ -16450,6 +16668,7 @@ defMission({
           await S.until(() => !pr.alive || pr.pos.distanceTo(tail()) < 5); }
         /* the tail rotor goes: it spins down on its own torque, across the road and straight onto their tank below; both go up together */
         hv.off = true; explode(heli.pos.clone().add(v3(Math.sin(heli.yaw) * 6.5, 0.4, Math.cos(heli.yaw) * 6.5)), { noPlayer: true, size: 2.4, dmg: 0, vdmg: 0 }); SFX.explosion(heli.pos, 2);
+        heli.m.root.userData.noGuard = true; /* its crash onto the tank is meant to hit */
         const crashed = new Promise((res) => { const p0 = heli.pos.clone(), end = prey.pos.clone().add(v3(0, 2.4, 0)), T = 3.2; let t = 0, spin = 0;
           G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / T); spin += dt * (3.5 + t * 3.2); heli.yaw += dt * (3.5 + t * 3.2);
             heli.pos.set(lerp(p0.x, end.x, smooth(k)) + Math.sin(spin * 0.5) * (1 - k) * 3, lerp(p0.y, end.y, k * k), lerp(p0.z, end.z, smooth(k)) + Math.cos(spin * 0.5) * (1 - k) * 3);
@@ -17550,7 +17769,7 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of �
     hgMesh(hgBoxUV(w, h - base, d, tu, tv), fac(kind, randi(0, 3)), cx, base + (h - base) / 2, cz, { cast: !far });
     hgMesh(new THREE.BoxGeometry(w + 0.4, 0.45, d + 0.4), roofM, cx, h + 0.2, cz, { cast: false });
     if (!far && Math.random() < 0.5) hgMesh(new THREE.BoxGeometry(rand(3, 6), rand(2, 3.5), rand(3, 5)), roofM, cx + rand(-w / 4, w / 4), h + 1.5, cz + rand(-d / 4, d / 4), { cast: false });
-    mark(cx, cz, w, d, h + 3); n++;
+    mark(cx, cz, w, d, h + 3); (G.m10FillBoxes ||= []).push([cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2, h + 3]); n++;
   }
   console.log('PROBE fill ' + n + ' blocks');
 }
@@ -19416,7 +19635,7 @@ function hgGateFire(level) {
   else addEmitter(v3(g.x, 24, g.z), 'smoke', 2.2, 1);
 }
 /* the highest solid thing within r of (x, z), and the highest along a line: aircraft keep above these */
-function hgTop(x, z, r) { let m = 0; for (const c of G.colliders) if (c.max.y > m && c.max.x > x - r && c.min.x < x + r && c.max.z > z - r && c.min.z < z + r) m = c.max.y; return m; }
+function hgTop(x, z, r = 0) { return Math.max(0, skyTop(x, z, r)); } /* buildings, fill blocks and ground (SKY height map) */
 function hgTopLine(a, b, r) { const L = Math.hypot(b.x - a.x, b.z - a.z), n = Math.max(1, Math.ceil(L / 12)); let m = 0; for (let i = 0; i <= n; i++) { const t = i / n; m = Math.max(m, hgTop(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t, r)); } return m; }
 /* ---------- the whole ride as one line: q = metres along it from the 노량진 end. Up to 삼각지 it is the straight 한강대로 (x = d, z = -q);
    after that it is the real route (rtAt). zq(s) gives the "z-equivalent" (-q) of a point s metres along the route, so the old

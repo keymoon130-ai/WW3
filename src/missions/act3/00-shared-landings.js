@@ -58,7 +58,7 @@ function acvWreck(x, z, rot) { const w = makeACV(0x2a2826); w.root.traverse((m) 
 /* makeOsprey: src/models/05d-osprey.js */
 /* a craft flying a straight line, rotor noise on it; cobras salvo rockets at listed ground targets as they pass */
 function airPass(kind, from, to, o = {}) {
-  const a = v3(...from), b = v3(...to); const L = a.distanceTo(b), sp = o.speed ?? (kind === 'osprey' ? 42 : 48); let t = 0;
+  const a = v3(...from), b = v3(...to); flyLineLift(a, b, kind === 'osprey' ? 15 : 10, 3); const L = a.distanceTo(b), sp = o.speed ?? (kind === 'osprey' ? 42 : 48); let t = 0;
   let m, spin; const pool = airPool(kind === 'osprey' ? 'osprey' : 'cobra');
   if (kind === 'osprey') { m = pool.pop() || makeOsprey(); spin = (dt) => { for (const r of m.rotors) { r.nac.rotation.x = o.tilt ?? 1.25; r.hub.rotation.z += dt * 22 * (r.dir || 1); } }; }
   else { m = pool.pop() || makeHeliMesh(0x4a5048, true); spin = (dt) => { m.rotor.rotation.y += dt * 30; m.tail.rotation.x += dt * 40; }; }
@@ -105,7 +105,7 @@ function airManpads(m, D, o, onHit) {
 function hgTopSafe(x, z) { try { return typeof hgTop === 'function' ? Math.min(hgTop(x, z, 3), 40) : 0; } catch (e) { return 0; } }
 /* hit: a fireball, the tail gone — it spins and falls trailing fire and black smoke, carrying on the way it flew, into the ground */
 function airDown(m, D, dt, snd, spin) {
-  const r = m.root, p = r.position;
+  const r = m.root, p = r.position; r.userData.noGuard = true; /* going down burning: meant to hit */
   if (!D.init) { D.init = true; D.t = 0; if (G.testMode) console.log('PROBE MANPADS hit ' + p.x.toFixed(0) + ',' + p.y.toFixed(0) + ',' + p.z.toFixed(0)); D.spin = rand(1.2, 2) * pick([-1, 1]); explode(p.clone(), { noPlayer: true, size: 3, dmg: 0, vdmg: 0, radius: 1 }); flashLight(p.clone(), 0xffa050, 120, 120, 0.4); SFX.explosion(p, 2);
     D.trail = [addEmitter(p.clone(), 'smoke', 1.8, 16, 20), addEmitter(p.clone(), 'fire', 1.3, 30, 20)]; }
   D.t += dt; D.vel.y -= 6.5 * dt; D.vel.x *= 1 - dt * 0.2; D.vel.z *= 1 - dt * 0.2; p.addScaledVector(D.vel, dt); D.spin += Math.sign(D.spin) * dt * 1.6;
