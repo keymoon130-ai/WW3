@@ -51,13 +51,13 @@ function bgPatch(m, U) {
 }
 /* one look (style + rifle) baked once a mission: the soldier model posed at port arms, legs straight, then every mesh in root space
    with the joint it hangs from; everything but the see-through insignia kept, face included */
-function bgTemplate(style, ak, v = 0) {
-  const key = style + (ak ? '|ak' : '') + '|' + v; let t = BG.tpl.get(key); if (t && t.tok === G.token) return t;
-  const m = buildSoldierMesh(style, { _tpl: true, armband: style.startsWith('enemy'), ak });
-  soldierFace(m, randomFace(style.startsWith('enemy') ? 'foe' : 'rok')); /* a real face (nose, brows, eyes, jaw), one per look variant */
+function bgTemplate(style, ak, v = 0, o = {}) {
+  const arm = o.armband ?? style.startsWith('enemy'), key = style + (ak ? '|ak' : '') + '|' + v + (arm ? '|a' : '') + (o.heavy ? '|h' : '') + (o.lite ? '|l' : ''); let t = BG.tpl.get(key); if (t && t.tok === G.token) return t;
+  const m = buildSoldierMesh(style, { _tpl: true, armband: arm, ak, heavy: !!o.heavy });
+  if (!o.lite) soldierFace(m, randomFace(style.startsWith('enemy') ? 'foe' : 'rok')); /* (lite: far Actors, no face or small kit) */ /* a real face (nose, brows, eyes, jaw), one per look variant */
   for (let i = 0; i < 6; i++) poseSoldier(m, { moving: true, speed: 3, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
   for (const g of [m.legL, m.legR, m.kneeL, m.kneeR, m.torso]) g.rotation.set(0, 0, 0); m.hips.position.y = 0.95; m.root.updateMatrixWorld(true);
-  const wp = (o) => o.getWorldPosition(v3()), det = new Set();
+  const wp = (o) => o.getWorldPosition(v3()), det = new Set(o.lite ? m.det : []);
   const U = { bgHipL: { value: wp(m.legL) }, bgHipR: { value: wp(m.legR) }, bgKneeL: { value: wp(m.kneeL) }, bgKneeR: { value: wp(m.kneeR) }, bgTorso: { value: wp(m.torso) } };
   const by = new Map();
   m.root.traverse((c) => { if (!c.isMesh || det.has(c) || c.material.transparent) return;
@@ -71,21 +71,21 @@ function bgTemplate(style, ak, v = 0) {
   t = { tok: G.token, parts, muzzle: mz, U }; BG.tpl.set(key, t); return t;
 }
 /* the instanced meshes of one look: grow by doubling (rebuilt, rare) */
-function bgBatch(style, ak, v = 0) {
-  const key = style + (ak ? '|ak' : '') + '|' + v; let b = BG.batches.get(key); if (b) return b;
-  b = { key, tpl: bgTemplate(style, ak, v), cap: 0, n: 0, free: [], meshes: [], dirty: false }; BG.batches.set(key, b); bgGrow(b, 64); return b;
+function bgBatch(style, ak, v = 0, o = {}) {
+  const arm = o.armband ?? style.startsWith('enemy'), key = style + (ak ? '|ak' : '') + '|' + v + (arm ? '|a' : '') + (o.heavy ? '|h' : '') + (o.lite ? '|l' : ''); let b = BG.batches.get(key); if (b) return b;
+  b = { key, lite: !!o.lite, tpl: bgTemplate(style, ak, v, o), cap: 0, n: 0, free: [], meshes: [], dirty: false }; BG.batches.set(key, b); bgGrow(b, 64); return b;
 }
 function bgGrow(b, cap) {
   const im = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16), iA = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), iB = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
   if (b.im) { im.array.set(b.im.array); iA.array.set(b.iA.array); iB.array.set(b.iB.array); } for (const me of b.meshes) G.world.remove(me);
   im.setUsage(THREE.DynamicDrawUsage); iA.setUsage(THREE.DynamicDrawUsage); iB.setUsage(THREE.DynamicDrawUsage);
   b.meshes = b.tpl.parts.map((p) => { const geo = p.geo.clone(); geo.setAttribute('iA', iA); geo.setAttribute('iB', iB); const me = new THREE.InstancedMesh(geo, p.mat, cap); me.instanceMatrix = im; me.customDepthMaterial = p.depth;
-    me.frustumCulled = false; me.castShadow = true; me.receiveShadow = true; me.count = b.n; me.userData.bgTroop = true; G.world.add(me); return me; });
+    me.frustumCulled = false; me.castShadow = !b.lite; /* far Actors are past the shadow distance already */ me.receiveShadow = true; me.count = b.n; me.userData.bgTroop = true; me.visible = (b.live || 0) > 0; G.world.add(me); return me; });
   for (let i = b.cap; i < cap; i++) im.array.set([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -999, 0, 1], i * 16); /* unused: shrunk away under the map */
   b.im = im; b.iA = iA; b.iB = iB; b.cap = cap; (G.noAO ||= []).push(...b.meshes); /* the AO pass would draw them unbent */
 }
-function bgSlot(b) { if (b.free.length) return b.free.pop(); if (b.n >= b.cap) bgGrow(b, b.cap * 2); const s = b.n++; for (const me of b.meshes) me.count = b.n; return s; }
-function bgFreeSlot(b, s) { b.im.array.fill(0, s * 16, s * 16 + 16); b.im.array[s * 16 + 13] = -999; b.im.array[s * 16 + 15] = 1; b.free.push(s); b.dirty = true; }
+function bgSlot(b) { b.live = (b.live || 0) + 1; for (const me of b.meshes) me.visible = true; if (b.free.length) return b.free.pop(); if (b.n >= b.cap) bgGrow(b, b.cap * 2); const s = b.n++; for (const me of b.meshes) me.count = b.n; return s; }
+function bgFreeSlot(b, s) { if (--b.live <= 0) { b.live = 0; for (const me of b.meshes) me.visible = false; } /* nobody in it: no draw at all */ b.im.array.fill(0, s * 16, s * 16 + 16); b.im.array[s * 16 + 13] = -999; b.im.array[s * 16 + 15] = 1; b.free.push(s); b.dirty = true; }
 function bgReset() { if (BG.tok === G.token) return; BG.tok = G.token; BG.batches = new Map(); BG.troops = []; BG.groups = []; BG.tpl = new Map();
   G.updaters.push((dt) => { if (BG.tok !== G.token) return true; bgTick(dt); }); }
 
@@ -180,3 +180,30 @@ function bgShot(o, d, maxT) {
 }
 /* explosions kill the men inside 1.2 × the radius and knock them over away from the blast */
 function bgBlast(pos, r) { for (const t of BG.troops) { if (!t.alive || t.gone) continue; const dx = t.p.x - pos.x, dz = t.p.z - pos.z; if (dx * dx + dz * dz < r * r * 1.44) bgKill(t, (dx * -Math.sin(t.yaw) + dz * -Math.cos(t.yaw)) > 0 ? -1 : 1); } }
+
+/* ---- soldier LOD level 3: far Actors drawn as instances ----
+   Past the quality's third distance (SOLDIER_LOD) an Actor's own model is hidden and he is drawn as an instance of the baked body of
+   his look (style, rifle, armband, heavy gun): one shared draw per part for every far man instead of ~17 each, and his joints are not
+   posed at all. The shader takes his own walk phase, gait, crouch and run, so the legs keep the step they had. He is back on his own
+   model 8 m inside the distance (no flicker at the line), and for anything scripted or acted (puppets, gestures, dying, on a vehicle). */
+function actorFar(a, d) {
+  if (window.__noInst) { if (a._inst) actorNear(a); return; } /* comparison runs: level 3 off */
+  const D = lodDist()[2];
+  if (a._inst) { if (d < D - 8 || !actorInstOk(a)) actorNear(a); return; }
+  if (d > D && actorInstOk(a)) {
+    bgReset(); const style = a.style || 'rok', b = bgBatch(style, !!a.o.ak || style === 'kpa', 0, { armband: a.team === 'enemy', heavy: a.kind === 'heavy', lite: true });
+    a._inst = { b, slot: bgSlot(b), mv: 0 }; a.m.root.visible = false; actorInstWrite(a, false, 0, 0);
+  }
+}
+function actorInstOk(a) { return a.alive && !a.puppet && a.team !== 'civ' && !a.o.unarmed && !a.o.civLook && !a.crutch && !a.limp && !a.act && !a.m.custom && !a.o.noInst && a.m.root.parent === G.world && (a._inst || a.m.root.visible); }
+function actorNear(a) {
+  const I = a._inst; if (!I) return; a._inst = null; bgFreeSlot(I.b, I.slot); I.b.im.needsUpdate = true; a.m.root.visible = true;
+  poseSoldier(a.m, { moving: I.mv > 0.5, speed: I.sp || 0, crouch: a.crouch, aim: 0, walk: a.walk, pitch: 0 }, 1);
+}
+function actorInstWrite(a, moving, speed, dt) {
+  const I = a._inst, b = I.b, s = I.slot; I.mv = dt ? damp(I.mv, moving ? 1 : 0, 8, dt) : (moving ? 1 : 0); I.sp = speed;
+  BG._qt.setFromAxisAngle(BG.up, a.yaw); BG._m.compose(a.pos, BG._qt, BG._s); BG._m.toArray(b.im.array, s * 16);
+  const A = b.iA.array, B = b.iB.array; A[s * 4] = a.walk; A[s * 4 + 1] = I.mv; A[s * 4 + 2] = a.crouch; A[s * 4 + 3] = 0;
+  B[s * 4] = 0; B[s * 4 + 1] = 0; B[s * 4 + 2] = moving ? clamp((speed - 3.2) / 2, 0, 1) : 0; B[s * 4 + 3] = 0;
+  b.im.needsUpdate = true; b.iA.needsUpdate = true; b.iB.needsUpdate = true;
+}

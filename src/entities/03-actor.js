@@ -52,7 +52,7 @@ class Actor {
     if (this.team === 'civ' && src === PT) civilianShot();
     if (this.o.onDeath) this.o.onDeath(this);
   }
-  remove() { G.world.remove(this.m.root); const i = G.actors.indexOf(this); if (i >= 0) G.actors.splice(i, 1); }
+  remove() { if (this._inst) actorNear(this); G.world.remove(this.m.root); const i = G.actors.indexOf(this); if (i >= 0) G.actors.splice(i, 1); }
   visibleTargets() {
     const out = [];
     if (this.team === 'enemy') {
@@ -125,7 +125,8 @@ class Actor {
   }
   update(dt) {
     const m = this.m;
-    if ((this.lodT = (this.lodT || 0) - dt) <= 0) { this.lodT = 0.3 + Math.random() * 0.1; soldierLod(m, this.pos.distanceTo(camera.position)); }
+    if ((this.lodT = (this.lodT || 0) - dt) <= 0) { this.lodT = 0.3 + Math.random() * 0.1; const dc = this.pos.distanceTo(camera.position); soldierLod(m, dc); actorFar(this, dc); }
+    if (this._inst && (this.puppet || !this.alive)) actorNear(this); /* scripted poses and deaths are played on the full body */
     if (this.puppet && this.alive) { this.puppet(this, dt); return; } /* a scripted figure: the mission moves and poses it (crowds, rioters); it can still be shot and die normally */
     if (!this.alive) {
       this.deadT += dt;
@@ -311,7 +312,8 @@ class Actor {
     const near = this.pos.distanceToSquared(camera.position) < 90 * 90;
     /* off screen and past 60 m: the joints are worked out every third frame (with the time that went by), not every frame */
     this.poseAcc = (this.poseAcc || 0) + dt; const poseNow = near && this.pos.distanceToSquared(camera.position) < 3600 || (this.poseN = ((this.poseN || 0) + 1) % 3) === 0 || inFrustum(this.pos);
-    if (poseNow) { const pdt = this.poseAcc; this.poseAcc = 0;
+    if (this._inst) { this.poseAcc = 0; actorInstWrite(this, moving, moving ? speed : 0, dt); } /* far: one instance of the baked body, no joints to pose */
+    else if (poseNow) { const pdt = this.poseAcc; this.poseAcc = 0;
       poseSoldier(m, { moving, speed: moving ? speed : 0, crouch: this.crouch, aim: (this.state === 'combat' && this.sees && !moving) || this.aimHold ? 1 : (this.state === 'combat' ? 0.35 : 0), walk: this.walk, pitch, sprint: moving && speed > 4.6 && this.state !== 'combat', flinch: this.flinch * (this.flinchDir || 1), recoil: this.recoilT > 0 ? 1 : 0, skipIK: !near }, pdt); }
     if (this.crutch) { m.armL.quaternion.setFromEuler(_limpE.set(0.08, 0, -0.22)); m.elL.quaternion.setFromEuler(_limpE.set(-0.15, 0, 0)); this.crutch.rotation.x = moving ? Math.sin(this.walk) * 0.32 : 0; m.legR.rotation.x *= 0.35; m.kneeR.rotation.x *= 0.4; m.hips.rotation.z = moving ? Math.max(0, Math.sin(this.walk)) * 0.07 : 0.03; }
     m.root.position.copy(this.pos); m.root.rotation.y = this.yaw;

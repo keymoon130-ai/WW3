@@ -217,9 +217,13 @@ function poseSoldier(m, st, dt) {
   armIK(m.armL, m.elL, _gt2.copy(GRIP_L).applyMatrix4(g.matrix), -1);
   if (m.custom) m.custom(m, st, dt);
 }
-/* LOD: past 38 m the straps, pouches, face and gloves go; past 60 m the soldier stops casting a shadow too (a figure that far off
-   throws a smudge nobody sees, and each part costs a draw in the shadow pass: 100+ soldiers doubled the frame) */
-function soldierLod(m, d) { const l = d > 60 ? 2 : d > 38 ? 1 : 0; if (l === m.lod || !m.det) return; const was = m.lod; m.lod = l;
+/* LOD, by quality setting: [detail off, shadow off, instanced] metres. Level 0 is the whole man; level 1 (past the first figure) drops
+   the straps, pouches, face and gloves; past the second he stops casting a shadow (a figure that far off throws a smudge nobody
+   sees, and each part costs a draw in the shadow pass: 100+ soldiers doubled the frame); past the third (Actors only, see actorFar
+   in 03c-bg-troops.js) he is drawn as one instance of the baked background body, his own joints no longer posed */
+const SOLDIER_LOD = { low: [25, 45, 60], medium: [32, 55, 80], high: [38, 60, 100], ultra: [50, 80, 130] };
+function lodDist() { return SOLDIER_LOD[SET.quality] || SOLDIER_LOD.high; }
+function soldierLod(m, d) { const Q = lodDist(); const l = d > Q[1] ? 2 : d > Q[0] ? 1 : 0; if (l === m.lod || !m.det) return; const was = m.lod; m.lod = l;
   if ((l > 0) !== (was > 0)) for (const c of m.det) c.visible = !l;
   if ((l > 1) !== (was > 1)) { if (!m.all) { m.all = []; m.root.traverse((c) => { if (c.isMesh && c.castShadow) m.all.push(c); }); } for (const c of m.all) c.castShadow = l < 2; } }
 const HELMG = new THREE.SphereGeometry(0.155, 10, 6, 0, TAU, 0, Math.PI * 0.55); HELMG.scale(1, 0.85, 1.08); HELMG.userData.keep = true;
