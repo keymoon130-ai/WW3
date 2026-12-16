@@ -129,7 +129,7 @@ class Actor {
     if (this._inst && (this.puppet || !this.alive)) actorNear(this); /* scripted poses and deaths are played on the full body */
     if (this.puppet && this.alive) { this.puppet(this, dt); return; } /* a scripted figure: the mission moves and poses it (crowds, rioters); it can still be shot and die normally */
     if (!this.alive) {
-      this.deadT += dt;
+      this.deadT += dt; if (this.frozen) return; /* merged where he lies (battle zone): nothing left to pose */
       const v = this.deathKind ?? 0;
       if (v === 2) { // crumple: knees buckle first, then topple sideways
         const k1 = clamp(this.deadT / 0.35, 0, 1), k2 = clamp((this.deadT - 0.3) / 0.5, 0, 1);
@@ -146,7 +146,7 @@ class Actor {
         m.armR.rotation.set(0, 0, 0); m.armR.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(2.4 * Math.sign(-this.fall), 0, 0.6)), Math.min(1, dt * 6));
         m.armL.quaternion.slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(2.2 * Math.sign(-this.fall), 0, -0.6)), Math.min(1, dt * 6));
       }
-      if (this.deadT > 40 && this.team !== 'ally') this.remove();
+      if (this.deadT > 40 && this.team !== 'ally' && !this.zb) this.remove(); /* a battle zone keeps its own dead (bzBodies) */
       if (this.ammo && P.alive && this.deadT > 0.5 && this.pos.distanceToSquared(P.pos) < 2.6) { this.ammo = false; giveAmmoPickup(); }
       return;
     }

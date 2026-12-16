@@ -148,7 +148,7 @@ function bgTick(dt) {
   for (let k = L.length - 1; k >= 0; k--) { const t = L[k]; if (t.gone) { L.splice(k, 1); continue; }
     if (!t.alive) { /* falling, then lying still until nobody is looking */
       t.deadT += dt; if (t.fall < 1) { t.fall = Math.min(1, t.fall + dt * (0.8 + t.fall * 3.2)); t.mv = Math.max(0, t.mv - dt * 4); t.sp = Math.max(0, t.sp - dt * 6); moveCircle(t.p, -Math.sin(t.yaw) * t.sp * dt, -Math.cos(t.yaw) * t.sp * dt, 0.3, t.p.y, 1.7, 0.1); bgWrite(t); }
-      else if (t.deadT > 40 && hiddenFromView(t.p)) bgDrop(t); continue; }
+      else if (!t.zb && t.deadT > 40 && hiddenFromView(t.p)) bgDrop(t); continue; } /* a battle zone keeps its own dead (bzBodies) */
     bgMove(t, dt);
     const ho = t.gr.o.handoff ?? (t.team === 'enemy' ? 55 : 35); /* ours closer in: past that nobody sees they have no faces */
     if (ho && BG.hand < 1 && t.p.distanceToSquared(P.pos) < ho * ho) { BG.hand++; bgHand(t); continue; }

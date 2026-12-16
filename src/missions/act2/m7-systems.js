@@ -103,6 +103,9 @@ function m7War(S) {
         if (!q.stick.rally) { q.stick.rally = v3(x, 0, z); q.stick.t0 = G.time; (G.m7squads = G.m7squads || []).push(q.stick); m7SquadDriver(); } q.stick.m.push(e); }
       (W.canopies = W.canopies || []).push(g); }
     if (W.canopies) for (let i = W.canopies.length - 1; i >= 0; i--) { const g = W.canopies[i]; if (g.position.distanceTo(P.pos) > 700 && hiddenFromView(g.position)) { G.world.remove(g); W.canopies.splice(i, 1); } }
+    /* a long fight under the drops: past 24 on the ground the oldest go, each only once nobody sees it (they were never taken away inside 700 m) */
+    if (W.canopies && W.canopies.length > 24 && (W.cT = (W.cT || 0) - dt) <= 0) { W.cT = 1; let n = W.canopies.length - 24;
+      for (let i = 0; i < W.canopies.length && n > 0; i++) { const g = W.canopies[i]; if (bzSeen(g.position) || bzSeen(v3(g.position.x, g.position.y + 4, g.position.z))) continue; G.world.remove(g); W.canopies.splice(i--, 1); n--; } }
   });
 }
 const PARA_CAN = new THREE.SphereGeometry(3.6, 14, 5, 0, TAU, 0, Math.PI / 2.3);
