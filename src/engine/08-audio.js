@@ -195,33 +195,39 @@ function makeLoop(kind) {
    that rises with rpm and only sings under load, intake/exhaust hiss with load, and for a tracked vehicle the clank of track links
    (noise struck at a rate that follows ground speed) or for a wheeled one the tyre roar. Everything is set together from rpm and load. */
 function dieselVoice(c, out, tracked) {
+  /* 2026-12-16 user: "too loud, sounds like an electric locomotive" - the old voice was two sawtooth tones through a resonant filter
+     plus a turbo sine: a steady pitched hum. A diesel is a run of separate explosions: noise struck by a firing pulse (dug-dug-dug at
+     idle, blurring into a roar as it revs), uneven from cylinder to cylinder (the lope), with a bark on the exhaust under load. */
   const N = []; const mk = (t, f) => { const o = c.createOscillator(); o.type = t; o.frequency.value = f; o.start(); N.push(o); return o; };
-  const noise = (buf) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.start(Math.random()); N.push(s); return s; };
+  const noise = (buf) => { const s = c.createBufferSource(); s.buffer = buf; s.loop = true; s.start(0, Math.random() * 2); N.push(s); return s; };
   const gain = (v) => { const g = c.createGain(); g.gain.value = v; return g; }, filt = (type, f, q = 0.7) => { const b = c.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
-  /* firing pulse: two detuned saws through a soft clip */
-  const f0 = tracked ? 34 : 40, p1 = mk('sawtooth', f0), p2 = mk('sawtooth', f0 * 1.007), pm = gain(0.5), sh = c.createWaveShaper();
-  const cv = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; cv[i] = Math.tanh(x * 3.2) * 0.8; } sh.curve = cv;
-  p1.connect(pm); p2.connect(pm); pm.connect(sh); const tone = filt('lowpass', 300, 2.2), toneG = gain(0.32); sh.connect(tone); tone.connect(toneG); toneG.connect(out);
-  /* sub an octave down */
-  const sub = mk('sine', f0 / 2), subG = gain(0.5); sub.connect(subG); subG.connect(out);
-  /* combustion rumble: brown noise, gated by the firing rate */
-  const rn = noise(AU.brown), rf = filt('bandpass', 140, 0.9), rgate = gain(0.4), lfo = mk('square', f0 / 2), lfoG = gain(0.35); rn.connect(rf); rf.connect(rgate); lfo.connect(lfoG); lfoG.connect(rgate.gain); const rG = gain(0.9); rgate.connect(rG); rG.connect(out);
-  /* turbo whine and hiss */
-  const tw = mk('sine', 1400), twG = gain(0); tw.connect(twG); twG.connect(out);
-  const hs = noise(AU.noise), hf = filt('bandpass', 2600, 0.6), hG = gain(0); hs.connect(hf); hf.connect(hG); hG.connect(out);
+  /* everything into one mix with a soft clip, so the strikes punch without spiking */
+  const dest = out, mix = gain(5.5), clip = c.createWaveShaper(), cc = new Float32Array(1024); for (let i = 0; i < 1024; i++) cc[i] = Math.tanh((i / 511.5 - 1) * 1.4) / Math.tanh(1.4); clip.curve = cc; mix.connect(clip); clip.connect(dest); out = mix;
+  /* the firing pulse: a sawtooth turned into short sharp strikes (0 most of the cycle, a quick rise and fall at its top) */
+  const fI = tracked ? 11 : 13, fire = mk('sawtooth', fI), sh = c.createWaveShaper(), cv = new Float32Array(1024);
+  for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1, k = Math.max(0, (x - 0.35) / 0.65); cv[i] = k * k * k; } sh.curve = cv; fire.connect(sh);
+  /* the lope: the strikes are not all equal (a slow wobble at a third of the firing rate, and a slower drift) */
+  const lope = mk('sine', fI / 3), lopeG = gain(0.35), drift = mk('sine', 0.7), driftG = gain(0.4);
+  /* body: low brown-noise thud per strike */
+  const bn = noise(AU.brown), bf = filt('lowpass', 220, 0.5), bgate = gain(0.06), bk = gain(1); bn.connect(bf); bf.connect(bgate); sh.connect(bk); bk.connect(bgate.gain); lope.connect(lopeG); lopeG.connect(bgate.gain); const bG = gain(1.1); bgate.connect(bG); bG.connect(out);
+  /* thump: a low sine knocked by the same pulse (the block and the exhaust stack) */
+  const th = mk('sine', fI * 3), tgate = gain(0), tk2 = gain(1); th.connect(tgate); sh.connect(tk2); tk2.connect(tgate.gain); const tG = gain(0.35); tgate.connect(tG); tG.connect(out);
+  /* exhaust bark: brighter noise on the strikes, opening with throttle */
+  const xn = noise(AU.noise), xf = filt('bandpass', 700, 0.8), xgate = gain(0.02), xk = gain(1); xn.connect(xf); xf.connect(xgate); sh.connect(xk); xk.connect(xgate.gain); drift.connect(driftG); driftG.connect(xgate.gain); const xG = gain(0); xgate.connect(xG); xG.connect(out);
+  /* intake and turbo: a breathy whoosh under load (no whine) */
+  const hs = noise(AU.noise), hf = filt('bandpass', 1800, 0.5), hG = gain(0); hs.connect(hf); hf.connect(hG); hG.connect(out);
   /* tracks: link clank struck at a rate set by speed; wheels: tyre roar */
   let tk = null, tkG = gain(0); { const s = noise(AU.noise), f = filt(tracked ? 'bandpass' : 'lowpass', tracked ? 900 : 420, tracked ? 1.4 : 0.6), am = gain(tracked ? 0.2 : 1); s.connect(f); f.connect(am); am.connect(tkG); tkG.connect(out);
     if (tracked) { tk = mk('square', 4); const kg = gain(0.8); tk.connect(kg); kg.connect(am.gain); } }
-  const D = { nodes: N, r: 0.2, l: 0.3,
+  const D = { nodes: N,
     set(rpm, load, spd) {
-      const t = c.currentTime, f = f0 * (1 + rpm * 3.6), k = 0.09;
-      p1.frequency.setTargetAtTime(f, t, k); p2.frequency.setTargetAtTime(f * 1.007, t, k); sub.frequency.setTargetAtTime(f / 2, t, k); lfo.frequency.setTargetAtTime(f / 2, t, k);
-      rf.frequency.setTargetAtTime(110 + f * 1.3, t, k);
-      tone.frequency.setTargetAtTime(160 + 260 * rpm + 2100 * load * (0.4 + rpm), t, 0.07); tone.Q.setTargetAtTime(1.2 + load * 2.5, t, 0.1);
-      toneG.gain.setTargetAtTime(0.16 + 0.3 * load, t, 0.07); rG.gain.setTargetAtTime(0.55 + 0.7 * load, t, 0.08); subG.gain.setTargetAtTime(0.35 + 0.3 * load + 0.15 * rpm, t, 0.1);
-      tw.frequency.setTargetAtTime(900 + 3800 * rpm * rpm, t, 0.25); twG.gain.setTargetAtTime(0.022 * load * rpm + 0.004 * rpm, t, 0.2);
-      hG.gain.setTargetAtTime(0.03 + 0.12 * load * (0.3 + rpm), t, 0.1);
-      const v = Math.abs(spd || 0); tkG.gain.setTargetAtTime(tracked ? clamp(v / 6, 0, 1) * 0.5 : clamp(v / 14, 0, 1) * 0.55, t, 0.15); if (tk) tk.frequency.setTargetAtTime(1 + v * 2.6, t, 0.15);
+      const t = c.currentTime, f = fI * (1 + rpm * 3.4) * (1 + (Math.random() - 0.5) * 0.03), k = 0.12;
+      fire.frequency.setTargetAtTime(f, t, k); lope.frequency.setTargetAtTime(f / 3, t, k); th.frequency.setTargetAtTime(f * 3, t, k);
+      bf.frequency.setTargetAtTime(160 + 220 * rpm + 260 * load, t, 0.1);
+      bG.gain.setTargetAtTime(0.75 + 0.5 * load, t, 0.1); tG.gain.setTargetAtTime(0.22 + 0.2 * load, t, 0.1);
+      xf.frequency.setTargetAtTime(450 + 500 * rpm + 500 * load, t, 0.1); xG.gain.setTargetAtTime(0.06 + 0.32 * load * (0.4 + rpm), t, 0.08);
+      hG.gain.setTargetAtTime(0.01 + 0.05 * load * rpm, t, 0.15);
+      const v = Math.abs(spd || 0); tkG.gain.setTargetAtTime(tracked ? clamp(v / 6, 0, 1) * 0.45 : clamp(v / 14, 0, 1) * 0.45, t, 0.15); if (tk) tk.frequency.setTargetAtTime(1 + v * 2.6, t, 0.15);
     } };
   return D;
 }

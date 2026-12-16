@@ -288,7 +288,7 @@ class Vehicle {
         } } /* its roll and nose wallow are in heliAtt now */
     this.syncCol();
     if (this.snd && !this.air && this.type !== 'drone') { const E = engineTick(this, dt), rid = P.ride && P.ride.obj === m.root; const d2 = this.pos.distanceToSquared(camera.position);
-      if (d2 < 260 * 260) { this.snd.at(this.pos, rid ? 14 : 30, (0.55 + 0.45 * E.l) * (0.75 + 0.35 * E.r) * (rid ? 0.75 : 0.8)); this.snd.eng(E.r, E.l, E.sp); } else this.snd.set(0, 0); }
+      if (d2 < 260 * 260) { this.snd.at(this.pos, rid ? 10 : 16, (0.55 + 0.45 * E.l) * (0.75 + 0.35 * E.r) * (rid ? 0.45 : 0.5)); /* quieter (2026-12-16 user: too loud) */ this.snd.eng(E.r, E.l, E.sp); } else this.snd.set(0, 0); }
     else if (this.snd) this.snd.at(this.pos, this.air ? 70 : 30, this.type === 'drone' ? 0.25 : this.air ? 1.2 : 0.7, this.type === 'drone' ? 140 : moving ? 46 : 34);
     // drone kamikaze
     if (this.type === 'drone' && this.o.dive) {

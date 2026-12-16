@@ -355,16 +355,16 @@ function m7Spg(v) { const t = v.m.turret, b = v.m.barrel; if (!t || !b) return v
 /* their armour packs 한강대로 and shells the blocks either side: a muzzle flash and a round slamming into a façade, the wall blowing out
    and coming down. Only near us (within 700 m of the helicopter) */
 function m7AvenueGuns(S, H, list) {
-  const tok = G.token; let cd = 0;
+  const tok = G.token; let cd = 0, nShot = 0, nHit = 0;
   return S.every(0.12, () => { if (G.token !== tok || !H.root.parent) return true; if ((cd -= 0.12) > 0) return;
-    const near = list.filter((v) => v.alive && v.pos.distanceTo(H.pos) < 700); if (!near.length) return; const v = pick(near); cd = rand(0.25, 0.6);
+    const near = list.filter((v) => v.alive && v.pos.distanceTo(H.pos) < 700); if (!near.length) return; const v = pick(near); cd = rand(0.6, 1.2);
     const side = Math.random() < 0.5 ? -1 : 1, fwd = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), d = v3(-fwd.z * side, 0, fwd.x * side).addScaledVector(fwd, rand(-0.6, 0.6)).normalize();
     const mz = (v.m.muzzle ? v.m.muzzle.getWorldPosition(v3()) : v.pos.clone().add(v3(0, 2.4, 0))); d.y = rand(0.05, 0.4); d.normalize();
     const h = rayWorld(mz, d, 220, true); if (!h.c || h.c.max.y < 7) return; const p = mz.clone().addScaledVector(d, h.t), nrm = (h.n ? h.n.clone() : d.clone().negate()); nrm.y = 0; nrm.normalize();
     if (v.m.turret) v.m.turret.rotation.y = Math.atan2(-d.x, -d.z) - v.yaw; /* the turret swings onto it */
-    FX.muzzle && FX.muzzle(mz, d, v.spg ? 3.2 : 2.4); flashLight(mz.clone(), 0xffc070, v.spg ? 9 : 6); SFX.shot('cannon', mz); for (let i = 0; i < 8; i++) particle({ x: mz.x, y: mz.y, z: mz.z, vx: d.x * rand(4, 12) + rand(-3, 3), vy: rand(0, 3), vz: d.z * rand(4, 12) + rand(-3, 3), life: rand(1, 2.2), size: 1.2, size1: 5, alpha: 0.35, color: [0.7, 0.68, 0.64] });
+    FX.muzzle && FX.muzzle(mz, d, v.spg ? 3.2 : 2.4); flashLight(mz.clone(), 0xffc070, v.spg ? 9 : 6); if (mz.distanceTo(camera.position) < 200 || ++nShot % 3 === 0) SFX.shot('cannon', mz); /* not every gun: a boom every few tenths of a second kept the mix compressor down and the rotor, voices and everything else came and went (2026-12-16 user) */ for (let i = 0; i < 8; i++) particle({ x: mz.x, y: mz.y, z: mz.z, vx: d.x * rand(4, 12) + rand(-3, 3), vy: rand(0, 3), vz: d.z * rand(4, 12) + rand(-3, 3), life: rand(1, 2.2), size: 1.2, size1: 5, alpha: 0.35, color: [0.7, 0.68, 0.64] });
     tracer(mz.clone(), p.clone(), [1, 0.75, 0.4], 900);
-    setGameTimeout(() => { if (G.token !== tok) return; G.m7hit = { p: p.clone(), from: mz.clone(), t: G.time }; explode(p.clone(), { noPlayer: true, size: v.spg ? 3.4 : 2.4, dmg: 0, vdmg: 0, radius: 1 }); m7Debris(p, nrm, v.spg ? 18 : 11, v.spg ? 1.3 : 1);
+    setGameTimeout(() => { if (G.token !== tok) return; G.m7hit = { p: p.clone(), from: mz.clone(), t: G.time }; FX.explosion(p.clone(), v.spg ? 3.4 : 2.4); if (p.distanceTo(camera.position) < 150 && ++nHit % 2 === 0) SFX.explosion(p.clone(), v.spg ? 1.6 : 1.1, true); m7Debris(p, nrm, v.spg ? 18 : 11, v.spg ? 1.3 : 1);
       if (Math.random() < 0.3) addEmitter(p.clone().addScaledVector(nrm, 0.5), 'smoke', 1.4, 6, 40); }, h.t / 900); });
 }
 /* their jets and ours, low and right beside the door, head-on past us: their pair first, guns going at us as they come, ours on
@@ -383,7 +383,7 @@ function m7Dogfight(S, H) {
       const s = (q.t - meet) * sp, w = Math.sin(q.t * 1.7 + q.ph), wv = Math.cos(q.t * 1.3 + q.ph);
       if (!q.dead) { r.position.copy(mp).addScaledVector(fwd, -s).addScaledVector(left, q.lat + w * 9).add(v3(0, q.up + wv * 4, 0)); /* jinking: weaving and bobbing as they fight */
         { const top = skyTop(r.position.x, r.position.z, 14) + 7, la = skyTop(r.position.x - fwd.x * 120, r.position.z - fwd.z * 120, 14) + 7; q.lift = Math.max(top, la, q.lift > r.position.y ? q.lift - 25 * dt : 0); if (r.position.y < q.lift) r.position.y = q.lift; } /* never through a block: up over the tall ones, from the first frame */
-        r.rotation.set(-wv * 0.12, q.yaw + Math.PI, -Math.cos(q.t * 1.7 + q.ph) * 0.9); }
+        r.rotation.set(-wv * 0.12, q.yaw, -Math.cos(q.t * 1.7 + q.ph) * 0.9); /* nose the way it flies (it had them flying tail first) */ }
       else { q.vy -= 9.8 * dt; r.position.addScaledVector(fwd, -sp * 0.8 * dt); r.position.y += q.vy * dt; q.spin += dt * 5; r.rotation.z = q.spin; r.rotation.x = Math.min(0.9, r.rotation.x + dt * 0.4);
         if (Math.random() < 0.9) particle({ x: r.position.x, y: r.position.y, z: r.position.z, life: 2.5, size: 2, size1: 7, alpha: 0.5, color: [0.2, 0.2, 0.2] }); if (Math.random() < 0.7) particle({ add: true, x: r.position.x, y: r.position.y, z: r.position.z, life: 0.4, size: 2, size1: 3, color: [1, 0.6, 0.25] });
         if (r.position.y < G.groundAt(r.position.x, r.position.z) + 2) { explode(r.position.clone(), { noPlayer: true, size: 5, dmg: 0, vdmg: 0 }); addEmitter(r.position.clone(), 'fire', 2, 20, 100); addEmitter(r.position.clone().add(v3(0, 4, 0)), 'smoke', 2.5, 4, 140); G.world.remove(r); if (q.voice) q.voice.stop(); q.gone = true; } }
@@ -394,7 +394,7 @@ function m7Dogfight(S, H) {
       if (!q.dead && (q.fire -= dt) <= 0) { const ahead = r.position.clone().addScaledVector(fwd, -1), nose = r.position.clone().addScaledVector(fwd, -6);
         let aim = null; if (q.team === 'enemy' && s < -200 && s > -1200) aim = H.pos.clone().add(v3(rand(-14, 14), rand(-6, 10), rand(-14, 14)));
         else if (q.team === 'ally') { const e = jets.find((x) => x.team === 'enemy' && !x.dead && !x.gone && x.lat === (q.lat > 40 ? 50 : 34)); if (e && Math.abs(s) < 1500) aim = e.j.root.position.clone().add(v3(rand(-6, 6), rand(-4, 4), rand(-6, 6))); }
-        if (aim) { q.fire = rand(0.9, 1.6); for (let k = 0; k < 14; k++) setGameTimeout(() => { if (G.token !== tok || q.dead) return; const a = q.j.root.position.clone().addScaledVector(fwd, -6); tracer(a, aim.clone().add(v3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), q.team === 'enemy' ? [1, 0.45, 0.3] : [1, 0.85, 0.45], 1100); if (k % 2 === 0) SFX.shot('hmg', a); }, k * 0.035); }
+        if (aim) { q.fire = rand(0.9, 1.6); for (let k = 0; k < 14; k++) setGameTimeout(() => { if (G.token !== tok || q.dead) return; const a = q.j.root.position.clone().addScaledVector(fwd, -6); tracer(a, aim.clone().add(v3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), q.team === 'enemy' ? [1, 0.45, 0.3] : [1, 0.85, 0.45], 1100); if (k === 0 || k === 8) SFX.shot('hmg', a); }, k * 0.035); /* two reports a burst, not seven: they kept the mix compressor down */ }
         else q.fire = 0.2; }
       /* the near enemy comes apart right as it is level with the door: our lead's burst catches it */
       if (q.team === 'enemy' && q.lat === 34 && !q.dead && s > 15) { q.dead = true; q.vy = 3; r.userData.noGuard = true; explode(r.position.clone(), { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); SFX.explosion(r.position.clone(), 2); G.shake += 0.5; S.sayBg('리선우 병장', '하나 떨어졌습네다!', { dur: 1.5 }); }
