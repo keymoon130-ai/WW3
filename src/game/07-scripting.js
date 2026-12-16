@@ -224,6 +224,7 @@ function makeS() {
     sq: {},
     music: playMusic, stopMusic,
     env(e) { applyEnv(Object.assign({}, G.env, e)); },
+    view(k, dur) { setView(k, dur); }, /* section fog and view distance: 'ground' | 'air' | 'vista' | 'inside' | { fogD, far } | 'auto' */
   };
   return S;
 }

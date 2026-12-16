@@ -11,6 +11,7 @@ function applyEnv(e) {
   renderer.toneMappingExposure = E.exposure * 1.12;
   stars.visible = !!E.stars;
   vmHemi.color.set(E.hemi[0]); vmHemi.intensity = 0.6 + E.hemi[2] * 1.4; vmDir.color.set(E.sun[0]); vmDir.intensity = 0.4 + E.sun[1] * 1.2;
+  if (typeof viewReset === 'function') viewReset();
   snowMat.color.set(E.ash ? 0x9a9a9a : 0xffffff); snowMat.size = E.ash ? 0.09 : (E.snow > 1 ? 0.15 : 0.11);
 }
 

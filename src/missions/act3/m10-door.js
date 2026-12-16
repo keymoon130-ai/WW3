@@ -451,7 +451,9 @@ async function m10Flight(S) {
   await S.radio('독수리 2-1', '알았다, 본대 이탈. 선로로 붙는다!', { dur: 2.2 });
   S.obj('경부선 선로변 적 진지·대공포 격파 → 서울역에서 본대 합류');
   S.later(3, () => S.sayBg('한지운 하사', '우리만 따로? …좋지. 실컷 갈겨 보자.', { dur: 2.6 }));
+  S.view({ fogD: 0.0016 }, 5); /* low along the rails among the buildings: closer haze than the open-air view (the automatic air view is overridden here) */
   await m10RailRun(S);
+  S.view('auto', 6); /* back to the air view over 서울역 */
   S.obj('서울역에서 본대와 합류');
   await m10MeetStation(S);
   G.menMul = 1; S.obj('숭례문 성곽 위 적 소탕');

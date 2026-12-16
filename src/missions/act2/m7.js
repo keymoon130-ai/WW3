@@ -563,6 +563,7 @@ defMission({
       setup(S) { { m7Unsquad(S); /* the build puts the squad on 세종대로: a checkpoint here moves them (it used to leave us at the map origin) */ S.player(-160, -1662, -Math.PI / 2, 34); m7Roof(); for (const v of [...G.buses, ...G.bmps]) v.remove(); m7War(S);
           squad(S, [['han', '한지운 하사', -158, -1666], ['lee', '리선우 병장', -152, -1660], ['yoon', '윤하린 중사', -156, -1650]].map(([key, name, x, z]) => ({ key, name, x, z, o: { hold: true, y: 34 } }))); } },
       async run(S) {
+        S.view('vista', 5); /* the station roof: a long look over the square and 한강대로 */
         m7Roof(); P.yawLim = null; m7RoofFall(S); /* no invisible walls: the edge is open (they got in the way of the shot); over it is a 34 m fall */
         for (const [k, x, z] of [['han', -145, -1662], ['lee', -144, -1650], ['yoon', -150, -1646]]) { const a = S.sq[k]; if (!a) continue; a.follow = null; a.hold = true; a.home = v3(x, 34, z); a.goal = v3(x, 0, z); a.wantCrouch = true; }
         S.give('atgm'); P.ammo.atgm.res = 8; S.take('rpg');
@@ -612,6 +613,7 @@ defMission({
         const land = (k, name) => (p) => { squad(S, [{ key: k, name, x: p.x + 1.2, z: p.z }]); const a = S.sq[k]; if (a) { a.hold = true; a.wantCrouch = true; } };
         for (const [k, name, dz, dl] of [['han', '한지운 하사', -4, 0.4], ['lee', '리선우 병장', 4, 1.3], ['yoon', '윤하린 중사', -4, 9]]) { const a = S.sq[k]; if (a) a.remove(); m7RopeMan(S, name, v3(top.x, top.y, top.z + dz), out, 9.2, ground, dl, land(k, name)); }
         await m7Rappel(S, { top, out, yGlass: 9.6, ground });
+        S.view('auto', 5); /* down on the street again */
         await S.say('리선우 병장', '내려왔습네다. 다들 무사합네다.', { dur: 2.2, act: 'nod' });
       },
     },

@@ -7,6 +7,7 @@ engine/04b-art.js
 engine/05-state-collision.js
 engine/06-particles.js
 engine/07-environment.js
+engine/07b-view.js
 engine/08-audio.js
 entities/01-tracers.js
 entities/02-soldier-mesh.js

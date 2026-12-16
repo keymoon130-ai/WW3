@@ -38,9 +38,7 @@ function tick(dt, rdt) {
     camera.lookAt(C.look); camera.rotation.z += (C.roll || 0) + (C.still ? 0 : Math.sin(G.time * 0.9) * 0.006);
     if (Math.abs(camera.fov - C.fov) > 0.05) { camera.fov = damp(camera.fov, C.fov, 4, rdt); camera.updateProjectionMatrix(); updateParticleScale(); }
   }
-  // shadows follow
-  const sd = G.env.sunDir || [-0.4, 1, 0.3];
-  sun.position.set(camera.position.x + sd[0] * 120, camera.position.y + sd[1] * 120, camera.position.z + sd[2] * 120); sun.target.position.copy(camera.position); sun.target.position.y = 0;
+  viewTick(rdt); /* fog by section, far plane, shadow box (07b-view.js) */
   sky.position.copy(camera.position); stars.position.copy(camera.position);
   updateHUD(rdt);
 }
