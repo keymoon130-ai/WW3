@@ -111,11 +111,11 @@ function bgWrite(t) {
   const A = b.iA.array, B = b.iB.array; A[s * 4] = t.ph; A[s * 4 + 1] = t.mv; A[s * 4 + 2] = t.cr; A[s * 4 + 3] = t.lean; B[s * 4] = t.fall * t.fdir; B[s * 4 + 1] = t.tw; B[s * 4 + 2] = t.run; B[s * 4 + 3] = 0; b.dirty = true;
 }
 function bgDrop(t) { if (t.gone) return; t.gone = true; t.alive = false; bgFreeSlot(t.b, t.slot); }
-function bgKill(t, dir) { if (!t || !t.alive) return; t.alive = false; t.deadT = 0; t.fdir = dir ?? (Math.random() < 0.65 ? 1 : -1); }
+function bgKill(t, dir) { if (!t || !t.alive) return; if (BZ.list.length) bzKilled(t); t.alive = false; t.deadT = 0; t.fdir = dir ?? (Math.random() < 0.65 ? 1 : -1); }
 /* the muzzle of a man in the world (the rifle's muzzle in the template, turned and lowered with him) */
 function bgMuzzle(t, out) { const m = t.b.tpl.muzzle, c = Math.cos(t.yaw), s = Math.sin(t.yaw); const drop = (0.95 - lerp(0.95, 0.6, t.cr)); return out.set(t.p.x + m.x * c + m.z * s, t.p.y + m.y - drop, t.p.z - m.x * s + m.z * c); }
 function bgFire(t, w, dt) {
-  if ((t.fireT -= dt) > 0) return; const fresh = !(t.burst > 0); t.burst = t.burst > 0 ? t.burst - 1 : randi(2, 5); t.fireT = t.burst > 0 ? rand(0.11, 0.16) : rand(1.3, 3.2);
+  if ((t.fireT -= dt) > 0) return; if (t.cr > 0.6) { t.fireT = 0.05; return; } /* not up yet */ const fresh = !(t.burst > 0); t.burst = t.burst > 0 ? t.burst - 1 : randi(2, 5); t.fireT = t.burst > 0 ? rand(0.11, 0.16) : rand(1.3, 3.2);
   let tx, ty, tz; const f = w.fire;
   /* a new burst at a point: aimed at a man of the other side near that point, if there is one in the background; now and then the
      burst drops him (o.killP a burst, 6 % by default), so both sides lose men out there */
@@ -128,7 +128,7 @@ function bgFire(t, w, dt) {
   if (dc > 220 * 220 && Math.random() < 0.5) return; /* far off, every other round is enough to read as fire (spares the tracer pool) */
   const hit = showShot(mz, BG._q.set(tx, ty, tz), t.team === 'enemy' ? [0.6, 1, 0.5] : [1, 0.75, 0.4]); if (!hit) return; /* no line: not fired */
   if (hit === true && t.killNow && t.tgt) { const v = t.tgt, dir = Math.sign((v.p.x - t.p.x) * Math.sin(v.yaw) + (v.p.z - t.p.z) * Math.cos(v.yaw)) || 1; t.killNow = false;
-    setGameTimeout(() => bgKill(v, dir), Math.sqrt(mz.distanceToSquared(v.p)) / 380 + 0.05); }
+    setGameTimeout(() => { if (v.act) { if (v.alive) v.act.hurt(999, null); } else bgKill(v, dir); }, Math.sqrt(mz.distanceToSquared(v.p)) / 380 + 0.05); }
   const d = BG._q.set(tx - mz.x, ty - mz.y, tz - mz.z).normalize();
   if (dc < 140 * 140) FX.muzzle(mz, d, 0.7);
   if (dc < 240 * 240 && BG.snd < 14) { BG.snd++; SFX.shot(t.team === 'enemy' ? 'enemy' : 'rifle', mz.clone()); } /* at most 14 reports a second from the whole background */
@@ -137,6 +137,9 @@ function bgFire(t, w, dt) {
 function bgFoeNear(t, f, r) {
   const L = BG.troops, n = L.length; if (!n) return null; let best = null, bd = r * r; const s0 = randi(0, n - 1);
   for (let i = 0; i < Math.min(n, 60); i++) { const u = L[(s0 + i) % n]; if (!u.alive || u.gone || u.team === t.team) continue; const dx = u.p.x - f[0], dz = u.p.z - f[2], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = u; } }
+  if (!best) for (const a of G.actors) { /* no background man there: a set-piece soldier of theirs (scripted, not yet in the private's fight) */
+    if (!a.alive || a.tier !== 'scripted' || a.team === t.team || a.team === 'civ') continue; const dx = a.pos.x - f[0], dz = a.pos.z - f[2], d = dx * dx + dz * dz;
+    if (d < bd) { bd = d; best = { p: a.pos, act: a, get alive() { return a.alive && a.tier === 'scripted'; }, get cr() { return a.crouch || 0; }, get yaw() { return a.yaw; } }; } }
   return best;
 }
 function bgTick(dt) {
@@ -157,14 +160,14 @@ function bgMove(t, dt) {
   if (t.delay > 0) t.delay -= dt;
   else if (w) {
     const gx = w.x + t.ox, gz = w.z + t.oz, dx = gx - t.p.x, dz = gz - t.p.z, d = Math.hypot(dx, dz);
-    if (t.waitT > 0) { t.waitT -= dt; cr = w.crouch === false ? 0 : 1; if (w.fire) bgFire(t, w, dt); if (t.waitT <= 0) t.i++; }
+    if (t.waitT > 0) { t.waitT -= dt; cr = w.crouch === false ? 0 : (w.fire && (t.burst > 0 || t.fireT < 0.45)) ? 0.3 : 1; /* up over the cover for a burst, down again */ if (w.fire) bgFire(t, w, dt); if (t.waitT <= 0) t.i++; }
     else if (d < 0.8 || (t.bi === t.i && G.time - t.bt > 10 && d < 3)) { if (w.wait) t.waitT = w.wait * rand(0.8, 1.25); else t.i++; }
     else { if (t.bi !== t.i) { t.bi = t.i; t.bt = G.time; }
       const want = Math.atan2(-dx, -dz), err = angDiff(t.yaw, want), full = w.run ? t.runSp : t.walk;
       const brake = w.wait || !pts[t.i + 1] ? Math.sqrt(2 * 3.2 * Math.max(0, d - 0.5)) : 99; /* easing into the stop: a step or two, not a dead halt */
       tsp = Math.min(full * clamp(0.35 + 0.65 * Math.cos(err), 0.25, 1), brake);
       const turn = clamp(err * 2.6, -2.6, 2.6) * dt * (0.4 + 0.6 * clamp(t.sp / 2, 0, 1)); t.yaw += turn; } /* a turn is an arc: slow men turn slowly */
-  } else { if (o.loop && pts.length) t.i = 0; else if (pts.length && pts[pts.length - 1].end === 'remove' && hiddenFromView(t.p)) { bgDrop(t); return; } cr = pts.length && pts[pts.length - 1].crouch ? 1 : 0; const lw = pts[pts.length - 1]; if (lw && lw.fire) bgFire(t, lw, dt); }
+  } else { if (o.loop && pts.length) t.i = 0; else if (pts.length && pts[pts.length - 1].end === 'remove' && hiddenFromView(t.p)) { bgDrop(t); return; } const lw = pts[pts.length - 1]; cr = lw && lw.crouch ? (lw.fire && (t.burst > 0 || t.fireT < 0.45) ? 0.3 : 1) : 0; if (lw && lw.fire) bgFire(t, lw, dt); }
   const acc = tsp > t.sp ? 2.6 : 4.2, prev = t.sp; t.sp += clamp(tsp - t.sp, -acc * dt, acc * dt);
   if (t.sp > 0.02) { const vx = -Math.sin(t.yaw) * t.sp * dt, vz = -Math.cos(t.yaw) * t.sp * dt; const x0 = t.p.x, z0 = t.p.z; moveCircle(t.p, vx, vz, 0.3, t.p.y, 1.7); /* full push-back: never worked through a thin wall */
     const moved = Math.hypot(t.p.x - x0, t.p.z - z0); if (moved < Math.hypot(vx, vz) * 0.3) t.sp *= 0.85; /* against a wall: slows, slides along it */

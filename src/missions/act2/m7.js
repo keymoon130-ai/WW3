@@ -355,12 +355,14 @@ defMission({
         S.hint('K21 뒤쪽 열린 램프에서 <kbd>F</kbd> · 대공미사일과 RPG를 꺼낼 수 있어요', 6);
         m7War(S);
         m7RadioNet(S, [{ id: 'r2' }, { id: 'r5' }]).next = G.time + 22;
-        // enemy infantry comes down 세종대로 in squads, not one man at a time
-        const spawns = [[-10, -210], [10, -205], [-34, -120], [34, -125], [-30, -180], [28, -175]];
-        const wave = () => { const [x, z] = pick(spawns), c = L(x, z), dst = L(rand(-14, 14), rand(-60, -40)); m7Squad(v3(c.x, 0, c.z), randi(7, 9), { dest: v3(dst.x, 0, dst.z), free: 18, tag: 'a' }); };
-        wave(); S.later(4, wave);
+        /* 세종대로 as a battle zone (9-4 step 6): their line up the avenue toward 광화문, 수방사's other squads on our flanks, squads coming
+           in from behind the blocks, a truck after the BMP; burning wrecks, smoke, mortar rounds near the line, fire from windows */
+        S.battleZone('sejong', { L, front: -50, mortX: [-40, 12],
+          enemy: { near: 18, far: G.bzFar ?? 70, activeCap: 14, killP: 0.03, nearBand: [[-38, 12, -35, -6]], farBand: [[-90, 12, -380, -50]] },
+          ally: { far: 28, handoff: 22, killP: 0.2, band: [[-70, -27, 15, 75], [7, 13, 20, 60]] },
+          srcBand: { enemy: [[-130, 120, -520, -60]], ally: [[-130, 120, 70, 190]] },
+          wrecks: [[-34, -50, 'car', 0.4], [8, -110, 'car', 2.9], [-66, -175, 'truck', 1.2], [6, -240, 'car', 1.9]], smoke: [[-70, -250], [-60, -380]] });
         let boarded = 0; const NEED = 60;
-        const waves = S.every(11, () => { if (boarded >= NEED) return true; if ((G.m7squads || []).filter((q) => q.tag === 'a' && q.m.some((a) => a.alive)).length < 3) wave(); });
         S.obj(`세종대로 사수 · 시민 탑승 (0/${NEED})`);
         // people come up out of 광화문역 and run for the buses; they bunch at the doors, push, hesitate, and squeeze in
         const door = (b, k, out) => { const lx = 1.82 + out, lz = k ? 1.35 : -6.5, c = Math.cos(b.yaw), s = Math.sin(b.yaw); return [b.pos.x + lx * c + lz * s, b.pos.z - lx * s + lz * c]; };
@@ -372,6 +374,7 @@ defMission({
           const hp = [[-60, 45, -150], [10, 35, -60], [50, 38, 20], [-30, 40, 0], [-60, 42, -90]].map(([x, y, z]) => { const p = L(x, z); return [p.x, y, p.z]; }); const h0 = L(-300, -300);
           /* the attack helicopter is not ours to fight (one launcher: the RPG for the BMP): it makes its runs, then the battalion's air-defence company
              (a 비호 at the head of the column) puts a missile into it on our call, smoke trail across 세종대로 */
+          S.zoneIntensity('sejong', 0.7, 3); /* the attack helicopter's moment: the line quietens a little so it reads */
           const ht = S.threat('heli', { x: h0.x, z: h0.z, path: hp, line: '방공 2중대, 여기 국경 3-3. 세종대로 북쪽 상공, 적 공격헬기 1대 확인된다. 격추 바란다!', done: false, mark: false, noTut: true });
           S.later(9, async () => { const v0 = G.threatV; if (v0 && v0.alive) await whenSeen(() => (v0.alive ? v0.pos : null), 12); /* shot down where we can see it */ const v = G.threatV; if (!v || !v.alive || !v.air) return; const f0 = L(8, 60), from = v3(f0.x, 4, f0.z); S.radio('방공 2중대', '국경 3-3, 여기 방공 2중대. 표적 포착, 발사한다.', { dur: 2.8 });
             new Proj('missile', from, v.pos.clone().sub(from).normalize().multiplyScalar(120), { team: 'ally', guide: () => v.pos, turn: 5, accel: 120, vmax: 300, prox: true, life: 6 });
@@ -379,11 +382,12 @@ defMission({
           await ht;
           if (boarded >= NEED) return; await S.wait(4); if (boarded >= NEED) return;
           const b0 = L(0, -230); await S.threat('bmp', { x: b0.x, z: b0.z, path: [Ls(0, -150), Ls(-3, -70)], line: '서한준! 정면 BMP! 로켓 쏴!', done: false });
+          S.zoneIntensity('sejong', 1, 4); if (boarded < NEED) S.zoneTruck('sejong', { path: [[0, -780], [0, -570], [-55, -460], [-40, -250], [-30, -140]], n: 8 }); /* from up the avenue behind 광화문, round its west side (clear of the fill blocks) */ /* after the BMP: a truckload down the west side */
         })();
         await S.until(() => boarded >= NEED || G.time - tSent > 12);
         if (boarded < NEED) { boarded = NEED; S.obj(`세종대로 사수 · 시민 탑승 (${NEED}/${NEED})`); }
-        S.stop(waves); S.stop(panic);
-        for (const v of [...G.vehicles]) if (v.alive && v.team === 'enemy') { v.remove(); v.alive = false; }
+        S.stop(panic); S.zoneEnd('sejong'); /* no more squads; the fight dies down behind us and its men go once out of sight */
+        for (const v of [...G.vehicles]) if (v.alive && v.team === 'enemy' && !v.bzKeep) { v.remove(); v.alive = false; }
         G.threatV = null; G.objPos = null;
         G.m7radio.q = G.m7radio.q.filter((x) => x.id !== 'r2' && x.id !== 'r5'); G.m7radio.next = G.time + 60;
         { const [who, txt] = M7RADIO.r4; await S.radio(who, txt, { dur: m7Dur(txt) }); }

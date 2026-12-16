@@ -38,6 +38,7 @@ game/04-input-player.js
 game/05-weapons-damage.js
 game/06-hud-pressure.js
 game/07-scripting.js
+game/07c-battle-zone.js
 game/08-missions-news.js
 game/09-squad-director.js
 game/10-realism-intel.js

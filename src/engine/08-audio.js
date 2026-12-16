@@ -151,6 +151,9 @@ const SFX = {
   objective() { tone({ dur: 0.15, f: 660, type: 'sine', gain: 0.12 }); tone({ t: 0.12, dur: 0.25, f: 990, type: 'sine', gain: 0.12 }); },
   heartbeat() { tone({ dur: 0.12, f: 55, f2: 40, gain: 0.5, wet: 0 }); tone({ t: 0.22, dur: 0.12, f: 50, f2: 38, gain: 0.35, wet: 0 }); },
   whistle(pos) { SFX.incoming(pos, 0.9); },
+  /* far rifle / MG fire, mixed down: a few dull pops off the walls, for the fire we do not play round by round */
+  farFire(pos, n = 4, mg = false) { if (!AU.ctx) return; const sp = spatial(pos, 140); if (sp.g < 0.01) return; let t = sp.d / 340;
+    for (let i = 0; i < n; i++) { noiseBurst({ t, dur: 0.08, f: Math.min(1500, sp.lp), type: 'lowpass', gain: 0.5 * sp.g, pan: sp.pan, wet: 0.8 }); if (i % 2 === 0) tone({ t, dur: 0.07, f: 95, f2: 45, gain: 0.3 * sp.g, pan: sp.pan }); t += mg ? rand(0.06, 0.08) : rand(0.09, 0.24); } },
   crackle(pos) { const sp = spatial(pos, 80); for (let i = 0; i < 12; i++) noiseBurst({ t: sp.d / 340 + rand(0, 0.8), dur: 0.03, f: 3500, type: 'highpass', gain: 0.25 * Math.max(0.15, sp.g), pan: sp.pan + rand(-0.2, 0.2), wet: 0.4 }); },
   incoming(pos, dur = 1.7) { if (!AU.ctx) return; const sp = spatial(pos, 45); const g = Math.max(0.25, sp.g); swell({ dur, f: 1500, f2: 420, type: 'sine', g0: 0.004, g1: 0.22 * g, pan: sp.pan, wet: 0.25 }); swell({ dur, f: 2800, f2: 900, noise: true, q: 3, g0: 0.002, g1: 0.5 * g, pan: sp.pan, wet: 0.3 }); swell({ t: dur * 0.55, dur: dur * 0.45, f: 300, f2: 120, noise: true, q: 1, g0: 0.01, g1: 0.6 * g, pan: sp.pan, wet: 0.2 }); },
   ring(dur = 6) { tone({ dur, f: 3800, type: 'sine', gain: 0.06, att: 0.05, wet: 0 }); },

@@ -224,7 +224,8 @@ function makeS() {
     sq: {},
     music: playMusic, stopMusic,
     env(e) { applyEnv(Object.assign({}, G.env, e)); },
-    view(k, dur) { setView(k, dur); }, /* section fog and view distance: 'ground' | 'air' | 'vista' | 'inside' | { fogD, far } | 'auto' */
+    view(k, dur) { setView(k, dur); },
+    battleZone(id, o) { return battleZone(id, o); }, zoneIntensity(id, v, sec) { zoneIntensity(id, v, sec); }, zoneAdvance(id, dz, sec) { zoneAdvance(id, dz, sec); }, zoneEnd(id, o) { zoneEnd(id, o); }, zoneTruck(id, o) { return zoneTruck(id, o); }, /* 6단계 battle zones (07c) */ /* section fog and view distance: 'ground' | 'air' | 'vista' | 'inside' | { fogD, far } | 'auto' */
   };
   return S;
 }

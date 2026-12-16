@@ -57,7 +57,7 @@ function scriptCheck(a, dt) {
 }
 /* scripted → active, where he stands: perception on, straight into the fight with the private as his last known */
 function promote(a, why = '') {
-  if (!a || !a.alive || a.tier !== 'scripted') return; a.tier = 'active'; a.scr.why = why; a.engT = G.time; a.aimHold = false;
+  if (!a || !a.alive || a.tier !== 'scripted') return; if (a.zoneCap && why !== 'hit' && why !== 'near' && a.zoneCap()) return; /* a battle zone's cap on full-AI men */ a.tier = 'active'; a.scr.why = why; a.engT = G.time; a.aimHold = false;
   a.state = 'combat'; a.knownPos = P.pos.clone(); a.target = PT; a.repath = 0; a.losT = 0; a.hold = false; a.goal = null; a.wantCrouch = Math.random() < 0.5;
   if (a.scr.o.onActive) a.scr.o.onActive(a);
   for (const b of G.actors) if (b !== a && b.alive && b.tier === 'scripted' && b.team === a.team && b.pos.distanceToSquared(a.pos) < 400) promote(b, 'mate');
@@ -87,6 +87,6 @@ function showShot(from, to, col) {
     if (t < 4 && L > 4) { if (SHOT.n >= 30) return false; continue; }
     const e = SHOT.e.copy(from).addScaledVector(d, t); tracer(from, e, col);
     if (r.c && e.distanceToSquared(camera.position) < 160 * 160) FX.dust(e.clone(), 3, r.c === 'ground' && (G.env.snow || G.env.snowGround) ? [0.85, 0.87, 0.9] : [0.5, 0.47, 0.42], 0.12);
-    return r.c ? 0.5 : true; }
+    return r.c || up ? 0.5 : true; } /* only a clean straight line counts as a hit */
   return false;
 }

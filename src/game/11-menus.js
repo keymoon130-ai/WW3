@@ -97,8 +97,9 @@ function ambientBattle(dt) {
   const E = G.env;
   if (E.flashes && Math.random() < dt * E.flashes) {
     const a = rand(0, TAU); const p = E.flashDir ? v3(P.pos.x + E.flashDir[0] * rand(200, 400) + rand(-150, 150), rand(0, 20), P.pos.z + E.flashDir[1] * rand(200, 400) + rand(-150, 150)) : v3(P.pos.x + Math.cos(a) * rand(250, 500), rand(0, 20), P.pos.z + Math.sin(a) * rand(250, 500));
+    if (!BZ.list.some((h) => h.on && h.tok === G.token && p.distanceTo(bzW(h, 0, -150)) < 200)) { /* the battle zone itself already fills that part */
     for (let i = 0; i < 3; i++) particle({ add: true, x: p.x, y: p.y + 5, z: p.z, life: 0.3, size: rand(20, 40), alpha: 0.8, color: [1, 0.6, 0.3] });
-    SFX.boomFar(p);
+    SFX.boomFar(p); }
   }
   // the whole front is fighting: distant bursts from every direction, mid-range fire, tracers in the sky
   const bat = (E.battle || 0) * 2.6 * (G.cut ? 0.6 : 1);
