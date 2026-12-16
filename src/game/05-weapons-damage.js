@@ -23,8 +23,10 @@ function updateWeapon(dt) {
   } else if (id === 'atgm' && ctl && st.mag > 0 && P.switchT <= 0 && P.reloadT <= 0) {
     /* every enemy armoured vehicle in range wears a box (jvBox); put the cross inside one and the seeker starts: 삑 삑 삑 삑 … 삐비빅 → LOCK.
        Keep it in the box till then; lose it and the count drains back. Locked, it stays locked while the box stays on screen. */
-    const cx = innerWidth / 2, cy = innerHeight / 2; let best = null, bd = 1e9;
-    for (const v of G.vehicles) { const b = jvBox(v); if (!b) continue; const dx = Math.abs(b.x - cx), dy = Math.abs(b.y - cy); if (dx < b.w / 2 + 6 && dy < b.h / 2 + 6 && dx + dy < bd) { bd = dx + dy; best = v; } }
+    /* only through the sight (right click): the seeker is in the command unit's optics; let the sight go and the lock goes with it (2026-12-16 user: it locked just from the crosshair) */
+    const cx = innerWidth / 2, cy = innerHeight / 2, sight = P.ads > 0.8; let best = null, bd = 1e9;
+    if (!sight && P.lockTgt) { P.lockTgt = null; P.lockT = 0; P.jvN = 0; }
+    if (sight) for (const v of G.vehicles) { const b = jvBox(v); if (!b) continue; const dx = Math.abs(b.x - cx), dy = Math.abs(b.y - cy); if (dx < b.w / 2 + 6 && dy < b.h / 2 + 6 && dx + dy < bd) { bd = dx + dy; best = v; } }
     if (P.lockTgt && (!P.lockTgt.alive || !jvBox(P.lockTgt))) { P.lockTgt = null; P.lockT = 0; }
     if (best && !P.lockTgt) { if (P.lockSeek !== best) { P.lockSeek = best; P.lockT = 0; P.jvN = 0; } P.lockT += dt;
       const beats = [0.05, 0.42, 0.79, 1.16, 1.5, 1.58, 1.66]; /* 삑 삑 삑 삑, then 삐비빅 */

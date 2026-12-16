@@ -549,11 +549,17 @@ defMission({
           for (let i = 0; i < 4; i++) setGameTimeout(() => tracer(g.clone(), aim.clone().add(v3(rand(-6, 6), rand(-6, 6), rand(-6, 6))), [1, 0.5, 0.25], 520), i * 0.08); });
         /* their column on 한강대로, out of the open door (it looks east across the avenue): a long line of tanks and BMPs ahead of us, which we
            overtake low and fast — no longer nine strays scattered over a kilometre */
-        { const qH = hgQ(H.pos, RT.sSta + HQ0 + 95); for (let i = 0; i < 16; i++) { const q = qH - 380 - i * rand(34, 46), ln = [7, 11, 3.5][i % 3] + rand(-0.6, 0.6), p = hgPath(q, ln), pts2 = []; for (let qq = q - 20; qq > q - 900; qq -= 20) { const e = hgPath(qq, ln); pts2.push([e.x, e.z]); }
-          const v = new Vehicle(i % 3 === 1 ? 'tank' : i % 3 === 2 ? 'bmp' : 'tank', p.x, p.z, { team: 'enemy', speed: rand(5.5, 7.5), armed: false, path: pts2 }); v.yaw = p.yaw + Math.PI; v.m.root.rotation.y = v.yaw; } }
+        { const qH = hgQ(H.pos, RT.sSta + HQ0 + 95), col = []; for (let i = 0; i < 16; i++) { const q = qH - 380 - i * rand(34, 46), ln = [7, 11, 3.5][i % 3] + rand(-0.6, 0.6), p = hgPath(q, ln), pts2 = []; for (let qq = q - 20; qq > q - 900; qq -= 20) { const e = hgPath(qq, ln); pts2.push([e.x, e.z]); }
+          const v = new Vehicle(i % 3 === 1 ? 'tank' : i % 3 === 2 ? 'bmp' : 'tank', p.x, p.z, { team: 'enemy', speed: rand(5.5, 7.5), armed: false, path: pts2 }); v.yaw = p.yaw + Math.PI; v.m.root.rotation.y = v.yaw; col.push(v); }
+          /* and more of them parked nose to tail on both carriageways from 남영 to 삼각지, tanks and self-propelled guns, shelling the blocks
+             either side as we go over: façades blown out, concrete coming down (2026-12-16 user) */
+          for (let i = 0; i < 26; i++) { const q = qH - 120 - i * rand(26, 34), ln = [-11, -4.5, 4.5, 11][i % 4] + rand(-0.8, 0.8), p = hgPath(q, ln), spg = i % 3 === 1; if (Math.hypot(p.x + 145, p.z + 1660) < 700) continue; /* none near 용산역: the roof fight is its own */
+            const v = new Vehicle('tank', p.x, p.z, { team: 'enemy', speed: 0, armed: false, color: spg ? 0x666b62 : undefined }); v.yaw = p.yaw + (ln < 0 ? Math.PI : 0) + rand(-0.15, 0.15); v.m.root.rotation.y = v.yaw; v.stopped = true; if (spg) m7Spg(v); col.push(v); }
+          const guns = m7AvenueGuns(S, H, col); S.until(() => !P.ride || P.ride.obj !== H.root).then(() => S.stop(guns)); }
         S.later(6, () => S.radio('독수리 1', '경부선 따라 남하 중. 지상 대공 사격 다수, 기동한다!', { dur: 3 }));
         S.later(20, () => S.say('리선우 병장', '문 밖 보십시오, 한강대로… 전부 적 전차입네다.', { dur: 2.8, act: 'point' }));
         S.later(34, () => S.radio('독수리 1', '용산역 옥상에 내려 준다. 광장에 적 기갑, 민간 수송 차량 통과 중이다!', { dur: 3.2 }));
+        S.later(41, () => { if (P.ride && P.ride.obj === H.root) m7Dogfight(S, H); }); /* their jets and ours past the door, then the wake (2026-12-16 user) */
         await flyPath(H, pts, { speed: 40, acc: 5.5, dec: 3.5, maxRate: 0.7, turn: 1.3, slow: [190, 11], faceEnd: Math.PI, faceDist: 60, endSpeed: 0.2, hold: false, at: 100 }); /* on the roof 100 s after lifting: the radio on the way is timed on it */
         S.stop(flak); S.stop(regen); G.hitMul = 1;
         G.m7hov = m7Hover(H, v3(-165, 36.1, -1676), Math.PI); H.calm = true; G.shake += 0.25; SFX.impact(H.pos);
@@ -575,20 +581,20 @@ defMission({
         m7Roof(); P.yawLim = null; m7RoofFall(S); /* no invisible walls: the edge is open (they got in the way of the shot); over it is a 34 m fall */
         for (const [k, x, z] of [['han', -145, -1662], ['lee', -144, -1650], ['yoon', -150, -1646]]) { const a = S.sq[k]; if (!a) continue; a.follow = null; a.hold = true; a.home = v3(x, 34, z); a.goal = v3(x, 0, z); a.wantCrouch = true; }
         S.give('atgm'); P.ammo.atgm.res = 8; S.take('rpg');
-        await S.say('한지운 하사', '서한준, 유도탄! 옥상 끝에 붙어! 광장에 적 전차, 버스 지나갈 길 막고 있다!', { dur: 3, act: 'point' });
+        S.say('한지운 하사', '서한준, 유도탄! 옥상 끝에 붙어! 광장에 적 전차, 버스 지나갈 길 막고 있다!', { dur: 3, act: 'point' }); /* not waited on: their armour is already rolling in as he says it */
         const NEED = 4; let killed = 0; const objT = () => S.obj(`용산역 광장 적 기갑 격파 (${Math.min(NEED, killed)}/${NEED}) — 수송 차량 엄호`);
-        objT(); S.hint('<kbd>3</kbd> 유도탄 · 전차의 네모 박스를 조준점 안에 넣고 기다리면 잠금(LOCK) → <kbd>좌클릭</kbd> 발사', 7);
+        objT(); S.hint('<kbd>3</kbd> 유도탄 · <kbd>우클릭</kbd> 조준 · 전차의 네모 박스를 조준점 안에 넣고 기다리면 잠금(LOCK) → <kbd>좌클릭</kbd> 발사', 7);
         /* the transports: buses and army trucks full of people, down 23길 under the station front and away south */
         const trans = []; const tPath = [[-107, -1560], [-94, -1552], [-50, -1551], [-14, -1544], [-11, -1450], [-11, -1100]];
         for (let i = 0; i < 7; i++) S.later(2 + i * 6.5, () => { const kind = i % 3 === 2 ? 'truck' : 'bus', z = -1835 - (i % 2) * 6; const v = new Vehicle(kind, -107, z, { team: 'ally', armed: false, invuln: true, speed: 7.5, yieldPeople: false, color: kind === 'bus' ? pick([0x2a5aa8, 0x2f8a4a, 0xc8b030]) : 0x4d5340, path: tPath.map(([x, z2]) => [x, z2]) });
           v.yaw = Math.PI; v.m.root.rotation.y = v.yaw; v.o.onArrive = (x) => x.remove(); trans.push(v); });
         /* their armour comes down 한강대로 from 삼각지 and swings into the station street to cut the road */
         const foes = [];
-        const foe = (kind, pts, delay) => S.later(delay, () => { const v = new Vehicle(kind, pts[0][0], pts[0][1], { team: 'enemy', speed: 9, armed: true, reload: kind === 'tank' ? 6 : 3, range: 240, hp: kind === 'tank' ? 800 : 380, path: pts.slice(1) });
+        const foe = (kind, pts, delay) => S.later(delay, () => { const v = new Vehicle(kind, pts[0][0], pts[0][1], { team: 'enemy', speed: 11, armed: true, reload: kind === 'tank' ? 6 : 3, range: 240, hp: kind === 'tank' ? 800 : 380, path: pts.slice(1) });
           v.yaw = Math.PI; v.m.root.rotation.y = Math.PI; v.o.onDeath = () => { killed++; objT(); m7Pin(v); }; foes.push(v); });
         /* they come out from behind the blocks on 한강대로 and stop on the station front where the roof can see them (before, they stopped
            on 한강대로 south of the square, which the towers by the station hide from the roof: nothing to shoot at) */
-        foe('tank', [[8, -1790], [7, -1700], [4, -1664], [-12, -1652]], 0); foe('bmp', [[11, -1815], [8, -1700], [-8, -1668], [-34, -1666]], 2); foe('tank', [[6, -1840], [10, -1700], [12, -1645], [13, -1622]], 5); foe('bmp', [[11, -1865], [8, -1700], [-10, -1669], [-62, -1667]], 8); foe('tank', [[7, -1890], [5, -1700], [1, -1661]], 12); /* in sooner: the roof used to wait half a minute for anything to shoot at */
+        foe('tank', [[8, -1745], [7, -1700], [4, -1664], [-12, -1652]], 0); foe('bmp', [[11, -1755], [8, -1700], [-8, -1668], [-34, -1666]], 1); foe('tank', [[6, -1765], [10, -1700], [12, -1645], [13, -1622]], 2.2); foe('bmp', [[11, -1775], [8, -1700], [-10, -1669], [-62, -1667]], 3.4); foe('tank', [[7, -1785], [5, -1700], [1, -1661]], 4.6); /* in at once: they start just behind the blocks (2026-12-16 user: still too long a wait), all on the station front within about 12 s */
         /* their gunners firing at the transports (scripted rounds landing round the buses: the buses are what they want) */
         const shots = S.every(1.6, () => { const live = foes.filter((v) => v.alive && v.pi >= (v.path ? v.path.length - 1 : 0)); const t = trans.filter((v) => v.alive && v.m.root.parent); if (!live.length || !t.length) return; const s = pick(live), b = pick(t);
           const p = b.pos.clone().add(v3(rand(-8, 8), 0.5, rand(-10, 10))); tracer(s.pos.clone().add(v3(0, 2.4, 0)), p, [1, 0.7, 0.3], 600); setGameTimeout(() => { explode(p, { noPlayer: true, size: 2.4, dmg: 0, vdmg: 0, radius: 1 }); }, 0.25); });
@@ -600,6 +606,7 @@ defMission({
           for (const v of foes) if (v.alive) { S.later(rand(0, 1.5), () => { if (v.alive) { explode(v.pos.clone().add(v3(0, 1.5, 0)), { noPlayer: true, size: 3.5, dmg: 0, vdmg: 0 }); v.hurt(99999, 'explosive'); } }); } await S.wait(2); }
         await S.until(() => trans.every((v) => !v.alive || !v.m.root.parent || v.m7pin || v.pos.z > -1560) || G.time - t0 > 110);
         for (const a of aliveEnemies()) if (a.pos.distanceTo(P.pos) > 25) a.hurt(9999);
+        m7K808In(S, true); /* they set off as the call comes and wait at the end of 한강대로 till we are on the rope (2026-12-16 user: the wait for them at the bottom was too long) */
         await S.radio('수도방위사령부', '용산역, 수송 제대 통과 확인. 기동수색 K808 3대가 그쪽으로 간다. 내려와서 합류하라.', { dur: 4 });
         S.take('atgm'); S.give('rifle');
       },
@@ -613,9 +620,11 @@ defMission({
         const top = v3(-137.4, 34, -1655), out = v3(1, 0, 0), ground = G.groundAt(-136, -1655) + 0.3;
         /* the ropes go over the edge: three lines, made off to the rooftop plant */
         for (const dz of [-4, 4]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6), mat('m7rope', { color: 0x2c4a2a, rough: 0.8 })); r.position.set(top.x + 0.35, (top.y + ground) / 2, top.z + dz); r.scale.y = top.y - ground; G.world.add(r); }
+        if (!(M7.k3 && M7.k3tok === G.token && M7.k3.every((v) => v.alive))) m7K808In(S, true); /* from a checkpoint here: they set off now (normally on the radio call at the end of the roof fight) */
         await S.say('한지운 하사', '엘리베이터는 없다. 로프로 내려간다. 유리 밟고, 끊어서.', { dur: 3, act: 'point' });
         G.objPos = null; S.obj('레펠 하강 — 옥상 끝 로프'); await S.use(top.clone().add(v3(-1.2, 1, 0)), '레펠 하강', 2.4);
         S.stop(fall);
+        M7.k3go = true; /* the K808s go on into 23길 now: by the time we are down they are turning in */
         for (const v of [...G.vehicles]) if (v.team === 'enemy' && !v.alive && v.pos.x > -100 && v.pos.x < 25 && v.pos.z < -1600 && v.pos.z > -1720) v.remove(); /* the wrecks on the station front go while our back is to them on the rope (the K808s come in that way) */
         /* the squad goes over beside us: 한지운 left, 리선우 right, 윤하린 after us on our line */
         const land = (k, name) => (p) => { squad(S, [{ key: k, name, x: p.x + 1.2, z: p.z }]); const a = S.sq[k]; if (a) { a.hold = true; a.wantCrouch = true; } };
@@ -631,13 +640,9 @@ defMission({
           squad(S, [['han', '한지운 하사', -130, -1650], ['lee', '리선우 병장', -130, -1660], ['yoon', '윤하린 중사', -127, -1655]].map(([key, name, x, z]) => ({ key, name, x, z, o: { hold: true } }))); } },
       async run(S) {
         S.obj('기동수색 K808 합류'); followMode(S, ['han', 'lee', 'yoon'], false);
-        const enter = [[-9, -2060], [-9, -1730], [-14, -1676], [-30, -1658], [-70, -1655], [-93, -1651], [-103, -1640]], stops = [-1590, -1610, -1631];
-        /* a wreck left on 한강대로 by the roof fight would sit across the column's way in: cleared while we were on the roof */
-        for (const v of [...G.vehicles]) if (v.team === 'enemy' && ((Math.abs(v.pos.x + 9) < 9 && v.pos.z < -1720 && v.pos.z > -2140) || (v.pos.x > -100 && v.pos.x < 25 && v.pos.z < -1600 && v.pos.z > -1720))) v.remove(); /* and the ones killed on the station front, across 23길 */
-        const ks = stops.map((sz, i) => { const p0 = v3(-9, 0, -1900 - i * 24); const pts = [...enter.slice(1), [-104, sz]]; /* they start closer and quicker: the wait for them was too long */
-          const v = S.allyBMP(p0.x, p0.z, Math.PI, { k808: true, invuln: true, speed: 15, sam: false, rpg: false, path: pts, armed: true }); v.o.acc = 1.8; v.o.noDetour = true; giArrivalFX(v); v.m7stop = sz; return v; });
-        const mine = ks[2]; M7.k3 = ks;
-        S.later(3, () => S.radio('기동수색 1호차', '용산역, 여기 수색 1호차. 23길 진입 중. 20초.', { dur: 2.6 }));
+        /* they set off as we went over the edge on the rope (2026-12-16 user: the wait at the bottom was too long); from a checkpoint here, now */
+        const ks = M7.k3 && M7.k3tok === G.token && M7.k3.every((v) => v.alive) ? M7.k3 : m7K808In(S);
+        const mine = ks[2];
         { const t0 = G.time; await S.until(() => ks.every((v) => v.pi >= v.path.length - 1 && (v.cs || 0) < 0.4) || G.time - t0 > 70); }
         for (const v of ks) { v.stopped = true; v.speed = 0; }
         await S.say('한지운 하사', '마지막 차! 뒤로 타!', { dur: 1.8, act: 'beckon' });

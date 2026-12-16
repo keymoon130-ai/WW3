@@ -169,7 +169,7 @@ function m7HeliPose(H, p, dt) {
   { const fx = -Math.sin(H.yaw), fz = -Math.cos(H.yaw), inp = H.attIn; H.attIn = null; let aF, aR, vF;
     if (inp) ({ aF, aR, vF } = inp); else { const v = H.pv && dt > 0 ? p.clone().sub(H.pv).divideScalar(dt) : v3(); vF = v.x * fx + v.z * fz; aF = -vF * 1.2; aR = -(v.x * -fz + v.z * fx) * 1.2; }
     H.pv = (H.pv || v3()).copy(p); const att = heliAtt(H.att || (H.att = {}), dt, aF, aR, vF, { calm: H.landed ? 0 : aboard ? 0.5 : 1 });
-    H.pitch = att.pitch + (H.pitchBias || 0); H.roll = att.roll; H.dy = H.landed ? 0 : att.dy; }
+    H.pitch = att.pitch + (H.pitchBias || 0); H.roll = att.roll + (H.rollAdd || 0); H.dy = H.landed ? 0 : att.dy; }
   H.root.position.set(p.x + Math.cos(H.yaw) * lat, p.y + up + H.dy, p.z - Math.sin(H.yaw) * lat);
   H.root.rotation.set(H.pitch, H.yaw, H.roll); /* roll: positive is the left side down */
   /* sat inside her: the view leans only with part of her smoothed bank and nose (turns, speeding up, slowing); her drift and bob stay out of it, and are damped while we ride */
@@ -324,4 +324,106 @@ function m7RopeMan(S, name, top, out, yGlass, ground, delay, done) {
     if (m.armL) { m.armL.quaternion.setFromAxisAngle(v3(1, 0, 0), -2.6); m.armR.quaternion.setFromAxisAngle(v3(1, 0, 0), -0.4); }
     rope.position.set(top.x + out.x * 0.35, (top.y + Math.max(ground, y - 0.4)) / 2, top.z + out.z * 0.35); rope.scale.y = Math.max(0.1, top.y - Math.max(ground, y - 0.4)); });
   return rope;
+}
+
+/* ---------------- 2026-12-16: 경부선 flight set pieces (user) ---------------- */
+/* concrete falling off a hit façade: chunks of wall tumbling down (one instanced mesh, 320 pieces, the oldest reused), each with a
+   streak of dust; they settle on the ground and stay a while */
+function m7Debris(p, nrm, n = 12, size = 1) {
+  let D = G.m7deb; if (!D || D.tok !== G.token) { const geo = new THREE.BoxGeometry(1, 1, 1), im = new THREE.InstancedMesh(geo, mat('m7debris', { map: 'concrete', color: 0x9a948a, rough: 0.95 }), 320);
+    im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); im.count = 320; im.castShadow = true; im.frustumCulled = false; const M0 = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < 320; i++) im.setMatrixAt(i, M0); G.world.add(im);
+    D = G.m7deb = { tok: G.token, im, k: 0, P: [], q: new THREE.Quaternion(), e: new THREE.Euler(), m: new THREE.Matrix4(), s: v3() };
+    G.updaters.push((dt) => { if (G.m7deb !== D || G.token !== D.tok) return true; if (!dt) return; let dirty = false;
+      for (const a of D.P) { if (!a.on) continue; dirty = true; a.t += dt;
+        if (!a.rest) { a.v.y -= 9.8 * dt; a.p.addScaledVector(a.v, dt); a.r.x += a.w.x * dt; a.r.y += a.w.y * dt; a.r.z += a.w.z * dt; const g = G.groundAt(a.p.x, a.p.z) + a.sc * 0.4;
+          if (a.p.y < g) { a.p.y = g; if (Math.abs(a.v.y) > 4) { a.v.y *= -0.25; a.v.x *= 0.5; a.v.z *= 0.5; a.w.multiplyScalar(0.4); particle({ x: a.p.x, y: g, z: a.p.z, vy: 1, life: 1.6, size: a.sc * 1.5, size1: a.sc * 4, alpha: 0.35, color: [0.6, 0.57, 0.52] }); } else a.rest = true; }
+          else if (Math.random() < 0.35) particle({ x: a.p.x, y: a.p.y, z: a.p.z, vy: -1, life: 1.2, size: a.sc * 0.8, size1: a.sc * 2.2, alpha: 0.22, color: [0.62, 0.6, 0.55], grav: 2 }); }
+        const s = a.t > a.life ? Math.max(0, 1 - (a.t - a.life)) : 1; if (s <= 0) a.on = false;
+        D.e.set(a.r.x, a.r.y, a.r.z); D.q.setFromEuler(D.e); D.m.compose(a.p, D.q, D.s.set(a.sx * s, a.sy * s, a.sz * s)); D.im.setMatrixAt(a.i, D.m); }
+      if (dirty) D.im.instanceMatrix.needsUpdate = true; }); }
+  for (let j = 0; j < n; j++) { const i = D.k; D.k = (D.k + 1) % 320; const sc = rand(0.35, 1.5) * size;
+    const a = D.P[i] || (D.P[i] = { i, p: v3(), v: v3(), r: v3(), w: v3() }); a.on = true; a.rest = false; a.t = 0; a.life = rand(14, 24); a.sc = sc; a.sx = sc * rand(0.6, 1.4); a.sy = sc * rand(0.4, 1); a.sz = sc * rand(0.6, 1.4);
+    a.p.set(p.x + rand(-2, 2), p.y + rand(-1.5, 2.5), p.z + rand(-2, 2)).addScaledVector(nrm, 0.8); a.v.set(nrm.x * rand(2, 9) + rand(-2, 2), rand(-1, 4), nrm.z * rand(2, 9) + rand(-2, 2)); a.r.set(rand(0, 6), rand(0, 6), rand(0, 6)); a.w.set(rand(-4, 4), rand(-4, 4), rand(-4, 4)); }
+  /* the cloud of dust and the cascade of grit down the face */
+  for (let j = 0; j < 14; j++) particle({ x: p.x + rand(-2, 2), y: p.y + rand(-1, 2), z: p.z + rand(-2, 2), vx: nrm.x * rand(1, 4), vy: rand(-0.5, 1.5), vz: nrm.z * rand(1, 4), life: rand(2.5, 4.5), size: 2, size1: rand(7, 11), alpha: 0.4, color: [0.55, 0.52, 0.47], drag: 0.6 });
+  for (let j = 0; j < 10; j++) particle({ x: p.x + rand(-3, 3), y: p.y, z: p.z + rand(-3, 3), vy: -rand(2, 6), life: rand(2, 3.5), size: 0.6, size1: 2.5, alpha: 0.3, color: [0.6, 0.58, 0.53], grav: 6, drag: 0.2 });
+}
+/* an enemy self-propelled howitzer on a tank hull: a big boxy turret and a long gun (2S19 build) */
+function m7Spg(v) { const t = v.m.turret, b = v.m.barrel; if (!t || !b) return v; const m = mat('m7spg', { color: 0x666b62, rough: 0.85, metal: 0.1 });
+  const box = (w, h, d, x, y, z) => { const me = new THREE.Mesh(boxGeo(w, h, d), m); me.position.set(x, y, z); me.castShadow = true; t.add(me); };
+  box(2.5, 1.15, 3.3, 0, 0.55, 0.55); box(2.3, 0.25, 0.9, 0, 1.2, 1.4); box(0.5, 0.5, 0.5, 0.7, 1.35, -0.2); b.scale.z = 1.45; b.position.y += 0.25; v.spg = true; return v; }
+/* their armour packs 한강대로 and shells the blocks either side: a muzzle flash and a round slamming into a façade, the wall blowing out
+   and coming down. Only near us (within 700 m of the helicopter) */
+function m7AvenueGuns(S, H, list) {
+  const tok = G.token; let cd = 0;
+  return S.every(0.12, () => { if (G.token !== tok || !H.root.parent) return true; if ((cd -= 0.12) > 0) return;
+    const near = list.filter((v) => v.alive && v.pos.distanceTo(H.pos) < 700); if (!near.length) return; const v = pick(near); cd = rand(0.25, 0.6);
+    const side = Math.random() < 0.5 ? -1 : 1, fwd = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), d = v3(-fwd.z * side, 0, fwd.x * side).addScaledVector(fwd, rand(-0.6, 0.6)).normalize();
+    const mz = (v.m.muzzle ? v.m.muzzle.getWorldPosition(v3()) : v.pos.clone().add(v3(0, 2.4, 0))); d.y = rand(0.05, 0.4); d.normalize();
+    const h = rayWorld(mz, d, 220, true); if (!h.c || h.c.max.y < 7) return; const p = mz.clone().addScaledVector(d, h.t), nrm = (h.n ? h.n.clone() : d.clone().negate()); nrm.y = 0; nrm.normalize();
+    if (v.m.turret) v.m.turret.rotation.y = Math.atan2(-d.x, -d.z) - v.yaw; /* the turret swings onto it */
+    FX.muzzle && FX.muzzle(mz, d, v.spg ? 3.2 : 2.4); flashLight(mz.clone(), 0xffc070, v.spg ? 9 : 6); SFX.shot('cannon', mz); for (let i = 0; i < 8; i++) particle({ x: mz.x, y: mz.y, z: mz.z, vx: d.x * rand(4, 12) + rand(-3, 3), vy: rand(0, 3), vz: d.z * rand(4, 12) + rand(-3, 3), life: rand(1, 2.2), size: 1.2, size1: 5, alpha: 0.35, color: [0.7, 0.68, 0.64] });
+    tracer(mz.clone(), p.clone(), [1, 0.75, 0.4], 900);
+    setGameTimeout(() => { if (G.token !== tok) return; G.m7hit = { p: p.clone(), from: mz.clone(), t: G.time }; explode(p.clone(), { noPlayer: true, size: v.spg ? 3.4 : 2.4, dmg: 0, vdmg: 0, radius: 1 }); m7Debris(p, nrm, v.spg ? 18 : 11, v.spg ? 1.3 : 1);
+      if (Math.random() < 0.3) addEmitter(p.clone().addScaledVector(nrm, 0.5), 'smoke', 1.4, 6, 40); }, h.t / 900); });
+}
+/* their jets and ours, low and right beside the door, head-on past us: their pair first, guns going at us as they come, ours on
+   their tails firing; one of theirs comes apart as it goes by. Their wake hits us a moment after the last one passes */
+function m7Dogfight(S, H) {
+  const tok = G.token, fwd = v3(-Math.sin(H.yaw), 0, -Math.cos(H.yaw)), left = v3(-Math.cos(H.yaw), 0, Math.sin(H.yaw)), h0 = H.pos.clone(), hv = 38;
+  const sp = 215, meet = 1500 / (sp + hv), mp = h0.clone().addScaledVector(fwd, hv * meet); /* where we will be when they go by */
+  const jets = [['enemy', 34, 2, 0], ['enemy', 50, 7, 0.45], ['ally', 30, -1, 1.25], ['ally', 46, 5, 1.6]].map(([team, lat, up, lag], i) => {
+    const j = makeJetMesh(team === 'enemy' ? 0x5a6066 : 0x6e747a); j.root.rotation.order = 'YXZ'; G.world.add(j.root); const yaw = Math.atan2(fwd.x, fwd.z); /* flying the other way */
+    return { j, team, lat, up, lag, i, yaw, ph: rand(0, 6), t: -lag, voice: null, fire: 0, dead: false, vy: 0, spin: 0 }; });
+  S.later(meet - 1.2, () => { if (G.token === tok) S.sayBg('한지운 하사', '전투기! 바로 옆!', { dur: 1.4 }); });
+  let T = 0, upset = false; G.m7dog = jets; /* for the test shots */
+  G.updaters.push((dt) => {
+    if (G.token !== tok || G.mode !== 'play') { for (const q of jets) { G.world.remove(q.j.root); if (q.voice) q.voice.stop(); } return true; } if (!dt) return; T += dt; let alive = 0;
+    for (const q of jets) { q.t += dt; const r = q.j.root; if (q.t < -0.2 && !r.visible) continue;
+      const s = (q.t - meet) * sp, w = Math.sin(q.t * 1.7 + q.ph), wv = Math.cos(q.t * 1.3 + q.ph);
+      if (!q.dead) { r.position.copy(mp).addScaledVector(fwd, -s).addScaledVector(left, q.lat + w * 9).add(v3(0, q.up + wv * 4, 0)); /* jinking: weaving and bobbing as they fight */
+        { const top = skyTop(r.position.x, r.position.z, 14) + 7, la = skyTop(r.position.x - fwd.x * 120, r.position.z - fwd.z * 120, 14) + 7; q.lift = Math.max(top, la, q.lift > r.position.y ? q.lift - 25 * dt : 0); if (r.position.y < q.lift) r.position.y = q.lift; } /* never through a block: up over the tall ones, from the first frame */
+        r.rotation.set(-wv * 0.12, q.yaw + Math.PI, -Math.cos(q.t * 1.7 + q.ph) * 0.9); }
+      else { q.vy -= 9.8 * dt; r.position.addScaledVector(fwd, -sp * 0.8 * dt); r.position.y += q.vy * dt; q.spin += dt * 5; r.rotation.z = q.spin; r.rotation.x = Math.min(0.9, r.rotation.x + dt * 0.4);
+        if (Math.random() < 0.9) particle({ x: r.position.x, y: r.position.y, z: r.position.z, life: 2.5, size: 2, size1: 7, alpha: 0.5, color: [0.2, 0.2, 0.2] }); if (Math.random() < 0.7) particle({ add: true, x: r.position.x, y: r.position.y, z: r.position.z, life: 0.4, size: 2, size1: 3, color: [1, 0.6, 0.25] });
+        if (r.position.y < G.groundAt(r.position.x, r.position.z) + 2) { explode(r.position.clone(), { noPlayer: true, size: 5, dmg: 0, vdmg: 0 }); addEmitter(r.position.clone(), 'fire', 2, 20, 100); addEmitter(r.position.clone().add(v3(0, 4, 0)), 'smoke', 2.5, 4, 140); G.world.remove(r); if (q.voice) q.voice.stop(); q.gone = true; } }
+      if (q.gone) continue; if (Math.abs(s) < 2500) alive++;
+      if (!q.voice && r.position.distanceTo(P.pos) < 1400) q.voice = jetVoice(); if (q.voice) q.voice.update(r.position, dt);
+      if (!q.dead && Math.random() < 0.7) particle({ x: r.position.x, y: r.position.y, z: r.position.z, life: 0.5, size: 1.2, size1: 2.6, alpha: 0.12, color: [0.85, 0.85, 0.85] });
+      /* guns: theirs at us as they close (rounds going past the door), ours at their pair ahead of them */
+      if (!q.dead && (q.fire -= dt) <= 0) { const ahead = r.position.clone().addScaledVector(fwd, -1), nose = r.position.clone().addScaledVector(fwd, -6);
+        let aim = null; if (q.team === 'enemy' && s < -200 && s > -1200) aim = H.pos.clone().add(v3(rand(-14, 14), rand(-6, 10), rand(-14, 14)));
+        else if (q.team === 'ally') { const e = jets.find((x) => x.team === 'enemy' && !x.dead && !x.gone && x.lat === (q.lat > 40 ? 50 : 34)); if (e && Math.abs(s) < 1500) aim = e.j.root.position.clone().add(v3(rand(-6, 6), rand(-4, 4), rand(-6, 6))); }
+        if (aim) { q.fire = rand(0.9, 1.6); for (let k = 0; k < 14; k++) setGameTimeout(() => { if (G.token !== tok || q.dead) return; const a = q.j.root.position.clone().addScaledVector(fwd, -6); tracer(a, aim.clone().add(v3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), q.team === 'enemy' ? [1, 0.45, 0.3] : [1, 0.85, 0.45], 1100); if (k % 2 === 0) SFX.shot('hmg', a); }, k * 0.035); }
+        else q.fire = 0.2; }
+      /* the near enemy comes apart right as it is level with the door: our lead's burst catches it */
+      if (q.team === 'enemy' && q.lat === 34 && !q.dead && s > 15) { q.dead = true; q.vy = 3; r.userData.noGuard = true; explode(r.position.clone(), { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); SFX.explosion(r.position.clone(), 2); G.shake += 0.5; S.sayBg('리선우 병장', '하나 떨어졌습네다!', { dur: 1.5 }); }
+    }
+    /* the wake: the moment the last of them is past */
+    if (!upset && jets.every((q) => q.gone || q.dead || (q.t - meet) * sp > 60)) { upset = true; m7Wake(S, H); }
+    if (T > 26 || (upset && !alive)) { for (const q of jets) if (!q.gone) { G.world.remove(q.j.root); if (q.voice) q.voice.stop(); } return true; }
+  });
+}
+/* thrown by their wake: she snaps round, rolls hard and drops, the caution tone going 삑삑삑삑, then the pilot catches her */
+function m7Wake(S, H) {
+  const tok = G.token, dir = Math.random() < 0.5 ? -1 : 1; H.upset = { t: 0, T: 4.6, spin: dir * Math.PI * 2 * 1.15, roll: 0.5 * dir, drop: 9 };
+  G.shake += 1.2; S.blur && S.blur(0.8, 0.4); SFX.impact && SFX.impact(H.pos); S.radio('독수리 1', '후류다! 꽉 잡아!', { dur: 1.6 });
+  let t = 0, nb = 0; G.updaters.push((dt) => { if (G.token !== tok) return true; t += dt; if (t > 6.4) { if (S.blur) S.blur(0, 0.6); return true; }
+    if (t >= nb) { for (let k = 0; k < 4; k++) setGameTimeout(() => jvBeep(1480, 0.075, 1.3), k * 0.12); nb += 0.72; } G.shake = Math.max(G.shake, t < 4.6 ? 0.35 : 0); });
+  S.later(5.2, () => { if (G.token === tok) S.radio('독수리 1', '…잡았다. 기체 이상 없다, 계속 간다.', { dur: 2.4 }); });
+}
+
+/* the 기동수색 K808s that take us off at 용산역: in from 삼각지 down 한강대로 and round into 23길, stopping one behind the other */
+function m7K808In(S, hold) {
+  const enter = [[-9, -2060], [-9, -1730], [-14, -1676], [-30, -1658], [-70, -1655], [-93, -1651], [-103, -1640]], stops = [-1590, -1610, -1631];
+  /* a wreck left on 한강대로 by the roof fight would sit across the column's way in, and the ones killed on the station front across 23길: cleared while our back is to them */
+  for (const v of [...G.vehicles]) if (v.team === 'enemy' && ((Math.abs(v.pos.x + 9) < 9 && v.pos.z < -1720 && v.pos.z > -2140) || (!hold && v.pos.x > -100 && v.pos.x < 25 && v.pos.z < -1600 && v.pos.z > -1720))) v.remove();
+  const ks = stops.map((sz, i) => { const p0 = v3(-9, 0, -1812 - i * 20); const pts = [...enter.slice(1), [-104, sz]]; /* close enough to be turning in by the time we are off the rope */
+    const v = S.allyBMP(p0.x, p0.z, Math.PI, { k808: true, invuln: true, speed: 17, sam: false, rpg: false, path: pts, armed: true }); v.o.acc = 1.8; v.o.noDetour = true; giArrivalFX(v); v.m7stop = sz; return v; });
+  M7.k3 = ks; M7.k3tok = G.token;
+  /* hold: they wait on 한강대로 short of 23길 (the wrecks on the station front go when our back is turned on the rope); M7.k3go sends them on */
+  if (hold) { M7.k3go = false; ks.forEach((v, i) => G.updaters.push(() => { if (!v.alive || M7.k3go) { v.stopped = false; return true; } if (v.pos.z > -1704 - i * 13) v.stopped = true; })); }
+  else M7.k3go = true;
+  S.until(() => M7.k3go || G.token !== M7.k3tok).then(() => { if (G.token === M7.k3tok) S.later(1.5, () => S.radio('기동수색 1호차', '용산역, 여기 수색 1호차. 23길 진입 중. 곧 도착.', { dur: 2.6 })); });
+  return ks;
 }

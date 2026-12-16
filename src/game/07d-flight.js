@@ -157,7 +157,13 @@ function flyPath(H, pts, o = {}) {
     let want = lerpA(HD, u); if (isNaN(want)) want = H.yaw; const see = H.doorT !== undefined && H.doorT !== null ? H.doorT : SEE[Math.min(N - 1, Math.round(at(u)))];
     if (see) { const q = typeof see === 'function' ? see() : see; if (q) { const dy = angDiff(want, Math.atan2(-(q.x - p.x), -(q.z - p.z)) - Math.PI / 2), mx = lerp(Math.PI, 0.6, clamp(sp / 20, 0, 1)); want += clamp(dy, -mx, mx); } }
     if (o.faceEnd !== undefined && left < (o.faceDist || 40)) want = o.faceEnd;
-    const rate = clamp(angDiff(H.yaw, want) * (o.turn || 1.3), -(o.maxRate || 0.7), o.maxRate || 0.7); H.yawRate = damp(H.yawRate, rate, 3.2, dt); H.yaw += H.yawRate * dt;
+    const rate = clamp(angDiff(H.yaw, want) * (o.turn || 1.3), -(o.maxRate || 0.7), o.maxRate || 0.7);
+    /* H.upset { T, spin, roll, drop }: thrown off (a jet's wake): she spins round by spin over T, rolls back and forth and sinks, the pilot
+       fighting it, then he has her again and brings the nose back onto the route; the sink goes no deeper than the room under her */
+    if (H.upset) { const U = H.upset; U.t += dt; const k = Math.min(1, U.t / U.T); H.yawRate = 0; H.yaw += U.spin * (Math.PI / (2 * U.T)) * Math.sin(Math.PI * k) * dt;
+      H.rollAdd = U.roll * Math.sin(k * Math.PI * 3) * (1 - k); let dr = U.drop * Math.sin(Math.PI * Math.min(1, k * 1.15)); if (f) dr = Math.min(dr, Math.max(0, p.y - flyHard(f, p.x, p.z, flyBottom(f)) - 2)); p.y -= dr;
+      if (k >= 1) { H.upset = null; H.rollAdd = 0; } }
+    else { H.yawRate = damp(H.yawRate, rate, 3.2, dt); H.yaw += H.yawRate * dt; }
     H.attIn = { aF: H.acc, aR, vF: sp }; H.pitchBias = damp(H.pitchBias || 0, clamp(liftV * 0.012, 0, 0.1), 2, dt);
     H.vel.subVectors(p, H.cp || H.pos).divideScalar(Math.max(dt, 1e-4)); m7HeliPose(H, p, dt);
     if (u >= L - 0.05) { done = true; H.flying = false; if (tArr) console.log('PROBE FLYARR ' + (G.mission ? G.mission.id : '?') + ' asked ' + o.at.toFixed(1) + ' s, took ' + (G.time - t0).toFixed(1) + ' s (' + (G.time - tArr >= 0 ? '+' : '') + (G.time - tArr).toFixed(1) + ')'); res(); return !o.hold; }
