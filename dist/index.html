@@ -4725,8 +4725,9 @@ for (const s of [PS.add, PS.norm]) s.mat.vertexShader = s.mat.vertexShader.repla
 /* culling: the far plane culls only the small and low. Big (radius 15 m+) or tall (top 5 m+ over the ground under it) shapes and all
    sprites are tested against the other five planes (planes[4] is the far one) */
 { const F = THREE.Frustum.prototype, side = (fr, s) => { for (let i = 0; i < 6; i++) if (i !== 4 && fr.planes[i].distanceToPoint(s.center) < -s.radius) return false; return true; };
-  const io = F.intersectsObject;
+  const io = F.intersectsObject, sideFar = (fr, o) => { const s = VIEW._s.copy(o.boundingSphere).applyMatrix4(o.matrixWorld); return side(fr, s); };
   F.intersectsObject = function (o) {
+    if (o.isInstancedMesh || o.isBatchedMesh) return io.call(this, o) || (o.boundingSphere && sideFar(this, o)); /* instances: their origin says nothing about where the men are; never culled by distance */
     const s = VIEW._s; if (o.boundingSphere !== undefined) { if (o.boundingSphere === null) o.computeBoundingSphere(); s.copy(o.boundingSphere).applyMatrix4(o.matrixWorld); }
     else { const g = o.geometry; if (g.boundingSphere === null) g.computeBoundingSphere(); s.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); }
     if (s.radius >= 15 || s.center.y + s.radius - (G.groundAt ? G.groundAt(s.center.x, s.center.z) : 0) > 5) return s.center.distanceTo(camera.position) - s.radius < 3000 && side(this, s); /* as far as the old 3000 m far plane, no further */
@@ -4787,6 +4788,15 @@ function viewTick(dt) {
   const sc = sun.shadow.camera;
   if (sc.right !== VIEW.box || sc.far !== VIEW.dist + 280) { sc.left = sc.bottom = -VIEW.box; sc.right = sc.top = VIEW.box; sc.far = VIEW.dist + 280; sc.updateProjectionMatrix(); }
   sun.target.position.copy(c); sun.position.copy(c).addScaledVector(L, VIEW.dist);
+}
+
+/* the one way to patch a material's shaders (onBeforeCompile): runs after any earlier patch, keys the program, and makes sure the
+   depth squeeze survives — it rides in <project_vertex>; a patch that takes that include out gets it back at the end of main() */
+function shaderPatch(m, fn, key = 'patch') {
+  const own = Object.prototype.hasOwnProperty, prev = own.call(m, 'onBeforeCompile') ? m.onBeforeCompile : null, prevKey = own.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey.bind(m) : null;
+  m.onBeforeCompile = (s, r) => { if (prev) prev.call(m, s, r); fn(s, r);
+    if (!s.vertexShader.includes('#include <project_vertex>') && !s.vertexShader.includes('vfF') && s.vertexShader.includes('mvPosition')) s.vertexShader = s.vertexShader.replace(/}\s*$/, VIEW_SQZ('mvPosition') + '\n}'); };
+  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|' + key; m.needsUpdate = true; return m;
 }
 
 /* ======================= AUDIO ======================= */
@@ -5166,7 +5176,7 @@ function stopMusic() {
    ========================================================= */
 
 /* ---------------- tracers ---------------- */
-const TRMAX = 160;
+const TRMAX = 640; /* hundreds of background riflemen: 160 ran out and cut tracers still in flight */
 const trGeo = new THREE.BufferGeometry();
 const trPos = new Float32Array(TRMAX * 6), trCol = new Float32Array(TRMAX * 6);
 trGeo.setAttribute('position', new THREE.BufferAttribute(trPos, 3).setUsage(THREE.DynamicDrawUsage));
@@ -5177,6 +5187,9 @@ tracers.frustumCulled = false; scene.add(tracers);
 const TR = []; let trHead = 0;
 for (let i = 0; i < TRMAX; i++) TR.push({ a: v3(), b: v3(), t: 0, len: 0, life: 0, col: [1, 0.8, 0.5] });
 function tracer(a, b, col = [1, 0.75, 0.4], speed = 380) {
+  /* the next free slot; if every one is in flight, a far tracer is dropped and a near one takes the oldest slot */
+  let k = 0; while (k < TRMAX && TR[trHead].life > 0 && TR[trHead].t <= TR[trHead].life) { trHead = (trHead + 1) % TRMAX; k++; }
+  if (k === TRMAX && a.distanceToSquared(camera.position) > 150 * 150) return;
   const T = TR[trHead]; trHead = (trHead + 1) % TRMAX;
   T.a.copy(a); T.b.copy(b); T.len = a.distanceTo(b); T.t = 0; T.life = T.len / speed; T.col = col; T.speed = speed;
 }
@@ -5978,14 +5991,14 @@ function scriptFire(a, w, dt) {
   if (f) { tx = f[0] + rand(-3, 3); ty = f[1] + rand(0, 2); tz = f[2] + rand(-3, 3); }
   else { const ang = rand(0, TAU), off = rand(3, 7); tx = P.pos.x + Math.cos(ang) * off; ty = P.pos.y + rand(0.5, 3.5); tz = P.pos.z + Math.sin(ang) * off; } /* 3-7 m wide of the private: the crack overhead, never the hit */
   a.yaw += clamp(angDiff(a.yaw, Math.atan2(-(tx - a.pos.x), -(tz - a.pos.z))), -0.4, 0.4); a.m.muzzle.getWorldPosition(_sw);
-  tracer(_sw, TIER._p.set(tx, ty, tz), a.team === 'enemy' ? [0.6, 1, 0.5] : [1, 0.75, 0.4]); if (_sw.distanceToSquared(P.pos) < 220 * 220) SFX.shot(a.kind === 'heavy' ? 'mg' : a.team === 'enemy' ? 'enemy' : 'rifle', _sw.clone());
+  if (!showShot(_sw, TIER._p.set(tx, ty, tz), a.team === 'enemy' ? [0.6, 1, 0.5] : [1, 0.75, 0.4])) return; if (_sw.distanceToSquared(P.pos) < 220 * 220) SFX.shot(a.kind === 'heavy' ? 'mg' : a.team === 'enemy' ? 'enemy' : 'rifle', _sw.clone());
   a.lastFire = G.time; a.recoilT = 0.06; a.aimHold = true;
 }
 /* the checks that wake a scripted man up, a few times a second each (staggered) */
 function scriptCheck(a, dt) {
   const s = a.scr; if ((s.chk -= dt) > 0) return; s.chk = 0.25;
   const d = a.pos.distanceTo(P.pos); if (d < 35) return promote(a, 'near');
-  if (d < 25 && losBudget() && hasLOS(a.eye(_v), P.eyePos)) return promote(a, 'seen');
+  if (d < 60 && losBudget() && hasLOS(a.eye(_v), P.eyePos)) return promote(a, 'seen'); /* in plain sight up to 60 m (35 m came first, so 25 m never fired) */
 }
 /* scripted → active, where he stands: perception on, straight into the fight with the private as his last known */
 function promote(a, why = '') {
@@ -6005,6 +6018,22 @@ function demoteCheck(a, dt) {
 function scriptedNearShot(o, d, len) {
   for (const a of G.actors) { if (a.tier !== 'scripted' || !a.alive) continue; const px = a.pos.x - o.x, py = a.pos.y + 1 - o.y, pz = a.pos.z - o.z, t = px * d.x + py * d.y + pz * d.z; if (t < 0 || t > len + 2) continue;
     const qx = px - d.x * t, qy = py - d.y * t, qz = pz - d.z * t; if (qx * qx + qy * qy + qz * qz < 4) promote(a, 'shot'); }
+}
+
+/* a show round (scripted and background men): the tracer stops where it meets a wall or the ground, with a puff of dust there.
+   If the muzzle has no line at all (a wall within 4 m) it tries over the top (+3 m, +7 m); with none of those it is not fired.
+   Returns false when not fired. At most 30 such checks a frame: past that the round is not fired either */
+const SHOT = { n: 0, f: -1, d: v3(), e: v3() };
+function showShot(from, to, col) {
+  if (SHOT.f !== G.time) { SHOT.f = G.time; SHOT.n = 0; } /* per tick */ if (SHOT.n >= 30) return false;
+  for (const up of [0, 3, 7]) {
+    SHOT.n++; const d = SHOT.d.set(to.x - from.x, to.y + up - from.y, to.z - from.z), L = d.length(); if (L < 0.5) return false; d.divideScalar(L);
+    const r = rayWorld(from, d, L); const t = r.c ? r.t : L;
+    if (t < 4 && L > 4) { if (SHOT.n >= 30) return false; continue; }
+    const e = SHOT.e.copy(from).addScaledVector(d, t); tracer(from, e, col);
+    if (r.c && e.distanceToSquared(camera.position) < 160 * 160) FX.dust(e.clone(), 3, r.c === 'ground' && (G.env.snow || G.env.snowGround) ? [0.85, 0.87, 0.9] : [0.5, 0.47, 0.42], 0.12);
+    return r.c ? 0.5 : true; }
+  return false;
 }
 
 /* ---------------- background troops (BgTroop) ----------------
@@ -6052,11 +6081,10 @@ vec3 bgPose(vec3 p, float isN) {
 }`;
 /* the shader patch, for the body material and for its shadow (depth) material */
 function bgPatch(m, U) {
-  m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
+  return shaderPatch(m, (sh) => { Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + BG_GLSL_DECL)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = bgPose(transformed, 0.0);');
-    if (sh.vertexShader.includes('#include <beginnormal_vertex>')) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(bgPose(objectNormal, 1.0));'); };
-  m.customProgramCacheKey = () => 'bgTroop'; return m;
+    if (sh.vertexShader.includes('#include <beginnormal_vertex>')) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(bgPose(objectNormal, 1.0));'); }, 'bgTroop');
 }
 /* one look (style + rifle) baked once a mission: the soldier model posed at port arms, legs straight, then every mesh in root space
    with the joint it hangs from; everything but the see-through insignia kept, face included */
@@ -6125,14 +6153,29 @@ function bgKill(t, dir) { if (!t || !t.alive) return; t.alive = false; t.deadT =
 /* the muzzle of a man in the world (the rifle's muzzle in the template, turned and lowered with him) */
 function bgMuzzle(t, out) { const m = t.b.tpl.muzzle, c = Math.cos(t.yaw), s = Math.sin(t.yaw); const drop = (0.95 - lerp(0.95, 0.6, t.cr)); return out.set(t.p.x + m.x * c + m.z * s, t.p.y + m.y - drop, t.p.z - m.x * s + m.z * c); }
 function bgFire(t, w, dt) {
-  if ((t.fireT -= dt) > 0) return; t.burst = t.burst > 0 ? t.burst - 1 : randi(2, 5); t.fireT = t.burst > 0 ? rand(0.11, 0.16) : rand(1.3, 3.2);
+  if ((t.fireT -= dt) > 0) return; const fresh = !(t.burst > 0); t.burst = t.burst > 0 ? t.burst - 1 : randi(2, 5); t.fireT = t.burst > 0 ? rand(0.11, 0.16) : rand(1.3, 3.2);
   let tx, ty, tz; const f = w.fire;
-  if (Array.isArray(f)) { tx = f[0] + rand(-4, 4); ty = f[1] + rand(0, 2.5); tz = f[2] + rand(-4, 4); } else { const a = rand(0, TAU), r = rand(3, 8); tx = P.pos.x + Math.cos(a) * r; ty = P.pos.y + rand(0.5, 4); tz = P.pos.z + Math.sin(a) * r; }
+  /* a new burst at a point: aimed at a man of the other side near that point, if there is one in the background; now and then the
+     burst drops him (o.killP a burst, 6 % by default), so both sides lose men out there */
+  if (fresh) { t.tgt = Array.isArray(f) ? bgFoeNear(t, f, 30) : null; t.killNow = !!t.tgt && Math.random() < (t.gr.o.killP ?? 0.06); }
+  if (t.tgt && !t.tgt.alive) t.tgt = null;
+  if (t.tgt) { tx = t.tgt.p.x + rand(-0.6, 0.6); ty = t.tgt.p.y + rand(0.6, 1.5) * (1 - t.tgt.cr * 0.4); tz = t.tgt.p.z + rand(-0.6, 0.6); }
+  else if (Array.isArray(f)) { tx = f[0] + rand(-4, 4); ty = f[1] + rand(0, 2.5); tz = f[2] + rand(-4, 4); } else { const a = rand(0, TAU), r = rand(3, 8); tx = P.pos.x + Math.cos(a) * r; ty = P.pos.y + rand(0.5, 4); tz = P.pos.z + Math.sin(a) * r; }
   const want = Math.atan2(-(tx - t.p.x), -(tz - t.p.z)); t.yaw += clamp(angDiff(t.yaw, want), -0.5, 0.5);
-  const mz = bgMuzzle(t, BG._p), d = BG._q.set(tx - mz.x, ty - mz.y, tz - mz.z), L = d.length(); d.divideScalar(L);
-  tracer(mz, BG._q.set(tx, ty, tz), t.team === 'enemy' ? [0.6, 1, 0.5] : [1, 0.75, 0.4]);
-  const dc = mz.distanceToSquared(camera.position); if (dc < 140 * 140) FX.muzzle(mz, d, 0.7);
+  const mz = bgMuzzle(t, BG._p), dc = mz.distanceToSquared(camera.position);
+  if (dc > 220 * 220 && Math.random() < 0.5) return; /* far off, every other round is enough to read as fire (spares the tracer pool) */
+  const hit = showShot(mz, BG._q.set(tx, ty, tz), t.team === 'enemy' ? [0.6, 1, 0.5] : [1, 0.75, 0.4]); if (!hit) return; /* no line: not fired */
+  if (hit === true && t.killNow && t.tgt) { const v = t.tgt, dir = Math.sign((v.p.x - t.p.x) * Math.sin(v.yaw) + (v.p.z - t.p.z) * Math.cos(v.yaw)) || 1; t.killNow = false;
+    setGameTimeout(() => bgKill(v, dir), Math.sqrt(mz.distanceToSquared(v.p)) / 380 + 0.05); }
+  const d = BG._q.set(tx - mz.x, ty - mz.y, tz - mz.z).normalize();
+  if (dc < 140 * 140) FX.muzzle(mz, d, 0.7);
   if (dc < 240 * 240 && BG.snd < 14) { BG.snd++; SFX.shot(t.team === 'enemy' ? 'enemy' : 'rifle', mz.clone()); } /* at most 14 reports a second from the whole background */
+}
+/* a background man of the other side within r of point f (a few dozen looked at, from a random start) */
+function bgFoeNear(t, f, r) {
+  const L = BG.troops, n = L.length; if (!n) return null; let best = null, bd = r * r; const s0 = randi(0, n - 1);
+  for (let i = 0; i < Math.min(n, 60); i++) { const u = L[(s0 + i) % n]; if (!u.alive || u.gone || u.team === t.team) continue; const dx = u.p.x - f[0], dz = u.p.z - f[2], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = u; } }
+  return best;
 }
 function bgTick(dt) {
   if (!BG.troops.length) return; if ((BG.sndT += dt) > 1) { BG.sndT = 0; BG.snd = 0; } BG.hand = 0;
@@ -13611,24 +13654,23 @@ function buildYongyu() {
   { const g = terr.geometry, p = g.attributes.position, bl = new Float32Array(p.count * 2);
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); bl[i * 2] = smooth(clamp((YG.beachTop - 22 - z) / 34, 0, 1)); bl[i * 2 + 1] = clamp(0.35 + 0.45 * Math.sin(x * 0.013 + z * 0.021) * Math.sin(x * 0.031 - z * 0.017) + 0.2 * Math.sin(x * 0.11 + z * 0.07), 0, 0.85); }
     g.setAttribute('aBl', new THREE.BufferAttribute(bl, 2));
-    const mt = terr.material.clone(), gT = tex('grass'), dT = tex('dirt'); mt.customProgramCacheKey = () => 'ygground';
-    mt.onBeforeCompile = (sh) => { sh.uniforms.gMap = { value: gT }; sh.uniforms.dMap = { value: dT };
+    const mt = terr.material.clone(), gT = tex('grass'), dT = tex('dirt'); 
+    shaderPatch(mt, (sh) => { sh.uniforms.gMap = { value: gT }; sh.uniforms.dMap = { value: dT };
       sh.vertexShader = 'attribute vec2 aBl;\nvarying vec2 vBl;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvBl = aBl;');
       sh.fragmentShader = 'uniform sampler2D gMap;\nuniform sampler2D dMap;\nvarying vec2 vBl;\n' + sh.fragmentShader.replace('#include <map_fragment>', [
         'vec4 sC = texture2D( map, vMapUv );',
         'vec3 gC = texture2D( gMap, vMapUv * 0.62 ).rgb * vec3( 4.0, 3.5, 2.3 );',
         'vec3 dC = texture2D( dMap, vMapUv * 0.8 ).rgb * vec3( 3.3, 3.0, 2.6 );',
-        'diffuseColor.rgb = mix( diffuseColor.rgb * sC.rgb, mix( gC, dC, vBl.y ), vBl.x );'].join('\n')); };
+        'diffuseColor.rgb = mix( diffuseColor.rgb * sC.rgb, mix( gC, dC, vBl.y ), vBl.x );'].join('\n')); }, 'ygground');
     terr.material = mt; }
   /* the sea: one calm grey-green sheet that catches the sky, its surface broken by two layers of ripples drifting different ways */
   { const rip = (n, a, b) => canvasTex(256, 256, (c, w, h) => { c.fillStyle = 'rgb(128,128,255)'; c.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = randi(a, b); c.fillStyle = `rgba(${v},${randi(a, b)},255,.55)`; c.beginPath(); c.ellipse(rand(0, w), rand(0, h), rand(4, 22), rand(1, 3), rand(-0.3, 0.3), 0, Math.PI * 2); c.fill(); } }, false);
     const n1 = rip(1100, 100, 156), n2 = rip(500, 112, 144); n1.repeat.set(420, 360); n2.repeat.set(90, 80);
     const wm = new THREE.MeshStandardMaterial({ color: 0x1e3a5c, roughness: 0.2, metalness: 0.08, normalMap: n1, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: null });
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 5200), wm); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0, -1500); sea.receiveShadow = true; G.world.add(sea);
-    wm.onBeforeCompile = (sh) => { sh.uniforms.n2 = { value: n2 }; sh.uniforms.n2o = { value: n2.offset }; sh.fragmentShader = 'uniform sampler2D n2;\nuniform vec2 n2o;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', [
+    shaderPatch(wm, (sh) => { sh.uniforms.n2 = { value: n2 }; sh.uniforms.n2o = { value: n2.offset }; sh.fragmentShader = 'uniform sampler2D n2;\nuniform vec2 n2o;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', [
       'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN2 = texture2D( n2, vNormalMapUv * 0.2143 + n2o ).xyz * 2.0 - 1.0;', /* a second, broader swell under the ripples */
-      'mapN = normalize( vec3( mapN.xy + mapN2.xy * 0.8, mapN.z ) ); mapN.xy *= normalScale;', 'normal = normalize( tbn * mapN );'].join('\n')); };
-    wm.customProgramCacheKey = () => 'ygsea';
+      'mapN = normalize( vec3( mapN.xy + mapN2.xy * 0.8, mapN.z ) ); mapN.xy *= normalScale;', 'normal = normalize( tbn * mapN );'].join('\n')); }, 'ygsea');
     G.updaters.push((dt) => { n1.offset.x += dt * 0.006; n1.offset.y += dt * 0.003; n2.offset.x -= dt * 0.002; n2.offset.y += dt * 0.004; }); }
   G.waterY = 0;
   buildMountains(2600, 30, 0x5a6458, 60, 160, false, 0, -1500, (x, z, w) => z + w > -330); // none out on the open sea, where the fleet comes from
@@ -16466,11 +16508,10 @@ function m10CutPlaza(hole) {
   const rc = new THREE.Raycaster(), mats = new Set(); rc.camera = camera; G.staticRoot.updateMatrixWorld(true); G.world.updateMatrixWorld(true); // sprites need the camera; nothing has been rendered yet, so bring the world matrices up to date
   for (const [u, v] of [[0.5, 0.5], [0.2, 0.2], [0.8, 0.8], [0.2, 0.8], [0.8, 0.2]]) { const x = hole.x0 + (hole.x1 - hole.x0) * u, z = hole.z0 + (hole.z1 - hole.z0) * v; rc.set(v3(x, 40, z), v3(0, -1, 0));
     for (const h of rc.intersectObjects([G.staticRoot, G.world], true)) { if (h.point.y > 1 || h.point.y < -1.5 || !h.object.isMesh || h.object.userData.shelter) continue; /* the stair's own steps share the hole: never cut them */ (Array.isArray(h.object.material) ? h.object.material : [h.object.material]).forEach((m) => mats.add(m)); } }
-  for (const m of mats) { if (m.userData.holeCut) continue; m.userData.holeCut = true; const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
-    m.onBeforeCompile = (s, r) => { if (prev) prev(s, r);
+  for (const m of mats) { if (m.userData.holeCut) continue; m.userData.holeCut = true;
+    shaderPatch(m, (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleW;').replace('#include <project_vertex>', '#include <project_vertex>\nvHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vHoleW;`).replace('void main() {', `void main() {\nif (vHoleW.x > ${hole.x0.toFixed(2)} && vHoleW.x < ${hole.x1.toFixed(2)} && vHoleW.z > ${hole.z0.toFixed(2)} && vHoleW.z < ${hole.z1.toFixed(2)} && vHoleW.y > -1.5) discard;`); };
-    m.customProgramCacheKey = () => prevKey() + '|hole'; m.needsUpdate = true; }
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vHoleW;`).replace('void main() {', `void main() {\nif (vHoleW.x > ${hole.x0.toFixed(2)} && vHoleW.x < ${hole.x1.toFixed(2)} && vHoleW.z > ${hole.z0.toFixed(2)} && vHoleW.z < ${hole.z1.toFixed(2)} && vHoleW.y > -1.5) discard;`); }, 'hole'); }
 }
 
 function gunship(S) {

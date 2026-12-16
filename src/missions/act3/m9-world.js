@@ -578,24 +578,23 @@ function buildYongyu() {
   { const g = terr.geometry, p = g.attributes.position, bl = new Float32Array(p.count * 2);
     for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i); bl[i * 2] = smooth(clamp((YG.beachTop - 22 - z) / 34, 0, 1)); bl[i * 2 + 1] = clamp(0.35 + 0.45 * Math.sin(x * 0.013 + z * 0.021) * Math.sin(x * 0.031 - z * 0.017) + 0.2 * Math.sin(x * 0.11 + z * 0.07), 0, 0.85); }
     g.setAttribute('aBl', new THREE.BufferAttribute(bl, 2));
-    const mt = terr.material.clone(), gT = tex('grass'), dT = tex('dirt'); mt.customProgramCacheKey = () => 'ygground';
-    mt.onBeforeCompile = (sh) => { sh.uniforms.gMap = { value: gT }; sh.uniforms.dMap = { value: dT };
+    const mt = terr.material.clone(), gT = tex('grass'), dT = tex('dirt'); 
+    shaderPatch(mt, (sh) => { sh.uniforms.gMap = { value: gT }; sh.uniforms.dMap = { value: dT };
       sh.vertexShader = 'attribute vec2 aBl;\nvarying vec2 vBl;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvBl = aBl;');
       sh.fragmentShader = 'uniform sampler2D gMap;\nuniform sampler2D dMap;\nvarying vec2 vBl;\n' + sh.fragmentShader.replace('#include <map_fragment>', [
         'vec4 sC = texture2D( map, vMapUv );',
         'vec3 gC = texture2D( gMap, vMapUv * 0.62 ).rgb * vec3( 4.0, 3.5, 2.3 );',
         'vec3 dC = texture2D( dMap, vMapUv * 0.8 ).rgb * vec3( 3.3, 3.0, 2.6 );',
-        'diffuseColor.rgb = mix( diffuseColor.rgb * sC.rgb, mix( gC, dC, vBl.y ), vBl.x );'].join('\n')); };
+        'diffuseColor.rgb = mix( diffuseColor.rgb * sC.rgb, mix( gC, dC, vBl.y ), vBl.x );'].join('\n')); }, 'ygground');
     terr.material = mt; }
   /* the sea: one calm grey-green sheet that catches the sky, its surface broken by two layers of ripples drifting different ways */
   { const rip = (n, a, b) => canvasTex(256, 256, (c, w, h) => { c.fillStyle = 'rgb(128,128,255)'; c.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = randi(a, b); c.fillStyle = `rgba(${v},${randi(a, b)},255,.55)`; c.beginPath(); c.ellipse(rand(0, w), rand(0, h), rand(4, 22), rand(1, 3), rand(-0.3, 0.3), 0, Math.PI * 2); c.fill(); } }, false);
     const n1 = rip(1100, 100, 156), n2 = rip(500, 112, 144); n1.repeat.set(420, 360); n2.repeat.set(90, 80);
     const wm = new THREE.MeshStandardMaterial({ color: 0x1e3a5c, roughness: 0.2, metalness: 0.08, normalMap: n1, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: null });
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 5200), wm); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0, -1500); sea.receiveShadow = true; G.world.add(sea);
-    wm.onBeforeCompile = (sh) => { sh.uniforms.n2 = { value: n2 }; sh.uniforms.n2o = { value: n2.offset }; sh.fragmentShader = 'uniform sampler2D n2;\nuniform vec2 n2o;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', [
+    shaderPatch(wm, (sh) => { sh.uniforms.n2 = { value: n2 }; sh.uniforms.n2o = { value: n2.offset }; sh.fragmentShader = 'uniform sampler2D n2;\nuniform vec2 n2o;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', [
       'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN2 = texture2D( n2, vNormalMapUv * 0.2143 + n2o ).xyz * 2.0 - 1.0;', /* a second, broader swell under the ripples */
-      'mapN = normalize( vec3( mapN.xy + mapN2.xy * 0.8, mapN.z ) ); mapN.xy *= normalScale;', 'normal = normalize( tbn * mapN );'].join('\n')); };
-    wm.customProgramCacheKey = () => 'ygsea';
+      'mapN = normalize( vec3( mapN.xy + mapN2.xy * 0.8, mapN.z ) ); mapN.xy *= normalScale;', 'normal = normalize( tbn * mapN );'].join('\n')); }, 'ygsea');
     G.updaters.push((dt) => { n1.offset.x += dt * 0.006; n1.offset.y += dt * 0.003; n2.offset.x -= dt * 0.002; n2.offset.y += dt * 0.004; }); }
   G.waterY = 0;
   buildMountains(2600, 30, 0x5a6458, 60, 160, false, 0, -1500, (x, z, w) => z + w > -330); // none out on the open sea, where the fleet comes from

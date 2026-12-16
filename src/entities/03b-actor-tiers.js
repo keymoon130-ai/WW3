@@ -46,14 +46,14 @@ function scriptFire(a, w, dt) {
   if (f) { tx = f[0] + rand(-3, 3); ty = f[1] + rand(0, 2); tz = f[2] + rand(-3, 3); }
   else { const ang = rand(0, TAU), off = rand(3, 7); tx = P.pos.x + Math.cos(ang) * off; ty = P.pos.y + rand(0.5, 3.5); tz = P.pos.z + Math.sin(ang) * off; } /* 3-7 m wide of the private: the crack overhead, never the hit */
   a.yaw += clamp(angDiff(a.yaw, Math.atan2(-(tx - a.pos.x), -(tz - a.pos.z))), -0.4, 0.4); a.m.muzzle.getWorldPosition(_sw);
-  tracer(_sw, TIER._p.set(tx, ty, tz), a.team === 'enemy' ? [0.6, 1, 0.5] : [1, 0.75, 0.4]); if (_sw.distanceToSquared(P.pos) < 220 * 220) SFX.shot(a.kind === 'heavy' ? 'mg' : a.team === 'enemy' ? 'enemy' : 'rifle', _sw.clone());
+  if (!showShot(_sw, TIER._p.set(tx, ty, tz), a.team === 'enemy' ? [0.6, 1, 0.5] : [1, 0.75, 0.4])) return; if (_sw.distanceToSquared(P.pos) < 220 * 220) SFX.shot(a.kind === 'heavy' ? 'mg' : a.team === 'enemy' ? 'enemy' : 'rifle', _sw.clone());
   a.lastFire = G.time; a.recoilT = 0.06; a.aimHold = true;
 }
 /* the checks that wake a scripted man up, a few times a second each (staggered) */
 function scriptCheck(a, dt) {
   const s = a.scr; if ((s.chk -= dt) > 0) return; s.chk = 0.25;
   const d = a.pos.distanceTo(P.pos); if (d < 35) return promote(a, 'near');
-  if (d < 25 && losBudget() && hasLOS(a.eye(_v), P.eyePos)) return promote(a, 'seen');
+  if (d < 60 && losBudget() && hasLOS(a.eye(_v), P.eyePos)) return promote(a, 'seen'); /* in plain sight up to 60 m (35 m came first, so 25 m never fired) */
 }
 /* scripted → active, where he stands: perception on, straight into the fight with the private as his last known */
 function promote(a, why = '') {
@@ -73,4 +73,20 @@ function demoteCheck(a, dt) {
 function scriptedNearShot(o, d, len) {
   for (const a of G.actors) { if (a.tier !== 'scripted' || !a.alive) continue; const px = a.pos.x - o.x, py = a.pos.y + 1 - o.y, pz = a.pos.z - o.z, t = px * d.x + py * d.y + pz * d.z; if (t < 0 || t > len + 2) continue;
     const qx = px - d.x * t, qy = py - d.y * t, qz = pz - d.z * t; if (qx * qx + qy * qy + qz * qz < 4) promote(a, 'shot'); }
+}
+
+/* a show round (scripted and background men): the tracer stops where it meets a wall or the ground, with a puff of dust there.
+   If the muzzle has no line at all (a wall within 4 m) it tries over the top (+3 m, +7 m); with none of those it is not fired.
+   Returns false when not fired. At most 30 such checks a frame: past that the round is not fired either */
+const SHOT = { n: 0, f: -1, d: v3(), e: v3() };
+function showShot(from, to, col) {
+  if (SHOT.f !== G.time) { SHOT.f = G.time; SHOT.n = 0; } /* per tick */ if (SHOT.n >= 30) return false;
+  for (const up of [0, 3, 7]) {
+    SHOT.n++; const d = SHOT.d.set(to.x - from.x, to.y + up - from.y, to.z - from.z), L = d.length(); if (L < 0.5) return false; d.divideScalar(L);
+    const r = rayWorld(from, d, L); const t = r.c ? r.t : L;
+    if (t < 4 && L > 4) { if (SHOT.n >= 30) return false; continue; }
+    const e = SHOT.e.copy(from).addScaledVector(d, t); tracer(from, e, col);
+    if (r.c && e.distanceToSquared(camera.position) < 160 * 160) FX.dust(e.clone(), 3, r.c === 'ground' && (G.env.snow || G.env.snowGround) ? [0.85, 0.87, 0.9] : [0.5, 0.47, 0.42], 0.12);
+    return r.c ? 0.5 : true; }
+  return false;
 }

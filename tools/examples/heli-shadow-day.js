@@ -1,0 +1,9 @@
+/* 5단계 보완: is the helicopter's shadow really on the ground in flight? PRE='window.__day=1' turns the light to noon (white sun x3,
+   weak sky light) so the shadow is plain to see; the camera hangs above the spot where the shadow must fall (heli along the sun ray
+   down to the ground) and looks down on it. PROBE: heli height, shadow spot, whether that spot is inside the shadow box */
+const up = `(P.ride && camera.position.y - G.groundAt(camera.position.x, camera.position.z) > 20 && (window.__a = window.__a || G.time) && G.time > window.__a + 20 && (window.__camOut = true))`;
+const spot = `(() => { const o = P.ride.obj, p = new THREE.Vector3(); o.getWorldPosition(p); const L = sun.position.clone().sub(sun.target.position).normalize(); const gy = G.groundAt(p.x, p.z); const k = (p.y - gy) / L.y; return [p.x - L.x * k, gy, p.z - L.z * k, p.y - gy]; })()`;
+module.exports = [
+  { name: 'heli_shadow_day', when: `${up} && (window.__day && (G.env.sunDir = [0.2, 1, 0.12]), !window.__b && (window.__b = G.time), G.time > window.__b + 3) && (window.__day && (G.env.sunDir = [0.2, 1, 0.12], sun.color.set(0xffffff), sun.intensity = 3, hemi.intensity = 0.25), (() => { const s = ${spot}; console.log('PROBE SHADOW heliH ' + s[3].toFixed(0) + ' spot ' + s[0].toFixed(0) + ',' + s[2].toFixed(0) + ' box ' + VIEW.box.toFixed(0) + ' target ' + sun.target.position.x.toFixed(0) + ',' + sun.target.position.z.toFixed(0) + ' Ly ' + sun.position.clone().sub(sun.target.position).normalize().y.toFixed(2) + ' inBox ' + (() => { const d = new THREE.Vector3(s[0], s[1], s[2]).sub(sun.target.position); return Math.abs(d.dot(VIEW._R)) < VIEW.box && Math.abs(d.dot(VIEW._U)) < VIEW.box; })()); return true; })())`,
+    cam: `(() => { const s = ${spot}; return [s[0] + 30, s[1] + 55, s[2] + 30, s[0], s[1], s[2]]; })()`, fov: 55 },
+];

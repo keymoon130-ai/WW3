@@ -25,8 +25,9 @@ for (const s of [PS.add, PS.norm]) s.mat.vertexShader = s.mat.vertexShader.repla
 /* culling: the far plane culls only the small and low. Big (radius 15 m+) or tall (top 5 m+ over the ground under it) shapes and all
    sprites are tested against the other five planes (planes[4] is the far one) */
 { const F = THREE.Frustum.prototype, side = (fr, s) => { for (let i = 0; i < 6; i++) if (i !== 4 && fr.planes[i].distanceToPoint(s.center) < -s.radius) return false; return true; };
-  const io = F.intersectsObject;
+  const io = F.intersectsObject, sideFar = (fr, o) => { const s = VIEW._s.copy(o.boundingSphere).applyMatrix4(o.matrixWorld); return side(fr, s); };
   F.intersectsObject = function (o) {
+    if (o.isInstancedMesh || o.isBatchedMesh) return io.call(this, o) || (o.boundingSphere && sideFar(this, o)); /* instances: their origin says nothing about where the men are; never culled by distance */
     const s = VIEW._s; if (o.boundingSphere !== undefined) { if (o.boundingSphere === null) o.computeBoundingSphere(); s.copy(o.boundingSphere).applyMatrix4(o.matrixWorld); }
     else { const g = o.geometry; if (g.boundingSphere === null) g.computeBoundingSphere(); s.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); }
     if (s.radius >= 15 || s.center.y + s.radius - (G.groundAt ? G.groundAt(s.center.x, s.center.z) : 0) > 5) return s.center.distanceTo(camera.position) - s.radius < 3000 && side(this, s); /* as far as the old 3000 m far plane, no further */
@@ -87,4 +88,13 @@ function viewTick(dt) {
   const sc = sun.shadow.camera;
   if (sc.right !== VIEW.box || sc.far !== VIEW.dist + 280) { sc.left = sc.bottom = -VIEW.box; sc.right = sc.top = VIEW.box; sc.far = VIEW.dist + 280; sc.updateProjectionMatrix(); }
   sun.target.position.copy(c); sun.position.copy(c).addScaledVector(L, VIEW.dist);
+}
+
+/* the one way to patch a material's shaders (onBeforeCompile): runs after any earlier patch, keys the program, and makes sure the
+   depth squeeze survives — it rides in <project_vertex>; a patch that takes that include out gets it back at the end of main() */
+function shaderPatch(m, fn, key = 'patch') {
+  const own = Object.prototype.hasOwnProperty, prev = own.call(m, 'onBeforeCompile') ? m.onBeforeCompile : null, prevKey = own.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey.bind(m) : null;
+  m.onBeforeCompile = (s, r) => { if (prev) prev.call(m, s, r); fn(s, r);
+    if (!s.vertexShader.includes('#include <project_vertex>') && !s.vertexShader.includes('vfF') && s.vertexShader.includes('mvPosition')) s.vertexShader = s.vertexShader.replace(/}\s*$/, VIEW_SQZ('mvPosition') + '\n}'); };
+  m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|' + key; m.needsUpdate = true; return m;
 }

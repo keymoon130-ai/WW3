@@ -117,9 +117,8 @@ function m10CutPlaza(hole) {
   const rc = new THREE.Raycaster(), mats = new Set(); rc.camera = camera; G.staticRoot.updateMatrixWorld(true); G.world.updateMatrixWorld(true); // sprites need the camera; nothing has been rendered yet, so bring the world matrices up to date
   for (const [u, v] of [[0.5, 0.5], [0.2, 0.2], [0.8, 0.8], [0.2, 0.8], [0.8, 0.2]]) { const x = hole.x0 + (hole.x1 - hole.x0) * u, z = hole.z0 + (hole.z1 - hole.z0) * v; rc.set(v3(x, 40, z), v3(0, -1, 0));
     for (const h of rc.intersectObjects([G.staticRoot, G.world], true)) { if (h.point.y > 1 || h.point.y < -1.5 || !h.object.isMesh || h.object.userData.shelter) continue; /* the stair's own steps share the hole: never cut them */ (Array.isArray(h.object.material) ? h.object.material : [h.object.material]).forEach((m) => mats.add(m)); } }
-  for (const m of mats) { if (m.userData.holeCut) continue; m.userData.holeCut = true; const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
-    m.onBeforeCompile = (s, r) => { if (prev) prev(s, r);
+  for (const m of mats) { if (m.userData.holeCut) continue; m.userData.holeCut = true;
+    shaderPatch(m, (s) => {
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleW;').replace('#include <project_vertex>', '#include <project_vertex>\nvHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vHoleW;`).replace('void main() {', `void main() {\nif (vHoleW.x > ${hole.x0.toFixed(2)} && vHoleW.x < ${hole.x1.toFixed(2)} && vHoleW.z > ${hole.z0.toFixed(2)} && vHoleW.z < ${hole.z1.toFixed(2)} && vHoleW.y > -1.5) discard;`); };
-    m.customProgramCacheKey = () => prevKey() + '|hole'; m.needsUpdate = true; }
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vHoleW;`).replace('void main() {', `void main() {\nif (vHoleW.x > ${hole.x0.toFixed(2)} && vHoleW.x < ${hole.x1.toFixed(2)} && vHoleW.z > ${hole.z0.toFixed(2)} && vHoleW.z < ${hole.z1.toFixed(2)} && vHoleW.y > -1.5) discard;`); }, 'hole'); }
 }

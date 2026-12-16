@@ -43,11 +43,10 @@ vec3 bgPose(vec3 p, float isN) {
 }`;
 /* the shader patch, for the body material and for its shadow (depth) material */
 function bgPatch(m, U) {
-  m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, U);
+  return shaderPatch(m, (sh) => { Object.assign(sh.uniforms, U);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + BG_GLSL_DECL)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\ntransformed = bgPose(transformed, 0.0);');
-    if (sh.vertexShader.includes('#include <beginnormal_vertex>')) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(bgPose(objectNormal, 1.0));'); };
-  m.customProgramCacheKey = () => 'bgTroop'; return m;
+    if (sh.vertexShader.includes('#include <beginnormal_vertex>')) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nobjectNormal = normalize(bgPose(objectNormal, 1.0));'); }, 'bgTroop');
 }
 /* one look (style + rifle) baked once a mission: the soldier model posed at port arms, legs straight, then every mesh in root space
    with the joint it hangs from; everything but the see-through insignia kept, face included */
@@ -116,14 +115,29 @@ function bgKill(t, dir) { if (!t || !t.alive) return; t.alive = false; t.deadT =
 /* the muzzle of a man in the world (the rifle's muzzle in the template, turned and lowered with him) */
 function bgMuzzle(t, out) { const m = t.b.tpl.muzzle, c = Math.cos(t.yaw), s = Math.sin(t.yaw); const drop = (0.95 - lerp(0.95, 0.6, t.cr)); return out.set(t.p.x + m.x * c + m.z * s, t.p.y + m.y - drop, t.p.z - m.x * s + m.z * c); }
 function bgFire(t, w, dt) {
-  if ((t.fireT -= dt) > 0) return; t.burst = t.burst > 0 ? t.burst - 1 : randi(2, 5); t.fireT = t.burst > 0 ? rand(0.11, 0.16) : rand(1.3, 3.2);
+  if ((t.fireT -= dt) > 0) return; const fresh = !(t.burst > 0); t.burst = t.burst > 0 ? t.burst - 1 : randi(2, 5); t.fireT = t.burst > 0 ? rand(0.11, 0.16) : rand(1.3, 3.2);
   let tx, ty, tz; const f = w.fire;
-  if (Array.isArray(f)) { tx = f[0] + rand(-4, 4); ty = f[1] + rand(0, 2.5); tz = f[2] + rand(-4, 4); } else { const a = rand(0, TAU), r = rand(3, 8); tx = P.pos.x + Math.cos(a) * r; ty = P.pos.y + rand(0.5, 4); tz = P.pos.z + Math.sin(a) * r; }
+  /* a new burst at a point: aimed at a man of the other side near that point, if there is one in the background; now and then the
+     burst drops him (o.killP a burst, 6 % by default), so both sides lose men out there */
+  if (fresh) { t.tgt = Array.isArray(f) ? bgFoeNear(t, f, 30) : null; t.killNow = !!t.tgt && Math.random() < (t.gr.o.killP ?? 0.06); }
+  if (t.tgt && !t.tgt.alive) t.tgt = null;
+  if (t.tgt) { tx = t.tgt.p.x + rand(-0.6, 0.6); ty = t.tgt.p.y + rand(0.6, 1.5) * (1 - t.tgt.cr * 0.4); tz = t.tgt.p.z + rand(-0.6, 0.6); }
+  else if (Array.isArray(f)) { tx = f[0] + rand(-4, 4); ty = f[1] + rand(0, 2.5); tz = f[2] + rand(-4, 4); } else { const a = rand(0, TAU), r = rand(3, 8); tx = P.pos.x + Math.cos(a) * r; ty = P.pos.y + rand(0.5, 4); tz = P.pos.z + Math.sin(a) * r; }
   const want = Math.atan2(-(tx - t.p.x), -(tz - t.p.z)); t.yaw += clamp(angDiff(t.yaw, want), -0.5, 0.5);
-  const mz = bgMuzzle(t, BG._p), d = BG._q.set(tx - mz.x, ty - mz.y, tz - mz.z), L = d.length(); d.divideScalar(L);
-  tracer(mz, BG._q.set(tx, ty, tz), t.team === 'enemy' ? [0.6, 1, 0.5] : [1, 0.75, 0.4]);
-  const dc = mz.distanceToSquared(camera.position); if (dc < 140 * 140) FX.muzzle(mz, d, 0.7);
+  const mz = bgMuzzle(t, BG._p), dc = mz.distanceToSquared(camera.position);
+  if (dc > 220 * 220 && Math.random() < 0.5) return; /* far off, every other round is enough to read as fire (spares the tracer pool) */
+  const hit = showShot(mz, BG._q.set(tx, ty, tz), t.team === 'enemy' ? [0.6, 1, 0.5] : [1, 0.75, 0.4]); if (!hit) return; /* no line: not fired */
+  if (hit === true && t.killNow && t.tgt) { const v = t.tgt, dir = Math.sign((v.p.x - t.p.x) * Math.sin(v.yaw) + (v.p.z - t.p.z) * Math.cos(v.yaw)) || 1; t.killNow = false;
+    setGameTimeout(() => bgKill(v, dir), Math.sqrt(mz.distanceToSquared(v.p)) / 380 + 0.05); }
+  const d = BG._q.set(tx - mz.x, ty - mz.y, tz - mz.z).normalize();
+  if (dc < 140 * 140) FX.muzzle(mz, d, 0.7);
   if (dc < 240 * 240 && BG.snd < 14) { BG.snd++; SFX.shot(t.team === 'enemy' ? 'enemy' : 'rifle', mz.clone()); } /* at most 14 reports a second from the whole background */
+}
+/* a background man of the other side within r of point f (a few dozen looked at, from a random start) */
+function bgFoeNear(t, f, r) {
+  const L = BG.troops, n = L.length; if (!n) return null; let best = null, bd = r * r; const s0 = randi(0, n - 1);
+  for (let i = 0; i < Math.min(n, 60); i++) { const u = L[(s0 + i) % n]; if (!u.alive || u.gone || u.team === t.team) continue; const dx = u.p.x - f[0], dz = u.p.z - f[2], d = dx * dx + dz * dz; if (d < bd) { bd = d; best = u; } }
+  return best;
 }
 function bgTick(dt) {
   if (!BG.troops.length) return; if ((BG.sndT += dt) > 1) { BG.sndT = 0; BG.snd = 0; } BG.hand = 0;
