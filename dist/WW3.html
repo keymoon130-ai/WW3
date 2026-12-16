@@ -12077,6 +12077,10 @@ defMission({
     },
     {
       /* on foot from 숭례문 to the helicopter assembly point on 서울역 square */
+      /* admin F3: straight to the helicopter door at 서울역, the board prompt up (the walk there played unseen) */
+      jumps: [{ name: '헬기 탑승 직전', walk: true, until: () => G.interactables.some((it) => it.label === '헬기 탑승'),
+        end() { const it = G.interactables.find((q) => q.label === '헬기 탑승'); if (!it) return; const H = G.m7heli, f = H ? v3(-Math.sin(H.yaw), 0, -Math.cos(H.yaw)) : v3(0, 0, -1), sd = v3(-f.z, 0, f.x);
+          const p = it.pos.clone().addScaledVector(sd, -2.2); P.pos.set(p.x, floorAt(p.x, p.z, it.pos.y), p.z); P.yaw = Math.atan2(-(it.pos.x - p.x), -(it.pos.z - p.z)); P.pitch = -0.05; } }],
       setup(S) { if (!G.m7wreck) { const mine = G.bmps[4], q = HQ0 + RT.V[3] - 124, p = hgPath(q, -13); mine.pos.set(p.x, 0, p.z); mine.yaw = p.yaw + Math.PI + 0.35; mine.m.root.position.copy(mine.pos); mine.m.root.rotation.y = mine.yaw; mine.path = null;
           for (const v of [...G.buses, ...G.bmps]) if (v !== mine) v.remove(); m7Lose(mine, 1, { quiet: true }); G.m7wreck = mine; m7War(S);
           const b = mine.pos.clone().add(v3(Math.sin(mine.yaw) * 9, 0, Math.cos(mine.yaw) * 9)); S.player(b.x, b.z, mine.yaw + Math.PI);
@@ -22467,12 +22471,15 @@ async function cpJump(mi, ph, j) {
   await new Promise((r) => { const w = () => (G.token !== tok || (G.mode === 'play' && $('loading').hidden) ? r() : setTimeout(w, 50)); w(); }); if (G.token !== tok) return;
   const b = $('skipBlack'), txt = b.textContent; b.textContent = `체크포인트로 빨리 감는 중… (${J.name})`; b.classList.add('on'); audioHold(true);
   const dt = 1 / 30, t0 = G.time; let i = 0;
-  while (G.token === tok && G.mode === 'play' && !$('objText').textContent.includes(J.obj) && G.time - t0 < 1500) {
+  const reached = () => (J.until ? J.until() : $('objText').textContent.includes(J.obj));
+  while (G.token === tok && G.mode === 'play' && !reached() && G.time - t0 < 1500) {
+    /* J.walk: the private walks himself (unseen) toward where the objective points, as he would have to */
+    if (J.walk && G.objPos && !P.ride) { const dx = G.objPos.x - P.pos.x, dz = G.objPos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > 1.5) { const s = Math.min(d, 7 * dt); moveCircle(P.pos, dx / d * s, dz / d * s, 0.35, P.pos.y, 1.8, 1); P.pos.y = floorAt(P.pos.x, P.pos.z, P.pos.y); P.yaw = Math.atan2(-dx, -dz); } }
     P.hp = 100; P.god = true; if (G.colHP != null) G.colHP = 1000; G.paused = false;
     if (i % 45 === 0) { for (const a of G.actors) if (a.alive && a.team === 'enemy' && !a.puppet && !a.passive) a.hurt(9999, PT); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') v.hurt(99999, 'explosive', PT); }
     G.time += dt; tick(dt, dt); for (let k = 0; k < 6; k++) await null; if (++i % 300 === 0) await new Promise((r) => setTimeout(r, 0));
   }
-  P.god = false; b.classList.remove('on'); b.textContent = txt; audioHold(false); hud.subs.innerHTML = '';
+  if (J.end && G.token === tok) J.end(); P.god = false; b.classList.remove('on'); b.textContent = txt; audioHold(false); hud.subs.innerHTML = '';
   if (G.token === tok) toast(G.time - t0 >= 1500 ? '체크포인트를 못 찾았어요: ' + J.name : '체크포인트: ' + J.name);
 }
 

@@ -383,11 +383,14 @@ async function cpJump(mi, ph, j) {
   await new Promise((r) => { const w = () => (G.token !== tok || (G.mode === 'play' && $('loading').hidden) ? r() : setTimeout(w, 50)); w(); }); if (G.token !== tok) return;
   const b = $('skipBlack'), txt = b.textContent; b.textContent = `체크포인트로 빨리 감는 중… (${J.name})`; b.classList.add('on'); audioHold(true);
   const dt = 1 / 30, t0 = G.time; let i = 0;
-  while (G.token === tok && G.mode === 'play' && !$('objText').textContent.includes(J.obj) && G.time - t0 < 1500) {
+  const reached = () => (J.until ? J.until() : $('objText').textContent.includes(J.obj));
+  while (G.token === tok && G.mode === 'play' && !reached() && G.time - t0 < 1500) {
+    /* J.walk: the private walks himself (unseen) toward where the objective points, as he would have to */
+    if (J.walk && G.objPos && !P.ride) { const dx = G.objPos.x - P.pos.x, dz = G.objPos.z - P.pos.z, d = Math.hypot(dx, dz); if (d > 1.5) { const s = Math.min(d, 7 * dt); moveCircle(P.pos, dx / d * s, dz / d * s, 0.35, P.pos.y, 1.8, 1); P.pos.y = floorAt(P.pos.x, P.pos.z, P.pos.y); P.yaw = Math.atan2(-dx, -dz); } }
     P.hp = 100; P.god = true; if (G.colHP != null) G.colHP = 1000; G.paused = false;
     if (i % 45 === 0) { for (const a of G.actors) if (a.alive && a.team === 'enemy' && !a.puppet && !a.passive) a.hurt(9999, PT); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') v.hurt(99999, 'explosive', PT); }
     G.time += dt; tick(dt, dt); for (let k = 0; k < 6; k++) await null; if (++i % 300 === 0) await new Promise((r) => setTimeout(r, 0));
   }
-  P.god = false; b.classList.remove('on'); b.textContent = txt; audioHold(false); hud.subs.innerHTML = '';
+  if (J.end && G.token === tok) J.end(); P.god = false; b.classList.remove('on'); b.textContent = txt; audioHold(false); hud.subs.innerHTML = '';
   if (G.token === tok) toast(G.time - t0 >= 1500 ? '체크포인트를 못 찾았어요: ' + J.name : '체크포인트: ' + J.name);
 }

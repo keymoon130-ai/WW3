@@ -453,6 +453,10 @@ defMission({
     },
     {
       /* on foot from 숭례문 to the helicopter assembly point on 서울역 square */
+      /* admin F3: straight to the helicopter door at 서울역, the board prompt up (the walk there played unseen) */
+      jumps: [{ name: '헬기 탑승 직전', walk: true, until: () => G.interactables.some((it) => it.label === '헬기 탑승'),
+        end() { const it = G.interactables.find((q) => q.label === '헬기 탑승'); if (!it) return; const H = G.m7heli, f = H ? v3(-Math.sin(H.yaw), 0, -Math.cos(H.yaw)) : v3(0, 0, -1), sd = v3(-f.z, 0, f.x);
+          const p = it.pos.clone().addScaledVector(sd, -2.2); P.pos.set(p.x, floorAt(p.x, p.z, it.pos.y), p.z); P.yaw = Math.atan2(-(it.pos.x - p.x), -(it.pos.z - p.z)); P.pitch = -0.05; } }],
       setup(S) { if (!G.m7wreck) { const mine = G.bmps[4], q = HQ0 + RT.V[3] - 124, p = hgPath(q, -13); mine.pos.set(p.x, 0, p.z); mine.yaw = p.yaw + Math.PI + 0.35; mine.m.root.position.copy(mine.pos); mine.m.root.rotation.y = mine.yaw; mine.path = null;
           for (const v of [...G.buses, ...G.bmps]) if (v !== mine) v.remove(); m7Lose(mine, 1, { quiet: true }); G.m7wreck = mine; m7War(S);
           const b = mine.pos.clone().add(v3(Math.sin(mine.yaw) * 9, 0, Math.cos(mine.yaw) * 9)); S.player(b.x, b.z, mine.yaw + Math.PI);
