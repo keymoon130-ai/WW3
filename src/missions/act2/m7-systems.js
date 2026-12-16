@@ -148,18 +148,23 @@ function m7Dismount(mine) { if (!mine.riders) m7Riders(mine); const out = mine.r
 /* 서울역: a V of three comes in low from the north along the station, releases retarded bombs over the KTX hall, and breaks hard west,
    climbing; the bombs go in and the south half of the station comes down */
 function m7StationStrike(S) {
-  const V = 210, sA = 1500, sT = -40, Rt = 430, d0 = -110, alt = Math.max(58, hgTopLine(ssW(d0, 0, sA), ssW(d0, 0, -300), 34) + 20);
+  const V = 210, sA = 800, sT = -40, /* in sooner: from 800 m, bombs off about 3 s after we lift (2026-12-16 user: they came too late) */ Rt = 430, d0 = -110, alt = Math.max(58, hgTopLine(ssW(d0, 0, sA), ssW(d0, 0, -300), 34) + 20);
   const jets = [[0, 0], [-34, 42], [34, 42]].map(([dd, back], k) => { const j = makeJetMesh(); G.world.add(j.root); return { j, dd, back, voice: jetVoice(), bombs: 0, k }; });
   let t = 0, hit = false; const bombs = [];
   const at = (tt, dd, back) => { const s0 = sA + back - V * tt; if (s0 > sT) return [s0, d0 + dd, alt]; const th = (sT - s0) / Rt; return [sT - Rt * Math.sin(th), d0 + dd - Rt * (1 - Math.cos(th)), alt + (sT - s0) * 0.22]; };
   G.updaters.push((dt) => { if (G.mode !== 'play') { for (const o of jets) { G.world.remove(o.j.root); o.voice.stop(); } return true; } t += dt;
     for (const o of jets) { const [s, d, y] = at(t, o.dd, o.back), [s2, d2, y2] = at(t + 0.05, o.dd, o.back), P0 = ssW(d, y, s), P1 = ssW(d2, y2, s2); o.j.root.position.copy(P0); o.j.root.lookAt(P1); o.j.root.rotateY(Math.PI);
       const turning = s < sT ? Math.min(1, (sT - s) / 120) : 0; o.j.root.rotateZ(-1.15 * turning); o.voice.update(P0, dt);
-      if (o.bombs < 2 && s < 175 - o.bombs * 18 && s > sT) { o.bombs++; bombs.push({ p: P0.clone().add(v3(0, -1.5, 0)), v: v3().subVectors(P1, P0).multiplyScalar(1 / 0.05 * 0.95), t: 0 }); SFX.metal(P0); } }
+      if (o.bombs < 4 && s < 190 - o.bombs * 16 && s > sT) { o.bombs++; bombs.push({ p: P0.clone().add(v3(0, -1.5, 0)), v: v3().subVectors(P1, P0).multiplyScalar(1 / 0.05 * 0.95), t: 0 }); SFX.metal(P0);
+        /* the run itself: guns going in as they release, the bombs plain to see coming off */
+        if (o.bombs === 1) { const fw = v3().subVectors(P1, P0).normalize(); for (let k = 0; k < 12; k++) setGameTimeout(() => { const a = o.j.root.position.clone().addScaledVector(fw, 6), b = a.clone().addScaledVector(fw, 160).add(v3(rand(-8, 8), -60 + rand(-6, 6), rand(-8, 8))); tracer(a, b, [1, 0.8, 0.45], 1100); if (k % 6 === 0) SFX.shot('hmg', a); }, k * 0.04); } } }
     for (let i = bombs.length - 1; i >= 0; i--) { const b = bombs[i]; b.t += dt; b.v.x *= Math.exp(-1.6 * dt); b.v.z *= Math.exp(-1.6 * dt); b.v.y -= 9.8 * dt; b.p.addScaledVector(b.v, dt);
-      if (!b.m) { b.m = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 2.2, 8), mat('bombM', { color: 0x4a4e44, rough: 0.6 })); G.world.add(b.m); } b.m.position.copy(b.p); b.m.quaternion.setFromUnitVectors(v3(0, 1, 0), b.v.clone().normalize());
+      if (!b.m) { b.m = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 3.2, 8), mat('bombM', { color: 0x4a4e44, rough: 0.6 })); G.world.add(b.m); } b.m.position.copy(b.p); b.m.quaternion.setFromUnitVectors(v3(0, 1, 0), b.v.clone().normalize());
       const gy = Math.max(G.groundAt(b.p.x, b.p.z), (G.colliders.find((c) => b.p.x > c.min.x && b.p.x < c.max.x && b.p.z > c.min.z && b.p.z < c.max.z) || { max: { y: 0 } }).max.y);
-      if (b.p.y <= gy + 0.5) { G.world.remove(b.m); bombs.splice(i, 1); explode(b.p.clone(), { noPlayer: true, size: 7, dmg: 0, vdmg: 0, radius: 1 }); addEmitter(b.p.clone().add(v3(0, 3, 0)), 'smoke', 4, 2, 40); G.shake += 0.6;
+      if (b.p.y <= gy + 0.5) { G.world.remove(b.m); bombs.splice(i, 1); explode(b.p.clone(), { noPlayer: true, size: 9, dmg: 0, vdmg: 0, radius: 1 }); addEmitter(b.p.clone().add(v3(0, 3, 0)), 'smoke', 4, 2, 40); G.shake += 0.6;
+        /* each one a fireball rolling up off the roof and the building blown out round it */
+        flashLight(b.p.clone().add(v3(0, 6, 0)), 0xffa050, 20); for (let k = 0; k < 18; k++) particle({ add: true, x: b.p.x + rand(-5, 5), y: b.p.y + rand(0, 6), z: b.p.z + rand(-5, 5), vx: rand(-5, 5), vy: rand(6, 18), vz: rand(-5, 5), life: rand(0.9, 1.6), size: 5, size1: 12, color: [1, 0.6, 0.2], color1: [0.5, 0.15, 0.05], drag: 1.2 });
+        if (typeof m7Debris === 'function') m7Debris(b.p.clone().add(v3(0, 2, 0)), v3(rand(-1, 1), 0, rand(-1, 1)).normalize(), 24, 1.6);
         if (!hit) { hit = true; hgStationFall(false); S.later(2.6, () => S.say('한지운 하사', '이 개새끼들… 어디까지 부수려는 거야?', { dur: 3 })); } } }
     if (t > 16) { for (const o of jets) { G.world.remove(o.j.root); o.voice.stop(); } return true; } });
 }

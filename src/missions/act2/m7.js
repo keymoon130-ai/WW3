@@ -555,7 +555,7 @@ defMission({
              either side as we go over: façades blown out, concrete coming down (2026-12-16 user) */
           for (let i = 0; i < 26; i++) { const q = qH - 120 - i * rand(26, 34), ln = [-11, -4.5, 4.5, 11][i % 4] + rand(-0.8, 0.8), p = hgPath(q, ln), spg = i % 3 === 1; if (Math.hypot(p.x + 145, p.z + 1660) < 700) continue; /* none near 용산역: the roof fight is its own */
             const v = new Vehicle('tank', p.x, p.z, { team: 'enemy', speed: 0, armed: false, color: spg ? 0x666b62 : undefined }); v.yaw = p.yaw + (ln < 0 ? Math.PI : 0) + rand(-0.15, 0.15); v.m.root.rotation.y = v.yaw; v.stopped = true; if (spg) m7Spg(v); col.push(v); }
-          const guns = m7AvenueGuns(S, H, col); S.until(() => !P.ride || P.ride.obj !== H.root).then(() => S.stop(guns)); }
+          const guns = m7AvenueGuns(S, H, col), sh = m7Shells(S, H, col, { every: 3 }); S.until(() => !P.ride || P.ride.obj !== H.root).then(() => { S.stop(guns); sh.stop(); }); }
         S.later(6, () => S.radio('독수리 1', '경부선 따라 남하 중. 지상 대공 사격 다수, 기동한다!', { dur: 3 }));
         S.later(20, () => S.say('리선우 병장', '문 밖 보십시오, 한강대로… 전부 적 전차입네다.', { dur: 2.8, act: 'point' }));
         S.later(34, () => S.radio('독수리 1', '용산역 옥상에 내려 준다. 광장에 적 기갑, 민간 수송 차량 통과 중이다!', { dur: 3.2 }));

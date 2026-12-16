@@ -360,7 +360,7 @@ function m7AvenueGuns(S, H, list) {
     const near = list.filter((v) => v.alive && v.pos.distanceTo(H.pos) < 700); if (!near.length) return; const v = pick(near); cd = rand(0.6, 1.2);
     const side = Math.random() < 0.5 ? -1 : 1, fwd = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), d = v3(-fwd.z * side, 0, fwd.x * side).addScaledVector(fwd, rand(-0.6, 0.6)).normalize();
     const mz = (v.m.muzzle ? v.m.muzzle.getWorldPosition(v3()) : v.pos.clone().add(v3(0, 2.4, 0))); d.y = rand(0.05, 0.4); d.normalize();
-    const h = rayWorld(mz, d, 220, true); if (!h.c || h.c.max.y < 7) return; const p = mz.clone().addScaledVector(d, h.t), nrm = (h.n ? h.n.clone() : d.clone().negate()); nrm.y = 0; nrm.normalize();
+    const h = rayWorld(mz, d, 220, true); if (!h.c || !h.c.max || h.c.max.y < 7) return; const p = mz.clone().addScaledVector(d, h.t), nrm = (h.n ? h.n.clone() : d.clone().negate()); nrm.y = 0; nrm.normalize();
     if (v.m.turret) v.m.turret.rotation.y = Math.atan2(-d.x, -d.z) - v.yaw; /* the turret swings onto it */
     FX.muzzle && FX.muzzle(mz, d, v.spg ? 3.2 : 2.4); flashLight(mz.clone(), 0xffc070, v.spg ? 9 : 6); if (mz.distanceTo(camera.position) < 200 || ++nShot % 3 === 0) SFX.shot('cannon', mz); /* not every gun: a boom every few tenths of a second kept the mix compressor down and the rotor, voices and everything else came and went (2026-12-16 user) */ for (let i = 0; i < 8; i++) particle({ x: mz.x, y: mz.y, z: mz.z, vx: d.x * rand(4, 12) + rand(-3, 3), vy: rand(0, 3), vz: d.z * rand(4, 12) + rand(-3, 3), life: rand(1, 2.2), size: 1.2, size1: 5, alpha: 0.35, color: [0.7, 0.68, 0.64] });
     tracer(mz.clone(), p.clone(), [1, 0.75, 0.4], 900);
@@ -372,18 +372,20 @@ function m7AvenueGuns(S, H, list) {
 function m7Dogfight(S, H) {
   const tok = G.token, fwd = v3(-Math.sin(H.yaw), 0, -Math.cos(H.yaw)), left = v3(-Math.cos(H.yaw), 0, Math.sin(H.yaw)), h0 = H.pos.clone(), hv = 38;
   const sp = 215, meet = 1500 / (sp + hv), mp = h0.clone().addScaledVector(fwd, hv * meet); /* where we will be when they go by */
-  const jets = [['enemy', 34, 2, 0], ['enemy', 50, 7, 0.45], ['ally', 30, -1, 1.25], ['ally', 46, 5, 1.6]].map(([team, lat, up, lag], i) => {
+  const jets = [['enemy', 18, 1, 0, 0], ['enemy', 30, 5, 0.45, 1], ['ally', 16, -1, 1.25, 0], ['ally', 28, 4, 1.6, 1]].map(([team, lat, up, lag, pair], i) => { /* right by the door (2026-12-16 user): 16-30 m off */
     const j = makeJetMesh(team === 'enemy' ? 0x5a6066 : 0x6e747a); j.root.rotation.order = 'YXZ'; G.world.add(j.root); const yaw = Math.atan2(fwd.x, fwd.z); /* flying the other way */
-    return { j, team, lat, up, lag, i, yaw, ph: rand(0, 6), t: -lag, voice: null, fire: 0, dead: false, vy: 0, spin: 0 }; });
+    return { j, team, lat, up, lag, i, pair, yaw, ph: rand(0, 6), t: -lag, voice: null, fire: 0, dead: false, vy: 0, spin: 0 }; });
   S.later(meet - 1.2, () => { if (G.token === tok) S.sayBg('한지운 하사', '전투기! 바로 옆!', { dur: 1.4 }); });
-  let T = 0, upset = false; G.m7dog = jets; /* for the test shots */
+  let T = 0, upset = false, fy = H.yaw; G.m7dog = jets; /* for the test shots */
   G.updaters.push((dt) => {
     if (G.token !== tok || G.mode !== 'play') { for (const q of jets) { G.world.remove(q.j.root); if (q.voice) q.voice.stop(); } return true; } if (!dt) return; T += dt; let alive = 0;
+    /* they fly on our frame: from our heading (followed slowly) and where we are now, so however the route bends they go by right at the door */
+    if (!upset) fy = fy + angDiff(fy, H.yaw) * (1 - Math.exp(-dt / 1.2)); /* held once she is thrown: the others do not swing round with our spin */ fwd.set(-Math.sin(fy), 0, -Math.cos(fy)); left.set(-Math.cos(fy), 0, Math.sin(fy)); mp.copy(H.pos).addScaledVector(fwd, -hv * (T - meet)); /* mp: where we will be at the pass, from where we are */
     for (const q of jets) { q.t += dt; const r = q.j.root; if (q.t < -0.2 && !r.visible) continue;
-      const s = (q.t - meet) * sp, w = Math.sin(q.t * 1.7 + q.ph), wv = Math.cos(q.t * 1.3 + q.ph);
+      const s = (q.t - meet) * sp, wk = clamp(Math.abs(s) / 400, 0.15, 1), w = Math.sin(q.t * 1.7 + q.ph) * wk, wv = Math.cos(q.t * 1.3 + q.ph) * wk; /* the weave settles as they go by us, so they pass close but clear */
       if (!q.dead) { r.position.copy(mp).addScaledVector(fwd, -s).addScaledVector(left, q.lat + w * 9).add(v3(0, q.up + wv * 4, 0)); /* jinking: weaving and bobbing as they fight */
         { const top = skyTop(r.position.x, r.position.z, 14) + 7, la = skyTop(r.position.x - fwd.x * 120, r.position.z - fwd.z * 120, 14) + 7; q.lift = Math.max(top, la, q.lift > r.position.y ? q.lift - 25 * dt : 0); if (r.position.y < q.lift) r.position.y = q.lift; } /* never through a block: up over the tall ones, from the first frame */
-        r.rotation.set(-wv * 0.12, q.yaw, -Math.cos(q.t * 1.7 + q.ph) * 0.9); /* nose the way it flies (it had them flying tail first) */ }
+        r.rotation.set(-wv * 0.12, Math.atan2(fwd.x, fwd.z), -Math.cos(q.t * 1.7 + q.ph) * 0.9); /* nose the way it flies (it had them flying tail first) */ }
       else { q.vy -= 9.8 * dt; r.position.addScaledVector(fwd, -sp * 0.8 * dt); r.position.y += q.vy * dt; q.spin += dt * 5; r.rotation.z = q.spin; r.rotation.x = Math.min(0.9, r.rotation.x + dt * 0.4);
         if (Math.random() < 0.9) particle({ x: r.position.x, y: r.position.y, z: r.position.z, life: 2.5, size: 2, size1: 7, alpha: 0.5, color: [0.2, 0.2, 0.2] }); if (Math.random() < 0.7) particle({ add: true, x: r.position.x, y: r.position.y, z: r.position.z, life: 0.4, size: 2, size1: 3, color: [1, 0.6, 0.25] });
         if (r.position.y < G.groundAt(r.position.x, r.position.z) + 2) { explode(r.position.clone(), { noPlayer: true, size: 5, dmg: 0, vdmg: 0 }); addEmitter(r.position.clone(), 'fire', 2, 20, 100); addEmitter(r.position.clone().add(v3(0, 4, 0)), 'smoke', 2.5, 4, 140); G.world.remove(r); if (q.voice) q.voice.stop(); q.gone = true; } }
@@ -393,14 +395,14 @@ function m7Dogfight(S, H) {
       /* guns: theirs at us as they close (rounds going past the door), ours at their pair ahead of them */
       if (!q.dead && (q.fire -= dt) <= 0) { const ahead = r.position.clone().addScaledVector(fwd, -1), nose = r.position.clone().addScaledVector(fwd, -6);
         let aim = null; if (q.team === 'enemy' && s < -200 && s > -1200) aim = H.pos.clone().add(v3(rand(-14, 14), rand(-6, 10), rand(-14, 14)));
-        else if (q.team === 'ally') { const e = jets.find((x) => x.team === 'enemy' && !x.dead && !x.gone && x.lat === (q.lat > 40 ? 50 : 34)); if (e && Math.abs(s) < 1500) aim = e.j.root.position.clone().add(v3(rand(-6, 6), rand(-4, 4), rand(-6, 6))); }
+        else if (q.team === 'ally') { const e = jets.find((x) => x.team === 'enemy' && !x.dead && !x.gone && x.pair === q.pair); if (e && Math.abs(s) < 1500) aim = e.j.root.position.clone().add(v3(rand(-6, 6), rand(-4, 4), rand(-6, 6))); }
         if (aim) { q.fire = rand(0.9, 1.6); for (let k = 0; k < 14; k++) setGameTimeout(() => { if (G.token !== tok || q.dead) return; const a = q.j.root.position.clone().addScaledVector(fwd, -6); tracer(a, aim.clone().add(v3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), q.team === 'enemy' ? [1, 0.45, 0.3] : [1, 0.85, 0.45], 1100); if (k === 0 || k === 8) SFX.shot('hmg', a); }, k * 0.035); /* two reports a burst, not seven: they kept the mix compressor down */ }
         else q.fire = 0.2; }
       /* the near enemy comes apart right as it is level with the door: our lead's burst catches it */
-      if (q.team === 'enemy' && q.lat === 34 && !q.dead && s > 15) { q.dead = true; q.vy = 3; r.userData.noGuard = true; explode(r.position.clone(), { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); SFX.explosion(r.position.clone(), 2); G.shake += 0.5; S.sayBg('리선우 병장', '하나 떨어졌습네다!', { dur: 1.5 }); }
+      if (q.team === 'enemy' && q.pair === 0 && !q.dead && s > 15) { q.dead = true; q.vy = 3; r.userData.noGuard = true; explode(r.position.clone(), { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); SFX.explosion(r.position.clone(), 2); G.shake += 0.5; S.sayBg('리선우 병장', '하나 떨어졌습네다!', { dur: 1.5 }); }
     }
     /* the wake: the moment the last of them is past */
-    if (!upset && jets.every((q) => q.gone || q.dead || (q.t - meet) * sp > 60)) { upset = true; m7Wake(S, H); }
+    if (!upset && jets.some((q) => !q.gone && (q.t - meet) * sp > 8)) { upset = true; G.shake += 0.6; setGameTimeout(() => { if (G.token === tok) m7Wake(S, H); }, 0.15); } /* the moment the first pair is past the door (2026-12-16 user: the spin came too late) */
     if (T > 26 || (upset && !alive)) { for (const q of jets) if (!q.gone) { G.world.remove(q.j.root); if (q.voice) q.voice.stop(); } return true; }
   });
 }
@@ -426,4 +428,32 @@ function m7K808In(S, hold) {
   else M7.k3go = true;
   S.until(() => M7.k3go || G.token !== M7.k3tok).then(() => { if (G.token === M7.k3tok) S.later(1.5, () => S.radio('기동수색 1호차', '용산역, 여기 수색 1호차. 23길 진입 중. 곧 도착.', { dur: 2.6 })); });
   return ks;
+}
+
+/* the set-piece shells (2026-12-16 user: "the SPGs barely show - just fix it so rounds come in and slam into buildings"): every few
+   seconds a round from their guns on 한강대로 comes in over the street and hits a block we can see from the door - the target is the
+   first wall a line from the door finds, so it is always in view - a glowing shell with a smoke trail, about a second in the air,
+   then the façade blows out and comes down */
+function m7Shells(S, H, list, o = {}) {
+  const tok = G.token, every = o.every || 3, shells = [], home = H.pos.clone();
+  const sm = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 2.6, 6).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffd090 }));
+  const fire = () => { if (G.token !== tok || !H.root.parent || Math.hypot(H.pos.x + 160, H.pos.z + 1662) < 350 || H.pos.distanceTo(home) < 400) return; /* not on 용산역 as we come in to land, nor on 서울역 while we watch it go */
+    const fwd = v3(-Math.sin(H.yaw), 0, -Math.cos(H.yaw)), left = v3(-Math.cos(H.yaw), 0, Math.sin(H.yaw)), eye = H.pos.clone().add(v3(0, 1, 0));
+    let tg = null; for (let k = 0; k < 10 && !tg; k++) { const a = rand(-0.5, 0.9), d = left.clone().multiplyScalar(Math.cos(a)).addScaledVector(fwd, Math.sin(a)); d.y = -rand(0.12, 0.38); d.normalize();
+      const h = rayWorld(eye, d, 260, true); if (h.c && h.c.max && h.t > 60 && h.c.max.y > 9) { const p = eye.clone().addScaledVector(d, h.t), n = h.n ? h.n.clone() : d.clone().negate(); n.y = 0; if (n.lengthSq() < 0.01) continue; n.normalize(); tg = { p, n }; } }
+    if (!tg) return;
+    /* the gun: the nearest of theirs on 한강대로 (a self-propelled gun if one is near), its turret swung onto the target; none near, the round still comes from up the avenue */
+    const near = list.filter((v) => v.alive).sort((a, b) => (a.spg ? 0 : 80) + a.pos.distanceTo(tg.p) - (b.spg ? 0 : 80) - b.pos.distanceTo(tg.p))[0];
+    let from; if (near && near.pos.distanceTo(tg.p) < 500) { from = near.m.muzzle ? near.m.muzzle.getWorldPosition(v3()) : near.pos.clone().add(v3(0, 2.6, 0)); const dd = tg.p.clone().sub(from); if (near.m.turret) near.m.turret.rotation.y = Math.atan2(-dd.x, -dd.z) - near.yaw;
+      FX.muzzle && FX.muzzle(from, dd.normalize(), 3.2); flashLight(from.clone(), 0xffc070, 9); if (from.distanceTo(camera.position) < 260) SFX.shot('cannon', from); }
+    else from = tg.p.clone().addScaledVector(tg.n, 170).add(v3(rand(-40, 40), -tg.p.y + 6, rand(-40, 40)));
+    const L = from.distanceTo(tg.p), T = L / 160, me = sm.clone(); G.world.add(me); shells.push(G.m7sh = { me, from, to: tg.p, n: tg.n, t: 0, T, arc: Math.min(18, L * 0.05) }); }; /* G.m7sh: for the test shots */
+  const ev = S.every(every, fire); S.later(0.6, fire);
+  G.updaters.push((dt) => { if (G.token !== tok) { for (const q of shells) G.world.remove(q.me); return true; } if (!dt) return;
+    for (let i = shells.length - 1; i >= 0; i--) { const q = shells[i]; q.t += dt; const k = Math.min(1, q.t / q.T), p = q.from.clone().lerp(q.to, k); p.y += Math.sin(Math.PI * k) * q.arc;
+      const prev = q.me.position.clone(); q.me.position.copy(p); if (q.t > dt) q.me.lookAt(prev.lerp(p, 2)); 
+      particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.25, size: 1.6, size1: 0.4, color: [1, 0.7, 0.35] }); particle({ x: p.x, y: p.y, z: p.z, vy: 0.3, life: 2.2, size: 0.6, size1: 2.8, alpha: 0.35, color: [0.75, 0.73, 0.7] });
+      if (k >= 1) { q.hit = G.time; G.world.remove(q.me); shells.splice(i, 1); FX.explosion(q.to.clone(), 4.2); flashLight(q.to.clone(), 0xffb060, 12); SFX.explosion(q.to.clone(), 1.8, true); G.shake += 0.15;
+        m7Debris(q.to, q.n, 30, 1.5); addEmitter(q.to.clone().addScaledVector(q.n, 0.6), 'smoke', 1.8, 8, 50); if (Math.random() < 0.5) addEmitter(q.to.clone().addScaledVector(q.n, 0.4), 'fire', 0.8, 10, 30); } } });
+  return { stop() { S.stop(ev); } };
 }
