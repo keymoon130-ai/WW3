@@ -6562,7 +6562,7 @@ class Vehicle {
     if (m.wheels && this.lastP) { const dd = Math.hypot(this.pos.x - this.lastP.x, this.pos.z - this.lastP.z); if (dd > 0.0001) for (const w of m.wheels) w.rotation.x -= dd / w.userData.r; }
     this.lastP = this.lastP || v3(); this.lastP.copy(this.pos);
     if (m.details) { const near = this.pos.distanceToSquared(camera.position) < 120 * 120; for (const d of m.details) d.visible = near; }
-    m.root.position.copy(this.pos); m.root.rotation.y = this.yaw;
+    if (!this.pose || this.falling || !this.alive) { m.root.position.copy(this.pos); m.root.rotation.y = this.yaw; } /* a hand-flown helicopter (flyAuto: this.pose) was put in place by its pose this frame, wobble and lift and all: copying the bare position back dropped the lift, so the model and the seat camera parted */
     if (!this.air && this.size && this.o.sway !== false) this.bodySway(dt, moving);
     /* a tracked vehicle pivoting on the spot: one track driving forward and the other back, so the hull shudders and judders, the
        tracks throw up dirt at both ends and squeal; nothing about it is smooth */
@@ -6778,7 +6778,7 @@ class Proj {
     if (this.kind !== 'flak' && this.kind !== 'naval' && this.kind !== 'mortar') {
       for (const a of G.actors) { if (!a.alive || a === this.owner || a.team === this.team || a.team === 'civ') continue; const c = a.chest(v3()); const t = v3().subVectors(c, prev).dot(seg); if (t < 0 || t > L) continue; const cp = prev.clone().addScaledVector(seg, t); if (cp.distanceTo(c) < 0.55 && t < hitT) hitT = t; }
       if (this.team !== 'player' && this.team !== 'ally') { const t = v3().subVectors(P.chestPos, prev).dot(seg); if (t >= 0 && t <= L && prev.clone().addScaledVector(seg, t).distanceTo(P.chestPos) < 0.7 && t < hitT) hitT = t; }
-      for (const v of G.vehicles) if (v.alive && v.air && v !== this.owner) { const t = v3().subVectors(v.pos, prev).dot(seg); if (t >= 0 && t <= L && prev.clone().addScaledVector(seg, t).distanceTo(v.pos) < 2.5 && t < hitT) hitT = t; }
+      for (const v of G.vehicles) if (v.alive && v.air && v !== this.owner && !(this.team === 'player' && v.team === 'ally')) { /* our own rounds pass our own aircraft (the door gun's grenade leaves from beside the cabin) */ const t = v3().subVectors(v.pos, prev).dot(seg); if (t >= 0 && t <= L && prev.clone().addScaledVector(seg, t).distanceTo(v.pos) < 2.5 && t < hitT) hitT = t; }
     }
     if (hitT < Infinity) this.boom(prev.clone().addScaledVector(seg, Math.max(0, hitT - 0.1)));
   }
@@ -8852,12 +8852,31 @@ function updateWeapon(dt) {
   if (VM.flash) { VM.flashT -= dt; if (VM.flashT <= 0) VM.flash.visible = false; }
 }
 const _d = v3(), _o = v3(), _lh = v3(), _lh2 = v3(), _lh3 = v3(), _lh4 = v3();
+/* a mounted automatic grenade launcher (K4, 40 mm, 2026-12-17 북쪽으로 door gun): its sight is ranged on what the reticle is on, so the
+   round is lobbed to land there, the platform's own speed allowed for (P.ride.vel) — what you see in the reticle is where it bursts,
+   after a flight you can watch. A deep thump and the receiver kicking back (G.aglKick), not a rocket's back-blast */
+function fireAGL(w, mz) {
+  const dir = _d.clone(), eye = camera.position, V = w.pspeed || 150, maxR = w.range || 650;
+  let dist = Math.min(rayWorld(eye, dir, maxR).t, maxR);
+  for (let s = 6; s < dist; s += 6) { const x = eye.x + dir.x * s, y = eye.y + dir.y * s, z = eye.z + dir.z * s; if (y < G.groundAt(x, z)) { dist = s; break; } } /* the ground, where nothing stands */
+  for (const a of G.actors) { if (!a.alive || a.team !== 'enemy') continue; const c = a.chest(v3()), t = c.clone().sub(eye).dot(dir); if (t > 0 && t < dist && c.distanceTo(eye.clone().addScaledVector(dir, t)) < 1.2) dist = t; } /* a man on the line: on him, not on the wall behind */
+  const tgt = eye.clone().addScaledVector(dir, dist), pv = (P.ride && P.ride.vel) || v3(), u = dir.clone().multiplyScalar(V), need = v3();
+  for (let k = 0; k < 4; k++) { const t = Math.max(0.05, tgt.distanceTo(mz) / Math.max(20, u.clone().add(pv).length())); need.subVectors(tgt, mz).addScaledVector(pv, -t); need.y += 4.9 * t * t; u.copy(need).setLength(V); }
+  const sp = w.sa || 0.004; u.x += rand(-1, 1) * sp * V; u.y += rand(-1, 1) * sp * V; u.z += rand(-1, 1) * sp * V;
+  new Proj('gl', mz.clone(), u.add(pv), { team: 'player', owner: PT });
+  SFX.shot('gl'); tone({ dur: 0.05, f: 1400, f2: 700, type: 'square', gain: 0.08, wet: 0.1 }); /* the bolt slamming home under the thump */
+  FX.muzzle(mz, dir, 1.1); flashLight(mz, 0xffa050, 8, 8, 0.05);
+  for (let i = 0; i < 3; i++) particle({ x: mz.x, y: mz.y, z: mz.z, vx: dir.x * rand(3, 6) + pv.x, vy: rand(0, 0.8) + pv.y, vz: dir.z * rand(3, 6) + pv.z, life: rand(0.5, 0.9), size: 0.25, size1: 1.1, alpha: 0.35, color: [0.75, 0.73, 0.7], drag: 2 });
+  G.aglKick = 1; P.kick = 0.35; G.shake = Math.max(G.shake, 0.05); P.punchP += (w.rec || 0.004);
+  alertEnemies(80);
+}
 function fireWeapon(w, st) {
   st.mag--; if (w.infinite) st.mag = w.mag; P.fireCd = 60 / w.rpm; G.stats.shots++; G.lastShot = { id: curId(), t: G.time }; // what we last fired, so the squad knows a rocket kill was ours
   camera.getWorldDirection(_d);
   const mz = VM.muzzle.getWorldPosition(v3()); // in vm space; we need world muzzle approx
   const worldMz = camera.position.clone().addScaledVector(_d, 0.9).add(_r.clone().multiplyScalar(0.12 * (1 - P.ads))).add(v3(0, -0.12 * (1 - P.ads), 0));
   if (w.extMuzzle && G.extMuzzle) worldMz.copy(G.extMuzzle());
+  if (w.agl) { fireAGL(w, worldMz); return; }
   if (w.proj) {
     if (w.proj === 'sam') {
       // heat seeker: locked target first, otherwise whatever enemy aircraft is closest to where it was pointed; it re-acquires if its target dies
@@ -9806,7 +9825,7 @@ function flySrc(x, z, r) { let best = 'ground ' + skyG(x, z, r).toFixed(0), top 
   return best; }
 function flyGuardTick(dt, late) {
   if (FLY.tok !== G.token || !dt) return;
-  for (let i = FLY.list.length - 1; i >= 0; i--) { const f = FLY.list[i], r = f.root; if (!!r.userData.veh !== !!late) continue; /* Vehicle aircraft: after the vehicles moved them */
+  for (let i = FLY.list.length - 1; i >= 0; i--) { const f = FLY.list[i], r = f.root; if (!!(r.userData.veh && !r.userData.flyEarly) !== !!late) continue; /* Vehicle aircraft: after the vehicles moved them; hand-flown ones (flyAuto) with the scripts, before the seat camera is placed */
     if (!r.parent) { f.pbase = null; f.out = null; f.off = f.ov = 0; f.seen = false; continue; }
     if (r.userData.flyOwn) continue; /* flies itself: see vehAir */
     flyBoxes(f);
@@ -9968,7 +9987,7 @@ function flyOrbit(H, c, r, o = {}) { const y = o.y ?? H.pos.y, n = o.turns ?? 1,
      3.5 m/s², sideways no more than 5 m/s and backwards 3, nose on the face/heading or where it goes, height smoothed with speed and
      kept over what stands under and ahead of it (up at once, down only after 5 s clear), banked by what it does. */
 function flyAuto(H, F, o = {}) {
-  const tok = G.token; if (!H.root) H.root = H.m.root; const f = H.root.userData.fly, pose = H.pose || m7HeliPose; H.yawRate = H.yawRate || 0; H.sp = H.sp || 0; H.acc = H.acc || 0; H.lift = H.lift || 0; H.roll = H.roll || 0; H.pitch = H.pitch || 0;
+  const tok = G.token; if (!H.root) H.root = H.m.root; H.root.userData.flyEarly = true; const f = H.root.userData.fly, pose = H.pose || m7HeliPose; H.yawRate = H.yawRate || 0; H.sp = H.sp || 0; H.acc = H.acc || 0; H.lift = H.lift || 0; H.roll = H.roll || 0; H.pitch = H.pitch || 0;
   let mode = 'hold', planT = -9, pAlt = 0, pV = 0, vy = 0, cruise = null, lowT = 0, hIn = false, yawRate = 0;
   const pT = v3(1e9, 0, 1e9), lastT = F.tgt.clone(), tv = v3(), hv = v3(), aS = v3(), cmd = v3(), want = v3(), hp = v3(), tmp = v3();
   const plan = () => { const c = (H.cp || H.pos).clone().setY((H.cp || H.pos).y - (H.lift || 0)) /* the route's own height: what it is lifted by over things stays the lift, not counted twice */, sp = H.sp || 0, d = Math.hypot(F.tgt.x - c.x, F.tgt.z - c.z), lead = tv.length() > 1 ? Math.min(5, d / Math.max(F.vmax, 8)) : 0;
@@ -17415,7 +17434,9 @@ function m11Air(S, z0) {
 /* a stretch of the advance: the column halts short of the position until the guns have worked it over (or long enough has passed), then the tanks finish it */
 async function m11Seg(S, stopZ, tag, label, cap = 24) {
   G.colStop = stopZ; S.obj(label); const t0 = G.time;
-  await S.until(() => (aliveEnemies(tag).length <= 1 && G.colFront < stopZ + 25) || G.time - t0 > cap);
+  const armor = () => G.vehicles.filter((v) => v.alive && v.m10tag === tag); /* armour tagged for this stretch (북쪽으로) waits for it too */
+  await S.until(() => (aliveEnemies(tag).length <= 1 && !armor().length && G.colFront < stopZ + 25) || G.time - t0 > cap);
+  for (const v of armor()) S.later(rand(0.3, 1.5), () => v.alive && v.hurt(1e6, 'explosive', null)); /* what is left, the column's guns take */
   for (const a of aliveEnemies(tag)) S.later(rand(0.2, 1.6), () => { if (!a.alive) return; const sh = (G.colV || []).find((v) => v.alive); if (sh) { const from = sh.pos.clone().add(v3(0, 3, 0)); for (let q = 0; q < 5; q++) tracer(from, a.chest(v3()), [1, 0.6, 0.3], 420); SFX.shot('mg', a.pos); } a.hurt(999, null); });
 }
 function m11Men(tag, n, z0, z1, o = {}) { for (let i = 0; i < n; i++) { const z = rand(z1, z0); enemy(RX(pick([-1, 1]) * rand(3, o.w ?? 16), z), z, { tag, view: 140, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', crouch: Math.random() < 0.4, hold: Math.random() < 0.5 }); } }
@@ -17520,6 +17541,11 @@ defMission({
 
 /* the door gun: an electric six-barrel — it spins up before it fires, fires 3,600 a minute, and its sound is its own (m10GunVoice) */
 WD.doorgun134 = { name: 'M134 도어 미니건', mag: 9999, res: 9999, rpm: 3600, auto: true, dmg: 70, head: 2, sh: 0.011, sa: 0.009, rec: 0.0005, recH: 0.0008, adsFov: 64, snd: 'none', vm: 'none', mounted: true, infinite: true, hmg: true, extMuzzle: true, spin: true };
+/* the door gun since 2026-12-17 (user "도어 미니건 말고 고속유탄발사기로, 미니건은 다른 데 쓰고"): a K4 40 mm automatic grenade launcher on
+   the door pintle. Its sight is ranged, so the grenade lands where the reticle is (fireAGL); a round every 0.18 s, each a burst that
+   clears a roof nest or wrecks a BMP. The M134 (above, its voice and model kept) waits for another mission */
+WD.doorgl = { name: 'K4 고속유탄발사기 (도어 거치)', mag: 9999, res: 9999, rpm: 340, auto: true, proj: 'gl', agl: true, pspeed: 150, range: 650, sa: 0.004, rec: 0.004, recH: 0.002, adsFov: 50, snd: 'none', vm: 'none', mounted: true, infinite: true, extMuzzle: true };
+TUTW.doorgl = '<b>K4 고속유탄발사기</b> — <kbd>좌클릭</kbd>을 누르고 있으면 40mm 유탄을 연사해요. 조준경이 거리를 재서 조준점에 떨어지지만 날아가는 데 시간이 걸리니 움직이는 적은 앞을 겨누세요.';
 TUTW.doorgun134 = '<b>M134 도어 미니건</b> — <kbd>좌클릭</kbd>을 누르면 총열이 돌다가 분당 3,600발로 쏟아져요. 짧게 끊어 쏘세요.';
 
 /* its voice: the motor whine that climbs as the barrels spin up, and while it fires a tearing roar chopped at the cyclic rate (60 Hz) with a growl under it */
@@ -17579,6 +17605,42 @@ function m10DoorGun() {
   return { g, spin, flash, muz, eject };
 }
 
+/* the K4 as we see it on the door pintle: a squat receiver with its feed cover, the short barrel with a slotted flash hider, the ladder
+   sight, spade grips with the butterfly trigger in our gloved hands, the belt of 40 mm rounds (gold noses) coming up out of the can
+   on the left. The receiver, barrel, grips and hands sit on a recoiling slide (rec) */
+function m10DoorAGL() {
+  const M = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), gm = M(0x3a3d36, 0.5, 0.55), gd = M(0x1d1e1c, 0.55, 0.5), od = M(0x4d5238, 0.85, 0.1),
+    glove = M(0x2a2a26, 0.9, 0), sleeve = M(0x55593f, 0.95, 0), brass = M(0xa9863a, 0.35, 0.75), olive = M(0x5a5f3e, 0.6, 0.2);
+  const g = new THREE.Group(); g.position.set(0.1, -0.4, -0.62); g.rotation.set(0.06, -0.04, 0); g.visible = false; camera.add(g); /* the K4 is squat: higher and further out than the M134 was, so its receiver, sight and our hands are in view */
+  const rec = new THREE.Group(); g.add(rec);
+  const B = (p, w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); p.add(me); return me; };
+  const Cy = (p, r0, r1, h, m, x, y, z, rx = 0, ry = 0, rz = 0, n = 14) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, n), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); p.add(me); return me; };
+  // receiver: the body, the feed cover hinged at the front, the feed tray on the left, charging handles on both sides, rivets
+  B(rec, 0.22, 0.17, 0.52, gm, 0, 0, 0); B(rec, 0.235, 0.05, 0.4, gd, 0, 0.11, 0.03); B(rec, 0.2, 0.025, 0.06, gd, 0, 0.13, -0.17);
+  B(rec, 0.07, 0.07, 0.16, gd, -0.145, 0.02, -0.02); for (const sd of [-1, 1]) { B(rec, 0.04, 0.035, 0.1, gd, sd * 0.13, -0.035, 0.12); Cy(rec, 0.016, 0.016, 0.06, gd, sd * 0.175, -0.035, 0.16, 0, 0, Math.PI / 2, 8); }
+  for (const z of [-0.18, -0.06, 0.06, 0.18]) for (const sd of [-1, 1]) Cy(rec, 0.008, 0.008, 0.01, gd, sd * 0.112, 0.04, z, 0, 0, Math.PI / 2, 6);
+  // barrel and flash hider with its slots, the ring where it locks in
+  Cy(rec, 0.062, 0.062, 0.05, gd, 0, 0.01, -0.28, Math.PI / 2); Cy(rec, 0.042, 0.045, 0.38, gm, 0, 0.01, -0.48, Math.PI / 2);
+  const fh = Cy(rec, 0.058, 0.052, 0.13, gd, 0, 0.01, -0.73, Math.PI / 2); for (let i = 0; i < 6; i++) { const a = i * TAU / 6; B(rec, 0.012, 0.012, 0.09, M(0x050505, 1, 0), Math.cos(a) * 0.055, 0.01 + Math.sin(a) * 0.055, -0.73); }
+  // the ladder sight on the left of the cover
+  B(rec, 0.012, 0.09, 0.012, gd, -0.08, 0.18, -0.05); B(rec, 0.012, 0.09, 0.012, gd, -0.08, 0.18, 0.0); for (const y of [0.15, 0.18, 0.21]) B(rec, 0.016, 0.006, 0.06, gd, -0.08, y, -0.025); B(rec, 0.02, 0.02, 0.012, gd, -0.08, 0.17, -0.24);
+  // spade grips, the butterfly trigger, gloved hands and sleeves
+  for (const sd of [-1, 1]) { Cy(rec, 0.019, 0.019, 0.17, gd, sd * 0.15, -0.01, 0.33); B(rec, 0.12, 0.024, 0.024, gm, sd * 0.085, 0.06, 0.3); B(rec, 0.12, 0.024, 0.024, gm, sd * 0.085, -0.085, 0.3);
+    B(rec, 0.08, 0.12, 0.095, glove, sd * 0.15, -0.01, 0.345, 0, 0, sd * 0.12); B(rec, 0.055, 0.032, 0.065, glove, sd * 0.12, 0.045, 0.305, 0.4, 0, 0);
+    const sl = Cy(rec, 0.046, 0.056, 0.44, sleeve, sd * 0.21, -0.09, 0.57, 1.25, 0, sd * -0.35, 10); sl.castShadow = false; }
+  B(rec, 0.11, 0.035, 0.02, gd, 0, 0.0, 0.29, 0.3, 0, 0);
+  // the can on the left of the cradle and the belt: linked rounds, brass cases, gold-banded noses, rising into the feed tray
+  B(g, 0.16, 0.26, 0.32, olive, -0.3, -0.26, 0.04); B(g, 0.17, 0.02, 0.33, gd, -0.3, -0.125, 0.04); B(g, 0.03, 0.05, 0.08, gd, -0.385, -0.2, 0.04);
+  for (let i = 0; i < 7; i++) { const t = i / 6, x = -0.27 + t * 0.12, y = -0.11 + t * 0.12, z = 0.02 - t * 0.03; Cy(g, 0.021, 0.021, 0.07, brass, x, y, z, 0, 0, Math.PI / 2 - 0.5 * (1 - t), 10); Cy(g, 0.019, 0.012, 0.05, od, x + 0.055, y + 0.03 * (1 - t), z, 0, 0, Math.PI / 2 - 0.5 * (1 - t), 10); B(g, 0.05, 0.012, 0.06, gd, x, y - 0.02, z); }
+  // the cradle and the pintle going down
+  B(g, 0.05, 0.3, 0.06, gm, 0, -0.24, 0.05); B(g, 0.28, 0.04, 0.1, gm, 0, -0.1, 0.05); for (const sd of [-1, 1]) B(g, 0.03, 0.1, 0.12, gm, sd * 0.13, -0.06, 0.05);
+  const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.35, 'rgba(255,170,70,0.8)'); gr.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  flash.position.set(0, 0.01, -0.86); flash.visible = false; rec.add(flash);
+  const muz = new THREE.Object3D(); muz.position.set(0, 0.01, -0.82); rec.add(muz);
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } });
+  return { g, rec, flash, muz };
+}
+
 /* the cabin we sit in: a metal floor, ribbed walls, the bulkhead with the cockpit and two pilots beyond it, the open left door,
    the squad on the bench along the right wall facing the door. Built in metres in a group that undoes the aircraft's 1.5 scale.
    The outer shell is hidden while we are inside, shown again once we are off */
@@ -17627,11 +17689,11 @@ function m10DoorCabin(H) {
 function m10Air(S, z0) {
   const H = new Vehicle('heli', 28, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false, manual: true }); /* flown and posed here, not by Vehicle */ H.m.root.scale.setScalar(1.5); H.m.root.rotation.order = 'YXZ';
   H.pos.y = 30; H.yaw = 0; H.q = -(z0 + 50); H.m.root.position.copy(H.pos);
-  const C = m10DoorCabin(H), GUN = m10DoorGun();
-  const F = G.m10Fly = { mode: 'follow', side: 28, alt: 30, tgt: H.pos.clone().setY(0), face: null, yaw: null, vmax: 24, acc: 6, turn: 0.9, land: false };
+  const C = m10DoorCabin(H), GUN = m10DoorAGL();
+  const F = G.m10Fly = { mode: 'follow', side: 16, alt: 26, /* closer over the column and the enemy beside it (2026-12-17 user "적군이랑 더 가까이 붙여 비행할 때") */ tgt: H.pos.clone().setY(0), face: null, yaw: null, vmax: 24, acc: 6, turn: 0.9, land: false };
   /* flown by the shared autopilot (07d-flight flyAuto, 9-4 step 7-2): this script only says where to be, how high, how fast and what the door looks at */
   H.root = H.m.root; H.pose = flyVehPose; H.fwA = [0, 0]; H.cp = H.pos.clone();
-  G.heliT = { z: z0, follow: true, alt: 30, x: 0 }; G.m11H = H; G.m10C = C;
+  G.heliT = { z: z0, follow: true, alt: 26, x: 0 }; G.m11H = H; G.m10C = C;
   let rivS = 0, rivLook = 0; const rivFace = v3(); let lastYaw = H.yaw, lastRoll = 0, lastPitch = 0, voice = null; const tok = G.token;
   G.updaters.push((dt) => {
     if (G.token !== tok || G.mode === 'menu') { if (GUN.g.parent) camera.remove(GUN.g); if (voice) voice.stop(); G.rideRoll = 0; G.rideFar = 0; return true; }
@@ -17639,17 +17701,15 @@ function m10Air(S, z0) {
     const T = G.heliT; H.q = hgQ(H.pos, H.q);
     if (F.mode === 'follow') { /* over the river it swings out east and flies along the water beside 한강대교, door on the column crossing it; back over the avenue on the north bank */
       const riv = smooth(clamp((220 - T.z) / 200, 0, 1)) * smooth(clamp((T.z + 1000) / 180, 0, 1)); rivS = damp(rivS, riv, 0.8, dt);
-      const p = hgPath(-T.z, F.side + 95 * rivS + (T.x || 0) + 5 * Math.sin(G.time * TAU / 38)); F.tgt.set(p.x, 0, p.z); F.vmax = 26; F.acc = 6; F.yaw = p.yaw; F.alt = Math.max(lerp(T.alt, 17, rivS), m10NearRoof(H.pos.x, H.pos.z) + 7); /* low over the water: the horizon, not the ground, fills the door; over the avenue above the nearest roof it watches */
+      const p = hgPath(-T.z, F.side + 55 * rivS + (T.x || 0) + 5 * Math.sin(G.time * TAU / 38)); F.tgt.set(p.x, 0, p.z); F.vmax = 26; F.acc = 6; F.yaw = p.yaw; F.alt = Math.max(lerp(T.alt, 17, rivS), m10NearRoof(H.pos.x, H.pos.z) + 7); /* low over the water: the horizon, not the ground, fills the door; over the avenue above the nearest roof it watches */
       if (rivS > 0.35 && G.colFront != null) { const c = hgPath(-(G.colFront - 30), 0); /* just ahead of the lead tank: the bridge runs left to right across the door, the north bank behind it */ F.face = rivFace.set(c.x, 2, c.z); } else F.face = null; }
     if (rivS > 0.3 && !rivLook && P.ride && P.ride.obj === H.m.root) rivLook = G.time; if (rivLook && G.time - rivLook < 2.4) P.pitch = damp(P.pitch, -0.05, 1.8, dt); /* the gunner lifts his eyes to the river as it opens up */
     H.rollAdd = (T.roll || 0) * 0.5; const riding = P.ride && P.ride.obj === H.m.root;
     // the gun: shown on the door, barrels spinning with the motor, flash and brass while it fires, the whole thing shaking
-    const on = riding && curId() === 'doorgun134' && !G.cut && P.alive; GUN.g.visible = on;
-    const spin = P.spin || 0, sinceShot = G.time - (G.pShotT ?? -9), firing = on && sinceShot >= 0 && sinceShot < 0.06;
-    if (!voice && AU.ctx && on) voice = m10GunVoice(); if (voice) voice.set(on ? spin : 0, firing);
-    if (on) { GUN.spin.rotation.z += dt * spin * 55; GUN.flash.visible = firing && Math.random() < 0.8; if (GUN.flash.visible) { GUN.flash.rotation.z = rand(0, TAU); const k = rand(0.7, 1.3); GUN.flash.scale.set(k, k, k); }
-      if (firing) { if (Math.random() < 0.3) G.shake = Math.max(G.shake, 0.04); }
-      else if (spin > 0.1 && Math.random() < 0.15) { const m = GUN.muz.getWorldPosition(v3()); particle({ x: m.x, y: m.y, z: m.z, vx: H.vel.x, vy: 0.4, vz: H.vel.z, life: 1.2, size: 0.12, size1: 0.6, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } }
+    // the gun: shown on the door; each round kicks the receiver back on its cradle and it runs forward again; a wisp from the muzzle after a burst
+    const on = riding && curId() === 'doorgl' && !G.cut && P.alive; GUN.g.visible = on;
+    if (on) { const k = G.aglKick || 0; GUN.rec.position.z = 0.055 * k * k; GUN.rec.rotation.x = 0.04 * k; G.aglKick = Math.max(0, k - dt * 9); GUN.flash.visible = k > 0.72; if (GUN.flash.visible) { GUN.flash.rotation.z = rand(0, TAU); const q = rand(0.8, 1.3); GUN.flash.scale.set(q, q, q); }
+      const sinceShot = G.time - (G.pShotT ?? -9); if (sinceShot > 0.3 && sinceShot < 2 && Math.random() < 0.12) { const m = GUN.muz.getWorldPosition(v3()); particle({ x: m.x, y: m.y, z: m.z, vx: H.vel.x, vy: 0.4, vz: H.vel.z, life: 1.2, size: 0.15, size1: 0.7, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } }
   });
   /* the view goes round with the cabin: yaw, and the aircraft's roll and pitch as the gunner feels them where he is looking */
   H.onPose = () => { const riding = P.ride && P.ride.obj === H.m.root;
@@ -17659,15 +17719,15 @@ function m10Air(S, z0) {
       G.extMuzzle = () => GUN.muz.getWorldPosition(v3()); } else G.rideRoll = 0;
     lastYaw = H.yaw; lastRoll = H.roll; lastPitch = H.pitch; };
   flyAuto(H, F, { around: true });
-  P.ride = { obj: H.m.root, off: C.seat, frame: true }; P.yaw = H.yaw + Math.PI / 2; P.pitch = -0.12; P.noFire = false;
+  P.ride = { obj: H.m.root, off: C.seat, frame: true, vel: H.vel }; /* vel: the grenade's sight allows for our own speed */ P.yaw = H.yaw + Math.PI / 2; P.pitch = -0.12; P.noFire = false;
   /* the M134 sits on its mount in the door: its pivot is a fixed point of the airframe (found once, from where it hangs in front of us),
      so it rides the cabin's bank and pitch with the floor instead of floating with the view through it; it still swings to where we look */
-  { let mount = null; const tok = G.token; G.camHook = () => { if (G.token !== tok) { G.camHook = null; if (GUN.g.parent) camera.remove(GUN.g); return; } if (!P.ride || P.ride.obj !== H.m.root || curId() !== 'doorgun134' || !H.alive) { GUN.g.visible = false; return; } if (!GUN.g.visible) return; /* off the aircraft the gun never stays in our hands */
+  { let mount = null; const tok = G.token; G.camHook = () => { if (G.token !== tok) { G.camHook = null; if (GUN.g.parent) camera.remove(GUN.g); return; } if (!P.ride || P.ride.obj !== H.m.root || curId() !== 'doorgl' || !H.alive) { GUN.g.visible = false; return; } if (!GUN.g.visible) return; /* off the aircraft the gun never stays in our hands */
       camera.updateMatrixWorld(); H.m.root.updateMatrixWorld();
-      if (!mount) { const sc = H.m.root.scale.x, eh = camera.position.distanceTo(P.pos) / sc, S0 = P.ride.off; mount = v3(S0[0] - 0.52 / sc, S0[1] + eh - 0.64 / sc, S0[2] - 0.1 / sc); } /* from the seat facing the left door (local -x): half a metre out, below the eye; independent of where we happen to look */
+      if (!mount) { const sc = H.m.root.scale.x, eh = camera.position.distanceTo(P.pos) / sc, S0 = P.ride.off; mount = v3(S0[0] - 0.62 / sc, S0[1] + eh - 0.4 / sc, S0[2] - 0.1 / sc); } /* from the seat facing the left door (local -x): half a metre out, below the eye; independent of where we happen to look */
       const w = H.m.root.localToWorld(mount.clone()), l = camera.worldToLocal(w), firing = G.time - (G.pShotT || -9) < 0.06;
       GUN.g.position.set(l.x + (firing ? rand(-0.005, 0.005) : 0), l.y + (firing ? rand(-0.005, 0.005) : 0), l.z + (firing ? 0.012 : 0)); }; }
-  for (const w of ['rifle', 'sniper', 'pistol']) S.take(w); S.give('doorgun134');
+  for (const w of ['rifle', 'sniper', 'pistol']) S.take(w); S.give('doorgl');
   G.hitMul = 0.35; G.rideFar = 110; S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2) P.hp = Math.min(100, P.hp + 6); });
   // the column below: two K2s and two K808s on the northbound carriageway
   const colV = [];
@@ -17741,6 +17801,16 @@ function m10Nest(tag, x, y, z, face) {
 /* the run: the door is on the left, so every target is on the left (west) of the line. Dash up the line nose-first, bleed off speed
    and come to a hover abeam the roof, nose still up the line and the door square on it, sliding a little while the gun works; then
    the nose goes down and on to the next. Never a pedal turn or a circle. Two engagements bring an AA gun that makes the pilot jink */
+/* enemy armour for the door gun (2026-12-17 user "기갑차량 더 추가"): parked where nothing stands (a free spot searched around the mark),
+   turret on the column, tagged so its stretch waits for it. Never on the column's own carriageway */
+function m10Armor(tag, type, x, z, o = {}) {
+  const free = (px, pz) => !G.colliders.some((c) => c.max.y > 1.2 && px > c.min.x - 4 && px < c.max.x + 4 && pz > c.min.z - 4 && pz < c.max.z + 4) && m10FillTop(px, pz, 4) <= 0 && Math.abs(G.groundAt(px, pz) - G.groundAt(x, z)) < 2;
+  let at = null; for (let r = 0; r <= 24 && !at; r += 3) for (let k = 0; k < 8 && !at; k++) { const a = k * TAU / 8, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if ((o.avoid ? !o.avoid(px, pz) : true) && free(px, pz)) at = [px, pz]; }
+  if (!at) return null;
+  const v = new Vehicle(type, at[0], at[1], { team: 'enemy', path: [[at[0], at[1] - 1]], speed: 0.6, armed: type !== 'truck', range: o.range ?? 200, reload: 4, scale: 1.05, noDetour: true });
+  v.m10tag = tag; return v;
+}
+function m10ArmorLeft(tag) { return G.vehicles.filter((v) => v.alive && v.m10tag === tag); }
 async function m10RailRun(S) {
   const Rz = m10RailZ(), H = G.m11H, F = G.m10Fly, town = G.m10Town || [];
   const roof = (b) => v3(b.x, roofAt(b.x, b.z) || b.h, b.z);
@@ -17750,33 +17820,39 @@ async function m10RailRun(S) {
   let zPrev = 1e9; const used = new Set(), plan = marks.map((zm, i) => { let best = null, bd = 1e9; for (const b of town) { if (used.has(b) || b.side > 0 || b.z > zPrev - 130) continue; const d = Math.abs(b.z - zm); if (d < bd) { bd = d; best = b; } } if (best) { used.add(best); zPrev = best.z; } return best; }).filter(Boolean);
   const engs = plan.map((b, i) => { const p = roof(b), tag = 'rr' + i; const men = m10Nest(tag, p.x, p.y, p.z, v3(m10RX(b.z), 0, b.z)); let zu = null;
     if (i % 2 === 1) { const other = town.find((o) => o !== b && !used.has(o) && Math.abs(o.z - b.z) < 90 && o.side === b.side); const q = other ? (used.add(other), roof(other)) : p.clone().add(v3(0, 0, 4)); zu = m10ZU(q.x + 2, q.y, q.z + 2, 0); for (let k = 0; k < 2; k++) zu.crew.push(enemy(q.x + rand(-1, 1) + 2, q.z + 3.5 + k, { tag, y: q.y, hold: true, view: 400, kind: 'rifle', noShoot: true })); m10ZUFire(S, zu); }
+    const lx = m10RX(b.z), vx = b.x + (lx - b.x) * 0.55; m10Armor(tag, ['bmp', 'tank', 'truck', 'bmp', 'tank', 'bmp'][i % 6], vx, b.z + rand(-12, 12)); /* and armour in the street below it, between the block and the line */
     return { b, p, tag, men, zu }; });
   const calls = [['박도현 중위', '좌측 옥상, 기관총 진지! 쓸어버려!'], ['한지운 하사', '9시 방향 대공포! 저거부터 잡아!'], ['윤하린 중사', '좌측 건물 옥상, 적 사수 다수!'], ['리선우 병장', '대공포 또 있습네다! 10시 방향!'], ['박도현 중위', '왼쪽 옥상! 기관총!'], ['한지운 하사', '9시 대공포! 서한준, 갈겨!']];
   const done = ['진지 침묵!', '좋아, 정리됐다!', '대공포 격파!', '옥상 깨끗하다!', '다음!'];
   const lineYaw = (z) => Math.atan2(-(m10RX(z - 12) - m10RX(z)), 12); /* nose up the line, northbound */
   F.mode = 'goto'; G.heliT.follow = false;
+  /* off the avenue onto the line (2026-12-17 user "경부선 쪽으로 빠질 때 너무 높게 올라간다"): west along the low blocks north of
+     the 용산 towers, then onto the tracks, never over the 98-137 m towers by 용산역 */
+  for (const w of [v3(-115, 0, -1360), v3(m10RX(-1440) + 10, 0, -1440)]) { if (w.z > H.pos.z + 30) continue;
+    F.face = null; F.yaw = null; F.vmax = 36; F.acc = 10; F.turn = 0.8; F.alt = 38; F.tgt.copy(w);
+    await S.until(() => Math.hypot(H.pos.x - w.x, H.pos.z - w.z) < 45 || G.mode !== 'play'); }
   for (let i = 0; i < engs.length; i++) { const E = engs[i], p = E.p;
     /* the hover: east of the roof across the tracks, abeam it, so the door (left) looks straight at it with the nose up the line */
-    const R0 = rand(62, 78), hv = v3(p.x + R0, 0, p.z + rand(-6, 10)), zA = hv.z + rand(150, 190), ap = v3(m10RX(zA) + rand(6, 16), 0, zA);
+    const R0 = rand(36, 46), hv = v3(p.x + R0, 0, p.z + rand(-6, 10)), zA = hv.z + rand(150, 190), ap = v3(m10RX(zA) + rand(6, 16), 0, zA);
     // the dash: low and fast up the line, nose down
-    F.face = null; F.yaw = null; F.vmax = rand(44, 52); F.acc = rand(11, 14); F.turn = 0.8; F.alt = rand(26, 36); F.tgt.copy(ap);
+    F.face = null; F.yaw = null; F.vmax = rand(44, 52); F.acc = rand(11, 14); F.turn = 0.8; F.alt = rand(38, 44); F.tgt.copy(ap); /* just over the 26-40 m blocks along the line: low, not climbing over every tower */
     if (i === 0) S.radio('독수리 2-1', '꽉 잡아라! 선로 따라 간다!', { dur: 2.2 });
     await S.until(() => Math.hypot(H.pos.x - ap.x, H.pos.z - ap.z) < 60 || G.mode !== 'play');
     // the run-in: speed bleeds off (nose flares up), still pointing up the line, onto the hover point abeam the roof
     S.radio(calls[i % calls.length][0], calls[i % calls.length][1], { dur: 2.2 }); E.men.forEach((a) => { a.marked = true; }); if (E.zu) E.zu.crew.forEach((a) => { a.marked = true; });
-    F.tgt.copy(hv); F.vmax = 22; F.acc = 8; F.turn = 0.5; F.yaw = lineYaw(hv.z); F.alt = p.y + rand(14, 22);
+    F.tgt.copy(hv); F.vmax = 22; F.acc = 8; F.turn = 0.5; F.yaw = lineYaw(hv.z); F.alt = p.y + rand(8, 12);
     const t0 = G.time; let jinked = false, abeam = false;
     /* once close, the nose eases a little so the door stays square on the roof (never more than ~35 deg off the line), and a slow slide fore and aft */
     G.updaters.push(() => { if (F.tgt !== hvRef.v) return true; const d = Math.hypot(H.pos.x - hv.x, H.pos.z - hv.z);
       if (d < 45) { if (!abeam) { abeam = true; } const ly = lineYaw(hv.z), fy = Math.atan2(-(p.x - H.pos.x), -(p.z - H.pos.z)) - Math.PI / 2; F.face = null; F.yaw = ly + clamp(angDiff(ly, fy), -0.6, 0.6);
         F.tgt.set(hv.x + Math.sin(G.time * 0.5) * 4, 0, hv.z + Math.sin((G.time - t0) * 0.35) * 14); F.vmax = 8; F.acc = 4; } });
     const hvRef = { v: F.tgt };
-    const clear = () => E.men.every((a) => !a.alive) && (!E.zu || !E.zu.alive);
+    const clear = () => E.men.every((a) => !a.alive) && (!E.zu || !E.zu.alive) && !m10ArmorLeft(E.tag).length;
     await S.until(() => { if (E.zu && E.zu.alive && !jinked && abeam && G.time - t0 > 4) { jinked = true; S.radio('독수리 2-1', '대공포 사격! 회피한다!', { dur: 1.8 });
         const up = rand(10, 16); F.alt += up; F.vmax = 20; G.heliT.roll = -0.18; S.later(1.4, () => { G.heliT.roll = 0; F.alt -= up; F.vmax = 8; }); }
       return clear() || G.time - t0 > 18 || G.mode !== 'play'; });
     hvRef.v = null;
-    if (!clear()) { for (const a of E.men) if (a.alive) S.later(rand(0.1, 1.2), () => a.alive && a.hurt(9999, null)); if (E.zu && E.zu.alive) S.later(0.6, () => m10ZUKill(E.zu)); explode(p.clone().add(v3(0, 0.5, 0)), { noPlayer: true, size: 2, dmg: 400, vdmg: 0, radius: 7 }); }
+    if (!clear()) { for (const a of E.men) if (a.alive) S.later(rand(0.1, 1.2), () => a.alive && a.hurt(9999, null)); if (E.zu && E.zu.alive) S.later(0.6, () => m10ZUKill(E.zu)); for (const v of m10ArmorLeft(E.tag)) S.later(rand(0.3, 1.2), () => v.alive && v.hurt(1e6, 'explosive', null)); explode(p.clone().add(v3(0, 0.5, 0)), { noPlayer: true, size: 2, dmg: 400, vdmg: 0, radius: 7 }); }
     S.radio(pick(['박도현 중위', '독수리 2-1']), done[i % done.length], { dur: 1.6 });
     F.face = null; F.yaw = null;
     if (i === engs.length - 2) G.m10Sync = true; // the column starts for 서울역 while we take the last one
@@ -17865,7 +17941,7 @@ async function m10Dismount(S, lz) { G.colGuard = false;
       if (k < 1) return; C.g.remove(r); p.gone = true; const w = outAt(zD); squad(S, [{ key, name: p.name, x: w.x, z: w.z, yaw: H.yaw + Math.PI / 2 }]); const a = S.sq[key]; if (a) { a.yaw = H.yaw + Math.PI / 2; a.goal = v3(w.x - Math.cos(H.yaw) * 6 + rand(-2, 2), 0, w.z + Math.sin(H.yaw) * 6 + rand(-2, 2)); } return true; }); }));
   await S.wait(3.4);
   // us: hands off the grips, a step to the sill, down onto the stone
-  S.take('doorgun134'); G.extMuzzle = null; const from = [...C.seat], gy = G.groundAt(lz.x, lz.z);
+  S.take('doorgl'); G.extMuzzle = null; const from = [...C.seat], gy = G.groundAt(lz.x, lz.z);
   await S.tween(1.1, (k) => { const e = k * k * (3 - 2 * k); P.ride.off = [lerp(from[0], -1.0, e), lerp(from[1], -1.2, e), from[2]]; });
   await S.tween(0.7, (k) => { const e = k * k; const gl = (gy - H.pos.y) / 1.5; P.ride.off = [lerp(-1.0, -1.7, k), lerp(-1.2, gl, e), from[2]]; });
   H.m.root.updateMatrixWorld(); const wp = v3(P.ride.off[0], P.ride.off[1], P.ride.off[2]).applyMatrix4(H.m.root.matrixWorld);
@@ -17885,7 +17961,7 @@ async function m10Flight(S) {
   G.hgSkip = () => { for (const a of G.actors) if (a.alive && a.team === 'enemy') a.hurt(99999, PT); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') v.hurt(999999, 'explosive', PT); toast('다음 구간으로 이동'); };
   G.onLeave = () => { hgWarn(null); clearTimeout(HGB.slow); G.timeScale = 1; G.rideRoll = 0; };
   hgWarSky(S); m10ColGuard(S); /* the scripted lock-on beats (hgBeatA-D) are gone: their beeping, and you barely saw them. Instead their men and armour shoot at the column, which can be lost */
-  S.hint('마우스로 조준 · <kbd>좌클릭</kbd>을 누르고 있으면 총열이 돌다가 쏟아집니다', 7);
+  S.hint('마우스로 조준 · <kbd>좌클릭</kbd>을 누르고 있으면 40mm 유탄 연사 · 조준점에 떨어집니다', 7);
   m10RiverFight(S);
   S.fade(0, 1.5);
   await S.radio('수리온 2-1', '독수리 2-1, 한강대교 상공 진입. 사수, 사격 자유.', { dur: 3 });
@@ -17893,19 +17969,24 @@ async function m10Flight(S) {
   await S.say('박도현 중위', '이번엔 우리가 위에서 길을 연다. 서한준! 다리 위 바리케이드부터!', { dur: 3 });
   // arches: a barricade and a BMP
   hgMen('h1', 10, -200, -260, { w: 15 }); hgMen('h1', 4, -170, -230, { w0: 16, w: 24 }); new Vehicle('bmp', 8, -280, { team: 'enemy', path: [[8, -250]], speed: 3, armed: true, range: 160, scale: 1.05 });
+  m10Armor('h1', 'tank', -27, -300, { avoid: (px) => Math.abs(px) < 22 }); m10Armor('h1', 'truck', 26, -250, { avoid: (px) => Math.abs(px) < 22 });
   await m11Seg(S, -150, 'h1', '한강대교 아치 구간 바리케이드 제압', 12);
   hgMen('h2', 7, -470, -540, { w: 15 }); for (let i = 0; i < 6; i++) enemy(rand(25, 110), rand(-460, -525), { tag: 'h2', view: 160, hold: true, kind: Math.random() < 0.4 ? 'heavy' : 'rifle' });
   new Vehicle('tank', 7, -560, { team: 'enemy', path: [[7, -540]], speed: 2.5, armed: true, range: 180, scale: 1.05 });
+  m10Armor('h2', 'bmp', 45, -505, { avoid: (px) => Math.abs(px) < 28 });
   S.radio('윤하린 중사', '노들섬에 적 보병, 교량 위에 전차 한 대!', { dur: 2.6 });
   await m11Seg(S, -420, 'h2', '노들섬 적 진지 제압', 13);
   hgMen('h3', 9, -1020, -1060, { w: 16 }); for (let i = 0; i < 5; i++) enemy(rand(-60, 60), rand(-960, -1000), { tag: 'h3', y: -7, view: 160, hold: true });
   for (const x of [-21, 10]) new Vehicle('bmp', x, -1080, { team: 'enemy', path: [[x, -1060]], speed: 2.5, armed: true, range: 160, scale: 1.05 });
+  m10Armor('h3', 'tank', -28, -1110, { avoid: (px) => Math.abs(px) < 22 }); m10Armor('h3', 'truck', 27, -1045, { avoid: (px) => Math.abs(px) < 22 });
   await m11Seg(S, -900, 'h3', '한강대교 북단 교차로 확보', 13);
   hgMen('h4', 10, -1300, -1500, { w: 16 }); hgMen('h4', 6, -1300, -1500, { w0: 20, w: 30 }); for (const e of [G.m10Roofs[0], G.m10Roofs[2], G.m10Roofs[3]]) { enemy(e.x, e.z, { tag: 'h4', y: e.y, view: 220, hold: true, kind: 'heavy', acc: 1.2 }); }
-  S.radio('박도현 중위', '아파트 옥상! 왼쪽 옥상에 기관총이다!', { dur: 2.6 });
+  m10Armor('h4', 'bmp', -26, -1390, { avoid: (px) => Math.abs(px) < 22 }); m10Armor('h4', 'bmp', 27, -1460, { avoid: (px) => Math.abs(px) < 22 }); m10Armor('h4', 'tank', -28, -1530, { avoid: (px) => Math.abs(px) < 22 });
+  S.radio('박도현 중위', '아파트 옥상! 왼쪽 옥상에 기관총이다! 길가에 장갑차도 있다!', { dur: 2.6 });
   await m11Seg(S, -1250, 'h4', '한강대로 · 옥상 기관총 제압', 14);
   hgMen('h5', 10, -1680, -1760, { w: 16 }); for (let i = 0; i < 7; i++) enemy(rand(-88, -32), rand(-1640, -1570), { tag: 'h5', view: 160, hold: true });
   new Vehicle('tank', 16, -1790, { team: 'enemy', path: [[16, -1760]], speed: 2.5, armed: true, range: 180, scale: 1.05 });
+  m10Armor('h5', 'bmp', -27, -1720, { avoid: (px) => Math.abs(px) < 22 }); m10Armor('h5', 'truck', 26, -1700, { avoid: (px) => Math.abs(px) < 22 });
   await m11Seg(S, -1620, 'h5', '용산역 앞 적 전차 격파', 15);
   { const t0 = G.time; await S.until(() => G.colFront < -1590 || G.time - t0 > 30); } // over 용산역 with the column
   // HQ sends us — only us — up the railway; the column goes on up the avenue at a tank's road speed
@@ -18040,7 +18121,7 @@ function m10Escorts(z0) {
       /* over the river: their own lane west of the bridge; once across, up over the column, one either side */
       const riv = smooth(clamp((zf + 1000) / 180, 0, 1)), d = lerp(e.i ? 38 : -42, e.d, riv), alt = lerp(e.i ? 58 : 46, e.alt, riv);
       const p = hgPath(-(zf + e.lead + 9 * Math.sin(t * e.f + e.ph)), d + 6 * Math.sin(t * e.f * 0.7 + e.ph * 2));
-      e.F.tgt.set(p.x, 0, p.z); e.F.alt = Math.max(alt + 3 * Math.sin(t * e.f * 1.3 + e.ph), hgTop(p.x, p.z, 45) + 16); /* over the tallest thing round its slot: the slot moves ahead with the column, so it is up before it gets there */ e.F.vmax = 24 + 10 * e.lag; }
+      e.F.tgt.set(p.x, 0, p.z); const pA = hgPath(-(zf + e.lead - 140), d); e.F.alt = Math.max(alt + 3 * Math.sin(t * e.f * 1.3 + e.ph), hgTop(p.x, p.z, 45) + 16, hgTop(pA.x, pA.z, 45) + 16); /* over the tallest thing round its slot and round where its slot will be in about 9 s: up in good time, not climbing past a tower's edge */ e.F.vmax = 24 + 10 * e.lag; }
   });
   G.m10Esc = E.map((e) => e.v);
 }

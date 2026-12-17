@@ -113,7 +113,9 @@ function m11Air(S, z0) {
 /* a stretch of the advance: the column halts short of the position until the guns have worked it over (or long enough has passed), then the tanks finish it */
 async function m11Seg(S, stopZ, tag, label, cap = 24) {
   G.colStop = stopZ; S.obj(label); const t0 = G.time;
-  await S.until(() => (aliveEnemies(tag).length <= 1 && G.colFront < stopZ + 25) || G.time - t0 > cap);
+  const armor = () => G.vehicles.filter((v) => v.alive && v.m10tag === tag); /* armour tagged for this stretch (북쪽으로) waits for it too */
+  await S.until(() => (aliveEnemies(tag).length <= 1 && !armor().length && G.colFront < stopZ + 25) || G.time - t0 > cap);
+  for (const v of armor()) S.later(rand(0.3, 1.5), () => v.alive && v.hurt(1e6, 'explosive', null)); /* what is left, the column's guns take */
   for (const a of aliveEnemies(tag)) S.later(rand(0.2, 1.6), () => { if (!a.alive) return; const sh = (G.colV || []).find((v) => v.alive); if (sh) { const from = sh.pos.clone().add(v3(0, 3, 0)); for (let q = 0; q < 5; q++) tracer(from, a.chest(v3()), [1, 0.6, 0.3], 420); SFX.shot('mg', a.pos); } a.hurt(999, null); });
 }
 function m11Men(tag, n, z0, z1, o = {}) { for (let i = 0; i < n; i++) { const z = rand(z1, z0); enemy(RX(pick([-1, 1]) * rand(3, o.w ?? 16), z), z, { tag, view: 140, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', crouch: Math.random() < 0.4, hold: Math.random() < 0.5 }); } }

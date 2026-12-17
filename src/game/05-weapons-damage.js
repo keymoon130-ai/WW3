@@ -108,12 +108,31 @@ function updateWeapon(dt) {
   if (VM.flash) { VM.flashT -= dt; if (VM.flashT <= 0) VM.flash.visible = false; }
 }
 const _d = v3(), _o = v3(), _lh = v3(), _lh2 = v3(), _lh3 = v3(), _lh4 = v3();
+/* a mounted automatic grenade launcher (K4, 40 mm, 2026-12-17 북쪽으로 door gun): its sight is ranged on what the reticle is on, so the
+   round is lobbed to land there, the platform's own speed allowed for (P.ride.vel) — what you see in the reticle is where it bursts,
+   after a flight you can watch. A deep thump and the receiver kicking back (G.aglKick), not a rocket's back-blast */
+function fireAGL(w, mz) {
+  const dir = _d.clone(), eye = camera.position, V = w.pspeed || 150, maxR = w.range || 650;
+  let dist = Math.min(rayWorld(eye, dir, maxR).t, maxR);
+  for (let s = 6; s < dist; s += 6) { const x = eye.x + dir.x * s, y = eye.y + dir.y * s, z = eye.z + dir.z * s; if (y < G.groundAt(x, z)) { dist = s; break; } } /* the ground, where nothing stands */
+  for (const a of G.actors) { if (!a.alive || a.team !== 'enemy') continue; const c = a.chest(v3()), t = c.clone().sub(eye).dot(dir); if (t > 0 && t < dist && c.distanceTo(eye.clone().addScaledVector(dir, t)) < 1.2) dist = t; } /* a man on the line: on him, not on the wall behind */
+  const tgt = eye.clone().addScaledVector(dir, dist), pv = (P.ride && P.ride.vel) || v3(), u = dir.clone().multiplyScalar(V), need = v3();
+  for (let k = 0; k < 4; k++) { const t = Math.max(0.05, tgt.distanceTo(mz) / Math.max(20, u.clone().add(pv).length())); need.subVectors(tgt, mz).addScaledVector(pv, -t); need.y += 4.9 * t * t; u.copy(need).setLength(V); }
+  const sp = w.sa || 0.004; u.x += rand(-1, 1) * sp * V; u.y += rand(-1, 1) * sp * V; u.z += rand(-1, 1) * sp * V;
+  new Proj('gl', mz.clone(), u.add(pv), { team: 'player', owner: PT });
+  SFX.shot('gl'); tone({ dur: 0.05, f: 1400, f2: 700, type: 'square', gain: 0.08, wet: 0.1 }); /* the bolt slamming home under the thump */
+  FX.muzzle(mz, dir, 1.1); flashLight(mz, 0xffa050, 8, 8, 0.05);
+  for (let i = 0; i < 3; i++) particle({ x: mz.x, y: mz.y, z: mz.z, vx: dir.x * rand(3, 6) + pv.x, vy: rand(0, 0.8) + pv.y, vz: dir.z * rand(3, 6) + pv.z, life: rand(0.5, 0.9), size: 0.25, size1: 1.1, alpha: 0.35, color: [0.75, 0.73, 0.7], drag: 2 });
+  G.aglKick = 1; P.kick = 0.35; G.shake = Math.max(G.shake, 0.05); P.punchP += (w.rec || 0.004);
+  alertEnemies(80);
+}
 function fireWeapon(w, st) {
   st.mag--; if (w.infinite) st.mag = w.mag; P.fireCd = 60 / w.rpm; G.stats.shots++; G.lastShot = { id: curId(), t: G.time }; // what we last fired, so the squad knows a rocket kill was ours
   camera.getWorldDirection(_d);
   const mz = VM.muzzle.getWorldPosition(v3()); // in vm space; we need world muzzle approx
   const worldMz = camera.position.clone().addScaledVector(_d, 0.9).add(_r.clone().multiplyScalar(0.12 * (1 - P.ads))).add(v3(0, -0.12 * (1 - P.ads), 0));
   if (w.extMuzzle && G.extMuzzle) worldMz.copy(G.extMuzzle());
+  if (w.agl) { fireAGL(w, worldMz); return; }
   if (w.proj) {
     if (w.proj === 'sam') {
       // heat seeker: locked target first, otherwise whatever enemy aircraft is closest to where it was pointed; it re-acquires if its target dies

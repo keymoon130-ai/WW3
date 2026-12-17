@@ -68,7 +68,7 @@ class Proj {
     if (this.kind !== 'flak' && this.kind !== 'naval' && this.kind !== 'mortar') {
       for (const a of G.actors) { if (!a.alive || a === this.owner || a.team === this.team || a.team === 'civ') continue; const c = a.chest(v3()); const t = v3().subVectors(c, prev).dot(seg); if (t < 0 || t > L) continue; const cp = prev.clone().addScaledVector(seg, t); if (cp.distanceTo(c) < 0.55 && t < hitT) hitT = t; }
       if (this.team !== 'player' && this.team !== 'ally') { const t = v3().subVectors(P.chestPos, prev).dot(seg); if (t >= 0 && t <= L && prev.clone().addScaledVector(seg, t).distanceTo(P.chestPos) < 0.7 && t < hitT) hitT = t; }
-      for (const v of G.vehicles) if (v.alive && v.air && v !== this.owner) { const t = v3().subVectors(v.pos, prev).dot(seg); if (t >= 0 && t <= L && prev.clone().addScaledVector(seg, t).distanceTo(v.pos) < 2.5 && t < hitT) hitT = t; }
+      for (const v of G.vehicles) if (v.alive && v.air && v !== this.owner && !(this.team === 'player' && v.team === 'ally')) { /* our own rounds pass our own aircraft (the door gun's grenade leaves from beside the cabin) */ const t = v3().subVectors(v.pos, prev).dot(seg); if (t >= 0 && t <= L && prev.clone().addScaledVector(seg, t).distanceTo(v.pos) < 2.5 && t < hitT) hitT = t; }
     }
     if (hitT < Infinity) this.boom(prev.clone().addScaledVector(seg, Math.max(0, hitT - 0.1)));
   }

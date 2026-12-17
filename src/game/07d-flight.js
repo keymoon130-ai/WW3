@@ -48,7 +48,7 @@ function flySrc(x, z, r) { let best = 'ground ' + skyG(x, z, r).toFixed(0), top 
   return best; }
 function flyGuardTick(dt, late) {
   if (FLY.tok !== G.token || !dt) return;
-  for (let i = FLY.list.length - 1; i >= 0; i--) { const f = FLY.list[i], r = f.root; if (!!r.userData.veh !== !!late) continue; /* Vehicle aircraft: after the vehicles moved them */
+  for (let i = FLY.list.length - 1; i >= 0; i--) { const f = FLY.list[i], r = f.root; if (!!(r.userData.veh && !r.userData.flyEarly) !== !!late) continue; /* Vehicle aircraft: after the vehicles moved them; hand-flown ones (flyAuto) with the scripts, before the seat camera is placed */
     if (!r.parent) { f.pbase = null; f.out = null; f.off = f.ov = 0; f.seen = false; continue; }
     if (r.userData.flyOwn) continue; /* flies itself: see vehAir */
     flyBoxes(f);
@@ -210,7 +210,7 @@ function flyOrbit(H, c, r, o = {}) { const y = o.y ?? H.pos.y, n = o.turns ?? 1,
      3.5 m/s², sideways no more than 5 m/s and backwards 3, nose on the face/heading or where it goes, height smoothed with speed and
      kept over what stands under and ahead of it (up at once, down only after 5 s clear), banked by what it does. */
 function flyAuto(H, F, o = {}) {
-  const tok = G.token; if (!H.root) H.root = H.m.root; const f = H.root.userData.fly, pose = H.pose || m7HeliPose; H.yawRate = H.yawRate || 0; H.sp = H.sp || 0; H.acc = H.acc || 0; H.lift = H.lift || 0; H.roll = H.roll || 0; H.pitch = H.pitch || 0;
+  const tok = G.token; if (!H.root) H.root = H.m.root; H.root.userData.flyEarly = true; const f = H.root.userData.fly, pose = H.pose || m7HeliPose; H.yawRate = H.yawRate || 0; H.sp = H.sp || 0; H.acc = H.acc || 0; H.lift = H.lift || 0; H.roll = H.roll || 0; H.pitch = H.pitch || 0;
   let mode = 'hold', planT = -9, pAlt = 0, pV = 0, vy = 0, cruise = null, lowT = 0, hIn = false, yawRate = 0;
   const pT = v3(1e9, 0, 1e9), lastT = F.tgt.clone(), tv = v3(), hv = v3(), aS = v3(), cmd = v3(), want = v3(), hp = v3(), tmp = v3();
   const plan = () => { const c = (H.cp || H.pos).clone().setY((H.cp || H.pos).y - (H.lift || 0)) /* the route's own height: what it is lifted by over things stays the lift, not counted twice */, sp = H.sp || 0, d = Math.hypot(F.tgt.x - c.x, F.tgt.z - c.z), lead = tv.length() > 1 ? Math.min(5, d / Math.max(F.vmax, 8)) : 0;

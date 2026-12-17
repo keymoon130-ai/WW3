@@ -265,7 +265,7 @@ class Vehicle {
     if (m.wheels && this.lastP) { const dd = Math.hypot(this.pos.x - this.lastP.x, this.pos.z - this.lastP.z); if (dd > 0.0001) for (const w of m.wheels) w.rotation.x -= dd / w.userData.r; }
     this.lastP = this.lastP || v3(); this.lastP.copy(this.pos);
     if (m.details) { const near = this.pos.distanceToSquared(camera.position) < 120 * 120; for (const d of m.details) d.visible = near; }
-    m.root.position.copy(this.pos); m.root.rotation.y = this.yaw;
+    if (!this.pose || this.falling || !this.alive) { m.root.position.copy(this.pos); m.root.rotation.y = this.yaw; } /* a hand-flown helicopter (flyAuto: this.pose) was put in place by its pose this frame, wobble and lift and all: copying the bare position back dropped the lift, so the model and the seat camera parted */
     if (!this.air && this.size && this.o.sway !== false) this.bodySway(dt, moving);
     /* a tracked vehicle pivoting on the spot: one track driving forward and the other back, so the hull shudders and judders, the
        tracks throw up dirt at both ends and squeal; nothing about it is smooth */
