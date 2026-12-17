@@ -24,7 +24,7 @@ class Proj {
     else if (k === 'ac') explode(at, { radius: 2.6, dmg: 55, vdmg: 25, size: 0.55, src: this.owner, water, noShake: true });
     else if (k === 'grenade') explode(at, { radius: 7, dmg: 230, vdmg: 80, size: 0.9, src: this.team === 'player' ? PT : this.owner, water });
     else if (k === 'naval') explode(at, { radius: 12, dmg: 400, vdmg: 900, size: 2.6, src: this.o.src || null, water, noPlayer: !!this.o.noPlayer, noAlly: !!this.o.noAlly });
-    else if (k === 'gl') explode(at, { radius: 4.5, dmg: 220, vdmg: 230, size: 0.9, src: PT, noPlayer: true, noAlly: true, water });
+    else if (k === 'gl') explode(at, { radius: this.o.blast || 4.5, dmg: this.o.blast ? 240 : 220, vdmg: 230, size: 0.9, src: PT, noPlayer: true, noAlly: true, water });
     else if (k === 'mortar') explode(at, { radius: 8, dmg: this.o.dmg ?? 160, vdmg: 200, size: 1.6, src: null, water, noAlly: !!this.o.noAlly });
     else if (k === 'flak') { FX.explosion(at, 0.3); SFX.explosion(at, 0.3); for (const v of G.vehicles) if (v.alive && v.air && v.pos.distanceTo(at) < 6) v.hurt(60, 'explosive', PT); }
   }

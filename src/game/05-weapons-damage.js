@@ -130,6 +130,16 @@ function hatchMinigunTick(dt) {
 /* a mounted automatic grenade launcher (K4, 40 mm, 2026-12-17 북쪽으로 door gun): its sight is ranged on what the reticle is on, so the
    round is lobbed to land there, the platform's own speed allowed for (P.ride.vel) — what you see in the reticle is where it bursts,
    after a flight you can watch. A deep thump and the receiver kicking back (G.aglKick), not a rocket's back-blast */
+/* its voice (2026-12-17 user "실제 유탄발사기처럼 펑ㅅ"): a hollow, heavy 펑 — a low thump falling away under a short pop of gas — then
+   the ㅅ, the round hissing off, the bolt slamming home, and the roll of it off the blocks */
+function aglSound() {
+  tone({ dur: 0.26, f: 135, f2: 40, type: 'sine', gain: 1.0, att: 0.005, wet: 0.35 });
+  tone({ dur: 0.13, f: 240, f2: 85, type: 'triangle', gain: 0.4, att: 0.003, wet: 0.3 });
+  noiseBurst({ dur: 0.1, f: 420, f2: 180, type: 'bandpass', q: 1.1, gain: 1.1, att: 0.002, wet: 0.4 });
+  noiseBurst({ t: 0.035, dur: 0.34, f: 5200, f2: 2600, type: 'highpass', gain: 0.2, att: 0.03, wet: 0.5 });
+  tone({ t: 0.06, dur: 0.035, f: 1500, f2: 800, type: 'square', gain: 0.06, wet: 0.1 });
+  noiseBurst({ t: 0.02, dur: 0.7, f: 240, type: 'lowpass', gain: 0.3, att: 0.02, wet: 0.95, brown: true });
+}
 function fireAGL(w, mz) {
   const dir = _d.clone(), eye = camera.position, V = w.pspeed || 150, maxR = w.range || 650;
   let dist = Math.min(rayWorld(eye, dir, maxR).t, maxR);
@@ -138,8 +148,8 @@ function fireAGL(w, mz) {
   const tgt = eye.clone().addScaledVector(dir, dist), pv = (P.ride && P.ride.vel) || v3(), u = dir.clone().multiplyScalar(V), need = v3();
   for (let k = 0; k < 4; k++) { const t = Math.max(0.05, tgt.distanceTo(mz) / Math.max(20, u.clone().add(pv).length())); need.subVectors(tgt, mz).addScaledVector(pv, -t); need.y += 4.9 * t * t; u.copy(need).setLength(V); }
   const sp = w.sa || 0.004; u.x += rand(-1, 1) * sp * V; u.y += rand(-1, 1) * sp * V; u.z += rand(-1, 1) * sp * V;
-  new Proj('gl', mz.clone(), u.add(pv), { team: 'player', owner: PT });
-  SFX.shot('gl'); tone({ dur: 0.05, f: 1400, f2: 700, type: 'square', gain: 0.08, wet: 0.1 }); /* the bolt slamming home under the thump */
+  new Proj('gl', mz.clone(), u.add(pv), { team: 'player', owner: PT, blast: w.blast });
+  aglSound();
   FX.muzzle(mz, dir, 1.1); flashLight(mz, 0xffa050, 8, 8, 0.05);
   for (let i = 0; i < 3; i++) particle({ x: mz.x, y: mz.y, z: mz.z, vx: dir.x * rand(3, 6) + pv.x, vy: rand(0, 0.8) + pv.y, vz: dir.z * rand(3, 6) + pv.z, life: rand(0.5, 0.9), size: 0.25, size1: 1.1, alpha: 0.35, color: [0.75, 0.73, 0.7], drag: 2 });
   G.aglKick = 1; P.kick = 0.35; G.shake = Math.max(G.shake, 0.05); P.punchP += (w.rec || 0.004);
