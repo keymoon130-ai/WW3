@@ -104,10 +104,13 @@ function mergeStatic() {
     if (!o.isMesh) return;
     const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : '');
     if (!groups.has(key)) groups.set(key, { mat: o.material, cast: o.castShadow, rec: o.receiveShadow, geos: [] });
+    let poly = null; { const e = o.matrixWorld.elements, sy = Math.atan2(e[8], e[0]); if (Math.abs(Math.sin(2 * sy)) > 0.05) { /* turned off the axes: its upright box would reach well out past its walls (a 34 deg block on 세종대로 into the road), so the height map keeps its real footprint */
+        o.geometry.computeBoundingBox(); const lb = o.geometry.boundingBox, v = new THREE.Vector3(); poly = [];
+        for (const [x, z] of [[lb.min.x, lb.min.z], [lb.max.x, lb.min.z], [lb.max.x, lb.max.z], [lb.min.x, lb.max.z]]) { v.set(x, lb.min.y, z).applyMatrix4(o.matrixWorld); poly.push(v.x, v.z); } } }
     const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
     g.applyMatrix4(o.matrixWorld); groups.get(key).geos.push(g);
     { g.computeBoundingBox(); const b = g.boundingBox, gy = G.groundAt ? G.groundAt((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2) : 0; /* tall and building-sized: the height map keeps it (sky) */
-      if (b.max.y - gy > 5 && b.max.x - b.min.x < 150 && b.max.z - b.min.z < 150 && !o.material.transparent) (G.skyStatic ||= []).push([b.min.x, b.max.x, b.min.z, b.max.z, b.max.y]); }
+      if (b.max.y - gy > 5 && b.max.x - b.min.x < 150 && b.max.z - b.min.z < 150 && !o.material.transparent) (G.skyStatic ||= []).push(poly ? [b.min.x, b.max.x, b.min.z, b.max.z, b.max.y, poly] : [b.min.x, b.max.x, b.min.z, b.max.z, b.max.y]); }
     o.geometry.dispose();
   });
   G.world.remove(G.staticRoot);

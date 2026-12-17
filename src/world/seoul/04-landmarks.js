@@ -7,6 +7,7 @@ function hgRoute() {
   const road = [], walks = [], curbs = [], buses = [], cross = [];
   const TE = T - 40; for (let s = 0; s < TE; s += 5) { const a = rtAt(s), b = rtAt(Math.min(TE, s + 5)); road.push([a.x, 0, a.z, b.x, 0, b.z, 35, 0.1, 0.6]);
     for (const k of [-1, 1]) { let A = rtAt(s, k * 20.5), B = rtAt(s + 5, k * 20.5); walks.push([A.x, 0.09, A.z, B.x, 0.09, B.z, 6, 0.18, 0.6]);
+      if (s > S - 200) { A = rtAt(s, k * 26.9); B = rtAt(s + 5, k * 26.9); walks.push([A.x, 0.09, A.z, B.x, 0.09, B.z, 6.6, 0.18, 0.6]); } /* the wider pavement in front of the old centre's frontage */
       A = rtAt(s, k * 17.55); B = rtAt(s + 5, k * 17.55); curbs.push([A.x, 0.1, A.z, B.x, 0.1, B.z, 0.3, 0.2, 0.2]);
       A = rtAt(s, k * 2); B = rtAt(s + 5, k * 2); buses.push([A.x, 0.06, A.z, B.x, 0.06, B.z, 3.4, 0.02, 0.2]); } }
   for (const [js, jw] of J) { const A = rtAt(js, -320), B = rtAt(js, 320); cross.push([A.x, 0.01, A.z, B.x, 0.01, B.z, jw, 0.1]); }
@@ -34,9 +35,10 @@ function hgRoute() {
   for (const k of [-1, 1]) for (const row of [0, 1]) { let s = 12 + rand(0, 10);
     while (s < T - 30) { const w = rand(22, 40), d = rand(18, 30), sc = s + w / 2; s += w + rand(2, 8);
       if (inJ(sc, w / 2 + 3) || kept(sc, k)) continue; if (row === 1 && Math.random() < 0.35) continue;
-      const off = row === 0 ? 24.5 + d / 2 : 24.5 + 34 + rand(4, 12) + d / 2; const p = rtAt(sc, k * off);
-      if (rtDist(p.x, p.z) < off - 2 || railNear(p.x, p.z, Math.max(w, d) / 2)) continue;
       const city = sc > S - 200; // north of 남영: the old centre, taller
+      /* the old centre's frontage stands back 30 m from the middle (2026-12-17: at 24.5 the street was too tight to fly down — 세종대로 is near 100 m kerb to kerb), its pavement widened to meet it */
+      const f0 = city ? 30 : 24.5, off = row === 0 ? f0 + d / 2 : f0 + 34 + rand(4, 12) + d / 2; const p = rtAt(sc, k * off);
+      if (rtDist(p.x, p.z) < off - 2 || railNear(p.x, p.z, Math.max(w, d) / 2)) continue;
       const h = row === 0 ? (city ? rand(28, 90) : rand(14, 40)) : (city ? rand(60, 130) : rand(30, 80)); const kind = h > 55 ? (Math.random() < 0.7 ? 'glass' : 'mid') : pick(['mid', 'mid', 'apt']);
       hgBuildingR(p.x, p.z, w, d, h, kind, { shops: row === 0 && kind !== 'apt', v: randi(0, 4), smoke: Math.random() < 0.12 }, p.yaw); } }
 }
