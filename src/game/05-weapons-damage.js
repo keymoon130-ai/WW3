@@ -130,15 +130,17 @@ function hatchMinigunTick(dt) {
 /* a mounted automatic grenade launcher (K4, 40 mm, 2026-12-17 북쪽으로 door gun): its sight is ranged on what the reticle is on, so the
    round is lobbed to land there, the platform's own speed allowed for (P.ride.vel) — what you see in the reticle is where it bursts,
    after a flight you can watch. A deep thump and the receiver kicking back (G.aglKick), not a rocket's back-blast */
-/* its voice (2026-12-17 user "실제 유탄발사기처럼 펑ㅅ"): a hollow, heavy 펑 — a low thump falling away under a short pop of gas — then
-   the ㅅ, the round hissing off, the bolt slamming home, and the roll of it off the blocks */
+/* its voice (2026-12-17 user: "뽕 이런 소리가 메인, 쉭이 메인이 아님"): a hollow, round 뽕 — a short tone falling from 260 to 110 Hz with
+   a pop of gas on its front edge and some weight under it — then the bolt slamming home and the roll of it off the blocks; only a
+   breath of hiss as the round leaves */
 function aglSound() {
-  tone({ dur: 0.26, f: 135, f2: 40, type: 'sine', gain: 1.0, att: 0.005, wet: 0.35 });
-  tone({ dur: 0.13, f: 240, f2: 85, type: 'triangle', gain: 0.4, att: 0.003, wet: 0.3 });
-  noiseBurst({ dur: 0.1, f: 420, f2: 180, type: 'bandpass', q: 1.1, gain: 1.1, att: 0.002, wet: 0.4 });
-  noiseBurst({ t: 0.035, dur: 0.34, f: 5200, f2: 2600, type: 'highpass', gain: 0.2, att: 0.03, wet: 0.5 });
-  tone({ t: 0.06, dur: 0.035, f: 1500, f2: 800, type: 'square', gain: 0.06, wet: 0.1 });
-  noiseBurst({ t: 0.02, dur: 0.7, f: 240, type: 'lowpass', gain: 0.3, att: 0.02, wet: 0.95, brown: true });
+  tone({ dur: 0.12, f: 260, f2: 105, type: 'sine', gain: 1.1, att: 0.002, wet: 0.3 });
+  tone({ dur: 0.1, f: 520, f2: 210, type: 'triangle', gain: 0.22, att: 0.002, wet: 0.25 });
+  noiseBurst({ dur: 0.055, f: 760, f2: 320, type: 'bandpass', q: 1.8, gain: 0.75, att: 0.001, wet: 0.3 });
+  tone({ dur: 0.22, f: 95, f2: 42, type: 'sine', gain: 0.55, att: 0.004, wet: 0.3 });
+  noiseBurst({ t: 0.03, dur: 0.14, f: 4800, f2: 3000, type: 'highpass', gain: 0.04, att: 0.02, wet: 0.4 });
+  tone({ t: 0.07, dur: 0.035, f: 1500, f2: 800, type: 'square', gain: 0.05, wet: 0.1 });
+  noiseBurst({ t: 0.02, dur: 0.6, f: 260, type: 'lowpass', gain: 0.22, att: 0.02, wet: 0.95, brown: true });
 }
 function fireAGL(w, mz) {
   const dir = _d.clone(), eye = camera.position, V = w.pspeed || 150, maxR = w.range || 650;
@@ -148,7 +150,7 @@ function fireAGL(w, mz) {
   const tgt = eye.clone().addScaledVector(dir, dist), pv = (P.ride && P.ride.vel) || v3(), u = dir.clone().multiplyScalar(V), need = v3();
   for (let k = 0; k < 4; k++) { const t = Math.max(0.05, tgt.distanceTo(mz) / Math.max(20, u.clone().add(pv).length())); need.subVectors(tgt, mz).addScaledVector(pv, -t); need.y += 4.9 * t * t; u.copy(need).setLength(V); }
   const sp = w.sa || 0.004; u.x += rand(-1, 1) * sp * V; u.y += rand(-1, 1) * sp * V; u.z += rand(-1, 1) * sp * V;
-  new Proj('gl', mz.clone(), u.add(pv), { team: 'player', owner: PT, blast: w.blast });
+  const prA = new Proj('gl', mz.clone(), u.add(pv), { team: 'player', owner: PT, blast: w.blast });
   aglSound();
   FX.muzzle(mz, dir, 1.1); flashLight(mz, 0xffa050, 8, 8, 0.05);
   for (let i = 0; i < 3; i++) particle({ x: mz.x, y: mz.y, z: mz.z, vx: dir.x * rand(3, 6) + pv.x, vy: rand(0, 0.8) + pv.y, vz: dir.z * rand(3, 6) + pv.z, life: rand(0.5, 0.9), size: 0.25, size1: 1.1, alpha: 0.35, color: [0.75, 0.73, 0.7], drag: 2 });
