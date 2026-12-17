@@ -179,7 +179,7 @@ function makeLoop(kind) {
   if (D) nodes = D.nodes;
   if (pan) { out.connect(pan); pan.connect(AU.sfx); } else out.connect(AU.sfx);
   const L = {
-    vol: 0,
+    vol: 0, diesel: !!D,
     set(v, p = 0, pitch) { const t = c.currentTime; out.gain.setTargetAtTime(v, t, 0.1); if (pan) pan.pan.setTargetAtTime(p, t, 0.1); if (pitch && out._o) out._o.frequency.setTargetAtTime(pitch, t, 0.2); },
     at(pos, ref, base = 1, pitch) { const sp = spatial(pos, ref); this.set(sp.g * base, sp.pan, pitch); },
     /* a diesel: rpm 0..1 (idle..red line), load 0..1 (closed..full throttle), speed m/s (tracks / tyres) */

@@ -242,7 +242,7 @@ function giTunnel() {
 function giTunnelCollapse(S, fromZ, toZ, atZ, buried = []) {
   const T = G.giTun, Gs = gtArcGeos(), L = Gs.L, sup = (x, z) => gtSup(x, z, buried);
   const dusty = mat('gtpaneD', { color: 0x8d8f8a, rough: 0.7, metal: 0.05, transparent: true, opacity: 0.88, side: THREE.DoubleSide }), wallD = mat('gtwallD', { color: 0x8e9ea4, rough: 0.5, metal: 0.1, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
-  for (const v of buried) { v.armed = false; v.tgt = null; v.stopped = true; if (v.snd) { v.snd.stop(); v.snd = null; } }
+  for (const v of buried) { v.armed = false; v.tgt = null; v.stopped = true; if (v.snd) { v.snd.stop(); v.snd = null; } v.sndKind = null; }
   S.later(1.0, () => { for (const v of buried) { const i = G.vehicles.indexOf(v); if (i >= 0) G.vehicles.splice(i, 1); const r = v.m.root; r.position.y -= 0.2; r.rotation.z += rand(-0.07, 0.07); r.rotation.x += rand(-0.035, 0.035); } });
   const spanSup = (x0, x1, z) => { let y = 0; for (let k = 0; k <= 6; k++) y = Math.max(y, sup(lerp(x0, x1, k / 6), z)); return y; };
   for (const b of T.bays) { const z = b.z; if (z > fromZ || z < toZ) continue;
@@ -750,7 +750,7 @@ defMission({
         for (const v of [...arr, ...k21s]) { v.stopped = true; v.speed = 0; v.cs = 0; v.path = [v.pos.clone()]; v.pi = 1; }
         const under = [...arr, ...k21s, ...tanks].filter((v) => v.pos.z < -1536 && v.pos.z > GT.z1 - 3); /* the K2s too, if they had not got clear of it */
         for (const v of tanks) if (under.includes(v)) { v.stopped = true; v.speed = 0; v.cs = 0; v.path = [v.pos.clone()]; v.pi = 1; }
-        for (const v of [...arr, ...k21s]) if (!under.includes(v)) { v.armed = false; if (v.snd) { v.snd.stop(); v.snd = null; } }
+        for (const v of [...arr, ...k21s]) if (!under.includes(v)) { v.armed = false; if (v.snd) { v.snd.stop(); v.snd = null; } v.sndKind = null; }
         for (let i = 0; i < 10; i++) S.later(i * 0.18, () => { const p = v3(rand(-15, 15), GT.wall + GT.rise + rand(-1, 2), rand(-1560, -1700)); explode(p, { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); flashLight(p, 0xffa050, 120, 160, 0.3); });
         /* no cut: we are in the hatch when it hits. A bang right overhead, the roof above us comes down first and the rest of the
            tunnel folds in behind; slabs and ribs come straight down on top of us, and we are knocked half out under them:

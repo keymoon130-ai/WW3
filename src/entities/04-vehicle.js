@@ -45,7 +45,7 @@ class Vehicle {
     if (!this.air) this.pos.y = o.y ?? G.groundAt(x, z);
     else if (type !== 'drone') this.pos.y = o.y ?? (this.path && this.path[0] && this.path[0].y > 0 ? this.path[0].y : this.pos.y); /* an aircraft with no height given starts at its route's height, not on the ground (it used to rise out of the street) */
     this.syncCol();
-    if (type === 'tank' || type === 'apc' || type === 'bmp' || type === 'acv' || type === 'truck' || type === 'bus') this.snd = makeLoop(type === 'tank' || type === 'apc' || (type === 'bmp' && !o.k808) ? 'diesel-t' : 'diesel');
+    if (type === 'tank' || type === 'apc' || type === 'bmp' || type === 'acv' || type === 'truck' || type === 'bus') this.sndKind = type === 'tank' || type === 'apc' || (type === 'bmp' && !o.k808) ? 'diesel-t' : 'diesel'; /* made when it comes within earshot, dropped when it leaves (below): dozens of silent engines running all the time choked the audio (2026-12-16) */
     if (this.air && type !== 'drone') this.snd = makeLoop('rotor');
     if (this.air && this.m && this.m.root.userData.fly) this.m.root.userData.veh = true; /* the guard: in its own steering while it follows a path (vehAir), else lifted on top of wherever it was put (flyGuardTick after the vehicles) */
     if (type === 'drone') this.snd = makeLoop('engine');
@@ -287,8 +287,9 @@ class Vehicle {
         const lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k; m.root.position.x += Math.cos(this.yaw) * lat; m.root.position.z -= Math.sin(this.yaw) * lat; m.root.position.y += Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
         } } /* its roll and nose wallow are in heliAtt now */
     this.syncCol();
-    if (this.snd && !this.air && this.type !== 'drone') { const E = engineTick(this, dt), rid = P.ride && P.ride.obj === m.root; const d2 = this.pos.distanceToSquared(camera.position);
-      if (d2 < 260 * 260) { this.snd.at(this.pos, rid ? 10 : 16, (0.55 + 0.45 * E.l) * (0.75 + 0.35 * E.r) * (rid ? 0.45 : 0.5)); /* quieter (2026-12-16 user: too loud) */ this.snd.eng(E.r, E.l, E.sp); } else this.snd.set(0, 0); }
+    if (this.sndKind && !this.air && this.type !== 'drone') { const E = engineTick(this, dt), rid = P.ride && P.ride.obj === m.root; const d2 = this.pos.distanceToSquared(camera.position);
+      if (!this.snd && d2 < 280 * 280 && this.alive && (d2 < 60 * 60 || (AU.loops || []).filter((l) => l.diesel).length < 8)) this.snd = makeLoop(this.sndKind); /* at most 8 engines at once (any within 60 m always) */ else if (this.snd && (d2 > 330 * 330 || !this.alive)) { this.snd.stop(); this.snd = null; }
+      if (!this.snd) {} else if (d2 < 260 * 260) { this.snd.at(this.pos, rid ? 10 : 16, (0.55 + 0.45 * E.l) * (0.75 + 0.35 * E.r) * (rid ? 0.45 : 0.5)); /* quieter (2026-12-16 user: too loud) */ this.snd.eng(E.r, E.l, E.sp); } else this.snd.set(0, 0); }
     else if (this.snd) this.snd.at(this.pos, this.air ? 70 : 30, this.type === 'drone' ? 0.25 : this.air ? 1.2 : 0.7, this.type === 'drone' ? 140 : moving ? 46 : 34);
     // drone kamikaze
     if (this.type === 'drone' && this.o.dive) {
