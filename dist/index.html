@@ -8335,7 +8335,7 @@ const WD = {
   heligl: { name: 'K4 고속유탄발사기', mag: 99, res: 9999, rpm: 330, auto: true, proj: 'gl', adsFov: 45, snd: 'gl', vm: 'pintle', mounted: true, infinite: true },
   doorgun: { name: 'M60D 도어건', mag: 300, res: 9999, rpm: 750, auto: true, dmg: 60, head: 2, sh: 0.018, sa: 0.012, rec: 0.003, recH: 0.004, adsFov: 45, reload: 3, snd: 'hmg', vm: 'pintle', mounted: true },
   hrocket: { name: '70mm 로켓 포드', mag: 4, res: 60, rpm: 150, auto: false, proj: 'rocket', adsFov: 40, reload: 2.5, snd: 'rpg', vm: 'none', mounted: true },
-  k21mg: { name: 'K6 중기관총 (K808)', mag: 200, res: 9999, rpm: 600, auto: true, dmg: 55, head: 2, sh: 0.016, sa: 0.01, rec: 0.0035, recH: 0.004, adsFov: 50, reload: 3, snd: 'hmg', vm: 'pintle', mounted: true },
+  k21mg: { name: 'M134 미니건 (K808 해치)', mag: 9999, res: 9999, rpm: 3000, auto: true, dmg: 60, head: 2, sh: 0.012, sa: 0.009, rec: 0.0005, recH: 0.0008, adsFov: 55, snd: 'none', vm: 'none', mounted: true, infinite: true, hmg: true, extMuzzle: true, spin: true }, /* 2026-12-17 user: the K6 on the K808 hatch was dull, a six-barrel minigun instead (hatchMinigunTick draws it and gives it its voice) */
   acvmg: { name: 'M2 중기관총 (ACV 원격무장)', mag: 200, res: 9999, rpm: 600, auto: true, dmg: 55, head: 2, sh: 0.016, sa: 0.01, rec: 0.0035, recH: 0.004, adsFov: 50, reload: 3, snd: 'hmg', vm: 'pintle', mounted: true },
   aa: { name: '20mm 대공포', mag: 400, res: 9999, rpm: 900, auto: true, proj: 'flak', adsFov: 55, vm: 'aa', mounted: true, rec: 0.003, recH: 0.004, sh: 0.012, sa: 0.008 },
 };
@@ -8373,7 +8373,7 @@ const TUTW = {
   desig: '<b>표적지시기</b> — <kbd>우클릭</kbd>으로 들여다보고, 노란 마름모 목표를 가운데 둔 채 <kbd>좌클릭</kbd>. 지원 사격이 떨어져요. 한 번 쓰면 잠깐 재충전돼요.',
   binoc: '<b>쌍안경</b> — <kbd>우클릭</kbd>으로 확대해서 살펴보세요.',
   atgm: '<b>유도미사일</b> — 적 전차마다 네모 박스가 떠요. <kbd>우클릭</kbd>으로 조준경을 보면서 박스를 조준점 안에 넣고 있으면 삑삑삑삑 삐비빅! 잠겨요(LOCK). <kbd>좌클릭</kbd>으로 쏘면 알아서 높이 솟았다가 위에서 내리꽂아요.',
-  k21mg: '<b>K808 백호 · K6 중기관총</b> — 마우스로 겨누고 <kbd>좌클릭</kbd>을 누르고 있으면 연사. 탄은 무제한이에요.',
+  k21mg: '<b>K808 백호 · M134 미니건</b> — 마우스로 겨누고 <kbd>좌클릭</kbd>을 누르면 총열이 돌다가 분당 3,000발로 쏟아져요. 탄은 무제한이에요.',
   acvmg: '<b>ACV 기관총</b> — 마우스로 겨누고 <kbd>좌클릭</kbd>을 누르고 있으면 연사. 탄은 무제한이에요.',
   doorgun: '<b>도어건</b> — 마우스로 겨누고 <kbd>좌클릭</kbd> 연사. 아래 아군 행렬 앞의 적을 쓸어주세요.',
   km19: '<b>K-M19 헬기 기관총</b> — <kbd>H</kbd> 기총 카메라 전환. 조종석 옆 사수석이에요. 마우스로 겨누고 <kbd>좌클릭</kbd>을 누르고 있으면 분당 1000발로 쏟아져요. 재장전 없음. 보병과 BMP 같은 경장갑은 녹이지만 <b>전차는 아군 전차가</b> 상대해요.',
@@ -8744,6 +8744,7 @@ function updatePlayer(dt) {
 
 /* ---------------- weapons update ---------------- */
 function updateWeapon(dt) {
+  hatchMinigunTick(dt);
   const w = curW(), id = curId(); const st = P.ammo[id] || { mag: 0, res: 0 };
   const ctl = !G.cut && !P.frozen && P.alive;
   P.fireCd -= dt; P.kick = damp(P.kick, 0, 14, dt); if (P.boltT > 0) { P.boltT -= dt; if (P.boltT <= 0) SFX.click(); }
@@ -8852,6 +8853,24 @@ function updateWeapon(dt) {
   if (VM.flash) { VM.flashT -= dt; if (VM.flashT <= 0) VM.flash.visible = false; }
 }
 const _d = v3(), _o = v3(), _lh = v3(), _lh2 = v3(), _lh3 = v3(), _lh4 = v3();
+/* the K808 hatch minigun (weapon k21mg, 2026-12-17): the M134 built for 북쪽으로's door (m10DoorGun, m10GunVoice) hung in front of us
+   while we ride a hatch with it: barrels spinning with the motor, flash and smoke, its own whine and roar; the rounds leave its muzzle */
+const HMG = { gun: null, voice: null, tok: -1, mz: null };
+function hatchMinigunTick(dt) {
+  const on = G.mode === 'play' && !!P.ride && curId() === 'k21mg' && !G.cut && P.alive && !P.hideVM;
+  if (HMG.tok !== G.token) { if (HMG.gun) camera.remove(HMG.gun.g); HMG.gun = null; if (HMG.voice) HMG.voice.stop(); HMG.voice = null; HMG.tok = G.token; if (G.extMuzzle === HMG.mz) G.extMuzzle = null; }
+  if (on && !HMG.gun) { HMG.gun = m10DoorGun(); HMG.gun.g.position.set(0.08, -0.5, -0.62); HMG.gun.g.rotation.set(0.1, -0.05, 0); HMG.mz = () => HMG.gun.muz.getWorldPosition(v3()); }
+  if (HMG.gun) HMG.gun.g.visible = on;
+  if (on) G.extMuzzle = HMG.mz; else if (G.extMuzzle === HMG.mz) G.extMuzzle = null;
+  if (HMG.voice && HMG.voice.dead) HMG.voice = null;
+  const spin = on ? P.spin || 0 : 0, since = G.time - (G.pShotT ?? -9), firing = on && since >= 0 && since < 0.06;
+  if (on && !HMG.voice && AU.ctx) HMG.voice = m10GunVoice(); if (HMG.voice) HMG.voice.set(spin, firing);
+  if (!on || !HMG.gun) return; const g = HMG.gun;
+  g.spin.rotation.z += dt * spin * 55; g.flash.visible = firing && Math.random() < 0.8; if (g.flash.visible) { g.flash.rotation.z = rand(0, TAU); const k = rand(0.7, 1.3); g.flash.scale.set(k, k, k); }
+  g.g.position.z = -0.62 + (firing ? rand(0.004, 0.012) : 0); g.g.position.x = 0.08 + (firing ? rand(-0.004, 0.004) : 0);
+  if (firing) { if (Math.random() < 0.3) G.shake = Math.max(G.shake, 0.035); }
+  else if (spin > 0.1 && Math.random() < 0.15) { const m = g.muz.getWorldPosition(v3()); particle({ x: m.x, y: m.y, z: m.z, vx: 0, vy: 0.4, vz: 0, life: 1.2, size: 0.12, size1: 0.6, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); }
+}
 /* a mounted automatic grenade launcher (K4, 40 mm, 2026-12-17 북쪽으로 door gun): its sight is ranged on what the reticle is on, so the
    round is lobbed to land there, the platform's own speed allowed for (P.ride.vel) — what you see in the reticle is where it bursts,
    after a flight you can watch. A deep thump and the receiver kicking back (G.aglKick), not a rocket's back-blast */

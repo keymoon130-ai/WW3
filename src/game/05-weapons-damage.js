@@ -1,5 +1,6 @@
 /* ---------------- weapons update ---------------- */
 function updateWeapon(dt) {
+  hatchMinigunTick(dt);
   const w = curW(), id = curId(); const st = P.ammo[id] || { mag: 0, res: 0 };
   const ctl = !G.cut && !P.frozen && P.alive;
   P.fireCd -= dt; P.kick = damp(P.kick, 0, 14, dt); if (P.boltT > 0) { P.boltT -= dt; if (P.boltT <= 0) SFX.click(); }
@@ -108,6 +109,24 @@ function updateWeapon(dt) {
   if (VM.flash) { VM.flashT -= dt; if (VM.flashT <= 0) VM.flash.visible = false; }
 }
 const _d = v3(), _o = v3(), _lh = v3(), _lh2 = v3(), _lh3 = v3(), _lh4 = v3();
+/* the K808 hatch minigun (weapon k21mg, 2026-12-17): the M134 built for 북쪽으로's door (m10DoorGun, m10GunVoice) hung in front of us
+   while we ride a hatch with it: barrels spinning with the motor, flash and smoke, its own whine and roar; the rounds leave its muzzle */
+const HMG = { gun: null, voice: null, tok: -1, mz: null };
+function hatchMinigunTick(dt) {
+  const on = G.mode === 'play' && !!P.ride && curId() === 'k21mg' && !G.cut && P.alive && !P.hideVM;
+  if (HMG.tok !== G.token) { if (HMG.gun) camera.remove(HMG.gun.g); HMG.gun = null; if (HMG.voice) HMG.voice.stop(); HMG.voice = null; HMG.tok = G.token; if (G.extMuzzle === HMG.mz) G.extMuzzle = null; }
+  if (on && !HMG.gun) { HMG.gun = m10DoorGun(); HMG.gun.g.position.set(0.08, -0.5, -0.62); HMG.gun.g.rotation.set(0.1, -0.05, 0); HMG.mz = () => HMG.gun.muz.getWorldPosition(v3()); }
+  if (HMG.gun) HMG.gun.g.visible = on;
+  if (on) G.extMuzzle = HMG.mz; else if (G.extMuzzle === HMG.mz) G.extMuzzle = null;
+  if (HMG.voice && HMG.voice.dead) HMG.voice = null;
+  const spin = on ? P.spin || 0 : 0, since = G.time - (G.pShotT ?? -9), firing = on && since >= 0 && since < 0.06;
+  if (on && !HMG.voice && AU.ctx) HMG.voice = m10GunVoice(); if (HMG.voice) HMG.voice.set(spin, firing);
+  if (!on || !HMG.gun) return; const g = HMG.gun;
+  g.spin.rotation.z += dt * spin * 55; g.flash.visible = firing && Math.random() < 0.8; if (g.flash.visible) { g.flash.rotation.z = rand(0, TAU); const k = rand(0.7, 1.3); g.flash.scale.set(k, k, k); }
+  g.g.position.z = -0.62 + (firing ? rand(0.004, 0.012) : 0); g.g.position.x = 0.08 + (firing ? rand(-0.004, 0.004) : 0);
+  if (firing) { if (Math.random() < 0.3) G.shake = Math.max(G.shake, 0.035); }
+  else if (spin > 0.1 && Math.random() < 0.15) { const m = g.muz.getWorldPosition(v3()); particle({ x: m.x, y: m.y, z: m.z, vx: 0, vy: 0.4, vz: 0, life: 1.2, size: 0.12, size1: 0.6, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); }
+}
 /* a mounted automatic grenade launcher (K4, 40 mm, 2026-12-17 북쪽으로 door gun): its sight is ranged on what the reticle is on, so the
    round is lobbed to land there, the platform's own speed allowed for (P.ride.vel) — what you see in the reticle is where it bursts,
    after a flight you can watch. A deep thump and the receiver kicking back (G.aglKick), not a rocket's back-blast */

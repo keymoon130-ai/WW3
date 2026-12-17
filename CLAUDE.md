@@ -211,7 +211,7 @@ python build.py                  # (Windows) / python3 build.py
 - `S.lead('park', [[x, z, {run, crouch, fight:'ave', leave, until, say:[화자, 대사], bg}], ...])`.
 - 영상 인트로: `introVideo: { file: 'm7-intro.mp4', black, fade, hold }` → 미션 카드보다 먼저 재생.
 - **숫자 키 = 4칸** (2026-12-01): `wSlot(id)` — 1 소총·거치 기관총(거치 우선), 2 권총·저격총, 3 발사기(RPG/대전차미사일/K-SAM/로켓 포드), 4 표적지시기·쌍안경. 같은 칸에 둘이면 그 숫자를 다시 눌러 번갈아(`selectSlot`). **발사기는 한 번에 하나만**: `giveWeapon`이 새 발사기를 주면 다른 발사기는 자동 반납. 남쪽으로 = RPG만(공격 헬기는 아군 비호가 격추), 수도 = 걸을 땐 RPG, K808 해치에 타면 K-SAM으로 바꿔 듦, 철의 겨울 = 대전차미사일 받으면 RPG 반납. 힌트 문구의 키 번호도 이 규칙대로.
-- 무기 id: `rifle`(K-34), `usrifle`(M-27), `pistol`, `rpg`, `atgm`, `binoc`, `desig`(LD-1), `sniper`, `sam`(K-SAM), `m134`, `km19`, `heligl`, `doorgun`, `hrocket`, `k21mg`(K808 K6), `acvmg`, `aa`.
+- 무기 id: `rifle`(K-34), `usrifle`(M-27), `pistol`, `rpg`, `atgm`, `binoc`, `desig`(LD-1), `sniper`, `sam`(K-SAM), `m134`, `km19`, `heligl`, `doorgun`, `hrocket`, `k21mg`(K808 해치 M134 미니건), `acvmg`, `aa`.
 
 ---
 
@@ -274,6 +274,9 @@ QUALITY=high ...  # 고품질 설정
 ---
 
 ## 8. 작업 이력 (최근 → 과거)
+
+### 2026-12-17 — K808 해치 기관총 → M134 미니건
+- 사용자 "K808 해치 기관총이 너무 별로라 미니건으로". 무기 id는 그대로 `k21mg`(모든 미션의 지급·회수 코드 유지), 정의만 미니건: 분당 3,000발, 총열 회전 후 발사(`spin`), 소리 `m10GunVoice`, 모델 `m10DoorGun`을 시선 앞에 둠(`hatchMinigunTick`, 05-weapons-damage.js `updateWeapon`에서 매 프레임 — 타고 있고 그 무기를 들었을 때만 보임, 총구에서 탄이 나감). 남쪽으로·인천·수도 K808 해치 모두 해당. 기존 K6 방패 모델(03-viewmodel `pintle` k21mg)은 안 씀.
 
 ### 2026-12-17 — 북쪽으로 피드백: 헬기 밑으로 뚫림·도어 K4 고속유탄발사기·근접 비행·적 기갑·경부선 이탈 경로
 - **헬기 밑으로 뚫림**: 건물 회피 들어 올림(`flyGuardTick`)이 Vehicle 기체에는 시점 계산 **뒤**에 붙어서, 들어 올린 만큼(최대 19.7m) 시점이 기체 밑에 남았음. `flyAuto` 기체는 `userData.flyEarly`로 대본 기체와 같은 패스(시점 계산 전)에서 처리하고, `Vehicle.update`는 `this.pose`가 있으면(손으로 나는 헬기) 위치를 덮어쓰지 않음(격추·추락 땐 덮어씀). 검사(PRE, 기체 좌표계에서 카메라가 좌석을 벗어난 프레임) 0.
