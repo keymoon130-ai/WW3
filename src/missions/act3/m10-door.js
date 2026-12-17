@@ -103,7 +103,7 @@ function m10DoorCabin(H) {
   const pup = sq.map(([key, name, x, z, yaw], i) => { const m = makeSoldierMesh('rok', { face: faceOf(name) }); m.root.position.set(x, FL + (key === 'park' ? -0.38 : -0.28), z); m.root.rotation.y = yaw; poseSoldier(m, { crouch: 1, aim: key === 'park' ? 0.3 : 0, moving: false }, 1); m.root.traverse((o) => { if (o.isMesh) o.castShadow = false; }); g.add(m.root); return { key, name, m, x, z, yaw, ph: rand(0, TAU), base: m.root.position.y }; });
   const tok = G.token;
   G.updaters.push((dt) => { if (G.token !== tok || !H.alive) return true; const r = !!(P.ride && P.ride.obj === H.m.root); if (body && body.userData.shL !== r) { body.userData.shL = r; body.traverse((o) => { if (o.isMesh) { if (r) o.layers.set(1); else o.layers.set(0); } }); } g.visible = r; dome.visible = r;
-    for (const p of pup) { if (p.gone || p.out) continue; const t = G.time + p.ph; p.m.root.rotation.z = Math.sin(t * 1.3) * 0.02 - (G.m10Fly ? G.m10Fly.roll * 0.25 : 0); if (p.m.head) p.m.head.rotation.y = Math.sin(t * 0.37) * 0.35; } });
+    for (const p of pup) { if (p.gone || p.out) continue; const t = G.time + p.ph; p.m.root.rotation.z = Math.sin(t * 1.3) * 0.02 - (G.m11H && G.m11H.roll ? G.m11H.roll * 0.25 : 0); if (p.m.head) p.m.head.rotation.y = Math.sin(t * 0.37) * 0.35; } });
   return { g, pup, FL, DX, seat: [-0.74, -1.513, 0.2] }; /* close in on the sill, so the door frame sits at the edges of the view */
 }
 
@@ -114,81 +114,37 @@ function m10Air(S, z0) {
   const H = new Vehicle('heli', 28, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false, manual: true }); /* flown and posed here, not by Vehicle */ H.m.root.scale.setScalar(1.5); H.m.root.rotation.order = 'YXZ';
   H.pos.y = 30; H.yaw = 0; H.q = -(z0 + 50); H.m.root.position.copy(H.pos);
   const C = m10DoorCabin(H), GUN = m10DoorGun();
-  const F = G.m10Fly = { mode: 'follow', side: 28, alt: 30, tgt: H.pos.clone().setY(0), face: null, yaw: null, vmax: 24, acc: 6, turn: 0.9, vel: v3(), roll: 0, pitch: 0, land: false };
+  const F = G.m10Fly = { mode: 'follow', side: 28, alt: 30, tgt: H.pos.clone().setY(0), face: null, yaw: null, vmax: 24, acc: 6, turn: 0.9, land: false };
+  /* flown by the shared autopilot (07d-flight flyAuto, 9-4 step 7-2): this script only says where to be, how high, how fast and what the door looks at */
+  H.root = H.m.root; H.pose = flyVehPose; H.fwA = [0, 0]; H.cp = H.pos.clone();
   G.heliT = { z: z0, follow: true, alt: 30, x: 0 }; G.m11H = H; G.m10C = C;
-  let rivS = 0, altS = 30, rivLook = 0; const rivFace = v3(); let clrT = 0, clr = 0, yawRate = 0, lastYaw = H.yaw, lastRoll = 0, lastPitch = 0, vy = 0, voice = null; const pv = v3(), tok = G.token, ej = v3();
+  let rivS = 0, rivLook = 0; const rivFace = v3(); let lastYaw = H.yaw, lastRoll = 0, lastPitch = 0, voice = null; const tok = G.token;
   G.updaters.push((dt) => {
     if (G.token !== tok || G.mode === 'menu') { if (GUN.g.parent) camera.remove(GUN.g); if (voice) voice.stop(); G.rideRoll = 0; G.rideFar = 0; return true; }
     if (!H.alive || dt <= 0 || G.mode !== 'play') return;
     const T = G.heliT; H.q = hgQ(H.pos, H.q);
     if (F.mode === 'follow') { /* over the river it swings out east and flies along the water beside 한강대교, door on the column crossing it; back over the avenue on the north bank */
       const riv = smooth(clamp((220 - T.z) / 200, 0, 1)) * smooth(clamp((T.z + 1000) / 180, 0, 1)); rivS = damp(rivS, riv, 0.8, dt);
-      const p = hgPath(-T.z, F.side + 95 * rivS + (T.x || 0) + 5 * Math.sin(G.time * TAU / 38)); F.tgt.set(p.x, 0, p.z); F.vmax = 26; F.acc = 6; F.yaw = p.yaw; F.alt = lerp(T.alt, 17, rivS); /* low over the water: the horizon, not the ground, fills the door */
+      const p = hgPath(-T.z, F.side + 95 * rivS + (T.x || 0) + 5 * Math.sin(G.time * TAU / 38)); F.tgt.set(p.x, 0, p.z); F.vmax = 26; F.acc = 6; F.yaw = p.yaw; F.alt = Math.max(lerp(T.alt, 17, rivS), m10NearRoof(H.pos.x, H.pos.z) + 7); /* low over the water: the horizon, not the ground, fills the door; over the avenue above the nearest roof it watches */
       if (rivS > 0.35 && G.colFront != null) { const c = hgPath(-(G.colFront - 30), 0); /* just ahead of the lead tank: the bridge runs left to right across the door, the north bank behind it */ F.face = rivFace.set(c.x, 2, c.z); } else F.face = null; }
-    const dx = F.tgt.x - H.pos.x, dz = F.tgt.z - H.pos.z, dist = Math.hypot(dx, dz);
-    /* flown like a real aircraft: a pilot pulls no more than about 4 m/s2, flies nose first once he is going anywhere (it may only slip
-       sideways a few metres a second, backwards less), and only turns the door onto something once he has slowed to work it */
-    const aMax = Math.min(F.acc, 4.2), sp = Math.min(F.vmax, Math.sqrt(2 * aMax * 0.75 * dist)); const want = dist > 0.2 ? v3(dx / dist * sp, 0, dz / dist * sp) : v3();
-    { const kT = smooth(clamp((sp - 6) / 8, 0, 1)); F.travel = kT; const hx = -Math.sin(H.yaw), hz = -Math.cos(H.yaw), fwd = want.x * hx + want.z * hz, lat = want.x * -hz + want.z * hx;
-      const f2 = Math.max(fwd, -3), l2 = clamp(lat, -5, 5); want.set(hx * f2 + -hz * l2, 0, hz * f2 + hx * l2); }
-    /* and it keeps its rotor clear of anything standing as high as it flies: a building within 18 m of the hub pushes it away (it used
-       to drift past 서울역's towers a metre off, or into them, while it climbed) */
-    F.avT = (F.avT || 0) - dt; if (F.avT <= 0) { F.avT = 0.1; const av = F.av || (F.av = v3()); av.set(0, 0, 0); const R = 22, y = H.pos.y;
-      for (const c of colsIn(H.pos.x - R, H.pos.z - R, H.pos.x + R, H.pos.z + R, F.avL || (F.avL = []), true)) { if (c.max.y < y - 6 || c.max.x < H.pos.x - R || c.min.x > H.pos.x + R || c.max.z < H.pos.z - R || c.min.z > H.pos.z + R) continue;
-        const nx = clamp(H.pos.x, c.min.x, c.max.x), nz = clamp(H.pos.z, c.min.z, c.max.z); let ex = H.pos.x - nx, ez = H.pos.z - nz, d = Math.hypot(ex, ez);
-        if (d < 0.01) { ex = H.pos.x - (c.min.x + c.max.x) / 2; ez = H.pos.z - (c.min.z + c.max.z) / 2; d = Math.max(0.01, Math.hypot(ex, ez)); }
-        if (d < R) av.addScaledVector(v3(ex / d, 0, ez / d), (R - d) * 1.2); }
-      if (av.length() > 14) av.setLength(14); }
-    if (F.av && F.av.lengthSq() > 0.01) { const n = F.av.clone().normalize(), into = want.dot(n); if (into < 0) want.addScaledVector(n, -into); want.add(F.av); } /* never closer: the part of where it wants to go that runs into the building is dropped */
-    /* a building ahead standing as high as we fly: the pilot goes round it, left or right (whichever side is clear and nearer), at the
-       height he is at — no more hopping up over every roof and back down. Only when both sides are walled does he climb, and slowly */
-    const topAt = (x, z) => Math.max(hgTop(x, z, 11), m10FillTop(x, z, 11));
-    F.dgT = (F.dgT || 0) - dt; if (F.dgT <= 0 && !F.land) { F.dgT = 0.2; const dg = F.dg || (F.dg = v3()); dg.set(0, 0, 0); F.need = 0; const hv = Math.hypot(want.x, want.z), cy = (F.cruise || H.pos.y) - 8;
-      if (hv > 2) { const ux = want.x / hv, uz = want.z / hv, px = -uz, pz = ux; let blockD = 0, blockTop = 0;
-        for (let k = 1; k <= 6 && !blockD; k++) { const d = Math.max(14, hv * k * 0.8), t = topAt(H.pos.x + ux * d, H.pos.z + uz * d); if (t > cy) { blockD = d; blockTop = t; } }
-        if (blockD) { let best = null;
-          for (const off of [14, 24, 36, 50, 66]) { for (const sd of [1, -1]) { if (best && best.off <= off) continue; const ox = px * sd * off, oz = pz * sd * off;
-              if (topAt(H.pos.x + ux * blockD + ox, H.pos.z + uz * blockD + oz) < cy && topAt(H.pos.x + ux * blockD * 0.5 + ox * 0.6, H.pos.z + uz * blockD * 0.5 + oz * 0.6) < cy && topAt(H.pos.x + ox * 0.4, H.pos.z + oz * 0.4) < cy) best = { sd, off }; } }
-          if (best) { const sdK = (F.dgSide && F.dgSide !== best.sd && G.time - (F.dgSet || 0) < 2) ? F.dgSide : best.sd; F.dgSide = sdK; F.dgSet = G.time; const ls = clamp(best.off / Math.max(1.2, blockD / Math.max(hv, 4)), 3, 9); dg.set(px * sdK * ls, 0, pz * sdK * ls); }
-          else F.need = blockTop + 9; } } }
-    if (F.dg && F.dg.lengthSq() > 0.01 && !F.land) want.add(F.dg);
-    pv.copy(F.vel); /* the pilot asks for the new velocity now (the airframe leans into it at once); the airframe answers about a quarter second behind */
-    const cmd = F.aC || (F.aC = v3()), aS = F.aS || (F.aS = v3()); cmd.copy(want).sub(F.vel).divideScalar(1.2); if (cmd.length() > aMax) cmd.setLength(aMax); aS.lerp(cmd, 1 - Math.exp(-dt / 0.25)); F.vel.addScaledVector(aS, dt);
-    H.pos.x += F.vel.x * dt; H.pos.z += F.vel.z * dt;
-    /* the height it flies at: what the job asks (F.alt, over the roofs it watches) and right under it never less than the roof below + 9.
-       Up at once when it has to; down only once it has been clear of the reason for a good few seconds, so it holds a level, not a bounce */
-    clrT -= dt; if (clrT <= 0) { clrT = 0.2; clr = Math.max(hgTop(H.pos.x, H.pos.z, 9), m10FillTop(H.pos.x, H.pos.z, 9)) + 9; }
-    let alt = F.land ? F.alt : Math.max(F.alt, clr, F.need || 0, F.mode === 'follow' ? m10NearRoof(H.pos.x, H.pos.z) + 7 : 0);
-    if (!F.land) { if (F.cruise == null || alt > F.cruise) { F.cruise = alt; F.lowT = 0; } else if (alt < F.cruise - 1) { F.lowT = (F.lowT || 0) + dt; if (F.lowT > 6) F.cruise = Math.max(alt, F.cruise - 1.6 * dt); } else F.lowT = 0; alt = F.cruise; } else F.cruise = null;
     if (rivS > 0.3 && !rivLook && P.ride && P.ride.obj === H.m.root) rivLook = G.time; if (rivLook && G.time - rivLook < 2.4) P.pitch = damp(P.pitch, -0.05, 1.8, dt); /* the gunner lifts his eyes to the river as it opens up */
-    altS = damp(altS, alt, 0.7, dt); vy = lerp(vy, clamp((altS - H.pos.y) * 0.5, -2.5, F.land ? 3 : 4.5), Math.min(1, dt * 0.9)); H.pos.y += vy * dt; if (F.land && F.wheel) { const g0 = G.groundAt(H.pos.x, H.pos.z) + F.wheel; if (H.pos.y < g0) { H.pos.y = g0; vy = Math.max(0, vy); } }
-    let wy = H.yaw; if (F.face) wy = Math.atan2(-(F.face.x - H.pos.x), -(F.face.z - H.pos.z)) - Math.PI / 2; else if (F.yaw != null) wy = F.yaw; else if (F.vel.length() > 6) wy = Math.atan2(-F.vel.x, -F.vel.z);
-    if (F.travel > 0 && dist > 2) wy += angDiff(wy, Math.atan2(-dx, -dz)) * F.travel; /* going somewhere: nose to where it is going */
-    const tr = Math.min(F.turn || 0.9, 0.45); yawRate = haSpring(F.ys || (F.ys = { x: yawRate, v: 0 }), clamp(angDiff(H.yaw, wy) * 1.8, -tr, tr), 3.0, 0.8, dt); H.yaw += yawRate * dt;
-    const fx = -Math.sin(H.yaw), fz = -Math.cos(H.yaw), rx = Math.cos(H.yaw), rz = -Math.sin(H.yaw);
-    /* a heavy airframe (heliAtt): nose down pulling away, up into a flare braking, banked into turns by their sideways pull, all through
-       damped springs; the turn itself pulls sideways too (speed x turn rate). Firing the door gun the pilot keeps it under 25 degrees */
-    const aF = cmd.x * fx + cmd.z * fz, aR = cmd.x * rx + cmd.z * rz - (F.vel.x * fx + F.vel.z * fz) * yawRate * 0.3, vF = F.vel.x * fx + F.vel.z * fz;
-    const down = F.land && H.pos.y < G.groundAt(H.pos.x, H.pos.z) + (F.wheel || 2) + 0.6; /* wheels on the ground: it sits level and still */
-    const firingNow = G.time - (G.pShotT || -9) < 0.5, att = heliAtt(F.att || (F.att = {}), dt, down ? 0 : aF, down ? 0 : aR, down ? 0 : vF, { rcap: firingNow ? 25 : 35, calm: down ? 0 : P.ride && P.ride.obj === H.m.root ? 0.5 : 1 });
-    F.pitch = att.pitch; F.roll = att.roll + (T.roll || 0) * 0.5;
-    H.vel.set(0, 0, 0); H.m.root.position.copy(H.pos); H.m.root.position.y += down ? 0 : att.dy; H.m.root.rotation.set(F.pitch, H.yaw, F.roll);
-    const riding = P.ride && P.ride.obj === H.m.root;
-    if (riding) { // the view goes round with the cabin: yaw, and the aircraft's roll and pitch as the gunner feels them where he is looking
-      const rel = angDiff(H.yaw, P.yaw), s = Math.sin(rel), c = Math.cos(rel);
-      P.yaw += angDiff(lastYaw, H.yaw); P.pitch += -(F.roll - lastRoll) * s * 0.4 + (F.pitch - lastPitch) * c * 0.5; /* the gunner's eye holds the horizon: about 40% of the cabin's roll and half its nose reach the view */
-      P.yawLim = [H.yaw + Math.PI / 2, 1.0]; P.pitch = clamp(P.pitch, -1.25, 0.4); G.rideRoll = F.roll * c * 0.4 + F.pitch * s * 0.5;
-      G.extMuzzle = () => GUN.muz.getWorldPosition(v3());
-    } else G.rideRoll = 0;
-    lastYaw = H.yaw; lastRoll = F.roll; lastPitch = F.pitch;
+    H.rollAdd = (T.roll || 0) * 0.5; const riding = P.ride && P.ride.obj === H.m.root;
     // the gun: shown on the door, barrels spinning with the motor, flash and brass while it fires, the whole thing shaking
     const on = riding && curId() === 'doorgun134' && !G.cut && P.alive; GUN.g.visible = on;
     const spin = P.spin || 0, sinceShot = G.time - (G.pShotT ?? -9), firing = on && sinceShot >= 0 && sinceShot < 0.06;
     if (!voice && AU.ctx && on) voice = m10GunVoice(); if (voice) voice.set(on ? spin : 0, firing);
     if (on) { GUN.spin.rotation.z += dt * spin * 55; GUN.flash.visible = firing && Math.random() < 0.8; if (GUN.flash.visible) { GUN.flash.rotation.z = rand(0, TAU); const k = rand(0.7, 1.3); GUN.flash.scale.set(k, k, k); }
       if (firing) { if (Math.random() < 0.3) G.shake = Math.max(G.shake, 0.04); }
-      else if (spin > 0.1 && Math.random() < 0.15) { const m = GUN.muz.getWorldPosition(v3()); particle({ x: m.x, y: m.y, z: m.z, vx: F.vel.x, vy: 0.4, vz: F.vel.z, life: 1.2, size: 0.12, size1: 0.6, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } }
+      else if (spin > 0.1 && Math.random() < 0.15) { const m = GUN.muz.getWorldPosition(v3()); particle({ x: m.x, y: m.y, z: m.z, vx: H.vel.x, vy: 0.4, vz: H.vel.z, life: 1.2, size: 0.12, size1: 0.6, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } }
   });
+  /* the view goes round with the cabin: yaw, and the aircraft's roll and pitch as the gunner feels them where he is looking */
+  H.onPose = () => { const riding = P.ride && P.ride.obj === H.m.root;
+    if (riding) { const rel = angDiff(H.yaw, P.yaw), s = Math.sin(rel), c = Math.cos(rel);
+      P.yaw += angDiff(lastYaw, H.yaw); P.pitch += -(H.roll - lastRoll) * s * 0.4 + (H.pitch - lastPitch) * c * 0.5; /* the gunner's eye holds the horizon: about 40% of the cabin's roll and half its nose reach the view */
+      P.yawLim = [H.yaw + Math.PI / 2, 1.0]; P.pitch = clamp(P.pitch, -1.25, 0.4); G.rideRoll = H.roll * c * 0.4 + H.pitch * s * 0.5;
+      G.extMuzzle = () => GUN.muz.getWorldPosition(v3()); } else G.rideRoll = 0;
+    lastYaw = H.yaw; lastRoll = H.roll; lastPitch = H.pitch; };
+  flyAuto(H, F, { around: true });
   P.ride = { obj: H.m.root, off: C.seat, frame: true }; P.yaw = H.yaw + Math.PI / 2; P.pitch = -0.12; P.noFire = false;
   /* the M134 sits on its mount in the door: its pivot is a fixed point of the airframe (found once, from where it hangs in front of us),
      so it rides the cabin's bank and pitch with the floor instead of floating with the view through it; it still swings to where we look */
@@ -559,23 +515,18 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of �
    station over the column, one each side, all the way up the avenue */
 function m10Escorts(z0) {
   const tok = G.token, E = [[-62, 23, 18, 0.9, 0.31], [-104, 33, -26, 0.6, 0.23]].map(([d, alt, lead, lag, f], i) => {
-    const v = new Vehicle('heli', d, z0 + 40 + lead, { team: 'ally', armed: false, invuln: true, speed: 0 }); v.m.root.scale.setScalar(1.35); v.m.root.rotation.order = 'YXZ';
-    v.pos.y = alt; return { v, d, alt, lead, lag, f, ph: rand(0, TAU), vel: v3(), bank: 0, i }; });
-  G.updaters.push((dt) => {
-    if (G.token !== tok) return true; if (dt <= 0 || G.mode !== 'play') return;
+    const v = new Vehicle('heli', d, z0 + 40 + lead, { team: 'ally', armed: false, invuln: true, speed: 0, manual: true, bob: false }); v.m.root.scale.setScalar(1.35); v.m.root.rotation.order = 'YXZ';
+    v.pos.y = alt; v.root = v.m.root; v.root.userData.role = 'escort'; v.pose = flyVehPose; v.cp = v.pos.clone(); v.fwA = [rand(0.8, 2), rand(0.4, 0.9)]; /* flown by the shared autopilot like ours, each with its own drift */
+    const F = { tgt: v.pos.clone().setY(0), alt, vmax: 30, acc: 4, turn: 0.7, face: null, yaw: null }; flyAuto(v, F, { around: true });
+    return { v, F, d, alt, lead, lag, f, ph: rand(0, TAU), i }; });
+  G.updaters.push(() => {
+    if (G.token !== tok) return true; if (G.mode !== 'play') return;
     const zf = G.colFront != null ? G.colFront : z0, t = G.time;
-    for (const e of E) { const v = e.v; if (!v.alive) continue;
+    for (const e of E) { if (!e.v.alive) continue;
       /* over the river: their own lane west of the bridge; once across, up over the column, one either side */
       const riv = smooth(clamp((zf + 1000) / 180, 0, 1)), d = lerp(e.i ? 38 : -42, e.d, riv), alt = lerp(e.i ? 58 : 46, e.alt, riv);
       const p = hgPath(-(zf + e.lead + 9 * Math.sin(t * e.f + e.ph)), d + 6 * Math.sin(t * e.f * 0.7 + e.ph * 2));
-      const dx = p.x - v.pos.x, dz = p.z - v.pos.z, D = Math.hypot(dx, dz), sp = Math.min(30, Math.sqrt(2 * 4 * D) * e.lag);
-      const want = D > 0.3 ? v3(dx / D * sp, 0, dz / D * sp) : v3(), dv = want.sub(e.vel), L = dv.length(), mx = 4.5 * dt; if (L > mx) dv.multiplyScalar(mx / L);
-      const ax = dv.x / dt, az = dv.z / dt; e.vel.add(dv); v.pos.x += e.vel.x * dt; v.pos.z += e.vel.z * dt;
-      const top = Math.max(G.groundAt(v.pos.x, v.pos.z), hgTop(v.pos.x, v.pos.z, 14), m10FillTop(v.pos.x, v.pos.z, 14)) + 14;
-      v.pos.y = damp(v.pos.y, Math.max(alt + 3 * Math.sin(t * e.f * 1.3 + e.ph), top), 0.9, dt);
-      if (e.vel.length() > 3) v.yaw += clamp(angDiff(v.yaw, Math.atan2(-e.vel.x, -e.vel.z)), -0.7 * dt, 0.7 * dt);
-      const rx = Math.cos(v.yaw), rz = -Math.sin(v.yaw); e.bank = damp(e.bank, clamp(-(ax * rx + az * rz) * 0.05, -0.35, 0.35), 2, dt);
-      v.vel.copy(e.vel); /* its attitude (bank, nose down as it moves) is the shared heavy-airframe one, from how it really moves */ }
+      e.F.tgt.set(p.x, 0, p.z); e.F.alt = Math.max(alt + 3 * Math.sin(t * e.f * 1.3 + e.ph), hgTop(p.x, p.z, 45) + 16); /* over the tallest thing round its slot: the slot moves ahead with the column, so it is up before it gets there */ e.F.vmax = 24 + 10 * e.lag; }
   });
   G.m10Esc = E.map((e) => e.v);
 }
