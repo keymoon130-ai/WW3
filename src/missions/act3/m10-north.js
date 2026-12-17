@@ -114,7 +114,9 @@ function m11Air(S, z0) {
 async function m11Seg(S, stopZ, tag, label, cap = 24) {
   G.colStop = stopZ; S.obj(label); const t0 = G.time;
   const armor = () => G.vehicles.filter((v) => v.alive && v.m10tag === tag); /* armour tagged for this stretch (북쪽으로) waits for it too */
-  await S.until(() => (aliveEnemies(tag).length <= 1 && !armor().length && G.colFront < stopZ + 25) || G.time - t0 > cap);
+  /* nothing waits for them to die (2026-12-17 user "다 잡아야 출발 말고 달리면서 쓸어버리게"): the column rolls on to the end of the stretch; what we leave, its guns take a few seconds later */
+  await S.until(() => G.colFront < stopZ + 25 || G.time - t0 > cap);
+  await S.wait(rand(2.5, 4));
   for (const v of armor()) S.later(rand(0.3, 1.5), () => v.alive && v.hurt(1e6, 'explosive', null)); /* what is left, the column's guns take */
   for (const a of aliveEnemies(tag)) S.later(rand(0.2, 1.6), () => { if (!a.alive) return; const sh = (G.colV || []).find((v) => v.alive); if (sh) { const from = sh.pos.clone().add(v3(0, 3, 0)); for (let q = 0; q < 5; q++) tracer(from, a.chest(v3()), [1, 0.6, 0.3], 420); SFX.shot('mg', a.pos); } a.hurt(999, null); });
 }
@@ -137,7 +139,7 @@ defMission({
         { name: '경부선 이탈', obj: '경부선 선로변' }, { name: '서울역 합류', obj: '서울역에서 본대와' }, { name: '숭례문', obj: '숭례문' }, { name: '광화문 착륙', obj: '광화문 착륙' }],
       setup(S) { S.player(-30, 420, 0); },
       async run(S) {
-        G.menMul = 2.4; // their infantry is everywhere (more of them since the column can be lost to them)
+        G.menMul = 3.4; /* 2026-12-17 user "적 보병도 좀 적어": 2.4 -> 3.4; they never hit us up here (G.rideMiss) */ // their infantry is everywhere (more of them since the column can be lost to them)
         m10RadioNet(S); m10Retakes(S); m10CAS(S);
         await m10Flight(S);
         G.menMul = 1; G.hitMul = 1;

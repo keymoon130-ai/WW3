@@ -332,6 +332,7 @@ class Actor {
     this.rounds = (this.rounds ?? randi(0, 20)) + 1; if (this.rounds >= (this.kind === 'heavy' ? 90 : 30) && this.m.gun) { this.rounds = 0; this.reloadT = rand(2.1, 2.7); this.reloadDur = this.reloadT; if (this.team === 'ally' && this.name && Math.random() < 0.35 && this.pos.distanceTo(P.pos) < 25) bark(this.name, pick(['재장전!', '탄창 교체!', '장전 중!']), 1.2); }
     const m = this.m; m.muzzle.getWorldPosition(_sw);
     const tp = t.isPlayer ? (Math.random() < 0.2 ? P.eyePos.clone() : P.chestPos.clone()) : t.isVehicle ? t.pos.clone().setY(t.pos.y + 1) : t.chest(v3());
+    if (t.isPlayer && P.ride && G.rideMiss) tp.add(v3(rand(-1, 1), rand(-0.2, 1), rand(-1, 1)).normalize().multiplyScalar(rand(2.2, 5))); /* G.rideMiss: they shoot at the aircraft and miss — the cracks and whizzes, never the hit */
     const dist = _sw.distanceTo(tp);
     let spread = (this.team === 'enemy' ? 0.05 / DIFF[SET.diff].acc : 0.045) / this.acc * (this.kind === 'heavy' ? 1.35 : 1);
     if (t.isPlayer) { spread *= 1 + Math.min(P.speed / 4.4, 1.5) * 0.55; spread /= (G.hitMul ?? 1); }
@@ -361,6 +362,7 @@ class Actor {
       if (t1 >= 0 && t1 < best) { best = t1; hitWho = a; }
     }
     const stop = _sw.clone().addScaledVector(dir, Math.min(best, 320));
+    if (hitWho === PT && P.ride && G.rideMiss) hitWho = null;
     if (hitWho === PT) damagePlayer((this.kind === 'heavy' ? 11 : 9) * (hitHead ? 1.6 : 1) * DIFF[SET.diff].dmg, this.pos);
     else if (hitWho) { hitWho.hurt(this.team === 'ally' ? (this.hero ? 30 : 22) : 26, this); FX.blood(stop); if (hitWho.alive === false && Math.random() < 0.5) FX.blood(stop); }
     else if (R.c) { FX.dust(stop, 3, G.env.snow ? [0.85, 0.87, 0.9] : [0.5, 0.47, 0.42], 0.12); if (R.c !== 'ground') FX.sparks(stop, 1); }

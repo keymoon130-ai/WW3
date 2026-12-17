@@ -216,7 +216,7 @@ function flyAuto(H, F, o = {}) {
   const plan = () => { const c = (H.cp || H.pos).clone().setY((H.cp || H.pos).y - (H.lift || 0)) /* the route's own height: what it is lifted by over things stays the lift, not counted twice */, sp = H.sp || 0, d = Math.hypot(F.tgt.x - c.x, F.tgt.z - c.z), lead = tv.length() > 1 ? Math.min(5, d / Math.max(F.vmax, 8)) : 0;
     const goal = v3(F.tgt.x + tv.x * lead, F.alt, F.tgt.z + tv.z * lead), pts = [c];
     if (sp > 3) { const L0 = Math.hypot(H.vel.x, H.vel.z) || 1, ll = Math.min(clamp(sp * 1.2, 8, 40), d * 0.35); pts.push(v3(c.x + H.vel.x / L0 * ll, lerp(c.y, F.alt, 0.15), c.z + H.vel.z / L0 * ll)); }
-    if (o.around) { const w = flyRoute(pts[pts.length - 1], goal, F.alt, Object.assign({ pad: Math.min(260, 60 + d * 0.4) }, o.around === true ? {} : o.around)); if (w) for (const q of w) pts.push(q); } /* round what stands as high as it flies, all the way to the goal (none: it climbs) */
+    if (o.around && !F.noRoute) { const w = flyRoute(pts[pts.length - 1], goal, F.alt, Object.assign({ pad: Math.min(260, 60 + d * 0.4) }, o.around === true ? {} : o.around)); if (w) for (const q of w) pts.push(q); } /* round what stands as high as it flies, all the way to the goal (none: it climbs) */
     pts.push(goal); H.flyDone = false;
     flyPath(H, pts, { speed: F.vmax, acc: Math.min(F.acc || 5, 4.2), dec: 3.5, endSpeed: Math.max(0.5, Math.min(tv.length(), F.vmax)), maxRate: Math.min(F.turn || 0.9, 0.5), turn: 1.3, weave: o.weave ?? 1 }).then(() => { if (H.flyId === id) H.flyDone = true; });
     const id = H.flyId; mode = 'path'; hIn = false; planT = G.time; pT.copy(F.tgt); pAlt = F.alt; pV = F.vmax; };
