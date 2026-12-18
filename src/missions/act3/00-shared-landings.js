@@ -77,7 +77,9 @@ function airPass(kind, from, to, o = {}) {
   const D = o.manpads || o.flak ? { phase: 0, kind } : null; /* o.manpads: this one is shot down by a shoulder-fired missile from the town once it is in sight; o.flak: by a stream of flak (a gunship on a strike) */
   G.updaters.push((dt) => {
     if (D && D.phase === 2) return airDown(m, D, dt, snd, spin);
-    if (D && D.phase === 0 && s > L * 0.22 && G.mode === 'play') { const pv = m.root.position.clone().project(camera); if (pv.z < 1 && Math.abs(pv.x) < 0.65 && Math.abs(pv.y) < 0.7 && m.root.position.distanceTo(camera.position) < 900) { D.phase = 1; (o.flak ? airFlak : airManpads)(m, D, o, () => { D.phase = 2; D.vel = v3(-Math.sin(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2)), 0, -Math.cos(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2))).multiplyScalar(v); if (o.onHit) o.onHit(); }); } }
+    if (D && D.phase === 0 && s > L * 0.22 && G.mode === 'play') { const pv = m.root.position.clone().project(camera), mp = m.root.position, dc = mp.distanceTo(camera.position), seen = pv.z < 1 && Math.abs(pv.x) < 0.65 && Math.abs(pv.y) < 0.7;
+      /* o.beach = [z0, z1]: hit only over that strip (the open beach, where the fall is seen), in sight or close enough that the shout and the blast turn our head */
+      if (o.beach ? mp.z > o.beach[0] && mp.z < o.beach[1] && P.pos.z > o.beach[0] - 15 && dc < 650 && (seen || dc < 380) : seen && dc < 900) { D.phase = 1; (o.flak ? airFlak : airManpads)(m, D, o, () => { D.phase = 2; D.vel = v3(-Math.sin(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2)), 0, -Math.cos(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2))).multiplyScalar(v); if (o.onHit) o.onHit(); }); } }
     t += dt; const vc = sp * (0.85 + 0.15 * smooth(clamp(s / (L * 0.25), 0, 1))), aF = dt > 0 ? (vc - v) / dt : 0; v = vc; s += v * dt; const k = Math.min(1, s / L);
     const la = s + v * 0.25, h = 6, y1 = (off(la + h) - off(la - h)) / (2 * h), y2 = (off(la + h) - 2 * off(la) + off(la - h)) / (h * h), d1 = (off(s + 1) - off(s - 1)) / 2; /* the bend a quarter second ahead, and the heading now */
     base.lerpVectors(a, b, k); const o2 = heliAtt(att, dt, aF, v * v * y2, v, { calm: 0.8 }), w = off(s);
