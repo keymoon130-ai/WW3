@@ -462,12 +462,16 @@ function m7Shells(S, H, list, o = {}) {
    back over the open door to 서울역 while their jets come in low and it comes down; a few seconds of it, then the head comes round to the
    door again and is ours. Letterboxed like a cut. 2026-12-18 user */
 function m7LookBack(S, H) {
-  const tok = G.token, c = G.ssC || rtAt(RT.sSta + 10, -110), tgt = v3(c.x, 12, c.z), door = v3(); let t0 = null, down = null, back = null;
+  const tok = G.token, c = G.ssC || rtAt(RT.sSta + 10, -110), tgt = v3(c.x, 16, c.z), door = v3(); let t0 = null, down = null, back = null;
   G.updaters.push(() => { if (G.token !== tok || G.mode === 'menu') { G.lookAt = null; document.body.classList.remove('cine'); return true; }
     if (!P.ride || P.ride.obj !== H.root) { if (t0 != null) { G.lookAt = null; document.body.classList.remove('cine'); P.god = false; return true; } return; }
-    if (t0 == null) { const rel = angDiff(H.yaw, Math.atan2(-(tgt.x - H.pos.x), -(tgt.z - H.pos.z))); if ((H.cp || H.pos).y < 6 || rel < 0.45 || rel > 2.6) return; /* only once it is out of the open door: the other way is the cabin wall */ t0 = G.time; G.lookK = 2.2; G.lookAt = () => tgt; document.body.classList.add('cine'); P.god = true; }
+    if (t0 == null) { const rel = angDiff(H.yaw, Math.atan2(-(tgt.x - H.pos.x), -(tgt.z - H.pos.z))); if ((H.cp || H.pos).y < 6 || rel < 1.75 || rel > 2.75) return; /* once it has come round behind the door */ /* only once it is out of the open door: the other way is the cabin wall */ t0 = G.time; G.lookK = 2.2;
+      /* (2026-12-18 user, with a picture) the head turned back out of the door at about 145 degrees off the nose, a little down: the
+         cabin wall and the door post on the left, 서울역 out on the right. It follows the station only inside that window */
+      G.lookAt = () => { const a = Math.atan2(-(tgt.x - H.pos.x), -(tgt.z - H.pos.z)), r = clamp(angDiff(H.yaw, a), 2.2, 2.65), y = H.yaw + r, e = camera.position, d = Math.hypot(tgt.x - e.x, tgt.z - e.z), p = clamp(Math.atan2(tgt.y - e.y, d), -0.36, -0.2);
+        return door.set(e.x - Math.sin(y) * 100, e.y + Math.tan(p) * 100, e.z - Math.cos(y) * 100); }; document.body.classList.add('cine'); P.god = true; }
     if (down == null && typeof SS !== 'undefined' && SS.down) down = G.time;
-    if (back == null && ((down != null && G.time - down > 3.6) || G.time - t0 > 14)) { back = G.time; G.lookK = 2.8; G.lookAt = () => door.set(H.pos.x + Math.cos(H.yaw) * -100, H.pos.y - 25, H.pos.z - Math.sin(H.yaw) * -100); }
+    if (back == null && ((down != null && G.time - down > 5) || G.time - t0 > 19)) { back = G.time; G.lookK = 2.8; G.lookAt = () => door.set(H.pos.x + Math.cos(H.yaw) * -100, H.pos.y - 25, H.pos.z - Math.sin(H.yaw) * -100); }
     if (back != null && G.time - back > 1.5) { G.lookAt = null; G.lookK = 0; document.body.classList.remove('cine'); P.god = false; return true; } });
 }
 

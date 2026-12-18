@@ -530,8 +530,8 @@ defMission({
         P.ride.vel = H.vel; doorAGL(H.root); S.give('doorgl'); /* the K4 on the door: rooftop mortars, MG nests and the guns on the tracks on the way out */
         m7LookBack(S, H);
         const top = (x, z) => hgTop(x, z, 16) + 22, at = (x, y, z) => v3(x, Math.max(y, top(x, z)), z), rail = (z, dx, y) => at(hrX(-143.5, z) + dx, y, z);
-        const z0 = lz.z, rx0 = hrX(-143.5, lz.z + 30), pts = [(H.cp || H.pos).clone(), v3(lz.x, 12, lz.z - 4), at(lz.x - 55, 26, lz.z - 6), at(rx0 - 12, 30, lz.z + 40)]; /* straight up off the skids, out west over the tracks (the door looks south, at 서울역) and down the 경부선 with the station going by on the door side */
-        { for (let z = z0 + 220; z < -1950; z += 230) pts.push(rail(z, -rand(14, 22), rand(38, 50))); } /* down the west side of the tracks: the door (east) looks across them at the guns on the rails and the roofs beyond */
+        const z0 = lz.z, rx0 = hrX(-143.5, lz.z + 30), pts = [(H.cp || H.pos).clone(), v3(lz.x, 12, lz.z - 4), at(lz.x - 40, 26, lz.z + 25), at(lz.x - 110, 36, lz.z + 125), at(lz.x - 140, 42, lz.z + 230)]; /* (2026-12-18 user) the bit we watch 서울역 from swings further west than the tracks, so it goes down in the door well off, behind us, at the angle of a man looking back out of it */ /* straight up off the skids, out west over the tracks (the door looks south, at 서울역) and down the 경부선 with the station going by on the door side */
+        { for (let z = z0 + 330; z < -1950; z += 230) pts.push(rail(z, -rand(14, 22), rand(38, 50))); } /* down the west side of the tracks: the door (east) looks across them at the guns on the rails and the roofs beyond */
         m7RetreatTargets(S, H, z0 + 260, -2080);
         /* the approach to the roof: off the line in a wide sweep over the square, slowing all the way, then a long straight run in heading west, nose up to bleed off the last of it (it used to hook round at 20 m/s and stop dead from 13) */
         /* the approach: straight on down the line and a long, steady descent onto the roof from the south, over the low ground west of the
