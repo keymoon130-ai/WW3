@@ -935,6 +935,11 @@ defMission({
         for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a && a.alive) a.remove(); }
         S.obj('국회대로 돌파 — 여의도로');
         G.hitMul = 0.6; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2.5) P.hp = Math.min(100, P.hp + 5); });
+        /* the sky over the run (9-4 step 8): strikes on what waits ahead of the column, our helicopters, dogfights, flak, a jet low over the
+           apartment blocks */
+        S.skyWar('gukhoe', { every: [6, 10], first: 4, front: () => [-Math.sin(mine.yaw), -Math.cos(mine.yaw)], loss: 0.2,
+          targets: () => aliveEnemies().filter((e) => { const dx = e.pos.x - mine.pos.x, dz = e.pos.z - mine.pos.z, d = Math.hypot(dx, dz); return d > 150 && d < 500 && dx * -Math.sin(mine.yaw) + dz * -Math.cos(mine.yaw) > d * 0.6; }).map((e) => e.pos.clone()),
+          events: { jets: 2, heli: 2, dogfight: 1.5, strike: 2, flak: 1, low: 1 } });
         const amb = ambushRun(S, mine, GI.amb5.map(([d, sd, n]) => { const p = giAt(d, sd * 17.6); return { x: p.x, z: p.z, n, w: 1.4 }; }));
         const passed = (d) => () => { const p = giAt(d); return Math.hypot(mine.pos.x - p.x, mine.pos.z - p.z) < 14; };
         S.later(10, () => S.radio('사령부', '해병 2연대, 김포공항에서 강서로 진입. 우측 방호는 해병이 맡는다.', { dur: 3 }));
@@ -943,7 +948,7 @@ defMission({
         S.until(passed(640)).then(() => S.threat('heli', { x: 300, z: -2500, path: [[160, 40, -2350], [60, 36, -2200], [-40, 40, -2380]], line: '공격 헬기! 영등포 상공입니다!' }));
         S.until(passed(840)).then(() => S.sayBg('한지운 하사', '여의2교! 샛강 건넌다! 다리 위에서 서지 마라!', { dur: 2.4 }));
         await S.until(() => mine.pi >= mine.path.length || passed(L - 30)());
-        S.stop(amb); S.stop(regen); G.hitMul = 1; G.armorFree = false;
+        S.stop(amb); S.stop(regen); S.skyEnd('gukhoe'); G.hitMul = 1; G.armorFree = false;
         for (const a of aliveEnemies()) if (hiddenFromView(a.pos)) a.remove();
         await S.say('박도현 중위', '여의도다! 정지! 주변 확보!', { dur: 2.4 });
         await S.cut(async () => {

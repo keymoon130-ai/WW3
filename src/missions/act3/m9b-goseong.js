@@ -99,19 +99,21 @@ function gsDownRadio(S, call, m0) { m0.onHit = () => S.later(0.8, () => { if (G.
 function gsLandAir(S) {
   if (G.gsAir && G.gsAir.tok === G.token && G.updaters.includes(G.gsAir.h)) return G.gsAir;
   let next = 1, last = -1, downs = 0, lastDown = G.time;
-  /* now and then one of them is taken by a shoulder-fired missile from the town: at most three a landing, well apart */
-  const mp = () => { if (downs >= 3 || G.time - lastDown < 45 || Math.random() > 0.35) return null; downs++; lastDown = G.time;
+  /* now and then an Osprey (only an Osprey, 2026-12-18 user) is taken by a shoulder-fired missile from the town: at most six a landing, 25 s apart */
+  const mp = () => { if (downs >= 6 || G.time - lastDown < 25 || Math.random() > 0.55) return null; /* (2026-12-18 user: more of them) */ downs++; lastDown = G.time;
     return { manpads: true, onLaunch: () => { S.later(0.4, () => S.sayBg(pick(['레예스 상병', '밀러 일병', '브룩스 하사']), pick(['스팅어! 아니, 저놈들 휴대용 대공미사일!', '미사일! 마을에서 대공미사일 쐈다!', '옥상에서 미사일! 헬기 노린다!']), { dur: 2 })); },
       onDown: true }; };
   const shore = () => { const live = aliveEnemies().filter((e) => e.pos.z < -30 && e.pos.z > -130 && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) > 28);
     return live.length && Math.random() < 0.6 ? pick(live) : [rand(-110, 120), rand(-48, -70)]; };
   const inland = () => { let x = rand(-260, 260); if (Math.abs(x) < 30) x += Math.sign(x || 1) * 40; return [x, rand(-170, -440)]; };
-  const h = S.every(0.5, () => { if (G.cut || (next -= 0.5) > 0) return; next = rand(3, 6);
+  /* (9-4 step 8) run by the sky war: the landing's own passes are its main business every 3-6 s; now and then a dogfight far inland, flak
+     over the town or a jet low over the roofs, and the trails, contrails and wreck smoke stay in the sky */
+  const landing = () => {
     let r; do r = randi(0, 4); while (r === last && Math.random() < 0.8); last = r;
     const bx = P.pos.x + rand(-140, 140), sea = Math.max(P.pos.z, 0) + rand(520, 720);
     if (r === 0) { // two Cobras in over the boats, rockets into the houses on the front
       const n = Math.random() < 0.3 ? 3 : 2; for (let k = 0; k < n; k++) S.later(k * rand(0.5, 1.4), () => { const x = bx + k * rand(14, 26) * (k % 2 ? -1 : 1), y = rand(24, 40);
-        const m0 = k === 0 ? mp() : null; if (m0) gsDownRadio(S, '바이퍼 2-' + randi(1, 4), m0); airPass('cobra', [x, y, sea + k * rand(10, 40)], [x + rand(-90, 90), y + rand(4, 14), -900], Object.assign({ speed: rand(47, 56), rockets: [shore(), shore()] }, m0 || {})); }); }
+        airPass('cobra', [x, y, sea + k * rand(10, 40)], [x + rand(-90, 90), y + rand(4, 14), -900], Object.assign({ speed: rand(47, 56), rockets: [shore(), shore()] })); }); }
     else if (r === 1) { // F-35Bs low and fast, bombs on the town behind the beach
       const n = randi(2, 3), x0 = rand(-200, 200), y0 = rand(70, 120); for (let k = 0; k < n; k++) S.later(k * rand(0.35, 0.8), () => { const [tx, tz] = inland(), [ux, uz] = inland();
         jetPass([x0 + k * rand(25, 45), y0 + k * rand(6, 14), sea + 300], [tx + rand(-60, 60), y0 + rand(20, 50), -1600], { speed: rand(230, 270), bombs: [[tx, tz], [ux, uz]], noPlayer: true, dmg: 0, pool: true }); }); }
@@ -123,8 +125,9 @@ function gsLandAir(S) {
         airPass('cobra', [-dir * 700, y, z], [dir * 700, y + rand(2, 10), z + rand(-40, 30)], { speed: rand(46, 54), rockets: [shore(), shore(), shore()] }); }); }
     else { // jets high over the whole landing, and a gunship pair off at the edge of sight
       const y = rand(150, 260), z = rand(-600, 200), dir = Math.random() < 0.5 ? 1 : -1; for (let k = 0; k < randi(2, 4); k++) S.later(k * rand(0.3, 0.8), () => jetPass([-dir * 1500, y + k * 12, z + k * 40], [dir * 1500, y + rand(-20, 30), z + rand(-150, 150)], { speed: rand(240, 290), noPlayer: true, dmg: 0, pool: true }));
-      const x0 = rand(-500, -250) * dir; for (let k = 0; k < 2; k++) S.later(1 + k * 0.9, () => airPass('cobra', [x0 + k * 22, rand(30, 46), 600], [x0 + rand(-100, 100), 40, -900], { speed: rand(46, 52) })); } });
-  return (G.gsAir = { h, tok: G.token });
+      const x0 = rand(-500, -250) * dir; for (let k = 0; k < 2; k++) S.later(1 + k * 0.9, () => airPass('cobra', [x0 + k * 22, rand(30, 46), 600], [x0 + rand(-100, 100), 40, -900], { speed: rand(46, 52) })); } };
+  const W = S.skyWar('gs', { every: [3, 6], first: 1, front: [0, -1], events: { landing: { fn: landing, rep: true }, jets: 0, heli: 0, strike: 0, dogfight: 1, flak: 1, low: 1 } });
+  return (G.gsAir = { h: W.h, tok: G.token });
 }
 /* the town past the main street, zone by zone: the men of every zone from the one we start in onward are placed at once (so the
    ones further up are already there when we come round the corner), each zone only once per mission start */

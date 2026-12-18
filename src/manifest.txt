@@ -41,6 +41,7 @@ game/06-hud-pressure.js
 game/07-scripting.js
 game/07c-battle-zone.js
 game/07d-flight.js
+game/07e-sky-war.js
 game/08-missions-news.js
 game/09-squad-director.js
 game/10-realism-intel.js

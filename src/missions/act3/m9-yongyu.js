@@ -155,9 +155,10 @@ function ygFleet(S, mine) {
 /* the war in the sky going on around us the whole time, never announced: pairs of fighters crossing high, flights of our helicopters
    moving up the coast, now and then far off one of our gunships putting a missile into one of theirs, which goes down trailing smoke */
 function ygWarSky(S) {
-  let next = 4;
-  return S.every(1, () => { if (G.phaseI >= 3) return true; if (G.cut || --next > 0) return; next = randi(7, 12);
-    const c = camera.position, a = rand(-Math.PI * 0.75, Math.PI * 0.75), fx = -Math.sin(P.yaw + a), fz = -Math.cos(P.yaw + a), sx = -fz, sz = fx, r = Math.random();
+  /* (9-4 step 8) run by the sky war: its own three scenes as before (jets now leave contrails through the sky war's jets), plus now and
+     then a dogfight, flak over 청라 or a jet low over the rooftops; the trails and the smoke of what falls stay in the sky */
+  const ev = (r) => () => {
+    const c = camera.position, a = rand(-Math.PI * 0.75, Math.PI * 0.75), fx = -Math.sin(P.yaw + a), fz = -Math.cos(P.yaw + a), sx = -fz, sz = fx;
     const at = (along, side, y) => [c.x + fx * along + sx * side, y, c.z + fz * along + sz * side];
     if (r < 0.45) { // a pair of fighters, high, crossing
       const d = rand(300, 700), y = rand(140, 320), dir = Math.random() < 0.5 ? 1 : -1;
@@ -173,7 +174,8 @@ function ygWarSky(S) {
         S.later(1.2, () => { if (!foe.alive) return; new Proj('missile', from, foe.pos.clone().sub(from).normalize().multiplyScalar(140), { team: 'ally', guide: () => foe.pos, turn: 5, accel: 120, vmax: 300, prox: true, life: 6, noPlayer: true });
           S.later(2.6, () => { if (foe.alive) foe.die(); }); }); });
       S.later(70, () => { if (foe.alive) foe.remove(); });
-    } });
+    } };
+  return S.skyWar('yg', { every: [7, 12], first: 4, until: () => G.phaseI >= 3, events: { jets: 4, heli: 0, strike: 0, flight: { fn: ev(0.6), w: 3 }, heliKill: { fn: ev(0.9), w: 2 }, dogfight: 1.5, flak: 1, low: 1 } }).h;
 }
 /* attack helicopters and the troop lift crossing the beach low, one of the lift shot down into the sea */
 function ygHeloWave(S, z0) {

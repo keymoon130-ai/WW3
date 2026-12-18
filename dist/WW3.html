@@ -9571,7 +9571,7 @@ function makeS() {
     music: playMusic, stopMusic,
     env(e) { applyEnv(Object.assign({}, G.env, e)); },
     view(k, dur) { setView(k, dur); },
-    battleZone(id, o) { return battleZone(id, o); }, zoneIntensity(id, v, sec) { zoneIntensity(id, v, sec); }, zoneAdvance(id, dz, sec) { zoneAdvance(id, dz, sec); }, zoneEnd(id, o) { zoneEnd(id, o); }, zoneTruck(id, o) { return zoneTruck(id, o); }, /* 6단계 battle zones (07c) */ /* section fog and view distance: 'ground' | 'air' | 'vista' | 'inside' | { fogD, far } | 'auto' */
+    battleZone(id, o) { return battleZone(id, o); }, zoneIntensity(id, v, sec) { zoneIntensity(id, v, sec); }, zoneAdvance(id, dz, sec) { zoneAdvance(id, dz, sec); }, zoneEnd(id, o) { zoneEnd(id, o); }, zoneTruck(id, o) { return zoneTruck(id, o); }, /* 6단계 battle zones (07c) */ skyWar(id, o) { return skyWar(S, id, o); }, skyEnd(id) { skyEnd(id); }, skyIntensity(id, v) { skyIntensity(id, v); }, /* 8단계 the war in the sky (07e) */ /* section fog and view distance: 'ground' | 'air' | 'vista' | 'inside' | { fogD, far } | 'auto' */
   };
   return S;
 }
@@ -10157,6 +10157,186 @@ function flyRoute(a, b, alt, o = {}) {
 }
 const FLYRT = { m: null, tok: -1, t: 0, r: 0, n: 0, ms: 0 };
 
+/* ========== 9-4 step 8: the war in the sky (S.skyWar) ==========
+   One scheduler for the air war seen over a mission, switched on only by the missions that want it (none of 0시/혁명/장악 call it).
+   Every few seconds (fewer in a cut-scene: none) one of: a pair of jets high across the sky leaving contrails, a loose flight of our
+   helicopters, a dogfight (one of ours behind one of theirs, a missile, theirs blown apart and falling in burning pieces), a ground
+   strike (Cobra rockets or a jet's bombs on the enemy's side of the battle zone, or on what the mission names; now and then a gunship
+   is caught by flak and goes down), flak (tracer streams and airbursts) or a jet low over the rooftops. Nothing is made where it can
+   be seen: every aircraft comes in from beyond the fog or off the screen.
+   What it leaves stays: missile trails, contrails, flak bursts and the smoke of what was shot down hang in the sky 30-90 s, drifting
+   (SKYTR: one Points cloud, a ring of puffs), so the sky fills up with the war as it goes on. */
+
+/* ---- the trace cloud ---- */
+const SKYTR = { N: 6000, tok: -1, pts: null, i: 0, dirty: false };
+function skyTrInit() {
+  if (SKYTR.tok === G.token && SKYTR.pts && SKYTR.pts.parent) return SKYTR;
+  SKYTR.tok = G.token; const N = SKYTR.N, g = new THREE.BufferGeometry();
+  SKYTR.aP = new Float32Array(N * 3); SKYTR.aV = new Float32Array(N * 3); SKYTR.aT = new Float32Array(N * 4); SKYTR.aC = new Float32Array(N * 4);
+  for (let i = 0; i < N; i++) SKYTR.aT[i * 4 + 1] = -1; /* life < 0: never drawn */
+  g.setAttribute('position', new THREE.BufferAttribute(SKYTR.aP, 3)); g.setAttribute('aV', new THREE.BufferAttribute(SKYTR.aV, 3));
+  g.setAttribute('aT', new THREE.BufferAttribute(SKYTR.aT, 4)); g.setAttribute('aC', new THREE.BufferAttribute(SKYTR.aC, 4));
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+    uniforms: { uTime: { value: 0 }, uPx: { value: 600 }, uWind: { value: new THREE.Vector3(1.3, 0, 0.5) }, uFogC: { value: new THREE.Color() }, uFogD: { value: 0 } },
+    vertexShader: `attribute vec3 aV; attribute vec4 aT; attribute vec4 aC; uniform float uTime, uPx, uFogD; uniform vec3 uWind; varying vec4 vC; varying float vFog;
+      void main() { float age = uTime - aT.x, k = age / aT.y; if (aT.y <= 0.0 || k < 0.0 || k > 1.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; return; }
+        vec3 p = position + aV * age * (1.0 - 0.5 * k) + uWind * age; vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
+        float s = mix(aT.z, aT.w, sqrt(k)); gl_PointSize = clamp(s * uPx / max(-mv.z, 1.0), 0.0, 700.0);
+        float a = aC.w * min(age / 0.5, 1.0) * pow(1.0 - k, 1.6); float d = -mv.z * uFogD; vFog = 1.0 - exp(-d * d); vC = vec4(aC.rgb, a); }`,
+    fragmentShader: `uniform vec3 uFogC; varying vec4 vC; varying float vFog;
+      void main() { vec2 q = gl_PointCoord - 0.5; float r = length(q) * 2.0; if (r > 1.0) discard; float n = sin(q.x * 17.0 + q.y * 9.0) * sin(q.y * 13.0 - q.x * 7.0);
+        float a = vC.a * smoothstep(1.0, 0.25, r) * (0.85 + 0.15 * n); vec3 c = mix(vC.rgb, uFogC, 0.3 + 0.7 * vFog); gl_FragColor = vec4(c, a * (1.0 - 0.75 * vFog));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.renderOrder = 5; pts.userData.skyTr = true; G.world.add(pts); SKYTR.pts = pts; SKYTR.i = 0;
+  (G.noAO ||= []).push(pts); /* no normals: the AO pass would draw it black */
+  return SKYTR;
+}
+/* one puff: at p, drifting with v (and the wind), growing s0 -> s1 metres over life seconds; c = [r, g, b], a = opacity */
+function skyPuff(p, o = {}) {
+  const T = skyTrInit(), i = T.i; T.i = (T.i + 1) % T.N; const v = o.v;
+  T.aP[i * 3] = p.x; T.aP[i * 3 + 1] = p.y; T.aP[i * 3 + 2] = p.z; T.aV[i * 3] = v ? v.x : 0; T.aV[i * 3 + 1] = v ? v.y : 0; T.aV[i * 3 + 2] = v ? v.z : 0;
+  T.aT[i * 4] = G.time; T.aT[i * 4 + 1] = o.life ?? rand(30, 90); T.aT[i * 4 + 2] = o.s0 ?? 2; T.aT[i * 4 + 3] = o.s1 ?? 14;
+  const c = o.c || [0.85, 0.85, 0.86]; T.aC[i * 4] = c[0]; T.aC[i * 4 + 1] = c[1]; T.aC[i * 4 + 2] = c[2]; T.aC[i * 4 + 3] = o.a ?? 0.4; T.dirty = true;
+}
+/* a line of puffs from a to b, one every step metres (a missile trail, a contrail) */
+function skyTrail(a, b, o = {}) { const L = a.distanceTo(b), step = o.step ?? 6, n = Math.floor(L / step); if (n < 1) return false; for (let k = 1; k <= n; k++) skyPuff(_skA.lerpVectors(a, b, (k * step) / L), o); return true; }
+const _skA = new THREE.Vector3(), _skB = new THREE.Vector3();
+function skyTrTick() {
+  const T = SKYTR; if (T.tok !== G.token || !T.pts) return; const u = T.pts.material.uniforms; u.uTime.value = G.time;
+  u.uPx.value = innerHeight / (2 * Math.tan((camera.fov * Math.PI) / 360)); if (scene.fog) { u.uFogC.value.copy(scene.fog.color); u.uFogD.value = (scene.fog.density || 0) * 0.55; } /* thinner than the ground haze: trails high up read from afar */
+  if (T.dirty) { T.dirty = false; for (const k of ['position', 'aV', 'aT', 'aC']) T.pts.geometry.attributes[k].needsUpdate = true; }
+}
+const SMOKE_C = [0.13, 0.12, 0.11], TRAIL_C = [0.82, 0.82, 0.83], CON_C = [0.93, 0.93, 0.95], FLAK_C = [0.2, 0.19, 0.18];
+
+/* ---- falling wreckage: pieces of what was shot down, burning, smoking, bursting where they land (never hurting the player) ---- */
+const SKYDEB = { list: [], tok: -1, geo: null };
+function skyDebris(p, vel, n = 8, o = {}) {
+  if (SKYDEB.tok !== G.token) { SKYDEB.tok = G.token; SKYDEB.list = []; }
+  SKYDEB.geo = SKYDEB.geo || new THREE.BoxGeometry(1, 1, 1); const m0 = mat('skyDeb', { color: 0x2b2926, rough: 0.8, metal: 0.3 });
+  for (let k = 0; k < n && SKYDEB.list.length < 60; k++) {
+    const sz = (o.size ?? 1) * rand(0.4, 1.6), mesh = new THREE.Mesh(SKYDEB.geo, m0); mesh.scale.set(sz * rand(0.6, 2.2), sz * rand(0.15, 0.5), sz * rand(0.6, 1.8)); mesh.position.copy(p); G.world.add(mesh);
+    const v = vel.clone().multiplyScalar(rand(0.3, 0.9)).add(v3(rand(-14, 14), rand(-4, 12), rand(-14, 14)));
+    SKYDEB.list.push({ mesh, v, w: v3(rand(-6, 6), rand(-6, 6), rand(-6, 6)), t: 0, fire: Math.random() < (o.fire ?? 0.7), lp: p.clone(), big: k === 0 && o.big });
+  }
+}
+function skyDebrisTick(dt) {
+  if (SKYDEB.tok !== G.token) return; const L = SKYDEB.list;
+  for (let i = L.length - 1; i >= 0; i--) { const d = L[i], m = d.mesh, p = m.position; d.t += dt; d.v.y -= 9.8 * dt; d.v.multiplyScalar(1 - dt * 0.12); p.addScaledVector(d.v, dt);
+    m.rotation.x += d.w.x * dt; m.rotation.y += d.w.y * dt; m.rotation.z += d.w.z * dt;
+    if (d.fire && Math.random() < 0.6) particle({ add: true, x: p.x, y: p.y, z: p.z, life: rand(0.2, 0.4), size: rand(0.8, 1.8) * (d.big ? 2 : 1), color: [1, 0.55, 0.2] });
+    if (p.distanceTo(d.lp) > 2.5) { skyPuff(p, { life: rand(20, 45), s0: d.big ? 4 : 2.5, s1: d.big ? 16 : 8, c: SMOKE_C, a: d.fire ? 0.4 : 0.25 }); d.lp.copy(p); }
+    const gy = G.groundAt(p.x, p.z); let hit = p.y <= gy + 0.3; if (!hit && d.v.y < 0 && p.y < gy + 80) { const r = rayWorld(p, _skB.set(0, -1, 0), Math.max(0.6, -d.v.y * dt * 1.5)); if (r.c) hit = true; }
+    if (hit || d.t > 25 || G.mode !== 'play') { G.world.remove(m); L.splice(i, 1);
+      if (hit && G.mode === 'play') { const cd = p.distanceTo(camera.position); if (cd < 900) { explode(p.clone(), { noPlayer: true, noAlly: true, dmg: 0, vdmg: 0, radius: 1, size: d.big ? rand(2, 3) : rand(0.7, 1.3) }); if (d.fire && cd < 500) addEmitter(p.clone().add(v3(0, 0.5, 0)), 'fire', d.big ? 1.2 : 0.5, 14, rand(6, 16)); }
+        skyPuff(p.clone().add(v3(0, 2, 0)), { v: v3(0, 2.5, 0), life: rand(30, 60), s0: 3, s1: d.big ? 30 : 14, c: SMOKE_C, a: 0.45 }); } } }
+}
+/* a smoke column standing where something burns (a crash site): rising puffs for dur seconds */
+function skyColumn(p, dur = 60, big = 1) { const q = p.clone(); let t = 0, n = 0; G.updaters.push((dt) => { t += dt; if (t > dur || G.mode !== 'play') return true; if ((n -= dt) > 0) return; n = 0.35 / big;
+  skyPuff(_skA.set(q.x + rand(-2, 2), q.y + rand(0, 3), q.z + rand(-2, 2)), { v: v3(rand(-0.4, 0.4), rand(3, 5), rand(-0.4, 0.4)), life: rand(40, 80), s0: 4 * big, s1: 34 * big, c: SMOKE_C, a: 0.5 }); }); }
+
+/* ---- the scheduler ---- */
+const SKYW = { list: [], tok: -1 };
+function skyGet(id) { if (SKYW.tok !== G.token) { SKYW.tok = G.token; SKYW.list = []; } return SKYW.list.find((h) => h.id === id); }
+function skyWar(S, id, o = {}) {
+  if (SKYW.tok !== G.token) { SKYW.tok = G.token; SKYW.list = []; }
+  const old = skyGet(id); if (old && old.on && G.updaters.includes(old.h)) return old;
+  const h = { id, o, on: true, I: o.intensity ?? 1, next: o.first ?? 3, last: [], t: {}, losses: 0, lossT: -99, lowT: -99 }; SKYW.list.push(h); skyTrInit();
+  const W = Object.assign({ jets: 3, heli: 2, dogfight: 2, strike: 3, flak: 2, low: 1 }, o.events || {});
+  h.h = S.every(0.5, () => {
+    if (!h.on || (o.until && o.until())) { h.on = false; return true; }
+    if (G.cut || (h.next -= 0.5) > 0) return; /* quiet through a cut-scene */
+    const [a, b] = o.every || [6, 11]; h.next = rand(a, b) / Math.max(0.2, h.I);
+    const kinds = Object.keys(W).filter((k) => (typeof W[k] === 'object' || W[k] > 0) && skyCan(h, k)); if (!kinds.length) return;
+    let k, tries = 0; do { const wt = (q) => (typeof W[q] === 'object' ? W[q].w ?? 6 : W[q]); let r = Math.random() * kinds.reduce((s, q) => s + wt(q), 0); k = kinds.find((q) => (r -= wt(q)) < 0) || kinds[0]; } while (h.last.includes(k) && !(W[k] && W[k].rep) && ++tries < 6); /* not the same thing twice running (a mission's own mixed event may) */
+    h.last.push(k); if (h.last.length > 2) h.last.shift(); h.t[k] = G.time;
+    if (G.testMode) console.log('PROBE SKY ' + id + ' ' + k + ' t ' + G.time.toFixed(0));
+    const fn = typeof W[k] === 'object' && W[k].fn ? W[k].fn : SKYEV[k]; if (fn) fn(h, S);
+  });
+  return h;
+}
+/* gaps per kind, and what each needs */
+function skyCan(h, k) { const t = h.t[k] ?? -99, gap = { low: 40, dogfight: 18, strike: 10, heli: 14 }[k] ?? 0; if (G.time - t < gap) return false;
+  if (k === 'strike') return !!skyTargets(h, 1).length; return true; }
+function skyEnd(id) { const h = skyGet(id); if (h) h.on = false; }
+function skyIntensity(id, I) { const h = skyGet(id); if (h) h.I = I; }
+/* the frame of reference: c = the camera, f = toward the enemy (o.front, or the battle zone's own front), s = to its side */
+function skyFrame(h) { const c = camera.position.clone(); let f = null; const z = h.o.zone ? bzGet(h.o.zone) : null;
+  if (z && z.on) { const a = bzW(z, 0, 0), b = bzW(z, 0, -150); f = v3(b.x - a.x, 0, b.z - a.z); }
+  else if (h.o.front) { const q = typeof h.o.front === 'function' ? h.o.front() : h.o.front; f = v3(q[0], 0, q[1]); }
+  else f = v3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
+  f.normalize(); return { c, f, s: v3(-f.z, 0, f.x), at: (along, side, y) => v3(c.x + f.x * along - f.z * side, y, c.z + f.z * along + f.x * side) }; }
+/* where a strike may land: what the mission names, or the enemy side of the battle zone (their men first), never within 60 m of us */
+function skyTargets(h, n) { const out = [], far = (p) => p.distanceTo(P.pos) > 60;
+  if (h.o.targets) { for (const p of h.o.targets() || []) if (far(p) && out.length < n) out.push(p); return out; }
+  const z = h.o.zone ? bzGet(h.o.zone) : null; if (!z || !z.on) return out;
+  const men = aliveEnemies().filter((e) => far(e.pos) && e.pos.distanceTo(bzW(z, 0, -120)) < 220); while (out.length < n && men.length) out.push(men.splice(randi(0, men.length - 1), 1)[0].pos.clone());
+  for (let i = 0; out.length < n && i < 12; i++) { const p = bzW(z, rand(-60, 60), -rand(60, 260)); if (far(p)) out.push(p); }
+  return out; }
+/* a pass line kept off the screen at both ends: from behind/side of the view, beyond the fog where it can */
+function skyOff(p) { const v = _skA.copy(p).project(camera); return v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1 || p.distanceTo(camera.position) > 2.4 / Math.max(1e-4, (scene.fog && scene.fog.density) || 0.002); }
+function skyEnds(F, along, side, y, span) { for (let i = 0; i < 8; i++) { const d = Math.random() < 0.5 ? 1 : -1, a = F.at(along, -d * span, y), b = F.at(along + rand(-200, 200), d * span, y + rand(-20, 25)); if (skyOff(a)) return [a, b]; span *= 1.15; }
+  return [F.at(along, -span, y), F.at(along, span, y)]; }
+const JETV = { n: 0 };
+const SKYEV = {
+  /* a pair of jets high across, contrails behind them */
+  jets(h) { const F = skyFrame(h), y = rand(160, 320), [a, b] = skyEnds(F, rand(250, 700), 0, y, 1500);
+    for (let k = 0; k < randi(2, 3); k++) setGameTimeout(() => { if (G.mode !== 'play') return; const off = v3(rand(-40, 40) * k, k * rand(6, 14), rand(30, 60) * k);
+      jetPass([a.x + off.x, a.y + off.y, a.z + off.z], [b.x + off.x + rand(-80, 80), b.y + off.y, b.z + off.z + rand(-80, 80)], { speed: rand(230, 290), noPlayer: true, dmg: 0, pool: true, contrail: true, maxVoice: 2 }); }, k * rand(0.4, 0.9)); },
+  /* a loose flight of our helicopters, low, each its own height and line */
+  heli(h) { const F = skyFrame(h), y = rand(55, 95), [a, b] = skyEnds(F, rand(350, 700), 0, y, 1000);
+    for (let k = 0; k < randi(2, 4); k++) setGameTimeout(() => { if (G.mode !== 'play') return; const lat = F.s.clone().multiplyScalar(k * rand(22, 40) * (k % 2 ? 1 : -1)), back = v3().subVectors(a, b).setLength(k * rand(20, 50));
+      airPass('cobra', [a.x + lat.x + back.x, a.y + k * rand(2, 8), a.z + lat.z + back.z], [b.x + lat.x + rand(-40, 40), b.y + k * rand(2, 6), b.z + lat.z + rand(-40, 40)], { speed: rand(44, 52) }); }, k * rand(0.3, 1.1)); },
+  /* one of ours behind one of theirs, far over the enemy side: a missile, theirs blown apart, burning pieces falling */
+  dogfight(h) { const F = skyFrame(h), y = rand(130, 240), [a, b] = skyEnds(F, rand(600, 1000), 0, y, 1300), dir = v3().subVectors(b, a).normalize(), sp = rand(220, 250);
+    const foe = skyJet(a, b, sp, 0x6a6458), ours = skyJet(a.clone().addScaledVector(dir, -rand(380, 480)).add(v3(rand(-30, 30), rand(10, 30), rand(-30, 30))), b.clone().add(v3(0, 30, 0)), sp * 1.06);
+    setGameTimeout(() => { if (!foe.alive || G.mode !== 'play') return; const from = ours.root.position.clone(); SFX.shot('rocket', from); skyMissile(from, () => foe.root.position, () => { if (!foe.alive) return; foe.kill(); }); }, rand(2.2, 3.6)); },
+  /* a strike on the enemy side: Cobras with rockets, or a jet's bombs */
+  strike(h) { const F = skyFrame(h), T = skyTargets(h, 3); if (!T.length) return;
+    if (Math.random() < 0.6) { const n = Math.random() < 0.3 ? 3 : 2; for (let k = 0; k < n; k++) setGameTimeout(() => { if (G.mode !== 'play') return; const t0 = T[k % T.length], side = F.s.clone().multiplyScalar(rand(-120, 120) + k * 25);
+        const a = v3(P.pos.x - F.f.x * rand(500, 650) + side.x, rand(28, 42), P.pos.z - F.f.z * rand(500, 650) + side.z), b = v3(t0.x + F.f.x * 700 + side.x * 0.3, rand(40, 60), t0.z + F.f.z * 700 + side.z * 0.3);
+        const lose = h.losses < (h.o.maxLoss ?? 2) && G.time - h.lossT > 50 && Math.random() < (h.o.loss ?? 0.18); if (lose) { h.losses++; h.lossT = G.time; }
+        airPass('cobra', [a.x, a.y, a.z], [b.x, b.y, b.z], Object.assign({ speed: rand(46, 54), rockets: T.slice(0, 3).map((p) => [p.x + rand(-6, 6), p.z + rand(-6, 6)]), vdmg: 260 }, lose ? { flak: true, onHit: h.o.onLoss } : {})); }, k * rand(0.6, 1.3)); }
+    else { const t0 = T[0], a = v3(P.pos.x - F.f.x * 1600 + F.s.x * rand(-300, 300), rand(90, 140), P.pos.z - F.f.z * 1600 + F.s.z * rand(-300, 300)), b = v3(t0.x + (t0.x - a.x) * 0.8, a.y + rand(10, 40), t0.z + (t0.z - a.z) * 0.8);
+      jetPass([a.x, a.y, a.z], [b.x, b.y, b.z], { speed: rand(220, 260), bombs: T.slice(0, 2).map((p) => [p.x, p.z]), noPlayer: true, noAlly: true, dmg: 220, pool: true, maxVoice: 2 }); } },
+  /* flak over the enemy side: tracer streams climbing, airbursts hanging */
+  flak(h) { const F = skyFrame(h); for (let g = 0; g < randi(1, 3); g++) { const p = F.at(rand(450, 900), rand(-400, 400), 0); p.y = G.groundAt(p.x, p.z) + 2; const aim = p.clone().add(v3(rand(-200, 200), rand(300, 600), rand(-200, 200)));
+      for (let i = 0; i < randi(10, 18); i++) setGameTimeout(() => { if (G.mode !== 'play') return; const to = aim.clone().add(v3(rand(-40, 40), rand(-40, 40), rand(-40, 40))); tracer(p, to, [1, 0.55, 0.3], 520);
+        if (Math.random() < 0.35) setGameTimeout(() => { flashLight(to, 0xffb070, 18, 120, 0.08); particle({ add: true, x: to.x, y: to.y, z: to.z, life: 0.15, size: 6, color: [1, 0.7, 0.4] }); skyPuff(to, { life: rand(25, 50), s0: 3, s1: 13, c: FLAK_C, a: 0.55 }); }, to.distanceTo(p) / 520); }, i * rand(0.08, 0.14) + g * 0.4);
+      if (p.distanceTo(P.pos) < 1100) setGameTimeout(() => SFX.boomFar(p), 0.3); } },
+  /* a jet low over the rooftops: the roar arrives late with distance, a shove of air as it goes */
+  low(h) { const F = skyFrame(h); let best = null;
+    for (let i = 0; i < 6; i++) { const side = rand(70, 200) * pick([-1, 1]), ang = rand(-0.5, 0.5), dir = v3(F.s.x * Math.cos(ang) + F.f.x * Math.sin(ang), 0, F.s.z * Math.cos(ang) + F.f.z * Math.sin(ang)).normalize(), mid = F.at(rand(60, 220), side * 0.4, 0);
+      const a = mid.clone().addScaledVector(dir, -1100), b = mid.clone().addScaledVector(dir, 1100), top = Math.max(hgTopLine(a, b, 18), G.groundAt(mid.x, mid.z)) + rand(14, 22);
+      if (!best || top < best.top) best = { a, b, top }; }
+    const { a, b, top } = best; a.y = top; b.y = top; jetPass([a.x, a.y, a.z], [b.x, b.y, b.z], { speed: rand(240, 280), noPlayer: true, dmg: 0, pool: true, sonic: true, contrail: false }); },
+};
+/* a jet flown by the sky war itself (the dogfight): kill() blows it apart in the air */
+function skyJet(a, b, sp, color) {
+  const pool = airPool('skyjet' + (color ?? '')), j = pool.pop() || makeJetMesh(color), r = j.root, L = a.distanceTo(b), dir = v3().subVectors(b, a).normalize(); flyLineLift(a, b, 12, 8);
+  r.position.copy(a); r.lookAt(b); r.rotateY(Math.PI); G.world.add(r); let t = 0, voice = null, lp = a.clone(); const J = { root: r, alive: true };
+  J.kill = () => { if (!J.alive) return; J.alive = false; const p = r.position.clone(), vel = dir.clone().multiplyScalar(sp);
+    flashLight(p, 0xffa050, 140, 260, 0.4); for (let i = 0; i < 14; i++) particle({ add: true, x: p.x + rand(-4, 4), y: p.y + rand(-4, 4), z: p.z + rand(-4, 4), vx: rand(-20, 20), vy: rand(-10, 15), vz: rand(-20, 20), life: rand(0.5, 1.1), size: rand(8, 16), color: [1, 0.6, 0.25] });
+    for (let i = 0; i < 10; i++) skyPuff(p.clone().add(v3(rand(-6, 6), rand(-6, 6), rand(-6, 6))), { v: vel.clone().multiplyScalar(0.03), life: rand(40, 80), s0: 6, s1: 30, c: SMOKE_C, a: 0.6 });
+    skyDebris(p, vel, 9, { size: 1.6, big: true, fire: 0.85 }); if (p.distanceTo(camera.position) < 2500) setGameTimeout(() => SFX.boomFar(p), p.distanceTo(camera.position) / 340);
+    G.world.remove(r); if (voice) { voice.stop(); JETV.n--; voice = null; } };
+  G.updaters.push((dt) => { if (!J.alive) return true; t += dt; const k = Math.min(1, (t * sp) / L); r.position.lerpVectors(a, b, k);
+    if (r.position.distanceTo(lp) > 9) { skyPuff(r.position, { life: rand(30, 60), s0: 6, s1: 16, c: CON_C, a: 0.16 }); lp.copy(r.position); }
+    if (!voice && JETV.n < 2 && r.position.distanceTo(P.pos) < 1300) { voice = jetVoice(); if (voice) JETV.n++; } if (voice) voice.update(r.position, dt);
+    if (k >= 1 || G.mode !== 'play') { J.alive = false; G.world.remove(r); if (voice) { voice.stop(); JETV.n--; } if (G.mode === 'play') pool.push(j); return true; } });
+  return J;
+}
+/* a missile from 'from' homing on tgt(): a bright motor, a trail that stays; onHit when it gets there */
+function skyMissile(from, tgt, onHit) {
+  const p = from.clone(), d = v3().subVectors(tgt(), p).normalize(), lp = p.clone(); let sp = 120, t = 0;
+  G.updaters.push((dt) => { t += dt; if (G.mode !== 'play') return true; const q = tgt(); d.lerp(_skA.subVectors(q, p).normalize(), Math.min(1, dt * 3)).normalize(); sp = Math.min(520, sp + dt * 400); p.addScaledVector(d, sp * dt);
+    particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.12, size: 3, color: [1, 0.8, 0.5] });
+    if (p.distanceTo(lp) > 4) { skyTrail(lp, p, { step: 3.5, life: rand(35, 70), s0: 4, s1: 13, c: TRAIL_C, a: 0.32 }); lp.copy(p); } /* puffs closer than they are wide: one smooth line, not beads */
+    if (p.distanceTo(q) < 8 || t > 9) { if (t <= 9) onHit(); return true; } });
+}
+
+
 /* ---------------- missions runtime ---------------- */
 const MISSIONS = [];
 /* who we are fighting, mission by mission: cn = Chinese PLA, ru = Russian forces, mix = both */
@@ -10679,7 +10859,7 @@ function tick(dt, rdt) {
   for (let i = G.actors.length - 1; i >= 0; i--) { const a = G.actors[i]; if (a) a.update(dt); }
   for (let i = G.vehicles.length - 1; i >= 0; i--) { const v = G.vehicles[i]; if (v) v.update(dt); }
   flyGuardTick(dt, true); /* Vehicle aircraft not on a path of their own (held, or flown by a script) */
-  updateProjs(dt); updateEmitters(dt); updateParticles(dt); updateTracers(dt); updateSnow(dt); updateLights(dt); ambientBattle(dt);
+  updateProjs(dt); updateEmitters(dt); updateParticles(dt); updateTracers(dt); skyDebrisTick(dt); skyTrTick(); updateSnow(dt); updateLights(dt); ambientBattle(dt);
   if (AU.wind) AU.wind.set((G.env.windSnd ?? 0.4) * 0.35 * (G.cut ? 0.6 : 1));
   G.expoK = lerp(G.expoK ?? 1, G.cut && G.cut.expo ? G.cut.expo : 1, Math.min(1, rdt * 2));
   renderer.toneMappingExposure = (G.env.exposure || 1) * 1.12 * (G.nvg ? 2.0 : 1) * (SET.bright ?? 1) * G.expoK;
@@ -11284,7 +11464,7 @@ function jetPass(from, to, o = {}) {
   /* flown, not slid along a ruler (9-4 step 7-3): the ends stay where they were asked for, the middle weaves gently off the line (a
      bombing run holds it straighter), and she banks into each bend as a coordinated turn would, her roll rate limited */
   const yaw0 = Math.atan2(-(b.x - a.x), -(b.z - a.z)), rx = Math.cos(yaw0), rz = -Math.sin(yaw0), A = Math.min(L * 0.012, o.weave ?? rand(7, 13) * (o.bombs ? 0.3 : 1)), lam = rand(900, 1500), phi = rand(0, TAU);
-  const off = (s) => A * Math.sin(Math.PI * clamp(s / L, 0, 1)) * Math.sin(TAU * s / lam + phi); let roll = 0; const fw = v3(b.x - a.x, b.y - a.y, b.z - a.z).normalize(), look = v3();
+  const off = (s) => A * Math.sin(Math.PI * clamp(s / L, 0, 1)) * Math.sin(TAU * s / lam + phi); let roll = 0; const fw = v3(b.x - a.x, b.y - a.y, b.z - a.z).normalize(), look = v3(), lp = a.clone(), hist = []; let dmin = 1e9, shook = false;
   flyLineLift(a, b, 9 + A, 6); j.root.position.copy(a); j.root.lookAt(b); j.root.rotateY(Math.PI); G.world.add(j.root);
   for (const [bx, bz, by] of o.bombs || []) { // time when the jet is over the target, plus fall time
     const k = clamp(((bx - a.x) * (b.x - a.x) + (bz - a.z) * (b.z - a.z)) / (L * L), 0, 1);
@@ -11295,10 +11475,15 @@ function jetPass(from, to, o = {}) {
     j.root.position.lerpVectors(a, b, k); j.root.position.x += rx * w; j.root.position.z += rz * w;
     const want = clamp(Math.atan(sp * sp * y2 / 9.8), -1.0, 1.0); roll += clamp(want - roll, -1.5 * dt, 1.5 * dt); /* roll right into a bend to the right; never faster than ~86 deg/s */
     look.copy(j.root.position).add(fw).addScaledVector(v3(rx, 0, rz), d1); j.root.lookAt(look); j.root.rotateY(Math.PI); j.root.rotateZ(roll);
-    if (!roared && j.root.position.distanceTo(P.pos) < 1200) { roared = true; j.voice = jetVoice(); }
-    if (j.voice) j.voice.update(j.root.position, dt);
+    if (!roared && j.root.position.distanceTo(P.pos) < 1200) { roared = true; if (o.maxVoice == null || JETV.n < o.maxVoice) { j.voice = jetVoice(); if (j.voice) { JETV.n++; j.vc = true; } } } /* the sky war keeps only a couple of jet roars going at once */
+    if (o.contrail && j.root.position.distanceTo(lp) > 5) { skyPuff(j.root.position, { life: rand(40, 80), s0: 7, s1: 22, c: CON_C, a: 0.18 }); lp.copy(j.root.position); } /* a contrail that hangs */
+    if (j.voice) { let sp2 = j.root.position;
+      if (o.sonic) { /* low over the roofs: the roar comes from where she was a distance/340 s ago, and the air hits when that sound passes */
+        hist.push([G.time, j.root.position.clone()]); while (hist.length > 2 && G.time - hist[1][0] > hist[1][1].distanceTo(camera.position) / 340) hist.shift(); sp2 = hist[0][1];
+        const dd = sp2.distanceTo(camera.position); if (dd < dmin) dmin = dd; else if (!shook && dmin < 170 && dd > dmin + 3) { shook = true; G.shake += 0.55 * (1 - dmin / 170) + 0.12; } }
+      j.voice.update(sp2, dt); }
     if (Math.random() < 0.6) particle({ x: j.root.position.x, y: j.root.position.y, z: j.root.position.z, life: 0.6, size: 1.5, size1: 3, alpha: 0.15, color: [0.8, 0.8, 0.8] });
-    if (k >= 1 || G.mode !== 'play') { G.world.remove(j.root); if (j.voice) j.voice.stop(); if (pool && G.mode === 'play') pool.push(j); return true; }
+    if (k >= 1 || G.mode !== 'play') { G.world.remove(j.root); if (j.voice) { j.voice.stop(); if (j.vc) JETV.n--; } if (pool && G.mode === 'play') pool.push(j); return true; }
   });
   return j;
 }
@@ -12237,6 +12422,9 @@ defMission({
           ally: { far: 28, handoff: 22, killP: 0.2, band: [[-70, -27, 15, 75], [7, 13, 20, 60]] },
           srcBand: { enemy: [[-130, 120, -520, -60]], ally: [[-130, 120, 70, 190]] },
           wrecks: [[-34, -50, 'car', 0.4], [8, -110, 'car', 2.9], [-66, -175, 'truck', 1.2], [6, -240, 'car', 1.9]], smoke: [[-70, -250], [-60, -380]] });
+        /* the sky over it (9-4 step 8): strikes on their side of the zone, a gunship now and then caught by flak, dogfights, a jet low over
+           the roofs; the jet flights and the transports stay m7War's */
+        S.skyWar('sejong', { zone: 'sejong', every: [6, 10], first: 5, loss: 0.25, events: { jets: 0, heli: 1, dogfight: 2, strike: 3, flak: 1.5, low: 1 } });
         let boarded = 0; const NEED = 60;
         S.obj(`세종대로 사수 · 시민 탑승 (0/${NEED})`);
         // people come up out of 광화문역 and run for the buses; they bunch at the doors, push, hesitate, and squeeze in
@@ -12261,7 +12449,7 @@ defMission({
         })();
         await S.until(() => boarded >= NEED || G.time - tSent > 12);
         if (boarded < NEED) { boarded = NEED; S.obj(`세종대로 사수 · 시민 탑승 (${NEED}/${NEED})`); }
-        S.stop(panic); S.zoneEnd('sejong'); /* no more squads; the fight dies down behind us and its men go once out of sight */
+        S.stop(panic); S.zoneEnd('sejong'); S.skyEnd('sejong'); /* no more squads; the fight dies down behind us and its men go once out of sight */
         for (const v of [...G.vehicles]) if (v.alive && v.team === 'enemy' && !v.bzKeep) { v.remove(); v.alive = false; }
         G.threatV = null; G.objPos = null;
         G.m7radio.q = G.m7radio.q.filter((x) => x.id !== 'r2' && x.id !== 'r5'); G.m7radio.next = G.time + 60;
@@ -13759,10 +13947,10 @@ function airPass(kind, from, to, o = {}) {
   { const e = b.clone().add(v3(b.x - a.x, 0, b.z - a.z).setLength(60)), lf = flyLineLift(a, e, (kind === 'osprey' ? 15 : 10) + A, 3); b.y += lf; m.root.position.copy(a); }
   let s = 0, v = sp * 0.85;
   const snd = makeLoop(kind === 'osprey' ? 'tilt' : 'rotor'); const fired = new Set();
-  const D = o.manpads ? { phase: 0 } : null; /* o.manpads: this one is shot down by a shoulder-fired missile from the town once it is in sight */
+  const D = o.manpads || o.flak ? { phase: 0, kind } : null; /* o.manpads: this one is shot down by a shoulder-fired missile from the town once it is in sight; o.flak: by a stream of flak (a gunship on a strike) */
   G.updaters.push((dt) => {
     if (D && D.phase === 2) return airDown(m, D, dt, snd, spin);
-    if (D && D.phase === 0 && s > L * 0.22 && G.mode === 'play') { const pv = m.root.position.clone().project(camera); if (pv.z < 1 && Math.abs(pv.x) < 0.65 && Math.abs(pv.y) < 0.7 && m.root.position.distanceTo(camera.position) < 900) { D.phase = 1; airManpads(m, D, o, () => { D.phase = 2; D.vel = v3(-Math.sin(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2)), 0, -Math.cos(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2))).multiplyScalar(v); if (o.onHit) o.onHit(); }); } }
+    if (D && D.phase === 0 && s > L * 0.22 && G.mode === 'play') { const pv = m.root.position.clone().project(camera); if (pv.z < 1 && Math.abs(pv.x) < 0.65 && Math.abs(pv.y) < 0.7 && m.root.position.distanceTo(camera.position) < 900) { D.phase = 1; (o.flak ? airFlak : airManpads)(m, D, o, () => { D.phase = 2; D.vel = v3(-Math.sin(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2)), 0, -Math.cos(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2))).multiplyScalar(v); if (o.onHit) o.onHit(); }); } }
     t += dt; const vc = sp * (0.85 + 0.15 * smooth(clamp(s / (L * 0.25), 0, 1))), aF = dt > 0 ? (vc - v) / dt : 0; v = vc; s += v * dt; const k = Math.min(1, s / L);
     const la = s + v * 0.25, h = 6, y1 = (off(la + h) - off(la - h)) / (2 * h), y2 = (off(la + h) - 2 * off(la) + off(la - h)) / (h * h), d1 = (off(s + 1) - off(s - 1)) / 2; /* the bend a quarter second ahead, and the heading now */
     base.lerpVectors(a, b, k); const o2 = heliAtt(att, dt, aF, v * v * y2, v, { calm: 0.8 }), w = off(s);
@@ -13783,23 +13971,49 @@ function airManpads(m, D, o, onHit) {
   const gx = ap.x + fwd.x * rand(140, 220) + rt.x * rand(-90, 90), gz = ap.z + fwd.z * rand(140, 220) + rt.z * rand(-90, 90), from = v3(gx, Math.max(G.groundAt(gx, gz), hgTopSafe(gx, gz)) + 1.2, gz);
   const mis = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 6).rotateX(Math.PI / 2), mat('gunM', { color: 0x1a1b1c })); mis.position.copy(from); G.world.add(mis);
   SFX.shot('rocket', from); for (let i = 0; i < 10; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-3, 3), vy: rand(0, 2), vz: rand(-3, 3), life: rand(1, 2.2), size: 1, size1: 3.5, alpha: 0.5, color: [0.8, 0.78, 0.74], drag: 1.2 });
-  if (o.onLaunch) o.onLaunch(from); const dir = m.root.position.clone().sub(from).normalize(); let t = 0, sp = 60, flares = false; const prev = from.clone();
+  /* where it strikes (2026-12-18 user): an Osprey takes it in the right wing, square underneath, or in the tail, and goes down
+     accordingly (airDown); anything else in the tail */
+  D.mode = D.kind === 'osprey' ? G.ospHit || pick(['wing', 'belly', 'tail']) : 'tail'; /* G.ospHit: a test picks one */ D.off = { wing: v3(6.6, 2, -0.3), belly: v3(0, -1.5, -1), tail: v3(0, 2.2, 7.6) }[D.mode];
+  if (o.onLaunch) o.onLaunch(from); const dir = m.root.position.clone().sub(from).normalize(); let t = 0, sp = 60, flares = false; const prev = from.clone(), lp = from.clone();
   G.updaters.push((dt) => { t += dt; if (!m.root.parent || G.mode !== 'play') { G.world.remove(mis); return true; }
-    const tg = m.root.position.clone(); dir.lerp(tg.clone().sub(mis.position).normalize(), Math.min(1, dt * 4)).normalize(); sp = Math.min(260, sp + dt * 260); mis.position.addScaledVector(dir, sp * dt); mis.lookAt(mis.position.clone().add(dir));
-    FX.heavyTrail(prev, mis.position, 0.45); prev.copy(mis.position); if (Math.random() < 0.6) flashLight(mis.position, 0xffc080, 3, 10, 0.05);
+    const tg = m.root.localToWorld(D.off.clone()); dir.lerp(tg.clone().sub(mis.position).normalize(), Math.min(1, dt * 4)).normalize(); sp = Math.min(260, sp + dt * 260); mis.position.addScaledVector(dir, sp * dt); mis.lookAt(mis.position.clone().add(dir));
+    FX.heavyTrail(prev, mis.position, 0.45); prev.copy(mis.position); if (mis.position.distanceTo(lp) > 4) { skyTrail(lp, mis.position, { step: 3, life: rand(35, 70), s0: 3.5, s1: 12, c: TRAIL_C, a: 0.35 }); lp.copy(mis.position); } /* the trail stays */ if (Math.random() < 0.6) flashLight(mis.position, 0xffc080, 3, 10, 0.05);
     const d = mis.position.distanceTo(tg); if (!flares && d < 110) { flares = true; for (let i = 0; i < 14; i++) setGameTimeout(() => { if (!m.root.parent) return; const p = m.root.position; particle({ add: true, x: p.x, y: p.y - 1, z: p.z, vx: rand(-14, 14), vy: rand(-6, 4), vz: rand(-14, 14), life: rand(1.2, 2.2), size: 1.3, size1: 0.6, color: [1, 0.85, 0.5], grav: 4 }); }, i * 0.06); }
     if (d < 4 || t > 7) { G.world.remove(mis); if (t <= 7) onHit(); return true; } });
+}
+/* a gunship caught by flak on its strike: a stream of tracer from the ground ahead of it, a burst on the tail, then the hit (onHit) */
+function airFlak(m, D, o, onHit) {
+  D.mode = 'tail'; D.off = v3(0, 1.2, 5.5); const ap = m.root.position, fwd = v3(-Math.sin(m.root.rotation.y), 0, -Math.cos(m.root.rotation.y)), rt = v3(-fwd.z, 0, fwd.x);
+  const gx = ap.x + fwd.x * rand(160, 260) + rt.x * rand(-120, 120), gz = ap.z + fwd.z * rand(160, 260) + rt.z * rand(-120, 120), from = v3(gx, G.groundAt(gx, gz) + 2, gz); let t = 0, n = 0;
+  G.updaters.push((dt) => { t += dt; if (!m.root.parent || G.mode !== 'play') return true; if ((n -= dt) > 0) return; n = 0.07;
+    const aim = m.root.localToWorld(D.off.clone()).add(v3(rand(-1, 1) * (8 - t * 5), rand(-1, 1) * (8 - t * 5), rand(-1, 1) * (8 - t * 5))); tracer(from, aim, [1, 0.55, 0.3], 600);
+    if (Math.random() < 0.3) SFX.shot('mg', from);
+    if (t > 1.4) { onHit(); return true; } });
 }
 function hgTopSafe(x, z) { try { return typeof hgTop === 'function' ? Math.min(hgTop(x, z, 3), 40) : 0; } catch (e) { return 0; } }
 /* hit: a fireball, the tail gone — it spins and falls trailing fire and black smoke, carrying on the way it flew, into the ground */
 function airDown(m, D, dt, snd, spin) {
   const r = m.root, p = r.position; r.userData.noGuard = true; /* going down burning: meant to hit */
-  if (!D.init) { D.init = true; D.t = 0; if (G.testMode) console.log('PROBE MANPADS hit ' + p.x.toFixed(0) + ',' + p.y.toFixed(0) + ',' + p.z.toFixed(0)); D.spin = rand(1.2, 2) * pick([-1, 1]); explode(p.clone(), { noPlayer: true, size: 3, dmg: 0, vdmg: 0, radius: 1 }); flashLight(p.clone(), 0xffa050, 120, 120, 0.4); SFX.explosion(p, 2);
-    D.trail = [addEmitter(p.clone(), 'smoke', 1.8, 16, 20), addEmitter(p.clone(), 'fire', 1.3, 30, 20)]; }
-  D.t += dt; D.vel.y -= 6.5 * dt; D.vel.x *= 1 - dt * 0.2; D.vel.z *= 1 - dt * 0.2; p.addScaledVector(D.vel, dt); D.spin += Math.sign(D.spin) * dt * 1.6;
-  r.rotation.y += D.spin * dt; r.rotation.x = Math.min(0.6, D.t * 0.15); r.rotation.z = Math.sin(D.t * 2.3) * 0.35; spin(dt * 0.4); for (const e of D.trail) e.pos.copy(p); snd.at(p, 60, 0.9);
+  /* how it falls follows where it was hit (D.mode): 'tail' = the tail gone, it spins flat and falls the way it flew; 'wing' = the right
+     wing and its rotor torn off, it rolls over onto that side and spirals down to the right; 'belly' = struck square underneath, the
+     nose drops and it goes in steep, shedding pieces */
+  const mode = D.mode || 'tail', hp = () => r.localToWorld((D.off || v3()).clone());
+  if (!D.init) { D.init = true; D.t = 0; D.lp = p.clone(); if (G.testMode) console.log('PROBE MANPADS hit ' + mode + ' ' + p.x.toFixed(0) + ',' + p.y.toFixed(0) + ',' + p.z.toFixed(0));
+    const h0 = hp(); D.spin = (mode === 'tail' ? rand(1.2, 2) : mode === 'wing' ? 0.25 : rand(0.1, 0.3)) * (mode === 'wing' ? -1 : pick([-1, 1]));
+    explode(h0, { noPlayer: true, size: mode === 'belly' ? 4.2 : 3, dmg: 0, vdmg: 0, radius: 1 }); flashLight(h0, 0xffa050, 120, 120, 0.4); SFX.explosion(h0, 1.4);
+    skyDebris(h0, D.vel, mode === 'belly' ? 12 : 7, { size: mode === 'belly' ? 1.2 : 1 }); for (let i = 0; i < 6; i++) skyPuff(h0.clone().add(v3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), { life: rand(40, 80), s0: 4, s1: 22, c: SMOKE_C, a: 0.55 });
+    if (mode === 'wing' && m.rotors) { const rr = m.rotors.find((q) => q.dir > 0); if (rr) { rr.nac.visible = false; skyDebris(rr.nac.getWorldPosition(v3()), D.vel, 4, { size: 1.6, fire: 1 }); } }
+    D.trail = [addEmitter(h0, 'smoke', mode === 'belly' ? 2.2 : 1.8, 16, 20), addEmitter(h0, 'fire', mode === 'belly' ? 1.7 : 1.3, 30, 20)]; }
+  D.t += dt; const g = mode === 'belly' ? 9 : mode === 'wing' ? 7.5 : 6.5; D.vel.y -= g * dt; D.vel.x *= 1 - dt * 0.2; D.vel.z *= 1 - dt * 0.2;
+  if (mode === 'wing') { const a = -dt * (0.25 + D.t * 0.12), c = Math.cos(a), s = Math.sin(a), vx = D.vel.x; D.vel.x = vx * c - D.vel.z * s; D.vel.z = vx * s + D.vel.z * c; } /* curving away to the right */
+  p.addScaledVector(D.vel, dt); D.spin += Math.sign(D.spin) * dt * (mode === 'tail' ? 1.6 : 0.3); r.rotation.y += D.spin * dt;
+  if (mode === 'tail') { r.rotation.x = Math.min(0.6, D.t * 0.15); r.rotation.z = Math.sin(D.t * 2.3) * 0.35; }
+  else if (mode === 'wing') { r.rotation.x = -Math.min(0.45, D.t * 0.1); r.rotation.z = -Math.min(1.45, D.t * 0.55) + Math.sin(D.t * 3.1) * 0.05; } /* right side down (negative), rolling on over */
+  else { r.rotation.x = -Math.min(1.15, D.t * 0.38); r.rotation.z = Math.sin(D.t * 1.7) * 0.2; } /* nose down, steeper all the way */
+  spin(dt * (mode === 'tail' ? 0.4 : 0.25)); const h1 = hp(); for (const e of D.trail) e.pos.copy(h1); snd.at(p, 60, 0.9);
+  if (p.distanceTo(D.lp) > 4) { skyTrail(D.lp, p, { step: 3, life: rand(40, 80), s0: 5, s1: 22, c: SMOKE_C, a: 0.4 }); D.lp.copy(p); } /* the smoke of its fall hangs in the sky */
   const gy = G.groundAt(p.x, p.z), hit = p.y <= gy + 1 || (D.t > 0.3 && rayWorld(p.clone().add(v3(0, 1, 0)), v3(0, -1, 0), 2.5).c);
-  if (hit || D.t > 20 || G.mode !== 'play') { for (const e of D.trail) e.life = 0.01; if (hit) { explode(p.clone(), { noPlayer: p.distanceTo(P.pos) > 16, radius: 10, dmg: 80, size: 3.8 }); SFX.explosion(p, 2.5); addEmitter(p.clone().add(v3(0, 1, 0)), 'fire', 1.8, 30, 90); addEmitter(p.clone().add(v3(0, 3, 0)), 'smoke', 2.2, 4, 150); }
+  if (hit || D.t > 20 || G.mode !== 'play') { for (const e of D.trail) e.life = 0.01; if (hit) { explode(p.clone(), { noPlayer: true, noAlly: true, radius: 10, dmg: 80, size: 3.8 }); SFX.explosion(p, 2.5); addEmitter(p.clone().add(v3(0, 1, 0)), 'fire', 1.8, 30, 90); skyColumn(p.clone().add(v3(0, 3, 0)), 75, 1.2); skyDebris(p.clone().add(v3(0, 2, 0)), v3(D.vel.x, 12, D.vel.z), 6, { fire: 0.9 }); }
     G.world.remove(r); snd.stop(); return true; } /* the wreck is not flown again */
 }
 /* aircraft that have flown their pass wait here to fly the next: building a gunship or a tiltrotor costs a frame hitch, and the
@@ -14834,9 +15048,10 @@ function ygFleet(S, mine) {
 /* the war in the sky going on around us the whole time, never announced: pairs of fighters crossing high, flights of our helicopters
    moving up the coast, now and then far off one of our gunships putting a missile into one of theirs, which goes down trailing smoke */
 function ygWarSky(S) {
-  let next = 4;
-  return S.every(1, () => { if (G.phaseI >= 3) return true; if (G.cut || --next > 0) return; next = randi(7, 12);
-    const c = camera.position, a = rand(-Math.PI * 0.75, Math.PI * 0.75), fx = -Math.sin(P.yaw + a), fz = -Math.cos(P.yaw + a), sx = -fz, sz = fx, r = Math.random();
+  /* (9-4 step 8) run by the sky war: its own three scenes as before (jets now leave contrails through the sky war's jets), plus now and
+     then a dogfight, flak over 청라 or a jet low over the rooftops; the trails and the smoke of what falls stay in the sky */
+  const ev = (r) => () => {
+    const c = camera.position, a = rand(-Math.PI * 0.75, Math.PI * 0.75), fx = -Math.sin(P.yaw + a), fz = -Math.cos(P.yaw + a), sx = -fz, sz = fx;
     const at = (along, side, y) => [c.x + fx * along + sx * side, y, c.z + fz * along + sz * side];
     if (r < 0.45) { // a pair of fighters, high, crossing
       const d = rand(300, 700), y = rand(140, 320), dir = Math.random() < 0.5 ? 1 : -1;
@@ -14852,7 +15067,8 @@ function ygWarSky(S) {
         S.later(1.2, () => { if (!foe.alive) return; new Proj('missile', from, foe.pos.clone().sub(from).normalize().multiplyScalar(140), { team: 'ally', guide: () => foe.pos, turn: 5, accel: 120, vmax: 300, prox: true, life: 6, noPlayer: true });
           S.later(2.6, () => { if (foe.alive) foe.die(); }); }); });
       S.later(70, () => { if (foe.alive) foe.remove(); });
-    } });
+    } };
+  return S.skyWar('yg', { every: [7, 12], first: 4, until: () => G.phaseI >= 3, events: { jets: 4, heli: 0, strike: 0, flight: { fn: ev(0.6), w: 3 }, heliKill: { fn: ev(0.9), w: 2 }, dogfight: 1.5, flak: 1, low: 1 } }).h;
 }
 /* attack helicopters and the troop lift crossing the beach low, one of the lift shot down into the sea */
 function ygHeloWave(S, z0) {
@@ -15777,19 +15993,21 @@ function gsDownRadio(S, call, m0) { m0.onHit = () => S.later(0.8, () => { if (G.
 function gsLandAir(S) {
   if (G.gsAir && G.gsAir.tok === G.token && G.updaters.includes(G.gsAir.h)) return G.gsAir;
   let next = 1, last = -1, downs = 0, lastDown = G.time;
-  /* now and then one of them is taken by a shoulder-fired missile from the town: at most three a landing, well apart */
-  const mp = () => { if (downs >= 3 || G.time - lastDown < 45 || Math.random() > 0.35) return null; downs++; lastDown = G.time;
+  /* now and then an Osprey (only an Osprey, 2026-12-18 user) is taken by a shoulder-fired missile from the town: at most six a landing, 25 s apart */
+  const mp = () => { if (downs >= 6 || G.time - lastDown < 25 || Math.random() > 0.55) return null; /* (2026-12-18 user: more of them) */ downs++; lastDown = G.time;
     return { manpads: true, onLaunch: () => { S.later(0.4, () => S.sayBg(pick(['레예스 상병', '밀러 일병', '브룩스 하사']), pick(['스팅어! 아니, 저놈들 휴대용 대공미사일!', '미사일! 마을에서 대공미사일 쐈다!', '옥상에서 미사일! 헬기 노린다!']), { dur: 2 })); },
       onDown: true }; };
   const shore = () => { const live = aliveEnemies().filter((e) => e.pos.z < -30 && e.pos.z > -130 && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) > 28);
     return live.length && Math.random() < 0.6 ? pick(live) : [rand(-110, 120), rand(-48, -70)]; };
   const inland = () => { let x = rand(-260, 260); if (Math.abs(x) < 30) x += Math.sign(x || 1) * 40; return [x, rand(-170, -440)]; };
-  const h = S.every(0.5, () => { if (G.cut || (next -= 0.5) > 0) return; next = rand(3, 6);
+  /* (9-4 step 8) run by the sky war: the landing's own passes are its main business every 3-6 s; now and then a dogfight far inland, flak
+     over the town or a jet low over the roofs, and the trails, contrails and wreck smoke stay in the sky */
+  const landing = () => {
     let r; do r = randi(0, 4); while (r === last && Math.random() < 0.8); last = r;
     const bx = P.pos.x + rand(-140, 140), sea = Math.max(P.pos.z, 0) + rand(520, 720);
     if (r === 0) { // two Cobras in over the boats, rockets into the houses on the front
       const n = Math.random() < 0.3 ? 3 : 2; for (let k = 0; k < n; k++) S.later(k * rand(0.5, 1.4), () => { const x = bx + k * rand(14, 26) * (k % 2 ? -1 : 1), y = rand(24, 40);
-        const m0 = k === 0 ? mp() : null; if (m0) gsDownRadio(S, '바이퍼 2-' + randi(1, 4), m0); airPass('cobra', [x, y, sea + k * rand(10, 40)], [x + rand(-90, 90), y + rand(4, 14), -900], Object.assign({ speed: rand(47, 56), rockets: [shore(), shore()] }, m0 || {})); }); }
+        airPass('cobra', [x, y, sea + k * rand(10, 40)], [x + rand(-90, 90), y + rand(4, 14), -900], Object.assign({ speed: rand(47, 56), rockets: [shore(), shore()] })); }); }
     else if (r === 1) { // F-35Bs low and fast, bombs on the town behind the beach
       const n = randi(2, 3), x0 = rand(-200, 200), y0 = rand(70, 120); for (let k = 0; k < n; k++) S.later(k * rand(0.35, 0.8), () => { const [tx, tz] = inland(), [ux, uz] = inland();
         jetPass([x0 + k * rand(25, 45), y0 + k * rand(6, 14), sea + 300], [tx + rand(-60, 60), y0 + rand(20, 50), -1600], { speed: rand(230, 270), bombs: [[tx, tz], [ux, uz]], noPlayer: true, dmg: 0, pool: true }); }); }
@@ -15801,8 +16019,9 @@ function gsLandAir(S) {
         airPass('cobra', [-dir * 700, y, z], [dir * 700, y + rand(2, 10), z + rand(-40, 30)], { speed: rand(46, 54), rockets: [shore(), shore(), shore()] }); }); }
     else { // jets high over the whole landing, and a gunship pair off at the edge of sight
       const y = rand(150, 260), z = rand(-600, 200), dir = Math.random() < 0.5 ? 1 : -1; for (let k = 0; k < randi(2, 4); k++) S.later(k * rand(0.3, 0.8), () => jetPass([-dir * 1500, y + k * 12, z + k * 40], [dir * 1500, y + rand(-20, 30), z + rand(-150, 150)], { speed: rand(240, 290), noPlayer: true, dmg: 0, pool: true }));
-      const x0 = rand(-500, -250) * dir; for (let k = 0; k < 2; k++) S.later(1 + k * 0.9, () => airPass('cobra', [x0 + k * 22, rand(30, 46), 600], [x0 + rand(-100, 100), 40, -900], { speed: rand(46, 52) })); } });
-  return (G.gsAir = { h, tok: G.token });
+      const x0 = rand(-500, -250) * dir; for (let k = 0; k < 2; k++) S.later(1 + k * 0.9, () => airPass('cobra', [x0 + k * 22, rand(30, 46), 600], [x0 + rand(-100, 100), 40, -900], { speed: rand(46, 52) })); } };
+  const W = S.skyWar('gs', { every: [3, 6], first: 1, front: [0, -1], events: { landing: { fn: landing, rep: true }, jets: 0, heli: 0, strike: 0, dogfight: 1, flak: 1, low: 1 } });
+  return (G.gsAir = { h: W.h, tok: G.token });
 }
 /* the town past the main street, zone by zone: the men of every zone from the one we start in onward are placed at once (so the
    ones further up are already there when we come round the corner), each zone only once per mission start */
@@ -17229,6 +17448,11 @@ defMission({
         for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a && a.alive) a.remove(); }
         S.obj('국회대로 돌파 — 여의도로');
         G.hitMul = 0.6; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2.5) P.hp = Math.min(100, P.hp + 5); });
+        /* the sky over the run (9-4 step 8): strikes on what waits ahead of the column, our helicopters, dogfights, flak, a jet low over the
+           apartment blocks */
+        S.skyWar('gukhoe', { every: [6, 10], first: 4, front: () => [-Math.sin(mine.yaw), -Math.cos(mine.yaw)], loss: 0.2,
+          targets: () => aliveEnemies().filter((e) => { const dx = e.pos.x - mine.pos.x, dz = e.pos.z - mine.pos.z, d = Math.hypot(dx, dz); return d > 150 && d < 500 && dx * -Math.sin(mine.yaw) + dz * -Math.cos(mine.yaw) > d * 0.6; }).map((e) => e.pos.clone()),
+          events: { jets: 2, heli: 2, dogfight: 1.5, strike: 2, flak: 1, low: 1 } });
         const amb = ambushRun(S, mine, GI.amb5.map(([d, sd, n]) => { const p = giAt(d, sd * 17.6); return { x: p.x, z: p.z, n, w: 1.4 }; }));
         const passed = (d) => () => { const p = giAt(d); return Math.hypot(mine.pos.x - p.x, mine.pos.z - p.z) < 14; };
         S.later(10, () => S.radio('사령부', '해병 2연대, 김포공항에서 강서로 진입. 우측 방호는 해병이 맡는다.', { dur: 3 }));
@@ -17237,7 +17461,7 @@ defMission({
         S.until(passed(640)).then(() => S.threat('heli', { x: 300, z: -2500, path: [[160, 40, -2350], [60, 36, -2200], [-40, 40, -2380]], line: '공격 헬기! 영등포 상공입니다!' }));
         S.until(passed(840)).then(() => S.sayBg('한지운 하사', '여의2교! 샛강 건넌다! 다리 위에서 서지 마라!', { dur: 2.4 }));
         await S.until(() => mine.pi >= mine.path.length || passed(L - 30)());
-        S.stop(amb); S.stop(regen); G.hitMul = 1; G.armorFree = false;
+        S.stop(amb); S.stop(regen); S.skyEnd('gukhoe'); G.hitMul = 1; G.armorFree = false;
         for (const a of aliveEnemies()) if (hiddenFromView(a.pos)) a.remove();
         await S.say('박도현 중위', '여의도다! 정지! 주변 확보!', { dur: 2.4 });
         await S.cut(async () => {

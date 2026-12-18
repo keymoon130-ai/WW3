@@ -29,7 +29,7 @@ function tick(dt, rdt) {
   for (let i = G.actors.length - 1; i >= 0; i--) { const a = G.actors[i]; if (a) a.update(dt); }
   for (let i = G.vehicles.length - 1; i >= 0; i--) { const v = G.vehicles[i]; if (v) v.update(dt); }
   flyGuardTick(dt, true); /* Vehicle aircraft not on a path of their own (held, or flown by a script) */
-  updateProjs(dt); updateEmitters(dt); updateParticles(dt); updateTracers(dt); updateSnow(dt); updateLights(dt); ambientBattle(dt);
+  updateProjs(dt); updateEmitters(dt); updateParticles(dt); updateTracers(dt); skyDebrisTick(dt); skyTrTick(); updateSnow(dt); updateLights(dt); ambientBattle(dt);
   if (AU.wind) AU.wind.set((G.env.windSnd ?? 0.4) * 0.35 * (G.cut ? 0.6 : 1));
   G.expoK = lerp(G.expoK ?? 1, G.cut && G.cut.expo ? G.cut.expo : 1, Math.min(1, rdt * 2));
   renderer.toneMappingExposure = (G.env.exposure || 1) * 1.12 * (G.nvg ? 2.0 : 1) * (SET.bright ?? 1) * G.expoK;

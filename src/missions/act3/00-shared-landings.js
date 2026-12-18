@@ -74,10 +74,10 @@ function airPass(kind, from, to, o = {}) {
   { const e = b.clone().add(v3(b.x - a.x, 0, b.z - a.z).setLength(60)), lf = flyLineLift(a, e, (kind === 'osprey' ? 15 : 10) + A, 3); b.y += lf; m.root.position.copy(a); }
   let s = 0, v = sp * 0.85;
   const snd = makeLoop(kind === 'osprey' ? 'tilt' : 'rotor'); const fired = new Set();
-  const D = o.manpads ? { phase: 0 } : null; /* o.manpads: this one is shot down by a shoulder-fired missile from the town once it is in sight */
+  const D = o.manpads || o.flak ? { phase: 0, kind } : null; /* o.manpads: this one is shot down by a shoulder-fired missile from the town once it is in sight; o.flak: by a stream of flak (a gunship on a strike) */
   G.updaters.push((dt) => {
     if (D && D.phase === 2) return airDown(m, D, dt, snd, spin);
-    if (D && D.phase === 0 && s > L * 0.22 && G.mode === 'play') { const pv = m.root.position.clone().project(camera); if (pv.z < 1 && Math.abs(pv.x) < 0.65 && Math.abs(pv.y) < 0.7 && m.root.position.distanceTo(camera.position) < 900) { D.phase = 1; airManpads(m, D, o, () => { D.phase = 2; D.vel = v3(-Math.sin(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2)), 0, -Math.cos(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2))).multiplyScalar(v); if (o.onHit) o.onHit(); }); } }
+    if (D && D.phase === 0 && s > L * 0.22 && G.mode === 'play') { const pv = m.root.position.clone().project(camera); if (pv.z < 1 && Math.abs(pv.x) < 0.65 && Math.abs(pv.y) < 0.7 && m.root.position.distanceTo(camera.position) < 900) { D.phase = 1; (o.flak ? airFlak : airManpads)(m, D, o, () => { D.phase = 2; D.vel = v3(-Math.sin(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2)), 0, -Math.cos(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2))).multiplyScalar(v); if (o.onHit) o.onHit(); }); } }
     t += dt; const vc = sp * (0.85 + 0.15 * smooth(clamp(s / (L * 0.25), 0, 1))), aF = dt > 0 ? (vc - v) / dt : 0; v = vc; s += v * dt; const k = Math.min(1, s / L);
     const la = s + v * 0.25, h = 6, y1 = (off(la + h) - off(la - h)) / (2 * h), y2 = (off(la + h) - 2 * off(la) + off(la - h)) / (h * h), d1 = (off(s + 1) - off(s - 1)) / 2; /* the bend a quarter second ahead, and the heading now */
     base.lerpVectors(a, b, k); const o2 = heliAtt(att, dt, aF, v * v * y2, v, { calm: 0.8 }), w = off(s);
@@ -98,23 +98,49 @@ function airManpads(m, D, o, onHit) {
   const gx = ap.x + fwd.x * rand(140, 220) + rt.x * rand(-90, 90), gz = ap.z + fwd.z * rand(140, 220) + rt.z * rand(-90, 90), from = v3(gx, Math.max(G.groundAt(gx, gz), hgTopSafe(gx, gz)) + 1.2, gz);
   const mis = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 6).rotateX(Math.PI / 2), mat('gunM', { color: 0x1a1b1c })); mis.position.copy(from); G.world.add(mis);
   SFX.shot('rocket', from); for (let i = 0; i < 10; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-3, 3), vy: rand(0, 2), vz: rand(-3, 3), life: rand(1, 2.2), size: 1, size1: 3.5, alpha: 0.5, color: [0.8, 0.78, 0.74], drag: 1.2 });
-  if (o.onLaunch) o.onLaunch(from); const dir = m.root.position.clone().sub(from).normalize(); let t = 0, sp = 60, flares = false; const prev = from.clone();
+  /* where it strikes (2026-12-18 user): an Osprey takes it in the right wing, square underneath, or in the tail, and goes down
+     accordingly (airDown); anything else in the tail */
+  D.mode = D.kind === 'osprey' ? G.ospHit || pick(['wing', 'belly', 'tail']) : 'tail'; /* G.ospHit: a test picks one */ D.off = { wing: v3(6.6, 2, -0.3), belly: v3(0, -1.5, -1), tail: v3(0, 2.2, 7.6) }[D.mode];
+  if (o.onLaunch) o.onLaunch(from); const dir = m.root.position.clone().sub(from).normalize(); let t = 0, sp = 60, flares = false; const prev = from.clone(), lp = from.clone();
   G.updaters.push((dt) => { t += dt; if (!m.root.parent || G.mode !== 'play') { G.world.remove(mis); return true; }
-    const tg = m.root.position.clone(); dir.lerp(tg.clone().sub(mis.position).normalize(), Math.min(1, dt * 4)).normalize(); sp = Math.min(260, sp + dt * 260); mis.position.addScaledVector(dir, sp * dt); mis.lookAt(mis.position.clone().add(dir));
-    FX.heavyTrail(prev, mis.position, 0.45); prev.copy(mis.position); if (Math.random() < 0.6) flashLight(mis.position, 0xffc080, 3, 10, 0.05);
+    const tg = m.root.localToWorld(D.off.clone()); dir.lerp(tg.clone().sub(mis.position).normalize(), Math.min(1, dt * 4)).normalize(); sp = Math.min(260, sp + dt * 260); mis.position.addScaledVector(dir, sp * dt); mis.lookAt(mis.position.clone().add(dir));
+    FX.heavyTrail(prev, mis.position, 0.45); prev.copy(mis.position); if (mis.position.distanceTo(lp) > 4) { skyTrail(lp, mis.position, { step: 3, life: rand(35, 70), s0: 3.5, s1: 12, c: TRAIL_C, a: 0.35 }); lp.copy(mis.position); } /* the trail stays */ if (Math.random() < 0.6) flashLight(mis.position, 0xffc080, 3, 10, 0.05);
     const d = mis.position.distanceTo(tg); if (!flares && d < 110) { flares = true; for (let i = 0; i < 14; i++) setGameTimeout(() => { if (!m.root.parent) return; const p = m.root.position; particle({ add: true, x: p.x, y: p.y - 1, z: p.z, vx: rand(-14, 14), vy: rand(-6, 4), vz: rand(-14, 14), life: rand(1.2, 2.2), size: 1.3, size1: 0.6, color: [1, 0.85, 0.5], grav: 4 }); }, i * 0.06); }
     if (d < 4 || t > 7) { G.world.remove(mis); if (t <= 7) onHit(); return true; } });
+}
+/* a gunship caught by flak on its strike: a stream of tracer from the ground ahead of it, a burst on the tail, then the hit (onHit) */
+function airFlak(m, D, o, onHit) {
+  D.mode = 'tail'; D.off = v3(0, 1.2, 5.5); const ap = m.root.position, fwd = v3(-Math.sin(m.root.rotation.y), 0, -Math.cos(m.root.rotation.y)), rt = v3(-fwd.z, 0, fwd.x);
+  const gx = ap.x + fwd.x * rand(160, 260) + rt.x * rand(-120, 120), gz = ap.z + fwd.z * rand(160, 260) + rt.z * rand(-120, 120), from = v3(gx, G.groundAt(gx, gz) + 2, gz); let t = 0, n = 0;
+  G.updaters.push((dt) => { t += dt; if (!m.root.parent || G.mode !== 'play') return true; if ((n -= dt) > 0) return; n = 0.07;
+    const aim = m.root.localToWorld(D.off.clone()).add(v3(rand(-1, 1) * (8 - t * 5), rand(-1, 1) * (8 - t * 5), rand(-1, 1) * (8 - t * 5))); tracer(from, aim, [1, 0.55, 0.3], 600);
+    if (Math.random() < 0.3) SFX.shot('mg', from);
+    if (t > 1.4) { onHit(); return true; } });
 }
 function hgTopSafe(x, z) { try { return typeof hgTop === 'function' ? Math.min(hgTop(x, z, 3), 40) : 0; } catch (e) { return 0; } }
 /* hit: a fireball, the tail gone — it spins and falls trailing fire and black smoke, carrying on the way it flew, into the ground */
 function airDown(m, D, dt, snd, spin) {
   const r = m.root, p = r.position; r.userData.noGuard = true; /* going down burning: meant to hit */
-  if (!D.init) { D.init = true; D.t = 0; if (G.testMode) console.log('PROBE MANPADS hit ' + p.x.toFixed(0) + ',' + p.y.toFixed(0) + ',' + p.z.toFixed(0)); D.spin = rand(1.2, 2) * pick([-1, 1]); explode(p.clone(), { noPlayer: true, size: 3, dmg: 0, vdmg: 0, radius: 1 }); flashLight(p.clone(), 0xffa050, 120, 120, 0.4); SFX.explosion(p, 2);
-    D.trail = [addEmitter(p.clone(), 'smoke', 1.8, 16, 20), addEmitter(p.clone(), 'fire', 1.3, 30, 20)]; }
-  D.t += dt; D.vel.y -= 6.5 * dt; D.vel.x *= 1 - dt * 0.2; D.vel.z *= 1 - dt * 0.2; p.addScaledVector(D.vel, dt); D.spin += Math.sign(D.spin) * dt * 1.6;
-  r.rotation.y += D.spin * dt; r.rotation.x = Math.min(0.6, D.t * 0.15); r.rotation.z = Math.sin(D.t * 2.3) * 0.35; spin(dt * 0.4); for (const e of D.trail) e.pos.copy(p); snd.at(p, 60, 0.9);
+  /* how it falls follows where it was hit (D.mode): 'tail' = the tail gone, it spins flat and falls the way it flew; 'wing' = the right
+     wing and its rotor torn off, it rolls over onto that side and spirals down to the right; 'belly' = struck square underneath, the
+     nose drops and it goes in steep, shedding pieces */
+  const mode = D.mode || 'tail', hp = () => r.localToWorld((D.off || v3()).clone());
+  if (!D.init) { D.init = true; D.t = 0; D.lp = p.clone(); if (G.testMode) console.log('PROBE MANPADS hit ' + mode + ' ' + p.x.toFixed(0) + ',' + p.y.toFixed(0) + ',' + p.z.toFixed(0));
+    const h0 = hp(); D.spin = (mode === 'tail' ? rand(1.2, 2) : mode === 'wing' ? 0.25 : rand(0.1, 0.3)) * (mode === 'wing' ? -1 : pick([-1, 1]));
+    explode(h0, { noPlayer: true, size: mode === 'belly' ? 4.2 : 3, dmg: 0, vdmg: 0, radius: 1 }); flashLight(h0, 0xffa050, 120, 120, 0.4); SFX.explosion(h0, 1.4);
+    skyDebris(h0, D.vel, mode === 'belly' ? 12 : 7, { size: mode === 'belly' ? 1.2 : 1 }); for (let i = 0; i < 6; i++) skyPuff(h0.clone().add(v3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), { life: rand(40, 80), s0: 4, s1: 22, c: SMOKE_C, a: 0.55 });
+    if (mode === 'wing' && m.rotors) { const rr = m.rotors.find((q) => q.dir > 0); if (rr) { rr.nac.visible = false; skyDebris(rr.nac.getWorldPosition(v3()), D.vel, 4, { size: 1.6, fire: 1 }); } }
+    D.trail = [addEmitter(h0, 'smoke', mode === 'belly' ? 2.2 : 1.8, 16, 20), addEmitter(h0, 'fire', mode === 'belly' ? 1.7 : 1.3, 30, 20)]; }
+  D.t += dt; const g = mode === 'belly' ? 9 : mode === 'wing' ? 7.5 : 6.5; D.vel.y -= g * dt; D.vel.x *= 1 - dt * 0.2; D.vel.z *= 1 - dt * 0.2;
+  if (mode === 'wing') { const a = -dt * (0.25 + D.t * 0.12), c = Math.cos(a), s = Math.sin(a), vx = D.vel.x; D.vel.x = vx * c - D.vel.z * s; D.vel.z = vx * s + D.vel.z * c; } /* curving away to the right */
+  p.addScaledVector(D.vel, dt); D.spin += Math.sign(D.spin) * dt * (mode === 'tail' ? 1.6 : 0.3); r.rotation.y += D.spin * dt;
+  if (mode === 'tail') { r.rotation.x = Math.min(0.6, D.t * 0.15); r.rotation.z = Math.sin(D.t * 2.3) * 0.35; }
+  else if (mode === 'wing') { r.rotation.x = -Math.min(0.45, D.t * 0.1); r.rotation.z = -Math.min(1.45, D.t * 0.55) + Math.sin(D.t * 3.1) * 0.05; } /* right side down (negative), rolling on over */
+  else { r.rotation.x = -Math.min(1.15, D.t * 0.38); r.rotation.z = Math.sin(D.t * 1.7) * 0.2; } /* nose down, steeper all the way */
+  spin(dt * (mode === 'tail' ? 0.4 : 0.25)); const h1 = hp(); for (const e of D.trail) e.pos.copy(h1); snd.at(p, 60, 0.9);
+  if (p.distanceTo(D.lp) > 4) { skyTrail(D.lp, p, { step: 3, life: rand(40, 80), s0: 5, s1: 22, c: SMOKE_C, a: 0.4 }); D.lp.copy(p); } /* the smoke of its fall hangs in the sky */
   const gy = G.groundAt(p.x, p.z), hit = p.y <= gy + 1 || (D.t > 0.3 && rayWorld(p.clone().add(v3(0, 1, 0)), v3(0, -1, 0), 2.5).c);
-  if (hit || D.t > 20 || G.mode !== 'play') { for (const e of D.trail) e.life = 0.01; if (hit) { explode(p.clone(), { noPlayer: p.distanceTo(P.pos) > 16, radius: 10, dmg: 80, size: 3.8 }); SFX.explosion(p, 2.5); addEmitter(p.clone().add(v3(0, 1, 0)), 'fire', 1.8, 30, 90); addEmitter(p.clone().add(v3(0, 3, 0)), 'smoke', 2.2, 4, 150); }
+  if (hit || D.t > 20 || G.mode !== 'play') { for (const e of D.trail) e.life = 0.01; if (hit) { explode(p.clone(), { noPlayer: true, noAlly: true, radius: 10, dmg: 80, size: 3.8 }); SFX.explosion(p, 2.5); addEmitter(p.clone().add(v3(0, 1, 0)), 'fire', 1.8, 30, 90); skyColumn(p.clone().add(v3(0, 3, 0)), 75, 1.2); skyDebris(p.clone().add(v3(0, 2, 0)), v3(D.vel.x, 12, D.vel.z), 6, { fire: 0.9 }); }
     G.world.remove(r); snd.stop(); return true; } /* the wreck is not flown again */
 }
 /* aircraft that have flown their pass wait here to fly the next: building a gunship or a tiltrotor costs a frame hitch, and the

@@ -32,7 +32,7 @@ function jetPass(from, to, o = {}) {
   /* flown, not slid along a ruler (9-4 step 7-3): the ends stay where they were asked for, the middle weaves gently off the line (a
      bombing run holds it straighter), and she banks into each bend as a coordinated turn would, her roll rate limited */
   const yaw0 = Math.atan2(-(b.x - a.x), -(b.z - a.z)), rx = Math.cos(yaw0), rz = -Math.sin(yaw0), A = Math.min(L * 0.012, o.weave ?? rand(7, 13) * (o.bombs ? 0.3 : 1)), lam = rand(900, 1500), phi = rand(0, TAU);
-  const off = (s) => A * Math.sin(Math.PI * clamp(s / L, 0, 1)) * Math.sin(TAU * s / lam + phi); let roll = 0; const fw = v3(b.x - a.x, b.y - a.y, b.z - a.z).normalize(), look = v3();
+  const off = (s) => A * Math.sin(Math.PI * clamp(s / L, 0, 1)) * Math.sin(TAU * s / lam + phi); let roll = 0; const fw = v3(b.x - a.x, b.y - a.y, b.z - a.z).normalize(), look = v3(), lp = a.clone(), hist = []; let dmin = 1e9, shook = false;
   flyLineLift(a, b, 9 + A, 6); j.root.position.copy(a); j.root.lookAt(b); j.root.rotateY(Math.PI); G.world.add(j.root);
   for (const [bx, bz, by] of o.bombs || []) { // time when the jet is over the target, plus fall time
     const k = clamp(((bx - a.x) * (b.x - a.x) + (bz - a.z) * (b.z - a.z)) / (L * L), 0, 1);
@@ -43,10 +43,15 @@ function jetPass(from, to, o = {}) {
     j.root.position.lerpVectors(a, b, k); j.root.position.x += rx * w; j.root.position.z += rz * w;
     const want = clamp(Math.atan(sp * sp * y2 / 9.8), -1.0, 1.0); roll += clamp(want - roll, -1.5 * dt, 1.5 * dt); /* roll right into a bend to the right; never faster than ~86 deg/s */
     look.copy(j.root.position).add(fw).addScaledVector(v3(rx, 0, rz), d1); j.root.lookAt(look); j.root.rotateY(Math.PI); j.root.rotateZ(roll);
-    if (!roared && j.root.position.distanceTo(P.pos) < 1200) { roared = true; j.voice = jetVoice(); }
-    if (j.voice) j.voice.update(j.root.position, dt);
+    if (!roared && j.root.position.distanceTo(P.pos) < 1200) { roared = true; if (o.maxVoice == null || JETV.n < o.maxVoice) { j.voice = jetVoice(); if (j.voice) { JETV.n++; j.vc = true; } } } /* the sky war keeps only a couple of jet roars going at once */
+    if (o.contrail && j.root.position.distanceTo(lp) > 5) { skyPuff(j.root.position, { life: rand(40, 80), s0: 7, s1: 22, c: CON_C, a: 0.18 }); lp.copy(j.root.position); } /* a contrail that hangs */
+    if (j.voice) { let sp2 = j.root.position;
+      if (o.sonic) { /* low over the roofs: the roar comes from where she was a distance/340 s ago, and the air hits when that sound passes */
+        hist.push([G.time, j.root.position.clone()]); while (hist.length > 2 && G.time - hist[1][0] > hist[1][1].distanceTo(camera.position) / 340) hist.shift(); sp2 = hist[0][1];
+        const dd = sp2.distanceTo(camera.position); if (dd < dmin) dmin = dd; else if (!shook && dmin < 170 && dd > dmin + 3) { shook = true; G.shake += 0.55 * (1 - dmin / 170) + 0.12; } }
+      j.voice.update(sp2, dt); }
     if (Math.random() < 0.6) particle({ x: j.root.position.x, y: j.root.position.y, z: j.root.position.z, life: 0.6, size: 1.5, size1: 3, alpha: 0.15, color: [0.8, 0.8, 0.8] });
-    if (k >= 1 || G.mode !== 'play') { G.world.remove(j.root); if (j.voice) j.voice.stop(); if (pool && G.mode === 'play') pool.push(j); return true; }
+    if (k >= 1 || G.mode !== 'play') { G.world.remove(j.root); if (j.voice) { j.voice.stop(); if (j.vc) JETV.n--; } if (pool && G.mode === 'play') pool.push(j); return true; }
   });
   return j;
 }

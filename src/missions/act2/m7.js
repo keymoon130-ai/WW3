@@ -362,6 +362,9 @@ defMission({
           ally: { far: 28, handoff: 22, killP: 0.2, band: [[-70, -27, 15, 75], [7, 13, 20, 60]] },
           srcBand: { enemy: [[-130, 120, -520, -60]], ally: [[-130, 120, 70, 190]] },
           wrecks: [[-34, -50, 'car', 0.4], [8, -110, 'car', 2.9], [-66, -175, 'truck', 1.2], [6, -240, 'car', 1.9]], smoke: [[-70, -250], [-60, -380]] });
+        /* the sky over it (9-4 step 8): strikes on their side of the zone, a gunship now and then caught by flak, dogfights, a jet low over
+           the roofs; the jet flights and the transports stay m7War's */
+        S.skyWar('sejong', { zone: 'sejong', every: [6, 10], first: 5, loss: 0.25, events: { jets: 0, heli: 1, dogfight: 2, strike: 3, flak: 1.5, low: 1 } });
         let boarded = 0; const NEED = 60;
         S.obj(`세종대로 사수 · 시민 탑승 (0/${NEED})`);
         // people come up out of 광화문역 and run for the buses; they bunch at the doors, push, hesitate, and squeeze in
@@ -386,7 +389,7 @@ defMission({
         })();
         await S.until(() => boarded >= NEED || G.time - tSent > 12);
         if (boarded < NEED) { boarded = NEED; S.obj(`세종대로 사수 · 시민 탑승 (${NEED}/${NEED})`); }
-        S.stop(panic); S.zoneEnd('sejong'); /* no more squads; the fight dies down behind us and its men go once out of sight */
+        S.stop(panic); S.zoneEnd('sejong'); S.skyEnd('sejong'); /* no more squads; the fight dies down behind us and its men go once out of sight */
         for (const v of [...G.vehicles]) if (v.alive && v.team === 'enemy' && !v.bzKeep) { v.remove(); v.alive = false; }
         G.threatV = null; G.objPos = null;
         G.m7radio.q = G.m7radio.q.filter((x) => x.id !== 'r2' && x.id !== 'r5'); G.m7radio.next = G.time + 60;
