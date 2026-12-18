@@ -163,7 +163,7 @@ function skyJet(a, b, sp, color) {
     skyDebris(p, vel, 9, { size: 1.6, big: true, fire: 0.85 }); if (p.distanceTo(camera.position) < 2500) setGameTimeout(() => SFX.boomFar(p), p.distanceTo(camera.position) / 340);
     G.world.remove(r); if (voice) { voice.stop(); JETV.n--; voice = null; } };
   G.updaters.push((dt) => { if (!J.alive) return true; t += dt; const k = Math.min(1, (t * sp) / L); r.position.lerpVectors(a, b, k);
-    if (r.position.distanceTo(lp) > 9) { skyPuff(r.position, { life: rand(30, 60), s0: 6, s1: 16, c: CON_C, a: 0.16 }); lp.copy(r.position); }
+    if (r.position.distanceTo(lp) > 9) { skyPuff(r.position, { life: rand(14, 26), s0: 6, s1: 14, c: CON_C, a: 0.12 }); lp.copy(r.position); }
     if (!voice && JETV.n < 2 && r.position.distanceTo(P.pos) < 1300) { voice = jetVoice(); if (voice) JETV.n++; } if (voice) voice.update(r.position, dt);
     if (k >= 1 || G.mode !== 'play') { J.alive = false; G.world.remove(r); if (voice) { voice.stop(); JETV.n--; } if (G.mode === 'play') pool.push(j); return true; } });
   return J;
@@ -171,9 +171,9 @@ function skyJet(a, b, sp, color) {
 /* a missile from 'from' homing on tgt(): a bright motor, a trail that stays; onHit when it gets there */
 function skyMissile(from, tgt, onHit) {
   const p = from.clone(), d = v3().subVectors(tgt(), p).normalize(), lp = p.clone(); let sp = 120, t = 0;
-  G.updaters.push((dt) => { t += dt; if (G.mode !== 'play') return true; const q = tgt(); d.lerp(_skA.subVectors(q, p).normalize(), Math.min(1, dt * 3)).normalize(); sp = Math.min(520, sp + dt * 400); p.addScaledVector(d, sp * dt);
+  G.updaters.push((dt) => { t += dt; if (G.mode !== 'play') return true; const q = tgt(); _skA.subVectors(q, p).normalize(); if (t > 0.5 && d.dot(_skA) < 0.3) { if (p.distanceTo(q) < 60) onHit(); return true; } /* gone past: it does not loop back (2026-12-18 user) */ d.lerp(_skA, Math.min(1, dt * 3)).normalize(); sp = Math.min(520, sp + dt * 400); p.addScaledVector(d, sp * dt);
     particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.12, size: 3, color: [1, 0.8, 0.5] });
-    if (p.distanceTo(lp) > 4) { skyTrail(lp, p, { step: 3.5, life: rand(35, 70), s0: 4, s1: 13, c: TRAIL_C, a: 0.32 }); lp.copy(p); } /* puffs closer than they are wide: one smooth line, not beads */
-    if (p.distanceTo(q) < 8 || t > 9) { if (t <= 9) onHit(); return true; } });
+    if (p.distanceTo(lp) > 4) { skyTrail(lp, p, { step: 3.5, life: rand(18, 32), s0: 3.5, s1: 10, c: TRAIL_C, a: 0.24 }); lp.copy(p); } /* puffs closer than they are wide: one smooth line, not beads */
+    if (p.distanceTo(q) < 14 || t > 9) { if (t <= 9) onHit(); return true; } });
 }
 

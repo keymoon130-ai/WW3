@@ -10322,7 +10322,7 @@ function skyJet(a, b, sp, color) {
     skyDebris(p, vel, 9, { size: 1.6, big: true, fire: 0.85 }); if (p.distanceTo(camera.position) < 2500) setGameTimeout(() => SFX.boomFar(p), p.distanceTo(camera.position) / 340);
     G.world.remove(r); if (voice) { voice.stop(); JETV.n--; voice = null; } };
   G.updaters.push((dt) => { if (!J.alive) return true; t += dt; const k = Math.min(1, (t * sp) / L); r.position.lerpVectors(a, b, k);
-    if (r.position.distanceTo(lp) > 9) { skyPuff(r.position, { life: rand(30, 60), s0: 6, s1: 16, c: CON_C, a: 0.16 }); lp.copy(r.position); }
+    if (r.position.distanceTo(lp) > 9) { skyPuff(r.position, { life: rand(14, 26), s0: 6, s1: 14, c: CON_C, a: 0.12 }); lp.copy(r.position); }
     if (!voice && JETV.n < 2 && r.position.distanceTo(P.pos) < 1300) { voice = jetVoice(); if (voice) JETV.n++; } if (voice) voice.update(r.position, dt);
     if (k >= 1 || G.mode !== 'play') { J.alive = false; G.world.remove(r); if (voice) { voice.stop(); JETV.n--; } if (G.mode === 'play') pool.push(j); return true; } });
   return J;
@@ -10330,10 +10330,10 @@ function skyJet(a, b, sp, color) {
 /* a missile from 'from' homing on tgt(): a bright motor, a trail that stays; onHit when it gets there */
 function skyMissile(from, tgt, onHit) {
   const p = from.clone(), d = v3().subVectors(tgt(), p).normalize(), lp = p.clone(); let sp = 120, t = 0;
-  G.updaters.push((dt) => { t += dt; if (G.mode !== 'play') return true; const q = tgt(); d.lerp(_skA.subVectors(q, p).normalize(), Math.min(1, dt * 3)).normalize(); sp = Math.min(520, sp + dt * 400); p.addScaledVector(d, sp * dt);
+  G.updaters.push((dt) => { t += dt; if (G.mode !== 'play') return true; const q = tgt(); _skA.subVectors(q, p).normalize(); if (t > 0.5 && d.dot(_skA) < 0.3) { if (p.distanceTo(q) < 60) onHit(); return true; } /* gone past: it does not loop back (2026-12-18 user) */ d.lerp(_skA, Math.min(1, dt * 3)).normalize(); sp = Math.min(520, sp + dt * 400); p.addScaledVector(d, sp * dt);
     particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.12, size: 3, color: [1, 0.8, 0.5] });
-    if (p.distanceTo(lp) > 4) { skyTrail(lp, p, { step: 3.5, life: rand(35, 70), s0: 4, s1: 13, c: TRAIL_C, a: 0.32 }); lp.copy(p); } /* puffs closer than they are wide: one smooth line, not beads */
-    if (p.distanceTo(q) < 8 || t > 9) { if (t <= 9) onHit(); return true; } });
+    if (p.distanceTo(lp) > 4) { skyTrail(lp, p, { step: 3.5, life: rand(18, 32), s0: 3.5, s1: 10, c: TRAIL_C, a: 0.24 }); lp.copy(p); } /* puffs closer than they are wide: one smooth line, not beads */
+    if (p.distanceTo(q) < 14 || t > 9) { if (t <= 9) onHit(); return true; } });
 }
 
 
@@ -11463,9 +11463,9 @@ function jetPass(from, to, o = {}) {
   const pool = o.pool ? airPool('jet' + (o.color ?? '')) : null, j = (pool && pool.pop()) || makeJetMesh(o.color); j.voice = null; /* o.pool: reuse jets that have flown (only where nobody keeps hold of the returned jet) */ const a = v3(...from), b = v3(...to), L = a.distanceTo(b), sp = o.speed ?? 150; let t = 0, roared = false;
   /* flown, not slid along a ruler (9-4 step 7-3): the ends stay where they were asked for, the middle weaves gently off the line (a
      bombing run holds it straighter), and she banks into each bend as a coordinated turn would, her roll rate limited */
-  const yaw0 = Math.atan2(-(b.x - a.x), -(b.z - a.z)), rx = Math.cos(yaw0), rz = -Math.sin(yaw0), A = Math.min(L * 0.012, o.weave ?? rand(7, 13) * (o.bombs ? 0.3 : 1)), lam = rand(900, 1500), phi = rand(0, TAU);
+  const yaw0 = Math.atan2(-(b.x - a.x), -(b.z - a.z)), rx = Math.cos(yaw0), rz = -Math.sin(yaw0), A = Math.min(L * 0.004, o.weave ?? rand(2, 4) * (o.bombs ? 0.3 : 1)), lam = rand(2500, 4000), phi = rand(0, TAU);
   const off = (s) => A * Math.sin(Math.PI * clamp(s / L, 0, 1)) * Math.sin(TAU * s / lam + phi); let roll = 0; const fw = v3(b.x - a.x, b.y - a.y, b.z - a.z).normalize(), look = v3(), lp = a.clone(), hist = []; let dmin = 1e9, shook = false;
-  flyLineLift(a, b, 9 + A, 6); j.root.position.copy(a); j.root.lookAt(b); j.root.rotateY(Math.PI); G.world.add(j.root);
+  flyLineLift(a, b, 12 + A, 6); j.root.position.copy(a); j.root.lookAt(b); j.root.rotateY(Math.PI); G.world.add(j.root);
   for (const [bx, bz, by] of o.bombs || []) { // time when the jet is over the target, plus fall time
     const k = clamp(((bx - a.x) * (b.x - a.x) + (bz - a.z) * (b.z - a.z)) / (L * L), 0, 1);
     setGameTimeout(() => { const p = v3(bx, by ?? G.groundAt(bx, bz) + 0.5, bz); SFX.whistle(p); setGameTimeout(() => { explode(p, { radius: 9, dmg: o.dmg ?? 220, vdmg: o.vdmg ?? 400, size: 2.6, noPlayer: !!o.noPlayer, noAlly: !!o.noAlly, src: o.src || null }); addEmitter(p.clone().add(v3(0, 1, 0)), 'fire', 1.2, 18, 40); addEmitter(p.clone().add(v3(0, 3, 0)), 'smoke', 1, 2, 60); }, 0.9); }, (k * L) / sp + 0.3);
@@ -11473,10 +11473,10 @@ function jetPass(from, to, o = {}) {
   G.updaters.push((dt) => {
     t += dt; const k = Math.min(1, (t * sp) / L), s = k * L, w = off(s), d1 = (off(s + 5) - off(s - 5)) / 10, sa = s + sp * 0.3, y2 = (off(sa + 25) - 2 * off(sa) + off(sa - 25)) / 625;
     j.root.position.lerpVectors(a, b, k); j.root.position.x += rx * w; j.root.position.z += rz * w;
-    const want = clamp(Math.atan(sp * sp * y2 / 9.8), -1.0, 1.0); roll += clamp(want - roll, -1.5 * dt, 1.5 * dt); /* roll right into a bend to the right; never faster than ~86 deg/s */
+    const want = clamp(Math.atan(sp * sp * y2 / 9.8), -0.25, 0.25); roll += clamp(want - roll, -0.4 * dt, 0.4 * dt); /* (2026-12-18 user: no aerobatics) a few degrees at most */ /* roll right into a bend to the right; never faster than ~86 deg/s */
     look.copy(j.root.position).add(fw).addScaledVector(v3(rx, 0, rz), d1); j.root.lookAt(look); j.root.rotateY(Math.PI); j.root.rotateZ(roll);
     if (!roared && j.root.position.distanceTo(P.pos) < 1200) { roared = true; if (o.maxVoice == null || JETV.n < o.maxVoice) { j.voice = jetVoice(); if (j.voice) { JETV.n++; j.vc = true; } } } /* the sky war keeps only a couple of jet roars going at once */
-    if (o.contrail && j.root.position.distanceTo(lp) > 5) { skyPuff(j.root.position, { life: rand(40, 80), s0: 7, s1: 22, c: CON_C, a: 0.18 }); lp.copy(j.root.position); } /* a contrail that hangs */
+    if (o.contrail && j.root.position.distanceTo(lp) > 5) { skyPuff(j.root.position, { life: rand(14, 26), s0: 6, s1: 16, c: CON_C, a: 0.13 }); lp.copy(j.root.position); } /* a contrail that hangs */
     if (j.voice) { let sp2 = j.root.position;
       if (o.sonic) { /* low over the roofs: the roar comes from where she was a distance/340 s ago, and the air hits when that sound passes */
         hist.push([G.time, j.root.position.clone()]); while (hist.length > 2 && G.time - hist[1][0] > hist[1][1].distanceTo(camera.position) / 340) hist.shift(); sp2 = hist[0][1];
@@ -13940,7 +13940,7 @@ function airPass(kind, from, to, o = {}) {
   /* flown, not slid along a ruler: each pass weaves gently off the line and back (the ends stay where they were asked for; a gunship on a
      rocket run holds it straighter), comes in a little slow and opens up to cruise, and its attitude is the heavy airframe's (heliAtt):
      banked into each bend as it is about to fly it, nose down as it opens up, a dip as it rolls in, never quite still */
-  const rx = Math.cos(yaw), rz = -Math.sin(yaw), A = Math.min(L * 0.04, o.weave ?? rand(8, 18) * (o.rockets ? 0.45 : 1)), lam = rand(420, 700), phi = rand(0, TAU), att = {}, base = v3();
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw), A = Math.min(L * 0.02, o.weave ?? rand(3, 7) * (o.rockets ? 0.45 : 1)), lam = rand(650, 1000), phi = rand(0, TAU), att = {}, base = v3();
   const off = (s) => { const k = clamp(s / L, 0, 1); return A * Math.sin(Math.PI * k) * Math.sin(TAU * s / lam + phi); }; /* metres to the right of the line, s metres along it */
   /* lifted once, as a whole, clear of what is under it - the width of the weave counted, and 60 m past its end (where it is still
      heading as it leaves; the guard reading ahead there used to shove it up in the last second) */
@@ -13977,9 +13977,9 @@ function airManpads(m, D, o, onHit) {
   if (o.onLaunch) o.onLaunch(from); const dir = m.root.position.clone().sub(from).normalize(); let t = 0, sp = 60, flares = false; const prev = from.clone(), lp = from.clone();
   G.updaters.push((dt) => { t += dt; if (!m.root.parent || G.mode !== 'play') { G.world.remove(mis); return true; }
     const tg = m.root.localToWorld(D.off.clone()); dir.lerp(tg.clone().sub(mis.position).normalize(), Math.min(1, dt * 4)).normalize(); sp = Math.min(260, sp + dt * 260); mis.position.addScaledVector(dir, sp * dt); mis.lookAt(mis.position.clone().add(dir));
-    FX.heavyTrail(prev, mis.position, 0.45); prev.copy(mis.position); if (mis.position.distanceTo(lp) > 4) { skyTrail(lp, mis.position, { step: 3, life: rand(35, 70), s0: 3.5, s1: 12, c: TRAIL_C, a: 0.35 }); lp.copy(mis.position); } /* the trail stays */ if (Math.random() < 0.6) flashLight(mis.position, 0xffc080, 3, 10, 0.05);
+    FX.heavyTrail(prev, mis.position, 0.45); prev.copy(mis.position); if (mis.position.distanceTo(lp) > 4) { skyTrail(lp, mis.position, { step: 3, life: rand(18, 32), s0: 3, s1: 9, c: TRAIL_C, a: 0.26 }); lp.copy(mis.position); } /* the trail stays */ if (Math.random() < 0.6) flashLight(mis.position, 0xffc080, 3, 10, 0.05);
     const d = mis.position.distanceTo(tg); if (!flares && d < 110) { flares = true; for (let i = 0; i < 14; i++) setGameTimeout(() => { if (!m.root.parent) return; const p = m.root.position; particle({ add: true, x: p.x, y: p.y - 1, z: p.z, vx: rand(-14, 14), vy: rand(-6, 4), vz: rand(-14, 14), life: rand(1.2, 2.2), size: 1.3, size1: 0.6, color: [1, 0.85, 0.5], grav: 4 }); }, i * 0.06); }
-    if (d < 4 || t > 7) { G.world.remove(mis); if (t <= 7) onHit(); return true; } });
+    if (d < 9 || (D.dmin != null && d > D.dmin + 2 && D.dmin < 40) || t > 7) { G.world.remove(mis); if (t <= 7) onHit(); return true; } D.dmin = Math.min(D.dmin ?? 1e9, d); }); /* proximity fuse: bursts beside her, never loops round for another go */
 }
 /* a gunship caught by flak on its strike: a stream of tracer from the ground ahead of it, a burst on the tail, then the hit (onHit) */
 function airFlak(m, D, o, onHit) {
@@ -13998,7 +13998,7 @@ function airDown(m, D, dt, snd, spin) {
      wing and its rotor torn off, it rolls over onto that side and spirals down to the right; 'belly' = struck square underneath, the
      nose drops and it goes in steep, shedding pieces */
   const mode = D.mode || 'tail', hp = () => r.localToWorld((D.off || v3()).clone());
-  if (!D.init) { D.init = true; D.t = 0; D.lp = p.clone(); if (G.testMode) console.log('PROBE MANPADS hit ' + mode + ' ' + p.x.toFixed(0) + ',' + p.y.toFixed(0) + ',' + p.z.toFixed(0));
+  if (!D.init) { D.init = true; D.t = 0; D.lp = p.clone(); if (G.testMode) console.log('PROBE MANPADS hit ' + mode + ' t ' + G.time.toFixed(0) + ' ph ' + G.phaseI + ' ' + p.x.toFixed(0) + ',' + p.y.toFixed(0) + ',' + p.z.toFixed(0));
     const h0 = hp(); D.spin = (mode === 'tail' ? rand(1.2, 2) : mode === 'wing' ? 0.25 : rand(0.1, 0.3)) * (mode === 'wing' ? -1 : pick([-1, 1]));
     explode(h0, { noPlayer: true, size: mode === 'belly' ? 4.2 : 3, dmg: 0, vdmg: 0, radius: 1 }); flashLight(h0, 0xffa050, 120, 120, 0.4); SFX.explosion(h0, 1.4);
     skyDebris(h0, D.vel, mode === 'belly' ? 12 : 7, { size: mode === 'belly' ? 1.2 : 1 }); for (let i = 0; i < 6; i++) skyPuff(h0.clone().add(v3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), { life: rand(40, 80), s0: 4, s1: 22, c: SMOKE_C, a: 0.55 });
@@ -14011,7 +14011,7 @@ function airDown(m, D, dt, snd, spin) {
   else if (mode === 'wing') { r.rotation.x = -Math.min(0.45, D.t * 0.1); r.rotation.z = -Math.min(1.45, D.t * 0.55) + Math.sin(D.t * 3.1) * 0.05; } /* right side down (negative), rolling on over */
   else { r.rotation.x = -Math.min(1.15, D.t * 0.38); r.rotation.z = Math.sin(D.t * 1.7) * 0.2; } /* nose down, steeper all the way */
   spin(dt * (mode === 'tail' ? 0.4 : 0.25)); const h1 = hp(); for (const e of D.trail) e.pos.copy(h1); snd.at(p, 60, 0.9);
-  if (p.distanceTo(D.lp) > 4) { skyTrail(D.lp, p, { step: 3, life: rand(40, 80), s0: 5, s1: 22, c: SMOKE_C, a: 0.4 }); D.lp.copy(p); } /* the smoke of its fall hangs in the sky */
+  if (p.distanceTo(D.lp) > 4) { skyTrail(D.lp, p, { step: 3, life: rand(25, 45), s0: 5, s1: 18, c: SMOKE_C, a: 0.35 }); D.lp.copy(p); } /* the smoke of its fall hangs in the sky */
   const gy = G.groundAt(p.x, p.z), hit = p.y <= gy + 1 || (D.t > 0.3 && rayWorld(p.clone().add(v3(0, 1, 0)), v3(0, -1, 0), 2.5).c);
   if (hit || D.t > 20 || G.mode !== 'play') { for (const e of D.trail) e.life = 0.01; if (hit) { explode(p.clone(), { noPlayer: true, noAlly: true, radius: 10, dmg: 80, size: 3.8 }); SFX.explosion(p, 2.5); addEmitter(p.clone().add(v3(0, 1, 0)), 'fire', 1.8, 30, 90); skyColumn(p.clone().add(v3(0, 3, 0)), 75, 1.2); skyDebris(p.clone().add(v3(0, 2, 0)), v3(D.vel.x, 12, D.vel.z), 6, { fire: 0.9 }); }
     G.world.remove(r); snd.stop(); return true; } /* the wreck is not flown again */
@@ -15992,10 +15992,12 @@ function gsWarSky(S) {
 function gsDownRadio(S, call, m0) { m0.onHit = () => S.later(0.8, () => { if (G.mode === 'play') S.radio('항공 통제', `${call} 피격! 추락한다! 휴대용 대공미사일, 마을 쪽이다!`, { dur: 2.8 }); }); } /* said on the hit, not ahead of it */
 function gsLandAir(S) {
   if (G.gsAir && G.gsAir.tok === G.token && G.updaters.includes(G.gsAir.h)) return G.gsAir;
-  let next = 1, last = -1, downs = 0, lastDown = G.time;
+  let next = 1, last = -1, downs = 0, lastDown = G.time - 12;
   /* now and then an Osprey (only an Osprey, 2026-12-18 user) is taken by a shoulder-fired missile from the town: at most six a landing, 25 s apart */
-  const mp = () => { if (downs >= 6 || G.time - lastDown < 25 || Math.random() > 0.55) return null; /* (2026-12-18 user: more of them) */ downs++; lastDown = G.time;
-    return { manpads: true, onLaunch: () => { S.later(0.4, () => S.sayBg(pick(['레예스 상병', '밀러 일병', '브룩스 하사']), pick(['스팅어! 아니, 저놈들 휴대용 대공미사일!', '미사일! 마을에서 대공미사일 쐈다!', '옥상에서 미사일! 헬기 노린다!']), { dur: 2 })); },
+  /* (2026-12-18 user: seen more, mostly early on the beach, not too many) the first three while we are on the beach always carry a missile,
+     18 s apart; then now and then; five a landing at most. Counted when the missile actually flies (only when she is in sight) */
+  const mp = () => { if (downs >= 5 || G.time - lastDown < (downs < 3 ? 15 : 30) || Math.random() > (downs < 3 ? 1 : 0.45)) return null;
+    return { manpads: true, onLaunch: () => { downs++; lastDown = G.time; S.later(0.4, () => S.sayBg(pick(['레예스 상병', '밀러 일병', '브룩스 하사']), pick(['스팅어! 아니, 저놈들 휴대용 대공미사일!', '미사일! 마을에서 대공미사일 쐈다!', '옥상에서 미사일! 헬기 노린다!']), { dur: 2 })); },
       onDown: true }; };
   const shore = () => { const live = aliveEnemies().filter((e) => e.pos.z < -30 && e.pos.z > -130 && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) > 28);
     return live.length && Math.random() < 0.6 ? pick(live) : [rand(-110, 120), rand(-48, -70)]; };
@@ -16003,7 +16005,7 @@ function gsLandAir(S) {
   /* (9-4 step 8) run by the sky war: the landing's own passes are its main business every 3-6 s; now and then a dogfight far inland, flak
      over the town or a jet low over the roofs, and the trails, contrails and wreck smoke stay in the sky */
   const landing = () => {
-    let r; do r = randi(0, 4); while (r === last && Math.random() < 0.8); last = r;
+    let r; do r = downs < 3 && Math.random() < 0.45 ? 2 : randi(0, 4); while (r === last && downs >= 3 && Math.random() < 0.8); last = r; /* Ospreys more often until three have gone down */
     const bx = P.pos.x + rand(-140, 140), sea = Math.max(P.pos.z, 0) + rand(520, 720);
     if (r === 0) { // two Cobras in over the boats, rockets into the houses on the front
       const n = Math.random() < 0.3 ? 3 : 2; for (let k = 0; k < n; k++) S.later(k * rand(0.5, 1.4), () => { const x = bx + k * rand(14, 26) * (k % 2 ? -1 : 1), y = rand(24, 40);
@@ -16013,7 +16015,11 @@ function gsLandAir(S) {
         jetPass([x0 + k * rand(25, 45), y0 + k * rand(6, 14), sea + 300], [tx + rand(-60, 60), y0 + rand(20, 50), -1600], { speed: rand(230, 270), bombs: [[tx, tz], [ux, uz]], noPlayer: true, dmg: 0, pool: true }); }); }
     else if (r === 2) { // the next wave lifting inland: Ospreys, staggered
       const n = randi(2, 4), x0 = rand(-260, 220); for (let k = 0; k < n; k++) S.later(k * rand(0.8, 2.2), () => { const y = rand(48, 86), x = x0 + k * rand(20, 36) + rand(-8, 8);
-        const m0 = k === n - 1 ? mp() : null; if (m0) gsDownRadio(S, '레이븐 ' + randi(11, 24), m0); airPass('osprey', [x, y, sea + k * rand(20, 60)], [x + rand(-180, 60), y + rand(4, 18), -1300], Object.assign({ tilt: rand(0.8, 1.05), speed: rand(40, 50) }, m0 || {})); }); }
+        const m0 = k === n - 1 ? mp() : null; if (m0) gsDownRadio(S, '레이븐 ' + randi(11, 24), m0);
+        /* the one that will be hit, while we are on the beach, crosses in front of where we look (300-450 m out) so it is seen going down */
+        const cr = m0 && downs < 3 ? (() => { const f = v3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), sd = v3(-f.z, 0, f.x), dir = pick([-1, 1]), c = camera.position, d = rand(300, 450);
+          return [[c.x + f.x * d - sd.x * dir * 650, y, c.z + f.z * d - sd.z * dir * 650], [c.x + f.x * (d + rand(-80, 120)) + sd.x * dir * 700, y + rand(4, 14), c.z + f.z * (d + rand(-80, 120)) + sd.z * dir * 700]]; })() : null;
+        airPass('osprey', cr ? cr[0] : [x, y, sea + k * rand(20, 60)], cr ? cr[1] : [x + rand(-180, 60), y + rand(4, 18), -1300], Object.assign({ tilt: rand(0.8, 1.05), speed: rand(40, 50) }, m0 || {})); }); }
     else if (r === 3) { // a pair of Cobras along the beach, low over the surf, raking the front as they go
       const dir = Math.random() < 0.5 ? 1 : -1, z0 = rand(18, 60); for (let k = 0; k < 2; k++) S.later(k * rand(0.7, 1.3), () => { const y = rand(20, 32), z = z0 + k * rand(10, 22);
         airPass('cobra', [-dir * 700, y, z], [dir * 700, y + rand(2, 10), z + rand(-40, 30)], { speed: rand(46, 54), rockets: [shore(), shore(), shore()] }); }); }

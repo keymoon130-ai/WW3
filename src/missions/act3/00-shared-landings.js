@@ -67,7 +67,7 @@ function airPass(kind, from, to, o = {}) {
   /* flown, not slid along a ruler: each pass weaves gently off the line and back (the ends stay where they were asked for; a gunship on a
      rocket run holds it straighter), comes in a little slow and opens up to cruise, and its attitude is the heavy airframe's (heliAtt):
      banked into each bend as it is about to fly it, nose down as it opens up, a dip as it rolls in, never quite still */
-  const rx = Math.cos(yaw), rz = -Math.sin(yaw), A = Math.min(L * 0.04, o.weave ?? rand(8, 18) * (o.rockets ? 0.45 : 1)), lam = rand(420, 700), phi = rand(0, TAU), att = {}, base = v3();
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw), A = Math.min(L * 0.02, o.weave ?? rand(3, 7) * (o.rockets ? 0.45 : 1)), lam = rand(650, 1000), phi = rand(0, TAU), att = {}, base = v3();
   const off = (s) => { const k = clamp(s / L, 0, 1); return A * Math.sin(Math.PI * k) * Math.sin(TAU * s / lam + phi); }; /* metres to the right of the line, s metres along it */
   /* lifted once, as a whole, clear of what is under it - the width of the weave counted, and 60 m past its end (where it is still
      heading as it leaves; the guard reading ahead there used to shove it up in the last second) */
@@ -104,9 +104,9 @@ function airManpads(m, D, o, onHit) {
   if (o.onLaunch) o.onLaunch(from); const dir = m.root.position.clone().sub(from).normalize(); let t = 0, sp = 60, flares = false; const prev = from.clone(), lp = from.clone();
   G.updaters.push((dt) => { t += dt; if (!m.root.parent || G.mode !== 'play') { G.world.remove(mis); return true; }
     const tg = m.root.localToWorld(D.off.clone()); dir.lerp(tg.clone().sub(mis.position).normalize(), Math.min(1, dt * 4)).normalize(); sp = Math.min(260, sp + dt * 260); mis.position.addScaledVector(dir, sp * dt); mis.lookAt(mis.position.clone().add(dir));
-    FX.heavyTrail(prev, mis.position, 0.45); prev.copy(mis.position); if (mis.position.distanceTo(lp) > 4) { skyTrail(lp, mis.position, { step: 3, life: rand(35, 70), s0: 3.5, s1: 12, c: TRAIL_C, a: 0.35 }); lp.copy(mis.position); } /* the trail stays */ if (Math.random() < 0.6) flashLight(mis.position, 0xffc080, 3, 10, 0.05);
+    FX.heavyTrail(prev, mis.position, 0.45); prev.copy(mis.position); if (mis.position.distanceTo(lp) > 4) { skyTrail(lp, mis.position, { step: 3, life: rand(18, 32), s0: 3, s1: 9, c: TRAIL_C, a: 0.26 }); lp.copy(mis.position); } /* the trail stays */ if (Math.random() < 0.6) flashLight(mis.position, 0xffc080, 3, 10, 0.05);
     const d = mis.position.distanceTo(tg); if (!flares && d < 110) { flares = true; for (let i = 0; i < 14; i++) setGameTimeout(() => { if (!m.root.parent) return; const p = m.root.position; particle({ add: true, x: p.x, y: p.y - 1, z: p.z, vx: rand(-14, 14), vy: rand(-6, 4), vz: rand(-14, 14), life: rand(1.2, 2.2), size: 1.3, size1: 0.6, color: [1, 0.85, 0.5], grav: 4 }); }, i * 0.06); }
-    if (d < 4 || t > 7) { G.world.remove(mis); if (t <= 7) onHit(); return true; } });
+    if (d < 9 || (D.dmin != null && d > D.dmin + 2 && D.dmin < 40) || t > 7) { G.world.remove(mis); if (t <= 7) onHit(); return true; } D.dmin = Math.min(D.dmin ?? 1e9, d); }); /* proximity fuse: bursts beside her, never loops round for another go */
 }
 /* a gunship caught by flak on its strike: a stream of tracer from the ground ahead of it, a burst on the tail, then the hit (onHit) */
 function airFlak(m, D, o, onHit) {
@@ -125,7 +125,7 @@ function airDown(m, D, dt, snd, spin) {
      wing and its rotor torn off, it rolls over onto that side and spirals down to the right; 'belly' = struck square underneath, the
      nose drops and it goes in steep, shedding pieces */
   const mode = D.mode || 'tail', hp = () => r.localToWorld((D.off || v3()).clone());
-  if (!D.init) { D.init = true; D.t = 0; D.lp = p.clone(); if (G.testMode) console.log('PROBE MANPADS hit ' + mode + ' ' + p.x.toFixed(0) + ',' + p.y.toFixed(0) + ',' + p.z.toFixed(0));
+  if (!D.init) { D.init = true; D.t = 0; D.lp = p.clone(); if (G.testMode) console.log('PROBE MANPADS hit ' + mode + ' t ' + G.time.toFixed(0) + ' ph ' + G.phaseI + ' ' + p.x.toFixed(0) + ',' + p.y.toFixed(0) + ',' + p.z.toFixed(0));
     const h0 = hp(); D.spin = (mode === 'tail' ? rand(1.2, 2) : mode === 'wing' ? 0.25 : rand(0.1, 0.3)) * (mode === 'wing' ? -1 : pick([-1, 1]));
     explode(h0, { noPlayer: true, size: mode === 'belly' ? 4.2 : 3, dmg: 0, vdmg: 0, radius: 1 }); flashLight(h0, 0xffa050, 120, 120, 0.4); SFX.explosion(h0, 1.4);
     skyDebris(h0, D.vel, mode === 'belly' ? 12 : 7, { size: mode === 'belly' ? 1.2 : 1 }); for (let i = 0; i < 6; i++) skyPuff(h0.clone().add(v3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), { life: rand(40, 80), s0: 4, s1: 22, c: SMOKE_C, a: 0.55 });
@@ -138,7 +138,7 @@ function airDown(m, D, dt, snd, spin) {
   else if (mode === 'wing') { r.rotation.x = -Math.min(0.45, D.t * 0.1); r.rotation.z = -Math.min(1.45, D.t * 0.55) + Math.sin(D.t * 3.1) * 0.05; } /* right side down (negative), rolling on over */
   else { r.rotation.x = -Math.min(1.15, D.t * 0.38); r.rotation.z = Math.sin(D.t * 1.7) * 0.2; } /* nose down, steeper all the way */
   spin(dt * (mode === 'tail' ? 0.4 : 0.25)); const h1 = hp(); for (const e of D.trail) e.pos.copy(h1); snd.at(p, 60, 0.9);
-  if (p.distanceTo(D.lp) > 4) { skyTrail(D.lp, p, { step: 3, life: rand(40, 80), s0: 5, s1: 22, c: SMOKE_C, a: 0.4 }); D.lp.copy(p); } /* the smoke of its fall hangs in the sky */
+  if (p.distanceTo(D.lp) > 4) { skyTrail(D.lp, p, { step: 3, life: rand(25, 45), s0: 5, s1: 18, c: SMOKE_C, a: 0.35 }); D.lp.copy(p); } /* the smoke of its fall hangs in the sky */
   const gy = G.groundAt(p.x, p.z), hit = p.y <= gy + 1 || (D.t > 0.3 && rayWorld(p.clone().add(v3(0, 1, 0)), v3(0, -1, 0), 2.5).c);
   if (hit || D.t > 20 || G.mode !== 'play') { for (const e of D.trail) e.life = 0.01; if (hit) { explode(p.clone(), { noPlayer: true, noAlly: true, radius: 10, dmg: 80, size: 3.8 }); SFX.explosion(p, 2.5); addEmitter(p.clone().add(v3(0, 1, 0)), 'fire', 1.8, 30, 90); skyColumn(p.clone().add(v3(0, 3, 0)), 75, 1.2); skyDebris(p.clone().add(v3(0, 2, 0)), v3(D.vel.x, 12, D.vel.z), 6, { fire: 0.9 }); }
     G.world.remove(r); snd.stop(); return true; } /* the wreck is not flown again */
