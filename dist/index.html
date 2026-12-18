@@ -15992,11 +15992,11 @@ function gsWarSky(S) {
 function gsDownRadio(S, call, m0) { m0.onHit = () => S.later(0.8, () => { if (G.mode === 'play') S.radio('항공 통제', `${call} 피격! 추락한다! 휴대용 대공미사일, 마을 쪽이다!`, { dur: 2.8 }); }); } /* said on the hit, not ahead of it */
 function gsLandAir(S) {
   if (G.gsAir && G.gsAir.tok === G.token && G.updaters.includes(G.gsAir.h)) return G.gsAir;
-  let next = 1, last = -1, downs = 0, lastDown = G.time - 12;
+  let next = 1, last = -1, downs = 0, lastDown = G.time - 25, safe = 0;
   /* now and then an Osprey (only an Osprey, 2026-12-18 user) is taken by a shoulder-fired missile from the town: at most six a landing, 25 s apart */
-  /* (2026-12-18 user: seen more, mostly early on the beach, not too many) the first three while we are on the beach always carry a missile,
-     18 s apart; then now and then; five a landing at most. Counted when the missile actually flies (only when she is in sight) */
-  const mp = () => { if (downs >= 5 || G.time - lastDown < (downs < 3 ? 15 : 30) || Math.random() > (downs < 3 ? 1 : 0.45)) return null;
+  /* (2026-12-18 user: seen more, mostly early on the beach, not too many) the first three on the beach most likely carry a missile,
+     28 s and two safe flights apart; then now and then; five a landing at most. Counted when the missile actually flies (only when she is in sight) */
+  const mp = () => { if (downs >= 5 || G.time - lastDown < (downs < 3 ? 28 : 40) || safe < (downs ? 2 : 0) || Math.random() > (downs < 3 ? 0.85 : 0.45)) { safe++; return null; } /* (2026-12-18 user: not one after another) at least two Osprey flights get through between downs */ safe = 0; lastDown = G.time; /* counted from when she is picked too, so two picked ones cannot go down seconds apart */
     return { manpads: true, onLaunch: () => { downs++; lastDown = G.time; S.later(0.4, () => S.sayBg(pick(['레예스 상병', '밀러 일병', '브룩스 하사']), pick(['스팅어! 아니, 저놈들 휴대용 대공미사일!', '미사일! 마을에서 대공미사일 쐈다!', '옥상에서 미사일! 헬기 노린다!']), { dur: 2 })); },
       onDown: true }; };
   const shore = () => { const live = aliveEnemies().filter((e) => e.pos.z < -30 && e.pos.z > -130 && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) > 28);
@@ -16005,7 +16005,7 @@ function gsLandAir(S) {
   /* (9-4 step 8) run by the sky war: the landing's own passes are its main business every 3-6 s; now and then a dogfight far inland, flak
      over the town or a jet low over the roofs, and the trails, contrails and wreck smoke stay in the sky */
   const landing = () => {
-    let r; do r = downs < 3 && Math.random() < 0.45 ? 2 : randi(0, 4); while (r === last && downs >= 3 && Math.random() < 0.8); last = r; /* Ospreys more often until three have gone down */
+    let r; do r = downs < 3 && Math.random() < 0.3 ? 2 : randi(0, 4); while (r === last && downs >= 3 && Math.random() < 0.8); last = r; /* Ospreys more often until three have gone down */
     const bx = P.pos.x + rand(-140, 140), sea = Math.max(P.pos.z, 0) + rand(520, 720);
     if (r === 0) { // two Cobras in over the boats, rockets into the houses on the front
       const n = Math.random() < 0.3 ? 3 : 2; for (let k = 0; k < n; k++) S.later(k * rand(0.5, 1.4), () => { const x = bx + k * rand(14, 26) * (k % 2 ? -1 : 1), y = rand(24, 40);
