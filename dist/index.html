@@ -6426,6 +6426,22 @@ class Vehicle {
   }
   /* weight on the suspension: the nose dips under braking and lifts under power, the hull leans out of a turn, the road hums through it.
      applied as a change on top of whatever tilt a mission has put on the hull, so scripted sinking or toppling still works */
+  /* the point an aircraft chases along its path (see the path follow): Lc ahead of where it is abreast of the leg it is on (A to the
+     point p), round the corner onto the next leg if that is closer; v = how fast it may go now so the coming corner stays within the bank */
+  pursue(p, d) {
+    const P = this.path, n = P.length, i = this.pi, loop = !!this.o.loop;
+    if (this._pp !== P) { this._pp = P; this._a0 = this.pos.clone(); this._lap = false; } if (i === 0 && this._pi0 > 0 && loop) this._lap = true; this._pi0 = i;
+    const A = i > 0 ? P[i - 1] : loop && this._lap ? P[n - 1] : this._a0, C = i + 1 < n ? P[i + 1] : loop && n > 1 ? P[0] : null;
+    const abx = p.x - A.x, abz = p.z - A.z, L = Math.hypot(abx, abz), sp = Math.max(this.cs || 0, Math.hypot(this.vel.x, this.vel.z), 1), Lc = clamp(sp * 1.6, 10, 80);
+    let s = L > 0.5 ? ((this.pos.x - A.x) * abx + (this.pos.z - A.z) * abz) / L : L; const passed = !!C && L > 0.5 && s >= L - 0.5 && d < Lc * 1.5; s = clamp(s, 0, L);
+    const rem = s + Lc - L; let x, y, z;
+    if (rem <= 0) { const k = (s + Lc) / Math.max(L, 1e-3); x = A.x + abx * k; y = A.y + (p.y - A.y) * k; z = A.z + abz * k; }
+    else if (!C) { x = p.x; y = p.y; z = p.z; }
+    else { const bcx = C.x - p.x, bcz = C.z - p.z, M = Math.hypot(bcx, bcz) || 1, k = Math.min(1, rem / M); x = p.x + bcx * k; y = p.y + (C.y - p.y) * k; z = p.z + bcz * k; }
+    let v = 1e9; if (C && L > 0.5) { const m = Math.hypot(C.x - p.x, C.z - p.z) || 1, th = Math.acos(clamp((abx * (C.x - p.x) + abz * (C.z - p.z)) / (L * m), -1, 1));
+      if (th > 0.15) { const R = Math.max(8, Lc / (2 * Math.sin(Math.min(th, 2.8) / 2))), vc = Math.max(6, Math.sqrt(5.66 * R)), dist = Math.max(0, L - s - Lc * 0.5); v = Math.sqrt(vc * vc + 2 * 3 * dist); } }
+    return { x, y, z, v, Lc, passed };
+  }
   bodySway(dt, moving) {
     const m = this.m, r = m.root; if (r.rotation.order !== 'YXZ') r.rotation.order = 'YXZ';
     const cs = this.cs || 0, heavy = this.type === 'tank' ? 0.55 : this.type === 'bmp' || this.type === 'acv' || this.type === 'apc' ? 0.8 : 1;
@@ -6509,7 +6525,11 @@ class Vehicle {
       m.root.userData.flyOwn = own; }
     if (this.path && this.pi < this.path.length && !this.stopped) {
       const p = this.path[this.pi]; if (this.air && this.liftP !== p) { this.liftP = p; flySegLift(this, p); } const dx = p.x - this.pos.x, dz = p.z - this.pos.z; const dy = this.air ? p.y - this.pos.y : 0; const d = Math.hypot(dx, dz, dy);
-      if (d < (this.air ? 4 : 2)) { this.pi++; if (this.pi >= this.path.length) { if (this.o.loop) this.pi = 0; else if (this.o.onArrive) this.o.onArrive(this); } }
+      /* an aircraft flies the path, not from point to point (9-4 step 7-3): it chases a point a speed-dependent distance ahead along it,
+         so it turns onto the next leg before the corner instead of overshooting it, slows beforehand to what ~30 degrees of bank can turn,
+         and hands over to the next point once it is abreast of this one */
+      let cx = dx, cy = dy, cz = dz, cd = d, pur = null; if (this.air && this.type !== 'drone' && !G.oldTurn && !this.o.direct) { pur = this.pursue(p, d); cx = pur.x - this.pos.x; cy = pur.y - this.pos.y; cz = pur.z - this.pos.z; cd = Math.hypot(cx, cy, cz) || 1; }
+      if (d < (this.air ? 4 : 2) || (pur && pur.passed)) { this.pi++; if (this.pi >= this.path.length) { if (this.o.loop) this.pi = 0; else if (this.o.onArrive) this.o.onArrive(this); } }
       else {
         if (!this.air && this.o.yieldPeople !== false) { const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw); let block = false; const reach = this.size[2] + 2.5;
           for (const a of G.actors) { if (!a.alive || this.team === 'enemy' || (a.team !== 'civ' && !a.hero)) continue; const rx = a.pos.x - this.pos.x, rz = a.pos.z - this.pos.z; const f = rx * fx + rz * fz; if (f > 0 && f < reach && Math.abs(rx * fz - rz * fx) < this.size[0] + 0.8) { block = true; break; } }
@@ -6517,11 +6537,11 @@ class Vehicle {
           if (block) { this.yieldT = (this.yieldT || 0) + dt; if (this.yieldT > 2.5) { block = false; if (this.yieldT > 4.5) this.yieldT = 0; } } else this.yieldT = 0;
           this.yielding = block; }
         if (!this.yielding || this.air) {
-        const want = Math.atan2(-dx, -dz), cs0 = Math.abs(this.cs || 0), tracked = this.type === 'tank' || this.type === 'apc' || (this.type === 'bmp' && !this.o.k808);
+        const vh = Math.hypot(this.vel.x, this.vel.z), want = pur ? (vh > 8 ? Math.atan2(-this.vel.x, -this.vel.z) : Math.atan2(-cx, -cz)) : Math.atan2(-dx, -dz), cs0 = Math.abs(this.cs || 0), /* flying: the nose on where she is going (her velocity), on the aim point only when slow */ tracked = this.type === 'tank' || this.type === 'apc' || (this.type === 'bmp' && !this.o.k808);
         /* how fast it can swing round: aircraft freely; tracked vehicles pivot on the spot but slowly (one track forward, one back);
            wheeled ones only as fast as they roll (a turning circle about 5 m), so standing still they barely turn at all */
         const turn = G.oldTurn ? (this.air ? 1.2 : this.type === 'tank' ? 0.6 : 1.0) : this.air ? 1.2 : tracked ? (cs0 < 1.5 ? 0.35 : 0.6) : clamp(cs0 / 5, 0.07, 1.0); /* G.oldTurn: the old fixed rates, for comparison runs */
-        let dyaw; if (this.air) { const ys = this.ys || (this.ys = { x: 0, v: 0 }); dyaw = haSpring(ys, clamp(angDiff(this.yaw, want) * 1.5, -turn, turn), 3.0, 0.8, dt) * dt; /* a heavy airframe: the turn rate itself builds and eases */ } else dyaw = clamp(angDiff(this.yaw, want), -turn * dt, turn * dt);
+        let dyaw; if (this.air) { const ys = this.ys || (this.ys = { x: 0, v: 0 }), tr = pur ? Math.min(turn, 5.66 / Math.max(cs0, 4.7) + 0.08) : turn; /* a coordinated turn: no faster than ~30 degrees of bank allows at this speed */ dyaw = haSpring(ys, clamp(angDiff(this.yaw, want) * 1.5, -tr, tr), 3.0, 0.8, dt) * dt; /* a heavy airframe: the turn rate itself builds and eases */ } else dyaw = clamp(angDiff(this.yaw, want), -turn * dt, turn * dt);
         this.yaw += dyaw; this.yawRate = dyaw / Math.max(dt, 1e-4);
         // a point it cannot get round to (inside its circle, still well off the nose after a while): give it up rather than circle it for ever
         if (!this.air && !tracked && Math.abs(angDiff(this.yaw, want)) > 1.2 && d < 12) { this.offT = (this.offT || 0) + dt; if (this.offT > 5 && this.pi < this.path.length - 1) { this.pi++; this.offT = 0; } } else this.offT = 0;
@@ -6529,6 +6549,7 @@ class Vehicle {
         const turnMin = !this.air && !tracked && Math.abs(angDiff(this.yaw, want)) > 0.3 ? 1.1 : 0; /* wheels must roll to turn: never stall while pointing the wrong way */
         // speed builds up and bleeds off: no vehicle jumps to full speed or stops dead
         let want2 = Math.max(this.speed * (this.air ? 1 : 0.3 + 0.7 * align), Math.min(this.speed, turnMin));
+        if (pur) { want2 = Math.min(want2, pur.v); const vx = this.vel.x, vz = this.vel.z, vl = Math.hypot(vx, vz); if (vl > 3) { const sa = Math.abs(vx * cz - vz * cx) / (vl * Math.hypot(cx, cz) || 1); want2 = Math.min(want2, Math.max(6, Math.sqrt(5.66 * pur.Lc / (2 * Math.max(sa, 0.02))))); } } /* the bend it is in: no tighter than the bank allows */
         if (this.air && this.pi === this.path.length - 1 && !this.o.loop && !this.o.onArrive) want2 = Math.min(want2, Math.sqrt(2 * (this.o.acc ?? 3.5) * 0.7 * Math.max(0, d - 2)) + 0.5); /* a helicopter coming to a stop where it is going: it brakes into it (and flares), it does not stop dead */
         // never circle a waypoint: a point inside the turning circle gets approached slowly enough to turn onto it
         if (!this.air) { const ad = Math.abs(angDiff(this.yaw, Math.atan2(-dx, -dz))), tr = this.type === 'tank' ? 0.6 : 1.0; if (ad > 0.35) want2 = Math.min(want2, Math.max(0.8, tr * d * 0.45 / Math.max(0.3, Math.sin(Math.min(ad, 1.57))))); }
@@ -6561,7 +6582,7 @@ class Vehicle {
           else this.cs = Math.max(want2, this.cs - acc * 2 * clamp(0.35 - gap / 2, 0.35, 1) * dt); }
         const sp = this.cs;
         if (this.air) { /* the pilot asks for the new velocity at once (so the airframe leans into it now); the airframe answers about a quarter second behind */
-          const tv = this.tv || (this.tv = v3()), ac = this.acmd || (this.acmd = v3()), as = this.aS || (this.aS = v3()); tv.set(dx / d * sp, dy / d * sp, dz / d * sp);
+          const tv = this.tv || (this.tv = v3()), ac = this.acmd || (this.acmd = v3()), as = this.aS || (this.aS = v3()); tv.set(cx / cd * sp, cy / cd * sp, cz / cd * sp);
           { const fl = vehAir(this, dt); if (fl != null && this.pos.y < fl) { tv.y = Math.max(tv.y, Math.min(14, (fl - this.pos.y) * 1.2 + 1));
               const h = this.flyHit; if (h && h.up > 0) { const need = h.up / 9 + 0.8, k = clamp(h.t / need, 0.15, 1); tv.x *= k; tv.z *= k; } } } /* clear of buildings and ground ahead (07d-flight): climbs, and slows if it cannot climb in time */
           ac.subVectors(tv, this.vel).divideScalar(0.6); const lim = Math.max(5, acc * 2); if (ac.length() > lim) ac.setLength(lim);
@@ -11254,14 +11275,21 @@ function cityProps() {
 /* ---- set-piece helpers for the siege ---- */
 // fast jet pass: flies a straight line, drops bombs on targets it crosses
 function jetPass(from, to, o = {}) {
-  const pool = o.pool ? airPool('jet' + (o.color ?? '')) : null, j = (pool && pool.pop()) || makeJetMesh(o.color); j.voice = null; /* o.pool: reuse jets that have flown (only where nobody keeps hold of the returned jet) */ const a = v3(...from), b = v3(...to); flyLineLift(a, b, 9, 6); j.root.position.copy(a); j.root.lookAt(b); j.root.rotateY(Math.PI); G.world.add(j.root);
-  const L = a.distanceTo(b), sp = o.speed ?? 150; let t = 0, roared = false;
+  const pool = o.pool ? airPool('jet' + (o.color ?? '')) : null, j = (pool && pool.pop()) || makeJetMesh(o.color); j.voice = null; /* o.pool: reuse jets that have flown (only where nobody keeps hold of the returned jet) */ const a = v3(...from), b = v3(...to), L = a.distanceTo(b), sp = o.speed ?? 150; let t = 0, roared = false;
+  /* flown, not slid along a ruler (9-4 step 7-3): the ends stay where they were asked for, the middle weaves gently off the line (a
+     bombing run holds it straighter), and she banks into each bend as a coordinated turn would, her roll rate limited */
+  const yaw0 = Math.atan2(-(b.x - a.x), -(b.z - a.z)), rx = Math.cos(yaw0), rz = -Math.sin(yaw0), A = Math.min(L * 0.012, o.weave ?? rand(7, 13) * (o.bombs ? 0.3 : 1)), lam = rand(900, 1500), phi = rand(0, TAU);
+  const off = (s) => A * Math.sin(Math.PI * clamp(s / L, 0, 1)) * Math.sin(TAU * s / lam + phi); let roll = 0; const fw = v3(b.x - a.x, b.y - a.y, b.z - a.z).normalize(), look = v3();
+  flyLineLift(a, b, 9 + A, 6); j.root.position.copy(a); j.root.lookAt(b); j.root.rotateY(Math.PI); G.world.add(j.root);
   for (const [bx, bz, by] of o.bombs || []) { // time when the jet is over the target, plus fall time
     const k = clamp(((bx - a.x) * (b.x - a.x) + (bz - a.z) * (b.z - a.z)) / (L * L), 0, 1);
     setGameTimeout(() => { const p = v3(bx, by ?? G.groundAt(bx, bz) + 0.5, bz); SFX.whistle(p); setGameTimeout(() => { explode(p, { radius: 9, dmg: o.dmg ?? 220, vdmg: o.vdmg ?? 400, size: 2.6, noPlayer: !!o.noPlayer, noAlly: !!o.noAlly, src: o.src || null }); addEmitter(p.clone().add(v3(0, 1, 0)), 'fire', 1.2, 18, 40); addEmitter(p.clone().add(v3(0, 3, 0)), 'smoke', 1, 2, 60); }, 0.9); }, (k * L) / sp + 0.3);
   }
   G.updaters.push((dt) => {
-    t += dt; const k = Math.min(1, (t * sp) / L); j.root.position.lerpVectors(a, b, k);
+    t += dt; const k = Math.min(1, (t * sp) / L), s = k * L, w = off(s), d1 = (off(s + 5) - off(s - 5)) / 10, sa = s + sp * 0.3, y2 = (off(sa + 25) - 2 * off(sa) + off(sa - 25)) / 625;
+    j.root.position.lerpVectors(a, b, k); j.root.position.x += rx * w; j.root.position.z += rz * w;
+    const want = clamp(Math.atan(sp * sp * y2 / 9.8), -1.0, 1.0); roll += clamp(want - roll, -1.5 * dt, 1.5 * dt); /* roll right into a bend to the right; never faster than ~86 deg/s */
+    look.copy(j.root.position).add(fw).addScaledVector(v3(rx, 0, rz), d1); j.root.lookAt(look); j.root.rotateY(Math.PI); j.root.rotateZ(roll);
     if (!roared && j.root.position.distanceTo(P.pos) < 1200) { roared = true; j.voice = jetVoice(); }
     if (j.voice) j.voice.update(j.root.position, dt);
     if (Math.random() < 0.6) particle({ x: j.root.position.x, y: j.root.position.y, z: j.root.position.z, life: 0.6, size: 1.5, size1: 3, alpha: 0.15, color: [0.8, 0.8, 0.8] });
@@ -18625,7 +18653,7 @@ defMission({
         const pr = S.pressure({ from: [[-90, -330], [90, -330], [-90, -480], [90, -480], [0, -620]], to: () => [rand(-14, 14), P.pos.z - rand(35, 70)], tag: 'ave', max: 16, every: 0.9, heavy: 0.25, rush: 0.25 });
         S.later(6, () => S.sayBg('윤하린 중사', '고층 창가에 저격수! 표시합니다!', { dur: 2.4 }));
         // two gunships of theirs
-        S.later(46, async () => { await S.threat('heli', { x: -300, z: -700, path: [[-40, 54, -560], [40, 36, -420], [10, 42, -300], [-30, 38, -480]], line: '적 공격헬기 두 대! K21 뒤에서 대공미사일 꺼내십시오!' }); });
+        S.later(46, async () => { await S.threat('heli', { x: -300, z: -700, path: [[-40, 54, -560], [40, 44, -420], [10, 46, -300], [-30, 48, -480]], line: '적 공격헬기 두 대! K21 뒤에서 대공미사일 꺼내십시오!' }); });
         S.later(52, () => { const h = new Vehicle('aheli', 300, -760, { path: [[40, 44, -600], [-30, 38, -460], [20, 40, -360]], loop: true, speed: 22, armed: true, hp: 520 }); G.pyHeli2 = h; const mk = S.every(0.25, () => { if (!h.alive) { S.sayBg('윤하린 중사', '두 번째 헬기 격추!', { dur: 1.8 }); return true; } if (!G.threatV) G.objPos = h.pos.clone(); }); });
         await S.lead('park', [
           [4, -270, { run: true, say: ['박도현 중위', '멈추지 마라! 전차 뒤에 붙어서 쏘면서 간다!'], bg: true, until: pastTanks(-270) }],
