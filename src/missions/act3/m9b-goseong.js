@@ -106,7 +106,7 @@ function gsLandAir(S) {
      28 s apart (later 40) with two Osprey flights getting through in between; counted when the missile flies */
   const mp = () => { if (P.pos.z < -50 && downs < 3) return null; if (pend && G.time - pend < 40) return null; pend = 0;
     if (downs >= 5 || G.time - lastDown < (downs < 3 ? 28 : 40) || safe < (downs ? 2 : 0) || Math.random() > (downs < 3 ? 0.9 : 0.45)) { safe++; return null; } safe = 0; pend = G.time;
-    return { manpads: true, onLaunch: () => { downs++; lastDown = G.time; pend = 0; S.later(0.4, () => S.sayBg(pick(['레예스 상병', '밀러 일병', '브룩스 하사']), pick(['미사일! 오스프리 노린다!', '대공미사일! 마을에서 쐈다!', '옥상에서 미사일!']), { dur: 2 })); }, onDown: true }; }; /* (2026-12-18 user) the shout when the missile goes up stays; no call about the crash */
+    return { manpads: true, onLaunch: () => { downs++; lastDown = G.time; pend = 0; S.later(0.4, () => S.sayBg(pick(['레예스 상병', '밀러 일병', '브룩스 하사']), pick(['미사일! 오스프리 노린다!', '옥상에서 미사일!']), { dur: 2 })); }, onDown: true }; }; /* (2026-12-18 user) the shout when the missile goes up stays; no call about the crash */
   const shore = () => { const live = aliveEnemies().filter((e) => e.pos.z < -30 && e.pos.z > -130 && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) > 28);
     return live.length && Math.random() < 0.6 ? pick(live) : [rand(-110, 120), rand(-48, -70)]; };
   const inland = () => { let x = rand(-260, 260); if (Math.abs(x) < 30) x += Math.sign(x || 1) * 40; return [x, rand(-170, -440)]; };
