@@ -21,7 +21,7 @@ function subtitle(who, text, dur = 3, radio = false) { G.lastSubT = G.time;
   const kill = () => { d.classList.add('out'); setTimeout(() => line.remove(), 600); };
   if (radio) setTimeout(kill, dur * 1000 / Math.max(G.timeScale, 0.3)); else { clearTimeout(SUBT.say); SUBT.say = setTimeout(kill, dur * 1000 / Math.max(G.timeScale, 0.3)); }
 }
-function setObjective(text) { hud.obj.textContent = text || ''; hud.objBox.hidden = !text; if (text) { hud.objBox.classList.remove('flash'); void hud.objBox.offsetWidth; hud.objBox.classList.add('flash'); SFX.objective(); } }
+function setObjective(text) { hud.obj.textContent = text || ''; if (text) jumpMark(text); hud.objBox.hidden = !text; if (text) { hud.objBox.classList.remove('flash'); void hud.objBox.offsetWidth; hud.objBox.classList.add('flash'); SFX.objective(); } }
 let hintT = null;
 function hint(text, dur = 4) { hud.hint.innerHTML = text; hud.hint.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => hud.hint.classList.remove('on'), dur * 1000); }
 function toast(text) { hud.cp.textContent = text; hud.cp.classList.remove('on'); void hud.cp.offsetWidth; hud.cp.classList.add('on'); }

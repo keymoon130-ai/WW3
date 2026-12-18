@@ -76,7 +76,7 @@ function m10DoorGun() {
 function m10DoorAGL() {
   const M = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), gm = M(0x3a3d36, 0.5, 0.55), gd = M(0x1d1e1c, 0.55, 0.5), od = M(0x4d5238, 0.85, 0.1),
     glove = M(0x2a2a26, 0.9, 0), sleeve = M(0x55593f, 0.95, 0), brass = M(0xa9863a, 0.35, 0.75), olive = M(0x5a5f3e, 0.6, 0.2);
-  const g = new THREE.Group(); g.position.set(0.1, -0.4, -0.62); g.rotation.set(0.06, -0.04, 0); g.scale.setScalar(0.78); g.visible = false; camera.add(g); /* 0.78: at full size it hid too much of the view (2026-12-17 user) */ /* the K4 is squat: higher and further out than the M134 was, so its receiver, sight and our hands are in view */
+  const g = new THREE.Group(); g.position.set(0.1, -0.4, -0.62); g.rotation.set(0.06, -0.04, 0); g.scale.setScalar(0.78); g.visible = false; g.userData.missionView = true; camera.add(g); /* 0.78: at full size it hid too much of the view (2026-12-17 user) */ /* the K4 is squat: higher and further out than the M134 was, so its receiver, sight and our hands are in view */
   const rec = new THREE.Group(); g.add(rec);
   const B = (p, w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); p.add(me); return me; };
   const Cy = (p, r0, r1, h, m, x, y, z, rx = 0, ry = 0, rz = 0, n = 14) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, n), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); p.add(me); return me; };

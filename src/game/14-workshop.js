@@ -378,9 +378,15 @@ addEventListener('keydown', (e) => {
 /* a checkpoint inside one long phase (phase.jumps = [{ name, obj }]): the phase is started and played forward unseen, fast, as the
    test bot plays it (their men and armour die as they appear, we cannot be hurt, nothing on our side can be lost) until the objective
    reads obj. What we arrive at is the real state of the mission there, not a set-up imitation of it */
+/* the objective has just changed: if it is one of this phase's in-phase checkpoints (jumps) and further on than the last one, it becomes the checkpoint a death returns to */
+function jumpMark(text) {
+  if (G.jumping || !G.mission) return; const ph = G.mission.phases[G.phaseI]; if (!ph || !ph.jumps) return; const key = G.missionIdx + ':' + G.phaseI, had = G.jumpCp && G.jumpCp.key === key ? G.jumpCp.j : -1;
+  ph.jumps.forEach((J, j) => { if (j > had && !J.until && J.obj && text.includes(J.obj)) { G.jumpCp = { key, j }; } });
+  if (G.jumpCp && G.jumpCp.key === key && G.jumpCp.j > had) toast('체크포인트');
+}
 async function cpJump(mi, ph, j) {
-  const m = MISSIONS[mi], J = m.phases[ph].jumps[j]; startMission(mi, ph); const tok = G.token; /* not awaited: it resolves only when the mission ends; the token is taken at once */
-  await new Promise((r) => { const w = () => (G.token !== tok || (G.mode === 'play' && $('loading').hidden) ? r() : setTimeout(w, 50)); w(); }); if (G.token !== tok) return;
+  const m = MISSIONS[mi], J = m.phases[ph].jumps[j]; startMission(mi, ph); G.jumping = true; const tok = G.token; /* not awaited: it resolves only when the mission ends; the token is taken at once */
+  await new Promise((r) => { const w = () => (G.token !== tok || (G.mode === 'play' && $('loading').hidden) ? r() : setTimeout(w, 50)); w(); }); if (G.token !== tok) { G.jumping = false; return; }
   const b = $('skipBlack'), txt = b.textContent; b.textContent = `체크포인트로 빨리 감는 중… (${J.name})`; b.classList.add('on'); audioHold(true);
   const dt = 1 / 30, t0 = G.time; let i = 0;
   const reached = () => (J.until ? J.until() : $('objText').textContent.includes(J.obj));
@@ -391,6 +397,7 @@ async function cpJump(mi, ph, j) {
     if (i % 45 === 0) { for (const a of G.actors) if (a.alive && a.team === 'enemy' && !a.puppet && !a.passive) a.hurt(9999, PT); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') v.hurt(99999, 'explosive', PT); }
     G.time += dt; tick(dt, dt); for (let k = 0; k < 6; k++) await null; if (++i % 300 === 0) await new Promise((r) => setTimeout(r, 0));
   }
+  G.jumping = false; if (G.token === tok) G.jumpCp = { key: mi + ':' + ph, j };
   if (J.end && G.token === tok) J.end(); P.god = false; b.classList.remove('on'); b.textContent = txt; audioHold(false); hud.subs.innerHTML = '';
   if (G.token === tok) toast(G.time - t0 >= 1500 ? '체크포인트를 못 찾았어요: ' + J.name : '체크포인트: ' + J.name);
 }

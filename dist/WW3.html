@@ -9150,7 +9150,7 @@ function subtitle(who, text, dur = 3, radio = false) { G.lastSubT = G.time;
   const kill = () => { d.classList.add('out'); setTimeout(() => line.remove(), 600); };
   if (radio) setTimeout(kill, dur * 1000 / Math.max(G.timeScale, 0.3)); else { clearTimeout(SUBT.say); SUBT.say = setTimeout(kill, dur * 1000 / Math.max(G.timeScale, 0.3)); }
 }
-function setObjective(text) { hud.obj.textContent = text || ''; hud.objBox.hidden = !text; if (text) { hud.objBox.classList.remove('flash'); void hud.objBox.offsetWidth; hud.objBox.classList.add('flash'); SFX.objective(); } }
+function setObjective(text) { hud.obj.textContent = text || ''; if (text) jumpMark(text); hud.objBox.hidden = !text; if (text) { hud.objBox.classList.remove('flash'); void hud.objBox.offsetWidth; hud.objBox.classList.add('flash'); SFX.objective(); } }
 let hintT = null;
 function hint(text, dur = 4) { hud.hint.innerHTML = text; hud.hint.classList.add('on'); clearTimeout(hintT); hintT = setTimeout(() => hud.hint.classList.remove('on'), dur * 1000); }
 function toast(text) { hud.cp.textContent = text; hud.cp.classList.remove('on'); void hud.cp.offsetWidth; hud.cp.classList.add('on'); }
@@ -10323,10 +10323,12 @@ async function startMission(idx, phase = 0, keepSub = false) {
   const m = MISSIONS[idx]; if (!m) return;
   lockPointer(); initAudio(); stopMusic();
   abortScripts(); G.token++; const tok = G.token;
+  for (const c of [...camera.children]) if (c.userData.missionView) camera.remove(c); /* a mission's own view model (북쪽으로 door K4): its cleanup ran from an updater, which a restart wipes first, so every F3/retry left one more on screen */
   G.pShotT = -9; P.spin = 0; MS.l = MS.r = false; /* the last mission's shot time outlived it: a new clock read it as firing right now (the door gun roared at the start) */
   if (m.id === 'p' && phase === 0) { try { store.set('tumen_fallen', []); } catch (e) {} }
   if (m.id === 'p' && phase === 0 && !G.testMode && !window.__skipNews) { hideScreens(); await playNews(); if (tok !== G.token) return; }
   if (!keepSub || !G.cpSub || G.cpSub.key !== idx + ':' + phase) G.cpSub = null;
+  if (!keepSub || !G.jumpCp || G.jumpCp.key !== idx + ':' + phase) G.jumpCp = null; /* the furthest in-phase checkpoint (phase.jumps) reached: a retry fast-forwards to it */
   G.mission = m; G.missionIdx = idx; G.phaseI = phase;
   if (G.ffwd) endFfwd(); if (G.onLeave) { G.onLeave(); G.onLeave = null; } if (G.envReset) { G.envReset(); G.envReset = null; } G.realism = false; G.skipHold = 0; G.sqMarks = null; G.gunCam = false; G.beatFov = 0; G.gunCamPod = null; G.gunCamCockpit = null; G.atBox = null; G.worryT = G.ammoT = G.praiseT = G.multiT = -99; G.killTimes = []; G.chats = 0; G.inCredits = false; { const cr = $('credits'); if (cr) { cr.hidden = true; cr.classList.remove('on'); } }
   G.strikeMode = null; G.strictDetour = false; G.m7war = null; G.camTilt = null; G.rideMiss = false; G.viewAir = null; G.camHook = null; G.m7radio = null; G.m7squads = null; G.m7sqOn = false; G.m7sky = false; G.smash = null; G.ridersName = null; G.armorFree = false; G.armorHold = false; G.vehWalls = false; G.swayMul = 1; G.vehSlope = false; G.seoulCollapse = null; G.crush = []; G.crushOn = false; G.crushers = [];
@@ -10550,7 +10552,7 @@ function bindMenus() {
   $('btnPauseSettings').onclick = () => openScreen('settings');
   $('btnIntel').onclick = () => { renderIntel(); openScreen('intel'); };
   $('btnQuit').onclick = () => toMenu();
-  $('btnRetry').onclick = () => startMission(G.missionIdx, G.phaseI, true);
+  $('btnRetry').onclick = () => { const J = G.jumpCp; if (J && J.key === G.missionIdx + ':' + G.phaseI) cpJump(G.missionIdx, G.phaseI, J.j); else startMission(G.missionIdx, G.phaseI, true); }; /* inside one long phase (북쪽으로's flight) a death goes back to the last in-phase checkpoint, not to the phase start */
   $('btnRetryStart').onclick = () => startMission(G.missionIdx, 0);
   $('btnFailQuit').onclick = () => toMenu();
   $('btnNext').onclick = () => startMission(G.missionIdx + 1);
@@ -17658,7 +17660,7 @@ function m10DoorGun() {
 function m10DoorAGL() {
   const M = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), gm = M(0x3a3d36, 0.5, 0.55), gd = M(0x1d1e1c, 0.55, 0.5), od = M(0x4d5238, 0.85, 0.1),
     glove = M(0x2a2a26, 0.9, 0), sleeve = M(0x55593f, 0.95, 0), brass = M(0xa9863a, 0.35, 0.75), olive = M(0x5a5f3e, 0.6, 0.2);
-  const g = new THREE.Group(); g.position.set(0.1, -0.4, -0.62); g.rotation.set(0.06, -0.04, 0); g.scale.setScalar(0.78); g.visible = false; camera.add(g); /* 0.78: at full size it hid too much of the view (2026-12-17 user) */ /* the K4 is squat: higher and further out than the M134 was, so its receiver, sight and our hands are in view */
+  const g = new THREE.Group(); g.position.set(0.1, -0.4, -0.62); g.rotation.set(0.06, -0.04, 0); g.scale.setScalar(0.78); g.visible = false; g.userData.missionView = true; camera.add(g); /* 0.78: at full size it hid too much of the view (2026-12-17 user) */ /* the K4 is squat: higher and further out than the M134 was, so its receiver, sight and our hands are in view */
   const rec = new THREE.Group(); g.add(rec);
   const B = (p, w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); p.add(me); return me; };
   const Cy = (p, r0, r1, h, m, x, y, z, rx = 0, ry = 0, rz = 0, n = 14) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, n), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); p.add(me); return me; };
@@ -22872,9 +22874,15 @@ addEventListener('keydown', (e) => {
 /* a checkpoint inside one long phase (phase.jumps = [{ name, obj }]): the phase is started and played forward unseen, fast, as the
    test bot plays it (their men and armour die as they appear, we cannot be hurt, nothing on our side can be lost) until the objective
    reads obj. What we arrive at is the real state of the mission there, not a set-up imitation of it */
+/* the objective has just changed: if it is one of this phase's in-phase checkpoints (jumps) and further on than the last one, it becomes the checkpoint a death returns to */
+function jumpMark(text) {
+  if (G.jumping || !G.mission) return; const ph = G.mission.phases[G.phaseI]; if (!ph || !ph.jumps) return; const key = G.missionIdx + ':' + G.phaseI, had = G.jumpCp && G.jumpCp.key === key ? G.jumpCp.j : -1;
+  ph.jumps.forEach((J, j) => { if (j > had && !J.until && J.obj && text.includes(J.obj)) { G.jumpCp = { key, j }; } });
+  if (G.jumpCp && G.jumpCp.key === key && G.jumpCp.j > had) toast('체크포인트');
+}
 async function cpJump(mi, ph, j) {
-  const m = MISSIONS[mi], J = m.phases[ph].jumps[j]; startMission(mi, ph); const tok = G.token; /* not awaited: it resolves only when the mission ends; the token is taken at once */
-  await new Promise((r) => { const w = () => (G.token !== tok || (G.mode === 'play' && $('loading').hidden) ? r() : setTimeout(w, 50)); w(); }); if (G.token !== tok) return;
+  const m = MISSIONS[mi], J = m.phases[ph].jumps[j]; startMission(mi, ph); G.jumping = true; const tok = G.token; /* not awaited: it resolves only when the mission ends; the token is taken at once */
+  await new Promise((r) => { const w = () => (G.token !== tok || (G.mode === 'play' && $('loading').hidden) ? r() : setTimeout(w, 50)); w(); }); if (G.token !== tok) { G.jumping = false; return; }
   const b = $('skipBlack'), txt = b.textContent; b.textContent = `체크포인트로 빨리 감는 중… (${J.name})`; b.classList.add('on'); audioHold(true);
   const dt = 1 / 30, t0 = G.time; let i = 0;
   const reached = () => (J.until ? J.until() : $('objText').textContent.includes(J.obj));
@@ -22885,6 +22893,7 @@ async function cpJump(mi, ph, j) {
     if (i % 45 === 0) { for (const a of G.actors) if (a.alive && a.team === 'enemy' && !a.puppet && !a.passive) a.hurt(9999, PT); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') v.hurt(99999, 'explosive', PT); }
     G.time += dt; tick(dt, dt); for (let k = 0; k < 6; k++) await null; if (++i % 300 === 0) await new Promise((r) => setTimeout(r, 0));
   }
+  G.jumping = false; if (G.token === tok) G.jumpCp = { key: mi + ':' + ph, j };
   if (J.end && G.token === tok) J.end(); P.god = false; b.classList.remove('on'); b.textContent = txt; audioHold(false); hud.subs.innerHTML = '';
   if (G.token === tok) toast(G.time - t0 >= 1500 ? '체크포인트를 못 찾았어요: ' + J.name : '체크포인트: ' + J.name);
 }

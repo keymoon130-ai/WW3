@@ -46,7 +46,7 @@ function bindMenus() {
   $('btnPauseSettings').onclick = () => openScreen('settings');
   $('btnIntel').onclick = () => { renderIntel(); openScreen('intel'); };
   $('btnQuit').onclick = () => toMenu();
-  $('btnRetry').onclick = () => startMission(G.missionIdx, G.phaseI, true);
+  $('btnRetry').onclick = () => { const J = G.jumpCp; if (J && J.key === G.missionIdx + ':' + G.phaseI) cpJump(G.missionIdx, G.phaseI, J.j); else startMission(G.missionIdx, G.phaseI, true); }; /* inside one long phase (북쪽으로's flight) a death goes back to the last in-phase checkpoint, not to the phase start */
   $('btnRetryStart').onclick = () => startMission(G.missionIdx, 0);
   $('btnFailQuit').onclick = () => toMenu();
   $('btnNext').onclick = () => startMission(G.missionIdx + 1);
