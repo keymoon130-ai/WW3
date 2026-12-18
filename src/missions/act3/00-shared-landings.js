@@ -78,8 +78,8 @@ function airPass(kind, from, to, o = {}) {
   G.updaters.push((dt) => {
     if (D && D.phase === 2) return airDown(m, D, dt, snd, spin);
     if (D && D.phase === 0 && s > L * 0.22 && G.mode === 'play') { const pv = m.root.position.clone().project(camera), mp = m.root.position, dc = mp.distanceTo(camera.position), seen = pv.z < 1 && Math.abs(pv.x) < 0.65 && Math.abs(pv.y) < 0.7;
-      /* o.beach = [z0, z1]: hit only over that strip (the open beach, where the fall is seen), and only while on screen */
-      if (o.beach ? mp.z > o.beach[0] && mp.z < o.beach[1] && P.pos.z > o.beach[0] - 15 && dc < 900 && seen : seen && dc < 900) { D.phase = 1; (o.flak ? airFlak : airManpads)(m, D, o, () => { D.phase = 2; D.vel = v3(-Math.sin(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2)), 0, -Math.cos(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2))).multiplyScalar(v); if (o.onHit) o.onHit(); }); } }
+      /* o.beach = [z0, z1]: the missile goes up while she is over that strip on her way in (the surf), so it meets her over the sand; only while we are on the beach */
+      if (o.beach ? mp.z > o.beach[0] && mp.z < o.beach[1] && P.pos.z > -60 && dc < 700 : seen && dc < 900) { D.phase = 1; (o.flak ? airFlak : airManpads)(m, D, o, () => { D.phase = 2; D.vel = v3(-Math.sin(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2)), 0, -Math.cos(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2))).multiplyScalar(v); if (o.onHit) o.onHit(); }); } }
     t += dt; const vc = sp * (0.85 + 0.15 * smooth(clamp(s / (L * 0.25), 0, 1))), aF = dt > 0 ? (vc - v) / dt : 0; v = vc; s += v * dt; const k = Math.min(1, s / L);
     const la = s + v * 0.25, h = 6, y1 = (off(la + h) - off(la - h)) / (2 * h), y2 = (off(la + h) - 2 * off(la) + off(la - h)) / (h * h), d1 = (off(s + 1) - off(s - 1)) / 2; /* the bend a quarter second ahead, and the heading now */
     base.lerpVectors(a, b, k); const o2 = heliAtt(att, dt, aF, v * v * y2, v, { calm: 0.8 }), w = off(s);
@@ -141,8 +141,8 @@ function airDown(m, D, dt, snd, spin) {
   else { r.rotation.x = -Math.min(1.15, D.t * 0.38); r.rotation.z = Math.sin(D.t * 1.7) * 0.2; } /* nose down, steeper all the way */
   spin(dt * (mode === 'tail' ? 0.4 : 0.25)); const h1 = hp(); for (const e of D.trail) e.pos.copy(h1); snd.at(p, 60, 0.9);
   if (p.distanceTo(D.lp) > 4) { skyTrail(D.lp, p, { step: 3, life: rand(25, 45), s0: 5, s1: 18, c: SMOKE_C, a: 0.35 }); D.lp.copy(p); } /* the smoke of its fall hangs in the sky */
-  const gy = G.groundAt(p.x, p.z), hit = p.y <= gy + 1 || (D.t > 0.3 && rayWorld(p.clone().add(v3(0, 1, 0)), v3(0, -1, 0), 2.5).c);
-  if (hit || D.t > 20 || G.mode !== 'play') { for (const e of D.trail) e.life = 0.01; if (hit) { explode(p.clone(), { noPlayer: true, noAlly: true, radius: 10, dmg: 80, size: 3.8 }); SFX.explosion(p, 2.5); addEmitter(p.clone().add(v3(0, 1, 0)), 'fire', 1.8, 30, 90); skyColumn(p.clone().add(v3(0, 3, 0)), 75, 1.2); skyDebris(p.clone().add(v3(0, 2, 0)), v3(D.vel.x, 12, D.vel.z), 6, { fire: 0.9 }); }
+  const gy = Math.max(G.groundAt(p.x, p.z), G.waterY ?? -1e9), wet = G.waterY != null && G.groundAt(p.x, p.z) < G.waterY, hit = p.y <= gy + 1 || /* on the water it bursts at the surface, not on the sea bed out of sight */ (D.t > 0.3 && rayWorld(p.clone().add(v3(0, 1, 0)), v3(0, -1, 0), 2.5).c);
+  if (hit || D.t > 20 || G.mode !== 'play') { for (const e of D.trail) e.life = 0.01; if (hit) { if (wet && FX.splash) { FX.splash(p.clone(), 9); FX.splash(p.clone().add(v3(rand(-6, 6), 0, rand(-6, 6))), 6); } explode(p.clone(), { noPlayer: true, noAlly: true, radius: 10, dmg: 80, size: 3.8 }); SFX.explosion(p, 2.5); addEmitter(p.clone().add(v3(0, 1, 0)), 'fire', 1.8, 30, 90); skyColumn(p.clone().add(v3(0, 3, 0)), 75, 1.2); skyDebris(p.clone().add(v3(0, 2, 0)), v3(D.vel.x, 12, D.vel.z), 6, { fire: 0.9 }); }
     G.world.remove(r); snd.stop(); return true; } /* the wreck is not flown again */
 }
 /* aircraft that have flown their pass wait here to fly the next: building a gunship or a tiltrotor costs a frame hitch, and the

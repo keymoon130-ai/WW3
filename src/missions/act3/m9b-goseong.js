@@ -104,9 +104,8 @@ function gsLandAir(S) {
   /* (2026-12-18 user: "I never saw one fall") one is only sent while our view takes in the beach or the sea (in the ACV hatch, or looking
      along the shore), one at a time; it crosses that view low over the sand (cr below) and is only hit while it is ON screen. Downs at least
      28 s apart (later 40) with two Osprey flights getting through in between; counted when the missile flies */
-  const viewBeach = () => { const f = v3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), c = camera.position; return f.z < -0.15 ? clamp((c.z + 80) / -f.z, 90, 220) : 180; }; /* looking inland: just over the first row of houses (low ones - the fall stays in sight); along the shore or out to sea: 180 m out over the sand or the surf */
   const mp = () => { if (P.pos.z < -50 && downs < 3) return null; if (pend && G.time - pend < 40) return null; pend = 0;
-    if (downs >= 5 || G.time - lastDown < (downs < 3 ? 28 : 40) || safe < (downs ? 2 : 0) || !viewBeach() || Math.random() > (downs < 3 ? 0.9 : 0.45)) { safe++; return null; } safe = 0; pend = G.time;
+    if (downs >= 5 || G.time - lastDown < (downs < 3 ? 28 : 40) || safe < (downs ? 2 : 0) || Math.random() > (downs < 3 ? 0.9 : 0.45)) { safe++; return null; } safe = 0; pend = G.time;
     return { manpads: true, onHit: () => S.later(0.5, () => { if (G.mode === 'play') S.sayBg(pick(['레예스 상병', '밀러 일병']), pick(['오스프리 맞았다!', '떨어진다!']), { dur: 1.6 }); }), /* short, as it is said (2026-12-18 user) */ onLaunch: () => { downs++; lastDown = G.time; pend = 0; S.later(0.4, () => S.sayBg(pick(['레예스 상병', '밀러 일병', '브룩스 하사']), pick(['미사일! 오스프리 노린다!', '대공미사일! 마을에서 쐈다!', '옥상에서 미사일!']), { dur: 2 })); },
       onDown: true }; };
   const shore = () => { const live = aliveEnemies().filter((e) => e.pos.z < -30 && e.pos.z > -130 && Math.hypot(e.pos.x - P.pos.x, e.pos.z - P.pos.z) > 28);
@@ -128,9 +127,10 @@ function gsLandAir(S) {
         const m0 = k === n - 1 ? mp() : null; /* no radio call for it (2026-12-18 user) */
         /* the one that will be hit flies down the beach, low over the sand and the surf, and is hit there (o.beach), so it falls on the
            open beach or into the sea where it is seen - not over the town where the houses hide it (2026-12-18 user) */
-        const cr = m0 ? (() => { const f = v3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), sd = v3(-f.z, 0, f.x), dir = pick([-1, 1]), c = camera.position, d = viewBeach() || 250, yb = rand(34, 46); m0.beach = [-170, 330];
-          const C = v3(c.x + f.x * d, yb, c.z + f.z * d), a = C.clone().addScaledVector(sd, -dir * rand(380, 480)), b = C.clone().addScaledVector(sd, dir * 700); a.z = clamp(a.z, -150, 320); b.z = clamp(b.z, -150, 320); a.y = yb; b.y = yb + rand(2, 6);
-          return [a.toArray(), b.toArray()]; /* across the middle of our view, low over the sand or the surf: in sight for ten seconds or more */ })() : null;
+        /* (2026-12-18 user: "just make it blow when it passes over the beach") the one to be hit comes in from the sea close by us, and the
+           missile meets it as it crosses the sand (o.beach: launched over the surf on the way in) */
+        const cr = m0 ? (() => { const xb = P.pos.x + pick([-1, 1]) * rand(25, 80), yb = rand(34, 46); m0.beach = [-20, 70];
+          return [[xb, yb, Math.max(P.pos.z, 0) + rand(480, 600)], [xb + rand(-60, 60), yb + rand(4, 12), -1300]]; })() : null;
         airPass('osprey', cr ? cr[0] : [x, y, sea + k * rand(20, 60)], cr ? cr[1] : [x + rand(-180, 60), y + rand(4, 18), -1300], Object.assign({ tilt: rand(0.8, 1.05), speed: rand(40, 50) }, m0 || {})); }); }
     else if (r === 3) { // a pair of Cobras along the beach, low over the surf, raking the front as they go
       const dir = Math.random() < 0.5 ? 1 : -1, z0 = rand(18, 60); for (let k = 0; k < 2; k++) S.later(k * rand(0.7, 1.3), () => { const y = rand(20, 32), z = z0 + k * rand(10, 22);
