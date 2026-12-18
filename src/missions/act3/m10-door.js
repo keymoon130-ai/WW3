@@ -77,17 +77,23 @@ function m10DoorGun() {
    door holding 'doorgl'. Its pivot is a fixed point of the airframe (found once, from where it hangs in front of us), so it rides the
    cabin's bank and pitch with the floor instead of floating with the view; it still swings to where we look. Each round kicks the
    receiver back on its cradle; a wisp from the muzzle after a burst. Leaves the camera when the mission ends (missionView) */
+const _aglV = new THREE.Vector3(), _aglQ = new THREE.Quaternion(), _aglP = new THREE.Vector3();
 function doorAGL(root) {
   const GUN = m10DoorAGL(), tok = G.token; let mount = null; const riding = () => P.ride && P.ride.obj === root;
   G.updaters.push((dt) => { if (G.token !== tok || G.mode === 'menu') { if (GUN.g.parent) camera.remove(GUN.g); return true; }
-    const on = riding() && curId() === 'doorgl' && !G.cut && !G.lookAt && P.alive; GUN.g.visible = on; if (!on) return;
+    const on = riding() && curId() === 'doorgl' && !G.cut && P.alive; GUN.g.visible = on; if (!on) return;
     const k = G.aglKick || 0; GUN.rec.position.z = 0.055 * k * k; GUN.rec.rotation.x = 0.04 * k; G.aglKick = Math.max(0, k - dt * 9); GUN.flash.visible = k > 0.72; if (GUN.flash.visible) { GUN.flash.rotation.z = rand(0, TAU); const q = rand(0.8, 1.3); GUN.flash.scale.set(q, q, q); }
     G.extMuzzle = () => GUN.muz.getWorldPosition(v3());
     const sinceShot = G.time - (G.pShotT ?? -9); if (sinceShot > 0.3 && sinceShot < 2 && Math.random() < 0.12) { const m = GUN.muz.getWorldPosition(v3()), v = P.ride.vel || v3(); particle({ x: m.x, y: m.y, z: m.z, vx: v.x, vy: 0.4, vz: v.z, life: 1.2, size: 0.15, size1: 0.7, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } });
   G.camHook = () => { if (G.token !== tok) { G.camHook = null; if (GUN.g.parent) camera.remove(GUN.g); return; } if (!riding() || curId() !== 'doorgl') { GUN.g.visible = false; return; } if (!GUN.g.visible) return;
     camera.updateMatrixWorld(); root.updateMatrixWorld();
     if (!mount) { const sc = root.scale.x, eh = camera.position.distanceTo(P.pos) / sc, S0 = P.ride.off; mount = v3(S0[0] - 0.56 / sc, S0[1] + eh - 0.47 / sc, S0[2] - 0.1 / sc); } /* from the seat facing the left door (local -x): half a metre out, below the eye */
-    const w = root.localToWorld(mount.clone()), l = camera.worldToLocal(w), firing = G.time - (G.pShotT || -9) < 0.06;
+    /* the pintle swings with where we look (up to 75 degrees either side of straight out of the door), so looking back at something the
+       gun comes round with us instead of being left at the door */
+    const fl = camera.getWorldDirection(_aglV).applyQuaternion(root.getWorldQuaternion(_aglQ).invert()); let a = Math.atan2(fl.z, -fl.x); a = clamp(a, -1.3, 1.3);
+    const vx = -Math.cos(a), vz = Math.sin(a), sc = root.scale.x, eh0 = mount.y, S0x = P.ride.off[0], S0z = P.ride.off[2];
+    const mp = _aglP.set(S0x + vx * 0.56 / sc + (-vz) * 0.1 / sc, eh0, S0z + vz * 0.56 / sc + vx * 0.1 / sc);
+    const w = root.localToWorld(mp), l = camera.worldToLocal(w), firing = G.time - (G.pShotT || -9) < 0.06;
     GUN.g.position.set(l.x + (firing ? rand(-0.005, 0.005) : 0), l.y + (firing ? rand(-0.005, 0.005) : 0), l.z + (firing ? 0.012 : 0)); };
   return GUN;
 }

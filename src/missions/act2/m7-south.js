@@ -469,7 +469,7 @@ function m7LookBack(S, H) {
       /* (2026-12-18 user, with a picture) the head turned back out of the door at about 145 degrees off the nose, a little down: the
          cabin wall and the door post on the left, 서울역 out on the right. It follows the station only inside that window */
       G.lookAt = () => { const a = Math.atan2(-(tgt.x - H.pos.x), -(tgt.z - H.pos.z)), r = clamp(angDiff(H.yaw, a), 2.2, 2.65), y = H.yaw + r, e = camera.position, d = Math.hypot(tgt.x - e.x, tgt.z - e.z), p = clamp(Math.atan2(tgt.y - e.y, d), -0.36, -0.2);
-        return door.set(e.x - Math.sin(y) * 100, e.y + Math.tan(p) * 100, e.z - Math.cos(y) * 100); }; document.body.classList.add('cine'); P.god = true; }
+        return door.set(e.x - Math.sin(y) * 100, e.y + Math.tan(p) * 100, e.z - Math.cos(y) * 100); };  P.god = true; }
     if (down == null && typeof SS !== 'undefined' && SS.down) down = G.time;
     if (back == null && ((down != null && G.time - down > 5) || G.time - t0 > 19)) { back = G.time; G.lookK = 2.8; G.lookAt = () => door.set(H.pos.x + Math.cos(H.yaw) * -100, H.pos.y - 25, H.pos.z - Math.sin(H.yaw) * -100); }
     if (back != null && G.time - back > 1.5) { G.lookAt = null; G.lookK = 0; document.body.classList.remove('cine'); P.god = false; return true; } });
