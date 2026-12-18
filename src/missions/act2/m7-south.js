@@ -457,3 +457,74 @@ function m7Shells(S, H, list, o = {}) {
         m7Debris(q.to, q.n, 30, 1.5); addEmitter(q.to.clone().addScaledVector(q.n, 0.6), 'smoke', 1.8, 8, 50); if (Math.random() < 0.5) addEmitter(q.to.clone().addScaledVector(q.n, 0.4), 'fire', 0.8, 10, 30); } } });
   return { stop() { S.stop(ev); } };
 }
+
+/* off the square: as she lifts and noses south our head is turned for us (G.lookAt: the mouse does nothing, the aircraft keeps its course)
+   back over the open door to 서울역 while their jets come in low and it comes down; a few seconds of it, then the head comes round to the
+   door again and is ours. Letterboxed like a cut. 2026-12-18 user */
+function m7LookBack(S, H) {
+  const tok = G.token, c = G.ssC || rtAt(RT.sSta + 10, -110), tgt = v3(c.x, 12, c.z), door = v3(); let t0 = null, down = null, back = null;
+  G.updaters.push(() => { if (G.token !== tok || G.mode === 'menu') { G.lookAt = null; document.body.classList.remove('cine'); return true; }
+    if (!P.ride || P.ride.obj !== H.root) { if (t0 != null) { G.lookAt = null; document.body.classList.remove('cine'); P.god = false; return true; } return; }
+    if (t0 == null) { const rel = angDiff(H.yaw, Math.atan2(-(tgt.x - H.pos.x), -(tgt.z - H.pos.z))); if ((H.cp || H.pos).y < 6 || rel < 0.45 || rel > 2.6) return; /* only once it is out of the open door: the other way is the cabin wall */ t0 = G.time; G.lookK = 2.2; G.lookAt = () => tgt; document.body.classList.add('cine'); P.god = true; }
+    if (down == null && typeof SS !== 'undefined' && SS.down) down = G.time;
+    if (back == null && ((down != null && G.time - down > 3.6) || G.time - t0 > 14)) { back = G.time; G.lookK = 2.8; G.lookAt = () => door.set(H.pos.x + Math.cos(H.yaw) * -100, H.pos.y - 25, H.pos.z - Math.sin(H.yaw) * -100); }
+    if (back != null && G.time - back > 1.5) { G.lookAt = null; G.lookK = 0; document.body.classList.remove('cine'); P.god = false; return true; } });
+}
+
+/* the way out down the 경부선 (2026-12-18 user "헬기 후퇴때 고속 유탄발사기 쏘면서 건물 옥상에 있는 적군의 박격포나 적군 옥상 진지,
+   철길 위에 고정된 자주포 등을 격파하면서 가는거야"): along the east side of the tracks, every ~170 m, a mortar crew on a roof, an MG nest
+   on a roof, or a self-propelled gun parked on the rails, all firing north at the city we left. Called out as we come up on them; nothing
+   waits for them (what we miss we leave behind) */
+function m7RetreatTargets(S, H, z0, z1) {
+  const tok = G.token, list = [], yong = v3(-145, 0, -1660);
+  const roofAt = (z) => { const rx = hrX(-143.5, z); let best = null;
+    for (const c of colsIn(rx + 30, z - 70, rx + 150, z + 70, [])) { const top = c.max.y, w = c.max.x - c.min.x, d = c.max.z - c.min.z; if (top < 9 || top > 24 || w < 13 || d < 10 || c.min.x < rx + 34) continue; /* well below our 38-50 m: from level the parapet hides the whole roof */
+      const cz = clamp(z, c.min.z + 4, c.max.z - 4), x = c.min.x + 6.5, score = (x - rx) + Math.abs(cz - z) * 0.6; if (!best || score < best.s) best = { s: score, x, y: top, z: cz }; }
+    return best; };
+  const kinds = ['mortar', 'spg', 'nest'];
+  for (let z = z0, k = 0; z < z1; z += rand(150, 190), k++) {
+    if (Math.hypot(hrX(-143.5, z) - yong.x, z - yong.z) < 620) continue; /* the roof fight at 용산 is its own */
+    let kind = kinds[k % 3], at = null;
+    if (kind !== 'spg') { at = roofAt(z); if (!at) kind = 'spg'; }
+    if (kind === 'spg') { const x = hrX(-143.5 + rand(18, 25), z); at = { x, y: G.groundAt(x, z), z }; }
+    list.push({ kind, at, z, called: false, done: false });
+  }
+  for (const T of list) {
+    const tag = 'rt' + list.indexOf(T), face = v3(T.at.x, T.at.y, T.at.z - 100);
+    if (T.kind === 'nest') T.men = m10Nest(tag, T.at.x, T.at.y, T.at.z, v3(hrX(-143.5, T.at.z), T.at.y, T.at.z - 40));
+    else if (T.kind === 'mortar') { T.mort = m7Mortar(T.at.x, T.at.y, T.at.z); T.men = []; for (let i = 0; i < 3; i++) { const a = enemy(T.at.x + rand(-1.6, 1.6), T.at.z + rand(0.6, 2.2), { tag, y: T.at.y, hold: true, view: 300, noShoot: i < 2, crouch: i === 0 }); a.yaw = Math.atan2(-(face.x - a.pos.x), -(face.z - a.pos.z)); T.men.push(a); } }
+    else { const v = new Vehicle('tank', T.at.x, T.at.z, { team: 'enemy', speed: 0, armed: false, hp: 600, noDetour: true, color: 0x666b62 }); v.yaw = rand(-0.2, 0.2); v.m.root.rotation.y = v.yaw; v.stopped = true; v.path = null; m7Spg(v); if (v.m.turret) v.m.turret.rotation.y = rand(-0.25, 0.25); T.v = v; } }
+  /* each one: fires north while we are near; called out once as we come up on it; a mortar's crew gone, its ammunition goes up */
+  const lines = { mortar: [['윤하린 중사', '왼쪽 옥상! 박격포입니다!'], ['리선우 병장', '저 옥상, 박격포 사수입네다!']], nest: [['한지운 하사', '왼쪽 건물 옥상, 기관총 진지!'], ['윤하린 중사', '옥상 진지! 쓸어버려!']], spg: [['한지운 하사', '철길 위에 자주포! 쏴, 한준아!'], ['리선우 병장', '선로에 자주포입네다! 박살 내십시오!']] };
+  const used = { mortar: 0, nest: 0, spg: 0 };
+  G.updaters.push((dt) => { if (G.token !== tok || G.mode === 'menu') return true; if (G.mode !== 'play') return; const hz = (H.cp || H.pos).z, aboard = P.ride && P.ride.obj === H.root; let mk = null;
+    for (const T of list) { const alive = T.kind === 'spg' ? T.v.alive : T.men.some((a) => a.alive), ahead = T.at.z - hz;
+      if (!alive && !T.done) { T.done = true; if (T.kind === 'mortar') m7MortarBlow(T.mort); }
+      if (!alive) continue;
+      if (aboard && ahead > -60 && ahead < 520 && (!mk || ahead < mk.ahead)) mk = { ahead, T };
+      if (aboard && !T.called && ahead < 380 && ahead > 40) { T.called = true; const l = lines[T.kind][used[T.kind]++ % 2]; if (!G.lookAt) S.sayBg(l[0], l[1], { dur: 2 }); }
+      if (Math.abs(ahead) < 700 && Math.random() < dt / (T.kind === 'nest' ? 99 : T.kind === 'mortar' ? 4.5 : 6)) m7TargetFire(T); }
+    S.mark(mk ? v3(mk.T.at.x, mk.T.at.y + 1, mk.T.at.z) : null);
+    if (!aboard || hz > z1 + 200) { S.mark(null); return true; } });
+  G.m7rt = list; return list;
+}
+/* a 82 mm mortar dug in on a roof: base plate, tube at 50°, bipod, a ring of sandbags, ammunition boxes */
+function m7Mortar(x, y, z) {
+  const g = new THREE.Group(); g.position.set(x, y, z); G.world.add(g); const m = mat('m7mort', { color: 0x3c4236, rough: 0.7, metal: 0.3 }), sb = mat('m10Sand', { color: 0x8a7d5e, rough: 1 }), box = mat('m7ammo', { color: 0x4e5638, rough: 0.9 });
+  const add = (geo, mm, px, py, pz, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(geo, mm); me.position.set(px, py, pz); me.rotation.set(rx, ry, rz); me.castShadow = true; g.add(me); return me; };
+  add(new THREE.CylinderGeometry(0.34, 0.38, 0.06, 12), m, 0, 0.03, 0);
+  const tube = new THREE.Group(); tube.position.set(0, 0.06, 0); tube.rotation.x = 0.7; g.add(tube); /* leaning north (-z): the tube's top end toward the city */
+  { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 1.3, 10), m); t.position.y = 0.65; t.castShadow = true; tube.add(t); }
+  for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.018, 0.018, 0.95, 5), m, sx * 0.22, 0.4, -0.5, -0.35, 0, sx * 0.3);
+  for (const [dx, dz, r] of [[0, 1.4, 0], [-1.3, 0.4, 1.3], [1.3, 0.4, -1.3], [-0.9, -1.1, 0.6]]) add(new THREE.BoxGeometry(2.0, 0.5, 0.7), sb, dx, 0.25, dz, 0, r, 0);
+  for (let i = 0; i < 3; i++) add(new THREE.BoxGeometry(0.55, 0.28, 0.32), box, 0.8 + i * 0.1, 0.14 + (i === 2 ? 0.28 : 0), 0.9 - (i % 2) * 0.35, 0, rand(-0.3, 0.3), 0);
+  return { g, tube, muzzle: () => tube.localToWorld(v3(0, 1.3, 0)) };
+}
+function m7MortarBlow(M) { if (!M || M.blown) return; M.blown = true; const p = M.g.position.clone().add(v3(0, 0.6, 0)); explode(p, { noPlayer: true, size: 3, dmg: 0, vdmg: 0, radius: 1 }); M.tube.rotation.set(1.5, rand(0, TAU), 0.4); M.tube.position.y = 0.2;
+  for (let i = 1; i <= 3; i++) setGameTimeout(() => { const q = p.clone().add(v3(rand(-1.5, 1.5), rand(0, 1), rand(-1.5, 1.5))); explode(q, { noPlayer: true, size: 1.6, dmg: 0, vdmg: 0, radius: 1 }); FX.sparks && FX.sparks(q, 10); }, i * rand(0.35, 0.6)); addEmitter(p.clone(), 'smoke', 1.4, 6, 30); }
+/* one round off: the mortar's thump and a puff out of the tube; the SPG's flash and gout of smoke (sound only near, the mix is compressed) */
+function m7TargetFire(T) {
+  if (T.kind === 'mortar') { const mz = T.mort.muzzle(); FX.muzzle && FX.muzzle(mz, v3(0, 0.77, -0.64), 1.4); particle({ x: mz.x, y: mz.y, z: mz.z, vx: 0, vy: 1.5, vz: -1, life: 2.2, size: 0.6, size1: 3, alpha: 0.5, color: [0.75, 0.73, 0.7], drag: 1 }); if (mz.distanceTo(camera.position) < 350) SFX.shot('gl', mz); return; }
+  if (T.kind === 'spg' && T.v.alive) { const v = T.v, b = v.m.barrel; if (!b) return; const mz = v.m.muzzle ? v.m.muzzle.getWorldPosition(v3()) : b.localToWorld(v3(0, 0, -4)), d = b.getWorldDirection(v3()).negate(); d.y = Math.max(d.y, 0.45); d.normalize();
+    FX.muzzle && FX.muzzle(mz, d, 3.6); flashLight(mz.clone(), 0xffc070, 10); addEmitter(mz.clone(), 'smoke', 1.2, 10, 24); if (mz.distanceTo(camera.position) < 420) SFX.shot('cannon', mz); }
+}

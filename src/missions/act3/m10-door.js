@@ -73,6 +73,24 @@ function m10DoorGun() {
 /* the K4 as we see it on the door pintle: a squat receiver with its feed cover, the short barrel with a slotted flash hider, the ladder
    sight, spade grips with the butterfly trigger in our gloved hands, the belt of 40 mm rounds (gold noses) coming up out of the can
    on the left. The receiver, barrel, grips and hands sit on a recoiling slide (rec) */
+/* the K4 on a helicopter's open left door (북쪽으로's door gun, and 남쪽으로's 수리온 on the way out of 서울역): shown while we sit at the
+   door holding 'doorgl'. Its pivot is a fixed point of the airframe (found once, from where it hangs in front of us), so it rides the
+   cabin's bank and pitch with the floor instead of floating with the view; it still swings to where we look. Each round kicks the
+   receiver back on its cradle; a wisp from the muzzle after a burst. Leaves the camera when the mission ends (missionView) */
+function doorAGL(root) {
+  const GUN = m10DoorAGL(), tok = G.token; let mount = null; const riding = () => P.ride && P.ride.obj === root;
+  G.updaters.push((dt) => { if (G.token !== tok || G.mode === 'menu') { if (GUN.g.parent) camera.remove(GUN.g); return true; }
+    const on = riding() && curId() === 'doorgl' && !G.cut && !G.lookAt && P.alive; GUN.g.visible = on; if (!on) return;
+    const k = G.aglKick || 0; GUN.rec.position.z = 0.055 * k * k; GUN.rec.rotation.x = 0.04 * k; G.aglKick = Math.max(0, k - dt * 9); GUN.flash.visible = k > 0.72; if (GUN.flash.visible) { GUN.flash.rotation.z = rand(0, TAU); const q = rand(0.8, 1.3); GUN.flash.scale.set(q, q, q); }
+    G.extMuzzle = () => GUN.muz.getWorldPosition(v3());
+    const sinceShot = G.time - (G.pShotT ?? -9); if (sinceShot > 0.3 && sinceShot < 2 && Math.random() < 0.12) { const m = GUN.muz.getWorldPosition(v3()), v = P.ride.vel || v3(); particle({ x: m.x, y: m.y, z: m.z, vx: v.x, vy: 0.4, vz: v.z, life: 1.2, size: 0.15, size1: 0.7, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } });
+  G.camHook = () => { if (G.token !== tok) { G.camHook = null; if (GUN.g.parent) camera.remove(GUN.g); return; } if (!riding() || curId() !== 'doorgl') { GUN.g.visible = false; return; } if (!GUN.g.visible) return;
+    camera.updateMatrixWorld(); root.updateMatrixWorld();
+    if (!mount) { const sc = root.scale.x, eh = camera.position.distanceTo(P.pos) / sc, S0 = P.ride.off; mount = v3(S0[0] - 0.56 / sc, S0[1] + eh - 0.47 / sc, S0[2] - 0.1 / sc); } /* from the seat facing the left door (local -x): half a metre out, below the eye */
+    const w = root.localToWorld(mount.clone()), l = camera.worldToLocal(w), firing = G.time - (G.pShotT || -9) < 0.06;
+    GUN.g.position.set(l.x + (firing ? rand(-0.005, 0.005) : 0), l.y + (firing ? rand(-0.005, 0.005) : 0), l.z + (firing ? 0.012 : 0)); };
+  return GUN;
+}
 function m10DoorAGL() {
   const M = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), gm = M(0x3a3d36, 0.5, 0.55), gd = M(0x1d1e1c, 0.55, 0.5), od = M(0x4d5238, 0.85, 0.1),
     glove = M(0x2a2a26, 0.9, 0), sleeve = M(0x55593f, 0.95, 0), brass = M(0xa9863a, 0.35, 0.75), olive = M(0x5a5f3e, 0.6, 0.2);
@@ -154,14 +172,14 @@ function m10DoorCabin(H) {
 function m10Air(S, z0) {
   const H = new Vehicle('heli', 28, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false, manual: true }); /* flown and posed here, not by Vehicle */ H.m.root.scale.setScalar(1.5); H.m.root.rotation.order = 'YXZ';
   H.pos.y = 30; H.yaw = 0; H.q = -(z0 + 50); H.m.root.position.copy(H.pos);
-  const C = m10DoorCabin(H), GUN = m10DoorAGL();
+  const C = m10DoorCabin(H); let GUN = null;
   const F = G.m10Fly = { mode: 'follow', side: 28, alt: 30, /* 2026-12-17: 16 m / 26 m was too close over the column to see anything (user); the old place, only nearer the bridge over the river (below) */ tgt: H.pos.clone().setY(0), face: null, yaw: null, vmax: 24, acc: 6, turn: 0.9, land: false };
   /* flown by the shared autopilot (07d-flight flyAuto, 9-4 step 7-2): this script only says where to be, how high, how fast and what the door looks at */
   H.root = H.m.root; H.pose = flyVehPose; H.fwA = [0, 0]; H.cp = H.pos.clone();
   G.heliT = { z: z0, follow: true, alt: 30, x: 0 }; G.m11H = H; G.m10C = C;
   let rivS = 0, rivLook = 0; const rivFace = v3(); let lastYaw = H.yaw, lastRoll = 0, lastPitch = 0, voice = null; const tok = G.token;
   G.updaters.push((dt) => {
-    if (G.token !== tok || G.mode === 'menu') { if (GUN.g.parent) camera.remove(GUN.g); if (voice) voice.stop(); G.rideRoll = 0; G.rideFar = 0; G.rideMiss = false; return true; }
+    if (G.token !== tok || G.mode === 'menu') { if (voice) voice.stop(); G.rideRoll = 0; G.rideFar = 0; G.rideMiss = false; return true; }
     if (!H.alive || dt <= 0 || G.mode !== 'play') return;
     const T = G.heliT; H.q = hgQ(H.pos, H.q);
     if (F.mode === 'follow') { /* over the river it swings out east and flies along the water beside 한강대교, door on the column crossing it; back over the avenue on the north bank */
@@ -170,11 +188,6 @@ function m10Air(S, z0) {
       if (rivS > 0.35 && G.colFront != null) { const c = hgPath(-(G.colFront - 30), 0); /* just ahead of the lead tank: the bridge runs left to right across the door, the north bank behind it */ F.face = rivFace.set(c.x, 2, c.z); } else F.face = null; }
     if (rivS > 0.3 && !rivLook && P.ride && P.ride.obj === H.m.root) rivLook = G.time; if (rivLook && G.time - rivLook < 2.4) P.pitch = damp(P.pitch, -0.05, 1.8, dt); /* the gunner lifts his eyes to the river as it opens up */
     H.rollAdd = (T.roll || 0) * 0.5; const riding = P.ride && P.ride.obj === H.m.root;
-    // the gun: shown on the door, barrels spinning with the motor, flash and brass while it fires, the whole thing shaking
-    // the gun: shown on the door; each round kicks the receiver back on its cradle and it runs forward again; a wisp from the muzzle after a burst
-    const on = riding && curId() === 'doorgl' && !G.cut && P.alive; GUN.g.visible = on;
-    if (on) { const k = G.aglKick || 0; GUN.rec.position.z = 0.055 * k * k; GUN.rec.rotation.x = 0.04 * k; G.aglKick = Math.max(0, k - dt * 9); GUN.flash.visible = k > 0.72; if (GUN.flash.visible) { GUN.flash.rotation.z = rand(0, TAU); const q = rand(0.8, 1.3); GUN.flash.scale.set(q, q, q); }
-      const sinceShot = G.time - (G.pShotT ?? -9); if (sinceShot > 0.3 && sinceShot < 2 && Math.random() < 0.12) { const m = GUN.muz.getWorldPosition(v3()); particle({ x: m.x, y: m.y, z: m.z, vx: H.vel.x, vy: 0.4, vz: H.vel.z, life: 1.2, size: 0.15, size1: 0.7, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } }
   });
   /* the view goes round with the cabin: yaw, and the aircraft's roll and pitch as the gunner feels them where he is looking */
   H.onPose = () => { const riding = P.ride && P.ride.obj === H.m.root;
@@ -185,13 +198,7 @@ function m10Air(S, z0) {
     lastYaw = H.yaw; lastRoll = H.roll; lastPitch = H.pitch; };
   flyAuto(H, F, { around: true });
   P.ride = { obj: H.m.root, off: C.seat, frame: true, vel: H.vel }; /* vel: the grenade's sight allows for our own speed */ P.yaw = H.yaw + Math.PI / 2; P.pitch = -0.12; P.noFire = false;
-  /* the M134 sits on its mount in the door: its pivot is a fixed point of the airframe (found once, from where it hangs in front of us),
-     so it rides the cabin's bank and pitch with the floor instead of floating with the view through it; it still swings to where we look */
-  { let mount = null; const tok = G.token; G.camHook = () => { if (G.token !== tok) { G.camHook = null; if (GUN.g.parent) camera.remove(GUN.g); return; } if (!P.ride || P.ride.obj !== H.m.root || curId() !== 'doorgl' || !H.alive) { GUN.g.visible = false; return; } if (!GUN.g.visible) return; /* off the aircraft the gun never stays in our hands */
-      camera.updateMatrixWorld(); H.m.root.updateMatrixWorld();
-      if (!mount) { const sc = H.m.root.scale.x, eh = camera.position.distanceTo(P.pos) / sc, S0 = P.ride.off; mount = v3(S0[0] - 0.56 / sc, S0[1] + eh - 0.47 / sc, S0[2] - 0.1 / sc); } /* from the seat facing the left door (local -x): half a metre out, below the eye; independent of where we happen to look */
-      const w = H.m.root.localToWorld(mount.clone()), l = camera.worldToLocal(w), firing = G.time - (G.pShotT || -9) < 0.06;
-      GUN.g.position.set(l.x + (firing ? rand(-0.005, 0.005) : 0), l.y + (firing ? rand(-0.005, 0.005) : 0), l.z + (firing ? 0.012 : 0)); }; }
+  GUN = doorAGL(H.m.root); /* the K4 on its door mount (shared with 남쪽으로's 수리온) */
   for (const w of ['rifle', 'sniper', 'pistol']) S.take(w); S.give('doorgl');
   G.hitMul = 0.35; G.rideFar = 110; G.rideMiss = true; /* their riflemen never hit us up here (2026-12-17 user): it only looks like it */ S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2) P.hp = Math.min(100, P.hp + 6); });
   // the column below: two K2s and two K808s on the northbound carriageway

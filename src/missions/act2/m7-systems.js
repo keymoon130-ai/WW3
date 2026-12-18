@@ -148,7 +148,7 @@ function m7Dismount(mine) { if (!mine.riders) m7Riders(mine); const out = mine.r
 /* 서울역: a V of three comes in low from the north along the station, releases retarded bombs over the KTX hall, and breaks hard west,
    climbing; the bombs go in and the south half of the station comes down */
 function m7StationStrike(S) {
-  const V = 210, sA = 800, sT = -40, /* in sooner: from 800 m, bombs off about 3 s after we lift (2026-12-16 user: they came too late) */ Rt = 430, d0 = -110, alt = Math.max(58, hgTopLine(ssW(d0, 0, sA), ssW(d0, 0, -300), 34) + 20);
+  const V = 210, sA = 800, sT = -40, /* in sooner: from 800 m, bombs off about 3 s after we lift (2026-12-16 user: they came too late) */ Rt = 430, d0 = -110, alt = Math.max(40, hgTopLine(ssW(d0, 0, sA), ssW(d0, 0, -300), 34) + 12); /* 2026-12-18 user: lower (was top +20, at least 58 m) */
   const jets = [[0, 0], [-34, 42], [34, 42]].map(([dd, back], k) => { const j = makeJetMesh(); G.world.add(j.root); return { j, dd, back, voice: jetVoice(), bombs: 0, k }; });
   let t = 0, hit = false; const bombs = [];
   const at = (tt, dd, back) => { const s0 = sA + back - V * tt; if (s0 > sT) return [s0, d0 + dd, alt]; const th = (sT - s0) / Rt; return [sT - Rt * Math.sin(th), d0 + dd - Rt * (1 - Math.cos(th)), alt + (sT - s0) * 0.22]; };

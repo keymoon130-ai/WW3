@@ -52,7 +52,11 @@ function updatePlayer(dt) {
   // mouse look
   const w = curW(); const baseFov = SET.fov;
   const sensK = 0.0021 * SET.sens * (camera.fov / baseFov);
-  if (!G.cut && P.alive) {
+  /* G.lookAt (a function giving a point): the head is turned for us onto it, the mouse does nothing, and nothing else moves -
+     the aircraft or vehicle we ride keeps its own course (남쪽으로: looking back at 서울역 coming down as we fly away) */
+  const la = G.lookAt && P.alive ? G.lookAt() : null;
+  if (la) { const e = camera.position, dx = la.x - e.x, dz = la.z - e.z, k = 1 - Math.exp(-dt * (G.lookK || 2.4)); P.yaw += angDiff(P.yaw, Math.atan2(-dx, -dz)) * k; P.pitch += (clamp(Math.atan2(la.y - e.y, Math.hypot(dx, dz)), -1.2, 0.5) - P.pitch) * k; }
+  else if (!G.cut && P.alive) {
     P.yaw -= MS.dx * sensK; P.pitch -= MS.dy * sensK; P.pitch = clamp(P.pitch, -1.5, 1.5);
     if (P.yawLim) { const c = P.yawLim; P.yaw = c[0] + clamp(angDiff(c[0], P.yaw), -c[1], c[1]); }
     if (P.pitchLim) P.pitch = clamp(P.pitch, P.pitchLim[0], P.pitchLim[1]);

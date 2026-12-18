@@ -513,7 +513,7 @@ defMission({
       /* down the 경부선 to 용산: low over the tracks, hard banks round the flak, the station roof */
       setup(S) { if (!G.m7heli) { const lz = m7LZ(); const H = m7Uh(lz.x, 2.35, lz.z, lz.yaw); m7UhCabin(H); G.m7heli = H; G.m7hov = m7Hover(H, v3(lz.x, 2.35, lz.z), lz.yaw); H.calm = true; m7War(S);
           for (const v of [...G.buses, ...G.bmps]) v.remove(); H.seated = m7Seated(H.root, [['한지운 하사', -0.45, -0.86, 2.0, 0], ['리선우 병장', 0.25, -0.86, 2.0, 0], ['윤하린 중사', 0.55, -0.86, 0.9, Math.PI / 2]], 1 / 1.5);
-          P.ride = { obj: H.root, off: [-0.55, -1.3, 0.25] }; P.yaw = lz.yaw + Math.PI / 2; P.pitch = 0; } },
+          P.ride = { obj: H.root, off: [-0.55, -1.3, 0.25], frame: true }; P.yaw = lz.yaw + Math.PI / 2; P.pitch = 0; } },
       async run(S) {
         const H = G.m7heli, lz = m7LZ(); P.yawLim = [H.yaw + Math.PI / 2, 1.5]; for (const a of aliveEnemies()) if (a.pos.distanceTo(P.pos) > 50) a.remove();
         S.obj('용산역으로 — 헬기 문에서 엄호'); G.hitMul = 0.35; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2) P.hp = Math.min(100, P.hp + 6); });
@@ -524,19 +524,22 @@ defMission({
         const esc = m7Uh(lz.x + 60, 2.35, lz.z + 40, lz.yaw), escH = m7Hover(esc, v3(lz.x + 60, 26, lz.z + 40), lz.yaw); /* our wingman lifts with us and waits off our tail */
         /* she lifts off and climbs on the spot, swinging slowly round until her open door looks at the station: we watch it come
            down from the door, then she noses off south */
-        if (G.m7hov) G.m7hov.stop(); H.calm = true;
-        { const c = G.ssC || rtAt(RT.sSta + 10, -110), yd = Math.atan2(-(c.x - lz.x), -(c.z - lz.z)) - Math.PI / 2; G.m7hov = m7Hover(H, v3(lz.x, 22, lz.z), yd);
-          const t0 = G.time; await S.until(() => (typeof SS !== 'undefined' && SS.down) || G.time - t0 > 13); await S.wait(4.5); G.m7hov.stop(); G.m7hov = null; H.calm = false; }
+        /* 2026-12-18 user: she no longer hangs over the square waiting for their jets - she lifts and goes at once, nose south; only our
+           head is turned (G.lookAt, a cut with letterbox: the aircraft keeps its course) back over the door to 서울역 as it comes down */
+        if (G.m7hov) G.m7hov.stop(); G.m7hov = null; H.calm = false;
+        P.ride.vel = H.vel; doorAGL(H.root); S.give('doorgl'); /* the K4 on the door: rooftop mortars, MG nests and the guns on the tracks on the way out */
+        m7LookBack(S, H);
         const top = (x, z) => hgTop(x, z, 16) + 22, at = (x, y, z) => v3(x, Math.max(y, top(x, z)), z), rail = (z, dx, y) => at(hrX(-143.5, z) + dx, y, z);
-        const z0 = lz.z, pts = [(H.cp || H.pos).clone(), at(lz.x - 40, 34, lz.z + 60)];
-        { let k = 0; for (let z = z0 + 220; z < -1950; z += 230) { pts.push(rail(z, (k % 2 ? 1 : -1) * rand(16, 24), rand(38, 50))); k++; } }
+        const z0 = lz.z, rx0 = hrX(-143.5, lz.z + 30), pts = [(H.cp || H.pos).clone(), v3(lz.x, 12, lz.z - 4), at(lz.x - 55, 26, lz.z - 6), at(rx0 - 12, 30, lz.z + 40)]; /* straight up off the skids, out west over the tracks (the door looks south, at 서울역) and down the 경부선 with the station going by on the door side */
+        { for (let z = z0 + 220; z < -1950; z += 230) pts.push(rail(z, -rand(14, 22), rand(38, 50))); } /* down the west side of the tracks: the door (east) looks across them at the guns on the rails and the roofs beyond */
+        m7RetreatTargets(S, H, z0 + 260, -2080);
         /* the approach to the roof: off the line in a wide sweep over the square, slowing all the way, then a long straight run in heading west, nose up to bleed off the last of it (it used to hook round at 20 m/s and stop dead from 13) */
         /* the approach: straight on down the line and a long, steady descent onto the roof from the south, over the low ground west of the
            twin towers (the old sweep went over the 136 m towers: up to their height and down again) */
         while (pts.length > 2 && pts[pts.length - 1].z > -1990) pts.pop();
         pts.push(v3(-168, 64, -1930), v3(-166, 54, -1850), v3(-165, 46, -1780), v3(-165, 41, -1728), v3(-165, 38.6, -1698), v3(-165, 37.4, -1684), v3(-165, 37.0, -1676));
         /* an escort flying our wing a little behind: a MANPADS takes it over 남영 */
-        { escH.stop(); const ep = pts.map((p, i) => i < 1 ? (esc.cp || esc.pos).clone() : p.clone().add(v3(rand(34, 42), rand(-4, 6), rand(26, 36)))); /* ahead on the door side: where we look */ ep.splice(ep.length - 6); S.later(0.3, () => m7Fly(esc, ep, { speed: 39, maxRate: 0.75 })); }
+        { escH.stop(); const ep = pts.map((p, i) => i < 1 ? (esc.cp || esc.pos).clone() : p.clone().add(v3(rand(34, 42), rand(-4, 6), rand(26, 36)))); /* ahead on the door side: where we look */ ep.splice(ep.length - 6); for (let i = 1; i < ep.length; i++) ep[i].y = Math.max(ep[i].y, top(ep[i].x, ep[i].z) - 4, 22); ep.splice(1, 0, ep[0].clone().setY(ep[0].y + 16)); /* straight up off the square first: no longer a hover to climb in */ S.later(0.3, () => m7Fly(esc, ep, { speed: 39, maxRate: 0.75 })); }
         const nz = HR ? (rtAt(RT.junc0 + 770).z) : -2900;
         S.until(() => H.pos.z > nz - 60).then(async () => { if (!esc.alive) return; await whenSeen(() => (esc.alive ? esc.pos : null), 14); if (!esc.alive) return; const g = v3(esc.pos.x + 140, 0, esc.pos.z + 90);
           m7Rocket(g, esc.pos.clone().add(v3(0, 0, 30)), 1.4, () => { explode(esc.pos.clone(), { noPlayer: true, size: 3, dmg: 0, vdmg: 0 }); esc.hit = true; });
@@ -566,7 +569,7 @@ defMission({
         await S.wait(0.6);
         await S.say('한지운 하사', '내려! 옥상 확보!', { dur: 1.6 });
         /* out of the door onto the roof; the squad climbs out after us */
-        await m7HeliOut(S, H, v3(-165.5, 34, -1671.5));
+        S.take('doorgl'); await m7HeliOut(S, H, v3(-165.5, 34, -1671.5));
         if (H.seated) H.seated.remove();
         squad(S, [['han', '한지운 하사', -168, -1670], ['lee', '리선우 병장', -163, -1670.5], ['yoon', '윤하린 중사', -166, -1669]].map(([key, name, x, z]) => ({ key, name, x, z, o: { hold: true, y: 34 } })));
         S.later(2.5, () => { if (G.m7hov) G.m7hov.stop(); H.calm = false; flyPath(H, [H.pos.clone(), v3(-160, 60, -1640), v3(-120, 90, -1400), v3(-60, 120, -900)], { speed: 40 }).then(() => { H.alive = false; G.world.remove(H.root); }); });
