@@ -6583,7 +6583,10 @@ class Vehicle {
         const sp = this.cs;
         if (this.air) { /* the pilot asks for the new velocity at once (so the airframe leans into it now); the airframe answers about a quarter second behind */
           const tv = this.tv || (this.tv = v3()), ac = this.acmd || (this.acmd = v3()), as = this.aS || (this.aS = v3()); tv.set(cx / cd * sp, cy / cd * sp, cz / cd * sp);
-          { const fl = vehAir(this, dt); if (fl != null && this.pos.y < fl) { tv.y = Math.max(tv.y, Math.min(14, (fl - this.pos.y) * 1.2 + 1));
+          { const fl = vehAir(this, dt), cv = this.climbV || 0; /* the climb asked for comes on and goes off gently (about 3 m/s each second), faster only if late */
+            const wv = fl != null ? clamp(this.flyVy * 1.15 + 0.3, -10, 14) : -10; /* negative: the fastest it may sink and still clear what is ahead - a descent levels off early instead of being stopped dead */ this.climbV = wv > cv ? Math.min(wv, cv + (wv > cv + 4 ? 6 : 3) * dt) : Math.max(wv, cv - 3 * dt);
+            if (fl != null) tv.y = Math.max(tv.y, this.climbV); if (fl != null && this.pos.y < this.flyNow) tv.y = Math.max(tv.y, Math.min(14, (this.flyNow - this.pos.y) * 1.2 + 1)); /* within a second and short: at once, as before */
+            if (fl != null && this.pos.y < fl) {
               const h = this.flyHit; if (h && h.up > 0) { const need = h.up / 9 + 0.8, k = clamp(h.t / need, 0.15, 1); tv.x *= k; tv.z *= k; } } } /* clear of buildings and ground ahead (07d-flight): climbs, and slows if it cannot climb in time */
           ac.subVectors(tv, this.vel).divideScalar(0.6); const lim = Math.max(5, acc * 2); if (ac.length() > lim) ac.setLength(lim);
           as.lerp(ac, 1 - Math.exp(-dt / 0.25)); this.vel.addScaledVector(as, dt); this.pos.addScaledVector(this.vel, dt); }
@@ -9926,9 +9929,11 @@ function flyGuardTick(dt, late) {
 function vehAir(v, dt) {
   const r = v.m.root, f = r.userData.fly; if (!f || r.userData.noGuard || v.dead || v.falling) return null; flyBoxes(f);
   const sp = v.vel.length(), bot = flyBottom(f), gy = skyG(v.pos.x, v.pos.z, 0), slow = sp < 4 && v.pos.y + bot - gy < 4; if (slow) return null;
-  const T = clamp(2 + sp / 15, 3, 8); let want = -1e9, now = -1e9, hard = -1e9, tHit = 1e9; f.hx = null;
-  for (let t = 0; t <= T + 1e-6; t += 0.25) { const x = v.pos.x + v.vel.x * t, z = v.pos.z + v.vel.z * t, need = flyNeed(f, x, z, bot, false); if (need > want) want = need; if (t <= 1) { if (need > now) now = need; const h = flyHard(f, x, z, bot); if (h > hard) { hard = h; f.hx = [x, z]; } } if (tHit > 1e8 && need > v.pos.y + 6 * t) tHit = t; }
-  v.flyHit = tHit < 1e8 ? { t: tHit, up: want - v.pos.y } : null; /* something ahead it cannot simply climb over at this speed: it slows (path follow) */
+  /* looks far ahead (300 m, 4 to 12 s) and asks for the climb that reaches each height just as it gets there, spread evenly over the
+     time left (v.flyVy): a tower 10 s off is met with a slow, steady rise begun far out, not a jump up close */
+  const T = clamp(300 / Math.max(sp, 1), 4, 12); let want = -1e9, now = -1e9, hard = -1e9, tHit = 1e9, vy = -1e9; f.hx = null;
+  for (let t = 0; t <= T + 1e-6; t += t < 3 ? 0.25 : 0.5) { const x = v.pos.x + v.vel.x * t, z = v.pos.z + v.vel.z * t, need = flyNeed(f, x, z, bot, false); if (need > want) want = need; { const q = (need - v.pos.y) / Math.max(t - 0.6, 0.4); if (q > vy) vy = q; } if (t <= 1) { if (need > now) now = need; const h = flyHard(f, x, z, bot); if (h > hard) { hard = h; f.hx = [x, z]; } } if (tHit > 1e8 && need > v.pos.y + 6 * t) tHit = t; }
+  v.flyVy = vy; v.flyNow = now; v.flyHit = tHit < 1e8 ? { t: tHit, up: want - v.pos.y } : null; /* something ahead it cannot simply climb over at this speed: it slows (path follow) */
   const first = !f.seen; f.seen = true;
   /* the airframe itself would touch within a second: clear at once, logged; inside the 3 m margin: climbs at up to 15 m/s, no log */
   if (v.pos.y + Math.max(0, v.vel.y) < hard) { flyLog(f, first ? 'spawn' : 'pushed', hard, v.pos.y + Math.max(0, v.vel.y), v.pos); v.pos.y = Math.max(v.pos.y, hard - Math.max(0, v.vel.y) + 0.3); }
@@ -9940,7 +9945,7 @@ function vehAir(v, dt) {
    what the straight line does not cover (the turn onto the leg, its lag) */
 function flySegLift(v, p) { const f = v.m.root.userData.fly; if (!f || v.m.root.userData.noGuard) return; flyBoxes(f);
   const bot = flyBottom(f), x0 = v.pos.x, z0 = v.pos.z, y0 = v.pos.y, L = Math.hypot(p.x - x0, p.z - z0), n = Math.max(1, Math.ceil(L / 6)); let Y = p.y;
-  for (let i = 1; i <= n; i++) { const t = i / n; if (t * L < 25) continue; const need = flyNeed(f, x0 + (p.x - x0) * t, z0 + (p.z - z0) * t, bot, false); const req = y0 + (need - y0) / t; if (req > Y) Y = req; }
+  for (let i = 1; i <= n; i++) { const t = i / n; if (t * L < 25 || t < 0.5) continue; /* the first half is left to the look-ahead's even climb: a block just ahead on a long leg used to send the point up hundreds of metres */ const need = flyNeed(f, x0 + (p.x - x0) * t, z0 + (p.z - z0) * t, bot, false); const req = y0 + (need - y0) / t; if (req > Y) Y = req; }
   { const need = flyNeed(f, p.x, p.z, bot, false); if (need > Y) Y = need; }
   if (Y > p.y + 0.01) { p.y = Y; } }
 /* a straight pass (a to b, flown on a line): lifted whole, keeping its slope, if anything under the line (with r round it) would come
@@ -13734,7 +13739,7 @@ function acvWreck(x, z, rot) { const w = makeACV(0x2a2826); w.root.traverse((m) 
 /* makeOsprey: src/models/05d-osprey.js */
 /* a craft flying a straight line, rotor noise on it; cobras salvo rockets at listed ground targets as they pass */
 function airPass(kind, from, to, o = {}) {
-  const a = v3(...from), b = v3(...to); flyLineLift(a, b, kind === 'osprey' ? 15 : 10, 3); const L = a.distanceTo(b), sp = o.speed ?? (kind === 'osprey' ? 42 : 48); let t = 0;
+  const a = v3(...from), b = v3(...to); const L = a.distanceTo(b), sp = o.speed ?? (kind === 'osprey' ? 42 : 48); let t = 0;
   let m, spin; const pool = airPool(kind === 'osprey' ? 'osprey' : 'cobra');
   if (kind === 'osprey') { m = pool.pop() || makeOsprey(); spin = (dt) => { for (const r of m.rotors) { r.nac.rotation.x = o.tilt ?? 1.25; r.hub.rotation.z += dt * 22 * (r.dir || 1); } }; }
   else { m = pool.pop() || makeHeliMesh(0x4a5048, true); spin = (dt) => { m.rotor.rotation.y += dt * 30; m.tail.rotation.x += dt * 40; }; }
@@ -13745,6 +13750,9 @@ function airPass(kind, from, to, o = {}) {
      banked into each bend as it is about to fly it, nose down as it opens up, a dip as it rolls in, never quite still */
   const rx = Math.cos(yaw), rz = -Math.sin(yaw), A = Math.min(L * 0.04, o.weave ?? rand(8, 18) * (o.rockets ? 0.45 : 1)), lam = rand(420, 700), phi = rand(0, TAU), att = {}, base = v3();
   const off = (s) => { const k = clamp(s / L, 0, 1); return A * Math.sin(Math.PI * k) * Math.sin(TAU * s / lam + phi); }; /* metres to the right of the line, s metres along it */
+  /* lifted once, as a whole, clear of what is under it - the width of the weave counted, and 60 m past its end (where it is still
+     heading as it leaves; the guard reading ahead there used to shove it up in the last second) */
+  { const e = b.clone().add(v3(b.x - a.x, 0, b.z - a.z).setLength(60)), lf = flyLineLift(a, e, (kind === 'osprey' ? 15 : 10) + A, 3); b.y += lf; m.root.position.copy(a); }
   let s = 0, v = sp * 0.85;
   const snd = makeLoop(kind === 'osprey' ? 'tilt' : 'rotor'); const fired = new Set();
   const D = o.manpads ? { phase: 0 } : null; /* o.manpads: this one is shot down by a shoulder-fired missile from the town once it is in sight */

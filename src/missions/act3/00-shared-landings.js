@@ -58,7 +58,7 @@ function acvWreck(x, z, rot) { const w = makeACV(0x2a2826); w.root.traverse((m) 
 /* makeOsprey: src/models/05d-osprey.js */
 /* a craft flying a straight line, rotor noise on it; cobras salvo rockets at listed ground targets as they pass */
 function airPass(kind, from, to, o = {}) {
-  const a = v3(...from), b = v3(...to); flyLineLift(a, b, kind === 'osprey' ? 15 : 10, 3); const L = a.distanceTo(b), sp = o.speed ?? (kind === 'osprey' ? 42 : 48); let t = 0;
+  const a = v3(...from), b = v3(...to); const L = a.distanceTo(b), sp = o.speed ?? (kind === 'osprey' ? 42 : 48); let t = 0;
   let m, spin; const pool = airPool(kind === 'osprey' ? 'osprey' : 'cobra');
   if (kind === 'osprey') { m = pool.pop() || makeOsprey(); spin = (dt) => { for (const r of m.rotors) { r.nac.rotation.x = o.tilt ?? 1.25; r.hub.rotation.z += dt * 22 * (r.dir || 1); } }; }
   else { m = pool.pop() || makeHeliMesh(0x4a5048, true); spin = (dt) => { m.rotor.rotation.y += dt * 30; m.tail.rotation.x += dt * 40; }; }
@@ -69,6 +69,9 @@ function airPass(kind, from, to, o = {}) {
      banked into each bend as it is about to fly it, nose down as it opens up, a dip as it rolls in, never quite still */
   const rx = Math.cos(yaw), rz = -Math.sin(yaw), A = Math.min(L * 0.04, o.weave ?? rand(8, 18) * (o.rockets ? 0.45 : 1)), lam = rand(420, 700), phi = rand(0, TAU), att = {}, base = v3();
   const off = (s) => { const k = clamp(s / L, 0, 1); return A * Math.sin(Math.PI * k) * Math.sin(TAU * s / lam + phi); }; /* metres to the right of the line, s metres along it */
+  /* lifted once, as a whole, clear of what is under it - the width of the weave counted, and 60 m past its end (where it is still
+     heading as it leaves; the guard reading ahead there used to shove it up in the last second) */
+  { const e = b.clone().add(v3(b.x - a.x, 0, b.z - a.z).setLength(60)), lf = flyLineLift(a, e, (kind === 'osprey' ? 15 : 10) + A, 3); b.y += lf; m.root.position.copy(a); }
   let s = 0, v = sp * 0.85;
   const snd = makeLoop(kind === 'osprey' ? 'tilt' : 'rotor'); const fired = new Set();
   const D = o.manpads ? { phase: 0 } : null; /* o.manpads: this one is shot down by a shoulder-fired missile from the town once it is in sight */

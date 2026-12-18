@@ -272,7 +272,10 @@ class Vehicle {
         const sp = this.cs;
         if (this.air) { /* the pilot asks for the new velocity at once (so the airframe leans into it now); the airframe answers about a quarter second behind */
           const tv = this.tv || (this.tv = v3()), ac = this.acmd || (this.acmd = v3()), as = this.aS || (this.aS = v3()); tv.set(cx / cd * sp, cy / cd * sp, cz / cd * sp);
-          { const fl = vehAir(this, dt); if (fl != null && this.pos.y < fl) { tv.y = Math.max(tv.y, Math.min(14, (fl - this.pos.y) * 1.2 + 1));
+          { const fl = vehAir(this, dt), cv = this.climbV || 0; /* the climb asked for comes on and goes off gently (about 3 m/s each second), faster only if late */
+            const wv = fl != null ? clamp(this.flyVy * 1.15 + 0.3, -10, 14) : -10; /* negative: the fastest it may sink and still clear what is ahead - a descent levels off early instead of being stopped dead */ this.climbV = wv > cv ? Math.min(wv, cv + (wv > cv + 4 ? 6 : 3) * dt) : Math.max(wv, cv - 3 * dt);
+            if (fl != null) tv.y = Math.max(tv.y, this.climbV); if (fl != null && this.pos.y < this.flyNow) tv.y = Math.max(tv.y, Math.min(14, (this.flyNow - this.pos.y) * 1.2 + 1)); /* within a second and short: at once, as before */
+            if (fl != null && this.pos.y < fl) {
               const h = this.flyHit; if (h && h.up > 0) { const need = h.up / 9 + 0.8, k = clamp(h.t / need, 0.15, 1); tv.x *= k; tv.z *= k; } } } /* clear of buildings and ground ahead (07d-flight): climbs, and slows if it cannot climb in time */
           ac.subVectors(tv, this.vel).divideScalar(0.6); const lim = Math.max(5, acc * 2); if (ac.length() > lim) ac.setLength(lim);
           as.lerp(ac, 1 - Math.exp(-dt / 0.25)); this.vel.addScaledVector(as, dt); this.pos.addScaledVector(this.vel, dt); }

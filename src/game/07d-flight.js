@@ -79,9 +79,11 @@ function flyGuardTick(dt, late) {
 function vehAir(v, dt) {
   const r = v.m.root, f = r.userData.fly; if (!f || r.userData.noGuard || v.dead || v.falling) return null; flyBoxes(f);
   const sp = v.vel.length(), bot = flyBottom(f), gy = skyG(v.pos.x, v.pos.z, 0), slow = sp < 4 && v.pos.y + bot - gy < 4; if (slow) return null;
-  const T = clamp(2 + sp / 15, 3, 8); let want = -1e9, now = -1e9, hard = -1e9, tHit = 1e9; f.hx = null;
-  for (let t = 0; t <= T + 1e-6; t += 0.25) { const x = v.pos.x + v.vel.x * t, z = v.pos.z + v.vel.z * t, need = flyNeed(f, x, z, bot, false); if (need > want) want = need; if (t <= 1) { if (need > now) now = need; const h = flyHard(f, x, z, bot); if (h > hard) { hard = h; f.hx = [x, z]; } } if (tHit > 1e8 && need > v.pos.y + 6 * t) tHit = t; }
-  v.flyHit = tHit < 1e8 ? { t: tHit, up: want - v.pos.y } : null; /* something ahead it cannot simply climb over at this speed: it slows (path follow) */
+  /* looks far ahead (300 m, 4 to 12 s) and asks for the climb that reaches each height just as it gets there, spread evenly over the
+     time left (v.flyVy): a tower 10 s off is met with a slow, steady rise begun far out, not a jump up close */
+  const T = clamp(300 / Math.max(sp, 1), 4, 12); let want = -1e9, now = -1e9, hard = -1e9, tHit = 1e9, vy = -1e9; f.hx = null;
+  for (let t = 0; t <= T + 1e-6; t += t < 3 ? 0.25 : 0.5) { const x = v.pos.x + v.vel.x * t, z = v.pos.z + v.vel.z * t, need = flyNeed(f, x, z, bot, false); if (need > want) want = need; { const q = (need - v.pos.y) / Math.max(t - 0.6, 0.4); if (q > vy) vy = q; } if (t <= 1) { if (need > now) now = need; const h = flyHard(f, x, z, bot); if (h > hard) { hard = h; f.hx = [x, z]; } } if (tHit > 1e8 && need > v.pos.y + 6 * t) tHit = t; }
+  v.flyVy = vy; v.flyNow = now; v.flyHit = tHit < 1e8 ? { t: tHit, up: want - v.pos.y } : null; /* something ahead it cannot simply climb over at this speed: it slows (path follow) */
   const first = !f.seen; f.seen = true;
   /* the airframe itself would touch within a second: clear at once, logged; inside the 3 m margin: climbs at up to 15 m/s, no log */
   if (v.pos.y + Math.max(0, v.vel.y) < hard) { flyLog(f, first ? 'spawn' : 'pushed', hard, v.pos.y + Math.max(0, v.vel.y), v.pos); v.pos.y = Math.max(v.pos.y, hard - Math.max(0, v.vel.y) + 0.3); }
@@ -93,7 +95,7 @@ function vehAir(v, dt) {
    what the straight line does not cover (the turn onto the leg, its lag) */
 function flySegLift(v, p) { const f = v.m.root.userData.fly; if (!f || v.m.root.userData.noGuard) return; flyBoxes(f);
   const bot = flyBottom(f), x0 = v.pos.x, z0 = v.pos.z, y0 = v.pos.y, L = Math.hypot(p.x - x0, p.z - z0), n = Math.max(1, Math.ceil(L / 6)); let Y = p.y;
-  for (let i = 1; i <= n; i++) { const t = i / n; if (t * L < 25) continue; const need = flyNeed(f, x0 + (p.x - x0) * t, z0 + (p.z - z0) * t, bot, false); const req = y0 + (need - y0) / t; if (req > Y) Y = req; }
+  for (let i = 1; i <= n; i++) { const t = i / n; if (t * L < 25 || t < 0.5) continue; /* the first half is left to the look-ahead's even climb: a block just ahead on a long leg used to send the point up hundreds of metres */ const need = flyNeed(f, x0 + (p.x - x0) * t, z0 + (p.z - z0) * t, bot, false); const req = y0 + (need - y0) / t; if (req > Y) Y = req; }
   { const need = flyNeed(f, p.x, p.z, bot, false); if (need > Y) Y = need; }
   if (Y > p.y + 0.01) { p.y = Y; } }
 /* a straight pass (a to b, flown on a line): lifted whole, keeping its slope, if anything under the line (with r round it) would come
