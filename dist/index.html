@@ -13343,7 +13343,12 @@ function m7StationStrike(S) {
   let t = 0, hit = false; const bombs = [];
   const at = (tt, dd, back) => { const s0 = sA + back - V * tt; if (s0 > sT) return [s0, d0 + dd, alt]; const th = (sT - s0) / Rt; return [sT - Rt * Math.sin(th), d0 + dd - Rt * (1 - Math.cos(th)), alt + (sT - s0) * 0.22]; };
   G.updaters.push((dt) => { if (G.mode !== 'play') { for (const o of jets) { G.world.remove(o.j.root); o.voice.stop(); } return true; } t += dt;
-    for (const o of jets) { const [s, d, y] = at(t, o.dd, o.back), [s2, d2, y2] = at(t + 0.05, o.dd, o.back), P0 = ssW(d, y, s), P1 = ssW(d2, y2, s2); o.j.root.position.copy(P0); o.j.root.lookAt(P1); o.j.root.rotateY(Math.PI);
+    for (const o of jets) { const [s, d, y] = at(t, o.dd, o.back), [s2, d2, y2] = at(t + 0.05, o.dd, o.back), P0 = ssW(d, y, s), P1 = ssW(d2, y2, s2);
+      { /* the roofline under each jet's own line (the V's wings and the break west cross towers the lead's run line never saw): looks 300 m ahead and eases up over them, settling back after */
+        const fw = v3().subVectors(P1, P0).setY(0).normalize(), slope = (y2 - y) / Math.max(0.1, Math.hypot(P1.x - P0.x, P1.z - P0.z)); let need = 0;
+        for (let k = 0; k <= 6; k++) { const x = P0.x + fw.x * k * 50, z = P0.z + fw.z * k * 50; need = Math.max(need, skyTop(x, z, 16) + 9 - (P0.y + slope * k * 50)); }
+        const d0y = o.dy || 0; o.dy = need > d0y ? Math.min(need, d0y + 55 * dt) : Math.max(need, d0y - 12 * dt); P0.y += o.dy; P1.y += o.dy + (dt ? (o.dy - d0y) / dt : 0) * 0.05; /* nose up while it climbs */ }
+      o.j.root.position.copy(P0); o.j.root.lookAt(P1); o.j.root.rotateY(Math.PI);
       const turning = s < sT ? Math.min(1, (sT - s) / 120) : 0; o.j.root.rotateZ(-1.15 * turning); o.voice.update(P0, dt);
       if (o.bombs < 4 && s < 190 - o.bombs * 16 && s > sT) { o.bombs++; bombs.push({ p: P0.clone().add(v3(0, -1.5, 0)), v: v3().subVectors(P1, P0).multiplyScalar(1 / 0.05 * 0.95), t: 0 }); SFX.metal(P0);
         /* the run itself: guns going in as they release, the bombs plain to see coming off */
