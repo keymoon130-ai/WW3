@@ -145,7 +145,12 @@ function bgFoeNear(t, f, r) {
 function bgTick(dt) {
   if (!BG.troops.length) return; if ((BG.sndT += dt) > 1) { BG.sndT = 0; BG.snd = 0; } BG.hand = 0;
   const L = BG.troops;
+  /* shadows: an instanced batch is drawn whole into the shadow map (every man, even 250 m off), so a batch casts only while one of
+     its men (or a body) stands in the shadow box round the camera (light-space square, VIEW in 07b-view.js) */
+  const sc = sun.target.position, sR = VIEW._R, sU = VIEW._U, sb = VIEW.box + 4, su0 = sc.dot(sR), sv0 = sc.dot(sU);
+  for (const b of BG.batches.values()) b.shN = false;
   for (let k = L.length - 1; k >= 0; k--) { const t = L[k]; if (t.gone) { L.splice(k, 1); continue; }
+    if (!t.b.shN && Math.abs(t.p.dot(sR) - su0) < sb && Math.abs(t.p.dot(sU) - sv0) < sb) t.b.shN = true;
     if (!t.alive) { /* falling, then lying still until nobody is looking */
       t.deadT += dt; if (t.fall < 1) { t.fall = Math.min(1, t.fall + dt * (0.8 + t.fall * 3.2)); t.mv = Math.max(0, t.mv - dt * 4); t.sp = Math.max(0, t.sp - dt * 6); moveCircle(t.p, -Math.sin(t.yaw) * t.sp * dt, -Math.cos(t.yaw) * t.sp * dt, 0.3, t.p.y, 1.7, 0.1); bgWrite(t); }
       else if (!t.zb && t.deadT > 40 && hiddenFromView(t.p)) bgDrop(t); continue; } /* a battle zone keeps its own dead (bzBodies) */
@@ -153,6 +158,7 @@ function bgTick(dt) {
     const ho = t.gr.o.handoff ?? (t.team === 'enemy' ? 55 : 35); /* ours closer in: past that nobody sees they have no faces */
     if (ho && BG.hand < 1 && t.p.distanceToSquared(P.pos) < ho * ho) { BG.hand++; bgHand(t); continue; }
     bgWrite(t); }
+  for (const b of BG.batches.values()) { const cs = !b.lite && b.shN; if (b.meshes[0] && b.meshes[0].castShadow !== cs) for (const me of b.meshes) me.castShadow = cs; }
   for (const b of BG.batches.values()) if (b.dirty) { b.dirty = false; b.im.needsUpdate = true; b.iA.needsUpdate = true; b.iB.needsUpdate = true; }
 }
 function bgMove(t, dt) {

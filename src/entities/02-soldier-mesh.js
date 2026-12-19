@@ -44,7 +44,10 @@ const SOLT = {}, SOLK = ['hm0', 'hips', 'legL', 'legR', 'kneeL', 'kneeR', 'torso
 function makeSoldierMesh(styleName, o = {}) {
   if (G.wsNoMerge) return buildSoldierMesh(styleName, o);
   const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || '', o.ak ? 1 : 0].join('|'); let t = SOLT[key];
-  if (!t || t.tok !== G.token) { const m0 = buildSoldierMesh(styleName, Object.assign({}, o, { _tpl: true })); for (const k of SOLK) if (m0[k]) m0[k].userData.sk = k; t = SOLT[key] = { tok: G.token, m0, det: new Set(m0.det.map((c) => c.material)) }; }
+  if (!t || t.tok !== G.token) { const m0 = buildSoldierMesh(styleName, Object.assign({}, o, { _tpl: true })); for (const k of SOLK) if (m0[k]) m0[k].userData.sk = k;
+    /* the smallest parts (buckles, grip, chin strap: under 7 cm) cast no shadow of their own: it falls inside the body's, a draw each in the shadow pass for nothing */
+    m0.root.updateMatrixWorld(true); m0.root.traverse((c) => { if (!c.isMesh || !c.castShadow) return; if (!c.geometry.boundingSphere) c.geometry.computeBoundingSphere(); if (c.geometry.boundingSphere.radius * c.getWorldScale(_lodS).x < 0.07) c.castShadow = false; });
+    t = SOLT[key] = { tok: G.token, m0, det: new Set(m0.det.map((c) => c.material)) }; }
   const root = t.m0.root.clone(true), m = { hat: t.m0.hat, civ: t.m0.civ, root, det: [], lod: 0 };
   root.traverse((c) => { if (c.userData.sk) m[c.userData.sk] = c; if (c.isMesh && (t.det.has(c.material) || c.geometry === INSIG.plane)) m.det.push(c); });
   const foe = styleName.startsWith('enemy'); soldierFace(m, o.face || randomFace(foe ? 'foe' : o.civ ? 'civ' : 'rok'));
@@ -226,6 +229,7 @@ function lodDist() { return SOLDIER_LOD[SET.quality] || SOLDIER_LOD.high; }
 function soldierLod(m, d) { const Q = lodDist(); const l = d > Q[1] ? 2 : d > Q[0] ? 1 : 0; if (l === m.lod || !m.det) return; const was = m.lod; m.lod = l;
   if ((l > 0) !== (was > 0)) for (const c of m.det) c.visible = !l;
   if ((l > 1) !== (was > 1)) { if (!m.all) { m.all = []; m.root.traverse((c) => { if (c.isMesh && c.castShadow) m.all.push(c); }); } for (const c of m.all) c.castShadow = l < 2; } }
+const _lodS = new THREE.Vector3();
 const HELMG = new THREE.SphereGeometry(0.155, 10, 6, 0, TAU, 0, Math.PI * 0.55); HELMG.scale(1, 0.85, 1.08); HELMG.userData.keep = true;
 
 /* ---------------- faces ----------------
@@ -280,5 +284,5 @@ function soldierFace(m, f) {
   if (f.age) for (const sx of [-1, 1]) B(det, 0.003, 0.03, 0.004, skD, sx * 0.026, 0.08, -0.106, 0, 0, sx * 0.3);
   if (m.hat !== 'none') { B(det, 0.17 * J, 0.06, 0.05, hairM, 0, 0.13, 0.082); for (const sx of [-1, 1]) B(det, 0.012, 0.04, 0.03, hairM, sx * 0.094 * (0.7 + 0.3 * J), 0.13, -0.02); }
   if (f.bun) Sp(det, 0.036, 1.1, 0.9, 1, hairM, 0, 0.125, 0.118);
-  mergeLocal(core); mergeLocal(det); m.faceG = [core, det]; det.visible = core.visible = !m.lod; m.det.push(core, det); /* past LOD range the bare skull is enough: no draw calls for faces nobody can make out */
+  mergeLocal(core); mergeLocal(det); core.traverse((c) => { c.castShadow = false; }); /* the face sits inside the head's and the helmet's shadow */ m.faceG = [core, det]; det.visible = core.visible = !m.lod; m.det.push(core, det); /* past LOD range the bare skull is enough: no draw calls for faces nobody can make out */
 }
