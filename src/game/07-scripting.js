@@ -63,7 +63,7 @@ function makeS() {
       while (fallen.length < 60) fallen.push(randSoldierName(Math.random() < 0.2 ? 'usmc' : 'rok'));
       const named = [['강태현 상사', '2032. 4. 9 · 두만강 부교']];
       c.querySelector('.cr-list').innerHTML = named.map(([n, w]) => `<div class="cr-named">${n}<small>${w}</small></div>`).join('') + '<div class="cr-sep"></div>' + fallen.map((n) => `<div>${n}</div>`).join('');
-      c.hidden = false; void c.offsetWidth; c.classList.add('on'); playMusic('sad');
+      c.hidden = false; void c.offsetWidth; c.classList.add('on'); playMusic('credits.mp3'); /* (2026-12-19) the user's own ending track */
       const roll = c.querySelector('.cr-roll'); const H = roll.scrollHeight;
       // the roll runs on real time (a pause or a lost mouse lock cannot freeze it); F or the button doubles it, Space held or the button skips it
       G.inCredits = true; G.creditsDone = false; G.creditFast = false; G.creditSkip = false; if (document.pointerLockElement) document.exitPointerLock();

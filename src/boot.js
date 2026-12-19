@@ -5,7 +5,7 @@ resize();
 addEventListener('resize', resize);
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) $('touchNote').hidden = false;
 buildMenuScene();
-addEventListener('pointerdown', () => { if (!AU.ctx) { initAudio(); } if (G.mode === 'menu') playMusic('title'); }, { once: false });
+addEventListener('pointerdown', () => { if (!AU.ctx) { initAudio(); } if (G.mode === 'menu') playMusic('title.mp3'); }, { once: false });
 requestAnimationFrame(loop);
 if (window.__SAMPLE) hgSampleMenu();
 window.__T = { G, P, SET, MISSIONS, startMission, toMenu, camera, renderer, fps: () => fpsEl.v, aliveEnemies, WD, MS, explode, v3, giveWeapon };

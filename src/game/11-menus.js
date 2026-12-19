@@ -9,7 +9,7 @@ function toMenu() {
   abortScripts(); G.token++; G.mode = 'menu'; stopAllSounds(); G.paused = false; $('hud').hidden = true; document.body.classList.remove('cine'); G.nvg = false; canvas.classList.remove('nvg'); $('nvg').hidden = true;
   if (document.pointerLockElement) document.exitPointerLock();
   buildMenuScene(); menuStack = []; showScreen('menu'); $('fade').style.opacity = 0;
-  if (AU.ctx) playMusic('title');
+  if (AU.ctx) playMusic('title.mp3');
   if (G.onLeave) { G.onLeave(); G.onLeave = null; } if (G.envReset) { G.envReset(); G.envReset = null; } G.realism = false; if (G.onMenu) G.onMenu();
 }
 function showMissionDetail(i) {

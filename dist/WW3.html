@@ -5109,7 +5109,7 @@ const MUSIC = { nodes: [], playing: null, fileGain: 0.8 }; // fileGain: a record
 function playMusicFile(file) {
   const c = AU.ctx, out = c.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(MUSIC.fileGain, c.currentTime, 0.8); out.connect(AU.music);
   const el = new Audio(); el.src = (window.__MEDIA && window.__MEDIA[file]) || 'media/' + file; el.loop = true; el.preload = 'auto';
-  let dead = false; const fail = () => { if (dead || MUSIC.playing !== file) return; dead = true; try { out.disconnect(); } catch (e) {} MUSIC.nodes = []; MUSIC.playing = null; playMusic('advance'); };
+  let dead = false; const fail = () => { if (dead || MUSIC.playing !== file) return; dead = true; try { out.disconnect(); } catch (e) {} MUSIC.nodes = []; MUSIC.playing = null; playMusic(file === 'title.mp3' ? 'title' : 'advance'); }; /* the menu keeps its built-in chords where the file is missing (the artifact) */
   el.addEventListener('error', fail); try { c.createMediaElementSource(el).connect(out); } catch (e) { fail(); return; }
   const pr = el.play(); if (pr && pr.catch) pr.catch(fail);
   MUSIC.nodes = [out, 0, { stop() { dead = true; el.pause(); el.removeAttribute('src'); } }, []];
@@ -9412,7 +9412,7 @@ function makeS() {
       while (fallen.length < 60) fallen.push(randSoldierName(Math.random() < 0.2 ? 'usmc' : 'rok'));
       const named = [['강태현 상사', '2032. 4. 9 · 두만강 부교']];
       c.querySelector('.cr-list').innerHTML = named.map(([n, w]) => `<div class="cr-named">${n}<small>${w}</small></div>`).join('') + '<div class="cr-sep"></div>' + fallen.map((n) => `<div>${n}</div>`).join('');
-      c.hidden = false; void c.offsetWidth; c.classList.add('on'); playMusic('sad');
+      c.hidden = false; void c.offsetWidth; c.classList.add('on'); playMusic('credits.mp3'); /* (2026-12-19) the user's own ending track */
       const roll = c.querySelector('.cr-roll'); const H = roll.scrollHeight;
       // the roll runs on real time (a pause or a lost mouse lock cannot freeze it); F or the button doubles it, Space held or the button skips it
       G.inCredits = true; G.creditsDone = false; G.creditFast = false; G.creditSkip = false; if (document.pointerLockElement) document.exitPointerLock();
@@ -10731,7 +10731,7 @@ function toMenu() {
   abortScripts(); G.token++; G.mode = 'menu'; stopAllSounds(); G.paused = false; $('hud').hidden = true; document.body.classList.remove('cine'); G.nvg = false; canvas.classList.remove('nvg'); $('nvg').hidden = true;
   if (document.pointerLockElement) document.exitPointerLock();
   buildMenuScene(); menuStack = []; showScreen('menu'); $('fade').style.opacity = 0;
-  if (AU.ctx) playMusic('title');
+  if (AU.ctx) playMusic('title.mp3');
   if (G.onLeave) { G.onLeave(); G.onLeave = null; } if (G.envReset) { G.envReset(); G.envReset = null; } G.realism = false; if (G.onMenu) G.onMenu();
 }
 function showMissionDetail(i) {
@@ -23279,7 +23279,7 @@ resize();
 addEventListener('resize', resize);
 if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').matches) $('touchNote').hidden = false;
 buildMenuScene();
-addEventListener('pointerdown', () => { if (!AU.ctx) { initAudio(); } if (G.mode === 'menu') playMusic('title'); }, { once: false });
+addEventListener('pointerdown', () => { if (!AU.ctx) { initAudio(); } if (G.mode === 'menu') playMusic('title.mp3'); }, { once: false });
 requestAnimationFrame(loop);
 if (window.__SAMPLE) hgSampleMenu();
 window.__T = { G, P, SET, MISSIONS, startMission, toMenu, camera, renderer, fps: () => fpsEl.v, aliveEnemies, WD, MS, explode, v3, giveWeapon };

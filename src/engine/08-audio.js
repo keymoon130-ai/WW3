@@ -277,7 +277,7 @@ const MUSIC = { nodes: [], playing: null, fileGain: 0.8 }; // fileGain: a record
 function playMusicFile(file) {
   const c = AU.ctx, out = c.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(MUSIC.fileGain, c.currentTime, 0.8); out.connect(AU.music);
   const el = new Audio(); el.src = (window.__MEDIA && window.__MEDIA[file]) || 'media/' + file; el.loop = true; el.preload = 'auto';
-  let dead = false; const fail = () => { if (dead || MUSIC.playing !== file) return; dead = true; try { out.disconnect(); } catch (e) {} MUSIC.nodes = []; MUSIC.playing = null; playMusic('advance'); };
+  let dead = false; const fail = () => { if (dead || MUSIC.playing !== file) return; dead = true; try { out.disconnect(); } catch (e) {} MUSIC.nodes = []; MUSIC.playing = null; playMusic(file === 'title.mp3' ? 'title' : 'advance'); }; /* the menu keeps its built-in chords where the file is missing (the artifact) */
   el.addEventListener('error', fail); try { c.createMediaElementSource(el).connect(out); } catch (e) { fail(); return; }
   const pr = el.play(); if (pr && pr.catch) pr.catch(fail);
   MUSIC.nodes = [out, 0, { stop() { dead = true; el.pause(); el.removeAttribute('src'); } }, []];
