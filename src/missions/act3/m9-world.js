@@ -601,6 +601,9 @@ function buildYongyu() {
   { const base = G.groundAt; G.groundAt = (x, z) => { const d = ygDeckY(z); return d !== null && Math.abs(x) < 14.4 && !(G.ygUnder && x > -13.8 && x < 15.9 && z < -2644 && z > -2700) ? d : base(x, z); }; } // under the deck (G.ygUnder) the catwalk's grating is the floor // the bridge deck is the ground for whoever is on it
   // the beach: wet sand, foam, the junk of a fight; the dune line where the defenders dug in
   landingDressing({ xMin: -150, xMax: 160, zWater: YG.water - 4, zWall: YG.beachTop, smokeZ: -440 });
+  /* the other sections' landing: amphibians burning in the shallows out at both ends of the beach (on their own random numbers, so the
+     rest of the beach comes out as it always has) */
+  { const r0 = Math.random; let k = 0.37; Math.random = () => (k = ((k * 9301 + 0.4929) * 1.37) % 1); const nc = G.covers.length; try { for (const [x, z, r] of [[-205, -338, 0.6], [226, -342, -0.45], [-245, -350, 2.4]]) acvWreck(x, z, r); } finally { Math.random = r0; G.covers.length = nc; } } /* (not cover points: nobody of ours goes that far out) */
   for (const [x, z] of [[-12, -410], [52, -410]]) { const y = G.groundAt(x, z); addBox(x, y, z - 2, 9, 2.6, 6, mat('ygpill', { map: 'concrete', color: 0x86827a }), { tile: 2 }); addBox(x, y + 1.3, z + 1.05, 6, 0.5, 0.1, MT.dark(), { collide: false }); } // two pillboxes on the dune
   for (let i = 0; i < 5; i++) duneTrench(-130 + i * 60, -90 + i * 60, -414);
   for (let i = 0; i < 30; i++) crushable(rand(-120, 130), rand(-392, -350), pick(['hedgehog', 'tooth', 'tetra']), { s: rand(1.5, 1.9) }); /* big enough for two men to get down behind */

@@ -9592,6 +9592,8 @@ function makeS() {
    (S.scripted) close to the line, and full AI once the private is in it (the usual wake-up rules, with a cap on how many).
    Frame: the mission's own local frame L(x, z) → world point (x across, z along; the enemy is on the −z side of the front line).
    Bands are rectangles [x0, x1, z0, z1] in that frame, z relative to the front (so S.zoneAdvance moves them along).
+   o.avoid: rectangles of the same kind kept clear (the private's way through, the lanes our armour drives): no slots, sources,
+   window flashes or mortar rounds in them, and no man is sent on a run that crosses one (each side keeps to its own ground).
 
    Reinforcements (no pop-in):
    - every second each layer works out its shortfall (target × intensity − alive); at a squad's worth (6, or a third of the target) or
@@ -9644,6 +9646,7 @@ function battleZone(id, o = {}) {
     slots: {}, src: { enemy: [], ally: [] }, windows: [], st: { view: { enemy: 0, ally: 0 }, all: { enemy: 0, ally: 0 }, sq: { enemy: 0, ally: 0, truck: 0 }, skip: 0, t0: G.time }, mortT: G.time + rand(3, 6), winT: G.time + 1, bedT: 0, relT: G.time + 8, trucks: [] };
   if (o.ramp !== false) h.iv = { from: 0.6, to: 1, t: 0, dur: o.ramp || 20 };
   h.dirE = L(0, -1).sub(L(0, 0)).setY(0).normalize(); /* toward the enemy, in the world */
+  { const o0 = L(0, 0), ex = L(1, 0).sub(o0), ez = L(0, 1).sub(o0); h.fr = { o0, ex, ez, det: ex.x * ez.z - ex.z * ez.x }; } /* the frame's axes, to take a world point back into it (the frames are a turn and a shift) */
   bzMakeSlots(h); bzMakeSources(h); bzMakeWindows(h); bzDress(h);
   /* the line as it stands when the zone starts: men already on their slots where nobody can see them being put there */
   bzFill(h, true);
@@ -9651,10 +9654,14 @@ function battleZone(id, o = {}) {
   return h;
 }
 const bzW = (h, x, z) => h.L(x, z + h.front);
+/* a world point in the zone frame (z relative to the front), and whether it is in a kept-clear rectangle */
+function bzLocal(h, p) { const f = h.fr, dx = p.x - f.o0.x, dz = p.z - f.o0.z; return [(dx * f.ez.z - dz * f.ez.x) / f.det, (f.ex.x * dz - f.ex.z * dx) / f.det - h.front]; }
+function bzAvoid(h, p) { const A = h.o.avoid; if (!A || !A.length) return false; const [x, z] = bzLocal(h, p); for (const r of A) if (x >= r[0] && x <= r[1] && z >= r[2] && z <= r[3]) return true; return false; }
+function bzCross(h, a, b) { if (!h.o.avoid || !h.o.avoid.length) return false; const q = BZ._b; for (let k = 1; k < 12; k++) { q.set(lerp(a.x, b.x, k / 12), 0, lerp(a.z, b.z, k / 12)); if (bzAvoid(h, q)) return true; } return false; }
 function bzRect(h, r) { const [x0, x1, z0, z1] = r; return [rand(x0, x1), rand(z0, z1)]; }
 /* slots: free spots in the bands, cover first (something solid within 2.5 m toward the other side), 3 m apart */
 function bzSlotsIn(h, rects, n, toward) {
-  const cand = []; for (let i = 0; i < n * 10; i++) { const r = pick(rects), [x, z] = bzRect(h, r), p = bzW(h, x, z); if (!bzFree(p.x, p.z)) continue; p.y = G.groundAt(p.x, p.z);
+  const cand = []; for (let i = 0; i < n * 10; i++) { const r = pick(rects), [x, z] = bzRect(h, r), p = bzW(h, x, z); if (!bzFree(p.x, p.z) || bzAvoid(h, p)) continue; p.y = G.groundAt(p.x, p.z);
     const o = BZ._b.set(p.x, p.y + 0.9, p.z), hit = rayWorld(o, toward, 2.5); cand.push({ p, cover: !!hit.c && hit.c !== 'ground', lx: x, lz: z, use: 0 }); }
   cand.sort((a, b) => b.cover - a.cover); const out = [];
   for (const c of cand) { if (out.length >= n) break; if (out.some((q) => q.p.distanceToSquared(c.p) < 9)) continue; out.push(c); } return out;
@@ -9671,11 +9678,11 @@ function bzMakeSources(h) {
   for (const side of ['enemy', 'ally']) {
     const rects = (o.srcBand || {})[side] || (side === 'enemy' ? [[-110, 110, -520, -40]] : [[-110, 110, 50, 170]]), out = h.src[side];
     for (const s of (o.sources || []).filter((q) => q.side === side)) { const p = bzW(h, s.at[0], s.at[1]); p.y = G.groundAt(p.x, p.z); out.push({ p, cool: 0, kind: s.kind || 'street', fixed: true }); }
-    for (let i = 0; i < 900 && out.length < 28; i++) { const [x, z] = bzRect(h, pick(rects)), p = bzW(h, x, z); if (!bzFree(p.x, p.z, 1.6)) continue; p.y = G.groundAt(p.x, p.z);
+    for (let i = 0; i < 900 && out.length < 28; i++) { const [x, z] = bzRect(h, pick(rects)), p = bzW(h, x, z); if (!bzFree(p.x, p.z, 1.6) || bzAvoid(h, p)) continue; p.y = G.groundAt(p.x, p.z);
       let hid = true; for (const hh of [0.3, 1.9]) { const t = BZ._a.set(p.x, p.y + hh, p.z), d = BZ._d.subVectors(t, eye), L = d.length(); d.divideScalar(L); if (!rayWorld(eye, d, L - 0.6).c) { hid = false; break; } }
       if (!hid || out.some((q) => q.p.distanceToSquared(p) < 100)) continue;
       const pool = side === 'enemy' ? h.slots.near.concat(h.slots.far) : h.slots.ally; let best = null, bd = 150 * 150;
-      for (const s of pool) { const d = s.p.distanceToSquared(p); if (d < bd && bzClear(p, s.p, 1) && bzClear(p, s.p, 0.4)) { bd = d; best = s; } }
+      for (const s of pool) { const d = s.p.distanceToSquared(p); if (d < bd && bzClear(p, s.p, 1) && bzClear(p, s.p, 0.4) && !bzCross(h, p, s.p)) { bd = d; best = s; } }
       if (best) out.push({ p, cool: 0, kind: 'street' }); }
   }
 }
@@ -9687,7 +9694,7 @@ function bzMakeWindows(h) {
       const nx = Math.abs(back.x) > Math.abs(back.z) ? Math.sign(back.x) : 0, nz = nx ? 0 : Math.sign(back.z); /* the face looking our way */
       for (let k = 0; k < 4; k++) { const u = rand(0.15, 0.85), y = c.min.y + rand(3, Math.min(22, c.max.y - c.min.y - 2));
         const p = nx ? v3(nx > 0 ? c.max.x + 0.5 : c.min.x - 0.5, y, lerp(c.min.z, c.max.z, u)) : v3(lerp(c.min.x, c.max.x, u), y, nz > 0 ? c.max.z + 0.5 : c.min.z - 0.5);
-        if (typeof m10FillTop === 'function' && G.m10FillGrid && m10FillTop(p.x, p.z, 1) > 0) continue; h.windows.push(p); } } }
+        if (typeof m10FillTop === 'function' && G.m10FillGrid && m10FillTop(p.x, p.z, 1) > 0) continue; if (bzAvoid(h, p)) continue; h.windows.push(p); } } }
 }
 /* the standing dressing: burning wrecks and smoke columns (o.wrecks: [[x, z, kind 'car' | 'truck', rot]], o.smoke: [[x, z]]) */
 function bzDress(h) {
@@ -9706,7 +9713,7 @@ function bzAlive(h, side, tier) {
   if (side === 'ally') n += h.act.ally.filter((a) => a.alive).length; return n;
 }
 /* the slot a newcomer goes to: the least used, then nearest the source */
-function bzSlotFor(h, pool, from) { let best = null, bs = 1e18; for (const s of pool) { const sc = s.use * 1e6 + (from ? s.p.distanceToSquared(from) : 0); if (sc < bs) { bs = sc; best = s; } } if (best) best.use++; return best; }
+function bzSlotFor(h, pool, from) { let best = null, bs = 1e18; for (const s of pool) { if (from && bzCross(h, from, s.p)) continue; const sc = s.use * 1e6 + (from ? s.p.distanceToSquared(from) : 0); if (sc < bs) { bs = sc; best = s; } } if (best) best.use++; return best; }
 function bzAim(h, side, near) { /* where a man on this side shoots: a slot of the other side (near men of theirs fire past the private half the time) */
   if (side === 'enemy' && near && Math.random() < 0.5) return 'player';
   const all = side === 'enemy' ? h.slots.ally : (Math.random() < 0.3 ? h.slots.near : h.slots.far), held = all.filter((q) => q.use > 0); /* at men, where there are any */
@@ -9754,11 +9761,11 @@ function bzReinforce(h) {
 function bzRelocate(h) {
   if (G.time < h.relT) return; h.relT = G.time + rand(2, 4);
   const g = pick(h.groups.filter((q) => G.time > q.relT && q.men.some((t) => t.alive && !t.gone))); if (g) { g.relT = G.time + rand(25, 50);
-    const pool = g.team === 'ally' ? h.slots.ally : h.slots[g.tier]; const near = pool.filter((s) => s !== g.bzSlot && s.p.distanceTo(g.bzSlot.p) < 30); const s = pick(near.length ? near : pool);
+    const pool = g.team === 'ally' ? h.slots.ally : h.slots[g.tier]; const near = pool.filter((s) => s !== g.bzSlot && s.p.distanceTo(g.bzSlot.p) < 30 && !bzCross(h, g.bzSlot.p, s.p)); const s = pick(near.length || h.o.avoid ? near : pool);
     if (s) { g.bzSlot.use = Math.max(0, g.bzSlot.use - 1); s.use++; g.bzSlot = s; const fire = bzAim(h, g.team, false); g.pts = [{ x: s.p.x, z: s.p.z, run: true }, { x: s.p.x, z: s.p.z, wait: 1e9, crouch: true, fire }];
       for (const t of g.men) if (t.alive && !t.gone) { t.i = 0; t.waitT = 0; t.delay = rand(0, 1.6); } } }
   const a = pick(h.act.enemy.filter((q) => q.alive && q.tier === 'scripted' && q.scr && q.scr.i >= 1 && G.time > (q.relT || 0)));
-  if (a) { a.relT = G.time + rand(20, 40); const near = h.slots.near.filter((s) => s.p.distanceTo(a.pos) < 25); const s = pick(near.length ? near : h.slots.near);
+  if (a) { a.relT = G.time + rand(20, 40); const near = h.slots.near.filter((s) => s.p.distanceTo(a.pos) < 25 && !bzCross(h, a.pos, s.p)); const s = pick(near.length || h.o.avoid ? near : h.slots.near);
     if (s) setScripted([a], [[s.p.x, s.p.z, { run: true }], [s.p.x, s.p.z, { wait: 1e9, crouch: true, fire: bzAim(h, 'enemy', true) }]], { endActive: false, spread: 0 }); }
 }
 /* the dressing that goes on happening: mortar rounds near the line (not within 28 m of the private, no damage to anyone but the
@@ -9766,7 +9773,7 @@ function bzRelocate(h) {
 function bzDressTick(h, dt) {
   const fade = h.on ? 1 : clamp(1 - (G.time - h.endT) / 8, 0, 1), I = h.I * fade; if (I <= 0.01) return;
   if (G.time > h.mortT) { h.mortT = G.time + rand(5, 11) / I;
-    for (let k = 0; k < 6; k++) { const p = bzW(h, rand(...(h.o.mortX || [-40, 20])), rand(-25, 15)); p.y = G.groundAt(p.x, p.z); if (p.distanceTo(P.pos) < 28) continue;
+    for (let k = 0; k < 6; k++) { const p = bzW(h, rand(...(h.o.mortX || [-40, 20])), rand(-25, 15)); p.y = G.groundAt(p.x, p.z); if (p.distanceTo(P.pos) < 28 || bzAvoid(h, p)) continue;
       if (Object.values((G.S && G.S.sq) || {}).some((a) => a && a.alive && a.pos.distanceTo(p) < 8)) continue;
       if (p.distanceTo(camera.position) < 160) SFX.incoming(p, 1.1); setGameTimeout(() => { explode(p, { noPlayer: true, dmg: 0, vdmg: 0, radius: 3, size: 1.5 }); }, 1.15); break; } }
   if (G.time > h.winT && h.windows.length) { h.winT = G.time + rand(0.7, 1.8) / I; const w = pick(h.windows); if (w.distanceTo(camera.position) < 520) { const tgt = bzAim(h, 'enemy', true), n = randi(3, 6);
@@ -14871,6 +14878,9 @@ function buildYongyu() {
   { const base = G.groundAt; G.groundAt = (x, z) => { const d = ygDeckY(z); return d !== null && Math.abs(x) < 14.4 && !(G.ygUnder && x > -13.8 && x < 15.9 && z < -2644 && z > -2700) ? d : base(x, z); }; } // under the deck (G.ygUnder) the catwalk's grating is the floor // the bridge deck is the ground for whoever is on it
   // the beach: wet sand, foam, the junk of a fight; the dune line where the defenders dug in
   landingDressing({ xMin: -150, xMax: 160, zWater: YG.water - 4, zWall: YG.beachTop, smokeZ: -440 });
+  /* the other sections' landing: amphibians burning in the shallows out at both ends of the beach (on their own random numbers, so the
+     rest of the beach comes out as it always has) */
+  { const r0 = Math.random; let k = 0.37; Math.random = () => (k = ((k * 9301 + 0.4929) * 1.37) % 1); const nc = G.covers.length; try { for (const [x, z, r] of [[-205, -338, 0.6], [226, -342, -0.45], [-245, -350, 2.4]]) acvWreck(x, z, r); } finally { Math.random = r0; G.covers.length = nc; } } /* (not cover points: nobody of ours goes that far out) */
   for (const [x, z] of [[-12, -410], [52, -410]]) { const y = G.groundAt(x, z); addBox(x, y, z - 2, 9, 2.6, 6, mat('ygpill', { map: 'concrete', color: 0x86827a }), { tile: 2 }); addBox(x, y + 1.3, z + 1.05, 6, 0.5, 0.1, MT.dark(), { collide: false }); } // two pillboxes on the dune
   for (let i = 0; i < 5; i++) duneTrench(-130 + i * 60, -90 + i * 60, -414);
   for (let i = 0; i < 30; i++) crushable(rand(-120, 130), rand(-392, -350), pick(['hedgehog', 'tooth', 'tetra']), { s: rand(1.5, 1.9) }); /* big enough for two men to get down behind */
@@ -15247,7 +15257,18 @@ defMission({
         for (const bx of [-12, 52]) for (let i = 0; i < 3; i++) enemy(bx - 1.5 + i * 1.5, -413, { tag: 'pill' + bx, kind: i === 1 ? 'heavy' : 'rifle', hold: true, view: 140, hp: 160, acc: 1.1 }).slot = true;
         ygHoldAlive();
         for (let i = 0; i < 30; i++) enemy(rand(-125, 145), -414 + rand(-1.5, 1.5), { tag: 'dune', hold: true, view: 130, crouch: Math.random() < 0.6, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
-        const pr = S.pressure({ from: [[-130, -500], [-70, -505], [-25, -500], [30, -505], [110, -500], [150, -495]], ahead: 25, to: () => [rand(-110, 130), rand(-430, -415)], tag: 'dune', max: 28, every: 0.8, heavy: 0.3 });
+        /* the beach is wider than our stretch of it (battle zone, 9-4 step 6): left and right of us the other assault sections are ashore
+           on the sand fighting the same trench line, more of theirs keep coming down from the pensions and the hotels behind the coast
+           road, and the whole width burns and fires. The way we go up the dune, the lanes the tanks and K808s drive, 2소대 2분대's line
+           and the pension the gunships bring down are kept clear (avoid); the defenders above stay as they were (the lead fights them). */
+        S.battleZone('yg', { front: -414, mortX: [-250, 250],
+          enemy: { near: 16, far: 60, activeCap: 14, killP: 0.06, nearBand: [[-200, -92, -28, -3], [-68, -44, -28, -3], [18, 29, -28, -3], [49, 58, -28, -3], [110, 200, -28, -3]], farBand: [[-260, 260, -230, -76]] },
+          ally: { far: 40, handoff: 22, killP: 0.15, band: [[-250, -145, 22, 58], [168, 250, 22, 58]] },
+          srcBand: { enemy: [[-260, 260, -250, -80]], ally: [[-260, -150, 30, 76], [170, 260, 30, 76]] },
+          sources: [[-215, 74], [-175, 76], [-240, 70], [190, 74], [230, 72], [210, 76]].map((at) => ({ side: 'ally', at })),
+          avoid: [[-42, 16, -150, 90], [-20, 66, -300, -140], [-85, 105, -48, -34], [-122, -102, -50, -30], [126, 146, -50, -30], [58, 104, -95, -40],
+            [-88, -72, -50, 40], [-120, -76, 38, 80], [92, 108, -50, 40], [96, 124, 38, 80], [31, 47, -50, 45], [44, 72, 38, 80], [60, 92, -45, 80], [-66, -46, 25, 80]],
+          wrecks: [[-160, -42, 'truck', 1.5], [175, -44, 'truck', -1.4]], smoke: [[-150, -130], [170, -150], [-60, -210]] });
         // riflemen and MG teams on the restaurant roofs along the coast road, firing down over the dune line
         for (const s of G.ygShopPos || []) { if (Math.abs(s.x) < 26) continue; for (let k = 0; k < (Math.random() < 0.45 ? 2 : 1); k++) enemy(s.x + rand(-s.w / 3, s.w / 3), s.z + rand(-s.d / 4, s.d / 4), { y: s.y, tag: 'roof', hold: true, view: 170, crouch: Math.random() < 0.4, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', acc: 0.9 }).box = [s.x - s.w / 2 + 0.9, s.x + s.w / 2 - 0.9, s.z - s.d / 2 + 0.9, s.z + s.d / 2 - 0.9]; }
         // two of their IFVs dug in on the coast road at either end of the beach, until our tanks find them
@@ -15306,7 +15327,7 @@ defMission({
           [-20, -420, { run: true, fight: 'dune', leave: 8, fightMax: 12 }],
           [-14, -448, { run: true }],
         ], { follow: ['lee', 'yoon', 'han'], label: '박도현 중위를 따라 해안도로로', waitDist: 16 });
-        pr.stop(); S.stop(mgFire); S.stop(mortars); S.stop(shift); S.stop(others); G.coverPairs = false;
+        S.zoneEnd('yg'); S.stop(mgFire); S.stop(mortars); S.stop(shift); S.stop(others); G.coverPairs = false;
         // beach secured: the ships cease fire (the 율곡이이 and the fleet were still shelling)
         if (G.boats && G.boats.token === G.token && G.boats.navalFire) S.stop(G.boats.navalFire); if (G.ddFire) { S.stop(G.ddFire); G.ddFire = null; }
         S.later(1, () => S.radio('함포 통제', '해안 확보 확인. 함포 사격 중지, 사격 중지.', { dur: 2.6 }));

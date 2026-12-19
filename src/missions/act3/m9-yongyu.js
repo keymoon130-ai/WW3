@@ -343,7 +343,18 @@ defMission({
         for (const bx of [-12, 52]) for (let i = 0; i < 3; i++) enemy(bx - 1.5 + i * 1.5, -413, { tag: 'pill' + bx, kind: i === 1 ? 'heavy' : 'rifle', hold: true, view: 140, hp: 160, acc: 1.1 }).slot = true;
         ygHoldAlive();
         for (let i = 0; i < 30; i++) enemy(rand(-125, 145), -414 + rand(-1.5, 1.5), { tag: 'dune', hold: true, view: 130, crouch: Math.random() < 0.6, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
-        const pr = S.pressure({ from: [[-130, -500], [-70, -505], [-25, -500], [30, -505], [110, -500], [150, -495]], ahead: 25, to: () => [rand(-110, 130), rand(-430, -415)], tag: 'dune', max: 28, every: 0.8, heavy: 0.3 });
+        /* the beach is wider than our stretch of it (battle zone, 9-4 step 6): left and right of us the other assault sections are ashore
+           on the sand fighting the same trench line, more of theirs keep coming down from the pensions and the hotels behind the coast
+           road, and the whole width burns and fires. The way we go up the dune, the lanes the tanks and K808s drive, 2소대 2분대's line
+           and the pension the gunships bring down are kept clear (avoid); the defenders above stay as they were (the lead fights them). */
+        S.battleZone('yg', { front: -414, mortX: [-250, 250],
+          enemy: { near: 16, far: 60, activeCap: 14, killP: 0.06, nearBand: [[-200, -92, -28, -3], [-68, -44, -28, -3], [18, 29, -28, -3], [49, 58, -28, -3], [110, 200, -28, -3]], farBand: [[-260, 260, -230, -76]] },
+          ally: { far: 40, handoff: 22, killP: 0.15, band: [[-250, -145, 22, 58], [168, 250, 22, 58]] },
+          srcBand: { enemy: [[-260, 260, -250, -80]], ally: [[-260, -150, 30, 76], [170, 260, 30, 76]] },
+          sources: [[-215, 74], [-175, 76], [-240, 70], [190, 74], [230, 72], [210, 76]].map((at) => ({ side: 'ally', at })),
+          avoid: [[-42, 16, -150, 90], [-20, 66, -300, -140], [-85, 105, -48, -34], [-122, -102, -50, -30], [126, 146, -50, -30], [58, 104, -95, -40],
+            [-88, -72, -50, 40], [-120, -76, 38, 80], [92, 108, -50, 40], [96, 124, 38, 80], [31, 47, -50, 45], [44, 72, 38, 80], [60, 92, -45, 80], [-66, -46, 25, 80]],
+          wrecks: [[-160, -42, 'truck', 1.5], [175, -44, 'truck', -1.4]], smoke: [[-150, -130], [170, -150], [-60, -210]] });
         // riflemen and MG teams on the restaurant roofs along the coast road, firing down over the dune line
         for (const s of G.ygShopPos || []) { if (Math.abs(s.x) < 26) continue; for (let k = 0; k < (Math.random() < 0.45 ? 2 : 1); k++) enemy(s.x + rand(-s.w / 3, s.w / 3), s.z + rand(-s.d / 4, s.d / 4), { y: s.y, tag: 'roof', hold: true, view: 170, crouch: Math.random() < 0.4, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', acc: 0.9 }).box = [s.x - s.w / 2 + 0.9, s.x + s.w / 2 - 0.9, s.z - s.d / 2 + 0.9, s.z + s.d / 2 - 0.9]; }
         // two of their IFVs dug in on the coast road at either end of the beach, until our tanks find them
@@ -402,7 +413,7 @@ defMission({
           [-20, -420, { run: true, fight: 'dune', leave: 8, fightMax: 12 }],
           [-14, -448, { run: true }],
         ], { follow: ['lee', 'yoon', 'han'], label: '박도현 중위를 따라 해안도로로', waitDist: 16 });
-        pr.stop(); S.stop(mgFire); S.stop(mortars); S.stop(shift); S.stop(others); G.coverPairs = false;
+        S.zoneEnd('yg'); S.stop(mgFire); S.stop(mortars); S.stop(shift); S.stop(others); G.coverPairs = false;
         // beach secured: the ships cease fire (the 율곡이이 and the fleet were still shelling)
         if (G.boats && G.boats.token === G.token && G.boats.navalFire) S.stop(G.boats.navalFire); if (G.ddFire) { S.stop(G.ddFire); G.ddFire = null; }
         S.later(1, () => S.radio('함포 통제', '해안 확보 확인. 함포 사격 중지, 사격 중지.', { dur: 2.6 }));
