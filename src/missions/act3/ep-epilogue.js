@@ -70,7 +70,7 @@ defMission({
         await S.say('서한준', '…강 건너에서도 쏩니다.', { dur: 2.5 });
         await S.say('한지운 중사', '이번엔 진짜 축포다.', { dur: 3 });
         await S.wait(1.5);
-        await S.say('서한준', '(강 중사님. 새해 복 많이 받으십시오.)', { dur: 3.6 });
+        await S.say('서한준', '(강 상사님. 새해 복 많이 받으십시오.)', { dur: 3.6 });
         await S.say('서한준', '(…전역까지, 이제 233일 남았습니다.)', { dur: 3.8 });
         /* (2026-12-19 user) the message and the video letter on the phone in our own hand, not in subtitles */
         { const ph = epPhone(S); await S.wait(0.6); await ph.buzz(); await S.wait(0.5); P.locked = true;
