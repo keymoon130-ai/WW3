@@ -188,7 +188,7 @@ defMission({
     /* --- 1. 상륙: 상륙장갑차 안 → 해치 → 해안 → 램프 --- */
     {
       setup(S) { S.player(0, 300, 0); },
-      async run(S) {
+      async run(S) { { const fg = MUSIC.fileGain; MUSIC.fileGain = 0.05; S.music('m9b-landing.mp3'); MUSIC.fileGain = fg; } /* (2026-12-19 user) the track runs from the start, barely there inside the hull, and swells when the hatch opens */
         // the fleet off the coast: the big deck, the destroyers firing, the landing ships
         { const lhd = makeLHD(); lhd.position.set(-120, 0, 980); lhd.rotation.y = 0.3; G.world.add(lhd); }
         const dds = []; for (const [x, z, r] of [[-330, 620, 1.4], [-60, 760, 1.7], [260, 640, 1.3], [470, 820, 1.9]]) { const d = makeShip(150, 18, 12); d.position.set(x, 0, z); d.rotation.y = r; G.world.add(d); dds.push(d); }
@@ -234,7 +234,7 @@ defMission({
         // up through the hatch: the whole landing at once
         SFX.metal(mine.root.position.clone().add(v3(0, 2.4, 1))); if (mine.turret) mine.turret.position.x = 1.05;
         { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(-1.05, -0.25, k); P.ride.off[1] = lerp(0.3, 1.32, k); P.ride.off[2] = lerp(-0.5, 1.0, k); P.yaw = lerp(y0, 0.12, k); P.pitch = lerp(0.02, 0.03, k); }); }
-        P.hideVM = false; G.bossMusic = true; G.musicMin = 0.7; S.missionCard(1.0 + 3); { const fg = MUSIC.fileGain; MUSIC.fileGain = 1.2; S.music('m9b-landing.mp3'); MUSIC.fileGain = fg; duckSfx(0.3, 2); S.later(16, () => duckSfx(1, 5)); } /* (2026-12-19 user's own Suno track) the landing music comes in as the head comes up out of the hatch, over a fight turned down for it, as in 인천 */ /* the hatch tween is 1 s: head out, then three seconds of the beach before the card */
+        P.hideVM = false; G.bossMusic = true; G.musicMin = 0.7; S.missionCard(1.0 + 3); { S.music('m9b-landing.mp3'); musicGain(0.75, 1.6); duckSfx(0.6, 2); S.later(16, () => duckSfx(1, 5)); } /* (2026-12-19 user: music drowned all else) swells from almost nothing to a little under the old level; the fight is turned down less */ /* (2026-12-19 user's own Suno track) the landing music comes in as the head comes up out of the hatch, over a fight turned down for it, as in 인천 */ /* the hatch tween is 1 s: head out, then three seconds of the beach before the card */
         // the Cobras go in over us and rocket the waterfront; the troop lift behind them; one of ours hit on the way in
         S.later(1.5, () => { airPass('cobra', [-40, 32, mine.root.position.z + 240], [-60, 36, -900], { speed: 50, rockets: [[-24, -48], [30, -50]] }); airPass('cobra', [58, 28, mine.root.position.z + 280], [40, 32, -900], { speed: 52, rockets: [[60, -52], [-4, -70]] }); S.radio('바이퍼 2-1', '바이퍼 2-1, 해안도로 건물 로켓 사격. 블루 투, 머리 숙여.', { dur: 3 }); });
         S.later(6, () => { for (const [x, d, y] of [[-150, 0, 62], [-112, 40, 70], [-180, 70, 58]]) airPass('osprey', [x, y, 760 + d], [x - 80, y + 10, -1200 + d], { tilt: 0.9, speed: rand(42, 48) }); S.radio('레드 플라이트', '레드 플라이트, 내륙 강하 지점으로. 7번 국도 서쪽.', { dur: 2.8 }); });

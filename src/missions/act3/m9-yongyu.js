@@ -199,7 +199,7 @@ defMission({
     /* --- 1. 서해: 상륙함에서 해안까지 --- */
     {
       setup(S) { S.player(0, 200, 0, 0.4); },
-      async run(S) {
+      async run(S) { { const fg = MUSIC.fileGain; MUSIC.fileGain = 0.05; S.music('m9-hatch.mp3'); MUSIC.fileGain = fg; } /* (2026-12-19 user) the track runs from the start, barely there inside the hull, and swells when the hatch opens */
         const LX = -20, LZ = 430; const lhd = makeLHD(); lhd.position.set(LX, 0, LZ); G.world.add(lhd); const STERN = LZ - lhd.userData.L / 2;
         const dds = []; for (const [x, z] of [[-260, 720], [-140, 800], [140, 760], [280, 700], [420, 820]]) { const d = makeShip(150, 18, 12); d.position.set(x, 0, z); d.rotation.y = rand(-0.3, 0.3) + Math.PI / 2; G.world.add(d); dds.push(d); }
         // the fleet's guns: every shot a real round arcing in over the beach, its smoke left hanging across the sky
@@ -281,7 +281,7 @@ defMission({
         await S.say('한지운 하사', '괜찮다. 내 등만 보고 뛰어.', { dur: 2.6 });
         await S.say('박도현 중위', '서한준! 해치 열고 바깥 봐라!', { dur: 2.2 });
         SFX.metal(mine.root.position.clone().add(v3(0, 2.4, 1)));
-        if (mine.turret) mine.turret.position.x = 1.05; { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(-1.05, -0.25, k); P.ride.off[1] = lerp(0.3, 1.32, k); P.ride.off[2] = lerp(3.75, 1.0, k); P.yaw = lerp(y0, 0.55, k); P.pitch = lerp(P.pitch, 0.02, k); }); } S.missionCard(3); { const fg = MUSIC.fileGain; MUSIC.fileGain = 1.2; S.music('m9-hatch.mp3'); MUSIC.fileGain = fg; duckSfx(0.3, 2); S.later(16, () => duckSfx(1, 5)); } /* the hatch open and the whole landing laid out in front of us: the music comes in over a fight turned down for it (the user's own track, made with Suno) */ // the title two seconds after 서한준 is up through the hatch and looking out
+        if (mine.turret) mine.turret.position.x = 1.05; { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(-1.05, -0.25, k); P.ride.off[1] = lerp(0.3, 1.32, k); P.ride.off[2] = lerp(3.75, 1.0, k); P.yaw = lerp(y0, 0.55, k); P.pitch = lerp(P.pitch, 0.02, k); }); } S.missionCard(3); { S.music('m9-hatch.mp3'); musicGain(0.75, 1.6); duckSfx(0.6, 2); S.later(16, () => duckSfx(1, 5)); } /* (2026-12-19 user: music drowned all else) swells from almost nothing to a little under the old level; the fight is turned down less */ /* the hatch open and the whole landing laid out in front of us: the music comes in over a fight turned down for it (the user's own track, made with Suno) */ // the title two seconds after 서한준 is up through the hatch and looking out
         P.hideVM = false; G.bossMusic = true; G.musicMin = 0.7;
         // the helicopters come in low over us: gunships for the dune line, the troop lift, one of them hit
         S.later(2, () => ygHeloWave(S, mine.root.position.z));

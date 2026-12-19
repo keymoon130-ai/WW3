@@ -375,6 +375,8 @@ function dmPlay(step, t) {
     dmVoice(t, { f: mtof(ch[s % 3] + 12), type: 'triangle', dur: 0.1, gain: 0.03, dest: L.boss });
   }
 }
+/* the level of the recorded track now playing, eased over about 3 x tau seconds (a track can start almost silent and swell later) */
+function musicGain(v, tau = 1) { const out = MUSIC.nodes[0]; if (!out || !AU.ctx) return; try { out.gain.cancelScheduledValues(AU.ctx.currentTime); out.gain.setTargetAtTime(v, AU.ctx.currentTime, tau); } catch (e) {} }
 function stopMusic() {
   dmStop();
   if (!MUSIC.nodes.length) { MUSIC.playing = null; return; }
