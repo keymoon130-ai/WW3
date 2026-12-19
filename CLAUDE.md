@@ -275,6 +275,9 @@ QUALITY=high ...  # 고품질 설정
 
 ## 8. 작업 이력 (최근 → 과거)
 
+### 2026-12-19 — 전우 쓰러짐 외침 끔
+- 사용자 "로페즈 중위가 자기 분대원도 아닌데 한 명씩 죽을 때마다 부른다, 그런 대사 다 빼" → 공용 `allyDownLine`(이름 없는 아군이 쓰러지면 30m 안 아군이 이름을 부르던 외침)을 모든 미션에서 끔.
+
 ### 2026-12-18 — 9-4 8단계: 하늘 전장 `S.skyWar`
 - 새 파일 `src/game/07e-sky-war.js`. `S.skyWar(id, { every:[초,초], first, intensity, zone(전투 구역 id) | front:[x,z]|함수 | targets()(공습 지점), loss(공격헬기 피격 확률), maxLoss, until(), events: { jets, heli, dogfight, strike, flak, low, 이름: { fn, w, rep } } })`, `S.skyEnd(id)`, `S.skyIntensity(id, I)`. **미션이 켤 때만** 나옴(0시·혁명·장악 등은 안 켬). 0.5초마다 검사, 컷신 중엔 새 장면 없음, 같은 장면 연속 금지(미션 자체 장면은 `rep`), 장면별 최소 간격(저공 40·공중전 18·헬기 14·공습 10초). 기체는 화면 밖·안개 너머에서 들어옴(`skyEnds`), 제트 굉음 동시 2개 상한(`JETV`, jetPass `maxVoice`).
 - 장면: 고공 전투기(비행운) / 아군 헬기 편대 / 공중전(`skyJet` 아군이 적기 뒤 → `skyMissile` → 적기 공중 폭발·불붙은 잔해) / 공습(전투 구역 적 쪽 또는 `targets`, 코브라 로켓 60%·전투기 폭격; `loss` 확률로 코브라가 대공포 예광탄에 꼬리 맞고 추락 `airFlak`) / 대공포(예광탄 줄기·공중 폭발 연기) / 저공 통과(건물 높이 지도 +14~22m, `jetPass({ sonic })`: 굉음이 거리/340초 늦게, 그 소리가 지날 때 흔들림).
