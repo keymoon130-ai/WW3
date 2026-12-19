@@ -51,10 +51,10 @@ function bgPatch(m, U) {
 /* one look (style + rifle) baked once a mission: the soldier model posed at port arms, legs straight, then every mesh in root space
    with the joint it hangs from; everything but the see-through insignia kept, face included */
 function bgTemplate(style, ak, v = 0, o = {}) {
-  const arm = o.armband ?? style.startsWith('enemy'), key = style + (ak ? '|ak' : '') + '|' + v + (arm ? '|a' : '') + (o.heavy ? '|h' : '') + (o.lite ? '|l' : ''); let t = BG.tpl.get(key); if (t && t.tok === G.token) return t;
+  const arm = o.armband ?? style.startsWith('enemy'), key = style + (ak ? '|ak' : '') + '|' + v + (arm ? '|a' : '') + (o.heavy ? '|h' : '') + (o.lite ? '|l' : '') + (o.aim ? '|aim' : ''); let t = BG.tpl.get(key); if (t && t.tok === G.token) return t;
   const m = buildSoldierMesh(style, { _tpl: true, armband: arm, ak, heavy: !!o.heavy });
   if (!o.lite) soldierFace(m, randomFace(style.startsWith('enemy') ? 'foe' : 'rok')); /* (lite: far Actors, no face or small kit) */ /* a real face (nose, brows, eyes, jaw), one per look variant */
-  for (let i = 0; i < 6; i++) poseSoldier(m, { moving: true, speed: 3, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
+  for (let i = 0; i < 6; i++) poseSoldier(m, o.aim ? { moving: false, speed: 0, crouch: 0, aim: 1, walk: 0, pitch: 0 } : { moving: true, speed: 3, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1); /* aim: rifle at the shoulder (far Actors in a fight) */
   for (const g of [m.legL, m.legR, m.kneeL, m.kneeR, m.torso]) g.rotation.set(0, 0, 0); m.hips.position.y = 0.95; m.root.updateMatrixWorld(true);
   const wp = (o) => o.getWorldPosition(v3()), det = new Set(o.lite ? m.det : []);
   const U = { bgHipL: { value: wp(m.legL) }, bgHipR: { value: wp(m.legR) }, bgKneeL: { value: wp(m.kneeL) }, bgKneeR: { value: wp(m.kneeR) }, bgTorso: { value: wp(m.torso) } };
@@ -71,7 +71,7 @@ function bgTemplate(style, ak, v = 0, o = {}) {
 }
 /* the instanced meshes of one look: grow by doubling (rebuilt, rare) */
 function bgBatch(style, ak, v = 0, o = {}) {
-  const arm = o.armband ?? style.startsWith('enemy'), key = style + (ak ? '|ak' : '') + '|' + v + (arm ? '|a' : '') + (o.heavy ? '|h' : '') + (o.lite ? '|l' : ''); let b = BG.batches.get(key); if (b) return b;
+  const arm = o.armband ?? style.startsWith('enemy'), key = style + (ak ? '|ak' : '') + '|' + v + (arm ? '|a' : '') + (o.heavy ? '|h' : '') + (o.lite ? '|l' : '') + (o.aim ? '|aim' : ''); let b = BG.batches.get(key); if (b) return b;
   b = { key, lite: !!o.lite, tpl: bgTemplate(style, ak, v, o), cap: 0, n: 0, free: [], meshes: [], dirty: false }; BG.batches.set(key, b); bgGrow(b, 64); return b;
 }
 function bgGrow(b, cap) {
@@ -214,17 +214,23 @@ function actorFar(a, d) {
   const D = lodDist()[2];
   if (a._inst) { if (d < D - 8 || !actorInstOk(a)) actorNear(a); return; }
   if (d > D && actorInstOk(a)) {
-    bgReset(); const style = a.style || 'rok', b = bgBatch(style, !!a.o.ak || style === 'kpa', 0, { armband: a.team === 'enemy', heavy: a.kind === 'heavy', lite: true });
-    a._inst = { b, slot: bgSlot(b), mv: 0 }; a.m.root.visible = false; actorInstWrite(a, false, 0, 0);
+    bgReset(); const aim = actorAims(a, false), b = actorBatch(a, aim);
+    a._inst = { b, slot: bgSlot(b), mv: 0, aim, aimT: 0 }; a.m.root.visible = false; actorInstWrite(a, false, 0, 0);
   }
 }
+/* the far body of his look, at port arms or (in a fight, seeing his man, standing) with the rifle at the shoulder */
+function actorBatch(a, aim) { const style = a.style || 'rok'; return bgBatch(style, !!a.o.ak || style === 'kpa', 0, { armband: a.team === 'enemy', heavy: a.kind === 'heavy', lite: true, aim }); }
+function actorAims(a, moving) { return (a.state === 'combat' && !!a.sees && !moving) || !!a.aimHold; }
 function actorInstOk(a) { return a.alive && !a.puppet && a.team !== 'civ' && !a.o.unarmed && !a.o.civLook && !a.crutch && !a.limp && !a.act && !a.m.custom && !a.o.noInst && a.m.root.parent === G.world && (a._inst || a.m.root.visible); }
 function actorNear(a) {
   const I = a._inst; if (!I) return; a._inst = null; bgFreeSlot(I.b, I.slot); I.b.im.needsUpdate = true; a.m.root.visible = true;
   poseSoldier(a.m, { moving: I.mv > 0.5, speed: I.sp || 0, crouch: a.crouch, aim: 0, walk: a.walk, pitch: 0 }, 1);
 }
 function actorInstWrite(a, moving, speed, dt) {
-  const I = a._inst, b = I.b, s = I.slot; I.mv = dt ? damp(I.mv, moving ? 1 : 0, 8, dt) : (moving ? 1 : 0); I.sp = speed;
+  const I = a._inst;
+  /* raising or lowering the rifle: onto the other body once the want has held 0.4 s (no flicker between the two) */
+  if (dt) { const w = actorAims(a, moving); if (w === I.aim) I.aimT = 0; else if ((I.aimT += dt) > 0.4) { bgFreeSlot(I.b, I.slot); I.b.im.needsUpdate = true; I.aim = w; I.aimT = 0; I.b = actorBatch(a, w); I.slot = bgSlot(I.b); } }
+  const b = I.b, s = I.slot; I.mv = dt ? damp(I.mv, moving ? 1 : 0, 8, dt) : (moving ? 1 : 0); I.sp = speed;
   BG._qt.setFromAxisAngle(BG.up, a.yaw); BG._m.compose(a.pos, BG._qt, BG._s); BG._m.toArray(b.im.array, s * 16);
   const A = b.iA.array, B = b.iB.array; A[s * 4] = a.walk; A[s * 4 + 1] = I.mv; A[s * 4 + 2] = a.crouch; A[s * 4 + 3] = 0;
   B[s * 4] = 0; B[s * 4 + 1] = 0; B[s * 4 + 2] = moving ? clamp((speed - 3.2) / 2, 0, 1) : 0; B[s * 4 + 3] = 0;

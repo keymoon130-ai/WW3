@@ -147,7 +147,9 @@ async function startMission(idx, phase = 0, keepSub = false) {
     { const f = m.foe || 'mix', kinds = [[G.allyStyle || 'rok', {}], [G.allyStyle || 'rok', { heavy: true }]];
       for (const st of f === 'cn' ? ['enemy'] : f === 'ru' ? ['enemy2'] : ['enemy', 'enemy2']) kinds.push([st, { armband: true }], [st, { armband: true, heavy: true }]);
       const tmp = kinds.map(([st, o]) => { try { const sm = makeSoldierMesh(st, o); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); return sm.root; } catch (e) { return null; } });
-      S.later(3, () => { for (const r of tmp) if (r) G.world.remove(r); }); }
+      S.later(3, () => { for (const r of tmp) if (r) G.world.remove(r); });
+      /* and their far bodies (soldier LOD level 3, port arms and aiming): baked now, not when the first man walks past the line */
+      try { bgReset(); for (const [st, o] of kinds) for (const aim of [false, true]) bgBatch(st, st === 'kpa', 0, { armband: st.startsWith('enemy'), heavy: !!o.heavy, lite: true, aim }); } catch (e) { /* a look the far body cannot bake: built when first needed */ } }
     S.later(0.25, warmShaders); S.later(2.5, warmShaders);
     if (phase === 0 && m.introVideo) await runVideo(S, m.introVideo.file, m.introVideo); // the opening film comes before everything
     /* the title card no longer holds the start: the mission opens straight into its own scenes; the card types itself over the play
