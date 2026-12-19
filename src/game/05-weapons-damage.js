@@ -108,7 +108,7 @@ function updateWeapon(dt) {
   vmFlash.intensity = damp(vmFlash.intensity, 0, 30, dt);
   if (VM.flash) { VM.flashT -= dt; if (VM.flashT <= 0) VM.flash.visible = false; }
 }
-const _d = v3(), _o = v3(), _lh = v3(), _lh2 = v3(), _lh3 = v3(), _lh4 = v3();
+const _hd = v3(), _d = v3(), _o = v3(), _lh = v3(), _lh2 = v3(), _lh3 = v3(), _lh4 = v3();
 /* the K808 hatch minigun (weapon k21mg, 2026-12-17): the M134 built for 북쪽으로's door (m10DoorGun, m10GunVoice) hung in front of us
    while we ride a hatch with it: barrels spinning with the motor, flash and smoke, its own whine and roar; the rounds leave its muzzle */
 const HMG = { gun: null, voice: null, tok: -1, mz: null };
@@ -302,8 +302,11 @@ function hitscan(o, d, maxT, dmg, headMul, src) {
   if (src === PT) scriptedNearShot(o, d, best); /* set-piece men our rounds go close to are in the fight now */
   for (const a of G.actors) {
     if (!a.alive || a.noHit || (a.team !== 'enemy' && !(a.team === 'civ' && src === PT))) continue; /* our own rounds hit civilians too (and fail the mission, see Actor.die) */
-    const hy = a.pos.y + a.h - 0.12;
-    let t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, a.pos.x, hy, a.pos.z, 0.17);
+    /* (2026-12-19 user: a head over a roof parapet would not take a hit) the head ball sits on the drawn head (it was a fixed point
+       up the body: 8 cm off standing, up to 66 cm crouched or leaning) and is a little larger than the helmet */
+    let hx = a.pos.x, hy = a.pos.y + a.h - 0.12, hz = a.pos.z;
+    if (a.m && a.m.head && !a._inst && a.m.root.visible) { a.m.head.localToWorld(_hd.set(0, 0.13, 0)); if (_hd.distanceToSquared(a.pos) < 9) { hx = _hd.x; hy = _hd.y; hz = _hd.z; } }
+    let t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, hx, hy, hz, 0.22);
     if (t >= 0 && t < best) { best = t; actor = a; head = true; what = null; }
     const bh = a.h - 0.3;
     const box = { min: { x: a.pos.x - 0.27, y: a.pos.y, z: a.pos.z - 0.27 }, max: { x: a.pos.x + 0.27, y: a.pos.y + bh, z: a.pos.z + 0.27 } };
