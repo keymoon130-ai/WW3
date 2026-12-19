@@ -4529,8 +4529,23 @@ function floorAt(x, z, feetY, rad = 0.25) {
    apart, the highest ground in the cell (G.groundAt, hills and mountains). Built lazily in 384 m tiles the first time something asks;
    a tile is dropped and rebuilt when a collider in it is added, removed or moved (a span falling, a building coming down).
    skyTop(x, z, r): the highest of all of it within r; skyB / skyG: buildings only / ground only. hgTop reads this now. */
-const SKY = { S: 6, T: 64, tok: -1, tiles: new Map(), tmp: [] };
-function skyReset() { if (SKY.tok === G.token) return; SKY.tok = G.token; SKY.tiles = new Map(); }
+const SKY = { S: 6, T: 64, tok: -1, tiles: new Map(), ground: new Map(), tmp: [], gfn: null, job: null };
+/* the ground half of a tile (twenty thousand height samples, ~10 ms) is kept apart: a collider changing does not touch it, so only the
+   cheap box half is built again; it goes when the mission or the ground function changes */
+function skyReset() { if (SKY.tok === G.token && SKY.gfn === G.groundAt) return; SKY.tok = G.token; SKY.gfn = G.groundAt; SKY.tiles = new Map(); SKY.ground = new Map(); SKY.job = null; }
+function skyGroundRows(x0, z0, Gd, j0, j1) { const S = SKY.S, T = SKY.T;
+  for (let j = j0; j < j1; j++) for (let i = 0; i < T; i++) { const cx = x0 + i * S, cz = z0 + j * S; let m = -1e9;
+    for (const [u, v] of [[0, 0], [S, 0], [0, S], [S, S], [S / 2, S / 2]]) { const y = G.groundAt ? G.groundAt(cx + u, cz + v) : 0; if (y > m) m = y; } Gd[j * T + i] = m; } }
+/* in play, the ground of the tiles round the camera is worked out ahead, a few rows a frame (about 1 ms), nearest first: an aircraft
+   or a sky-war jet asking for a new stretch of sky then finds it ready instead of building it in that frame */
+function skyBgTick() {
+  if (G.mode !== 'play' || !G.groundAt) return; skyReset(); const T = SKY.T, W = SKY.S * T, t0 = performance.now();
+  if (!SKY.job) { const c = camera.position, ci = Math.floor(c.x / W), cj = Math.floor(c.z / W); let best = null, bd = 1e18;
+    for (let di = -3; di <= 3; di++) for (let dj = -3; dj <= 3; dj++) { const i = ci + di, j = cj + dj, k = i * 100003 + j; if (SKY.ground.has(k)) continue; const d = di * di + dj * dj; if (d < bd) { bd = d; best = [i, j, k]; } }
+    if (!best) return; SKY.job = { i: best[0], j: best[1], k: best[2], Gd: new Float32Array(T * T), row: 0 }; }
+  const J = SKY.job; while (J.row < T && performance.now() - t0 < 1) { skyGroundRows(J.i * W, J.j * W, J.Gd, J.row, Math.min(T, J.row + 4)); J.row += 4; }
+  if (J.row >= T) { if (!SKY.ground.has(J.k)) SKY.ground.set(J.k, J.Gd); SKY.job = null; }
+}
 /* a turned block: the cells its real footprint (a convex quad) touches — a cell counts if its centre is within half a cell's diagonal
    of every side (1.5 m: the cells are 6 m and the aircraft keeps its own 3 m besides; a half-cell margin closed 세종대로 to it), and its upright box's corners out in the street are not marked */
 function skyPutPoly(B, x0, z0, f) { const S = SKY.S, T = SKY.T, P = f[5], top = f[4], m = 1.5; let ar = 0; for (let k = 0; k < 4; k++) { const a = k * 2, b = ((k + 1) % 4) * 2; ar += P[a] * P[b + 1] - P[b] * P[a + 1]; } const sg = ar > 0 ? 1 : -1;
@@ -4548,9 +4563,8 @@ function skyTile(ti, tj) {
   if (G.colliders) for (const c of colsIn(x0, z0, x0 + T * S, z0 + T * S, SKY.tmp)) if (c.max.x > x0 && c.min.x < x0 + T * S && c.max.z > z0 && c.min.z < z0 + T * S) put(c.min.x, c.max.x, c.min.z, c.max.z, c.max.y);
   for (const f of G.m10FillBoxes || []) if (f[1] > x0 && f[0] < x0 + T * S && f[3] > z0 && f[2] < z0 + T * S) put(f[0], f[1], f[2], f[3], f[4]);
   for (const f of G.skyStatic || []) if (f[1] > x0 && f[0] < x0 + T * S && f[3] > z0 && f[2] < z0 + T * S) { if (f[5]) skyPutPoly(B, x0, z0, f); else put(f[0], f[1], f[2], f[3], f[4]); }
-  for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const cx = x0 + i * S, cz = z0 + j * S; let m = -1e9;
-    for (const [u, v] of [[0, 0], [S, 0], [0, S], [S, S], [S / 2, S / 2]]) { const y = G.groundAt ? G.groundAt(cx + u, cz + v) : 0; if (y > m) m = y; } Gd[j * T + i] = m; }
-  t = { B, G: Gd }; SKY.tiles.set(k, t); return t;
+  let Gk = SKY.ground.get(k); if (!Gk) { skyGroundRows(x0, z0, Gd, 0, T); Gk = Gd; SKY.ground.set(k, Gd); if (SKY.job && SKY.job.k === k) SKY.job = null; }
+  t = { B, G: Gk }; SKY.tiles.set(k, t); return t;
 }
 function skyCells(x, z, r, fn) {
   const S = SKY.S, T = SKY.T, i0 = Math.floor((x - r) / S), i1 = Math.floor((x + r) / S), j0 = Math.floor((z - r) / S), j1 = Math.floor((z + r) / S);
@@ -9643,7 +9657,7 @@ function battleZone(id, o = {}) {
   bzReset(); const old = bzGet(id); if (old) zoneEnd(id, { now: true });
   const L0 = o.L || ((x, z) => ({ x, z })), L = (x, z) => { const q = L0(x, z); return v3(q.x, 0, q.z); }; /* the mission's frame may hand back a plain {x, z} */
   const h = { id, o, L, tok: G.token, front: o.front ?? 0, I: o.ramp === false ? 1 : 0.6, iv: null, on: true, endT: 0, t0: G.time, nextSq: G.time + 2, groups: [], act: { enemy: [], ally: [] },
-    slots: {}, src: { enemy: [], ally: [] }, windows: [], st: { view: { enemy: 0, ally: 0 }, all: { enemy: 0, ally: 0 }, sq: { enemy: 0, ally: 0, truck: 0 }, skip: 0, t0: G.time }, mortT: G.time + rand(3, 6), winT: G.time + 1, bedT: 0, relT: G.time + 8, trucks: [] };
+    slots: {}, q: [], src: { enemy: [], ally: [] }, windows: [], st: { view: { enemy: 0, ally: 0 }, all: { enemy: 0, ally: 0 }, sq: { enemy: 0, ally: 0, truck: 0 }, skip: 0, t0: G.time }, mortT: G.time + rand(3, 6), winT: G.time + 1, bedT: 0, relT: G.time + 8, trucks: [] };
   if (o.ramp !== false) h.iv = { from: 0.6, to: 1, t: 0, dur: o.ramp || 20 };
   h.dirE = L(0, -1).sub(L(0, 0)).setY(0).normalize(); /* toward the enemy, in the world */
   { const o0 = L(0, 0), ex = L(1, 0).sub(o0), ez = L(0, 1).sub(o0); h.fr = { o0, ex, ez, det: ex.x * ez.z - ex.z * ez.x }; } /* the frame's axes, to take a world point back into it (the frames are a turn and a shift) */
@@ -9708,7 +9722,7 @@ function bzTarget(h, side, tier) { const o = h.o, E = o.enemy || {}, A = o.ally 
   if (side === 'ally') return Math.round((A.far ?? 28) * clamp(0.5 + 0.5 * I, 0, 1.2));
   return tier === 'near' ? Math.round((E.near ?? 18) * clamp(0.6 + 0.4 * I, 0, 1.2)) : Math.round((E.far ?? 70) * clamp(0.5 + 0.5 * I, 0, 1.2)); }
 function bzAlive(h, side, tier) {
-  if (side === 'enemy' && tier === 'near') return h.act.enemy.filter((a) => a.alive).length;
+  if (side === 'enemy' && tier === 'near') return h.act.enemy.filter((a) => a.alive).length + h.q.length; /* (and the men queued to be made) */
   let n = 0; for (const g of h.groups) if (g.team === side) for (const t of g.men) if (t.alive) n++;
   if (side === 'ally') n += h.act.ally.filter((a) => a.alive).length; return n;
 }
@@ -9727,10 +9741,8 @@ function bzSpawn(h, side, tier, n, src, onSlot) {
   for (const q of spots) { q.y = G.groundAt(q.x, q.z); if (bzSeen(q)) { h.st.skip++; return false; } }
   const fire = bzAim(h, side, tier === 'near'), E = h.o.enemy || {}, A = h.o.ally || {};
   if (tier === 'near') {
-    const men = spots.map((q) => enemy(q.x, q.z, { tag: 'bz', style: E.style, keepStyle: !!E.style, view: 130, acc: 0.5 }));
-    if (men.some((a) => bzSeen(a.pos))) { men.forEach((a) => a.remove()); s.use--; h.st.skip++; return false; } /* placed a little off the checked spot and now in sight: taken back before any frame is drawn */
-    setScripted(men, [[s.p.x, s.p.z, { run: true }], [s.p.x, s.p.z, { wait: 1e9, crouch: true, fire }]], { endActive: false, spread: 1.6 });
-    for (const a of men) { a.zoneCap = () => bzActive(h) >= (E.activeCap ?? 14); a.bzSlot = s; if (onSlot) { a.scr.i = 1; a.scr.delay = 0; } h.act.enemy.push(a); }
+    /* a soldier's model costs some 3.5 ms to build: the squad is made one man a frame (bzMakeNear), each spot checked again then */
+    spots.forEach((q, k) => h.q.push({ q, s, fire, onSlot, k, n: spots.length, delay: onSlot ? 0 : rand(0.1, 1.4) }));
   } else {
     const st = side === 'enemy' ? E : A;
     const g = bgTroops({ team: side, style: st.style, n, at: [at.x, at.z], spread: 1.6, handoff: side === 'ally' ? (A.handoff ?? 22) : 55, killP: st.killP ?? 0.06, delay: onSlot ? [0, 0.2] : [0.1, 1.4],
@@ -9740,6 +9752,15 @@ function bzSpawn(h, side, tier, n, src, onSlot) {
     g.bzSlot = s; g.tier = tier; g.relT = G.time + rand(20, 45); h.groups.push(g);
   }
   if (src) src.cool = G.time + 20; h.st.sq[side]++; return true;
+}
+function bzMakeNear(h) {
+  const it = h.q.shift(); if (!it) return; const E = h.o.enemy || {}, s = it.s;
+  if (bzSeen(it.q)) { h.st.skip++; return; } /* the spot came into view meanwhile: this one is not made */
+  const a = enemy(it.q.x, it.q.z, { tag: 'bz', style: E.style, keepStyle: !!E.style, view: 130, acc: 0.5 });
+  if (bzSeen(a.pos)) { a.remove(); h.st.skip++; return; } /* placed a little off the checked spot and now in sight: taken back before any frame is drawn */
+  const j = it.k, an = j * 2.39996, r = j ? 1.6 * Math.sqrt(j) * 0.7 : 0, o = Math.cos(an) * r, w = Math.sin(an) * r; /* each to his own bit of the cover, as setScripted spreads a group */
+  setScripted([a], [[s.p.x + o, s.p.z + w, { run: true }], [s.p.x + o, s.p.z + w, { wait: 1e9, crouch: true, fire: it.fire }]], { endActive: false, spread: 0 });
+  a.zoneCap = () => bzActive(h) >= (E.activeCap ?? 14); a.bzSlot = s; if (it.onSlot) { a.scr.i = 1; a.scr.delay = 0; } else a.scr.delay = it.delay; h.act.enemy.push(a);
 }
 function bzActive(h) { let n = 0; for (const a of h.act.enemy) if (a.alive && a.tier === 'active') n++; return n; }
 /* at the start: men put straight onto slots nobody can see (all of them while the screen is still dark) */
@@ -9836,7 +9857,7 @@ function bzTick(h, dt) {
       for (const g of h.groups) for (const t of g.men) if (!t.gone && t.p.distanceTo(P.pos) > 90 && !bzSeen(t.p)) bgDrop(t);
       for (const a of h.act.enemy.concat(h.act.ally)) if (a.alive && a.tier !== 'active' && a.pos.distanceTo(P.pos) > 90 && !bzSeen(a.pos)) a.remove();
       if (!h.groups.length && G.time - h.endT > 10) { bzBodiesRelease(h); BZ.list.splice(BZ.list.indexOf(h), 1); return true; } } }
-  bzDressTick(h, dt); for (const tr of h.trucks) bzTruckTick(h, tr, dt);
+  if (h.q.length) bzMakeNear(h); bzDressTick(h, dt); for (const tr of h.trucks) bzTruckTick(h, tr, dt);
 }
 function zoneIntensity(id, v, sec = 3) { const h = bzGet(id); if (h) h.iv = { from: h.I, to: v, t: 0, dur: Math.max(0.01, sec) }; }
 function zoneEnd(id, o = {}) { const h = bzGet(id); if (!h) return; h.on = false; h.endT = G.time - (o.now ? 99 : 0); }
@@ -10613,13 +10634,27 @@ async function startMission(idx, phase = 0, keepSub = false) {
 /* compile every shader the scene can show, hidden things included (the outside of a closed hatch, a light still dark, a wreck not yet revealed):
    each is otherwise compiled the frame it first appears, a stall of up to two seconds. compileAsync lets the driver build them off the main thread. */
 function warmShaders() {
-  if (G.mode !== 'play') return; const hid = [];
-  try { scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } }); (renderer.compileAsync ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera))?.catch?.(() => {}); }
-  catch (e) {} finally { for (const o of hid) o.visible = false; }
-  /* and upload every texture now: a cut to a new view otherwise uploads a few hundred canvas textures in one frame */
-  const seen = warmShaders.seen || (warmShaders.seen = new WeakSet());
+  if (G.mode !== 'play') return;
+  /* one stand-in per material and kind of object not compiled before (a plain or instanced mesh, points, lines, sprites; with or
+     without shadows received, vertex or instance colours), in a scene of its own lit by the real one: the same programs as walking
+     the whole scene, without working out a program for each of its thousands of objects (that walk was a 60 ms stall when a phase
+     began in the middle of play) */
+  const keys = warmShaders.keys || (warmShaders.keys = new Set()), tmp = new THREE.Scene();
+  try { scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+      const kind = o.isInstancedMesh ? 'I' : o.isSkinnedMesh ? 'K' : o.isMesh ? 'M' : o.isPoints ? 'P' : o.isLineSegments ? 'S' : o.isLine ? 'L' : 'R', col = (o.geometry && o.geometry.attributes && o.geometry.attributes.color) ? 1 : 0;
+      for (const m of ms) { const k = m.uuid + kind + (o.receiveShadow ? 1 : 0) + col + (o.instanceColor ? 1 : 0); if (keys.has(k)) continue; keys.add(k);
+        let q; if (kind === 'I') { q = new THREE.InstancedMesh(o.geometry, m, 1); if (o.instanceColor) q.setColorAt(0, new THREE.Color()); } else if (kind === 'R') q = new THREE.Sprite(m); else if (kind === 'K') q = o.clone(false); else q = new o.constructor(o.geometry, m);
+        q.receiveShadow = o.receiveShadow; q.castShadow = o.castShadow; q.frustumCulled = false; tmp.add(q); } });
+    if (tmp.children.length) (renderer.compileAsync ? renderer.compileAsync(tmp, camera, scene) : renderer.compile(tmp, camera, scene))?.catch?.(() => {}); }
+  catch (e) {}
+  /* and every texture: all at once under the black, a few a frame in play (a cut to a new view otherwise uploads a few hundred canvas
+     textures in one frame) */
+  const seen = warmShaders.seen || (warmShaders.seen = new WeakSet()), todo = [];
   try { scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms) return;
-    for (const m of ms) for (const k in m) { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); renderer.initTexture(t); } } }); } catch (e) {}
+    for (const m of ms) for (const k in m) { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); todo.push(t); } } }); } catch (e) {}
+  const dark = +getComputedStyle($('fade')).opacity > 0.6;
+  if (dark) { for (const t of todo) try { renderer.initTexture(t); } catch (e) {} }
+  else if (todo.length) { const tok = G.token; G.updaters.push(() => { if (G.token !== tok) return true; for (let i = 0; i < 3 && todo.length; i++) try { renderer.initTexture(todo.pop()); } catch (e) {} return !todo.length; }); }
 }
 function autoCard(S, m) {
   const tok = G.token; let ok = 0, t = 0;
@@ -10870,6 +10905,7 @@ function tick(dt, rdt) {
   updateScripts(); musicTick(rdt); chatterTick(dt); squadCareTick(dt);
   for (let i = G.updaters.length - 1; i >= 0; i--) { if (G.updaters[i](dt) === true) G.updaters.splice(i, 1); }
   flyGuardTick(dt); /* aircraft clear of buildings and ground, after the scripts placed them */
+  skyBgTick(); /* the sky height map round the camera, a little each frame */
   updatePlayer(rdt * (G.timeScale < 1 ? Math.max(G.timeScale, 0.35) : 1));
   updateWeapon(dt);
   for (let i = G.actors.length - 1; i >= 0; i--) { const a = G.actors[i]; if (a) a.update(dt); }

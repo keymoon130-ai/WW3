@@ -169,13 +169,27 @@ async function startMission(idx, phase = 0, keepSub = false) {
 /* compile every shader the scene can show, hidden things included (the outside of a closed hatch, a light still dark, a wreck not yet revealed):
    each is otherwise compiled the frame it first appears, a stall of up to two seconds. compileAsync lets the driver build them off the main thread. */
 function warmShaders() {
-  if (G.mode !== 'play') return; const hid = [];
-  try { scene.traverse((o) => { if (!o.visible) { hid.push(o); o.visible = true; } }); (renderer.compileAsync ? renderer.compileAsync(scene, camera) : renderer.compile(scene, camera))?.catch?.(() => {}); }
-  catch (e) {} finally { for (const o of hid) o.visible = false; }
-  /* and upload every texture now: a cut to a new view otherwise uploads a few hundred canvas textures in one frame */
-  const seen = warmShaders.seen || (warmShaders.seen = new WeakSet());
+  if (G.mode !== 'play') return;
+  /* one stand-in per material and kind of object not compiled before (a plain or instanced mesh, points, lines, sprites; with or
+     without shadows received, vertex or instance colours), in a scene of its own lit by the real one: the same programs as walking
+     the whole scene, without working out a program for each of its thousands of objects (that walk was a 60 ms stall when a phase
+     began in the middle of play) */
+  const keys = warmShaders.keys || (warmShaders.keys = new Set()), tmp = new THREE.Scene();
+  try { scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+      const kind = o.isInstancedMesh ? 'I' : o.isSkinnedMesh ? 'K' : o.isMesh ? 'M' : o.isPoints ? 'P' : o.isLineSegments ? 'S' : o.isLine ? 'L' : 'R', col = (o.geometry && o.geometry.attributes && o.geometry.attributes.color) ? 1 : 0;
+      for (const m of ms) { const k = m.uuid + kind + (o.receiveShadow ? 1 : 0) + col + (o.instanceColor ? 1 : 0); if (keys.has(k)) continue; keys.add(k);
+        let q; if (kind === 'I') { q = new THREE.InstancedMesh(o.geometry, m, 1); if (o.instanceColor) q.setColorAt(0, new THREE.Color()); } else if (kind === 'R') q = new THREE.Sprite(m); else if (kind === 'K') q = o.clone(false); else q = new o.constructor(o.geometry, m);
+        q.receiveShadow = o.receiveShadow; q.castShadow = o.castShadow; q.frustumCulled = false; tmp.add(q); } });
+    if (tmp.children.length) (renderer.compileAsync ? renderer.compileAsync(tmp, camera, scene) : renderer.compile(tmp, camera, scene))?.catch?.(() => {}); }
+  catch (e) {}
+  /* and every texture: all at once under the black, a few a frame in play (a cut to a new view otherwise uploads a few hundred canvas
+     textures in one frame) */
+  const seen = warmShaders.seen || (warmShaders.seen = new WeakSet()), todo = [];
   try { scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms) return;
-    for (const m of ms) for (const k in m) { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); renderer.initTexture(t); } } }); } catch (e) {}
+    for (const m of ms) for (const k in m) { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); todo.push(t); } } }); } catch (e) {}
+  const dark = +getComputedStyle($('fade')).opacity > 0.6;
+  if (dark) { for (const t of todo) try { renderer.initTexture(t); } catch (e) {} }
+  else if (todo.length) { const tok = G.token; G.updaters.push(() => { if (G.token !== tok) return true; for (let i = 0; i < 3 && todo.length; i++) try { renderer.initTexture(todo.pop()); } catch (e) {} return !todo.length; }); }
 }
 function autoCard(S, m) {
   const tok = G.token; let ok = 0, t = 0;

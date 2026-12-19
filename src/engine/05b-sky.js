@@ -4,8 +4,23 @@
    apart, the highest ground in the cell (G.groundAt, hills and mountains). Built lazily in 384 m tiles the first time something asks;
    a tile is dropped and rebuilt when a collider in it is added, removed or moved (a span falling, a building coming down).
    skyTop(x, z, r): the highest of all of it within r; skyB / skyG: buildings only / ground only. hgTop reads this now. */
-const SKY = { S: 6, T: 64, tok: -1, tiles: new Map(), tmp: [] };
-function skyReset() { if (SKY.tok === G.token) return; SKY.tok = G.token; SKY.tiles = new Map(); }
+const SKY = { S: 6, T: 64, tok: -1, tiles: new Map(), ground: new Map(), tmp: [], gfn: null, job: null };
+/* the ground half of a tile (twenty thousand height samples, ~10 ms) is kept apart: a collider changing does not touch it, so only the
+   cheap box half is built again; it goes when the mission or the ground function changes */
+function skyReset() { if (SKY.tok === G.token && SKY.gfn === G.groundAt) return; SKY.tok = G.token; SKY.gfn = G.groundAt; SKY.tiles = new Map(); SKY.ground = new Map(); SKY.job = null; }
+function skyGroundRows(x0, z0, Gd, j0, j1) { const S = SKY.S, T = SKY.T;
+  for (let j = j0; j < j1; j++) for (let i = 0; i < T; i++) { const cx = x0 + i * S, cz = z0 + j * S; let m = -1e9;
+    for (const [u, v] of [[0, 0], [S, 0], [0, S], [S, S], [S / 2, S / 2]]) { const y = G.groundAt ? G.groundAt(cx + u, cz + v) : 0; if (y > m) m = y; } Gd[j * T + i] = m; } }
+/* in play, the ground of the tiles round the camera is worked out ahead, a few rows a frame (about 1 ms), nearest first: an aircraft
+   or a sky-war jet asking for a new stretch of sky then finds it ready instead of building it in that frame */
+function skyBgTick() {
+  if (G.mode !== 'play' || !G.groundAt) return; skyReset(); const T = SKY.T, W = SKY.S * T, t0 = performance.now();
+  if (!SKY.job) { const c = camera.position, ci = Math.floor(c.x / W), cj = Math.floor(c.z / W); let best = null, bd = 1e18;
+    for (let di = -3; di <= 3; di++) for (let dj = -3; dj <= 3; dj++) { const i = ci + di, j = cj + dj, k = i * 100003 + j; if (SKY.ground.has(k)) continue; const d = di * di + dj * dj; if (d < bd) { bd = d; best = [i, j, k]; } }
+    if (!best) return; SKY.job = { i: best[0], j: best[1], k: best[2], Gd: new Float32Array(T * T), row: 0 }; }
+  const J = SKY.job; while (J.row < T && performance.now() - t0 < 1) { skyGroundRows(J.i * W, J.j * W, J.Gd, J.row, Math.min(T, J.row + 4)); J.row += 4; }
+  if (J.row >= T) { if (!SKY.ground.has(J.k)) SKY.ground.set(J.k, J.Gd); SKY.job = null; }
+}
 /* a turned block: the cells its real footprint (a convex quad) touches — a cell counts if its centre is within half a cell's diagonal
    of every side (1.5 m: the cells are 6 m and the aircraft keeps its own 3 m besides; a half-cell margin closed 세종대로 to it), and its upright box's corners out in the street are not marked */
 function skyPutPoly(B, x0, z0, f) { const S = SKY.S, T = SKY.T, P = f[5], top = f[4], m = 1.5; let ar = 0; for (let k = 0; k < 4; k++) { const a = k * 2, b = ((k + 1) % 4) * 2; ar += P[a] * P[b + 1] - P[b] * P[a + 1]; } const sg = ar > 0 ? 1 : -1;
@@ -23,9 +38,8 @@ function skyTile(ti, tj) {
   if (G.colliders) for (const c of colsIn(x0, z0, x0 + T * S, z0 + T * S, SKY.tmp)) if (c.max.x > x0 && c.min.x < x0 + T * S && c.max.z > z0 && c.min.z < z0 + T * S) put(c.min.x, c.max.x, c.min.z, c.max.z, c.max.y);
   for (const f of G.m10FillBoxes || []) if (f[1] > x0 && f[0] < x0 + T * S && f[3] > z0 && f[2] < z0 + T * S) put(f[0], f[1], f[2], f[3], f[4]);
   for (const f of G.skyStatic || []) if (f[1] > x0 && f[0] < x0 + T * S && f[3] > z0 && f[2] < z0 + T * S) { if (f[5]) skyPutPoly(B, x0, z0, f); else put(f[0], f[1], f[2], f[3], f[4]); }
-  for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) { const cx = x0 + i * S, cz = z0 + j * S; let m = -1e9;
-    for (const [u, v] of [[0, 0], [S, 0], [0, S], [S, S], [S / 2, S / 2]]) { const y = G.groundAt ? G.groundAt(cx + u, cz + v) : 0; if (y > m) m = y; } Gd[j * T + i] = m; }
-  t = { B, G: Gd }; SKY.tiles.set(k, t); return t;
+  let Gk = SKY.ground.get(k); if (!Gk) { skyGroundRows(x0, z0, Gd, 0, T); Gk = Gd; SKY.ground.set(k, Gd); if (SKY.job && SKY.job.k === k) SKY.job = null; }
+  t = { B, G: Gk }; SKY.tiles.set(k, t); return t;
 }
 function skyCells(x, z, r, fn) {
   const S = SKY.S, T = SKY.T, i0 = Math.floor((x - r) / S), i1 = Math.floor((x + r) / S), j0 = Math.floor((z - r) / S), j1 = Math.floor((z + r) / S);

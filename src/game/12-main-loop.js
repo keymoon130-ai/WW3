@@ -24,6 +24,7 @@ function tick(dt, rdt) {
   updateScripts(); musicTick(rdt); chatterTick(dt); squadCareTick(dt);
   for (let i = G.updaters.length - 1; i >= 0; i--) { if (G.updaters[i](dt) === true) G.updaters.splice(i, 1); }
   flyGuardTick(dt); /* aircraft clear of buildings and ground, after the scripts placed them */
+  skyBgTick(); /* the sky height map round the camera, a little each frame */
   updatePlayer(rdt * (G.timeScale < 1 ? Math.max(G.timeScale, 0.35) : 1));
   updateWeapon(dt);
   for (let i = G.actors.length - 1; i >= 0; i--) { const a = G.actors[i]; if (a) a.update(dt); }

@@ -56,7 +56,7 @@ function battleZone(id, o = {}) {
   bzReset(); const old = bzGet(id); if (old) zoneEnd(id, { now: true });
   const L0 = o.L || ((x, z) => ({ x, z })), L = (x, z) => { const q = L0(x, z); return v3(q.x, 0, q.z); }; /* the mission's frame may hand back a plain {x, z} */
   const h = { id, o, L, tok: G.token, front: o.front ?? 0, I: o.ramp === false ? 1 : 0.6, iv: null, on: true, endT: 0, t0: G.time, nextSq: G.time + 2, groups: [], act: { enemy: [], ally: [] },
-    slots: {}, src: { enemy: [], ally: [] }, windows: [], st: { view: { enemy: 0, ally: 0 }, all: { enemy: 0, ally: 0 }, sq: { enemy: 0, ally: 0, truck: 0 }, skip: 0, t0: G.time }, mortT: G.time + rand(3, 6), winT: G.time + 1, bedT: 0, relT: G.time + 8, trucks: [] };
+    slots: {}, q: [], src: { enemy: [], ally: [] }, windows: [], st: { view: { enemy: 0, ally: 0 }, all: { enemy: 0, ally: 0 }, sq: { enemy: 0, ally: 0, truck: 0 }, skip: 0, t0: G.time }, mortT: G.time + rand(3, 6), winT: G.time + 1, bedT: 0, relT: G.time + 8, trucks: [] };
   if (o.ramp !== false) h.iv = { from: 0.6, to: 1, t: 0, dur: o.ramp || 20 };
   h.dirE = L(0, -1).sub(L(0, 0)).setY(0).normalize(); /* toward the enemy, in the world */
   { const o0 = L(0, 0), ex = L(1, 0).sub(o0), ez = L(0, 1).sub(o0); h.fr = { o0, ex, ez, det: ex.x * ez.z - ex.z * ez.x }; } /* the frame's axes, to take a world point back into it (the frames are a turn and a shift) */
@@ -121,7 +121,7 @@ function bzTarget(h, side, tier) { const o = h.o, E = o.enemy || {}, A = o.ally 
   if (side === 'ally') return Math.round((A.far ?? 28) * clamp(0.5 + 0.5 * I, 0, 1.2));
   return tier === 'near' ? Math.round((E.near ?? 18) * clamp(0.6 + 0.4 * I, 0, 1.2)) : Math.round((E.far ?? 70) * clamp(0.5 + 0.5 * I, 0, 1.2)); }
 function bzAlive(h, side, tier) {
-  if (side === 'enemy' && tier === 'near') return h.act.enemy.filter((a) => a.alive).length;
+  if (side === 'enemy' && tier === 'near') return h.act.enemy.filter((a) => a.alive).length + h.q.length; /* (and the men queued to be made) */
   let n = 0; for (const g of h.groups) if (g.team === side) for (const t of g.men) if (t.alive) n++;
   if (side === 'ally') n += h.act.ally.filter((a) => a.alive).length; return n;
 }
@@ -140,10 +140,8 @@ function bzSpawn(h, side, tier, n, src, onSlot) {
   for (const q of spots) { q.y = G.groundAt(q.x, q.z); if (bzSeen(q)) { h.st.skip++; return false; } }
   const fire = bzAim(h, side, tier === 'near'), E = h.o.enemy || {}, A = h.o.ally || {};
   if (tier === 'near') {
-    const men = spots.map((q) => enemy(q.x, q.z, { tag: 'bz', style: E.style, keepStyle: !!E.style, view: 130, acc: 0.5 }));
-    if (men.some((a) => bzSeen(a.pos))) { men.forEach((a) => a.remove()); s.use--; h.st.skip++; return false; } /* placed a little off the checked spot and now in sight: taken back before any frame is drawn */
-    setScripted(men, [[s.p.x, s.p.z, { run: true }], [s.p.x, s.p.z, { wait: 1e9, crouch: true, fire }]], { endActive: false, spread: 1.6 });
-    for (const a of men) { a.zoneCap = () => bzActive(h) >= (E.activeCap ?? 14); a.bzSlot = s; if (onSlot) { a.scr.i = 1; a.scr.delay = 0; } h.act.enemy.push(a); }
+    /* a soldier's model costs some 3.5 ms to build: the squad is made one man a frame (bzMakeNear), each spot checked again then */
+    spots.forEach((q, k) => h.q.push({ q, s, fire, onSlot, k, n: spots.length, delay: onSlot ? 0 : rand(0.1, 1.4) }));
   } else {
     const st = side === 'enemy' ? E : A;
     const g = bgTroops({ team: side, style: st.style, n, at: [at.x, at.z], spread: 1.6, handoff: side === 'ally' ? (A.handoff ?? 22) : 55, killP: st.killP ?? 0.06, delay: onSlot ? [0, 0.2] : [0.1, 1.4],
@@ -153,6 +151,15 @@ function bzSpawn(h, side, tier, n, src, onSlot) {
     g.bzSlot = s; g.tier = tier; g.relT = G.time + rand(20, 45); h.groups.push(g);
   }
   if (src) src.cool = G.time + 20; h.st.sq[side]++; return true;
+}
+function bzMakeNear(h) {
+  const it = h.q.shift(); if (!it) return; const E = h.o.enemy || {}, s = it.s;
+  if (bzSeen(it.q)) { h.st.skip++; return; } /* the spot came into view meanwhile: this one is not made */
+  const a = enemy(it.q.x, it.q.z, { tag: 'bz', style: E.style, keepStyle: !!E.style, view: 130, acc: 0.5 });
+  if (bzSeen(a.pos)) { a.remove(); h.st.skip++; return; } /* placed a little off the checked spot and now in sight: taken back before any frame is drawn */
+  const j = it.k, an = j * 2.39996, r = j ? 1.6 * Math.sqrt(j) * 0.7 : 0, o = Math.cos(an) * r, w = Math.sin(an) * r; /* each to his own bit of the cover, as setScripted spreads a group */
+  setScripted([a], [[s.p.x + o, s.p.z + w, { run: true }], [s.p.x + o, s.p.z + w, { wait: 1e9, crouch: true, fire: it.fire }]], { endActive: false, spread: 0 });
+  a.zoneCap = () => bzActive(h) >= (E.activeCap ?? 14); a.bzSlot = s; if (it.onSlot) { a.scr.i = 1; a.scr.delay = 0; } else a.scr.delay = it.delay; h.act.enemy.push(a);
 }
 function bzActive(h) { let n = 0; for (const a of h.act.enemy) if (a.alive && a.tier === 'active') n++; return n; }
 /* at the start: men put straight onto slots nobody can see (all of them while the screen is still dark) */
@@ -249,7 +256,7 @@ function bzTick(h, dt) {
       for (const g of h.groups) for (const t of g.men) if (!t.gone && t.p.distanceTo(P.pos) > 90 && !bzSeen(t.p)) bgDrop(t);
       for (const a of h.act.enemy.concat(h.act.ally)) if (a.alive && a.tier !== 'active' && a.pos.distanceTo(P.pos) > 90 && !bzSeen(a.pos)) a.remove();
       if (!h.groups.length && G.time - h.endT > 10) { bzBodiesRelease(h); BZ.list.splice(BZ.list.indexOf(h), 1); return true; } } }
-  bzDressTick(h, dt); for (const tr of h.trucks) bzTruckTick(h, tr, dt);
+  if (h.q.length) bzMakeNear(h); bzDressTick(h, dt); for (const tr of h.trucks) bzTruckTick(h, tr, dt);
 }
 function zoneIntensity(id, v, sec = 3) { const h = bzGet(id); if (h) h.iv = { from: h.I, to: v, t: 0, dur: Math.max(0.01, sec) }; }
 function zoneEnd(id, o = {}) { const h = bzGet(id); if (!h) return; h.on = false; h.endT = G.time - (o.now ? 99 : 0); }

@@ -17,7 +17,7 @@ const { open, start } = require('../_launch.cjs');
     for (let i = 0; i < ${SEC} * 30; i++) { P.hp = 100; renderer.info.reset(); const a = performance.now(); G.time += 1 / 30; tick(1 / 30, 1 / 30); renderFrame(true); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
       ms.push(performance.now() - a); calls.push(renderer.info.render.calls); tris.push(renderer.info.render.triangles); if (i % 3 === 0) await null; }
     renderer.info.autoReset = true; const s = ms.slice().sort((x, y) => x - y), avg = (q) => q.reduce((u, v) => u + v, 0) / q.length;
-    const top = ms.map((v, i) => [v, i]).sort((x, y) => y[0] - x[0]).slice(0, 6).map(([v, i]) => v.toFixed(0) + '@' + (i / 30).toFixed(1) + 's'); return { top, q: SET.quality, phase: G.phaseI, avg: avg(ms).toFixed(1), p99: s[Math.floor(s.length * 0.99)].toFixed(1), worst: s[s.length - 1].toFixed(1), calls: Math.round(avg(calls)), callsMax: Math.max(...calls), tris: Math.round(avg(tris) / 1000) + 'k', actors: G.actors.filter((a) => a.alive).length, bg: (typeof BG !== 'undefined' ? BG.troops.filter((t) => t.alive).length : 0) };
+    const top = ms.map((v, i) => [v, i]).sort((x, y) => y[0] - x[0]).slice(0, 6).map(([v, i]) => v.toFixed(0) + '@' + (i / 30).toFixed(1) + 's'); return { over33: ms.filter((v) => v > 33.3).length, top, q: SET.quality, phase: G.phaseI, avg: avg(ms).toFixed(1), p99: s[Math.floor(s.length * 0.99)].toFixed(1), worst: s[s.length - 1].toFixed(1), calls: Math.round(avg(calls)), callsMax: Math.max(...calls), tris: Math.round(avg(tris) / 1000) + 'k', actors: G.actors.filter((a) => a.alive).length, bg: (typeof BG !== 'undefined' ? BG.troops.filter((t) => t.alive).length : 0) };
   })()`), [FROM, SEC]);
   console.log('PERF ' + JSON.stringify(r));
   await browser.close();
