@@ -460,18 +460,21 @@ function ygCountry() {
   // the farmland on the sea side past the town: plots of turned earth, rows of 비닐하우스, farmhouses with coloured roofs, a warehouse or two
   const soil = mat('ygsoil', { map: 'dirt', color: 0x9a8a74, rough: 1 }), film = mat('ygfilm', { color: 0xeef2f2, rough: 0.35, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: true }), torn = mat('ygfilmt', { color: 0xd8dcdc, rough: 0.5, transparent: true, opacity: 0.55, side: THREE.DoubleSide }), hoop = MT.metal();
   const ghGeo = new THREE.CylinderGeometry(3.2, 3.2, 1, 14, 1, true, -Math.PI / 2, Math.PI); ghGeo.rotateX(-Math.PI / 2); ghGeo.rotateY(Math.PI / 2); // a half tube lying along x, open side down
+  /* every greenhouse's film and hoops go into one mesh per material once the rows are laid out (they were some 230 draws, each hoop its own) */
+  const ghF = [], ghT = [], ghH = [], ghHoop = new THREE.TorusGeometry(3.2, 0.04, 4, 12, Math.PI);
   const house = (x, z) => { const w = rand(8, 11), d = rand(7, 9), h = rand(2.8, 3.4), y = G.groundAt(x, z); building(x, z, w, d, h, { hue: pick([30, 40, 20]), lit: 0.02, broken: 0.35 });
     const sh = new THREE.Shape(); sh.moveTo(-w / 2 - 0.5, 0); sh.lineTo(w / 2 + 0.5, 0); sh.lineTo(0, 2.2); sh.closePath(); const rg = new THREE.ExtrudeGeometry(sh, { depth: d + 1, bevelEnabled: false }); rg.translate(0, 0, -(d + 1) / 2);
     const rc = pick([0x2f5f9a, 0xa83a2a, 0x3f7a4a, 0x2f5f9a, 0xc86a2a]); addMesh(rg, mat('ygroof' + rc, { color: rc, rough: 0.6 }), x, y + h + 0.6, z); if (Math.random() < 0.15) { addEmitter(v3(x, y + h + 1, z), 'fire', 1.4, 14); addEmitter(v3(x, y + h + 3, z), 'smoke', 2.5, 2.2); } };
   for (let z = -850; z > -1480; z -= rand(38, 52)) { if (Math.abs(z - YG.para) < 140) continue; // (from the mountain's foot on; 파라다이스시티 keeps its grounds)
     const x0 = R(z) + 52; // past the pine belt
     if (Math.random() < 0.75) { const w = rand(30, 60), d = rand(26, 50); addBox(x0 + 20 + w / 2, G.groundAt(x0 + 20 + w / 2, z) - 0.02, z, w, 0.12, d, soil, { collide: false, cast: false, tile: 3 }); }
-    const n = randi(3, 6), gx = x0 + rand(90, 120); for (let k = 0; k < n; k++) { const gz = z - 10 + k * 7.4, L = rand(26, 36), y = G.groundAt(gx, gz); const m = new THREE.Mesh(ghGeo, Math.random() < 0.15 ? torn : film); m.scale.set(L, 1, 1); m.position.set(gx, y, gz); G.world.add(m);
-      for (let j = 0; j <= 4; j++) { const a = new THREE.Mesh(new THREE.TorusGeometry(3.2, 0.04, 4, 12, Math.PI), hoop); a.rotation.y = Math.PI / 2; a.position.set(gx - L / 2 + j * L / 4, y, gz); G.world.add(a); } }
+    const n = randi(3, 6), gx = x0 + rand(90, 120); for (let k = 0; k < n; k++) { const gz = z - 10 + k * 7.4, L = rand(26, 36), y = G.groundAt(gx, gz); (Math.random() < 0.15 ? ghT : ghF).push(ghGeo.clone().applyMatrix4(new THREE.Matrix4().makeScale(L, 1, 1).setPosition(gx, y, gz)));
+      for (let j = 0; j <= 4; j++) ghH.push(ghHoop.clone().applyMatrix4(new THREE.Matrix4().makeRotationY(Math.PI / 2).setPosition(gx - L / 2 + j * L / 4, y, gz))); }
     if (Math.random() < 0.7) house(x0 + rand(8, 26), z - rand(14, 22)); house(x0 + rand(140, 200), z + rand(-15, 15)); if (Math.random() < 0.4) house(x0 + rand(210, 260), z + rand(-15, 15));
     if (Math.random() < 0.3) { const wx = x0 + rand(60, 80), wz = z + 30; building(wx, wz, 24, 16, 7, { hue: 210, lit: 0, broken: 0.3 }); addBox(wx, G.groundAt(wx, wz) + 7, wz, 25, 0.5, 17, mat('ygshed', { color: 0x5f7f9a, rough: 0.5, metal: 0.4 }), { collide: false }); }
     for (let k = 0; k < 7; k++) { const tx = x0 + rand(0, 280), tz = z + rand(-20, 20); pine(tx, tz, rand(1, 1.6), false); }
     if (Math.random() < 0.5) { const cx = x0 + rand(20, 160), cz = z + rand(-30, 30), y = G.groundAt(cx, cz); addMesh(new THREE.CylinderGeometry(3.2, 2.2, 0.4, 12), mat('ygcrater', { color: 0x3a342c, rough: 1 }), cx, y + 0.05, cz, { cast: false }); addEmitter(v3(cx, y + 1, cz), 'smoke', 1.5, 2); } }
+  for (const [list, m] of [[ghF, film], [ghT, torn], [ghH, hoop]]) if (list.length) { const g = concatGeos(list.map((q) => (q.index ? q.toNonIndexed() : q))); g.computeBoundingSphere(); G.world.add(new THREE.Mesh(g, m)); }
   // inside the airport fence: the ground equipment caught in the open, approach-light masts and antenna rows, burnt-out fuel bowsers
   { const red = mat('ygant', { color: 0xc8382a, rough: 0.6 });
     for (let z = YG.air0 - 40; z > YG.air1 + 40; z -= rand(55, 85)) { const x = rand(R(z) - 90, YG.rx + 45), y = G.groundAt(x, z), k = Math.random();
