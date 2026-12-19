@@ -64,22 +64,22 @@ defMission({
         // the snow eases off and the whole far bank lights up: big bursts right across the river
         S.env({ fogD: 0.0042, snow: 0.2 });
         for (let i = 0; i < 12; i++) S.later(i * 0.35, () => firework(rand(-130, 150), rand(-190, -120), rand(55, 85), null, 3.4));
-        S.every(0.7, () => firework(rand(-160, 180), rand(-200, -115), rand(50, 95), null, rand(2.8, 4)));
-        S.every(1.4, () => firework(rand(-160, 160), rand(190, 270), rand(50, 90)));
+        const fw1 = S.every(0.7, () => firework(rand(-160, 180), rand(-200, -115), rand(50, 95), null, rand(2.8, 4)));
+        const fw2 = S.every(1.4, () => firework(rand(-160, 160), rand(190, 270), rand(50, 90)));
         await S.wait(2);
         await S.say('서한준', '…강 건너에서도 쏩니다.', { dur: 2.5 });
         await S.say('한지운 중사', '이번엔 진짜 축포다.', { dur: 3 });
         await S.wait(1.5);
         await S.say('서한준', '(최 병장님. 새해 복 많이 받으십시오.)', { dur: 3.6 });
         await S.say('서한준', '(…전역까지, 이제 233일 남았습니다.)', { dur: 3.8 });
-        S.sayBg('', '(문자 — 어머니: 한준아, 새해 복 많이 받아. 불꽃놀이 같이 못 봐서 아쉽다.)', { dur: 4 });
-        await S.wait(4.2);
-        await S.say('서한준', '(내년엔 꼭 같이 봐요, 어머니.)', { dur: 3.2 });
-        await S.wait(1);
-        S.sayBg('', '(휴대폰 알림 — 영상 메시지)', { dur: 2.2 });
-        await S.wait(2.4);
-        await S.say('에단 콜', 'Happy New Year.', { dur: 3 });
-        await S.wait(1);
+        /* (2026-12-19 user) the message and the video letter on the phone in our own hand, not in subtitles */
+        { const ph = epPhone(S); await S.wait(0.6); await ph.buzz(); await S.wait(0.5); P.locked = true;
+          await ph.raise(); await S.wait(2.6); /* reading it on the lock screen */
+          await ph.openChat(); await S.wait(1.6); await ph.type(); await S.wait(1.2); ph.read(); await S.wait(1.4);
+          await ph.notify('Ethan Cole', 'Happy New Year 영상을 보냈습니다.'); await S.wait(1.3); await ph.openVideo();
+          await S.wait(2.0); S.sayBg('에단 콜', 'Happy New Year.', { dur: 3 }); await S.until(() => ph.videoT() > 7.2);
+          await S.wait(0.8); await ph.lower(); P.locked = false; }
+        await S.wait(1.2);
         await S.cut(async () => {
           const h = G.helmet.position; S.camFov(50);
           await S.cam(v3(h.x - 1.6, h.y + 0.3, h.z + 1.8), h.clone(), 0);
@@ -87,6 +87,9 @@ defMission({
           await S.fade(1, 2.5);
         });
         S.clock();
+        /* (2026-12-19 user) under the rising credits the fireworks thin out and die away */
+        S.stop(fw1); S.stop(fw2); { let gap = 0.8, t0 = G.time; const next = () => { if (G.time - t0 > 70) return; firework(rand(-160, 180), rand(-200, -115), rand(50, 95), null, rand(2.6, 3.6)); gap *= 1.16; S.later(gap * rand(0.8, 1.2), next); }; next(); }
+        duckSfx(0.04, 45);
         await S.credits();
         await S.black(['강태현 상사', '그리고 돌아오지 못한 모든 이들에게'], 5.5);
       },

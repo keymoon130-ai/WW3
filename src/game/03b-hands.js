@@ -2,6 +2,7 @@
    climbing a ladder hand over hand, working a detonator's wiring with cutters, shoving a jammed hatch open, crawling on the
    forearms, bracing on the ground after a blast and brushing the dust off. They live in the viewmodel scene beside the gun,
    which is hidden while they are up. handsSet(mode) shows them (null hides them); HANDS.k is a 0..1 progress some modes use */
+const HANDS_PH_SH = v3(0.13, -0.5, -0.16);
 const HANDS = { g: new THREE.Group(), mode: null, t: 0, k: 0, arms: [] };
 vmScene.add(HANDS.g); HANDS.g.visible = false;
 (function buildHands() {
@@ -47,9 +48,11 @@ function handsUpdate(dt) {
     else if (m === 'floor') { // knocked flat: both palms planted wide on the floor; HANDS.k pushes up (elbows lock, the arms tremble with the effort), HANDS.strain shakes them
       const k = HANDS.k || 0, tr = (0.004 + (HANDS.strain || 0) * 0.008) * Math.sin(t * 23 + s * 2) * k, sp = s * (0.27 - k * 0.04);
       at.set(sp + tr, -0.27 + k * 0.07 + tr * 0.5, -0.36 - k * 0.04 + (s > 0 ? 0.03 : 0)); r.set(1.35 - k * 0.15, s * -0.15, s * 0.45); }
+    else if (m === 'phone') { /* a phone held up to read: the right hand behind it, the left forefinger tapping (epPhone fills HANDS.phone) */
+      const F = HANDS.phone; if (!F) { at.set(s * 0.2, -0.6, -0.2); r.set(0, 0, 0); } else if (s > 0) { at.copy(F.grip); r.copy(F.gripR); } else if (F.tap) { at.copy(F.tap); r.copy(F.tapR); } else { at.set(-0.16, -0.36, -0.22); r.set(0.6, 0, 0.4); } }
     else if (m === 'brace') { // after a blast: a hand on the ground, the other brushing dust off the sleeve, then pushing up
       if (s < 0) { at.set(-0.15, -0.2 + HANDS.k * 0.06, -0.38); r.set(1.1, 0, 0.2); } else { const b = Math.sin(t * 9) * 0.06 * (1 - HANDS.k); at.set(0.06 + b, -0.15, -0.34); r.set(0.2, -0.6, -0.6); } }
     // place the hand and stretch the sleeve from the shoulder to the wrist
     a.hand.position.copy(at); a.hand.rotation.set(r.x, r.y, r.z);
-    const d = v3().subVectors(at, a.sh), L = d.length(); a.fore.position.copy(a.sh).addScaledVector(d, 0.5); a.fore.scale.set(1, 1, L); a.fore.quaternion.setFromUnitVectors(v3(0, 0, 1), d.normalize()); }
+    const sh = m === 'phone' && s > 0 ? HANDS_PH_SH : a.sh; /* a phone held up: the forearm comes up from below, not across the screen */ const d = v3().subVectors(at, sh), L = d.length(); a.fore.position.copy(sh).addScaledVector(d, 0.5); a.fore.scale.set(1, 1, L); a.fore.quaternion.setFromUnitVectors(v3(0, 0, 1), d.normalize()); }
 }
