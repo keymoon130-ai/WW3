@@ -63,7 +63,7 @@ function airPass(kind, from, to, o = {}) {
   if (kind === 'osprey') { m = pool.pop() || makeOsprey(); spin = (dt) => { for (const r of m.rotors) { r.nac.rotation.x = o.tilt ?? 1.25; r.hub.rotation.z += dt * 22 * (r.dir || 1); } }; }
   else { m = pool.pop() || makeHeliMesh(0x4a5048, true); spin = (dt) => { m.rotor.rotation.y += dt * 30; m.tail.rotation.x += dt * 40; }; }
   /* heading and nose attitude set apart (YXZ): lookAt gave an Euler with x = pi on east-west and northbound legs, and overwriting x every frame then flew those upside down */
-  const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)); m.root.rotation.order = 'YXZ'; m.root.rotation.set(kind === 'osprey' ? 0 : -0.12, yaw, 0); m.root.position.copy(a); G.world.add(m.root); m.root.userData.airPass = true;
+  const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)); m.root.rotation.order = 'YXZ'; m.root.rotation.set(kind === 'osprey' ? 0 : -0.12, yaw, 0); m.root.position.copy(a); G.world.add(m.root); m.root.userData.airPass = true; skyDress(m.root, kind === 'osprey' ? 'big' : 'heli');
   /* flown, not slid along a ruler: each pass weaves gently off the line and back (the ends stay where they were asked for; a gunship on a
      rocket run holds it straighter), comes in a little slow and opens up to cruise, and its attitude is the heavy airframe's (heliAtt):
      banked into each bend as it is about to fly it, nose down as it opens up, a dip as it rolls in, never quite still */

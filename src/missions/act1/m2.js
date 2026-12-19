@@ -33,7 +33,7 @@ function jetPass(from, to, o = {}) {
      bombing run holds it straighter), and she banks into each bend as a coordinated turn would, her roll rate limited */
   const yaw0 = Math.atan2(-(b.x - a.x), -(b.z - a.z)), rx = Math.cos(yaw0), rz = -Math.sin(yaw0), A = Math.min(L * 0.004, o.weave ?? rand(2, 4) * (o.bombs ? 0.3 : 1)), lam = rand(2500, 4000), phi = rand(0, TAU);
   const off = (s) => A * Math.sin(Math.PI * clamp(s / L, 0, 1)) * Math.sin(TAU * s / lam + phi); let roll = 0; const fw = v3(b.x - a.x, b.y - a.y, b.z - a.z).normalize(), look = v3(), lp = a.clone(), hist = []; let dmin = 1e9, shook = false;
-  flyLineLift(a, b, 12 + A, 6); j.root.position.copy(a); j.root.lookAt(b); j.root.rotateY(Math.PI); G.world.add(j.root);
+  flyLineLift(a, b, 12 + A, 6); j.root.position.copy(a); j.root.lookAt(b); j.root.rotateY(Math.PI); G.world.add(j.root); skyDress(j.root, 'jet'); /* the sky war's o.see: its fog and lights */
   for (const [bx, bz, by] of o.bombs || []) { // time when the jet is over the target, plus fall time
     const k = clamp(((bx - a.x) * (b.x - a.x) + (bz - a.z) * (b.z - a.z)) / (L * L), 0, 1);
     setGameTimeout(() => { const p = v3(bx, by ?? G.groundAt(bx, bz) + 0.5, bz); SFX.whistle(p); setGameTimeout(() => { explode(p, { radius: 9, dmg: o.dmg ?? 220, vdmg: o.vdmg ?? 400, size: 2.6, noPlayer: !!o.noPlayer, noAlly: !!o.noAlly, src: o.src || null }); addEmitter(p.clone().add(v3(0, 1, 0)), 'fire', 1.2, 18, 40); addEmitter(p.clone().add(v3(0, 3, 0)), 'smoke', 1, 2, 60); }, 0.9); }, (k * L) / sp + 0.3);
@@ -44,7 +44,7 @@ function jetPass(from, to, o = {}) {
     const want = clamp(Math.atan(sp * sp * y2 / 9.8), -0.25, 0.25); roll += clamp(want - roll, -0.4 * dt, 0.4 * dt); /* (2026-12-18 user: no aerobatics) a few degrees at most */ /* roll right into a bend to the right; never faster than ~86 deg/s */
     look.copy(j.root.position).add(fw).addScaledVector(v3(rx, 0, rz), d1); j.root.lookAt(look); j.root.rotateY(Math.PI); j.root.rotateZ(roll);
     if (!roared && j.root.position.distanceTo(P.pos) < 1200) { roared = true; if (o.maxVoice == null || JETV.n < o.maxVoice) { j.voice = jetVoice(); if (j.voice) { JETV.n++; j.vc = true; } } } /* the sky war keeps only a couple of jet roars going at once */
-    if (o.contrail && j.root.position.distanceTo(lp) > 5) { skyPuff(j.root.position, { life: rand(14, 26), s0: 6, s1: 16, c: CON_C, a: 0.13 }); lp.copy(j.root.position); } /* a contrail that hangs */
+    if (o.contrail && j.root.position.distanceTo(lp) > (SKYFOG.on ? 3.5 : 5)) { skyPuff(j.root.position, SKYFOG.on ? { life: rand(18, 30), s0: 6, s1: 15, c: CON_W, a: 0.3 } : { life: rand(14, 26), s0: 6, s1: 16, c: CON_C, a: 0.13 }); lp.copy(j.root.position); } /* a contrail that hangs */
     if (j.voice) { let sp2 = j.root.position;
       if (o.sonic) { /* low over the roofs: the roar comes from where she was a distance/340 s ago, and the air hits when that sound passes */
         hist.push([G.time, j.root.position.clone()]); while (hist.length > 2 && G.time - hist[1][0] > hist[1][1].distanceTo(camera.position) / 340) hist.shift(); sp2 = hist[0][1];

@@ -364,7 +364,7 @@ defMission({
           wrecks: [[-34, -50, 'car', 0.4], [8, -110, 'car', 2.9], [-66, -175, 'truck', 1.2], [6, -240, 'car', 1.9]], smoke: [[-70, -250], [-60, -380]] });
         /* the sky over it (9-4 step 8): strikes on their side of the zone, a gunship now and then caught by flak, dogfights, a jet low over
            the roofs; the jet flights and the transports stay m7War's */
-        S.skyWar('sejong', { zone: 'sejong', every: [6, 10], first: 5, loss: 0.25, events: { jets: 0, heli: 1, dogfight: 2, strike: 3, flak: 1.5, low: 1 } });
+        S.skyWar('sejong', { zone: 'sejong', every: [6, 10], first: 5, loss: 0.25, see: true, dusk: true, big: [15, 25], small: [3, 6], events: { jets: 1, heli: 1, dogfight: 2, strike: 1.5, flak: 2, low: 1.5, column: 1 } }); /* (2026-12-20 user) o.see: lines through the sky one can see, half the fights close in, less fog up there, lights at dusk, always something up */
         let boarded = 0; const NEED = 60;
         S.obj(`세종대로 사수 · 시민 탑승 (0/${NEED})`);
         // people come up out of 광화문역 and run for the buses; they bunch at the doors, push, hesitate, and squeeze in
