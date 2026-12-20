@@ -36,8 +36,10 @@ function voiceOut(g, pan, wet = 0.3, dest) {
   if (p) { p.pan.value = pan; g.connect(p); p.connect(dest || AU.sfx); if (wet > 0) { const w = c.createGain(); w.gain.value = wet; p.connect(w); w.connect(AU.revIn); } }
   else { g.connect(dest || AU.sfx); }
 }
+/* a sound that must play even when the voice cap is full (our own launches): set for the calls made right now, cleared after */
+function mustNow() { AU.must = true; queueMicrotask(() => { AU.must = false; }); }
 function noiseBurst({ t = 0, dur = 0.2, f = 1000, f2 = null, type = 'lowpass', q = 0.7, gain = 1, att = 0.002, pan = 0, wet = 0.3, brown = false, rate = 1 }) {
-  const c = AU.ctx; if (!c || AU.voices > 48) return; const t0 = c.currentTime + t;
+  const c = AU.ctx; if (!c || (AU.voices > 48 && !AU.must)) return; const t0 = c.currentTime + t;
   const s = c.createBufferSource(); s.buffer = brown ? AU.brown : AU.noise; s.playbackRate.value = rate;
   const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t0); fl.Q.value = q; if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
@@ -45,14 +47,14 @@ function noiseBurst({ t = 0, dur = 0.2, f = 1000, f2 = null, type = 'lowpass', q
   s.start(t0, rand(0, 1)); s.stop(t0 + dur + 0.05); AU.voices++; s.onended = () => AU.voices--;
 }
 function tone({ t = 0, dur = 0.2, f = 440, f2 = null, type = 'sine', gain = 0.3, att = 0.003, pan = 0, wet = 0.15, dest }) {
-  const c = AU.ctx; if (!c || AU.voices > 48) return; const t0 = c.currentTime + t;
+  const c = AU.ctx; if (!c || (AU.voices > 48 && !AU.must)) return; const t0 = c.currentTime + t;
   const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   o.connect(g); voiceOut(g, pan, wet, dest); o.start(t0); o.stop(t0 + dur + 0.05); AU.voices++; o.onended = () => AU.voices--;
 }
 /* a sweep whose loudness grows towards the end (incoming shells): osc or noise, frequency glide, swelling gain, cut off at the end */
 function swell({ t = 0, dur = 1.5, f = 1200, f2 = 300, type = 'sine', noise = false, q = 4, g0 = 0.005, g1 = 0.3, pan = 0, wet = 0.2 }) {
-  const c = AU.ctx; if (!c || AU.voices > 48) return; const t0 = c.currentTime + t;
+  const c = AU.ctx; if (!c || (AU.voices > 48 && !AU.must)) return; const t0 = c.currentTime + t;
   let src; if (noise) { src = c.createBufferSource(); src.buffer = AU.noise; src.loop = true; } else { src = c.createOscillator(); src.type = type; src.frequency.setValueAtTime(f, t0); src.frequency.exponentialRampToValueAtTime(f2, t0 + dur); }
   let node = src; if (noise) { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q; bp.frequency.setValueAtTime(f, t0); bp.frequency.exponentialRampToValueAtTime(f2, t0 + dur); src.connect(bp); node = bp; }
   const g = c.createGain(); g.gain.setValueAtTime(g0, t0); g.gain.exponentialRampToValueAtTime(g1, t0 + dur * 0.97); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.04);
@@ -96,16 +98,16 @@ const SFX = {
       tone({ t: delay, dur: 0.16, f: 82, f2: 34, type: 'sine', gain: 1.25 * g, pan: sp.pan }); tone({ t: delay, dur: 0.26, f: 46, f2: 30, type: 'sine', gain: 0.8 * g, pan: sp.pan });
       noiseBurst({ t: delay + 0.012, dur: 0.05, f: 3300, type: 'bandpass', q: 6, gain: 0.32 * g, pan: sp.pan, wet: 0.05 });
       if (n % 2 === 0) noiseBurst({ t: delay + 0.04, dur: 1.3, f: 420, f2: 120, type: 'lowpass', gain: 0.4 * g, pan: sp.pan, att: 0.02, wet: 0.95, brown: true }); }
-    else if (kind === 'rpg') { noiseBurst({ t: delay, dur: 0.9, f: 1800, f2: 300, gain: 0.9 * g, pan: sp.pan, att: 0.01, wet: 0.5 }); tone({ t: delay, dur: 0.25, f: 80, f2: 30, gain: 0.7 * g }); }
+    else if (kind === 'rpg') { if (!pos) mustNow(); /* our own launch always sounds */ noiseBurst({ t: delay, dur: 0.9, f: 1800, f2: 300, gain: 0.9 * g, pan: sp.pan, att: 0.01, wet: 0.5 }); tone({ t: delay, dur: 0.25, f: 80, f2: 30, gain: 0.7 * g }); noiseBurst({ t: delay, dur: 0.07, f: 2600, type: 'highpass', gain: 0.95 * g, pan: sp.pan, att: 0.001, wet: 0.25 }); tone({ t: delay, dur: 0.5, f: 55, f2: 26, type: 'sine', gain: 0.8 * g, pan: sp.pan, att: 0.004, wet: 0.2 }); noiseBurst({ t: delay + 0.05, dur: 1.3, f: 900, f2: 2600, type: 'bandpass', q: 1.2, gain: 0.55 * g, pan: sp.pan, att: 0.03, wet: 0.5 }); noiseBurst({ t: delay + 0.1, dur: 2.2, f: 300, f2: 90, type: 'lowpass', gain: 0.5 * g, att: 0.06, brown: true, wet: 0.9 }); }
     else if (kind === 'cannon') { noiseBurst({ t: delay, dur: 1.2, f: Math.min(1400, sp.lp), f2: 120, gain: 1.2 * g, pan: sp.pan, att: 0.004, wet: 0.7, brown: false }); tone({ t: delay, dur: 0.5, f: 60, f2: 25, gain: 1 * g, pan: sp.pan });
       const far = spatial(pos, 150); if (sp.d > 60) { noiseBurst({ t: delay, dur: 2.4, f: 240, f2: 70, type: 'lowpass', gain: 0.75 * far.g, pan: far.pan, att: 0.02, wet: 0.85 }); tone({ t: delay, dur: 1.3, f: 44, f2: 22, type: 'sine', gain: 0.65 * far.g, pan: far.pan }); } }
     else if (kind === 'rocket') { noiseBurst({ t: delay, dur: 0.95, f: 2600, f2: 520, type: 'bandpass', q: 0.9, gain: 0.85 * g, pan: sp.pan, att: 0.008, wet: 0.45 }); tone({ t: delay, dur: 0.16, f: 190, f2: 60, gain: 0.55 * g, pan: sp.pan }); noiseBurst({ t: delay + 0.05, dur: 0.6, f: 900, f2: 300, type: 'lowpass', gain: 0.4 * g, pan: sp.pan, wet: 0.3 }); }
     else if (kind === 'flak') { noiseBurst({ t: delay, dur: 0.1, f: 3000, gain: 0.7 * g, pan: sp.pan }); tone({ t: delay, dur: 0.09, f: 110, f2: 45, gain: 0.7 * g }); }
   },
   /* 유도미사일: the soft launch — a hollow thump as the round is kicked out of the tube */
-  javPop() { if (!AU.ctx) return; tone({ dur: 0.22, f: 120, f2: 48, type: 'sine', gain: 1.1 }); noiseBurst({ dur: 0.18, f: 900, f2: 200, type: 'lowpass', gain: 0.9, wet: 0.35 }); noiseBurst({ t: 0.01, dur: 0.05, f: 2600, type: 'bandpass', q: 3, gain: 0.35, wet: 0.1 }); },
+  javPop() { if (!AU.ctx) return; mustNow(); tone({ dur: 0.22, f: 120, f2: 48, type: 'sine', gain: 1.1 }); noiseBurst({ dur: 0.18, f: 900, f2: 200, type: 'lowpass', gain: 0.9, wet: 0.35 }); noiseBurst({ t: 0.01, dur: 0.05, f: 2600, type: 'bandpass', q: 3, gain: 0.35, wet: 0.1 }); },
   /* …and the motor lighting a beat later: 피슝 — a rising, tearing whoosh with a whistle sweeping up through it */
-  jav(pos) { if (!AU.ctx) return; const sp = spatial(pos, 30);
+  jav(pos) { if (!AU.ctx) return; mustNow(); const sp = spatial(pos, 30);
     noiseBurst({ dur: 0.08, f: 3000, type: 'highpass', gain: 0.8 * sp.g, pan: sp.pan, wet: 0.2 });
     noiseBurst({ dur: 1.6, f: 700, f2: 3600, type: 'bandpass', q: 1.1, gain: 1.15 * sp.g, pan: sp.pan, att: 0.02, wet: 0.5 });
     tone({ dur: 1.1, f: 900, f2: 2600, type: 'sawtooth', gain: 0.12 * sp.g, pan: sp.pan, att: 0.03, wet: 0.4 });
