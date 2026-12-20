@@ -26,7 +26,7 @@ function buildViewmodel() {
   const cv = !!(G.mission && G.mission.civHands); /* a civilian's arms: a dark jacket sleeve and a bare hand */
   const sleeve = cv ? mat('vmsleevecv', { color: 0x2e3036, rough: 0.95 }) : mat('vmsleeve' + style, { map: style }), glove = cv ? mat('vmskin', { color: 0xc49a7c, rough: 0.7 }) : mat('vmglove', { color: style === 'usmc' ? 0x6b5c40 : 0x2a2b26, rough: 0.9 });
   const add = (w_, h, d, m, x, y, z, rx = 0) => { const me = new THREE.Mesh(boxGeo(w_, h, d), m); me.position.set(x, y, z); me.rotation.x = rx; g.add(me); return me; };
-  VM.muzzle = new THREE.Object3D(); g.add(VM.muzzle); VM.flash = vmFlashMesh(); VM.muzzle.add(VM.flash); VM.flashT = 0; VM.mag = null; VM.extra = null; VM.sx = 0; VM.bolt = null; VM.larm = null; VM.lhand = null; VM.dot = null;
+  VM.muzzle = new THREE.Object3D(); g.add(VM.muzzle); VM.flash = vmFlashMesh(); VM.muzzle.add(VM.flash); VM.flashT = 0; VM.mag = null; VM.extra = null; VM.sx = 0; VM.bolt = null; VM.larm = null; VM.lhand = null; VM.dot = null; VM.dotK = 1; VM.charge = null;
   let rh = v3(0, -0.07, 0.07), lh = v3(0, -0.04, -0.24);
   if (w.vm === 'rifle' && id === 'ak') { /* AK-47 (58식): stamped receiver, wooden furniture, gas tube over the barrel, slanted brake, curved magazine, iron sights */
     const wood = mat('vmakwood', { map: 'wood', color: 0x8a4a26, rough: 0.55 }), blk = mat('vmakblk', { color: 0x26272a, rough: 0.45, metal: 0.35 });
@@ -42,18 +42,67 @@ function buildViewmodel() {
     for (const [y, z, r] of [[0.0, 0.0, 0.12], [-0.075, 0.02, 0.32], [-0.14, 0.05, 0.52]]) { const seg = new THREE.Mesh(boxGeo(0.045, 0.085, 0.075), magM); seg.position.set(0, y, z); seg.rotation.x = r; mg.add(seg); }
     VM.mag = mg; VM.sy = 0.072; VM.sz = -0.12; VM.muzzle.position.set(0, 0.0, -0.76); lh = v3(0, -0.05, -0.3);
   } else if (w.vm === 'rifle') {
-    add(0.07, 0.1, 0.44, gm, 0, 0, 0); add(0.065, 0.075, 0.26, gm2, 0, -0.005, -0.33);
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, w.sup ? 0.12 : 0.22, 8), gm); bar.rotation.x = Math.PI / 2; bar.position.set(0, 0.01, w.sup ? -0.52 : -0.56); g.add(bar);
-    if (w.sup) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.027, 0.027, 0.24, 10), gm); s.rotation.x = Math.PI / 2; s.position.set(0, 0.01, -0.68); g.add(s); }
-    VM.mag = add(0.05, 0.18, 0.085, gm, 0, -0.12, -0.04, 0.18);
-    add(0.055, 0.1, 0.26, gm2, 0, -0.025, 0.33); add(0.045, 0.11, 0.05, gm, 0, -0.09, 0.1, -0.3);
-    add(0.02, 0.012, 0.36, gm, 0, 0.056, -0.06);
-    // red dot
-    add(0.03, 0.016, 0.07, gm, 0, 0.064, -0.05);
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.0035, 6, 18), gm); ring.position.set(0, 0.09, -0.06); g.add(ring);
-    const lens = new THREE.Mesh(new THREE.CircleGeometry(0.016, 16), new THREE.MeshBasicMaterial({ color: 0x88aacc, transparent: true, opacity: 0.1, depthWrite: false })); lens.position.set(0, 0.09, -0.058); g.add(lens);
-    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0016, 10), basicMat('reddot', 0xff2a1a)); dot.position.set(0, 0.09, -0.057); dot.scale.setScalar(0.25 + 1.25 * (SET.rdot ?? 0.3)); g.add(dot); VM.dot = dot;
-    VM.sy = 0.09; VM.sz = -0.06; VM.muzzle.position.set(0, 0.01, w.sup ? -0.8 : -0.68);
+    /* K-34 (K2C1 lineage): flat-top upper with a full-length Picatinny rail, lower with the flared magazine well, quad-rail handguard
+       with ladder covers, the K2's charging handle on the right riding with the bolt carrier, ejection port and dust cover, selector,
+       bolt catch, trigger guard, angled grip, buffer tube and a six-position stock, the protected front post on the gas block, and
+       the K2's slotted compensator (or the SD's can). On the rail, a tube dot sight of the Aimpoint kind: 30 mm tube, objective
+       bell, the turret block with its elevation and windage caps, the brightness knob and battery on the left, a QD mount and
+       ring, flip caps open (front up, rear to the side); the dot sits on the objective lens and the eye looks straight down the tube */
+    const rail = mat('vmk34rail', { color: 0x1d1f22, rough: 0.42, metal: 0.55 }), poly = mat('vmk34poly', { color: 0x26272a, rough: 0.82 }), port = mat('vmk34port', { color: 0x0c0c0d, rough: 0.9 });
+    const opt = mat('vmdotbody', { color: 0x1a1b1d, rough: 0.5, metal: 0.35 });
+    const cyl = (r, l, m, x, y, z, ax = 'z', seg = 14, r2 = r) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, l, seg), m); if (ax === 'z') c.rotation.x = Math.PI / 2; else if (ax === 'x') c.rotation.z = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
+    const tube = (r, l, m, x, y, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 20, 1, true), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
+    const railRun = (z0, z1, x, y, side) => { /* a Picatinny run: the base and its cross teeth (side: the run lies along a side face) */
+      const L = z1 - z0, zc = (z0 + z1) / 2; if (side) { add(0.008, 0.022, L, rail, x, y, zc); for (let z = z0 + 0.005; z < z1 - 0.002; z += 0.0105) add(0.006, 0.024, 0.0052, rail, x + Math.sign(x) * 0.006, y, z); }
+      else { add(0.022, 0.008, L, rail, x, y, zc); for (let z = z0 + 0.005; z < z1 - 0.002; z += 0.0105) add(0.024, 0.006, 0.0052, rail, x, y + Math.sign(y || 1) * 0.006, z); } };
+    // upper receiver: the body, the forward assist-less right side with the ejection port and dust cover, the brass deflector
+    add(0.062, 0.05, 0.36, gm, 0, 0.025, -0.02); railRun(-0.2, 0.16, 0, 0.054);
+    add(0.003, 0.022, 0.075, port, 0.0315, 0.022, 0.005); add(0.002, 0.026, 0.08, rail, 0.034, 0.008, 0.005); add(0.012, 0.03, 0.022, gm, 0.03, 0.03, 0.055);
+    // the charging handle: on the bolt carrier, out through a slot on the right (a group: it will ride the carrier when the gun fires)
+    add(0.002, 0.008, 0.11, port, 0.0315, 0.036, -0.105); const ch = new THREE.Group(); ch.position.set(0.032, 0.036, -0.13); g.add(ch);
+    { const st = new THREE.Mesh(boxGeo(0.024, 0.01, 0.012), rail); st.position.x = 0.012; ch.add(st); const kb = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.02, 10), rail); kb.rotation.z = Math.PI / 2; kb.position.x = 0.026; ch.add(kb); } VM.charge = ch;
+    // lower receiver: body, flared magazine well, takedown pins, the selector and bolt catch (left), magazine release (right)
+    add(0.06, 0.055, 0.26, gm, 0, -0.025, -0.02); add(0.07, 0.045, 0.1, gm, 0, -0.07, -0.04); add(0.074, 0.012, 0.1, gm, 0, -0.088, -0.04);
+    for (const z of [-0.13, 0.08]) cyl(0.005, 0.066, rail, 0, -0.02, z, 'x', 8);
+    add(0.004, 0.008, 0.032, rail, -0.032, -0.015, 0.075); cyl(0.008, 0.006, rail, -0.032, -0.015, 0.06, 'x', 10); add(0.004, 0.018, 0.012, rail, -0.032, -0.03, -0.0);
+    cyl(0.006, 0.006, rail, 0.033, -0.035, -0.0, 'x', 10);
+    // trigger, guard and the grip (finger grooves, backstrap)
+    add(0.012, 0.005, 0.075, gm, 0, -0.08, 0.04); add(0.01, 0.03, 0.006, gm, 0, -0.066, 0.004); add(0.005, 0.026, 0.007, rail, 0, -0.06, 0.035, 0.25);
+    add(0.034, 0.11, 0.044, poly, 0, -0.1, 0.1, -0.3); add(0.036, 0.1, 0.012, poly, 0, -0.098, 0.125, -0.3); add(0.036, 0.014, 0.05, poly, 0, -0.155, 0.12, -0.3);
+    for (let i = 0; i < 3; i++) add(0.035, 0.006, 0.01, poly, 0, -0.065 - i * 0.027, 0.08 + i * 0.008, -0.3);
+    // buffer tube and the six-position stock (cheek rest, release lever, sling loop, rubber butt pad)
+    cyl(0.0155, 0.22, gm, 0, 0.012, 0.25, 'z', 14); cyl(0.02, 0.012, gm, 0, 0.012, 0.15, 'z', 14);
+    add(0.046, 0.07, 0.17, poly, 0, -0.006, 0.36); add(0.042, 0.022, 0.15, poly, 0, 0.036, 0.36); add(0.03, 0.05, 0.07, poly, 0, -0.06, 0.4); add(0.012, 0.01, 0.05, rail, 0, -0.044, 0.3);
+    add(0.05, 0.135, 0.022, mat('vmk34pad', { color: 0x161616, rough: 0.95 }), 0, -0.025, 0.455); cyl(0.004, 0.03, rail, 0.0, -0.08, 0.43, 'x', 8);
+    // quad-rail handguard: the core, the four rails, ladder covers left and right, the delta ring at the receiver
+    add(0.058, 0.056, 0.26, gm, 0, 0.02, -0.33); railRun(-0.46, -0.2, 0, 0.054); railRun(-0.45, -0.21, 0, -0.012); railRun(-0.45, -0.21, 0.033, 0.02, true); railRun(-0.45, -0.21, -0.033, 0.02, true);
+    for (const sx of [-1, 1]) { add(0.006, 0.03, 0.17, poly, sx * 0.041, 0.02, -0.33); for (let z = -0.405; z < -0.25; z += 0.016) add(0.008, 0.032, 0.004, poly, sx * 0.042, 0.02, z); }
+    add(0.068, 0.07, 0.02, gm, 0, 0.02, -0.2); add(0.064, 0.062, 0.012, gm, 0, 0.02, -0.462);
+    // gas block with the protected front post, bayonet lug, barrel, compensator (or the SD can)
+    add(0.028, 0.03, 0.034, gm, 0, 0.012, -0.485); add(0.012, 0.022, 0.03, gm, 0, 0.036, -0.485); for (const sx of [-1, 1]) add(0.004, 0.026, 0.012, gm, sx * 0.012, 0.054, -0.485); add(0.003, 0.024, 0.004, gm, 0, 0.054, -0.485);
+    add(0.012, 0.014, 0.03, gm, 0, -0.012, -0.5);
+    const bl = w.sup ? 0.09 : 0.15; cyl(0.0105, bl, gm, 0, 0.008, -0.5 - bl / 2, 'z', 12);
+    if (w.sup) { cyl(0.024, 0.2, mat('vmk34can', { color: 0x232426, rough: 0.7, metal: 0.2 }), 0, 0.008, -0.69, 'z', 16); cyl(0.02, 0.012, rail, 0, 0.008, -0.795, 'z', 16); }
+    else { cyl(0.0135, 0.058, gm, 0, 0.008, -0.677, 'z', 12); for (let i = 0; i < 3; i++) { add(0.006, 0.004, 0.009, port, 0.006, 0.021, -0.664 - i * 0.013); add(0.004, 0.009, 0.009, port, 0.0135, 0.012, -0.664 - i * 0.013); } }
+    VM.mag = add(0.05, 0.17, 0.08, gm, 0, -0.13, -0.045, 0.18); VM.mag.userData.nomerge = true;
+    // the dot sight: QD mount and ring on the rail, the tube, its bell and eyepiece, the turret block and caps, the knob, flip caps
+    const A = 0.106, zr = 0.012, zf = -0.118, zc = (zr + zf) / 2;
+    add(0.032, 0.02, 0.064, opt, 0, 0.073, -0.05); add(0.007, 0.024, 0.034, opt, -0.02, 0.07, -0.05); add(0.004, 0.012, 0.03, opt, -0.025, 0.062, -0.036, -0.2); /* base, clamp, throw lever */
+    add(0.016, 0.012, 0.024, opt, 0, 0.083, -0.05); tube(0.0235, 0.026, opt, 0, A, -0.05);
+    tube(0.0185, zr - zf, opt, 0, A, zc); tube(0.0215, 0.034, opt, 0, A, zf + 0.017); tube(0.0205, 0.014, opt, 0, A, zr - 0.007);
+    tube(0.0165, zr - zf, mat('vmdotin', { color: 0x070708, rough: 1, side: THREE.BackSide }), 0, A, zc); /* the inside, matt black */
+    for (const [z, ro] of [[zf, 0.0215], [zr, 0.0205]]) { const rim = new THREE.Mesh(new THREE.RingGeometry(0.0165, ro, 20), opt); rim.position.set(0, A, z); g.add(rim); } /* the tube's end faces */
+    for (const [bw, bh, bx, by] of [[0.032, 0.01, 0, A + 0.0165], [0.032, 0.008, 0, A - 0.0175], [0.007, 0.03, 0.0185, A], [0.007, 0.03, -0.0185, A]]) add(bw, bh, 0.038, opt, bx, by, zc - 0.004); /* the turret block, round the tube (never across it) */ cyl(0.0095, 0.014, opt, 0, A + 0.022, zc - 0.004, 'y', 12); cyl(0.0095, 0.014, opt, 0.022, A, zc - 0.004, 'x', 12);
+    cyl(0.012, 0.018, opt, -0.026, A, zc - 0.004, 'x', 14); for (let i = 0; i < 10; i++) { const k = i / 10 * TAU; add(0.02, 0.002, 0.002, opt, -0.026, A + Math.cos(k) * 0.0125, zc - 0.004 + Math.sin(k) * 0.0125); }
+    const cap = mat('vmdotcap', { color: 0x2a2a28, rough: 0.85 });
+    const fc = cyl(0.023, 0.005, cap, 0, A + 0.033, zf - 0.012, 'y', 18); fc.rotation.set(-0.35, 0, 0); add(0.01, 0.014, 0.004, cap, 0, A + 0.026, zf - 0.004);
+    cyl(0.02, 0.005, cap, -0.0245, A - 0.012, zr + 0.013, 'x', 18); add(0.005, 0.01, 0.006, cap, -0.021, A - 0.006, zr + 0.004); /* the rear cap swung open flat against the left side (edge-on to the eye) */
+    // lenses: the objective's faint coating, the ocular nearly clear; the dot on the objective (sight line straight down the tube)
+    const lf = new THREE.Mesh(new THREE.CircleGeometry(0.0165, 20), new THREE.MeshBasicMaterial({ color: 0x7f6a8a, transparent: true, opacity: 0.12, depthWrite: false })); lf.position.set(0, A, zf); g.add(lf);
+    const lr = new THREE.Mesh(new THREE.CircleGeometry(0.0165, 20), new THREE.MeshBasicMaterial({ color: 0x88aacc, transparent: true, opacity: 0.05, depthWrite: false })); lr.position.set(0, A, zr); g.add(lr);
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0016, 10), basicMat('reddot', 0xff2a1a)); dot.position.set(0, A, zf + 0.001); dot.scale.setScalar((0.25 + 1.25 * (SET.rdot ?? 0.3)) * 1.5); dot.userData.nomerge = true; g.add(dot); VM.dot = dot; VM.dotK = 1.5;
+    VM.sy = A; VM.sz = zr; VM.muzzle.position.set(0, 0.008, w.sup ? -0.8 : -0.71);
+    mergeLocal(g); /* some 200 parts drawn as one mesh per material */
   } else if (w.vm === 'sniper') {
     const wood = mat('vmsnip', { color: 0x3a3f33, rough: 0.7 });
     add(0.07, 0.09, 0.4, gm, 0, 0, 0); add(0.06, 0.08, 0.34, wood, 0, -0.01, -0.36); add(0.06, 0.11, 0.3, wood, 0, -0.03, 0.32); add(0.05, 0.13, 0.05, wood, 0, -0.1, 0.1, -0.3);

@@ -61,7 +61,7 @@ function bindMenus() {
   const seg = (id, key, vals) => { const box = $(id); box.querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', String(SET[key]) === String(vals[i])); b.onclick = () => { SET[key] = vals[i]; store.set('tumen_set', SET); box.querySelectorAll('button').forEach((x, j) => x.classList.toggle('on', j === i)); if (key === 'quality') applyQuality(); SFX.ui(); }; }); };
   seg('setDiff', 'diff', [0, 1, 2]); seg('setQual', 'quality', ['low', 'high', 'ultra']); seg('setAds', 'adsToggle', [true, false]); seg('setDot', 'xdot', [true, false]); seg('setSpark', 'sparks', [true, false]);
   bind('setXh', 'xhair', (v) => (v <= 0.01 ? '끔' : v.toFixed(2)));
-  bind('setRdot', 'rdot', (v) => v.toFixed(2), () => { if (VM.dot) VM.dot.scale.setScalar(0.25 + 1.25 * SET.rdot); });
+  bind('setRdot', 'rdot', (v) => v.toFixed(2), () => { if (VM.dot) VM.dot.scale.setScalar((0.25 + 1.25 * SET.rdot) * (VM.dotK || 1)); });
   $('btnReset').onclick = () => { progress = {}; store.set('tumen_prog', progress); buildCampaignList(); $('btnStart').textContent = '캠페인 시작'; };
 }
 
