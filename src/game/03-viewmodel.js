@@ -26,8 +26,9 @@ function buildViewmodel() {
   const cv = !!(G.mission && G.mission.civHands); /* a civilian's arms: a dark jacket sleeve and a bare hand */
   const sleeve = cv ? mat('vmsleevecv', { color: 0x2e3036, rough: 0.95 }) : mat('vmsleeve' + style, { map: style }), glove = cv ? mat('vmskin', { color: 0xc49a7c, rough: 0.7 }) : mat('vmglove', { color: style === 'usmc' ? 0x6b5c40 : 0x2a2b26, rough: 0.9 });
   const add = (w_, h, d, m, x, y, z, rx = 0) => { const me = new THREE.Mesh(boxGeo(w_, h, d), m); me.position.set(x, y, z); me.rotation.x = rx; g.add(me); return me; };
-  VM.muzzle = new THREE.Object3D(); g.add(VM.muzzle); VM.flash = vmFlashMesh(); VM.muzzle.add(VM.flash); VM.flashT = 0; VM.mag = null; VM.extra = null; VM.sx = 0; VM.bolt = null; VM.larm = null; VM.lhand = null; VM.dot = null; VM.dotK = 1; VM.charge = null; VM.slide = null; VM.eye = 0.24;
+  VM.muzzle = new THREE.Object3D(); g.add(VM.muzzle); VM.flash = vmFlashMesh(); VM.muzzle.add(VM.flash); VM.flashT = 0; VM.mag = null; VM.extra = null; VM.sx = 0; VM.bolt = null; VM.larm = null; VM.lhand = null; VM.dot = null; VM.dotK = 1; VM.charge = null; VM.slide = null; VM.eye = 0.24; VM.trig = null; VM.recip = null; VM.travel = 0; VM.cycT = 9; VM.cycDur = 0.07; VM.holdOpen = false; VM.rackP = null; VM.rackDz = 0.07; VM.port = null; VM.ejK = null; VM.ejV = null;
   let rh = v3(0, -0.07, 0.07), lh = v3(0, -0.04, -0.24);
+  const trig = (w_, h, d, m, x, y, z, rx) => { const t = add(w_, h, d, m, x, y, z, rx); t.userData.nomerge = true; VM.trig = t; VM.trigR = rx; return t; }; /* the trigger stays its own part: it moves under the finger */
   const rail = mat('vmk34rail', { color: 0x1d1f22, rough: 0.42, metal: 0.55 }), poly = mat('vmk34poly', { color: 0x26272a, rough: 0.82 }), port = mat('vmk34port', { color: 0x0c0c0d, rough: 0.9 });
   const opt = mat('vmdotbody', { color: 0x1a1b1d, rough: 0.5, metal: 0.35 });
   const cyl = (r, l, m, x, y, z, ax = 'z', seg = 14, r2 = r) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, l, seg), m); if (ax === 'z') c.rotation.x = Math.PI / 2; else if (ax === 'x') c.rotation.z = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
@@ -59,13 +60,14 @@ function buildViewmodel() {
     addR(0.028, 0.06, 0.03, blk, 0, 0.022, -0.465, -0.6); cyl(0.0105, 0.33, blk, 0, 0.0, -0.55); cyl(0.003, 0.42, rail, 0, -0.017, -0.46, 'z', 6);
     add(0.026, 0.052, 0.034, blk, 0, 0.026, -0.66); add(0.012, 0.018, 0.02, blk, 0, 0.06, -0.66); add(0.004, 0.016, 0.004, blk, 0, AK - 0.008, -0.66); for (const sx of [-1, 1]) add(0.004, 0.034, 0.012, blk, sx * 0.011, AK - 0.015, -0.66); add(0.012, 0.014, 0.03, blk, 0, -0.014, -0.645); /* front sight, lug */
     cyl(0.0125, 0.03, blk, 0, 0.0, -0.72, 'z', 12); rim(0.004, 0.0125, port, 0, 0.0, -0.7352);
-    add(0.012, 0.005, 0.08, blk, 0, -0.06, 0.045); add(0.012, 0.03, 0.005, blk, 0, -0.045, 0.006); add(0.005, 0.024, 0.006, blk, 0, -0.045, 0.04, 0.3); /* guard, trigger */
+    add(0.012, 0.005, 0.08, blk, 0, -0.06, 0.045); add(0.012, 0.03, 0.005, blk, 0, -0.045, 0.006); trig(0.005, 0.024, 0.006, blk, 0, -0.045, 0.04, 0.3); /* guard, trigger */
     add(0.04, 0.115, 0.045, mat('vmakgrip', { color: 0x5a2e18, rough: 0.5 }), 0, -0.09, 0.1, -0.35);
     add(0.048, 0.075, 0.28, wood, 0, -0.03, 0.29, 0.12); add(0.048, 0.06, 0.08, wood, 0, -0.07, 0.4, 0.12); add(0.052, 0.13, 0.016, blk, 0, -0.06, 0.442, 0.12); cyl(0.004, 0.06, blk, 0, -0.1, 0.36, 'x', 8);
     const mg = new THREE.Group(); mg.position.set(0, -0.035, -0.075); g.add(mg); const magM = mat('vmakmag', { color: 0x3a2e24, rough: 0.6, metal: 0.2 });
     { let y = 0, z = 0; for (let i = 0; i < 4; i++) { const th = 0.06 + i * 0.17; y -= Math.cos(th) * 0.03; z -= Math.sin(th) * 0.03; /* the curve runs forward, toward the muzzle */
         addR(0.045, 0.068, 0.075, magM, 0, y, z, th, 0, 0, mg); for (const sx of [-1, 1]) addR(0.004, 0.05, 0.014, magM, sx * 0.023, y, z, th, 0, 0, mg); y -= Math.cos(th) * 0.03; z -= Math.sin(th) * 0.03; }
       const th = 0.06 + 3 * 0.17; addR(0.05, 0.012, 0.082, magM, 0, y - Math.cos(th) * 0.006, z - Math.sin(th) * 0.006, th, 0, 0, mg); } mergeLocal(mg);
+    VM.recip = ch; VM.travel = 0.08; VM.rackP = v3(0.056, 0.04, -0.07); VM.rackDz = 0.08; VM.port = v3(0.031, 0.03, -0.02); VM.ejK = 'r762'; VM.ejV = [1.8, 0.8, -0.6]; /* no hold-open on an AK; it throws its brass forward and right */
     VM.mag = mg; VM.sy = AK; VM.sz = -0.105; VM.eye = 0.36; VM.muzzle.position.set(0, 0.0, -0.75); lh = v3(0, -0.05, -0.3);
     mergeLocal(g);
   } else if (w.vm === 'rifle' && id === 'usrifle') {
@@ -85,7 +87,7 @@ function buildViewmodel() {
     for (const z of [-0.13, 0.08]) cyl(0.005, 0.066, rail, 0, -0.02, z, 'x', 8);
     for (const sx of [-1, 1]) { add(0.004, 0.008, 0.03, rail, sx * 0.032, -0.015, 0.075); cyl(0.007, 0.006, rail, sx * 0.032, -0.015, 0.062, 'x', 10); }
     add(0.004, 0.018, 0.012, rail, -0.032, -0.03, 0.0); add(0.004, 0.014, 0.016, rail, 0.033, -0.04, 0.0);
-    add(0.012, 0.005, 0.075, gm, 0, -0.08, 0.04); add(0.01, 0.03, 0.006, gm, 0, -0.066, 0.004); add(0.005, 0.026, 0.007, rail, 0, -0.06, 0.035, 0.25);
+    add(0.012, 0.005, 0.075, gm, 0, -0.08, 0.04); add(0.01, 0.03, 0.006, gm, 0, -0.066, 0.004); trig(0.005, 0.026, 0.007, rail, 0, -0.06, 0.035, 0.25);
     add(0.034, 0.11, 0.046, poly, 0, -0.1, 0.1, -0.28); add(0.036, 0.016, 0.052, poly, 0, -0.156, 0.118, -0.28); add(0.036, 0.03, 0.03, poly, 0, -0.058, 0.124, -0.28);
     cyl(0.0155, 0.22, gm, 0, 0.012, 0.25); cyl(0.02, 0.012, gm, 0, 0.012, 0.15);
     add(0.05, 0.07, 0.19, fde, 0, -0.004, 0.365); for (const sx of [-1, 1]) cyl(0.013, 0.15, fde, sx * 0.025, 0.014, 0.37, 'z', 10); add(0.046, 0.05, 0.08, fde, 0, -0.055, 0.41);
@@ -115,6 +117,7 @@ function buildViewmodel() {
     ret.add(new THREE.Mesh(new THREE.RingGeometry(0.0026, 0.0029, 40), hm)); ret.add(new THREE.Mesh(new THREE.CircleGeometry(0.00028, 10), hm));
     for (const [x, y] of [[0, 0.0029], [0, -0.0029], [0.0029, 0], [-0.0029, 0]]) { const t = new THREE.Mesh(boxGeo(x ? 0.0005 : 0.00028, x ? 0.00028 : 0.0005, 0.0001), hm); t.position.set(x * 1.05, y * 1.05, 0); ret.add(t); } /* the ring's tick marks */
     VM.dotK = 1.6; ret.scale.setScalar((0.25 + 1.25 * (SET.rdot ?? 0.3)) * VM.dotK); VM.dot = ret;
+    VM.holdOpen = true; VM.rackP = v3(-0.042, -0.025, 0.0); VM.rackDz = 0; VM.port = v3(0.035, 0.022, 0.005); VM.ejK = 'r556'; VM.ejV = [1.6, 1.0, 0.25]; /* the HK's handle does not reciprocate; empty, the palm hits the bolt catch */
     VM.sy = A; VM.sz = zr; VM.eye = 0.17; VM.muzzle.position.set(0, 0.012, -0.69); /* the eye a little closer: the window reads wide */
     mergeLocal(g);
   } else if (w.vm === 'rifle') {
@@ -136,7 +139,7 @@ function buildViewmodel() {
     add(0.004, 0.008, 0.032, rail, -0.032, -0.015, 0.075); cyl(0.008, 0.006, rail, -0.032, -0.015, 0.06, 'x', 10); add(0.004, 0.018, 0.012, rail, -0.032, -0.03, -0.0);
     cyl(0.006, 0.006, rail, 0.033, -0.035, -0.0, 'x', 10);
     // trigger, guard and the grip (finger grooves, backstrap)
-    add(0.012, 0.005, 0.075, gm, 0, -0.08, 0.04); add(0.01, 0.03, 0.006, gm, 0, -0.066, 0.004); add(0.005, 0.026, 0.007, rail, 0, -0.06, 0.035, 0.25);
+    add(0.012, 0.005, 0.075, gm, 0, -0.08, 0.04); add(0.01, 0.03, 0.006, gm, 0, -0.066, 0.004); trig(0.005, 0.026, 0.007, rail, 0, -0.06, 0.035, 0.25);
     add(0.034, 0.11, 0.044, poly, 0, -0.1, 0.1, -0.3); add(0.036, 0.1, 0.012, poly, 0, -0.098, 0.125, -0.3); add(0.036, 0.014, 0.05, poly, 0, -0.155, 0.12, -0.3);
     for (let i = 0; i < 3; i++) add(0.035, 0.006, 0.01, poly, 0, -0.065 - i * 0.027, 0.08 + i * 0.008, -0.3);
     // buffer tube and the six-position stock (cheek rest, release lever, sling loop, rubber butt pad)
@@ -170,6 +173,7 @@ function buildViewmodel() {
     const lf = new THREE.Mesh(new THREE.CircleGeometry(0.0165, 20), new THREE.MeshBasicMaterial({ color: 0x7f6a8a, transparent: true, opacity: 0.12, depthWrite: false })); lf.position.set(0, A, zf); g.add(lf);
     const lr = new THREE.Mesh(new THREE.CircleGeometry(0.0165, 20), new THREE.MeshBasicMaterial({ color: 0x88aacc, transparent: true, opacity: 0.05, depthWrite: false })); lr.position.set(0, A, zr); g.add(lr);
     const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0016, 10), basicMat('reddot', 0xff2a1a)); dot.position.set(0, A, zf + 0.001); dot.scale.setScalar((0.25 + 1.25 * (SET.rdot ?? 0.3)) * 1.5); dot.userData.nomerge = true; g.add(dot); VM.dot = dot; VM.dotK = 1.5;
+    VM.recip = ch; VM.travel = 0.075; VM.holdOpen = true; VM.rackP = v3(0.05, 0.045, -0.06); VM.rackDz = 0.02; VM.port = v3(0.034, 0.022, 0.005); VM.ejK = 'r556'; VM.ejV = [1.7, 1.1, 0.2]; /* the K2's handle rides the carrier and stays back on an empty magazine */
     VM.sy = A; VM.sz = zr; VM.muzzle.position.set(0, 0.008, w.sup ? -0.8 : -0.71);
     mergeLocal(g); /* some 200 parts drawn as one mesh per material */
   } else if (w.vm === 'sniper') {
@@ -182,7 +186,7 @@ function buildViewmodel() {
     cyl(0.018, 0.27, blk, 0, 0.018, 0.0, 'z', 16); railRun(-0.14, 0.12, 0, 0.04); add(0.0006, 0.014, 0.05, port, 0.0182, 0.022, -0.02); /* action, rail, port */
     add(0.052, 0.04, 0.3, ch, 0, -0.004, -0.01); add(0.046, 0.024, 0.085, ch, 0, -0.03, -0.03); /* chassis, mag well */
     VM.mag = add(0.04, 0.07, 0.072, blk, 0, -0.052, -0.03); VM.mag.userData.nomerge = true;
-    add(0.012, 0.005, 0.07, blk, 0, -0.046, 0.06); add(0.012, 0.03, 0.005, blk, 0, -0.033, 0.026); add(0.005, 0.022, 0.006, rail, 0, -0.032, 0.056, 0.3);
+    add(0.012, 0.005, 0.07, blk, 0, -0.046, 0.06); add(0.012, 0.03, 0.005, blk, 0, -0.033, 0.026); trig(0.005, 0.022, 0.006, rail, 0, -0.032, 0.056, 0.3);
     add(0.034, 0.11, 0.044, poly, 0, -0.085, 0.1, -0.2); add(0.036, 0.014, 0.05, poly, 0, -0.14, 0.112, -0.2);
     add(0.046, 0.06, 0.08, ch, 0, -0.006, 0.17); add(0.04, 0.03, 0.22, ch, 0, 0.02, 0.32); add(0.044, 0.022, 0.15, poly, 0, 0.045, 0.335); for (const z of [0.27, 0.39]) add(0.012, 0.024, 0.01, rail, 0, 0.032, z);
     addR(0.034, 0.024, 0.245, ch, 0, -0.065, 0.31, 0.2); add(0.05, 0.16, 0.026, pad, 0, -0.022, 0.445); cyl(0.007, 0.05, blk, 0, -0.095, 0.405, 'y', 8); cyl(0.012, 0.01, blk, 0, -0.12, 0.405, 'y', 10);
@@ -202,6 +206,7 @@ function buildViewmodel() {
     for (let k = 0; k < 14; k++) { const an = k / 14 * TAU; add(0.002, 0.02, 0.002, opt, Math.cos(an) * 0.0148, A + 0.032, -0.055 + Math.sin(an) * 0.0148); add(0.02, 0.002, 0.002, opt, 0.031, A + Math.cos(an) * 0.0128, -0.055 + Math.sin(an) * 0.0128); }
     cyl(0.02, 0.03, poly, 0, A, 0.055, 'z', 18); add(0.006, 0.012, 0.01, poly, 0.022, A + 0.006, 0.055); cyl(0.0215, 0.045, opt, 0, A, 0.09, 'z', 20); cyl(0.023, 0.012, poly, 0, A, 0.108, 'z', 20);
     { const lr = new THREE.Mesh(new THREE.CircleGeometry(0.0175, 20), lensM); lr.position.set(0, A, 0.1145); g.add(lr); const lf = new THREE.Mesh(new THREE.CircleGeometry(0.0275, 22), lensM); lf.position.set(0, A, -0.2405); lf.rotation.y = Math.PI; g.add(lf); rim(0.0275, 0.031, opt, 0, A, -0.2402).rotation.y = Math.PI; }
+    VM.port = v3(0.02, 0.026, -0.02); VM.ejK = 'r762l'; VM.ejV = [0.9, 0.7, 0.15]; /* thrown when the bolt comes back */
     VM.sy = A; VM.sz = 0.115; VM.muzzle.position.set(0, 0.012, -0.94); lh = v3(0, -0.045, -0.3);
     mergeLocal(g);
   } else if (w.vm === 'sam') {
@@ -230,10 +235,11 @@ function buildViewmodel() {
     cyl(0.0065, 0.006, sl, 0, 0.026, -0.149, 'z', 12); rim(0.0, 0.0045, port, 0, 0.026, -0.1521);
     addR(0.007, 0.016, 0.01, sl, 0, 0.033, 0.047, -0.5);
     if (nk) add(0.028, 0.024, 0.195, fr, 0, 0.009, -0.0525); else add(0.026, 0.018, 0.195, fr, 0, 0.006, -0.0525);
-    add(0.008, 0.028, 0.006, fr, 0, -0.01, -0.075, -0.25); add(0.008, 0.005, 0.05, fr, 0, -0.024, -0.05); add(0.005, 0.02, 0.006, sl, 0, -0.008, -0.042, 0.3);
+    add(0.008, 0.028, 0.006, fr, 0, -0.01, -0.075, -0.25); add(0.008, 0.005, 0.05, fr, 0, -0.024, -0.05); trig(0.005, 0.02, 0.006, sl, 0, -0.008, -0.042, 0.3);
     add(0.03, 0.105, 0.046, fr, 0, -0.046, 0.014, 0.25); add(0.033, 0.085, 0.034, gr, 0, -0.048, 0.014, 0.25); add(0.026, 0.008, 0.02, fr, 0, 0.008, 0.05);
     add(0.003, 0.005, 0.032, fr, -(nk ? 0.0155 : 0.0145), 0.017, -0.03); if (nk) { add(0.004, 0.008, 0.014, fr, -0.016, 0.012, 0.03); const st = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 5), basicMat('nkstar', 0xa0201c)); st.position.set(0.0168, -0.04, 0.008); st.rotation.set(0.25, Math.PI / 2, 0); g.add(st); }
     VM.mag = add(0.026, 0.12, 0.034, mat('vmpmag', { color: 0x1c1c1e, rough: 0.5, metal: 0.4 }), 0, -0.058, 0.016, 0.25); VM.mag.userData.nomerge = true;
+    VM.recip = sg; VM.travel = 0.03; VM.cycDur = 0.1; VM.holdOpen = true; VM.rackP = v3(0, 0.05, 0.075); VM.rackDz = 0.02; VM.port = v3(hw + 0.002, 0.04, -0.035); VM.ejK = 'p9'; VM.ejV = [1.1, 1.5, 0.2];
     VM.sy = T; VM.sz = 0.0325; VM.muzzle.position.set(0, 0.026, -0.158); rh = v3(0, -0.04, 0.05); lh = v3(-0.03, -0.05, 0.05);
     mergeLocal(g);
   } else if (w.vm === 'atgm') {
@@ -284,4 +290,26 @@ function buildViewmodel() {
     VM.lhand = h2; VM.lh0 = lh.clone(); VM.ls = ls.clone(); VM.magHome = VM.mag ? VM.mag.position.clone() : null; VM.magRot = VM.mag ? VM.mag.rotation.x : 0;
   }
   g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+  P.lockBack = VM.holdOpen && (P.ammo[id] ? P.ammo[id].mag <= 0 && !w.infinite : false); VM.recipZ = VM.recip ? VM.recip.position.z : 0;
 }
+
+/* spent brass from the gun in our hands: thrown out of the ejection port (VM.port) along VM.ejV in view space, tumbling, falling out of
+   sight in half a second; a small pool, so a long burst costs nothing */
+const VMBRASS = { pool: [], geo: {}, i: 0 };
+function vmEject() {
+  if (!VM.port || !VM.g || G.ffwd) return;
+  const k = VM.ejK || 'r556', dims = { r556: [0.0048, 0.04], r762: [0.0056, 0.039], r762l: [0.006, 0.051], p9: [0.005, 0.019] }[k];
+  const geo = VMBRASS.geo[k] || (VMBRASS.geo[k] = new THREE.CylinderGeometry(dims[0], dims[0] * 1.06, dims[1], 8));
+  const m = k === 'r762' ? mat('vmbrass_steel', { color: 0x5e5236, rough: 0.5, metal: 0.6 }) : mat('vmbrass', { color: 0xb8913c, rough: 0.32, metal: 0.85 });
+  if (VMBRASS.pool.length < 16) { const me = new THREE.Mesh(geo, m); me.visible = false; vmScene.add(me); VMBRASS.pool.push({ me, v: v3(), w: v3(), life: 0 }); }
+  const c = VMBRASS.pool[VMBRASS.i++ % VMBRASS.pool.length]; c.me.geometry = geo; c.me.material = m;
+  VM.root.updateMatrixWorld(true); c.me.position.copy(VM.g.localToWorld(VM.port.clone()));
+  const e = VM.ejV || [1.6, 1, 0.2]; c.v.set(e[0] * rand(0.85, 1.15), e[1] * rand(0.8, 1.2), e[2] + rand(-0.15, 0.15)).applyQuaternion(VM.root.quaternion);
+  c.me.quaternion.copy(VM.root.quaternion); c.me.rotateZ(Math.PI / 2); c.w.set(rand(-25, 25), rand(-8, 8), rand(-30, 30)); c.life = 0.6; c.me.visible = true;
+}
+function vmBrass(dt) {
+  for (const c of VMBRASS.pool) { if (c.life <= 0) continue; c.life -= dt; c.v.y -= 9.8 * dt; c.me.position.addScaledVector(c.v, dt);
+    c.me.rotation.x += c.w.x * dt; c.me.rotation.y += c.w.y * dt; c.me.rotation.z += c.w.z * dt; if (c.life <= 0 || G.cut) { c.life = 0; c.me.visible = false; } }
+}
+/* the moving action: back as the shot goes, forward on the spring; held back once the magazine runs dry on a gun with a hold-open */
+function vmRelease() { if (!VM.recip && !VM.holdOpen) return; P.lockBack = false; VM.cycT = VM.cycDur * 0.35; }

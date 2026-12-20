@@ -73,7 +73,7 @@ function updateWeapon(dt) {
   // crouch tilt
   rz += P.crouch * 0.03 * (1 - ads);
   // reload anim
-  const lhT = VM.lh0 ? _lh.copy(VM.lh0) : null;
+  const lhT = VM.lh0 ? _lh.copy(VM.lh0) : null; VM.inRack = false;
   if (P.reloadT > 0) {
     const k = 1 - P.reloadT / P.reloadDur, empty = P.reloadEmpty;
     // gun tilts toward the support hand, then back
@@ -89,13 +89,19 @@ function updateWeapon(dt) {
       else if (k < 0.64) { const q = seg(0.48, 0.64); lhT.copy(low).lerp(under, q); VM.mag.visible = true; VM.mag.position.copy(mh).add(_lh4.set(-0.07 * (1 - q), -0.36 * (1 - q) - 0.02 * Math.sin(q * Math.PI), 0.16 * (1 - q))); VM.mag.rotation.x = VM.magRot + 0.3 * (1 - q); }
       else if (k < 0.7) { lhT.copy(under).add(_lh4.set(0, 0.03 * Math.sin(seg(0.64, 0.7) * Math.PI), 0)); VM.mag.position.copy(mh); VM.mag.rotation.x = VM.magRot; if (!P.slapped) { P.slapped = true; P.kick = Math.min(1, P.kick + 0.5); SFX.click(); } }
       else { VM.mag.position.copy(mh); VM.mag.rotation.x = VM.magRot;
-        if (empty && w.vm !== 'sniper') { const cp = _lh2.set(w.vm === 'pistol' ? 0 : -0.05, w.vm === 'pistol' ? 0.05 : 0.04, w.vm === 'pistol' ? 0.06 : 0.08); const q1 = seg(0.7, 0.78), q2 = seg(0.78, 0.84), q3 = seg(0.84, 1); lhT.copy(under).lerp(cp, q1); lhT.z += 0.07 * q2 * (1 - q3); if (q3 > 0) lhT.copy(cp).lerp(VM.lh0, q3); if (q2 > 0.9 && !P.racked) { P.racked = true; SFX.click(); } }
+        if (empty && w.vm !== 'sniper') { const cp = VM.rackP ? _lh2.copy(VM.rackP) : _lh2.set(w.vm === 'pistol' ? 0 : -0.05, w.vm === 'pistol' ? 0.05 : 0.04, w.vm === 'pistol' ? 0.06 : 0.08); const q1 = seg(0.7, 0.78), q2 = seg(0.78, 0.84), q3 = seg(0.84, 1); lhT.copy(under).lerp(cp, q1); lhT.z += VM.rackDz * q2 * (1 - q3); VM.inRack = q3 <= 0; VM.rackQ = q2; if (q3 > 0) lhT.copy(cp).lerp(VM.lh0, q3); if (q2 > 0.9 && !P.racked) { P.racked = true; SFX.click(); vmRelease(); } }
         else lhT.copy(under).lerp(VM.lh0, seg(0.7, 0.9)); }
     }
     if (VM.mag && w.vm === 'rpg') { VM.mag.visible = k > 0.5; if (lhT) { const q = clamp((k - 0.15) / 0.35, 0, 1); lhT.lerp(_lh2.set(0.05, -0.35, -0.7), Math.sin(q * Math.PI) * (k < 0.5 ? 1 : 0)); if (k > 0.5) { const q2 = smooth(clamp((k - 0.5) / 0.3, 0, 1)); VM.mag.position.set(0, -0.25 * (1 - q2), -0.74 - 0.15 * (1 - q2)); lhT.copy(_lh2.set(0.02, -0.08, -0.74)).lerp(VM.lh0, smooth(clamp((k - 0.8) / 0.2, 0, 1))); } } }
   } else { P.slapped = false; P.racked = false; if (VM.mag) { VM.mag.visible = w.vm === 'rpg' ? st.mag > 0 : true; if (VM.magHome) { VM.mag.position.copy(VM.magHome); VM.mag.rotation.x = VM.magRot; } else if (w.vm === 'rpg') VM.mag.position.set(0, 0, -0.74); } }
+  // the action: carrier / slide back and forward with each shot, held back when empty, pulled with the hand when charging
+  if (VM.recip) { VM.cycT += dt; const t = VM.cycT / VM.cycDur; let b = t < 1 ? (t < 0.35 ? smooth(t / 0.35) : 1 - smooth((t - 0.35) / 0.65)) : 0; if (P.lockBack) b = 1;
+    let off = b * VM.travel; if (VM.inRack && P.reloadT > 0 && !P.racked) off = Math.max(off, Math.min(VM.travel + 0.02, (P.lockBack ? VM.travel : 0) + VM.rackDz * (VM.rackQ || 0)));
+    VM.recip.position.z = VM.recipZ + off; }
+  if (VM.trig) VM.trig.rotation.x = damp(VM.trig.rotation.x, VM.trigR - ((ctl && MS.l && !P.sprinting && P.switchT <= 0 && P.reloadT <= 0) ? 0.35 : 0), 30, dt);
+  vmBrass(dt);
   // bolt action cycling after each shot
-  if (VM.bolt) { const bk = P.boltT > 0 ? 1 - P.boltT / (w.bolt || 1) : 1; const pull = bk < 0.25 ? 0 : bk < 0.75 ? Math.sin((bk - 0.25) / 0.5 * Math.PI) : 0; VM.bolt.position.z = 0.08 + 0.09 * pull; VM.bolt.rotation.z = 1.2 * Math.min(1, Math.sin(Math.min(1, bk / 0.8) * Math.PI) * 1.6) * (P.boltT > 0 ? 1 : 0); if (P.boltT > 0) { rz += 0.12 * Math.sin(bk * Math.PI); py -= 0.02 * Math.sin(bk * Math.PI); } }
+  if (VM.bolt) { const bk = P.boltT > 0 ? 1 - P.boltT / (w.bolt || 1) : 1; if (P.boltT > 0 && bk > 0.48 && !VM.boltEj) { VM.boltEj = true; vmEject(); } if (P.boltT <= 0) VM.boltEj = false; const pull = bk < 0.25 ? 0 : bk < 0.75 ? Math.sin((bk - 0.25) / 0.5 * Math.PI) : 0; VM.bolt.position.z = 0.08 + 0.09 * pull; VM.bolt.rotation.z = 1.2 * Math.min(1, Math.sin(Math.min(1, bk / 0.8) * Math.PI) * 1.6) * (P.boltT > 0 ? 1 : 0); if (P.boltT > 0) { rz += 0.12 * Math.sin(bk * Math.PI); py -= 0.02 * Math.sin(bk * Math.PI); } }
   if (VM.larm && lhT) { const d = _lh2.subVectors(lhT, VM.ls); const L = d.length(); VM.larm.position.copy(VM.ls).add(lhT).multiplyScalar(0.5); VM.larm.quaternion.setFromUnitVectors(_lh3.set(0, 0, 1), d.normalize()); VM.larm.scale.z = L / VM.larmL; VM.lhand.position.copy(lhT); }
   if (P.switchT > 0) { const k = P.switchT > 0.22 ? (0.45 - P.switchT) / 0.23 : P.switchT / 0.22; py -= 0.35 * smooth(clamp(k, 0, 1)); rx -= 0.6 * smooth(clamp(k, 0, 1)); }
   if (P.throwT > 0) { const k = 1 - P.throwT / 0.7; const e = Math.sin(k * Math.PI); py -= 0.25 * e; rx -= 0.5 * e; }
@@ -158,7 +164,7 @@ function fireAGL(w, mz) {
   alertEnemies(80);
 }
 function fireWeapon(w, st) {
-  st.mag--; if (w.infinite) st.mag = w.mag; P.fireCd = 60 / w.rpm; G.stats.shots++; G.lastShot = { id: curId(), t: G.time }; // what we last fired, so the squad knows a rocket kill was ours
+  st.mag--; if (w.infinite) st.mag = w.mag; P.fireCd = 60 / w.rpm; if ((w.vm === 'rifle' || w.vm === 'pistol') && !w.proj) { VM.cycT = 0; VM.cycDur = w.vm === 'pistol' ? 0.1 : Math.min(0.07, 60 / w.rpm * 0.85); vmEject(); if (st.mag <= 0 && VM.holdOpen) P.lockBack = true; } /* the action cycles, the brass flies, empty it locks back */ G.stats.shots++; G.lastShot = { id: curId(), t: G.time }; // what we last fired, so the squad knows a rocket kill was ours
   camera.getWorldDirection(_d);
   const mz = VM.muzzle.getWorldPosition(v3()); // in vm space; we need world muzzle approx
   const worldMz = camera.position.clone().addScaledVector(_d, 0.9).add(_r.clone().multiplyScalar(0.12 * (1 - P.ads))).add(v3(0, -0.12 * (1 - P.ads), 0));
