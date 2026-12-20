@@ -323,7 +323,7 @@ defMission({
   introVideo: { file: 'm7-intro.mp4', black: 1.4, fade: 2.2, hold: 4 }, // emergency broadcast, before the title card
   bounds: [-3600, -7400, 1400, 700],
   build(S) {
-    hgCity({ gate: 'burn', tower63: 'burn' });
+    hgCity({ gate: 'burn', tower63: 'burn', sejong: 'burn' });
     m7Roof(); /* the station roof solid from the start: we are put down on it from the helicopter (before, it was only made solid after we were already standing there) */
     /* the city behind the avenue, filled out to ~520 m (it read as an empty plain past the first row): kept clear round the 서울역 LZ,
        the 용산역 square we fight over and 노량진; kept low where the helicopter flies the line and comes in to the roof */

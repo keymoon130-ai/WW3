@@ -85,6 +85,7 @@ missions/sample.js
 world/seoul/07-seoul-station.js
 world/seoul/08-smoke-63.js
 world/seoul/09-noryangjin.js
+world/seoul/10-sejong-hall.js
 missions/act0/rv-revolution.js
 missions/act0/jk-takeover.js
 game/14-workshop.js

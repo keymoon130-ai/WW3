@@ -243,10 +243,7 @@ function hgGwanghwamun() {
     put(g, new THREE.BoxGeometry(3.6, 1.6, 3), gold, 0, 5, -0.3); put(g, hgFrustum(3.8, 3.4, 2.4, 1.8, 2.8), gold, 0, 7.2, -0.2); put(g, new THREE.BoxGeometry(3.4, 1.4, 1.8), gold, 0, 5.9, 1.3);
     put(g, new THREE.SphereGeometry(0.75, 16, 12), gold, 0, 9.3, -0.1); put(g, new THREE.CylinderGeometry(0.62, 0.66, 0.6, 14), gold, 0, 10.0, -0.1); for (const e of [-1, 1]) put(g, new THREE.BoxGeometry(0.5, 0.4, 1.4), gold, e * 1.05, 6.9, 0.8);
     put(g, new THREE.BoxGeometry(1.6, 0.2, 1.1), gold, 0.3, 6.9, 1.5); }
-  // 세종문화회관 to the west: a long pale hall behind a deep colonnade
-  { const p = at(s0 + 190, -128); hgBuildingR(p.x, p.z, 110, 50, 26, 'mid', { bare: true, tint: 0xf0ece4, v: 10 }, Y);
-    const cols = []; for (let s = s0 + 140; s <= s0 + 240; s += 6) { const q = at(s, -101); cols.push([q.x, 11, q.z]); } hgInst(new THREE.BoxGeometry(1.4, 22, 1.4), hgMat('ghCol', { color: 0xe8e4dc, rough: 0.8 }), cols);
-    const r = at(s0 + 190, -100); hgMesh(new THREE.BoxGeometry(4, 2, 104), hgMat('ghCol', { color: 0xe8e4dc, rough: 0.8 }), r.x, 23, r.z, { ry: Y }); }
+  // 세종문화회관 to the west: its own build (10-sejong-hall.js, hgSejongHall), its state from hgCity
   { const b = (s, d, w, dd, h, kind, o) => { const p = at(s, d); hgBuildingR(p.x, p.z, w, dd, h, kind, o, Y); };
     b(T - 330, -115, 80, 30, 84, 'mid', { v: 4, tint: 0xd8d6d0 }); b(T - 200, -112, 60, 40, 30, 'mid', { v: 5, tint: 0xe0dcd4 }); b(s0 + 20, -112, 40, 30, 60, 'glass', { v: 3 });
     b(s0 + 10, 58, 46, 40, 92, 'mid', { v: 2, tint: 0x9a7a62 }); b(s0 + 260, 55, 40, 34, 46, 'mid', { v: 4, tint: 0xd0ccc4 }); b(s0 + 310, 55, 36, 30, 34, 'mid', { v: 6, tint: 0xe6e2da }); b(s0 + 120, 62, 60, 40, 80, 'glass', { v: 7 }); }
