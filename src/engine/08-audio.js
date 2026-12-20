@@ -18,6 +18,7 @@ function initAudio() {
   const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; AU.noise = nb;
   const bb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const bd = bb.getChannelData(0); let last = 0; for (let i = 0; i < bd.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = last * 3.5; } AU.brown = bb;
   AU.voices = 0;
+  gunSfxBuffers();
   startAmbience();
 }
 function setVolumes() { if (!AU.ctx) return; AU.master.gain.value = SET.vol; AU.music.gain.value = SET.music * 0.5; }
@@ -78,8 +79,8 @@ function jetVoice() {
   return voice;
 }
 const SFX = {
-  shot(kind, pos) {
-    if (!AU.ctx) return; const sp = spatial(pos, 25); const delay = pos ? sp.d / 340 : 0; const g = sp.g;
+  shot(kind, pos, wid) {
+    if (!AU.ctx) return; if (gunPlay(kind, pos, wid)) return; /* the rendered takes (08c), once ready */ const sp = spatial(pos, 25); const delay = pos ? sp.d / 340 : 0; const g = sp.g;
     if (g < 0.01) return;
     if (kind === 'rifle') { noiseBurst({ t: delay, dur: 0.16, f: Math.min(5200, sp.lp), type: 'lowpass', gain: 0.9 * g, pan: sp.pan, wet: pos ? 0.5 : 0.35 }); tone({ t: delay, dur: 0.12, f: 140, f2: 45, type: 'sine', gain: 0.8 * g, pan: sp.pan }); noiseBurst({ t: delay, dur: 0.45, f: 700, type: 'lowpass', gain: 0.25 * g, pan: sp.pan, att: 0.01, wet: 0.6 }); }
     else if (kind === 'enemy') { noiseBurst({ t: delay, dur: 0.14, f: Math.min(3200, sp.lp), type: 'lowpass', gain: 0.75 * g, pan: sp.pan, wet: 0.55 }); tone({ t: delay, dur: 0.1, f: 120, f2: 50, gain: 0.45 * g, pan: sp.pan }); }

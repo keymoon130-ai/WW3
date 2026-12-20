@@ -203,7 +203,7 @@ function fireWeapon(w, st) {
   FX.muzzle(worldMz, _d, w.sup ? 0.3 : 1);
   if (!w.sup && SET.sparks !== false) { flashLight(worldMz, 0xffaa50, w.mounted ? 12 : 6, w.mounted ? 14 : 9, 0.05); vmFlash.intensity = w.mounted ? 6 : 3; }
   if (w.mounted && VM.flash && w.vm !== 'none') { const big = w.mounted ? 1.9 : 0.9; VM.flashT = w.mounted ? 0.055 : 0.04; VM.flash.visible = true; VM.flash.rotation.z = rand(0, TAU); VM.flash.scale.set(big * rand(0.8, 1.2), big * rand(0.8, 1.2), big * rand(0.8, 1.3)); } // fire at the muzzle of the gun we hold
-  SFX.shot(w.snd); G.pShotT = G.time; if (w.bolt) { P.boltT = w.bolt; P.fireCd = Math.max(P.fireCd, w.bolt); if (SET.adsToggle) P.adsOn = P.adsOn; }
+  SFX.shot(w.snd, undefined, P.weapons[P.cur]); G.pShotT = G.time; if (w.bolt) { P.boltT = w.bolt; P.fireCd = Math.max(P.fireCd, w.bolt); if (SET.adsToggle) P.adsOn = P.adsOn; }
   // recoil
   const recK = (1 - P.ads * 0.35) * (1 - P.crouch * 0.2);
   P.pitch += w.rec * recK; P.yaw += rand(-1, 1.2) * w.recH * recK;

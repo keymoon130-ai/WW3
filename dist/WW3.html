@@ -4864,6 +4864,7 @@ function initAudio() {
   const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; AU.noise = nb;
   const bb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const bd = bb.getChannelData(0); let last = 0; for (let i = 0; i < bd.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = last * 3.5; } AU.brown = bb;
   AU.voices = 0;
+  gunSfxBuffers();
   startAmbience();
 }
 function setVolumes() { if (!AU.ctx) return; AU.master.gain.value = SET.vol; AU.music.gain.value = SET.music * 0.5; }
@@ -4924,8 +4925,8 @@ function jetVoice() {
   return voice;
 }
 const SFX = {
-  shot(kind, pos) {
-    if (!AU.ctx) return; const sp = spatial(pos, 25); const delay = pos ? sp.d / 340 : 0; const g = sp.g;
+  shot(kind, pos, wid) {
+    if (!AU.ctx) return; if (gunPlay(kind, pos, wid)) return; /* the rendered takes (08c), once ready */ const sp = spatial(pos, 25); const delay = pos ? sp.d / 340 : 0; const g = sp.g;
     if (g < 0.01) return;
     if (kind === 'rifle') { noiseBurst({ t: delay, dur: 0.16, f: Math.min(5200, sp.lp), type: 'lowpass', gain: 0.9 * g, pan: sp.pan, wet: pos ? 0.5 : 0.35 }); tone({ t: delay, dur: 0.12, f: 140, f2: 45, type: 'sine', gain: 0.8 * g, pan: sp.pan }); noiseBurst({ t: delay, dur: 0.45, f: 700, type: 'lowpass', gain: 0.25 * g, pan: sp.pan, att: 0.01, wet: 0.6 }); }
     else if (kind === 'enemy') { noiseBurst({ t: delay, dur: 0.14, f: Math.min(3200, sp.lp), type: 'lowpass', gain: 0.75 * g, pan: sp.pan, wet: 0.55 }); tone({ t: delay, dur: 0.1, f: 120, f2: 50, gain: 0.45 * g, pan: sp.pan }); }
@@ -5230,6 +5231,108 @@ function stopMusic() {
   try { out.gain.setTargetAtTime(0, AU.ctx.currentTime, 0.6); setTimeout(() => { try { sub.stop(); oscs.forEach((x) => x.o.stop()); out.disconnect(); } catch (e) {} }, 3000); } catch (e) {}
   MUSIC.nodes = []; MUSIC.playing = null;
 }
+
+/* ================= gunshots made in code: each one rendered once into a buffer (the sound of tools/sfx-gen.cjs, which reads this file) =================
+   a shot = supersonic crack (N-wave + hissing burst) + muzzle blast (filtered noise) + chest thump (falling sine) through a drive stage,
+   + the action's metal clack, + slap-back off the buildings, + the long roll of the tail. Three takes per gun, near and far. Its own
+   random numbers (not Math.random: a SEED'd test map stays the same) */
+function gunSynFactory() { /* (a plain function: its source also goes to the worker that renders the takes) */
+const SR = 48000;
+let seed = 1; const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }, nz = () => rnd() * 2 - 1;
+/* RBJ biquad, run over an array in place */
+function biquad(x, type, f, q = 0.707) {
+  const w = 2 * Math.PI * Math.min(f, SR * 0.45) / SR, c = Math.cos(w), s = Math.sin(w), a = s / (2 * q); let b0, b1, b2;
+  if (type === 'lp') { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; } else if (type === 'hp') { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; } else { b0 = a; b1 = 0; b2 = -a; }
+  const a0 = 1 + a, a1 = -2 * c, a2 = 1 - a; let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  for (let i = 0; i < x.length; i++) { const y = (b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = y; x[i] = y; } return x;
+}
+const filt = (x, type, f, q, n = 1) => { for (let k = 0; k < n; k++) biquad(x, type, f, q); return x; };
+const j = (v, k = 0.06) => v * (1 + nz() * k); /* a take differs a little from the last */
+function shot(P, far = false) {
+  const len = Math.round(SR * (P.len + (far ? 0.6 : 0))), out = new Float32Array(len), ms = (t) => Math.round(t * SR / 1000);
+  /* the blast: crack + body + thump, driven */
+  const B = new Float32Array(ms(400));
+  if (!far || P.farCrack) { const nw = ms(j(P.nwave ?? 0.6)); for (let i = 0; i < nw; i++) B[i] += (i < 3 ? i / 3 : 1 - 2 * (i - 3) / (nw - 3)) * P.crack * (far ? 0.35 : 1);
+    const hiss = new Float32Array(ms(30)); for (let i = 0; i < hiss.length; i++) hiss[i] = nz() * Math.exp(-i / ms(j(P.hissT ?? 3))); filt(hiss, 'hp', j(P.hissF ?? 2500), 0.7, 2); for (let i = 0; i < hiss.length; i++) B[i] += hiss[i] * P.crack * 1.6 * (far ? 0.3 : 1); }
+  { const body = new Float32Array(B.length), tau = ms(j(P.bodyT) * (far ? 1.8 : 1)); for (let i = 0; i < body.length; i++) body[i] = nz() * (i < 12 ? i / 12 : 1) * Math.exp(-i / tau);
+    filt(body, 'lp', j(P.bodyF) * (far ? 0.35 : 1), 0.8, 2); if (P.bodyHP) filt(body, 'hp', P.bodyHP, 0.7); for (let i = 0; i < B.length; i++) B[i] += body[i] * P.body * 2.2; }
+  { let ph = 0; const T = ms(j(P.thumpT) * (far ? 1.6 : 1)); for (let i = 0; i < B.length; i++) { const t = i / SR, f = P.f1 + (j(P.f0, 0.04) - P.f1) * Math.exp(-t / 0.018); ph += 2 * Math.PI * f / SR; B[i] += Math.sin(ph) * Math.exp(-i / T) * (1 - Math.exp(-i / 24)) * P.thump; } }
+  const D = P.drive * (far ? 0.6 : 1); for (let i = 0; i < B.length; i++) B[i] = Math.tanh(B[i] * D) / Math.tanh(D);
+  for (let i = 0; i < B.length; i++) out[i] += B[i];
+  /* the action: bolt carrier / slide / belt, a couple of ringing clacks */
+  if (!far) for (const [t, f, g] of P.mech || []) { const k = new Float32Array(ms(25)); for (let i = 0; i < k.length; i++) k[i] = nz() * Math.exp(-i / ms(3)); filt(k, 'bp', j(f, 0.04), 9, 2); const o = ms(j(t, 0.05)); for (let i = 0; i < k.length && o + i < len; i++) out[o + i] += k[i] * g * 6; }
+  /* slap-back off the street walls: the blast again, darker and later each time */
+  for (const [t, g, f] of P.slap) { const e = B.slice(0, ms(160)); filt(e, 'lp', j(f) * (far ? 0.6 : 1), 0.7, 2); const o = ms(j(t, 0.1)) + (far ? ms(40) : 0); for (let i = 0; i < e.length && o + i < len; i++) out[o + i] += e[i] * g * (far ? 1.3 : 1); }
+  /* the tail: the shot rolling off down the street, a low brown roar */
+  { const tl = new Float32Array(len); let b = 0; const T = SR * j(P.tailT) * (far ? 1.4 : 1); for (let i = 0; i < len; i++) { b = (b + 0.04 * nz()) / 1.04; tl[i] = (b * 3 + nz() * 0.15) * (1 - Math.exp(-i / ms(12))) * Math.exp(-i / T); }
+    filt(tl, 'lp', P.tailF * (far ? 0.6 : 1), 0.7, 2); for (let i = 0; i < len; i++) out[i] += tl[i] * P.tail * (far ? 1.6 : 1); }
+  /* far: the air eats the top; the whole of it arrives as a boom with a roll */
+  if (far) filt(out, 'lp', P.farF || 1400, 0.7, 2);
+  filt(out, 'hp', 28, 0.7); for (let i = len - ms(30); i < len; i++) out[i] *= (len - i) / ms(30);
+  return out;
+}
+const norm = (x, peak = 0.89) => { let m = 0; for (const v of x) m = Math.max(m, Math.abs(v)); const k = peak / (m || 1); for (let i = 0; i < x.length; i++) x[i] *= k; return x; };
+/* the guns. crack: supersonic snap; body/bodyF/bodyT: the blast's weight, colour and length (ms); thump f0->f1 Hz over thumpT ms;
+   drive: how hard it is pushed (bite); mech: [ms, Hz, gain]; slap: [ms, gain, lowpass Hz]; tail: gain / seconds / lowpass */
+const STREET = [[38, 0.5, 2400], [92, 0.38, 1700], [165, 0.27, 1200], [260, 0.18, 900], [390, 0.1, 700]];
+const GUNS = {
+  rifle:  { len: 1.5, crack: 0.9, nwave: 0.5, hissF: 3000, body: 0.85, bodyF: 3400, bodyT: 22, thump: 0.95, f0: 150, f1: 48, thumpT: 55, drive: 3.2, mech: [[34, 3600, 0.25], [58, 2700, 0.18]], slap: STREET, tail: 0.95, tailT: 0.45, tailF: 900 },
+  usrifle:{ len: 1.5, crack: 0.95, nwave: 0.45, hissF: 3400, body: 0.8, bodyF: 3800, bodyT: 19, thump: 0.9, f0: 160, f1: 52, thumpT: 50, drive: 3.4, mech: [[30, 3900, 0.22], [52, 3000, 0.16]], slap: STREET, tail: 0.9, tailT: 0.42, tailF: 950 },
+  enemy:  { len: 1.6, crack: 0.75, nwave: 0.7, hissF: 2200, body: 1.0, bodyF: 2400, bodyT: 30, thump: 1.05, f0: 125, f1: 42, thumpT: 70, drive: 3.0, mech: [[40, 2400, 0.25], [66, 1900, 0.2]], slap: STREET, tail: 1.0, tailT: 0.5, tailF: 800 },
+  pistol: { len: 1.1, crack: 0.7, nwave: 0.35, hissF: 3800, hissT: 2, body: 0.9, bodyF: 4200, bodyT: 14, bodyHP: 180, thump: 0.6, f0: 210, f1: 70, thumpT: 35, drive: 3.6, mech: [[22, 4300, 0.3], [40, 3200, 0.22]], slap: STREET.slice(0, 3), tail: 0.6, tailT: 0.3, tailF: 1100 },
+  sniper: { len: 2.6, crack: 1.0, nwave: 0.9, hissF: 2600, hissT: 5, body: 1.0, bodyF: 2600, bodyT: 40, thump: 1.25, f0: 110, f1: 34, thumpT: 110, drive: 3.0, mech: [[420, 2200, 0.25], [520, 1700, 0.22]], slap: [[55, 0.55, 2000], [140, 0.42, 1300], [260, 0.3, 900], [420, 0.2, 650], [640, 0.12, 500]], tail: 0.85, tailT: 0.9, tailF: 650 },
+  mg:     { len: 1.6, crack: 0.85, nwave: 0.7, hissF: 2400, body: 1.0, bodyF: 2600, bodyT: 30, thump: 1.15, f0: 120, f1: 40, thumpT: 70, drive: 3.4, mech: [[30, 2100, 0.3], [48, 1500, 0.22]], slap: STREET, tail: 1.05, tailT: 0.5, tailF: 780 },
+  hmg:    { len: 2.0, crack: 1.0, nwave: 1.1, hissF: 2000, hissT: 4, body: 1.15, bodyF: 1800, bodyT: 42, thump: 1.4, f0: 90, f1: 30, thumpT: 95, drive: 3.0, mech: [[36, 1600, 0.35], [70, 1200, 0.25]], slap: [[45, 0.5, 1700], [110, 0.38, 1200], [210, 0.26, 850], [340, 0.16, 600]], tail: 1.2, tailT: 0.75, tailF: 600 },
+  cannon: { len: 3.8, crack: 0.45, nwave: 2.5, hissF: 1200, hissT: 8, body: 0.9, bodyF: 700, bodyT: 110, thump: 1.5, f0: 60, f1: 22, thumpT: 260, drive: 1.5, mech: [[900, 900, 0.3]], slap: [[80, 0.6, 900], [210, 0.5, 650], [400, 0.36, 480], [680, 0.24, 380], [1050, 0.15, 300]], tail: 1.1, tailT: 1.5, tailF: 380, farF: 700 },
+};
+/* one take: the same seeds as the preview strip the user listened to (near); far takes their own */
+function take(id, v, far = false) { const ids = Object.keys(GUNS); seed = 1000 * (ids.indexOf(id) + 1) + v * 77 + (far ? 500 : 0); return norm(shot(GUNS[id], far), far ? 0.6 : 0.89); }
+return { SR, GUNS, shot, norm, take, rnd, setSeed: (s) => { seed = s; } };
+}
+const GUNSYN = gunSynFactory();
+
+/* ================= the gunshot takes in the game =================
+   rendered once, off the main thread (a worker running gunSynFactory) as soon as the page loads, so no frame waits on it; each take
+   becomes an AudioBuffer when the audio starts. Until a gun's takes are ready, its old synthesized shot plays. A shot plays a near take,
+   and past ~50 m more and more of a far take (darker, longer roll); the takes rotate, the pitch moves a hair, and each gun keeps at most
+   8 shots ringing (the oldest is faded out: a minigun would otherwise stack hundreds of tails) */
+const GUNSFX = { data: {}, n: 0, jobs: 0, ms: 0, started: false };
+const GUN_ORDER = ['rifle', 'enemy', 'mg', 'usrifle', 'pistol', 'hmg', 'sniper', 'cannon'];
+const GUN_KIND = { rifle: 'rifle', enemy: 'enemy', pistol: 'pistol', sniper: 'sniper', mg: 'mg', hmg: 'hmg', cannon: 'cannon' };
+const GUN_WID = { usrifle: 'usrifle', ak: 'enemy', nkpistol: 'pistol' }; /* the player's own guns that sound like another */
+const GUN_VOL = { rifle: 0.78, usrifle: 0.78, enemy: 0.7, pistol: 0.66, sniper: 0.9, mg: 0.76, hmg: 0.86, cannon: 1.05 };
+const GUN_REF = { sniper: 35, hmg: 35, cannon: 60 };
+function gunSfxStart() {
+  if (GUNSFX.started) return; GUNSFX.started = true;
+  const jobs = []; for (const far of [false, true]) for (const id of GUN_ORDER) for (let v = 0; v < 3; v++) jobs.push([id, v, far]); GUNSFX.jobs = jobs.length;
+  const t0 = performance.now(), got = new Set();
+  const done = (id, v, far, a) => { const k = id + v + far; if (got.has(k)) return; got.add(k); const d = GUNSFX.data[id] || (GUNSFX.data[id] = { near: [], far: [], buf: { near: [], far: [] }, live: [], i: 0 });
+    (far ? d.far : d.near)[v] = a; if (++GUNSFX.n === jobs.length) GUNSFX.ms = performance.now() - t0; gunSfxBuffers(); };
+  let fell = false; const main = () => { if (fell) return; fell = true; let i = 0; const step = () => { while (i < jobs.length && got.has(jobs[i][0] + jobs[i][1] + jobs[i][2])) i++; if (i >= jobs.length) return; const [id, v, far] = jobs[i++]; done(id, v, far, GUNSYN.take(id, v, far)); setTimeout(step, 40); }; step(); };
+  try { const src = gunSynFactory.toString() + '\nconst S = gunSynFactory(); onmessage = (e) => { for (const [id, v, far] of e.data) { const a = S.take(id, v, far); postMessage([id, v, far, a], [a.buffer]); } };';
+    const w = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' }))); w.onmessage = (e) => done(...e.data); w.onerror = (e) => { e.preventDefault && e.preventDefault(); main(); }; w.postMessage(jobs);
+  } catch (e) { main(); } /* no workers here (a sandboxed frame): one take at a time between frames instead */
+}
+/* turn the rendered takes into AudioBuffers (once there is an audio context) */
+function gunSfxBuffers() {
+  const c = AU.ctx; if (!c) return;
+  for (const id in GUNSFX.data) { const d = GUNSFX.data[id]; for (const k of ['near', 'far']) d[k].forEach((a, v) => { if (!a || d.buf[k][v]) return; const b = c.createBuffer(1, a.length, GUNSYN.SR); b.copyToChannel(a, 0); d.buf[k][v] = b; d[k][v] = null; /* the raw copy goes: ~21 MB is enough once */ }); }
+}
+/* play one shot from the takes; false = not ready (the caller synthesizes the old one) */
+function gunPlay(kind, pos, wid) {
+  const id = (wid && GUN_WID[wid]) || GUN_KIND[kind], d = id && GUNSFX.data[id]; if (!d) return false;
+  const near = d.buf.near.filter(Boolean), far = d.buf.far.filter(Boolean); if (near.length < 3) return false;
+  const c = AU.ctx, sp = spatial(pos, GUN_REF[id] || 25), g = sp.g * GUN_VOL[id]; if (g < 0.01) return true;
+  const t0 = c.currentTime + (pos ? sp.d / 340 : 0), kf = pos && far.length === 3 ? smooth(clamp((sp.d - 50) / 160, 0, 1)) : 0;
+  const rate = 0.97 + 0.06 * GUNSYN.rnd(), v = d.i = (d.i + 1) % 3;
+  const play = (b, gain, lp) => { if (gain < 0.004) return; const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
+    const gn = c.createGain(); gn.gain.value = gain; let head = s; if (lp < 17000) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; s.connect(fl); head = fl; } head.connect(gn);
+    voiceOut(gn, sp.pan, pos ? 0.22 : 0.1); s.start(t0); AU.voices++; const L = { s, gn }; d.live.push(L); s.onended = () => { AU.voices--; const i = d.live.indexOf(L); if (i >= 0) d.live.splice(i, 1); }; };
+  while (d.live.length >= 8) { const o = d.live.shift(); try { o.gn.gain.setTargetAtTime(0, c.currentTime, 0.02); o.s.stop(c.currentTime + 0.12); } catch (e) {} }
+  play(near[v], g * (1 - kf), Math.max(sp.lp, 2500)); if (kf > 0) play(far[v], g * kf * 1.5, 18000);
+  return true;
+}
+gunSfxStart();
 
 /* =========================================================
    entities: soldiers, vehicles, projectiles, explosions, tracers
@@ -9247,7 +9350,7 @@ function fireWeapon(w, st) {
   FX.muzzle(worldMz, _d, w.sup ? 0.3 : 1);
   if (!w.sup && SET.sparks !== false) { flashLight(worldMz, 0xffaa50, w.mounted ? 12 : 6, w.mounted ? 14 : 9, 0.05); vmFlash.intensity = w.mounted ? 6 : 3; }
   if (w.mounted && VM.flash && w.vm !== 'none') { const big = w.mounted ? 1.9 : 0.9; VM.flashT = w.mounted ? 0.055 : 0.04; VM.flash.visible = true; VM.flash.rotation.z = rand(0, TAU); VM.flash.scale.set(big * rand(0.8, 1.2), big * rand(0.8, 1.2), big * rand(0.8, 1.3)); } // fire at the muzzle of the gun we hold
-  SFX.shot(w.snd); G.pShotT = G.time; if (w.bolt) { P.boltT = w.bolt; P.fireCd = Math.max(P.fireCd, w.bolt); if (SET.adsToggle) P.adsOn = P.adsOn; }
+  SFX.shot(w.snd, undefined, P.weapons[P.cur]); G.pShotT = G.time; if (w.bolt) { P.boltT = w.bolt; P.fireCd = Math.max(P.fireCd, w.bolt); if (SET.adsToggle) P.adsOn = P.adsOn; }
   // recoil
   const recK = (1 - P.ads * 0.35) * (1 - P.crouch * 0.2);
   P.pitch += w.rec * recK; P.yaw += rand(-1, 1.2) * w.recH * recK;

@@ -10,6 +10,8 @@ engine/06-particles.js
 engine/07-environment.js
 engine/07b-view.js
 engine/08-audio.js
+engine/08b-gun-sfx.js
+engine/08c-gun-play.js
 entities/01-tracers.js
 entities/02-soldier-mesh.js
 entities/03-actor.js
