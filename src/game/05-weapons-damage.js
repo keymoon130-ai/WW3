@@ -54,7 +54,7 @@ function updateWeapon(dt) {
   // viewmodel pose
   const ads = P.ads, sp = P.sprintK;
   const hip = w.vm === 'atgm' ? [0.32, -0.27, -0.46] /* carried low on the right: the CLU box no longer fills half the view */ : w.vm === 'aa' ? [0, -0.05, 0] : w.vm === 'pintle' ? [0, -0.2, -0.05] : w.heavy ? [0.17, -0.13, -0.3] : w.vm === 'binoc' ? [0.0, -0.13, -0.3] : w.vm === 'pistol' ? [0.14, -0.15, -0.38] : [0.135, -0.15, -0.4];
-  const adsP = [-VM.sx, -VM.sy, -0.24 - VM.sz];
+  const adsP = [-VM.sx, -VM.sy, -(VM.eye || 0.24) - VM.sz]; /* VM.eye: how far behind the sight the eye sits (the AK's rear sight is mid-gun, a prism sight wants the eye close) */
   let px = lerp(hip[0], adsP[0], ads), py = lerp(hip[1], adsP[1], ads), pz = lerp(hip[2], adsP[2], ads);
   let rx = 0, ry = 0, rz = 0;
   // sprint pose
@@ -95,7 +95,7 @@ function updateWeapon(dt) {
     if (VM.mag && w.vm === 'rpg') { VM.mag.visible = k > 0.5; if (lhT) { const q = clamp((k - 0.15) / 0.35, 0, 1); lhT.lerp(_lh2.set(0.05, -0.35, -0.7), Math.sin(q * Math.PI) * (k < 0.5 ? 1 : 0)); if (k > 0.5) { const q2 = smooth(clamp((k - 0.5) / 0.3, 0, 1)); VM.mag.position.set(0, -0.25 * (1 - q2), -0.74 - 0.15 * (1 - q2)); lhT.copy(_lh2.set(0.02, -0.08, -0.74)).lerp(VM.lh0, smooth(clamp((k - 0.8) / 0.2, 0, 1))); } } }
   } else { P.slapped = false; P.racked = false; if (VM.mag) { VM.mag.visible = w.vm === 'rpg' ? st.mag > 0 : true; if (VM.magHome) { VM.mag.position.copy(VM.magHome); VM.mag.rotation.x = VM.magRot; } else if (w.vm === 'rpg') VM.mag.position.set(0, 0, -0.74); } }
   // bolt action cycling after each shot
-  if (VM.bolt) { const bk = P.boltT > 0 ? 1 - P.boltT / (w.bolt || 1) : 1; const pull = bk < 0.25 ? 0 : bk < 0.75 ? Math.sin((bk - 0.25) / 0.5 * Math.PI) : 0; VM.bolt.position.z = 0.08 + 0.09 * pull; VM.bolt.rotation.z = -1.2 * Math.min(1, Math.sin(Math.min(1, bk / 0.8) * Math.PI) * 1.6) * (P.boltT > 0 ? 1 : 0); if (P.boltT > 0) { rz += 0.12 * Math.sin(bk * Math.PI); py -= 0.02 * Math.sin(bk * Math.PI); } }
+  if (VM.bolt) { const bk = P.boltT > 0 ? 1 - P.boltT / (w.bolt || 1) : 1; const pull = bk < 0.25 ? 0 : bk < 0.75 ? Math.sin((bk - 0.25) / 0.5 * Math.PI) : 0; VM.bolt.position.z = 0.08 + 0.09 * pull; VM.bolt.rotation.z = 1.2 * Math.min(1, Math.sin(Math.min(1, bk / 0.8) * Math.PI) * 1.6) * (P.boltT > 0 ? 1 : 0); if (P.boltT > 0) { rz += 0.12 * Math.sin(bk * Math.PI); py -= 0.02 * Math.sin(bk * Math.PI); } }
   if (VM.larm && lhT) { const d = _lh2.subVectors(lhT, VM.ls); const L = d.length(); VM.larm.position.copy(VM.ls).add(lhT).multiplyScalar(0.5); VM.larm.quaternion.setFromUnitVectors(_lh3.set(0, 0, 1), d.normalize()); VM.larm.scale.z = L / VM.larmL; VM.lhand.position.copy(lhT); }
   if (P.switchT > 0) { const k = P.switchT > 0.22 ? (0.45 - P.switchT) / 0.23 : P.switchT / 0.22; py -= 0.35 * smooth(clamp(k, 0, 1)); rx -= 0.6 * smooth(clamp(k, 0, 1)); }
   if (P.throwT > 0) { const k = 1 - P.throwT / 0.7; const e = Math.sin(k * Math.PI); py -= 0.25 * e; rx -= 0.5 * e; }

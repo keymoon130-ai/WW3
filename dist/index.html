@@ -8518,21 +8518,89 @@ function buildViewmodel() {
   const cv = !!(G.mission && G.mission.civHands); /* a civilian's arms: a dark jacket sleeve and a bare hand */
   const sleeve = cv ? mat('vmsleevecv', { color: 0x2e3036, rough: 0.95 }) : mat('vmsleeve' + style, { map: style }), glove = cv ? mat('vmskin', { color: 0xc49a7c, rough: 0.7 }) : mat('vmglove', { color: style === 'usmc' ? 0x6b5c40 : 0x2a2b26, rough: 0.9 });
   const add = (w_, h, d, m, x, y, z, rx = 0) => { const me = new THREE.Mesh(boxGeo(w_, h, d), m); me.position.set(x, y, z); me.rotation.x = rx; g.add(me); return me; };
-  VM.muzzle = new THREE.Object3D(); g.add(VM.muzzle); VM.flash = vmFlashMesh(); VM.muzzle.add(VM.flash); VM.flashT = 0; VM.mag = null; VM.extra = null; VM.sx = 0; VM.bolt = null; VM.larm = null; VM.lhand = null; VM.dot = null; VM.dotK = 1; VM.charge = null;
+  VM.muzzle = new THREE.Object3D(); g.add(VM.muzzle); VM.flash = vmFlashMesh(); VM.muzzle.add(VM.flash); VM.flashT = 0; VM.mag = null; VM.extra = null; VM.sx = 0; VM.bolt = null; VM.larm = null; VM.lhand = null; VM.dot = null; VM.dotK = 1; VM.charge = null; VM.slide = null; VM.eye = 0.24;
   let rh = v3(0, -0.07, 0.07), lh = v3(0, -0.04, -0.24);
-  if (w.vm === 'rifle' && id === 'ak') { /* AK-47 (58식): stamped receiver, wooden furniture, gas tube over the barrel, slanted brake, curved magazine, iron sights */
-    const wood = mat('vmakwood', { map: 'wood', color: 0x8a4a26, rough: 0.55 }), blk = mat('vmakblk', { color: 0x26272a, rough: 0.45, metal: 0.35 });
-    const cyl = (r, l, m, x, y, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 10), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
-    add(0.06, 0.075, 0.36, blk, 0, 0, -0.02); add(0.056, 0.028, 0.3, blk, 0, 0.05, 0.0); add(0.012, 0.012, 0.05, blk, 0.034, 0.025, 0.02);
-    add(0.07, 0.06, 0.24, wood, 0, -0.008, -0.32); add(0.05, 0.034, 0.2, wood, 0, 0.046, -0.31);
-    cyl(0.012, 0.09, blk, 0, 0.046, -0.455); cyl(0.011, 0.3, blk, 0, 0.0, -0.55); cyl(0.015, 0.045, blk, 0, 0.0, -0.72);
-    add(0.028, 0.06, 0.03, blk, 0, 0.03, -0.66); add(0.004, 0.022, 0.004, blk, 0, 0.072, -0.66); for (const sx of [-1, 1]) add(0.004, 0.026, 0.012, blk, sx * 0.011, 0.07, -0.66);
-    add(0.04, 0.02, 0.05, blk, 0, 0.05, -0.15); add(0.032, 0.012, 0.06, blk, 0, 0.066, -0.15);
-    add(0.04, 0.115, 0.045, mat('vmakgrip', { color: 0x5a2e18, rough: 0.5 }), 0, -0.09, 0.1, -0.35); add(0.012, 0.012, 0.08, blk, 0, -0.05, 0.04);
-    add(0.05, 0.085, 0.3, wood, 0, -0.035, 0.3, 0.12); add(0.054, 0.1, 0.02, blk, 0, -0.055, 0.45, 0.12);
-    const mg = new THREE.Group(); mg.position.set(0, -0.1, -0.08); g.add(mg); const magM = mat('vmakmag', { color: 0x3a2e24, rough: 0.6, metal: 0.2 });
-    for (const [y, z, r] of [[0.0, 0.0, 0.12], [-0.075, 0.02, 0.32], [-0.14, 0.05, 0.52]]) { const seg = new THREE.Mesh(boxGeo(0.045, 0.085, 0.075), magM); seg.position.set(0, y, z); seg.rotation.x = r; mg.add(seg); }
-    VM.mag = mg; VM.sy = 0.072; VM.sz = -0.12; VM.muzzle.position.set(0, 0.0, -0.76); lh = v3(0, -0.05, -0.3);
+  const rail = mat('vmk34rail', { color: 0x1d1f22, rough: 0.42, metal: 0.55 }), poly = mat('vmk34poly', { color: 0x26272a, rough: 0.82 }), port = mat('vmk34port', { color: 0x0c0c0d, rough: 0.9 });
+  const opt = mat('vmdotbody', { color: 0x1a1b1d, rough: 0.5, metal: 0.35 });
+  const cyl = (r, l, m, x, y, z, ax = 'z', seg = 14, r2 = r) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, l, seg), m); if (ax === 'z') c.rotation.x = Math.PI / 2; else if (ax === 'x') c.rotation.z = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
+  const tube = (r, l, m, x, y, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 20, 1, true), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
+  const railRun = (z0, z1, x, y, side) => { /* a Picatinny run: the base and its cross teeth (side: the run lies along a side face) */
+    const L = z1 - z0, zc = (z0 + z1) / 2; if (side) { add(0.008, 0.022, L, rail, x, y, zc); for (let z = z0 + 0.005; z < z1 - 0.002; z += 0.0105) add(0.006, 0.024, 0.0052, rail, x + Math.sign(x) * 0.006, y, z); }
+    else { add(0.022, 0.008, L, rail, x, y, zc); for (let z = z0 + 0.005; z < z1 - 0.002; z += 0.0105) add(0.024, 0.006, 0.0052, rail, x, y + Math.sign(y || 1) * 0.006, z); } };
+  const pad = mat('vmk34pad', { color: 0x161616, rough: 0.95 }), inner = mat('vmdotin', { color: 0x070708, rough: 1, side: THREE.BackSide });
+  const addR = (w_, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0, par = g) => { const me = new THREE.Mesh(boxGeo(w_, h, d), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); par.add(me); return me; };
+  const rim = (ri, ro, m, x, y, z) => { const r = new THREE.Mesh(new THREE.RingGeometry(ri, ro, 20), m); r.position.set(x, y, z); g.add(r); return r; };
+  const glass = (r, col, op, x, y, z) => { const l = new THREE.Mesh(new THREE.CircleGeometry(r, 20), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false })); l.position.set(x, y, z); g.add(l); return l; };
+  if (w.vm === 'rifle' && id === 'ak') {
+    /* 58식 (the North Korean Type 58, an AK-47 of the milled pattern): milled receiver with the lightening cut over the magazine, the
+       ribbed receiver cover and its spring-guide button, the big selector lever on the right, the charging handle on the carrier
+       (VM.charge), the rear sight block and its tangent leaf with the U notch, the gas tube under the upper wood, the 45-degree gas
+       block, the lower handguard with its finger grooves and retaining band, the front sight block with the open ears and post,
+       cleaning rod, muzzle nut, the pistol grip, the straight wooden stock and its steel buttplate; the slab-sided steel magazine */
+    const wood = mat('vmakwood', { map: 'wood', color: 0x8a4a26, rough: 0.55 }), blk = mat('vmakblk', { color: 0x26272a, rough: 0.45, metal: 0.35 }), wd2 = mat('vmakwood2', { color: 0x4a2410, rough: 0.7 });
+    const AK = 0.082;
+    add(0.058, 0.07, 0.3, blk, 0, 0, 0.0); for (const sx of [-1, 1]) add(0.002, 0.02, 0.075, port, sx * 0.0295, -0.012, -0.055); /* the milled body, its cuts */
+    add(0.054, 0.02, 0.27, blk, 0, 0.044, 0.025); cyl(0.027, 0.27, blk, 0, 0.044, 0.025, 'z', 14); for (const z of [0.06, 0.085, 0.11]) add(0.05, 0.004, 0.008, blk, 0, 0.07, z); add(0.012, 0.01, 0.012, blk, 0, 0.05, 0.163); /* the cover, rounded, sits well under the sight line */ /* cover, ribs, button */
+    add(0.002, 0.008, 0.12, port, 0.0295, 0.03, -0.02); const ch = new THREE.Group(); ch.position.set(0.03, 0.03, -0.07); g.add(ch);
+    { const st = new THREE.Mesh(boxGeo(0.028, 0.009, 0.012), blk); st.position.x = 0.012; ch.add(st); const kb = new THREE.Mesh(new THREE.CylinderGeometry(0.0075, 0.0075, 0.016, 10), blk); kb.rotation.z = Math.PI / 2; kb.position.x = 0.026; ch.add(kb); } VM.charge = ch;
+    add(0.003, 0.018, 0.12, blk, 0.031, 0.012, 0.03); add(0.006, 0.012, 0.014, blk, 0.034, 0.006, -0.035); /* selector lever, its tab */
+    add(0.044, 0.032, 0.05, blk, 0, 0.046, -0.135); add(0.034, 0.012, 0.035, blk, 0, 0.066, -0.13); /* rear sight block */
+    add(0.03, 0.004, 0.065, blk, 0, AK - 0.012, -0.135); add(0.012, 0.008, 0.012, blk, 0.016, AK - 0.012, -0.15); for (const sx of [-1, 1]) add(0.01, 0.008, 0.004, blk, sx * 0.009, AK - 0.004, -0.105); /* the leaf, its slider, the notch */
+    cyl(0.012, 0.3, blk, 0, 0.046, -0.31); add(0.046, 0.03, 0.2, wood, 0, 0.048, -0.27); add(0.05, 0.034, 0.012, blk, 0, 0.048, -0.376); for (const z of [-0.395, -0.41, -0.425]) cyl(0.004, 0.026, port, 0, 0.046, z, 'x', 8); /* gas tube, upper wood, vents */
+    add(0.066, 0.056, 0.22, wood, 0, -0.008, -0.29); for (const y of [-0.012, 0.004]) for (const sx of [-1, 1]) add(0.002, 0.005, 0.16, wd2, sx * 0.0335, y, -0.29); add(0.07, 0.064, 0.014, blk, 0, 0.0, -0.406); add(0.07, 0.07, 0.014, blk, 0, 0.012, -0.178);
+    addR(0.028, 0.06, 0.03, blk, 0, 0.022, -0.465, -0.6); cyl(0.0105, 0.33, blk, 0, 0.0, -0.55); cyl(0.003, 0.42, rail, 0, -0.017, -0.46, 'z', 6);
+    add(0.026, 0.052, 0.034, blk, 0, 0.026, -0.66); add(0.012, 0.018, 0.02, blk, 0, 0.06, -0.66); add(0.004, 0.016, 0.004, blk, 0, AK - 0.008, -0.66); for (const sx of [-1, 1]) add(0.004, 0.034, 0.012, blk, sx * 0.011, AK - 0.015, -0.66); add(0.012, 0.014, 0.03, blk, 0, -0.014, -0.645); /* front sight, lug */
+    cyl(0.0125, 0.03, blk, 0, 0.0, -0.72, 'z', 12); rim(0.004, 0.0125, port, 0, 0.0, -0.7352);
+    add(0.012, 0.005, 0.08, blk, 0, -0.06, 0.045); add(0.012, 0.03, 0.005, blk, 0, -0.045, 0.006); add(0.005, 0.024, 0.006, blk, 0, -0.045, 0.04, 0.3); /* guard, trigger */
+    add(0.04, 0.115, 0.045, mat('vmakgrip', { color: 0x5a2e18, rough: 0.5 }), 0, -0.09, 0.1, -0.35);
+    add(0.048, 0.075, 0.28, wood, 0, -0.03, 0.29, 0.12); add(0.048, 0.06, 0.08, wood, 0, -0.07, 0.4, 0.12); add(0.052, 0.13, 0.016, blk, 0, -0.06, 0.442, 0.12); cyl(0.004, 0.06, blk, 0, -0.1, 0.36, 'x', 8);
+    const mg = new THREE.Group(); mg.position.set(0, -0.035, -0.075); g.add(mg); const magM = mat('vmakmag', { color: 0x3a2e24, rough: 0.6, metal: 0.2 });
+    { let y = 0, z = 0; for (let i = 0; i < 4; i++) { const th = 0.06 + i * 0.17; y -= Math.cos(th) * 0.03; z -= Math.sin(th) * 0.03; /* the curve runs forward, toward the muzzle */
+        addR(0.045, 0.068, 0.075, magM, 0, y, z, th, 0, 0, mg); for (const sx of [-1, 1]) addR(0.004, 0.05, 0.014, magM, sx * 0.023, y, z, th, 0, 0, mg); y -= Math.cos(th) * 0.03; z -= Math.sin(th) * 0.03; }
+      const th = 0.06 + 3 * 0.17; addR(0.05, 0.012, 0.082, magM, 0, y - Math.cos(th) * 0.006, z - Math.sin(th) * 0.006, th, 0, 0, mg); } mergeLocal(mg);
+    VM.mag = mg; VM.sy = AK; VM.sz = -0.105; VM.eye = 0.36; VM.muzzle.position.set(0, 0.0, -0.75); lh = v3(0, -0.05, -0.3);
+    mergeLocal(g);
+  } else if (w.vm === 'rifle' && id === 'usrifle') {
+    /* M-27 (the Marines' HK416 lineage): piston upper with the forward assist and the rear T-handle (VM.charge), the HK quad rail
+       running to the gas block with rail covers in coyote, the folded flip-up sights, ambidextrous selector, the HK grip, the E-stock
+       with its two battery tubes, a short barrel and the four-prong flash hider. On top, a 4x prismatic combat sight of the RCO kind:
+       objective bell, the prism housing with its fibre-optic strip on top, the elevation and windage caps, the rubber eyepiece, a
+       twin-lever mount; inside, the red chevron with its drop posts on the objective (the eye looks straight down the bore of the body) */
+    const fde = mat('vmm27fde', { color: 0x7a6a4e, rough: 0.8 }), fib = mat('vmrcofib', { color: 0x2f5a22, rough: 0.4, emissive: 0x3fae22, ei: 0.5 });
+    add(0.064, 0.052, 0.36, gm, 0, 0.026, -0.02); railRun(-0.2, 0.15, 0, 0.056);
+    add(0.003, 0.022, 0.075, port, 0.0325, 0.022, 0.005); add(0.002, 0.026, 0.08, rail, 0.0345, 0.008, 0.005); add(0.012, 0.03, 0.022, gm, 0.031, 0.03, 0.055);
+    cyl(0.01, 0.036, gm, 0.036, 0.034, 0.1, 'z', 10); cyl(0.011, 0.006, rail, 0.036, 0.034, 0.12, 'z', 10); /* forward assist */
+    const ch = new THREE.Group(); ch.position.set(0, 0.04, 0.17); g.add(ch);
+    { addR(0.056, 0.01, 0.016, rail, 0, 0, 0, 0, 0, 0, ch); addR(0.014, 0.008, 0.03, rail, 0, 0, -0.015, 0, 0, 0, ch); addR(0.01, 0.009, 0.012, rail, -0.028, 0.002, 0.002, 0, 0, 0, ch); } VM.charge = ch;
+    add(0.024, 0.016, 0.03, rail, 0, 0.066, 0.13); /* rear sight, folded */
+    add(0.06, 0.055, 0.26, gm, 0, -0.025, -0.02); add(0.07, 0.045, 0.1, gm, 0, -0.07, -0.04); add(0.074, 0.012, 0.1, gm, 0, -0.088, -0.04);
+    for (const z of [-0.13, 0.08]) cyl(0.005, 0.066, rail, 0, -0.02, z, 'x', 8);
+    for (const sx of [-1, 1]) { add(0.004, 0.008, 0.03, rail, sx * 0.032, -0.015, 0.075); cyl(0.007, 0.006, rail, sx * 0.032, -0.015, 0.062, 'x', 10); }
+    add(0.004, 0.018, 0.012, rail, -0.032, -0.03, 0.0); add(0.004, 0.014, 0.016, rail, 0.033, -0.04, 0.0);
+    add(0.012, 0.005, 0.075, gm, 0, -0.08, 0.04); add(0.01, 0.03, 0.006, gm, 0, -0.066, 0.004); add(0.005, 0.026, 0.007, rail, 0, -0.06, 0.035, 0.25);
+    add(0.034, 0.11, 0.046, poly, 0, -0.1, 0.1, -0.28); add(0.036, 0.016, 0.052, poly, 0, -0.156, 0.118, -0.28); add(0.036, 0.03, 0.03, poly, 0, -0.058, 0.124, -0.28);
+    cyl(0.0155, 0.22, gm, 0, 0.012, 0.25); cyl(0.02, 0.012, gm, 0, 0.012, 0.15);
+    add(0.05, 0.07, 0.19, fde, 0, -0.004, 0.365); for (const sx of [-1, 1]) cyl(0.013, 0.15, fde, sx * 0.025, 0.014, 0.37, 'z', 10); add(0.046, 0.05, 0.08, fde, 0, -0.055, 0.41);
+    add(0.054, 0.14, 0.022, pad, 0, -0.028, 0.47); add(0.014, 0.008, 0.05, rail, 0, -0.042, 0.3);
+    add(0.062, 0.06, 0.32, gm, 0, 0.022, -0.36); railRun(-0.52, -0.2, 0, 0.056); railRun(-0.51, -0.21, 0, -0.012); railRun(-0.51, -0.21, 0.035, 0.022, true); railRun(-0.51, -0.21, -0.035, 0.022, true);
+    for (const sx of [-1, 1]) { add(0.006, 0.03, 0.14, fde, sx * 0.043, 0.022, -0.29); for (let z = -0.355; z < -0.225; z += 0.016) add(0.008, 0.032, 0.004, fde, sx * 0.044, 0.022, z); }
+    add(0.03, 0.006, 0.12, fde, 0, -0.021, -0.3); add(0.068, 0.068, 0.014, gm, 0, 0.022, -0.2); add(0.022, 0.016, 0.03, rail, 0, 0.068, -0.5);
+    cyl(0.0105, 0.11, gm, 0, 0.012, -0.575); cyl(0.0125, 0.055, gm, 0, 0.012, -0.655, 'z', 12);
+    for (let k = 0; k < 4; k++) { const an = k / 4 * TAU + Math.PI / 4; addR(0.004, 0.004, 0.034, port, Math.cos(an) * 0.0115, 0.012 + Math.sin(an) * 0.0115, -0.664, 0, 0, an); }
+    VM.mag = add(0.05, 0.17, 0.08, gm, 0, -0.13, -0.045, 0.18); VM.mag.userData.nomerge = true;
+    const A = 0.104, zf = -0.115, zr = 0.03;
+    add(0.03, 0.014, 0.08, opt, 0, 0.069, -0.045); for (const z of [-0.07, -0.02]) { add(0.006, 0.02, 0.016, opt, -0.02, 0.066, z); add(0.004, 0.01, 0.028, opt, -0.025, 0.06, z + 0.008, -0.2); }
+    const bz = -0.0425; add(0.04, 0.012, 0.095, opt, 0, A + 0.0205, bz); add(0.04, 0.012, 0.095, opt, 0, A - 0.0205, bz); for (const sx of [-1, 1]) add(0.009, 0.03, 0.095, opt, sx * 0.0155, A, bz); /* the prism housing, hollow down the sight line */
+    add(0.026, 0.008, 0.07, opt, 0, A + 0.03, -0.055); add(0.01, 0.004, 0.066, fib, 0, A + 0.0355, -0.055); /* the ridge and its fibre */
+    cyl(0.009, 0.012, opt, 0, A + 0.032, -0.008, 'y', 12); cyl(0.009, 0.012, opt, 0.026, A, -0.03, 'x', 12);
+    tube(0.019, 0.04, opt, 0, A, zf + 0.02); rim(0.0135, 0.019, opt, 0, A, zf); tube(0.0145, 0.03, opt, 0, A, 0.015); tube(0.016, 0.012, poly, 0, A, zr - 0.006); rim(0.0135, 0.016, poly, 0, A, zr);
+    tube(0.0135, zr - zf, inner, 0, A, (zf + zr) / 2);
+    glass(0.0135, 0xa08a50, 0.14, 0, A, zf); glass(0.0135, 0x88aacc, 0.05, 0, A, zr);
+    const chev = basicMat('rcochev', 0xff3a1c), L = 0.0036, zc = zf + 0.002;
+    for (const sx of [-1, 1]) addR(L, 0.0006, 0.0004, chev, sx * 0.707 * L / 2, A - 0.707 * L / 2, zc, 0, 0, -sx * Math.PI / 4);
+    addR(0.0005, 0.009, 0.0004, chev, 0, A - 0.0075, zc); for (const [dy, ww] of [[0.006, 0.003], [0.009, 0.0024], [0.012, 0.0018]]) addR(ww, 0.0005, 0.0004, chev, 0, A - dy, zc);
+    VM.sy = A; VM.sz = zr; VM.eye = 0.09; VM.muzzle.position.set(0, 0.012, -0.69);
+    mergeLocal(g);
   } else if (w.vm === 'rifle') {
     /* K-34 (K2C1 lineage): flat-top upper with a full-length Picatinny rail, lower with the flared magazine well, quad-rail handguard
        with ladder covers, the K2's charging handle on the right riding with the bolt carrier, ejection port and dust cover, selector,
@@ -8540,13 +8608,6 @@ function buildViewmodel() {
        the K2's slotted compensator (or the SD's can). On the rail, a tube dot sight of the Aimpoint kind: 30 mm tube, objective
        bell, the turret block with its elevation and windage caps, the brightness knob and battery on the left, a QD mount and
        ring, flip caps open (front up, rear to the side); the dot sits on the objective lens and the eye looks straight down the tube */
-    const rail = mat('vmk34rail', { color: 0x1d1f22, rough: 0.42, metal: 0.55 }), poly = mat('vmk34poly', { color: 0x26272a, rough: 0.82 }), port = mat('vmk34port', { color: 0x0c0c0d, rough: 0.9 });
-    const opt = mat('vmdotbody', { color: 0x1a1b1d, rough: 0.5, metal: 0.35 });
-    const cyl = (r, l, m, x, y, z, ax = 'z', seg = 14, r2 = r) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r2, r, l, seg), m); if (ax === 'z') c.rotation.x = Math.PI / 2; else if (ax === 'x') c.rotation.z = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
-    const tube = (r, l, m, x, y, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, 20, 1, true), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
-    const railRun = (z0, z1, x, y, side) => { /* a Picatinny run: the base and its cross teeth (side: the run lies along a side face) */
-      const L = z1 - z0, zc = (z0 + z1) / 2; if (side) { add(0.008, 0.022, L, rail, x, y, zc); for (let z = z0 + 0.005; z < z1 - 0.002; z += 0.0105) add(0.006, 0.024, 0.0052, rail, x + Math.sign(x) * 0.006, y, z); }
-      else { add(0.022, 0.008, L, rail, x, y, zc); for (let z = z0 + 0.005; z < z1 - 0.002; z += 0.0105) add(0.024, 0.006, 0.0052, rail, x, y + Math.sign(y || 1) * 0.006, z); } };
     // upper receiver: the body, the forward assist-less right side with the ejection port and dust cover, the brass deflector
     add(0.062, 0.05, 0.36, gm, 0, 0.025, -0.02); railRun(-0.2, 0.16, 0, 0.054);
     add(0.003, 0.022, 0.075, port, 0.0315, 0.022, 0.005); add(0.002, 0.026, 0.08, rail, 0.034, 0.008, 0.005); add(0.012, 0.03, 0.022, gm, 0.03, 0.03, 0.055);
@@ -8565,7 +8626,7 @@ function buildViewmodel() {
     // buffer tube and the six-position stock (cheek rest, release lever, sling loop, rubber butt pad)
     cyl(0.0155, 0.22, gm, 0, 0.012, 0.25, 'z', 14); cyl(0.02, 0.012, gm, 0, 0.012, 0.15, 'z', 14);
     add(0.046, 0.07, 0.17, poly, 0, -0.006, 0.36); add(0.042, 0.022, 0.15, poly, 0, 0.036, 0.36); add(0.03, 0.05, 0.07, poly, 0, -0.06, 0.4); add(0.012, 0.01, 0.05, rail, 0, -0.044, 0.3);
-    add(0.05, 0.135, 0.022, mat('vmk34pad', { color: 0x161616, rough: 0.95 }), 0, -0.025, 0.455); cyl(0.004, 0.03, rail, 0.0, -0.08, 0.43, 'x', 8);
+    add(0.05, 0.135, 0.022, pad, 0, -0.025, 0.455); cyl(0.004, 0.03, rail, 0.0, -0.08, 0.43, 'x', 8);
     // quad-rail handguard: the core, the four rails, ladder covers left and right, the delta ring at the receiver
     add(0.058, 0.056, 0.26, gm, 0, 0.02, -0.33); railRun(-0.46, -0.2, 0, 0.054); railRun(-0.45, -0.21, 0, -0.012); railRun(-0.45, -0.21, 0.033, 0.02, true); railRun(-0.45, -0.21, -0.033, 0.02, true);
     for (const sx of [-1, 1]) { add(0.006, 0.03, 0.17, poly, sx * 0.041, 0.02, -0.33); for (let z = -0.405; z < -0.25; z += 0.016) add(0.008, 0.032, 0.004, poly, sx * 0.042, 0.02, z); }
@@ -8582,7 +8643,7 @@ function buildViewmodel() {
     add(0.032, 0.02, 0.064, opt, 0, 0.073, -0.05); add(0.007, 0.024, 0.034, opt, -0.02, 0.07, -0.05); add(0.004, 0.012, 0.03, opt, -0.025, 0.062, -0.036, -0.2); /* base, clamp, throw lever */
     add(0.016, 0.012, 0.024, opt, 0, 0.083, -0.05); tube(0.0235, 0.026, opt, 0, A, -0.05);
     tube(0.0185, zr - zf, opt, 0, A, zc); tube(0.0215, 0.034, opt, 0, A, zf + 0.017); tube(0.0205, 0.014, opt, 0, A, zr - 0.007);
-    tube(0.0165, zr - zf, mat('vmdotin', { color: 0x070708, rough: 1, side: THREE.BackSide }), 0, A, zc); /* the inside, matt black */
+    tube(0.0165, zr - zf, inner, 0, A, zc); /* the inside, matt black */
     for (const [z, ro] of [[zf, 0.0215], [zr, 0.0205]]) { const rim = new THREE.Mesh(new THREE.RingGeometry(0.0165, ro, 20), opt); rim.position.set(0, A, z); g.add(rim); } /* the tube's end faces */
     for (const [bw, bh, bx, by] of [[0.032, 0.01, 0, A + 0.0165], [0.032, 0.008, 0, A - 0.0175], [0.007, 0.03, 0.0185, A], [0.007, 0.03, -0.0185, A]]) add(bw, bh, 0.038, opt, bx, by, zc - 0.004); /* the turret block, round the tube (never across it) */ cyl(0.0095, 0.014, opt, 0, A + 0.022, zc - 0.004, 'y', 12); cyl(0.0095, 0.014, opt, 0.022, A, zc - 0.004, 'x', 12);
     cyl(0.012, 0.018, opt, -0.026, A, zc - 0.004, 'x', 14); for (let i = 0; i < 10; i++) { const k = i / 10 * TAU; add(0.02, 0.002, 0.002, opt, -0.026, A + Math.cos(k) * 0.0125, zc - 0.004 + Math.sin(k) * 0.0125); }
@@ -8596,24 +8657,69 @@ function buildViewmodel() {
     VM.sy = A; VM.sz = zr; VM.muzzle.position.set(0, 0.008, w.sup ? -0.8 : -0.71);
     mergeLocal(g); /* some 200 parts drawn as one mesh per material */
   } else if (w.vm === 'sniper') {
-    const wood = mat('vmsnip', { color: 0x3a3f33, rough: 0.7 });
-    add(0.07, 0.09, 0.4, gm, 0, 0, 0); add(0.06, 0.08, 0.34, wood, 0, -0.01, -0.36); add(0.06, 0.11, 0.3, wood, 0, -0.03, 0.32); add(0.05, 0.13, 0.05, wood, 0, -0.1, 0.1, -0.3);
-    const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.5, 8), gm); bar.rotation.x = Math.PI / 2; bar.position.set(0, 0.01, -0.74); g.add(bar);
-    const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.3, 12), gm); scope.rotation.x = Math.PI / 2; scope.position.set(0, 0.085, -0.05); g.add(scope);
-    for (const z of [-0.2, 0.1]) { const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.06, 12), gm); b2.rotation.x = Math.PI / 2; b2.position.set(0, 0.085, z); g.add(b2); }
-    add(0.02, 0.03, 0.02, gm, 0, 0.055, -0.12); add(0.02, 0.03, 0.02, gm, 0, 0.055, 0.02);
-    VM.mag = add(0.045, 0.07, 0.07, gm, 0, -0.07, -0.02);
-    VM.bolt = add(0.012, 0.012, 0.07, gm, 0.05, 0.02, 0.08); const knob = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 6), gm); knob.position.set(0.035, 0, 0.0); VM.bolt.add(knob);
-    VM.sy = 0.085; VM.sz = 0.12; VM.muzzle.position.set(0, 0.01, -1.0); lh = v3(0, -0.04, -0.3);
+    /* K-S01 (the ROK K14 kind): round action on a chassis, a full-length rail, the bolt with its shroud and the handle out to the right
+       (VM.bolt, turning on the bore axis and running back), five-round box magazine, the free-floated handguard with its slots, the
+       bipod folded under it, a heavy fluted barrel and a ported brake; the skeleton stock with its cheek riser, rubber pad and monopod.
+       The scope is the 3-12x50 kind on two rings: objective bell, 34 mm tube, the turret saddle with the elevation, windage and
+       parallax knobs (knurled), the power ring with its throw lever, the eyepiece and the glass at both ends */
+    const ch = mat('vmsnip', { color: 0x3a3f33, rough: 0.7 }), blk = mat('vmsnblk', { color: 0x1c1d20, rough: 0.45, metal: 0.45 }), lensM = mat('vmsnlens', { color: 0x0c1420, rough: 0.08, metal: 0.9 });
+    cyl(0.018, 0.27, blk, 0, 0.018, 0.0, 'z', 16); railRun(-0.14, 0.12, 0, 0.04); add(0.0006, 0.014, 0.05, port, 0.0182, 0.022, -0.02); /* action, rail, port */
+    add(0.052, 0.04, 0.3, ch, 0, -0.004, -0.01); add(0.046, 0.024, 0.085, ch, 0, -0.03, -0.03); /* chassis, mag well */
+    VM.mag = add(0.04, 0.07, 0.072, blk, 0, -0.052, -0.03); VM.mag.userData.nomerge = true;
+    add(0.012, 0.005, 0.07, blk, 0, -0.046, 0.06); add(0.012, 0.03, 0.005, blk, 0, -0.033, 0.026); add(0.005, 0.022, 0.006, rail, 0, -0.032, 0.056, 0.3);
+    add(0.034, 0.11, 0.044, poly, 0, -0.085, 0.1, -0.2); add(0.036, 0.014, 0.05, poly, 0, -0.14, 0.112, -0.2);
+    add(0.046, 0.06, 0.08, ch, 0, -0.006, 0.17); add(0.04, 0.03, 0.22, ch, 0, 0.02, 0.32); add(0.044, 0.022, 0.15, poly, 0, 0.045, 0.335); for (const z of [0.27, 0.39]) add(0.012, 0.024, 0.01, rail, 0, 0.032, z);
+    addR(0.034, 0.024, 0.245, ch, 0, -0.065, 0.31, 0.2); add(0.05, 0.16, 0.026, pad, 0, -0.022, 0.445); cyl(0.007, 0.05, blk, 0, -0.095, 0.405, 'y', 8); cyl(0.012, 0.01, blk, 0, -0.12, 0.405, 'y', 10);
+    add(0.05, 0.05, 0.34, ch, 0, 0.012, -0.31); for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) add(0.0006, 0.024, 0.04, port, sx * 0.0252, 0.012, -0.2 - i * 0.07); railRun(-0.47, -0.16, 0, 0.041);
+    for (const sx of [-1, 1]) cyl(0.006, 0.18, blk, sx * 0.013, -0.022, -0.36, 'z', 8); add(0.04, 0.02, 0.03, blk, 0, -0.018, -0.465); /* folded bipod */
+    cyl(0.014, 0.38, blk, 0, 0.012, -0.67, 'z', 16); for (let k = 0; k < 6; k++) { const an = k / 6 * TAU; addR(0.003, 0.003, 0.26, port, Math.cos(an) * 0.0138, 0.012 + Math.sin(an) * 0.0138, -0.66, 0, 0, an); }
+    add(0.034, 0.03, 0.07, blk, 0, 0.012, -0.895); for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) add(0.002, 0.016, 0.012, port, sx * 0.017, 0.012, -0.875 - i * 0.02);
+    const bo = new THREE.Group(); bo.position.set(0, 0.018, 0.08); g.add(bo); /* the bolt, on the bore axis */
+    { const bb = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.09, 12), rail); bb.rotation.x = Math.PI / 2; bb.position.z = 0.02; bo.add(bb);
+      const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.012, 0.03, 12), blk); sh.rotation.x = Math.PI / 2; sh.position.z = 0.07; bo.add(sh);
+      addR(0.05, 0.008, 0.01, rail, 0.03, -0.01, 0.0, 0, 0, -0.4, bo); const kn = new THREE.Mesh(new THREE.SphereGeometry(0.012, 10, 8), poly); kn.position.set(0.055, -0.021, 0.0); bo.add(kn); }
+    VM.bolt = bo;
+    const A = 0.1;
+    for (const z of [-0.12, 0.02]) { add(0.026, 0.036, 0.02, opt, 0, 0.062, z); cyl(0.0205, 0.018, opt, 0, A, z, 'z', 18); cyl(0.004, 0.05, rail, 0, 0.056, z, 'x', 8); add(0.014, 0.008, 0.016, opt, 0, A + 0.022, z); }
+    cyl(0.031, 0.05, opt, 0, A, -0.215, 'z', 22); cyl(0.031, 0.04, opt, 0, A, -0.17, 'z', 22, 0.017); cyl(0.017, 0.2, opt, 0, A, -0.05, 'z', 18);
+    add(0.038, 0.034, 0.05, opt, 0, A, -0.055); cyl(0.0145, 0.026, opt, 0, A + 0.03, -0.055, 'y', 16); cyl(0.0125, 0.024, opt, 0.03, A, -0.055, 'x', 16); cyl(0.016, 0.02, opt, -0.028, A, -0.055, 'x', 16);
+    for (let k = 0; k < 14; k++) { const an = k / 14 * TAU; add(0.002, 0.02, 0.002, opt, Math.cos(an) * 0.0148, A + 0.032, -0.055 + Math.sin(an) * 0.0148); add(0.02, 0.002, 0.002, opt, 0.031, A + Math.cos(an) * 0.0128, -0.055 + Math.sin(an) * 0.0128); }
+    cyl(0.02, 0.03, poly, 0, A, 0.055, 'z', 18); add(0.006, 0.012, 0.01, poly, 0.022, A + 0.006, 0.055); cyl(0.0215, 0.045, opt, 0, A, 0.09, 'z', 20); cyl(0.023, 0.012, poly, 0, A, 0.108, 'z', 20);
+    { const lr = new THREE.Mesh(new THREE.CircleGeometry(0.0175, 20), lensM); lr.position.set(0, A, 0.1145); g.add(lr); const lf = new THREE.Mesh(new THREE.CircleGeometry(0.0275, 22), lensM); lf.position.set(0, A, -0.2405); lf.rotation.y = Math.PI; g.add(lf); rim(0.0275, 0.031, opt, 0, A, -0.2402).rotation.y = Math.PI; }
+    VM.sy = A; VM.sz = 0.115; VM.muzzle.position.set(0, 0.012, -0.94); lh = v3(0, -0.045, -0.3);
+    mergeLocal(g);
   } else if (w.vm === 'sam') {
     const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.4, 12), mat('samc', { color: 0x4f563d, rough: 0.8 })); tube.rotation.x = Math.PI / 2; tube.position.set(0, 0, -0.2); g.add(tube);
     for (const z of [-0.88, 0.5]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.06, 12), gm); c.rotation.x = Math.PI / 2; c.position.set(0, 0, z); g.add(c); }
     add(0.16, 0.12, 0.14, gm2, 0, -0.1, -0.05); add(0.05, 0.12, 0.05, gm, 0, -0.17, 0.08); add(0.12, 0.1, 0.03, gm2, -0.12, 0.08, -0.35); add(0.012, 0.06, 0.012, gm, -0.12, 0.13, -0.2);
     VM.mag = null; VM.sx = -0.12; VM.sy = 0.09; VM.sz = 0.0; VM.muzzle.position.set(0, 0, -0.95); rh = v3(0, -0.18, 0.08); lh = v3(0, -0.07, -0.28);
   } else if (w.vm === 'pistol') {
-    if (id === 'nkpistol') { add(0.042, 0.05, 0.21, mat('vmnkp', { color: 0x1e1f22, rough: 0.4, metal: 0.4 }), 0, 0.02, -0.045); add(0.038, 0.09, 0.05, mat('vmnkpg', { color: 0x3a2a20, rough: 0.6 }), 0, -0.035, 0.035, 0.25); }
-    add(0.04, 0.045, 0.2, gm, 0, 0.02, -0.04); VM.mag = add(0.035, 0.12, 0.05, gm2, 0, -0.06, 0.03, 0.25); add(0.006, 0.012, 0.006, gm, 0, 0.048, -0.13); add(0.016, 0.01, 0.008, gm, 0, 0.048, 0.04);
-    VM.sy = 0.05; VM.sz = 0.0; VM.muzzle.position.set(0, 0.02, -0.16); rh = v3(0, -0.04, 0.05); lh = v3(-0.03, -0.05, 0.05);
+    /* K-17 (the K5 kind): squared slide with front and rear cocking serrations, three-dot sights, ejection port, exposed hammer, the
+       light-alloy frame with its rounded guard and slide stop, black grip panels. 백두산 (the CZ 75 kind): a slimmer, lower slide riding
+       inside the frame's rails, rear serrations only, the frame safety, the dark grip panels with the red star. The slide is its own
+       group (VM.slide) for the firing motion to come. Front post top and rear notch top on one line: the eye looks along it */
+    const nk = id === 'nkpistol';
+    const sl = nk ? mat('vmnkp', { color: 0x1e1f22, rough: 0.4, metal: 0.4 }) : mat('vmk17slide', { color: 0x202124, rough: 0.38, metal: 0.5 });
+    const fr = nk ? mat('vmnkpf', { color: 0x232427, rough: 0.45, metal: 0.4 }) : mat('vmk17frame', { color: 0x2c2d30, rough: 0.55, metal: 0.3 });
+    const gr = nk ? mat('vmnkpg', { color: 0x3a2a20, rough: 0.6 }) : mat('vmk17grip', { color: 0x18181a, rough: 0.9 }), wht = basicMat('vmsightw', 0xe8e8e0);
+    const sg = new THREE.Group(); g.add(sg); VM.slide = sg; const sa = (w_, h, d, m, x, y, z) => addR(w_, h, d, m, x, y, z, 0, 0, 0, sg);
+    const hw = nk ? 0.012 : 0.014, T = 0.056;
+    if (nk) sa(0.024, 0.026, 0.19, sl, 0, 0.032, -0.055); else sa(0.028, 0.03, 0.19, sl, 0, 0.03, -0.055);
+    sa(nk ? 0.018 : 0.021, 0.005, 0.19, sl, 0, 0.0475, -0.055);
+    sa(0.004, 0.006, 0.006, sl, 0, T - 0.003, -0.138); sa(0.0022, 0.0022, 0.0005, wht, 0, T - 0.0025, -0.1349);
+    sa(0.021, 0.003, 0.009, sl, 0, 0.0505, 0.028); for (const sx of [-1, 1]) { sa(0.008, 0.007, 0.009, sl, sx * 0.0065, T - 0.0035, 0.028); sa(0.0022, 0.0022, 0.0005, wht, sx * 0.0065, T - 0.0025, 0.0326); }
+    for (const sx of [-1, 1]) { for (let i = 0; i < 7; i++) sa(0.0008, 0.02, 0.0016, port, sx * (hw + 0.0002), 0.031, 0.01 + i * 0.0042); if (!nk) for (let i = 0; i < 5; i++) sa(0.0008, 0.018, 0.0016, port, sx * (hw + 0.0002), 0.031, -0.142 + i * 0.0042); }
+    sa(0.0008, 0.013, 0.032, port, hw + 0.0003, 0.037, -0.035); if (!nk) sa(0.003, 0.008, 0.01, sl, -hw - 0.001, 0.03, 0.025);
+    mergeLocal(sg);
+    cyl(0.0065, 0.006, sl, 0, 0.026, -0.149, 'z', 12); rim(0.0, 0.0045, port, 0, 0.026, -0.1521);
+    addR(0.007, 0.016, 0.01, sl, 0, 0.033, 0.047, -0.5);
+    if (nk) add(0.028, 0.024, 0.195, fr, 0, 0.009, -0.0525); else add(0.026, 0.018, 0.195, fr, 0, 0.006, -0.0525);
+    add(0.008, 0.028, 0.006, fr, 0, -0.01, -0.075, -0.25); add(0.008, 0.005, 0.05, fr, 0, -0.024, -0.05); add(0.005, 0.02, 0.006, sl, 0, -0.008, -0.042, 0.3);
+    add(0.03, 0.105, 0.046, fr, 0, -0.046, 0.014, 0.25); add(0.033, 0.085, 0.034, gr, 0, -0.048, 0.014, 0.25); add(0.026, 0.008, 0.02, fr, 0, 0.008, 0.05);
+    add(0.003, 0.005, 0.032, fr, -(nk ? 0.0155 : 0.0145), 0.017, -0.03); if (nk) { add(0.004, 0.008, 0.014, fr, -0.016, 0.012, 0.03); const st = new THREE.Mesh(new THREE.CircleGeometry(0.0055, 5), basicMat('nkstar', 0xa0201c)); st.position.set(0.0168, -0.04, 0.008); st.rotation.set(0.25, Math.PI / 2, 0); g.add(st); }
+    VM.mag = add(0.026, 0.12, 0.034, mat('vmpmag', { color: 0x1c1c1e, rough: 0.5, metal: 0.4 }), 0, -0.058, 0.016, 0.25); VM.mag.userData.nomerge = true;
+    VM.sy = T; VM.sz = 0.0325; VM.muzzle.position.set(0, 0.026, -0.158); rh = v3(0, -0.04, 0.05); lh = v3(-0.03, -0.05, 0.05);
+    mergeLocal(g);
   } else if (w.vm === 'atgm') {
     /* a Javelin-type round: the launch tube with its fat end caps and carry strap, the command launch unit clamped to its left side
        (the sight box, rubber eyecup, the two handgrips under it, the battery), the round's sling */
@@ -8925,7 +9031,7 @@ function updateWeapon(dt) {
   // viewmodel pose
   const ads = P.ads, sp = P.sprintK;
   const hip = w.vm === 'atgm' ? [0.32, -0.27, -0.46] /* carried low on the right: the CLU box no longer fills half the view */ : w.vm === 'aa' ? [0, -0.05, 0] : w.vm === 'pintle' ? [0, -0.2, -0.05] : w.heavy ? [0.17, -0.13, -0.3] : w.vm === 'binoc' ? [0.0, -0.13, -0.3] : w.vm === 'pistol' ? [0.14, -0.15, -0.38] : [0.135, -0.15, -0.4];
-  const adsP = [-VM.sx, -VM.sy, -0.24 - VM.sz];
+  const adsP = [-VM.sx, -VM.sy, -(VM.eye || 0.24) - VM.sz]; /* VM.eye: how far behind the sight the eye sits (the AK's rear sight is mid-gun, a prism sight wants the eye close) */
   let px = lerp(hip[0], adsP[0], ads), py = lerp(hip[1], adsP[1], ads), pz = lerp(hip[2], adsP[2], ads);
   let rx = 0, ry = 0, rz = 0;
   // sprint pose
@@ -8966,7 +9072,7 @@ function updateWeapon(dt) {
     if (VM.mag && w.vm === 'rpg') { VM.mag.visible = k > 0.5; if (lhT) { const q = clamp((k - 0.15) / 0.35, 0, 1); lhT.lerp(_lh2.set(0.05, -0.35, -0.7), Math.sin(q * Math.PI) * (k < 0.5 ? 1 : 0)); if (k > 0.5) { const q2 = smooth(clamp((k - 0.5) / 0.3, 0, 1)); VM.mag.position.set(0, -0.25 * (1 - q2), -0.74 - 0.15 * (1 - q2)); lhT.copy(_lh2.set(0.02, -0.08, -0.74)).lerp(VM.lh0, smooth(clamp((k - 0.8) / 0.2, 0, 1))); } } }
   } else { P.slapped = false; P.racked = false; if (VM.mag) { VM.mag.visible = w.vm === 'rpg' ? st.mag > 0 : true; if (VM.magHome) { VM.mag.position.copy(VM.magHome); VM.mag.rotation.x = VM.magRot; } else if (w.vm === 'rpg') VM.mag.position.set(0, 0, -0.74); } }
   // bolt action cycling after each shot
-  if (VM.bolt) { const bk = P.boltT > 0 ? 1 - P.boltT / (w.bolt || 1) : 1; const pull = bk < 0.25 ? 0 : bk < 0.75 ? Math.sin((bk - 0.25) / 0.5 * Math.PI) : 0; VM.bolt.position.z = 0.08 + 0.09 * pull; VM.bolt.rotation.z = -1.2 * Math.min(1, Math.sin(Math.min(1, bk / 0.8) * Math.PI) * 1.6) * (P.boltT > 0 ? 1 : 0); if (P.boltT > 0) { rz += 0.12 * Math.sin(bk * Math.PI); py -= 0.02 * Math.sin(bk * Math.PI); } }
+  if (VM.bolt) { const bk = P.boltT > 0 ? 1 - P.boltT / (w.bolt || 1) : 1; const pull = bk < 0.25 ? 0 : bk < 0.75 ? Math.sin((bk - 0.25) / 0.5 * Math.PI) : 0; VM.bolt.position.z = 0.08 + 0.09 * pull; VM.bolt.rotation.z = 1.2 * Math.min(1, Math.sin(Math.min(1, bk / 0.8) * Math.PI) * 1.6) * (P.boltT > 0 ? 1 : 0); if (P.boltT > 0) { rz += 0.12 * Math.sin(bk * Math.PI); py -= 0.02 * Math.sin(bk * Math.PI); } }
   if (VM.larm && lhT) { const d = _lh2.subVectors(lhT, VM.ls); const L = d.length(); VM.larm.position.copy(VM.ls).add(lhT).multiplyScalar(0.5); VM.larm.quaternion.setFromUnitVectors(_lh3.set(0, 0, 1), d.normalize()); VM.larm.scale.z = L / VM.larmL; VM.lhand.position.copy(lhT); }
   if (P.switchT > 0) { const k = P.switchT > 0.22 ? (0.45 - P.switchT) / 0.23 : P.switchT / 0.22; py -= 0.35 * smooth(clamp(k, 0, 1)); rx -= 0.6 * smooth(clamp(k, 0, 1)); }
   if (P.throwT > 0) { const k = 1 - P.throwT / 0.7; const e = Math.sin(k * Math.PI); py -= 0.25 * e; rx -= 0.5 * e; }
