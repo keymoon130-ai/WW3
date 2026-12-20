@@ -82,7 +82,7 @@ function jetVoice() {
 }
 const SFX = {
   shot(kind, pos, wid) {
-    if (!AU.ctx) return; if (gunPlay(kind, pos, wid)) return; /* the rendered takes (08c), once ready */ const sp = spatial(pos, 25); const delay = pos ? sp.d / 340 : 0; const g = sp.g;
+    if (!AU.ctx) return; if (gunPlay(kind, pos, wid)) return; /* (an RPG / K-SAM launch too: the rendered launch, 08b) */ /* the rendered takes (08c), once ready */ const sp = spatial(pos, 25); const delay = pos ? sp.d / 340 : 0; const g = sp.g;
     if (g < 0.01) return;
     if (kind === 'rifle') { noiseBurst({ t: delay, dur: 0.16, f: Math.min(5200, sp.lp), type: 'lowpass', gain: 0.9 * g, pan: sp.pan, wet: pos ? 0.5 : 0.35 }); tone({ t: delay, dur: 0.12, f: 140, f2: 45, type: 'sine', gain: 0.8 * g, pan: sp.pan }); noiseBurst({ t: delay, dur: 0.45, f: 700, type: 'lowpass', gain: 0.25 * g, pan: sp.pan, att: 0.01, wet: 0.6 }); }
     else if (kind === 'enemy') { noiseBurst({ t: delay, dur: 0.14, f: Math.min(3200, sp.lp), type: 'lowpass', gain: 0.75 * g, pan: sp.pan, wet: 0.55 }); tone({ t: delay, dur: 0.1, f: 120, f2: 50, gain: 0.45 * g, pan: sp.pan }); }
@@ -105,9 +105,9 @@ const SFX = {
     else if (kind === 'flak') { noiseBurst({ t: delay, dur: 0.1, f: 3000, gain: 0.7 * g, pan: sp.pan }); tone({ t: delay, dur: 0.09, f: 110, f2: 45, gain: 0.7 * g }); }
   },
   /* 유도미사일: the soft launch — a hollow thump as the round is kicked out of the tube */
-  javPop() { if (!AU.ctx) return; mustNow(); tone({ dur: 0.22, f: 120, f2: 48, type: 'sine', gain: 1.1 }); noiseBurst({ dur: 0.18, f: 900, f2: 200, type: 'lowpass', gain: 0.9, wet: 0.35 }); noiseBurst({ t: 0.01, dur: 0.05, f: 2600, type: 'bandpass', q: 3, gain: 0.35, wet: 0.1 }); },
+  javPop() { if (!AU.ctx) return; if (gunPlay('javPop')) return; mustNow(); tone({ dur: 0.22, f: 120, f2: 48, type: 'sine', gain: 1.1 }); noiseBurst({ dur: 0.18, f: 900, f2: 200, type: 'lowpass', gain: 0.9, wet: 0.35 }); noiseBurst({ t: 0.01, dur: 0.05, f: 2600, type: 'bandpass', q: 3, gain: 0.35, wet: 0.1 }); },
   /* …and the motor lighting a beat later: 피슝 — a rising, tearing whoosh with a whistle sweeping up through it */
-  jav(pos) { if (!AU.ctx) return; mustNow(); const sp = spatial(pos, 30);
+  jav(pos) { if (!AU.ctx) return; if (gunPlay('javFly', pos)) return; mustNow(); const sp = spatial(pos, 30);
     noiseBurst({ dur: 0.08, f: 3000, type: 'highpass', gain: 0.8 * sp.g, pan: sp.pan, wet: 0.2 });
     noiseBurst({ dur: 1.6, f: 700, f2: 3600, type: 'bandpass', q: 1.1, gain: 1.15 * sp.g, pan: sp.pan, att: 0.02, wet: 0.5 });
     tone({ dur: 1.1, f: 900, f2: 2600, type: 'sawtooth', gain: 0.12 * sp.g, pan: sp.pan, att: 0.03, wet: 0.4 });

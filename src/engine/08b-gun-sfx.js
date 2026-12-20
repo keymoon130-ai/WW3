@@ -77,26 +77,35 @@ const LAUNCH = {
     const ml = Math.round(SR * 1.9), roar = noiseSweep(ml, j(2600), j(650), 0.9, (t) => Math.min(1, t / 0.03) * Math.exp(-t / 0.85) * (0.8 + 0.2 * Math.sin(t * 2 * Math.PI * 23)));
     const low = noiseSweep(ml, 420, 140, 0.7, (t) => Math.min(1, t / 0.04) * Math.exp(-t / 1.1)); mixIn(out, roar, 0.03, 0.7); mixIn(out, low, 0.03, 1.3);
     mixIn(out, crackle(ml, 0.02, 1.2, 220, 0.5, 900), 0.03, 0.6);
+    mixIn(out, smokeHiss(Math.round(SR * 2.4), 0.02, (t) => Math.exp(-t / 0.7), 2800, 900), 0.015, 0.45); /* the backblast's smoke venting out behind: 푸쉬익 */
     slapTail(out, B, 0, [[45, 0.6, 1900], [110, 0.48, 1400], [200, 0.36, 1000], [320, 0.24, 760], [480, 0.14, 600]], 1.6, 1.0, 600);
     filt(out, 'hp', 26, 0.7); for (let i = len - ms(40); i < len; i++) out[i] *= (len - i) / ms(40); return out; },
-  jav() { const len = Math.round(SR * 4.6), out = new Float32Array(len);
-    /* the soft launch: a hollow pop, the tube ringing */
+  /* the Javelin in two pieces, played when each happens in the game: the soft launch, and the flight motor (~0.3 s on, at the missile) */
+  javPop() { const len = Math.round(SR * 1.6), out = new Float32Array(len);
     const pop = boom({ crack: 0.25, nwave: 2.2, hissF: 900, hissT: 4, body: 0.9, bodyF: 520, bodyT: 45, thump: 1.4, f0: 118, f1: 44, thumpT: 120, drive: 1.8, blen: 400 }); mixIn(out, pop, 0, 0.9);
     { const r = new Float32Array(ms(260)); for (let i = 0; i < r.length; i++) r[i] = nz() * Math.exp(-i / ms(60)); filt(r, 'bp', j(820, 0.03), 14, 2); mixIn(out, r, 0.004, 0.9); }
-    { const h = new Float32Array(ms(380)); for (let i = 0; i < h.length; i++) h[i] = nz() * Math.exp(-i / ms(120)); filt(h, 'bp', 2400, 0.8, 1); mixIn(out, h, 0.02, 0.18); }
-    /* the flight motor lights ~0.4 s later: crack, then a scream rising and ripping off, the roar under it */
-    const t1 = j(0.4, 0.05), ig = boom({ crack: 1.0, nwave: 0.8, hissF: 2600, hissT: 5, body: 0.9, bodyF: 2600, bodyT: 40, thump: 0.9, f0: 95, f1: 36, thumpT: 110, drive: 3.0, blen: 500 }); mixIn(out, ig, t1, 0.95);
-    const ml = Math.round(SR * 2.6), env = (t) => Math.min(1, t / 0.05) * Math.exp(-t / 0.75);
-    mixIn(out, noiseSweep(ml, j(900), j(3400), 1.4, (t) => env(t) * (1 - 0.6 * Math.min(1, t / 2.2))), t1, 1.0);
-    { const w = new Float32Array(ml); let ph = 0; for (let i = 0; i < ml; i++) { const t = i / SR, f = 1100 + 1900 * (1 - Math.exp(-t / 0.5)) - 500 * Math.max(0, t - 0.9); ph += 2 * Math.PI * f / SR; w[i] = (Math.sin(ph) + 0.3 * Math.sin(2 * ph)) * env(t) * 0.22; } filt(w, 'lp', 4200, 0.7); mixIn(out, w, t1); }
-    mixIn(out, noiseSweep(ml, 480, 140, 0.7, (t) => Math.min(1, t / 0.05) * Math.exp(-t / 1.0) * 1.1), t1, 1.25);
-    mixIn(out, crackle(ml, 0.0, 1.0, 160, 0.35, 1200), t1, 0.5);
-    slapTail(out, ig, t1, [[50, 0.5, 2000], [125, 0.38, 1400], [230, 0.26, 1000], [360, 0.16, 700]], 1.4, 1.0, 560);
+    mixIn(out, smokeHiss(Math.round(SR * 1.2), 0.012, (t) => Math.exp(-t / 0.28), 2600, 1500), 0.01, 0.42); /* the ejection gas: 푸쉭 */
     filt(out, 'hp', 26, 0.7); for (let i = len - ms(40); i < len; i++) out[i] *= (len - i) / ms(40); return out; },
+  javFly() { const len = Math.round(SR * 5.2), out = new Float32Array(len);
+    const ig = boom({ crack: 1.0, nwave: 0.8, hissF: 2600, hissT: 5, body: 0.9, bodyF: 2600, bodyT: 40, thump: 0.9, f0: 95, f1: 36, thumpT: 110, drive: 3.0, blen: 500 }); mixIn(out, ig, 0, 0.95);
+    const ml = Math.round(SR * 2.6), env = (t) => Math.min(1, t / 0.05) * Math.exp(-t / 0.75);
+    mixIn(out, noiseSweep(ml, j(900), j(3400), 1.4, (t) => env(t) * (1 - 0.6 * Math.min(1, t / 2.2))), 0, 1.0);
+    { const w = new Float32Array(ml); let ph = 0; for (let i = 0; i < ml; i++) { const t = i / SR, f = 1100 + 1900 * (1 - Math.exp(-t / 0.5)) - 500 * Math.max(0, t - 0.9); ph += 2 * Math.PI * f / SR; w[i] = (Math.sin(ph) + 0.3 * Math.sin(2 * ph)) * env(t) * 0.22; } filt(w, 'lp', 4200, 0.7); mixIn(out, w, 0); }
+    mixIn(out, noiseSweep(ml, 480, 140, 0.7, (t) => Math.min(1, t / 0.05) * Math.exp(-t / 1.0) * 1.1), 0, 1.25);
+    mixIn(out, crackle(ml, 0.0, 1.0, 160, 0.35, 1200), 0, 0.5);
+    /* the smoke it trails all the way: a steady rushing hiss, fluttering, going darker and fainter as it climbs away */
+    mixIn(out, smokeHiss(len - ms(60), 0.06, (t) => 1 / (1 + t * 0.55) * Math.min(1, Math.exp(-(t - 3.6) / 0.6)), 3200, 900), 0.02, 0.5);
+    slapTail(out, ig, 0, [[50, 0.5, 2000], [125, 0.38, 1400], [230, 0.26, 1000], [360, 0.16, 700]], 1.4, 1.0, 560);
+    filt(out, 'hp', 26, 0.7); for (let i = len - ms(40); i < len; i++) out[i] *= (len - i) / ms(40); return out; },
+  jav() { const a = LAUNCH.javPop(), b = LAUNCH.javFly(), t1 = Math.round(SR * 0.32), out = new Float32Array(t1 + b.length); mixIn(out, a, 0); mixIn(out, b, 0.32); return out; }, /* (the listening strip) */
 };
-function launch(kind, v = 0) { seed = 9000 + (kind === 'rpg' ? 0 : 400) + v * 31; return norm(LAUNCH[kind](), 0.92); }
+/* gas rushing out: wide-band noise, a slow turbulent flutter in its level, its colour falling from f0 to f1 over its length */
+function smokeHiss(len, att, env, f0, f1) { let a = 0, tgt = 1; const flut = new Float32Array(len); for (let i = 0; i < len; i++) { if (i % 900 === 0) tgt = 0.65 + 0.35 * rnd(); a += (tgt - a) * 0.004; flut[i] = a; }
+  const x = noiseSweep(len, f0, f1, 0.45, (t) => Math.min(1, t / att) * env(t)); for (let i = 0; i < len; i++) x[i] *= flut[i]; return filt(x, 'lp', 6500, 0.7); }
+const LAUNCH_ID = { rpgL: 'rpg', javPop: 'javPop', javFly: 'javFly' }; /* the takes the game plays, by its id */
+function launch(kind, v = 0) { seed = 9000 + ({ rpg: 0, jav: 400, javPop: 400, javFly: 700 })[kind] + v * 31; return norm(LAUNCH[kind](), 0.92); }
 /* one take: the same seeds as the preview strip the user listened to (near); far takes their own */
-function take(id, v, far = false) { const ids = Object.keys(GUNS); seed = 1000 * (ids.indexOf(id) + 1) + v * 77 + (far ? 500 : 0); return norm(shot(GUNS[id], far), far ? 0.6 : 0.89); }
+function take(id, v, far = false) { if (LAUNCH_ID[id]) return launch(LAUNCH_ID[id], v); const ids = Object.keys(GUNS); seed = 1000 * (ids.indexOf(id) + 1) + v * 77 + (far ? 500 : 0); return norm(shot(GUNS[id], far), far ? 0.6 : 0.89); }
 return { SR, GUNS, shot, norm, take, launch, rnd, setSeed: (s) => { seed = s; } };
 }
 const GUNSYN = gunSynFactory();
