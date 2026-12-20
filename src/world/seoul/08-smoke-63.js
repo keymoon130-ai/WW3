@@ -6,14 +6,34 @@ function hgSmokeTex() {
     for (let i = 0; i < 26; i++) { const x = w / 2 + rand(-26, 26), y = h / 2 + rand(-22, 22), r = rand(14, 34), g = c.createRadialGradient(x, y, 0, x, y, r); const l = randi(150, 230); g.addColorStop(0, `rgba(${l},${l},${l},${rand(0.25, 0.5)})`); g.addColorStop(1, `rgba(${l},${l},${l},0)`); c.fillStyle = g; c.fillRect(0, 0, w, h); } });
   return SS.smokeT;
 }
+/* every column's puffs go into one instanced draw (one for fogged columns, one for fog-free): a camera-facing quad per puff, its
+   size, turn and opacity per instance, its colour the instance colour. (Was a Sprite and a material per puff: hundreds of draws.) */
+const HGSMOKE = {};
+function hgSmokeBatch(fog) {
+  const k = fog ? 'f' : 'n'; let B = HGSMOKE[k]; if (B && B.mesh.parent) return B;
+  const CAP = 4096, geo = new THREE.PlaneGeometry(1, 1), sro = new THREE.InstancedBufferAttribute(new Float32Array(CAP * 3), 3).setUsage(THREE.DynamicDrawUsage); geo.setAttribute('iSRO', sro);
+  const mat = new THREE.MeshBasicMaterial({ map: hgSmokeTex(), transparent: true, depthWrite: false, fog });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 iSRO; varying float vSmOp;')
+      .replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(instanceMatrix[3].xyz, 1.0); float sc = cos(iSRO.y), ss = sin(iSRO.y); vec2 qq = position.xy * iSRO.x; mvPosition.xy += vec2(sc * qq.x - ss * qq.y, ss * qq.x + sc * qq.y); gl_Position = projectionMatrix * mvPosition; vSmOp = iSRO.z;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSmOp;').replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vSmOp;'); };
+  mat.customProgramCacheKey = () => 'hgsmoke';
+  const mesh = new THREE.InstancedMesh(geo, mat, CAP); mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = 3; mesh.castShadow = mesh.receiveShadow = false;
+  mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); mesh.setColorAt(0, new THREE.Color()); G.world.add(mesh); (G.noAO = G.noAO || []).push(mesh);
+  B = HGSMOKE[k] = { mesh, sro, cols: [] };
+  const e = mesh.instanceMatrix.array, ca = mesh.instanceColor.array, sa = sro.array;
+  G.updaters.push(() => { if (!mesh.parent) return true; let i = 0;
+    for (const C of B.cols) { const t = G.time / C.per; for (const [ph, rot, f] of C.L) { if (i >= CAP) break; const u = (ph + t) % 1, y = u * C.H, j = i * 16;
+        e[j] = 1; e[j + 5] = 1; e[j + 10] = 1; e[j + 15] = 1; e[j + 12] = C.base.x + C.drift[0] * y; e[j + 13] = C.base.y + y; e[j + 14] = C.base.z + C.drift[1] * y;
+        sa[i * 3] = C.R * f * (0.5 + 2.4 * Math.pow(u, 0.8)); sa[i * 3 + 1] = rot + u * 1.2; sa[i * 3 + 2] = C.op * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.15)), 0.6) * (1 - u * 0.45);
+        ca[i * 3] = C.col.r; ca[i * 3 + 1] = C.col.g; ca[i * 3 + 2] = C.col.b; i++; } }
+    mesh.count = i; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; sro.needsUpdate = true; });
+  return B;
+}
 function hgSmokeCol(base, o = {}) {
   const H = o.h || 300, R = o.r || 24, n = Math.min(64, Math.max(o.n || 20, Math.ceil(H / (R * 0.32)))), per = o.period || 40, drift = o.drift || [0.35, -0.2], col = new THREE.Color(o.color ?? 0x2c2a28), op = (o.op ?? 0.8) * Math.min(1, Math.sqrt(24 / n));
-  const grp = new THREE.Group(); G.world.add(grp); (G.noAO = G.noAO || []).push(grp); /* sprites: kept out of the AO pass */ const L = [];
-  for (let i = 0; i < n; i++) { const m = new THREE.SpriteMaterial({ map: hgSmokeTex(), color: col, transparent: true, depthWrite: false, fog: !!o.fog, opacity: 0 }); const s = new THREE.Sprite(m); grp.add(s); L.push([s, i / n, rand(0, TAU), rand(0.8, 1.2)]); }
-  const up = () => { const t = G.time / per; for (const [s, ph, rot, f] of L) { const u = (ph + t) % 1, y = u * H;
-      s.position.set(base.x + drift[0] * y, base.y + y, base.z + drift[1] * y); const sc = R * f * (0.5 + 2.4 * Math.pow(u, 0.8)); s.scale.set(sc, sc, 1);
-      s.material.opacity = op * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.15)), 0.6) * (1 - u * 0.45); s.material.rotation = rot + u * 1.2; } };
-  up(); G.updaters.push(() => { if (!grp.parent) return true; up(); }); return grp;
+  const L = []; for (let i = 0; i < n; i++) L.push([i / n, rand(0, TAU), rand(0.8, 1.2)]);
+  const C = { base: base.clone(), H, R, per, drift, col, op, L }; hgSmokeBatch(!!o.fog).cols.push(C); return C;
 }
 
 /* ================= 63빌딩 on the east tip of 여의도: gold glass, 249 m, the stepped crown and its mast =================

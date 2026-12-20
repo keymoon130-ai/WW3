@@ -48,7 +48,7 @@ function makeSoldierMesh(styleName, o = {}) {
     /* the smallest parts (buckles, grip, chin strap: under 7 cm) cast no shadow of their own: it falls inside the body's, a draw each in the shadow pass for nothing */
     m0.root.updateMatrixWorld(true); m0.root.traverse((c) => { if (!c.isMesh || !c.castShadow) return; if (!c.geometry.boundingSphere) c.geometry.computeBoundingSphere(); if (c.geometry.boundingSphere.radius * c.getWorldScale(_lodS).x < 0.07) c.castShadow = false; });
     t = SOLT[key] = { tok: G.token, m0, det: new Set(m0.det.map((c) => c.material)) }; }
-  const root = t.m0.root.clone(true), m = { hat: t.m0.hat, civ: t.m0.civ, root, det: [], lod: 0 };
+  const root = t.m0.root.clone(true), m = { hat: t.m0.hat, civ: t.m0.civ, root, det: [], lod: 0 }; root.userData.soldier = true; /* (shadowLOD: a crew or passengers inside an aircraft cast none) */
   root.traverse((c) => { if (c.userData.sk) m[c.userData.sk] = c; if (c.isMesh && (t.det.has(c.material) || c.geometry === INSIG.plane)) m.det.push(c); });
   const foe = styleName.startsWith('enemy'); soldierFace(m, o.face || randomFace(foe ? 'foe' : o.civ ? 'civ' : 'rok'));
   poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);

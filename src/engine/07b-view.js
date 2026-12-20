@@ -76,6 +76,28 @@ function viewTick(dt) {
   const sc = sun.shadow.camera;
   if (sc.right !== VIEW.box || sc.far !== VIEW.dist + 280) { sc.left = sc.bottom = -VIEW.box; sc.right = sc.top = VIEW.box; sc.far = VIEW.dist + 280; sc.updateProjectionMatrix(); }
   sun.target.position.copy(c); sun.position.copy(c).addScaledVector(L, VIEW.dist);
+  shadowLOD(air, c);
+  lateMerge();
+}
+
+/* shadow LOD: a soldier or a vehicle far off still drew every one of its parts into the shadow map (a soldier is a dozen meshes):
+   on foot only those within ~34 m (high; ~24 m medium) plus their size cast; aboard an aircraft soldiers cast none (a few texels
+   at that box) and vehicles cast over the whole box. Building-sized groups always cast. Each object's casting meshes are
+   remembered when turned off and given back when it comes near again. */
+const SHLOD = { v: new THREE.Vector3(), b: new THREE.Box3(), s: new THREE.Sphere() };
+function shadowLOD(air, c) {
+  if (!renderer.shadowMap.enabled || !G.world) return;
+  const base = SET.quality === 'medium' ? 24 : 34, cam = camera.position;
+  for (const o of G.world.children) { const u = o.userData; if (u.shSkip) continue;
+    if (u.shR === undefined) { let any = false; o.traverse((m) => { if (m.isMesh && m.castShadow) any = true; }); if (!any || o.isInstancedMesh || o === G.staticRoot) { u.shSkip = true; continue; }
+      o.updateMatrixWorld(true); SHLOD.b.setFromObject(o); if (SHLOD.b.isEmpty()) { u.shSkip = true; continue; } SHLOD.b.getBoundingSphere(SHLOD.s); o.getWorldPosition(SHLOD.v);
+      u.shR = SHLOD.s.radius + SHLOD.s.center.distanceTo(SHLOD.v); if (u.shR > 40) { u.shSkip = true; continue; } u.shSt = 'on'; }
+    const p = o.getWorldPosition ? SHLOD.v.setFromMatrixPosition(o.matrixWorld) : o.position, r = u.shR;
+    let want; if (air) want = r >= 2 && Math.hypot(p.x - c.x, p.z - c.z) < VIEW.box * 1.4 + r; else { const d = p.distanceTo(cam), thr = base + 2.5 * r; want = u.shSt !== 'off' ? d < thr + 4 : d < thr; }
+    const st = !want ? 'off' : air ? 'air' : 'on'; if (st === u.shSt) continue; u.shSt = st;
+    if (u.shM) { for (const m of u.shM) m.castShadow = true; u.shM = null; }
+    if (st === 'off') { u.shM = []; o.traverse((m) => { if (m.isMesh && m.castShadow) { m.castShadow = false; u.shM.push(m); } }); }
+    else if (st === 'air') { u.shM = []; const walk = (n, inS) => { inS = inS || (n !== o && n.userData.soldier); if (inS && n.isMesh && n.castShadow) { n.castShadow = false; u.shM.push(n); } for (const ch of n.children) walk(ch, inS); }; walk(o, false); } }
 }
 
 /* the one way to patch a material's shaders (onBeforeCompile): runs after any earlier patch and keys the program with both */
@@ -83,4 +105,16 @@ function shaderPatch(m, fn, key = 'patch') {
   const own = Object.prototype.hasOwnProperty, prev = own.call(m, 'onBeforeCompile') ? m.onBeforeCompile : null, prevKey = own.call(m, 'customProgramCacheKey') ? m.customProgramCacheKey.bind(m) : null;
   m.onBeforeCompile = (s, r) => { if (prev) prev.call(m, s, r); fn(s, r); };
   m.customProgramCacheKey = () => (prevKey ? prevKey() : '') + '|' + key; m.needsUpdate = true; return m;
+}
+
+/* props a mission puts down after the map is built (sandbags, crates and the like added during play) landed in a fresh, unmerged
+   static root: one draw each, twice with the shadow. Once that root has sat unchanged for two seconds it goes through the same
+   merge the map did. Left alone if anything in it is not a plain mesh (instanced, skinned, multi-material, points, sprites). */
+const LATEM = { n: 0, t: 0 };
+function lateMerge() {
+  const R = G.staticRoot; if (G.mode !== 'play' || !R || !R.parent) return; const n = R.children.length;
+  if (n !== LATEM.n) { LATEM.n = n; LATEM.t = G.time; return; } if (n < 4 || G.time - LATEM.t < 2) return;
+  let ok = true, meshes = 0; R.traverse((o) => { if (o.isInstancedMesh || o.isSkinnedMesh || o.isPoints || o.isSprite || o.isLine || (o.isMesh && (Array.isArray(o.material) || !o.geometry.attributes.normal))) ok = false; if (o.isMesh) meshes++; });
+  LATEM.t = G.time + 1e9; /* tried: not again until the root changes */
+  if (ok && meshes >= 4) { mergeStatic(); LATEM.n = G.staticRoot.children.length; }
 }
