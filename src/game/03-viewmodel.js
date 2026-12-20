@@ -96,18 +96,26 @@ function buildViewmodel() {
     cyl(0.0105, 0.11, gm, 0, 0.012, -0.575); cyl(0.0125, 0.055, gm, 0, 0.012, -0.655, 'z', 12);
     for (let k = 0; k < 4; k++) { const an = k / 4 * TAU + Math.PI / 4; addR(0.004, 0.004, 0.034, port, Math.cos(an) * 0.0115, 0.012 + Math.sin(an) * 0.0115, -0.664, 0, 0, an); }
     VM.mag = add(0.05, 0.17, 0.08, gm, 0, -0.13, -0.045, 0.18); VM.mag.userData.nomerge = true;
-    const A = 0.104, zf = -0.115, zr = 0.03;
-    add(0.03, 0.014, 0.08, opt, 0, 0.069, -0.045); for (const z of [-0.07, -0.02]) { add(0.006, 0.02, 0.016, opt, -0.02, 0.066, z); add(0.004, 0.01, 0.028, opt, -0.025, 0.06, z + 0.008, -0.2); }
-    const bz = -0.0425; add(0.04, 0.012, 0.095, opt, 0, A + 0.0205, bz); add(0.04, 0.012, 0.095, opt, 0, A - 0.0205, bz); for (const sx of [-1, 1]) add(0.009, 0.03, 0.095, opt, sx * 0.0155, A, bz); /* the prism housing, hollow down the sight line */
-    add(0.026, 0.008, 0.07, opt, 0, A + 0.03, -0.055); add(0.01, 0.004, 0.066, fib, 0, A + 0.0355, -0.055); /* the ridge and its fibre */
-    cyl(0.009, 0.012, opt, 0, A + 0.032, -0.008, 'y', 12); cyl(0.009, 0.012, opt, 0.026, A, -0.03, 'x', 12);
-    tube(0.019, 0.04, opt, 0, A, zf + 0.02); rim(0.0135, 0.019, opt, 0, A, zf); tube(0.0145, 0.03, opt, 0, A, 0.015); tube(0.016, 0.012, poly, 0, A, zr - 0.006); rim(0.0135, 0.016, poly, 0, A, zr);
-    tube(0.0135, zr - zf, inner, 0, A, (zf + zr) / 2);
-    glass(0.0135, 0xa08a50, 0.14, 0, A, zf); glass(0.0135, 0x88aacc, 0.05, 0, A, zr);
-    const chev = basicMat('rcochev', 0xff3a1c), L = 0.0036, zc = zf + 0.002;
-    for (const sx of [-1, 1]) addR(L, 0.0006, 0.0004, chev, sx * 0.707 * L / 2, A - 0.707 * L / 2, zc, 0, 0, -sx * Math.PI / 4);
-    addR(0.0005, 0.009, 0.0004, chev, 0, A - 0.0075, zc); for (const [dy, ww] of [[0.006, 0.003], [0.009, 0.0024], [0.012, 0.0018]]) addR(ww, 0.0005, 0.0004, chev, 0, A - dy, zc);
-    VM.sy = A; VM.sz = zr; VM.eye = 0.09; VM.muzzle.position.set(0, 0.012, -0.69);
+    /* the sight: a holographic sight of the EOTech kind on the rail: the battery body under a hooded rectangular window, two glass
+       panes, the buttons on the back, the cross-bolt clamp and its lever on the left; the reticle is the big ring with the dot,
+       floating on the front pane (the eye looks straight through the window) */
+    const A = 0.1, zf = -0.082, zr = -0.03;
+    add(0.034, 0.024, 0.072, opt, 0, 0.076, -0.06); add(0.03, 0.006, 0.09, opt, 0, 0.066, -0.05); /* body (flush with the back of the shell), clamp base */
+    { /* the housing is one rounded shell with a rounded window through it (extruded along the bore), a lighter lip inside the window */
+      const rr = (sh, x0, y0, x1, y1, r, hole) => { const p = hole ? new THREE.Path() : sh; p.moveTo(x0 + r, y0); p.lineTo(x1 - r, y0); p.quadraticCurveTo(x1, y0, x1, y0 + r); p.lineTo(x1, y1 - r); p.quadraticCurveTo(x1, y1, x1 - r, y1); p.lineTo(x0 + r, y1); p.quadraticCurveTo(x0, y1, x0, y1 - r); p.lineTo(x0, y0 + r); p.quadraticCurveTo(x0, y0, x0 + r, y0); if (hole) sh.holes.push(p); };
+      const shell = (ox, oy0, oy1, orr, ix, iy0, iy1, ir, depth, m, z0) => { const sh = new THREE.Shape(); rr(sh, -ox, oy0, ox, oy1, orr); rr(sh, -ix, iy0, ix, iy1, ir, true);
+        const me = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false, curveSegments: 5 }), m); me.position.z = z0; g.add(me); };
+      shell(0.02, 0.064, A + 0.017, 0.007, 0.0135, A - 0.011, A + 0.0115, 0.0045, 0.064, opt, zf - 0.006);
+      shell(0.0135, A - 0.011, A + 0.0115, 0.0045, 0.0122, A - 0.0098, A + 0.0103, 0.0036, 0.06, mat('vmholo_lip', { color: 0x4a504a, rough: 0.6, metal: 0.2 }), zf - 0.004); }
+    { const z = -0.0228, bm = mat('vmholo_btn', { color: 0x2e3032, rough: 0.55, metal: 0.3 }); cyl(0.0048, 0.003, bm, 0, 0.0795, z, 'z', 14); for (const sx of [-1, 1]) add(0.008, 0.005, 0.003, bm, sx * 0.0105, 0.0725, z); for (const [x, y] of [[-0.0125, 0.083], [0.0125, 0.083], [-0.0125, 0.067], [0.0125, 0.067]]) cyl(0.0025, 0.003, rail, x, y, z, 'z', 8); } /* NV, down/up, the four screws */
+    cyl(0.005, 0.044, rail, 0, 0.066, -0.03, 'x', 8); add(0.004, 0.012, 0.022, rail, -0.022, 0.066, -0.03); /* cross-bolt, its lever */
+    { const pane = (z, col, op) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(0.026, 0.023), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: op, depthWrite: false })); q.position.set(0, A, z); g.add(q); };
+      pane(zf, 0x9a8a5a, 0.12); pane(zr, 0x88aacc, 0.05); }
+    const ret = new THREE.Group(); ret.position.set(0, A, zf + 0.0008); g.add(ret); const hm = basicMat('reddot', 0xff2a1a);
+    ret.add(new THREE.Mesh(new THREE.RingGeometry(0.0026, 0.0029, 40), hm)); ret.add(new THREE.Mesh(new THREE.CircleGeometry(0.00028, 10), hm));
+    for (const [x, y] of [[0, 0.0029], [0, -0.0029], [0.0029, 0], [-0.0029, 0]]) { const t = new THREE.Mesh(boxGeo(x ? 0.0005 : 0.00028, x ? 0.00028 : 0.0005, 0.0001), hm); t.position.set(x * 1.05, y * 1.05, 0); ret.add(t); } /* the ring's tick marks */
+    VM.dotK = 1.6; ret.scale.setScalar((0.25 + 1.25 * (SET.rdot ?? 0.3)) * VM.dotK); VM.dot = ret;
+    VM.sy = A; VM.sz = zr; VM.eye = 0.17; VM.muzzle.position.set(0, 0.012, -0.69); /* the eye a little closer: the window reads wide */
     mergeLocal(g);
   } else if (w.vm === 'rifle') {
     /* K-34 (K2C1 lineage): flat-top upper with a full-length Picatinny rail, lower with the flared magazine well, quad-rail handguard
