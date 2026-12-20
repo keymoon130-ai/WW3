@@ -5394,18 +5394,7 @@ function buildSoldierMesh(styleName, o = {}) {
   let gun = null; const muzzle = new THREE.Object3D();
   if (!o.unarmed) {
     gun = new THREE.Group(); gun.position.set(0.06, 0.34, -0.22); torso.add(gun);
-    if (o.ak && !o.heavy) { /* AK-47: wooden handguard and stock, curved magazine, gas tube, slanted brake */
-      const wd = mat('akwood', { map: 'wood', color: 0x8a4a26, rough: 0.55 }), mgM = mat('akmag', { color: 0x3a2e24, rough: 0.6, metal: 0.2 });
-      part(gun, 0.05, 0.07, 0.34, gunM, 0, 0, -0.1); part(gun, 0.06, 0.055, 0.22, wd, 0, -0.005, -0.38); part(gun, 0.045, 0.03, 0.18, wd, 0, 0.042, -0.37);
-      part(gun, 0.02, 0.02, 0.3, gunM, 0, 0.0, -0.6); part(gun, 0.026, 0.05, 0.026, gunM, 0, 0.03, -0.7);
-      rot(part(gun, 0.042, 0.085, 0.07, mgM, 0, -0.08, -0.17), 0.15, 0, 0); rot(part(gun, 0.042, 0.085, 0.07, mgM, 0, -0.15, -0.15), 0.4, 0, 0); rot(part(gun, 0.04, 0.1, 0.045, wd, 0, -0.07, 0.0), -0.3, 0, 0);
-      rot(part(gun, 0.045, 0.08, 0.26, wd, 0, -0.035, 0.2), 0.12, 0, 0);
-    } else {
-      part(gun, 0.055, 0.085, 0.36, gunM, 0, 0, -0.1); part(gun, 0.058, 0.07, 0.26, gunM2, 0, 0, -0.42);
-      rot(part(gun, 0.045, 0.15, 0.07, gunM, 0, -0.1, -0.2), 0.25, 0, 0); rot(part(gun, 0.04, 0.1, 0.045, gunM2, 0, -0.07, -0.0), -0.3, 0, 0);
-      part(gun, 0.045, 0.075, 0.2, gunM2, 0, -0.02, 0.19); part(gun, 0.05, 0.1, 0.04, gunM2, 0, -0.03, 0.29);
-      part(gun, 0.022, 0.022, 0.16, gunM, 0, 0.0, -0.63); part(gun, 0.035, 0.04, 0.09, gunM, 0, 0.065, -0.12); part(gun, 0.018, 0.012, 0.3, gunM, 0, 0.048, -0.24);
-    }
+    soldierGun(gun, o.ak || styleName === 'kpa' ? 'ak58' : styleName === 'usmc' ? 'm27' : styleName === 'enemy' ? 'qbz' : styleName === 'enemy2' ? 'ak12' : 'k2', gunM, gunM2);
     if (o.heavy) { part(gun, 0.1, 0.1, 0.16, gunM, 0, -0.08, -0.22); part(gun, 0.04, 0.04, 0.2, gunM, 0, -0.1, -0.55); for (const sx of [-1, 1]) rot(part(gun, 0.012, 0.16, 0.012, gunM, sx * 0.04, -0.08, -0.5), 0, 0, sx * 0.4); }
     muzzle.position.set(0, 0, -0.72); gun.add(muzzle);
   }
@@ -5421,6 +5410,48 @@ function buildSoldierMesh(styleName, o = {}) {
   return m;
 }
 const mbg = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+/* the rifle a soldier carries, by army (2026-12-20): ROK K2C1, USMC M27, Chinese QBZ-191, Russian AK-12, North Korean Type 58 (also
+   anyone handed an AK). Silhouette parts in gunM (always drawn); sights, rails, handles and the like in gunM2, which soldierLod hides
+   with the other small kit at a distance. Muzzle at z -0.72, the grip near z 0, the butt near +0.33 (the arms' IK points stay put) */
+function soldierGun(gun, kind, gm, g2) {
+  const P = (w, h, d, m, x, y, z, rx = 0) => { const me = new THREE.Mesh(mbg(w, h, d), m); me.position.set(x, y, z); me.rotation.x = rx; me.castShadow = true; gun.add(me); return me; }; /* plain boxes: a rifle is hard-edged, and it keeps the triangles down */
+  const C = (r, l, m, x, y, z, seg = 8) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r, r, l, seg), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); c.castShadow = true; gun.add(c); return c; };
+  const poly = gm; /* polymer furniture reads as the metal at this size: one draw fewer */
+  if (kind === 'ak58' || kind === 'ak12') {
+    const ak12 = kind === 'ak12', wd = ak12 ? gm : mat('akwood', { map: 'wood', color: 0x8a4a26, rough: 0.55 }), mgM = ak12 ? gm : mat('akmag', { color: 0x3a2e24, rough: 0.6, metal: 0.2 });
+    P(0.05, 0.065, 0.3, gm, 0, 0, -0.08); P(0.046, 0.022, 0.26, gm, 0, 0.042, -0.06); /* receiver, cover */
+    P(0.058, 0.052, 0.21, wd, 0, -0.006, -0.335); C(0.011, 0.24, gm, 0, 0.03, -0.38); P(0.042, 0.03, 0.19, wd, 0, 0.034, -0.33); /* lower handguard tight to the receiver, gas tube, upper wood on the tube */
+    C(0.009, 0.32, gm, 0, 0.0, -0.56); P(0.024, 0.05, 0.028, gm, 0, 0.028, -0.66); /* barrel, front sight block */
+    if (ak12) { P(0.034, 0.034, 0.07, gm, 0, 0.0, -0.715); P(0.016, 0.008, 0.26, g2, 0, 0.054, -0.06); P(0.03, 0.03, 0.06, gm, 0, 0.074, -0.1); } /* brake, rail, red dot */
+    else { C(0.012, 0.03, gm, 0, 0.0, -0.715); for (const sx of [-1, 1]) P(0.004, 0.024, 0.01, g2, sx * 0.01, 0.062, -0.66); P(0.028, 0.012, 0.05, g2, 0, 0.06, -0.2); } /* nut, sight ears, rear sight */
+    P(0.024, 0.01, 0.014, g2, 0.03, 0.025, -0.1); P(0.004, 0.016, 0.1, g2, 0.027, 0.01, -0.03); /* charging handle, selector */
+    P(0.04, 0.08, 0.07, mgM, 0, -0.07, -0.165, 0.12); P(0.039, 0.075, 0.069, mgM, 0, -0.13, -0.18, 0.3); P(0.038, 0.07, 0.068, mgM, 0, -0.185, -0.205, 0.5); /* three overlapping lengths: the curve runs forward, no gaps */
+    P(0.036, 0.095, 0.042, wd, 0, -0.065, 0.0, -0.32);
+    if (ak12) { P(0.04, 0.06, 0.13, wd, 0, -0.01, 0.13); P(0.03, 0.03, 0.12, wd, 0, 0.022, 0.25); P(0.044, 0.1, 0.03, wd, 0, -0.02, 0.32); } /* telescoping polymer stock */
+    else { P(0.045, 0.075, 0.27, wd, 0, -0.035, 0.2, 0.12); P(0.048, 0.1, 0.016, gm, 0, -0.055, 0.335, 0.12); } /* wooden stock, buttplate */
+    return;
+  }
+  /* the AR-pattern rifles share a layout: upper, lower and magazine well, grip, buffer tube and stock, handguard, barrel, muzzle device, optic */
+  const qbz = kind === 'qbz', m27 = kind === 'm27';
+  const fur = m27 ? mat('tpFde', { color: 0x7a6a4e, rough: 0.8 }) : gm;
+  P(0.05, qbz ? 0.058 : 0.05, 0.32, gm, 0, qbz ? 0.024 : 0.02, -0.1); P(0.048, 0.05, 0.2, gm, 0, -0.026, -0.1); P(0.054, 0.035, 0.08, gm, 0, -0.06, -0.15); /* upper, lower, well */
+  P(0.04, 0.15, 0.07, gm, 0, -0.13, -0.155, qbz ? 0.3 : 0.2); /* the curved magazine */
+  P(0.034, 0.1, 0.042, qbz ? fur : poly, 0, -0.075, 0.0, -0.3); C(0.015, 0.14, gm, 0, 0.012, 0.12); /* grip, buffer tube */
+  if (m27) { P(0.045, 0.065, 0.16, fur, 0, -0.004, 0.25); P(0.048, 0.11, 0.02, poly, 0, -0.02, 0.335); } /* E-stock */
+  else if (qbz) { P(0.04, 0.035, 0.18, fur, 0, 0.012, 0.24); P(0.03, 0.05, 0.1, fur, 0, -0.03, 0.26); P(0.044, 0.11, 0.02, fur, 0, -0.016, 0.335); } /* skeleton stock */
+  else { P(0.042, 0.06, 0.15, poly, 0, -0.004, 0.25); P(0.045, 0.11, 0.02, poly, 0, -0.02, 0.335); } /* six-position stock */
+  const hgL = m27 ? 0.3 : qbz ? 0.3 : 0.24, hgZ = -0.26 - hgL / 2;
+  P(qbz ? 0.058 : 0.054, qbz ? 0.058 : 0.054, hgL, qbz ? fur : gm, 0, 0.016, hgZ); /* handguard */
+  if (m27) for (const sx of [-1, 1]) P(0.004, 0.026, 0.12, fur, sx * 0.029, 0.016, -0.33); /* the rail covers */
+  P(0.018, 0.008, 0.26 + hgL, g2, 0, 0.047, -0.13 - hgL / 2); /* the top rail */
+  const bz = -0.26 - hgL; C(0.0095, -0.66 - bz, gm, 0, 0.01, (bz - 0.66) / 2); /* barrel */
+  if (!m27 && !qbz) P(0.02, 0.05, 0.024, g2, 0, 0.03, -0.53); /* the K2's protected front post */
+  C(0.013, 0.06, gm, 0, 0.01, -0.69); /* compensator / flash hider */
+  P(0.022, 0.012, 0.016, g2, m27 ? 0 : 0.034, m27 ? 0.03 : 0.03, m27 ? 0.075 : -0.2); /* charging handle: the K2's on the right, the AR's T-handle at the back */
+  if (qbz) { P(0.038, 0.042, 0.11, gm, 0, 0.08, -0.12); P(0.03, 0.02, 0.05, g2, 0, 0.054, -0.12); } /* a boxy 3x prism and its mount */
+  else if (m27) { P(0.034, 0.038, 0.056, gm, 0, 0.074, -0.14); P(0.024, 0.016, 0.06, g2, 0, 0.052, -0.14); } /* the holographic sight */
+  else { C(0.018, 0.07, gm, 0, 0.074, -0.12, 10); P(0.016, 0.02, 0.026, g2, 0, 0.054, -0.12); } /* the tube dot sight */
+}
 /* ---- two-bone arm IK (shoulder group -> elbow group), target in torso space ---- */
 const _ik = { d: v3(), n: v3(), up: v3(), pole: v3(), q: new THREE.Quaternion(), qi: new THREE.Quaternion(), ax: v3(), down: v3(0, -1, 0) };
 function armIK(sh, el, target, side) {
