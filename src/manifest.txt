@@ -4,6 +4,7 @@ engine/02-renderer.js
 engine/03-lights-sky.js
 engine/04-materials.js
 engine/04b-art.js
+engine/04c-assets.js
 engine/05-state-collision.js
 engine/05b-sky.js
 engine/06-particles.js

@@ -69,7 +69,7 @@
 ### 커밋·배포
 - 고칠 때마다 **빌드 → 테스트 → `git add -A` → 커밋 → `git push`**. 푸시 안 된 변경을 남기지 않는다.
 - 커밋 메시지는 영어로 무엇을 왜 바꿨는지 한 줄(+필요시 본문). 
-- `shots/`는 `.gitignore` 대상(테스트 스크린샷). `dist/`는 `WW3.html`, `index.html`, `media/`만 커밋된다.
+- `shots/`는 `.gitignore` 대상(테스트 스크린샷). `dist/`는 `WW3.html`, `index.html`, `media/`, `assets/`(GLB·KTX2 트랜스코더), `_headers`(assets 1년 캐시)만 커밋된다.
 - Cloudflare가 GitHub 푸시를 받아 자동 배포한다(§2).
 
 ---
@@ -148,6 +148,7 @@ python build.py                  # (Windows) / python3 build.py
 | `src/engine/03-lights-sky.js` | 조명·하늘, 조명 풀(`holdLight/releaseLight`) |
 | `src/engine/04-materials.js` | 절차적 텍스처 `tex(name)`(캔버스로 그림), 재질 `mat(key, o)`, `MATS`, `TX`, `undither` |
 | `src/engine/04b-art.js` | **아트 오버라이드**(작업실 값 적용): `ART_BAKED`, `ART`, 모델 부품 번호 매기기 |
+| `src/engine/04c-assets.js` | **외부 모델(GLB)**: `ASSET_DEFS`(맞춤 변환·크레딧), `ASSET_COMMON`, `loadAssets`(미션 시작 로딩·진행률·8초 정체/20초 제한), `assetMeshes(이름, {재질 이름: 재질})`(없으면 null → 코드 모델). 원본은 `src/assets/*.glb`(`node tools/assets.mjs pack/standin/info`로 meshopt 압축), 빌드가 `dist/assets/이름.해시.glb`로 복사·`window.__ASSETS`에 기록. 아티팩트·file://은 늘 코드 모델 |
 | `src/engine/05-state-collision.js` | 게임 상태 `G`, 충돌체 `addCollider`, `moveCircle`, `floorAt`, `probeFree`, `rayWorld` |
 | `src/engine/06~08` | 파티클·FX, 지형(`buildTerrain`, `buildMountains`), 오디오(`SFX`, `AU`) |
 | `src/entities/02-soldier-mesh.js` | 병사 메시 `makeSoldierMesh(style, o)` |
@@ -167,7 +168,7 @@ python build.py                  # (Windows) / python3 build.py
 | `src/game/14-workshop.js` | **작업실**(관리자 F2), 모델 빌더 래핑, 관리자 모드 토글 |
 | `src/missions/` | 미션 파일. 각 파일에 맵 빌드 함수 + `defMission({...})` |
 | `src/media/` | 영상 등 (빌드 시 `dist/media/`로 복사, 아티팩트에는 base64) |
-| `tools/` | 자동 테스트(§7) |
+| `tools/` | 자동 테스트(§7). `tools/assets.mjs` = GLB 압축 도구. 테스트는 `dist/assets`를 가짜 호스트로 내줌(`NOASSETS=1`이면 코드 모델) |
 
 ---
 
