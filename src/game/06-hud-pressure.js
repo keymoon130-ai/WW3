@@ -7,17 +7,18 @@ const mmx = hud.mm.getContext('2d');
 const SUBT = { radio: null, say: null };
 /* a squad bark (재장전!, 수류탄!, chatter, praise): never over a story line that is still up, which it would replace */
 function bark(who, text, dur = 1.6) { if (performance.now() < (G.storyUntil || 0)) return false; G.isBark = true; try { subtitle(who, text, dur); } finally { G.isBark = false; } return true; }
-function subtitle(who, text, dur = 3, radio = false) { G.lastSubT = G.time;
+function subtitle(who, text, dur = 3, radio = false, net = false) { G.lastSubT = G.time;
+  if (radio && !net) G.storyRadioUntil = performance.now() + dur * 1000 / Math.max(G.timeScale || 1, 0.3) + 300; /* a story call (orders): the background net holds off till it is down */
   if (!radio && !G.isBark) G.storyUntil = performance.now() + dur * 1000 / Math.max(G.timeScale || 1, 0.3) + 300;
   if (radio) SFX.radio();
   const kind = radio ? 'radio' : 'say'; let slot = hud.subs.querySelector('.slot-' + kind);
   if (!slot) { slot = document.createElement('div'); slot.className = 'slot slot-' + kind; if (radio) hud.subs.prepend(slot); else hud.subs.appendChild(slot); }
   // speech replaces speech; radio calls stack (two at most): a long net call stays up while a short callout comes in under it
-  if (!radio) slot.innerHTML = ''; else { for (const o of [...slot.children]) if (o.firstChild && o.firstChild.classList.contains('out')) o.remove(); while (slot.children.length >= 2) slot.firstChild.remove(); }
+  if (!radio) slot.innerHTML = ''; else { for (const o of [...slot.children]) if (o.firstChild && o.firstChild.classList.contains('out')) o.remove(); while (slot.children.length >= 2) (slot.querySelector('.net') || slot.firstChild).remove(); } /* full: a background net call goes first, never an order still up */
   const d = document.createElement('div'); d.className = 'sub' + (radio ? ' radio' : '');
   if (who) { const b = document.createElement('b'); b.textContent = who; d.appendChild(b); }
   const s = document.createElement('span'); s.textContent = text; d.appendChild(s);
-  const line = document.createElement('div'); line.appendChild(d); slot.appendChild(line);
+  const line = document.createElement('div'); if (net) line.className = 'net'; line.appendChild(d); slot.appendChild(line);
   const kill = () => { d.classList.add('out'); setTimeout(() => line.remove(), 600); };
   if (radio) setTimeout(kill, dur * 1000 / Math.max(G.timeScale, 0.3)); else { clearTimeout(SUBT.say); SUBT.say = setTimeout(kill, dur * 1000 / Math.max(G.timeScale, 0.3)); }
 }

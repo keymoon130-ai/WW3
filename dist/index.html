@@ -9431,17 +9431,18 @@ const mmx = hud.mm.getContext('2d');
 const SUBT = { radio: null, say: null };
 /* a squad bark (재장전!, 수류탄!, chatter, praise): never over a story line that is still up, which it would replace */
 function bark(who, text, dur = 1.6) { if (performance.now() < (G.storyUntil || 0)) return false; G.isBark = true; try { subtitle(who, text, dur); } finally { G.isBark = false; } return true; }
-function subtitle(who, text, dur = 3, radio = false) { G.lastSubT = G.time;
+function subtitle(who, text, dur = 3, radio = false, net = false) { G.lastSubT = G.time;
+  if (radio && !net) G.storyRadioUntil = performance.now() + dur * 1000 / Math.max(G.timeScale || 1, 0.3) + 300; /* a story call (orders): the background net holds off till it is down */
   if (!radio && !G.isBark) G.storyUntil = performance.now() + dur * 1000 / Math.max(G.timeScale || 1, 0.3) + 300;
   if (radio) SFX.radio();
   const kind = radio ? 'radio' : 'say'; let slot = hud.subs.querySelector('.slot-' + kind);
   if (!slot) { slot = document.createElement('div'); slot.className = 'slot slot-' + kind; if (radio) hud.subs.prepend(slot); else hud.subs.appendChild(slot); }
   // speech replaces speech; radio calls stack (two at most): a long net call stays up while a short callout comes in under it
-  if (!radio) slot.innerHTML = ''; else { for (const o of [...slot.children]) if (o.firstChild && o.firstChild.classList.contains('out')) o.remove(); while (slot.children.length >= 2) slot.firstChild.remove(); }
+  if (!radio) slot.innerHTML = ''; else { for (const o of [...slot.children]) if (o.firstChild && o.firstChild.classList.contains('out')) o.remove(); while (slot.children.length >= 2) (slot.querySelector('.net') || slot.firstChild).remove(); } /* full: a background net call goes first, never an order still up */
   const d = document.createElement('div'); d.className = 'sub' + (radio ? ' radio' : '');
   if (who) { const b = document.createElement('b'); b.textContent = who; d.appendChild(b); }
   const s = document.createElement('span'); s.textContent = text; d.appendChild(s);
-  const line = document.createElement('div'); line.appendChild(d); slot.appendChild(line);
+  const line = document.createElement('div'); if (net) line.className = 'net'; line.appendChild(d); slot.appendChild(line);
   const kill = () => { d.classList.add('out'); setTimeout(() => line.remove(), 600); };
   if (radio) setTimeout(kill, dur * 1000 / Math.max(G.timeScale, 0.3)); else { clearTimeout(SUBT.say); SUBT.say = setTimeout(kill, dur * 1000 / Math.max(G.timeScale, 0.3)); }
 }
@@ -9625,8 +9626,8 @@ function makeS() {
     wait: (s) => new Promise((res, rej) => G.waiters.push({ t: G.time + s, res, rej })),
     until: (fn) => new Promise((res, rej) => G.conds.push({ fn, res, rej })),
     later: (sec, fn) => setGameTimeout(fn, sec),
-    async say(who, text, o = {}) { const dur = o.dur ?? clamp(1.4 + text.length * 0.075, 2.2, 7); subtitle(who, text, dur, o.radio); if (!o.radio) actorSays(who, text, dur, o.act); await S.wait(o.wait ?? dur); },
-    sayBg(who, text, o = {}) { const dur = o.dur ?? clamp(1.4 + text.length * 0.075, 2.2, 7); subtitle(who, text, dur, o.radio); if (!o.radio) actorSays(who, text, dur, o.act); },
+    async say(who, text, o = {}) { const dur = o.dur ?? clamp(1.4 + text.length * 0.075, 2.2, 7); subtitle(who, text, dur, o.radio, o.net); if (!o.radio) actorSays(who, text, dur, o.act); await S.wait(o.wait ?? dur); },
+    sayBg(who, text, o = {}) { const dur = o.dur ?? clamp(1.4 + text.length * 0.075, 2.2, 7); subtitle(who, text, dur, o.radio, o.net); if (!o.radio) actorSays(who, text, dur, o.act); },
     radio(who, text, o = {}) { return S.say(who, text, Object.assign({ radio: true }, o)); },
     obj(text, pos) { setObjective(text); G.objPos = pos ? (pos.isVector3 ? pos.clone() : v3(pos[0], G.groundAt(pos[0], pos[1]), pos[1])) : null; },
     mark(pos) { G.objPos = pos ? (pos.isVector3 ? pos.clone() : v3(pos[0], G.groundAt(pos[0], pos[1]), pos[1])) : null; },
@@ -12813,10 +12814,10 @@ const m7Dur = (txt) => clamp(txt.length / 10.5, 4.5, 11);
 function m7RadioNet(S, items) {
   const R = G.m7radio = G.m7radio || { next: G.time + 2, q: [] }; R.q.push(...items);
   if (R.started) return R; R.started = true;
-  S.every(0.5, () => { if (G.mode !== 'play') return; if (G.time < R.next || G.cut) return;
+  S.every(0.5, () => { if (G.mode !== 'play') return; if (G.time < R.next || G.cut) return; if (performance.now() < (G.storyRadioUntil || 0) + 2500) return; /* never over an order on the radio (the K808 call was being pushed off the two-line lane) */
     R.q = R.q.filter((it) => !(it.gone && it.gone()));
     let it = R.q.find((x) => x.when && x.when()); if (!it) it = R.q.find((x) => !x.when); if (!it) return;
-    R.q.splice(R.q.indexOf(it), 1); const [who, txt] = (it.tab || M7RADIO)[it.id]; const d = m7Dur(txt); S.radio(who, txt, { dur: d }); R.next = G.time + d + rand(20, 30); });
+    R.q.splice(R.q.indexOf(it), 1); const [who, txt] = (it.tab || M7RADIO)[it.id]; const d = m7Dur(txt); S.sayBg(who, txt, { dur: d, radio: true, net: true }); R.next = G.time + d + rand(20, 30); });
   return R;
 }
 const M7L = { K: -9.0, B: -12.0, E1: 9.0, E2: 12.0 };

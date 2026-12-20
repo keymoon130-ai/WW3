@@ -308,10 +308,10 @@ const m7Dur = (txt) => clamp(txt.length / 10.5, 4.5, 11);
 function m7RadioNet(S, items) {
   const R = G.m7radio = G.m7radio || { next: G.time + 2, q: [] }; R.q.push(...items);
   if (R.started) return R; R.started = true;
-  S.every(0.5, () => { if (G.mode !== 'play') return; if (G.time < R.next || G.cut) return;
+  S.every(0.5, () => { if (G.mode !== 'play') return; if (G.time < R.next || G.cut) return; if (performance.now() < (G.storyRadioUntil || 0) + 2500) return; /* never over an order on the radio (the K808 call was being pushed off the two-line lane) */
     R.q = R.q.filter((it) => !(it.gone && it.gone()));
     let it = R.q.find((x) => x.when && x.when()); if (!it) it = R.q.find((x) => !x.when); if (!it) return;
-    R.q.splice(R.q.indexOf(it), 1); const [who, txt] = (it.tab || M7RADIO)[it.id]; const d = m7Dur(txt); S.radio(who, txt, { dur: d }); R.next = G.time + d + rand(20, 30); });
+    R.q.splice(R.q.indexOf(it), 1); const [who, txt] = (it.tab || M7RADIO)[it.id]; const d = m7Dur(txt); S.sayBg(who, txt, { dur: d, radio: true, net: true }); R.next = G.time + d + rand(20, 30); });
   return R;
 }
 const M7L = { K: -9.0, B: -12.0, E1: 9.0, E2: 12.0 };
