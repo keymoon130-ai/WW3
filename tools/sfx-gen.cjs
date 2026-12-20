@@ -4,7 +4,7 @@
    and a preview strip (preview_all.wav) with single shots and bursts in a row. 48 kHz, 16-bit mono. */
 const fs = require('fs'), path = require('path');
 const GUNSYN = new Function(fs.readFileSync(path.join(__dirname, '..', 'src', 'engine', '08b-gun-sfx.js'), 'utf8') + '\nreturn GUNSYN;')();
-const { SR, GUNS, shot, norm, take, rnd, setSeed } = GUNSYN, OUT = process.argv[2] || path.join(__dirname, '..', 'shots', 'sfx');
+const { SR, GUNS, shot, norm, take, launch, rnd, setSeed } = GUNSYN, OUT = process.argv[2] || path.join(__dirname, '..', 'shots', 'sfx');
 function wav(file, x) { const b = Buffer.alloc(44 + x.length * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + x.length * 2, 4); b.write('WAVE', 8); b.write('fmt ', 12); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(SR, 24); b.writeUInt32LE(SR * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(x.length * 2, 40);
   for (let i = 0; i < x.length; i++) b.writeInt16LE(Math.round(Math.max(-1, Math.min(1, x[i])) * 32767), 44 + i * 2); fs.writeFileSync(file, b); return b.length; }
 fs.mkdirSync(OUT, { recursive: true }); let total = 0, ms = 0; const takes = {};
@@ -18,4 +18,7 @@ for (const [id, P] of Object.entries(GUNS)) { takes[id] = [];
   for (const id of ['rifle', 'mg', 'cannon']) { setSeed(99); parts.push(norm(shot(GUNS[id], true), 0.5)); gap(0.3); }
   const n = parts.reduce((s, p) => s + p.length, 0), all = new Float32Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } total += wav(path.join(OUT, 'preview_all.wav'), all);
   console.log('preview', (n / SR).toFixed(1) + 's'); }
+/* launches: RPG and Javelin, three takes each, and a strip of the two in turn */
+{ const parts = []; for (const k of ['rpg', 'jav']) for (let v = 0; v < 3; v++) { const x = launch(k, v); total += wav(path.join(OUT, `${k}_launch_${v + 1}.wav`), x); if (v < 2) { parts.push(x); parts.push(new Float32Array(Math.round(SR * 0.4))); } }
+  const n = parts.reduce((s, p) => s + p.length, 0), all = new Float32Array(n); let o = 0; for (const p of parts) { all.set(p, o); o += p.length; } total += wav(path.join(OUT, 'preview_launch.wav'), all); console.log('launch preview', (n / SR).toFixed(1) + 's'); }
 console.log('wrote', OUT, (total / 1048576).toFixed(2) + ' MB', 'synth', ms + ' ms');
