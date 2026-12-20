@@ -123,7 +123,7 @@ function buildSoldierMesh(styleName, o = {}) {
     part(el, 0.08, 0.09, 0.095, civ ? skin : glove, 0, -0.3, -0.005); part(el, 0.03, 0.06, 0.05, civ ? skin : glove, sx * -0.03, -0.32, -0.04);
     arms.push({ sh, el, side: sx });
   }
-  let gun = null, gunA = null; const muzzle = new THREE.Object3D();
+  let gun = null; const muzzle = new THREE.Object3D();
   if (!o.unarmed) {
     gun = new THREE.Group(); gun.position.set(0.06, 0.34, -0.22); torso.add(gun);
     if (o.ak && !o.heavy) { /* AK-47: wooden handguard and stock, curved magazine, gas tube, slanted brake */
@@ -132,8 +132,6 @@ function buildSoldierMesh(styleName, o = {}) {
       part(gun, 0.02, 0.02, 0.3, gunM, 0, 0.0, -0.6); part(gun, 0.026, 0.05, 0.026, gunM, 0, 0.03, -0.7);
       rot(part(gun, 0.042, 0.085, 0.07, mgM, 0, -0.08, -0.17), 0.15, 0, 0); rot(part(gun, 0.042, 0.085, 0.07, mgM, 0, -0.15, -0.15), 0.4, 0, 0); rot(part(gun, 0.04, 0.1, 0.045, wd, 0, -0.07, 0.0), -0.3, 0, 0);
       rot(part(gun, 0.045, 0.08, 0.26, wd, 0, -0.035, 0.2), 0.12, 0, 0);
-    } else if (!G.wsNoMerge && (gunA = assetMeshes('k2_tp', { gunM, gunM2 }))) { /* the external model (04c-assets.js), in the same frame */
-      for (const me of gunA) { me.userData.pid = 'glb'; gun.add(me); } if (ART_MB) ART_MB.n += 9; /* the nine code parts it stands for keep their part numbers (workshop overrides on the rest stay put) */
     } else {
       part(gun, 0.055, 0.085, 0.36, gunM, 0, 0, -0.1); part(gun, 0.058, 0.07, 0.26, gunM2, 0, 0, -0.42);
       rot(part(gun, 0.045, 0.15, 0.07, gunM, 0, -0.1, -0.2), 0.25, 0, 0); rot(part(gun, 0.04, 0.1, 0.045, gunM2, 0, -0.07, -0.0), -0.3, 0, 0);

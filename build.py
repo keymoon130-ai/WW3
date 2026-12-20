@@ -1,4 +1,4 @@
-import os, re, json
+import os, re
 d = os.path.dirname(os.path.abspath(__file__))
 src = os.path.join(d, 'src')
 # src/manifest.txt lists every source file in load order (engine → entities → models → world → game → missions → boot)
@@ -26,31 +26,7 @@ def addon(rel):
         return ('const {' + what + '} = THREE;') if frm == 'three' else ''
     t = re.sub(r'^import\s*\{([^}]*)\}\s*from\s*[\'"]([^\'"]+)[\'"];?', imp, t, flags=re.M | re.S)
     return 'const { %s } = (() => {\n%s\nreturn { %s };\n})();\n' % (', '.join(names), t, ', '.join(names))
-# model loaders (GLB + meshopt + KTX2): each file's exports go into __AD[path] and its relative imports read from there, so the
-# helpers (BufferGeometryUtils, ktx-parse's one-letter names) never reach module scope; only the names in LOADER_OUT do
-LOADERS = ['utils/BufferGeometryUtils.js', 'loaders/GLTFLoader.js', 'libs/meshopt_decoder.module.js', 'utils/WorkerPool.js', 'libs/ktx-parse.module.js', 'libs/zstddec.module.js', 'loaders/KTX2Loader.js']
-LOADER_OUT = {'loaders/GLTFLoader.js': ['GLTFLoader'], 'libs/meshopt_decoder.module.js': ['MeshoptDecoder'], 'loaders/KTX2Loader.js': ['KTX2Loader']}
-def loader(rel):
-    t = open(os.path.join(jsm, rel), encoding='utf-8').read()
-    pairs = []  # (exported name, local name)
-    def ex(m):
-        for n in m.group(1).split(','):
-            n = n.strip()
-            if not n: continue
-            a, _, b = n.partition(' as '); pairs.append(((b or a).strip(), a.strip()))
-        return ''
-    t = re.sub(r'export\s*\{([^}]*)\};?', ex, t)
-    for m in re.finditer(r'^export\s+(?:const|class|function|let)\s+(\w+)', t, re.M): pairs.append((m.group(1), m.group(1)))
-    t = re.sub(r'^export\s+(?=(const|class|function|let)\s)', '', t, flags=re.M)
-    def imp(m):
-        what, frm = m.group(1), m.group(2)
-        if frm == 'three': return 'const {' + what + '} = THREE;'
-        return 'const {' + what + '} = __AD[%r];' % os.path.normpath(os.path.join(os.path.dirname(rel), frm)).replace(os.sep, '/')
-    t = re.sub(r'^import\s*\{([^}]*)\}\s*from\s*[\'"]([^\'"]+)[\'"];?', imp, t, flags=re.M | re.S)
-    out = '__AD[%r] = (() => {\n%s\nreturn { %s };\n})();\n' % (rel, t, ', '.join('%s: %s' % p for p in pairs))
-    if rel in LOADER_OUT: out += 'const { %s } = __AD[%r];\n' % (', '.join(LOADER_OUT[rel]), rel)
-    return out
-addons = '\n'.join(addon(r) for r in ADD) + '\nconst __AD = {};\n' + '\n'.join(loader(r) for r in LOADERS)
+addons = '\n'.join(addon(r) for r in ADD)
 nl = js.index('\n')
 js = js[:nl + 1] + addons + js[nl + 1:]
 # syntax check before writing anything: a stray comment or bracket would otherwise ship a game that never starts
@@ -78,23 +54,6 @@ import shutil, base64
 mdir = os.path.join(src, 'media'); media = sorted(os.listdir(mdir)) if os.path.isdir(mdir) else []
 os.makedirs(os.path.join(d, 'dist', 'media'), exist_ok=True)
 for f in media: shutil.copyfile(os.path.join(mdir, f), os.path.join(d, 'dist', 'media', f))
-# models (src/assets/*.glb, already compressed by tools/assets.mjs): served from dist/assets/ under a content-hash name, cached a year
-# (dist/_headers); the hosted page gets the name → URL table in window.__ASSETS. The artifact gets none and keeps the code models.
-import hashlib
-adir, aout = os.path.join(src, 'assets'), os.path.join(d, 'dist', 'assets')
-if os.path.isdir(aout): shutil.rmtree(aout)
-os.makedirs(aout)
-amap = {}
-for f in sorted(os.listdir(adir)) if os.path.isdir(adir) else []:
-    if not f.endswith(('.glb', '.ktx2')): continue
-    b = open(os.path.join(adir, f), 'rb').read(); n, e = os.path.splitext(f)
-    if len(b) > 25 * 1024 * 1024: raise SystemExit('asset over the 25 MiB Cloudflare file limit: ' + f)
-    h = n + '.' + hashlib.sha1(b).hexdigest()[:10] + e; open(os.path.join(aout, h), 'wb').write(b); amap[n] = 'assets/' + h
-TVER = json.load(open(os.path.join(d, 'node_modules', 'three', 'package.json'), encoding='utf-8'))['version']
-basis = os.path.join(aout, 'basis-' + TVER)  # the KTX2 transcoder, per three version (its name changes with the version, so it may be cached for good too)
-shutil.copytree(os.path.join(jsm, 'libs', 'basis'), basis, ignore=shutil.ignore_patterns('*.md'))
-open(os.path.join(d, 'dist', '_headers'), 'w', encoding='utf-8').write('/assets/*\n  Cache-Control: public, max-age=31536000, immutable\n')
-assets_js = '<script>window.__ASSETS = %s; window.__BASIS = "assets/basis-%s/";</script>\n' % (json.dumps(amap), TVER)
 # the artifact has a 16 MB ceiling: videos first, then music, as many as fit (a track left out plays the built-in score there instead)
 budget, picked = 15_400_000 - len(shell) - len(script), []
 for f in sorted(media, key=lambda f: (not f.endswith('.mp4'), f)):
@@ -107,7 +66,7 @@ open(os.path.join(d, 'dist', 'artifact.html'), 'w', encoding='utf-8').write(shel
 # standalone single file
 full = ('<!doctype html>\n<html lang="ko">\n<head>\n<meta charset="utf-8">\n'
         '<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n'
-        + head + '</head>\n<body>\n' + body + '\n' + assets_js + script + '</body>\n</html>\n')
+        + head + '</head>\n<body>\n' + body + '\n' + script + '</body>\n</html>\n')
 open(os.path.join(d, 'dist', 'WW3.html'), 'w', encoding='utf-8').write(full)
 open(os.path.join(d, 'dist', 'index.html'), 'w', encoding='utf-8').write(full)  # the site root (Cloudflare serves index.html)
 print(len(full), 'bytes', js.count('\n'), 'js lines')

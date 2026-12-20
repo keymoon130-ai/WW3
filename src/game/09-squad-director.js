@@ -120,10 +120,6 @@ async function startMission(idx, phase = 0, keepSub = false) {
   hideScreens(); $('loading').hidden = false; $('loadTitle').textContent = m.title; $('loadSub').textContent = `${m.num} · ${m.place}`;
   await new Promise((r) => setTimeout(r, 60));
   await Promise.race([fontsReady(), new Promise((r) => setTimeout(r, 2500))]); if (tok !== G.token) return; // signs are painted on canvases at build time: their fonts must be in first
-  { /* the mission's external models (04c-assets.js): a bar while any is still to come; whatever fails is left to the code models */
-    const bar = $('loadBar'), fill = bar && bar.firstElementChild, names = missionAssets(m), urls = window.__ASSETS || {};
-    if (fill) fill.style.width = '0%'; if (bar) bar.classList.toggle('on', names.some((n) => urls[n] && !ASSETS.got[n] && !ASSETS.fail[n]));
-    await loadAssets(names, (p) => { if (fill) fill.style.width = (p * 100).toFixed(1) + '%'; }); if (bar) bar.classList.remove('on'); if (tok !== G.token) return; }
   newWorld(); G.trail = []; G.allyStyle = m.allyStyle || 'rok';
   applyEnv(m.env);
   G.onExplode = null; G.stealth = !!m.stealth; G.hitMul = m.hitMul ?? 1; G.coverPairs = false; G.enemyNades = m.nades !== false; G.nvg = false; G.nvgAvail = false; G.markAll = false; G.mmScale = m.mmScale || 1.4; G.mmExtra = null; G.timerEnd = null; G.timerText = null; G.navalCd = 0; G.navalMark = null; G.onDeck = null; G.cut = null; G.shake = 0; G.ringT = 0;
@@ -181,20 +177,18 @@ function warmShaders() {
      the whole scene, without working out a program for each of its thousands of objects (that walk was a 60 ms stall when a phase
      began in the middle of play) */
   const keys = warmShaders.keys || (warmShaders.keys = new Set()), tmp = new THREE.Scene();
-  const warm = (o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+  try { scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
       const kind = o.isInstancedMesh ? 'I' : o.isSkinnedMesh ? 'K' : o.isMesh ? 'M' : o.isPoints ? 'P' : o.isLineSegments ? 'S' : o.isLine ? 'L' : 'R', col = (o.geometry && o.geometry.attributes && o.geometry.attributes.color) ? 1 : 0;
       for (const m of ms) { const k = m.uuid + kind + (o.receiveShadow ? 1 : 0) + col + (o.instanceColor ? 1 : 0); if (keys.has(k)) continue; keys.add(k);
         let q; if (kind === 'I') { q = new THREE.InstancedMesh(o.geometry, m, 1); if (o.instanceColor) q.setColorAt(0, new THREE.Color()); } else if (kind === 'R') q = new THREE.Sprite(m); else if (kind === 'K') q = o.clone(false); else q = new o.constructor(o.geometry, m);
-        q.receiveShadow = o.receiveShadow; q.castShadow = o.castShadow; q.frustumCulled = false; tmp.add(q); } };
-  try { scene.traverse(warm); for (const me of assetWarm()) warm(me); /* loaded models not in the scene yet (04c-assets.js) */
+        q.receiveShadow = o.receiveShadow; q.castShadow = o.castShadow; q.frustumCulled = false; tmp.add(q); } });
     if (tmp.children.length) (renderer.compileAsync ? renderer.compileAsync(tmp, camera, scene) : renderer.compile(tmp, camera, scene))?.catch?.(() => {}); }
   catch (e) {}
   /* and every texture: all at once under the black, a few a frame in play (a cut to a new view otherwise uploads a few hundred canvas
      textures in one frame) */
   const seen = warmShaders.seen || (warmShaders.seen = new WeakSet()), todo = [];
-  const texOf = (o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms) return;
-    for (const m of ms) for (const k in m) { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); todo.push(t); } } };
-  try { scene.traverse(texOf); for (const me of assetWarm()) texOf(me); } catch (e) {}
+  try { scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms) return;
+    for (const m of ms) for (const k in m) { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); todo.push(t); } } }); } catch (e) {}
   const dark = +getComputedStyle($('fade')).opacity > 0.6;
   if (dark) { for (const t of todo) try { renderer.initTexture(t); } catch (e) {} }
   else if (todo.length) { const tok = G.token; G.updaters.push(() => { if (G.token !== tok) return true; for (let i = 0; i < 3 && todo.length; i++) try { renderer.initTexture(todo.pop()); } catch (e) {} return !todo.length; }); }

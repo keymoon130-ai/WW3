@@ -3,7 +3,5 @@ dist/*
 !dist/WW3.html
 !dist/index.html
 !dist/media/
-!dist/assets/
-!dist/_headers
 __pycache__/
 shots/
