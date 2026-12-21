@@ -201,6 +201,7 @@ function m7BridgeHelis(S, mine) {
   const slot = (h) => { const c = mine.pos, t = G.time;
     if (h.leg === 'join') return v3(h.jx, Math.max(16, h.ya), c.z - h.d);
     if (h.leg === 'pass') return v3(h.wx * 0.5, 19, c.z + 45);
+    if (h.leg === 'over') { const oz = c.z + Math.sin(t * 0.6 + h.ph) * 7 - 3 + B.cs * 1.4; return v3(Math.sin(t * 0.8 + h.ph) * 5, ARCH(oz) ? 17 : 12.5, oz); } /* right over our heads, sliding about */
     const x = clamp(Math.sin(t * h.wf + h.ph) * 12 + Math.sin(t * h.wf * 2.3 + h.ph * 2) * 3, -15, 15), d = h.d + Math.sin(t * 0.5 + h.ph) * 12;
     return v3(x, ARCH(c.z - d) ? h.ya : h.yg, c.z - d); };
   const rockets = (h) => { const v = h.v; let k = 0; const n = 2;
@@ -225,22 +226,27 @@ function m7BridgeHelis(S, mine) {
   G.updaters.push((dt) => { if (G.phaseI !== 6 && G.phaseI !== 7) { for (const c of B.chunks) G.world.remove(c.me); return true; } chunkTick(dt); });
   const spawn = () => { if (B.stop || B.n >= B.MAX) return; const side = B.n % 2 ? 1 : -1;
     const z = clamp(mine.pos.z - rand(60, 140), -860, -40), x = side * rand(180, 240), y = rand(22, 30); /* in from out over the river, low and fast */
-    const v = new Vehicle('aheli', x, z, { y, speed: 46, acc: 8, armed: true, hp: 2100, range: 160, direct: true, onDeath: (vv) => { B.down++; const i = B.live.findIndex((q) => q.v === vv); if (i >= 0) B.live.splice(i, 1);
+    const v = new Vehicle('aheli', x, z, { y, speed: 46, acc: 8, armed: true, hp: B.n >= 2 ? 9000 : 2100, range: 160, direct: true, onDeath: (vv) => { B.down++; const i = B.live.findIndex((q) => q.v === vv); if (i >= 0) B.live.splice(i, 1);
       if (onBridge(vv.pos)) breakUp(vv); else vv.vel.x += Math.sign(vv.pos.x || 1) * rand(8, 14); /* off the bridge: down into the river, away from the deck */
       if (!B.stop) S.sayBg(pick(['한지운 하사', '리선우 병장']), pick(DOWN), { dur: 1.8 }); } });
     v.yaw = Math.atan2(-(mine.pos.x - x), -(mine.pos.z - z)); v.m.root.position.copy(v.pos); v.m.root.rotation.y = v.yaw;
-    const h = { v, leg: 'join', t: 0, jx: side * 10, d: rand(30, 55), ya: rand(16, 19), yg: rand(10, 14), wf: rand(0.35, 0.6), ph: rand(0, TAU), wx: side * 8, nextR: G.time + rand(4, 6), nextP: G.time + rand(12, 20) };
+    const h = { v, hp0: v.hp, big: B.n >= 2, leg: 'join', t: 0, jx: side * 10, d: rand(30, 55), ya: rand(16, 19), yg: rand(10, 14), wf: rand(0.35, 0.6), ph: rand(0, TAU), wx: side * 8, nextR: G.time + rand(4, 6), nextP: G.time + rand(12, 20) };
     B.live.push(h); B.n++; B.lastSpawn = G.time;
     if (B.n === 1) { S.say('한지운 하사', '헬기다! 다리 위로 붙는다! 서한준, 뒤! 미니건!', { dur: 2.8, act: 'point' }); S.obj('추격 헬기 격추 — 해치 미니건 (아치 철골 사이로)'); }
     else if (G.time - B.said > 6) { B.said = G.time; S.sayBg('윤하린 중사', pick(MORE), { dur: 2 }); } };
-  const steer = S.every(0.2, () => {
+  const overOn = (h) => B.live.some((q) => q !== h && q.leg === 'over' && q.v.alive); /* one over our heads at a time */
+  B.cs = 0; B.cz = mine.pos.z; /* the column's speed, from how far it went (+z) */
+  const steer = S.every(0.2, () => { B.cs = lerp(B.cs, Math.max(0, (mine.pos.z - B.cz) / 0.2), 0.3); B.cz = mine.pos.z;
     for (const h of B.live.slice()) { const v = h.v; if (!v.alive) continue; h.t += 0.2;
-      if (h.leg === 'join' && (Math.abs(v.pos.x) < 16 || h.t > 10)) { h.leg = 'chase'; h.t = 0; }
+      if (h.leg === 'join' && (Math.abs(v.pos.x) < 16 || h.t > 10)) { h.leg = h.big && !overOn(h) ? 'over' : 'chase'; h.t = 0; }
+      else if (h.leg === 'chase' && h.big && !overOn(h)) { h.leg = 'over'; h.t = 0; }
       else if (h.leg === 'chase' && G.time > h.nextP && B.live.length === 1) { h.leg = 'pass'; h.t = 0; }
       else if (h.leg === 'pass' && (v.pos.z > mine.pos.z + 30 || h.t > 7)) { h.leg = 'chase'; h.t = 0; h.nextP = G.time + rand(14, 22); h.d = rand(35, 55); }
-      if (h.leg === 'chase' && G.time > h.nextR && v.pos.z < mine.pos.z - 15) { h.nextR = G.time + rand(6, 9); rockets(h); }
+      if ((h.leg === 'chase' && v.pos.z < mine.pos.z - 15 || h.leg === 'over') && G.time > h.nextR) { h.nextR = G.time + rand(6, 9); rockets(h); }
+      if (!h.sm && v.hp < h.hp0 * 0.5) { h.sm = addEmitter(v.pos, 'smoke', 1.1, 14); h.fi = addEmitter(v.pos, 'fire', 0.5, 10); } /* hit hard: smoke and a flicker of fire out of the engine */
+      if (h.sm) { h.sm.pos.copy(v.pos).y += 1; h.fi.pos.copy(v.pos).y += 0.8; if (!v.alive || v.falling) { h.sm.life = h.fi.life = 0; } }
       const p = slot(h); if (ARCH(p.z) || ARCH(v.pos.z)) p.y = Math.max(p.y, 16); /* never down among the arches */
-      const gap = v.pos.distanceTo(p); v.speed = clamp((mine.vel ? mine.vel.length() : 14) + gap * 0.9, 8, h.leg === 'pass' ? 30 : 46);
+      const gap = v.pos.distanceTo(p); v.speed = clamp(B.cs + gap * 1.2, 8, h.leg === 'pass' ? 30 : 46);
       v.path = [p]; v.pi = 0; v.stopped = false; }
     if (!B.stop && B.live.length < 2 && B.n < B.MAX && G.time - B.lastSpawn > (B.n < 2 ? 4 : 6)) spawn();
     const near = B.live.filter((h) => h.v.alive).sort((a, b) => a.v.pos.distanceTo(P.pos) - b.v.pos.distanceTo(P.pos))[0]; G.objPos = near ? near.v.pos.clone().add(v3(0, 2, 0)) : null; });

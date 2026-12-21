@@ -202,8 +202,8 @@ function hgYongsan() {
 function rtDist(x, z) { rtInit(); let m = 1e9; for (let i = 0; i < RT.X.length; i += 6) { const d = Math.hypot(RT.X[i] - x, RT.Z[i] - z); if (d < m) m = d; } if (z < -1005 && z > RT.z0) m = Math.min(m, Math.abs(x)); return m; }
 /* a building set at an angle: w along the street, d deep, faces the street on yaw */
 function hgBuildingR(x, z, w, d, h, kind, o = {}, yaw = 0) {
-  const [tu, tv] = HGTILE[kind]; const fm = hgMat('fac_' + kind + (o.v || 0), { map: kind, color: o.tint || 0xffffff, rough: kind === 'glass' ? 0.25 : 0.85, metal: kind === 'glass' ? 0.35 : 0 }); fm.map = hgFacade(kind);
-  let base = 0; if (o.shops) { base = 5.2; const sm = hgMat('fac_shop', { rough: 0.7 }); sm.map = hgFacade('shop'); hgMesh(hgBoxUV(d, base, w, 16, 6), sm, x, base / 2, z, { ry: yaw }); }
+  const [tu, tv] = HGTILE[kind]; const fm = facadeMat(kind, o);
+  let base = 0; if (o.shops) { base = 5.2; const sm = facadeShopMat(); hgMesh(hgBoxUV(d, base, w, 16, 6), sm, x, base / 2, z, { ry: yaw }); }
   hgMesh(hgBoxUV(d, h - base, w, tu, tv), fm, x, base + (h - base) / 2, z, { ry: yaw });
   hgMesh(new THREE.BoxGeometry(d + 0.5, 1.2, w + 0.5), hgMat('roof', { color: 0x76746e, map: 'concrete', rough: 0.95 }), x, h + 0.4, z, { ry: yaw, cast: false });
   if (!o.bare && w * d > 500) hgMesh(new THREE.BoxGeometry(rand(3, 6), rand(1.5, 3), rand(3, 6)), hgMat('plant', { color: 0xa6a6a0, rough: 0.7, metal: 0.2 }), x + rand(-3, 3), h + 1.6, z + rand(-3, 3), { ry: yaw });

@@ -98,10 +98,9 @@ function hgMesh(geo, m, x, y, z, o = {}) {
 /* a city building: real storeys, roof slab, parapet, plant on the roof; a shopfront base on shopping streets */
 function hgBuilding(x, z, w, d, h, kind = 'mid', o = {}) {
   const y = o.y ?? 0, [tu, tv] = HGTILE[kind];
-  const fm = hgMat('fac_' + kind + (o.v || 0), { map: kind, color: o.tint || 0xffffff, rough: kind === 'glass' ? 0.25 : 0.85, metal: kind === 'glass' ? 0.35 : 0 });
-  fm.map = hgFacade(kind);
+  const fm = facadeMat(kind, o);
   let base = 0;
-  if (o.shops) { base = 5.2; const sm = hgMat('fac_shop', { rough: 0.7 }); sm.map = hgFacade('shop'); hgMesh(hgBoxUV(w, base, d, 16, 6), sm, x, y + base / 2, z); hgMesh(new THREE.BoxGeometry(w + 0.6, 0.3, d + 0.6), hgMat('slab', { color: 0x8c8a84 }), x, y + base, z); }
+  if (o.shops) { base = 5.2; const sm = facadeShopMat(); hgMesh(hgBoxUV(w, base, d, 16, 6), sm, x, y + base / 2, z); hgMesh(new THREE.BoxGeometry(w + 0.6, 0.3, d + 0.6), hgMat('slab', { color: 0x8c8a84 }), x, y + base, z); }
   hgMesh(hgBoxUV(w, h - base, d, tu, tv), fm, x, y + base + (h - base) / 2, z);
   const roofM = hgMat('roof', { color: 0x76746e, map: 'concrete', rough: 0.95 });
   hgMesh(new THREE.BoxGeometry(w + 0.4, 0.45, d + 0.4), roofM, x, y + h + 0.2, z);
