@@ -204,7 +204,7 @@ function rtDist(x, z) { rtInit(); let m = 1e9; for (let i = 0; i < RT.X.length; 
 function hgBuildingR(x, z, w, d, h, kind, o = {}, yaw = 0) {
   const [tu, tv] = HGTILE[kind]; const fm = facadeMat(kind, o);
   let base = 0; if (o.shops) { base = 5.2; const sm = facadeShopMat(); hgMesh(hgBoxUV(d, base, w, 16, 6), sm, x, base / 2, z, { ry: yaw }); }
-  hgMesh(hgBoxUV(d, h - base, w, tu, tv), fm, x, base + (h - base) / 2, z, { ry: yaw });
+  hgMesh(hgBoxUV(d, h - base, w, tu, tv), fm, x, base + (h - base) / 2, z, { ry: yaw }); facadeDetail(x, z, d, w, base, h, kind, yaw, !!o.shops);
   hgMesh(new THREE.BoxGeometry(d + 0.5, 1.2, w + 0.5), hgMat('roof', { color: 0x76746e, map: 'concrete', rough: 0.95 }), x, h + 0.4, z, { ry: yaw, cast: false });
   if (!o.bare && w * d > 500) hgMesh(new THREE.BoxGeometry(rand(3, 6), rand(1.5, 3), rand(3, 6)), hgMat('plant', { color: 0xa6a6a0, rough: 0.7, metal: 0.2 }), x + rand(-3, 3), h + 1.6, z + rand(-3, 3), { ry: yaw });
   const r = Math.min(w, d) * 0.42; addCollider(x - r, 0, z - r, x + r, h, z + r, {});

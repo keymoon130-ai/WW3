@@ -101,7 +101,7 @@ function hgBuilding(x, z, w, d, h, kind = 'mid', o = {}) {
   const fm = facadeMat(kind, o);
   let base = 0;
   if (o.shops) { base = 5.2; const sm = facadeShopMat(); hgMesh(hgBoxUV(w, base, d, 16, 6), sm, x, y + base / 2, z); hgMesh(new THREE.BoxGeometry(w + 0.6, 0.3, d + 0.6), hgMat('slab', { color: 0x8c8a84 }), x, y + base, z); }
-  hgMesh(hgBoxUV(w, h - base, d, tu, tv), fm, x, y + base + (h - base) / 2, z);
+  hgMesh(hgBoxUV(w, h - base, d, tu, tv), fm, x, y + base + (h - base) / 2, z); facadeDetail(x, z, w, d, y + base, y + h, kind, 0, !!o.shops);
   const roofM = hgMat('roof', { color: 0x76746e, map: 'concrete', rough: 0.95 });
   hgMesh(new THREE.BoxGeometry(w + 0.4, 0.45, d + 0.4), roofM, x, y + h + 0.2, z);
   for (const [px, pz, pw, pd] of [[0, d / 2, w + 0.4, 0.3], [0, -d / 2, w + 0.4, 0.3], [w / 2, 0, 0.3, d + 0.4], [-w / 2, 0, 0.3, d + 0.4]]) hgMesh(new THREE.BoxGeometry(pw, 1.1, pd), roofM, x + px, y + h + 0.95, z + pz, { cast: false });

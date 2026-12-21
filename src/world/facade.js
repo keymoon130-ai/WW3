@@ -93,3 +93,27 @@ vec3 facEmit = vec3(0.0);
   diffuseColor *= sampledDiffuseColor; }`);
   }, 'facDepth2');
 }
+
+/* ---- step 4 (2026-12-21): what really stands out of the wall, as geometry (static, merged by material: one draw each).
+   On the slab line of every floor (where the picture draws it) a band round the building; under some windows an air-con unit
+   on its bracket; over a shopfront a ledge under the signs. lx / lz are the building's own width and depth (before yaw). */
+const FACDET = { apt: { band: 0.25, th: 0.22, ac: 0.14 }, mid: { band: 0.15, th: 0.3, ac: 0.1 }, glass: { band: 0.1, th: 0.18 }, mall: { band: 0.12, th: 0.25 } };
+let FACTRIS = 0;
+function facadeDetail(x, z, lx, lz, y0, y1, kind, yaw = 0, shops = false) {
+  const D = FACDET[kind], F = FACADE[kind]; if (SET.quality === 'low') return;
+  if (!(Math.abs(x) < 150 && z > -1150 && z < 700) && !(typeof RT !== 'undefined' && rtDist(x, z) < 150)) return; /* only what the routes pass close by: 한강대로 (RT) and the 한강대교 / 노량진 axis */
+  const cs = Math.cos(yaw), sn = Math.sin(yaw), at = (ax, az) => [x + ax * cs + az * sn, z - ax * sn + az * cs];
+  const put = (geo, m, ax, y, az) => { const [px, pz] = at(ax, az); const me = hgMesh(geo, m, px, y, pz, { ry: yaw, cast: true }); FACTRIS += geo.index ? geo.index.count / 3 : 12; return me; };
+  if (shops) { const lm = hgMat('fac_ledge', { color: 0x6a6c6e, rough: 0.7, metal: 0.3 }); const y = y0 - 5.2 + 4.12;
+    put(new THREE.BoxGeometry(lx + 1.0, 0.12, 0.5), lm, 0, y, lz / 2 + 0.25); put(new THREE.BoxGeometry(lx + 1.0, 0.12, 0.5), lm, 0, y, -lz / 2 - 0.25);
+    put(new THREE.BoxGeometry(0.5, 0.12, lz), lm, lx / 2 + 0.25, y, 0); put(new THREE.BoxGeometry(0.5, 0.12, lz), lm, -lx / 2 - 0.25, y, 0); }
+  if (!D) return;
+  const fh = F.tile[1] / (kind === 'mall' ? 2 : 2), bm = hgMat('fac_band_' + kind, { color: F.reveal, rough: 0.9 }), b = D.band;
+  const gs = new THREE.BoxGeometry(lx + 2 * b, D.th, lz + 2 * b); /* one slab through the building: only its rim shows */
+  for (let y = y0 + fh; y < y1 - 0.6; y += fh) put(gs, bm, 0, y, 0);
+  if (D.ac) { const am = hgMat('fac_ac', { color: 0xc9c9c2, rough: 0.6, metal: 0.2 }), ag = new THREE.BoxGeometry(0.85, 0.6, 0.32), bw = F.tile[0] / 2;
+    for (const [len, sideAx, sgn] of [[lx, 'z', 1], [lx, 'z', -1], [lz, 'x', 1], [lz, 'x', -1]]) {
+      const n = Math.floor(len / bw); for (let i = 0; i < n; i++) for (let y = y0; y < y1 - fh; y += fh) { if (Math.random() > D.ac) continue;
+        const u = -len / 2 + (i + 0.5) * bw + rand(-0.6, 0.6), yy = y + 0.45;
+        if (sideAx === 'z') put(ag, am, u, yy, sgn * (lz / 2 + 0.18)); else put(ag, am, sgn * (lx / 2 + 0.18), yy, u); } } }
+}
