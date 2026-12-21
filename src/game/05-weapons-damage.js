@@ -320,6 +320,7 @@ function hitscan(o, d, maxT, dmg, headMul, src) {
     if (t >= 0 && t < best) { best = t; actor = a; head = false; what = null; }
   }
   for (const v of G.vehicles) if (v.alive && v.air) { const t = raySphere(o.x, o.y, o.z, d.x, d.y, d.z, v.pos.x, v.pos.y, v.pos.z, v.type === 'drone' ? 1.6 : 2.6); if (t >= 0 && t < best) { best = t; what = { ref: v }; actor = null; } }
+  if (G.shotSteel && rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, G.shotSteel.zone, best) >= 0) for (const c of G.shotSteel.L) { const t = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, c, best); if (t >= 0 && t < best) { best = t; what = { ref: G.shotSteel.ref }; actor = null; head = false; } } /* the 한강대교 arch steel: rounds stop on it (m7ArchSteel) */
   let crowdHit = null; if (src === PT && G.crowds) for (const c of G.crowds) { const h = c.ray(o, d, best); if (h) { best = h.t; crowdHit = h; actor = null; head = false; what = null; } }
   if (src === PT && BG.troops.length) { const bt = bgShot(o, d, best); if (bt >= 0) { const pt = o.clone().addScaledVector(d, bt); G.stats.hits++; showHit(true); SFX.hit(); return { point: pt }; } } /* background troops on the line of fire */
   const point = o.clone().addScaledVector(d, best);

@@ -56,7 +56,7 @@ function hgRailway() {
     along((za, zb, oa, ob) => { ball.push([hrX(tx, za), y0 - 0.15, za, hrX(tx, zb), y0 - 0.15, zb, 3.2, 0.3, 0.3]); for (const r of [-0.75, 0.75]) rails.push([hrX(tx + r, za), y0 + 0.24, za, hrX(tx + r, zb), y0 + 0.24, zb, 0.07, 0.16, 0.02]); });
     for (let z = HR.south; z > HR.north; z -= 0.6) slp.push([hrX(tx, z), y0 + 0.07, z, hrYaw(z)]);
   }
-  hgBars(ball, 1, ballast, { cast: false }); hgInst(new THREE.BoxGeometry(2.4, 0.16, 0.24), sleeperM, slp, { cast: false }); hgBars(rails, 1, railM, { cast: false });
+  hgBars(ball, 1, ballast, { cast: false }); hgSleepers(slp, sleeperM); hgBars(rails, 1, railM, { cast: false });
   // catenary: masts (on the trusses the wires hang from the portals), contact and messenger wires over every track
   const masts = [], arms = [], wires = [];
   for (let z = HR.south - 10; z > HR.north; z -= 50) { const onTruss = z < HR.z0 && z > HR.zT; if (onTruss) continue; const o = hrOff(z);
@@ -203,4 +203,14 @@ function hgMugunghwa() {
   // what the passengers left behind beside the train: suitcases and bags along the track
   const bagM = [hgMat('bag1', { color: 0x2a3a5a, rough: 0.8 }), hgMat('bag2', { color: 0x6a2a2a, rough: 0.8 }), hgMat('bag3', { color: 0x3a3a34, rough: 0.9 })];
   for (let i = 0; i < 26; i++) { const bz = rand(-790, -620), bx = tx + pick([-1, 1]) * rand(1.9, 2.6); hgMesh(new THREE.BoxGeometry(rand(0.35, 0.6), rand(0.25, 0.5), rand(0.45, 0.75)), pick(bagM), bx, ry + 0.25, bz, { ry: rand(0, TAU), dyn: true }); }
+}
+
+/* the sleepers (2026-12-21): some 73,000 of them, 874k triangles drawn every frame in one piece wherever we were. Now in 100 m pieces,
+   each culled when out of view, and not drawn past 260 m from the camera (a 24 cm sleeper is under a pixel there, the ballast and the
+   rails carry the line on); the box has no underside (it lies on the ballast) */
+function hgSleepers(slp, m) {
+  const geo = new THREE.BoxGeometry(2.4, 0.16, 0.24); { const ix = geo.index.array, keep = []; for (let f = 0; f < ix.length; f += 6) if (f / 6 !== 3) for (let k = 0; k < 6; k++) keep.push(ix[f + k]); geo.setIndex(keep); } /* face 3 = -y */
+  const bins = new Map(); for (const p of slp) { const k = Math.floor(p[2] / 100); (bins.get(k) || bins.set(k, []).get(k)).push(p); }
+  const parts = []; for (const L of bins.values()) { const im = hgInst(geo, m, L, { cast: false }); if (!im) continue; im.computeBoundingSphere(); parts.push(im); }
+  const c = new THREE.Vector3(); G.updaters.push(() => { if (!parts.length || !parts[0].parent) return true; for (const im of parts) { c.copy(im.boundingSphere.center); im.visible = c.distanceTo(camera.position) < 260 + im.boundingSphere.radius; } });
 }

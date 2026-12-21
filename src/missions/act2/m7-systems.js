@@ -175,50 +175,77 @@ function m7StationStrike(S) {
 }
 /* the engineers on 한강대교: mining the northbound deck and wiring it off while we cross on the southbound one, then closing the
    southbound deck behind the last vehicle — the reason nothing follows us south */
-/* 한강대교 (2026-12-21 user): while the column crosses, their attack helicopters keep coming up the river behind it, and the hatch
-   minigun brings them down. The bridge runs straight north-south on x = 0 (north end z -1005, 노량진 z 0); we go south (+z), so behind
-   is -z. Each one flies its own loop round the column: up from behind out on one flank, in closer and lower for a gun-and-rocket run,
-   out and back to come again, now and then crossing to the other side high over the deck. Never over the deck low, never through
-   the arches (they stay out past x 45 unless crossing at 48 m+), so when one is shot it falls in the river (or on 노들섬), never on
-   the bridge. Two at most at once, six in all; none sent once the column is near the south end, and any left are taken by the 비호
-   on the south bank. Nothing waits on them: the column drives on whatever we hit. */
+/* 한강대교 (2026-12-21 user: "they come over onto our bridge fast and it is a mad chase, right over the arches, and I get them
+   through the steel"). The bridge runs north-south on x = 0 (north end z -1005, 노량진 z 0; the column goes +z). Each helicopter
+   comes in from out over the river onto the bridge behind us, then chases: 25-60 m back, weaving across both decks, 10-14 m up
+   over the girder spans, 16-19 m over the tied arches (their crowns 10.9 m, the bracing over the deck about 11 m), a rocket pair
+   every few seconds onto the deck round us, the gun going. Now and then one surges over our heads and drops back.
+   Our rounds stop on the arch ribs and the bracing (sparks, a ring of steel): to hit, shoot between them. One shot over the bridge
+   comes apart in the air (a falling airframe would go through the steel); off the bridge it spins down into the river. Two at
+   most at once, six in all; the column never waits on them, and any left near the south end the 비호 takes. */
+function m7ArchSteel() { /* the arch ribs and the bracing as boxes our rounds stop on (they move nobody) */
+  if (G.shotSteel) return G.shotSteel; const L = [], rise = 10.5, segs = 22, yA = (t) => 0.4 + rise * (1 - (2 * t - 1) * (2 * t - 1));
+  for (let k = 0; k < 7; k++) { const z0 = -k * HG.span, z1 = -(k + 1) * HG.span, zA = (t) => lerp(z0, z1, t);
+    for (const rx of [-17.95, -0.95, 0.95, 17.95]) for (let i = 0; i < segs; i++) { const ya = yA(i / segs), yb = yA((i + 1) / segs), za = zA(i / segs), zb = zA((i + 1) / segs);
+      L.push({ min: { x: rx - 0.38, y: Math.min(ya, yb) - 0.58, z: Math.min(za, zb) }, max: { x: rx + 0.38, y: Math.max(ya, yb) + 0.58, z: Math.max(za, zb) } }); }
+    for (const sd of [-1, 1]) for (let i = 3; i <= 9; i++) { const t = i / 12, y = yA(t) + 0.2, z = zA(t); L.push({ min: { x: sd * 9.45 - 8.5, y: y - 0.23, z: z - 0.23 }, max: { x: sd * 9.45 + 8.5, y: y + 0.23, z: z + 0.23 } }); } }
+  G.shotSteel = { zone: { min: { x: -18.5, y: 0, z: -7 * HG.span - 1 }, max: { x: 18.5, y: 12, z: 1 } }, L, ref: { onShot() {} } }; return G.shotSteel;
+}
 function m7BridgeHelis(S, mine) {
-  const B = { live: [], n: 0, down: 0, stop: false, lastSpawn: -99, MAX: 6, said: 0 };
-  const DOWN = ['헬기 떨어진다!', '격추! 강에 처박혔어!', '하나 잡았다!', '좋아, 떨어진다!'], MORE = ['하나 더 온다!', '또 온다! 뒤에!', '헬기 추가! 다리 뒤쪽!'];
-  const station = (h) => { const c = mine.pos, sx = h.side; /* where it wants to be, from the column, for the leg it is on */
-    if (h.leg === 'in') return v3(sx * h.w0, h.y0, c.z - h.d0);
-    if (h.leg === 'run') return v3(sx * Math.max(46, h.w0 * 0.55), Math.max(26, h.y0 - 14), c.z - h.d0 * 0.45);
-    if (h.leg === 'cross') return v3(-sx * h.w0, 52, c.z - h.d0 * 1.2);
-    return v3(sx * h.w0 * 1.5, h.y0 + 8, c.z - h.d0 * 1.6); };
-  const overRiver = (p) => { p.z = clamp(p.z, -860, -40); return p; }; /* the river between the 강변북로 bank (z -905) and 노량진: never over the 용산 blocks behind */
-  const rockets = (h) => { const v = h.v; let k = 0; const n = randi(2, 4);
-    const one = () => { if (!v.alive || v.falling || k++ >= n) return; const fw = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), from = v.pos.clone().addScaledVector(fw, 2.5).add(v3(0, -1.2, 0));
-      const aim = mine.pos.clone().add(v3(rand(-1, 1) * 16, 0, rand(-28, 22))); if (Math.hypot(aim.x - mine.pos.x, aim.z - mine.pos.z) < 7) aim.x += Math.sign(aim.x - mine.pos.x || 1) * 8; /* near, not on us */
-      new Proj('rocket', from, aim.sub(from).normalize().multiplyScalar(95), { team: 'enemy', owner: v }); FX.muzzle(from, fw, 1.4); SFX.shot('rocket', from); setGameTimeout(one, 0.22); };
+  m7ArchSteel();
+  const B = { live: [], n: 0, down: 0, stop: false, lastSpawn: -99, MAX: 6, said: 0, chunks: [] };
+  const DOWN = ['헬기 터졌다!', '격추! 산산조각이야!', '하나 잡았다!', '좋아, 떨어진다!'], MORE = ['하나 더 온다!', '또 붙는다! 뒤에!', '헬기 추가! 다리 위로 온다!'];
+  const ARCH = (z) => z > -7 * HG.span - 60; /* over the arches, or about to be */
+  const onBridge = (p) => Math.abs(p.x) < 24 && p.z > HG.N - 10 && p.z < 10;
+  /* where it wants to be this moment, from the column */
+  const slot = (h) => { const c = mine.pos, t = G.time;
+    if (h.leg === 'join') return v3(h.jx, Math.max(16, h.ya), c.z - h.d);
+    if (h.leg === 'pass') return v3(h.wx * 0.5, 19, c.z + 45);
+    const x = clamp(Math.sin(t * h.wf + h.ph) * 12 + Math.sin(t * h.wf * 2.3 + h.ph * 2) * 3, -15, 15), d = h.d + Math.sin(t * 0.5 + h.ph) * 12;
+    return v3(x, ARCH(c.z - d) ? h.ya : h.yg, c.z - d); };
+  const rockets = (h) => { const v = h.v; let k = 0; const n = 2;
+    const one = () => { if (!v.alive || v.falling || k++ >= n) return; const fw = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), from = v.pos.clone().addScaledVector(fw, 2.5).add(v3((k % 2 ? 1 : -1) * 1.2, -1.2, 0));
+      const aim = mine.pos.clone().add(v3(rand(-1, 1) * 10, 0.3, rand(-18, 14))); if (Math.hypot(aim.x - mine.pos.x, aim.z - mine.pos.z) < 6) aim.z -= 8; /* near, not on us */
+      new Proj('rocket', from, aim.sub(from).normalize().multiplyScalar(95), { team: 'enemy', owner: v }); FX.muzzle(from, fw, 1.4); SFX.shot('rocket', from); setGameTimeout(one, 0.2); };
     one(); };
-  const spawn = () => { if (B.stop || B.n >= B.MAX) return; const side = B.n === 0 ? -1 : (B.live.length && B.live[0].side === -1) ? 1 : pick([-1, 1]);
-    const z = clamp(mine.pos.z - rand(120, 260), -860, -60), x = side * rand(260, 340), y = rand(44, 58); /* in along the river from up- or downstream, low over the water */
-    const v = new Vehicle('aheli', x, z, { y, speed: rand(36, 42), acc: rand(5.5, 7), armed: true, hp: 2100, range: 220, onDeath: (vv) => { /* out over the water as it goes down, away from the deck */
-      vv.vel.x += Math.sign(vv.pos.x || 1) * rand(8, 14); B.down++; const i = B.live.findIndex((q) => q.v === vv); if (i >= 0) B.live.splice(i, 1);
+  /* over the bridge: it comes apart in the air, burning pieces thrown out and down (they bounce off the steel, never through it) */
+  const breakUp = (v) => { v.falling = false; v.m.root.visible = false; explode(v.pos.clone(), { noPlayer: true, size: 4.2, dmg: 0, vdmg: 0, radius: 1 }); FX.explosion(v.pos.clone().add(v3(0, 1.5, 0)), 3);
+    flashLight(v.pos.clone(), 0xffa050, 160, 110, 0.5); G.shake += 0.5;
+    const geo = new THREE.BoxGeometry(1, 1, 1), m = mat('burnt', { color: 0x1d1b19, rough: 1 });
+    for (let i = 0; i < 7; i++) { const sz = i === 0 ? [1.6, 1.1, 3.2] : [rand(0.4, 1.1), rand(0.2, 0.6), rand(0.6, 1.6)], me = new THREE.Mesh(geo, m); me.scale.set(...sz); me.position.copy(v.pos); me.castShadow = true; G.world.add(me);
+      const vel = v.vel.clone().multiplyScalar(0.5).add(v3(rand(-1, 1) * 14 + Math.sign(v.pos.x || 1) * 6, rand(2, 9), rand(-1, 1) * 10));
+      B.chunks.push({ me, vel, spin: v3(rand(-4, 4), rand(-4, 4), rand(-4, 4)), r: Math.max(...sz) * 0.5, fire: i < 3 ? addEmitter(me.position.clone(), 'fire', 0.9, 20, 6) : null, t: 0 }); }
+    v.remove(); };
+  const chunkTick = (dt) => { for (const c of B.chunks) { if (c.done) continue; c.t += dt; const p = c.me.position; c.vel.y -= 9.8 * dt; const np = p.clone().addScaledVector(c.vel, dt);
+      /* the steel: bounce off a rib or a brace */
+      const st = G.shotSteel; if (st && np.z > st.zone.min.z && np.z < st.zone.max.z && np.y < 13) for (const b of st.L) { if (np.x + c.r > b.min.x && np.x - c.r < b.max.x && np.y + c.r > b.min.y && np.y - c.r < b.max.y && np.z + c.r > b.min.z && np.z - c.r < b.max.z) {
+          c.vel.y = Math.abs(c.vel.y) * 0.35 + 1; c.vel.x *= 0.6; c.vel.z *= 0.6; FX.sparks(np, 6); np.copy(p); break; } }
+      const gy = onBridge(np) ? 0.1 : HG.water; if (np.y - c.r * 0.5 <= gy) { np.y = gy + c.r * 0.5; if (gy === HG.water) { FX.splash(np, 1); c.done = true; G.world.remove(c.me); } else { c.vel.multiplyScalar(0.4); c.vel.y = Math.abs(c.vel.y) > 2 ? Math.abs(c.vel.y) * 0.3 : 0; if (c.vel.lengthSq() < 0.5) c.done = true; } }
+      p.copy(np); c.me.rotation.x += c.spin.x * dt; c.me.rotation.y += c.spin.y * dt; c.me.rotation.z += c.spin.z * dt; if (c.fire) c.fire.pos.copy(p); } };
+  G.updaters.push((dt) => { if (G.phaseI !== 6 && G.phaseI !== 7) { for (const c of B.chunks) G.world.remove(c.me); return true; } chunkTick(dt); });
+  const spawn = () => { if (B.stop || B.n >= B.MAX) return; const side = B.n % 2 ? 1 : -1;
+    const z = clamp(mine.pos.z - rand(60, 140), -860, -40), x = side * rand(180, 240), y = rand(22, 30); /* in from out over the river, low and fast */
+    const v = new Vehicle('aheli', x, z, { y, speed: 46, acc: 8, armed: true, hp: 2100, range: 160, direct: true, onDeath: (vv) => { B.down++; const i = B.live.findIndex((q) => q.v === vv); if (i >= 0) B.live.splice(i, 1);
+      if (onBridge(vv.pos)) breakUp(vv); else vv.vel.x += Math.sign(vv.pos.x || 1) * rand(8, 14); /* off the bridge: down into the river, away from the deck */
       if (!B.stop) S.sayBg(pick(['한지운 하사', '리선우 병장']), pick(DOWN), { dur: 1.8 }); } });
     v.yaw = Math.atan2(-(mine.pos.x - x), -(mine.pos.z - z)); v.m.root.position.copy(v.pos); v.m.root.rotation.y = v.yaw;
-    const h = { v, side, leg: 'in', t: 0, w0: rand(62, 86), y0: rand(38, 50), d0: rand(105, 150), runs: 0 }; B.live.push(h); B.n++; B.lastSpawn = G.time;
-    if (B.n === 1) { S.say('한지운 하사', '뒤에 헬기! 서한준, 뒤로 돌려! 미니건으로 떨궈!', { dur: 2.8, act: 'point' }); S.obj('추격 헬기 격추 — 해치 미니건'); }
-    else if (G.time - B.said > 6) { B.said = G.time; S.sayBg('윤하린 중사', pick(MORE) + (side < 0 ? ' 서쪽!' : ' 동쪽!'), { dur: 2 }); } };
-  const steer = S.every(0.4, () => {
-    for (const h of B.live.slice()) { const v = h.v; if (!v.alive) continue; h.t += 0.4;
-      const st = overRiver(station(h)), d = st.distanceTo(v.pos);
-      if (h.leg === 'in' && (d < 28 || h.t > 9)) { h.leg = 'run'; h.t = 0; setGameTimeout(() => rockets(h), rand(1.0, 1.8)); }
-      else if (h.leg === 'run' && h.t > rand(5, 7)) { h.leg = Math.random() < 0.35 ? 'cross' : 'out'; h.t = 0; h.runs++; }
-      else if (h.leg === 'cross' && (d < 30 || h.t > 8)) { h.side = -h.side; h.leg = 'out'; h.t = 0; }
-      else if (h.leg === 'out' && (d < 34 || h.t > 6)) { h.leg = 'in'; h.t = 0; h.w0 = rand(58, 86); h.y0 = rand(36, 50); h.d0 = rand(95, 150); }
-      const p = overRiver(station(h)); if (Math.abs(p.x) < 44) p.y = Math.max(p.y, 48); /* over the deck only high */
+    const h = { v, leg: 'join', t: 0, jx: side * 10, d: rand(30, 55), ya: rand(16, 19), yg: rand(10, 14), wf: rand(0.35, 0.6), ph: rand(0, TAU), wx: side * 8, nextR: G.time + rand(4, 6), nextP: G.time + rand(12, 20) };
+    B.live.push(h); B.n++; B.lastSpawn = G.time;
+    if (B.n === 1) { S.say('한지운 하사', '헬기다! 다리 위로 붙는다! 서한준, 뒤! 미니건!', { dur: 2.8, act: 'point' }); S.obj('추격 헬기 격추 — 해치 미니건 (아치 철골 사이로)'); }
+    else if (G.time - B.said > 6) { B.said = G.time; S.sayBg('윤하린 중사', pick(MORE), { dur: 2 }); } };
+  const steer = S.every(0.2, () => {
+    for (const h of B.live.slice()) { const v = h.v; if (!v.alive) continue; h.t += 0.2;
+      if (h.leg === 'join' && (Math.abs(v.pos.x) < 16 || h.t > 10)) { h.leg = 'chase'; h.t = 0; }
+      else if (h.leg === 'chase' && G.time > h.nextP && B.live.length === 1) { h.leg = 'pass'; h.t = 0; }
+      else if (h.leg === 'pass' && (v.pos.z > mine.pos.z + 30 || h.t > 7)) { h.leg = 'chase'; h.t = 0; h.nextP = G.time + rand(14, 22); h.d = rand(35, 55); }
+      if (h.leg === 'chase' && G.time > h.nextR && v.pos.z < mine.pos.z - 15) { h.nextR = G.time + rand(6, 9); rockets(h); }
+      const p = slot(h); if (ARCH(p.z) || ARCH(v.pos.z)) p.y = Math.max(p.y, 16); /* never down among the arches */
+      const gap = v.pos.distanceTo(p); v.speed = clamp((mine.vel ? mine.vel.length() : 14) + gap * 0.9, 8, h.leg === 'pass' ? 30 : 46);
       v.path = [p]; v.pi = 0; v.stopped = false; }
-    if (!B.stop && B.live.length < 2 && B.n < B.MAX && G.time - B.lastSpawn > (B.n < 2 ? 5 : 8)) spawn();
+    if (!B.stop && B.live.length < 2 && B.n < B.MAX && G.time - B.lastSpawn > (B.n < 2 ? 4 : 6)) spawn();
     const near = B.live.filter((h) => h.v.alive).sort((a, b) => a.v.pos.distanceTo(P.pos) - b.v.pos.distanceTo(P.pos))[0]; G.objPos = near ? near.v.pos.clone().add(v3(0, 2, 0)) : null; });
   spawn();
   return { end() { if (B.stop) return; B.stop = true; S.stop(steer); G.objPos = null;
-      /* the ones still up: the 비호 on the south bank puts a missile into each */
       const left = B.live.filter((h) => h.v.alive); if (left.length) S.radio('방공 2중대', '국경 3-3, 여기 방공. 다리 위 적 헬기, 우리가 처리한다.', { dur: 2.6 });
       left.forEach((h, i) => S.later(1 + i * 1.4, () => { const v = h.v; if (!v.alive) return; const from = v3(rand(-30, 30), 4, 60);
         new Proj('missile', from, v.pos.clone().sub(from).normalize().multiplyScalar(120), { team: 'ally', guide: () => v.pos, turn: 5, accel: 120, vmax: 300, prox: true, life: 6 }); S.later(2.2, () => { if (v.alive) v.die(); }); }));
