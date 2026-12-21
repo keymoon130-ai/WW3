@@ -175,6 +175,55 @@ function m7StationStrike(S) {
 }
 /* the engineers on 한강대교: mining the northbound deck and wiring it off while we cross on the southbound one, then closing the
    southbound deck behind the last vehicle — the reason nothing follows us south */
+/* 한강대교 (2026-12-21 user): while the column crosses, their attack helicopters keep coming up the river behind it, and the hatch
+   minigun brings them down. The bridge runs straight north-south on x = 0 (north end z -1005, 노량진 z 0); we go south (+z), so behind
+   is -z. Each one flies its own loop round the column: up from behind out on one flank, in closer and lower for a gun-and-rocket run,
+   out and back to come again, now and then crossing to the other side high over the deck. Never over the deck low, never through
+   the arches (they stay out past x 45 unless crossing at 48 m+), so when one is shot it falls in the river (or on 노들섬), never on
+   the bridge. Two at most at once, six in all; none sent once the column is near the south end, and any left are taken by the 비호
+   on the south bank. Nothing waits on them: the column drives on whatever we hit. */
+function m7BridgeHelis(S, mine) {
+  const B = { live: [], n: 0, down: 0, stop: false, lastSpawn: -99, MAX: 6, said: 0 };
+  const DOWN = ['헬기 떨어진다!', '격추! 강에 처박혔어!', '하나 잡았다!', '좋아, 떨어진다!'], MORE = ['하나 더 온다!', '또 온다! 뒤에!', '헬기 추가! 다리 뒤쪽!'];
+  const station = (h) => { const c = mine.pos, sx = h.side; /* where it wants to be, from the column, for the leg it is on */
+    if (h.leg === 'in') return v3(sx * h.w0, h.y0, c.z - h.d0);
+    if (h.leg === 'run') return v3(sx * Math.max(46, h.w0 * 0.55), Math.max(26, h.y0 - 14), c.z - h.d0 * 0.45);
+    if (h.leg === 'cross') return v3(-sx * h.w0, 52, c.z - h.d0 * 1.2);
+    return v3(sx * h.w0 * 1.5, h.y0 + 8, c.z - h.d0 * 1.6); };
+  const overRiver = (p) => { p.z = clamp(p.z, -860, -40); return p; }; /* the river between the 강변북로 bank (z -905) and 노량진: never over the 용산 blocks behind */
+  const rockets = (h) => { const v = h.v; let k = 0; const n = randi(2, 4);
+    const one = () => { if (!v.alive || v.falling || k++ >= n) return; const fw = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), from = v.pos.clone().addScaledVector(fw, 2.5).add(v3(0, -1.2, 0));
+      const aim = mine.pos.clone().add(v3(rand(-1, 1) * 16, 0, rand(-28, 22))); if (Math.hypot(aim.x - mine.pos.x, aim.z - mine.pos.z) < 7) aim.x += Math.sign(aim.x - mine.pos.x || 1) * 8; /* near, not on us */
+      new Proj('rocket', from, aim.sub(from).normalize().multiplyScalar(95), { team: 'enemy', owner: v }); FX.muzzle(from, fw, 1.4); SFX.shot('rocket', from); setGameTimeout(one, 0.22); };
+    one(); };
+  const spawn = () => { if (B.stop || B.n >= B.MAX) return; const side = B.n === 0 ? -1 : (B.live.length && B.live[0].side === -1) ? 1 : pick([-1, 1]);
+    const z = clamp(mine.pos.z - rand(120, 260), -860, -60), x = side * rand(260, 340), y = rand(44, 58); /* in along the river from up- or downstream, low over the water */
+    const v = new Vehicle('aheli', x, z, { y, speed: rand(36, 42), acc: rand(5.5, 7), armed: true, hp: 2100, range: 220, onDeath: (vv) => { /* out over the water as it goes down, away from the deck */
+      vv.vel.x += Math.sign(vv.pos.x || 1) * rand(8, 14); B.down++; const i = B.live.findIndex((q) => q.v === vv); if (i >= 0) B.live.splice(i, 1);
+      if (!B.stop) S.sayBg(pick(['한지운 하사', '리선우 병장']), pick(DOWN), { dur: 1.8 }); } });
+    v.yaw = Math.atan2(-(mine.pos.x - x), -(mine.pos.z - z)); v.m.root.position.copy(v.pos); v.m.root.rotation.y = v.yaw;
+    const h = { v, side, leg: 'in', t: 0, w0: rand(62, 86), y0: rand(38, 50), d0: rand(105, 150), runs: 0 }; B.live.push(h); B.n++; B.lastSpawn = G.time;
+    if (B.n === 1) { S.say('한지운 하사', '뒤에 헬기! 서한준, 뒤로 돌려! 미니건으로 떨궈!', { dur: 2.8, act: 'point' }); S.obj('추격 헬기 격추 — 해치 미니건'); }
+    else if (G.time - B.said > 6) { B.said = G.time; S.sayBg('윤하린 중사', pick(MORE) + (side < 0 ? ' 서쪽!' : ' 동쪽!'), { dur: 2 }); } };
+  const steer = S.every(0.4, () => {
+    for (const h of B.live.slice()) { const v = h.v; if (!v.alive) continue; h.t += 0.4;
+      const st = overRiver(station(h)), d = st.distanceTo(v.pos);
+      if (h.leg === 'in' && (d < 28 || h.t > 9)) { h.leg = 'run'; h.t = 0; setGameTimeout(() => rockets(h), rand(1.0, 1.8)); }
+      else if (h.leg === 'run' && h.t > rand(5, 7)) { h.leg = Math.random() < 0.35 ? 'cross' : 'out'; h.t = 0; h.runs++; }
+      else if (h.leg === 'cross' && (d < 30 || h.t > 8)) { h.side = -h.side; h.leg = 'out'; h.t = 0; }
+      else if (h.leg === 'out' && (d < 34 || h.t > 6)) { h.leg = 'in'; h.t = 0; h.w0 = rand(58, 86); h.y0 = rand(36, 50); h.d0 = rand(95, 150); }
+      const p = overRiver(station(h)); if (Math.abs(p.x) < 44) p.y = Math.max(p.y, 48); /* over the deck only high */
+      v.path = [p]; v.pi = 0; v.stopped = false; }
+    if (!B.stop && B.live.length < 2 && B.n < B.MAX && G.time - B.lastSpawn > (B.n < 2 ? 5 : 8)) spawn();
+    const near = B.live.filter((h) => h.v.alive).sort((a, b) => a.v.pos.distanceTo(P.pos) - b.v.pos.distanceTo(P.pos))[0]; G.objPos = near ? near.v.pos.clone().add(v3(0, 2, 0)) : null; });
+  spawn();
+  return { end() { if (B.stop) return; B.stop = true; S.stop(steer); G.objPos = null;
+      /* the ones still up: the 비호 on the south bank puts a missile into each */
+      const left = B.live.filter((h) => h.v.alive); if (left.length) S.radio('방공 2중대', '국경 3-3, 여기 방공. 다리 위 적 헬기, 우리가 처리한다.', { dur: 2.6 });
+      left.forEach((h, i) => S.later(1 + i * 1.4, () => { const v = h.v; if (!v.alive) return; const from = v3(rand(-30, 30), 4, 60);
+        new Proj('missile', from, v.pos.clone().sub(from).normalize().multiplyScalar(120), { team: 'ally', guide: () => v.pos, turn: 5, accel: 120, vmax: 300, prox: true, life: 6 }); S.later(2.2, () => { if (v.alive) v.die(); }); }));
+      S.obj('노량진으로 — 해치 기관총으로 엄호'); return B; }, B };
+}
 function m7Engineers(S, mine) {
   const mineG = new THREE.CylinderGeometry(0.17, 0.17, 0.09, 12), mineM = mat('atmine', { color: 0x4a5236, rough: 0.7 }), crateM = MT.wood ? MT.wood() : mat('crate', { color: 0x6a5a3c });
   const wireG = new THREE.TorusGeometry(0.42, 0.018, 4, 14), wireM = mat('wire', { color: 0x6a6a68, rough: 0.5, metal: 0.6 });

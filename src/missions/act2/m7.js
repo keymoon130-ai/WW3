@@ -665,17 +665,19 @@ defMission({
         const keep = S.every(0.25, () => { const tq = qm(); ks.forEach((v, i) => { if (v === mine || v.m7pin) return; v.q = hgQ(v.pos, v.q); const want = tq - (2 - i) * 22; v.speed = clamp(14 + (v.q - want) * 0.35, 7, 20); }); });
         G.hitMul = 0.45; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 3) P.hp = Math.min(100, P.hp + 4); });
         const amb = S.every(7, () => { if (mine.q > 1450 || mine.q < 0) return; if ((G.m7squads || []).filter((q) => q.tag === 'amb' && q.m.some((a) => a.alive)).length > 2) return;
-          const q = mine.q - rand(110, 170); if (q < 60 && q > -1010) return; const side = pick([-1, 1]), p = hgPath(q, side * rand(19.5, 22)); m7Squad(v3(p.x, 0, p.z), randi(6, 8), { hold: true, tag: 'amb', spread: 3.4 }); });
+          const q = mine.q - rand(110, 170); if (q < 1060 && q > -1010) return; /* none on 한강대교 (and its north ramp): the helicopters have it */ const side = pick([-1, 1]), p = hgPath(q, side * rand(19.5, 22)); m7Squad(v3(p.x, 0, p.z), randi(6, 8), { hold: true, tag: 'amb', spread: 3.4 }); });
         /* behind us down 한강대로, their BMPs; a K2 rear guard at the bridge goes up as we pass */
         const chase = (type, delay, d) => S.later(delay, () => { const q0 = (mine.q || 1500) + 190, p = hgPath(q0, d), e = hgPath(-100, d); const v = new Vehicle(type, p.x, p.z, { target: 'veh', speed: 15, hp: 380, acc: 1.6, path: [] }); for (let q = q0 - 12; q > 1150; q -= 12) { const pp = hgPath(q, d); v.path.push(v3(pp.x, 0, pp.z)); } v.yaw = Math.PI; v.m.root.rotation.y = Math.PI; });
         chase('bmp', 8, 9); chase('bmp', 12, 12); chase('tank', 24, 9);
         { const g = hgPath(1060, 10), k2 = new Vehicle('tank', g.x, g.z, { team: 'ally', armed: true, invuln: true, speed: 0, reload: 5, range: 300 }); k2.yaw = 0; k2.m.root.rotation.y = 0; k2.path = null;
           S.until(() => qm() < 1020).then(() => { S.later(1.5, () => { m7Lose(k2, 1); S.later(0.8, () => S.say('윤하린 중사', '후방 K2 피격! 다리 북단 뚫립니다!', { dur: 2.4 })); }); }); }
         S.until(() => qm() < 1500).then(() => m7Engineers(S, mine));
+        let bh = null; S.until(() => qm() < 960).then(() => { bh = m7BridgeHelis(S, mine); }); S.until(() => qm() < 140).then(() => bh && bh.end()); /* 한강대교: their helicopters behind us (2026-12-21) */
         m7RadioNet(S, [{ id: 'r7', when: () => mine.q < 1400 && mine.q > 300, gone: () => mine.q < 300 }, { id: 'r20', when: () => mine.q < 1000 && mine.q > -150, gone: () => mine.q < -150 }, ...['r11', 'r9', 'r17', 'r14'].map((id) => ({ id, when: null }))]);
         G.m7radio.next = G.time + 6;
         S.later(10, () => S.say('한지운 하사', '노량진에 수송 헬기 온다. 거기가 마지막 배다.', { dur: 2.8 }));
         await S.until(() => qm() < QS + 2 * 22 + 6 && (mine.cs || 0) < 0.6);
+        if (bh) bh.end();
         S.stop(keep); S.stop(amb); S.stop(regen); G.hitMul = 1;
       },
     },
