@@ -80,6 +80,26 @@ const LAUNCH = {
     mixIn(out, smokeHiss(Math.round(SR * 2.4), 0.02, (t) => Math.exp(-t / 0.7), 2800, 900), 0.015, 0.45); /* the backblast's smoke venting out behind: 푸쉬익 */
     slapTail(out, B, 0, [[45, 0.6, 1900], [110, 0.48, 1400], [200, 0.36, 1000], [320, 0.24, 760], [480, 0.14, 600]], 1.6, 1.0, 600);
     filt(out, 'hp', 26, 0.7); for (let i = len - ms(40); i < len; i++) out[i] *= (len - i) / ms(40); return out; },
+  /* the K4 40 mm (the user's 뽕 stays the voice: 2026-12-17): a hollow round pop falling 260 -> 105 Hz with a gas pop on its edge,
+     driven harder and with a deep weight under it, then the bolt slamming home and the feed pawl, the street throwing it back */
+  agl() { const len = Math.round(SR * 2.0), out = new Float32Array(len), L = ms(450), B = new Float32Array(L); let p1 = 0, p2 = 0, p3 = 0;
+    for (let i = 0; i < L; i++) { const t = i / SR, f = 105 + (j(260, 0.03) - 105) * Math.exp(-t / 0.045), fs = 38 + (j(95, 0.04) - 38) * Math.exp(-t / 0.06); p1 += 2 * Math.PI * f / SR; p2 += 4 * Math.PI * f / SR; p3 += 2 * Math.PI * fs / SR;
+      const a = 1 - Math.exp(-i / ms(1.2)); B[i] = a * (Math.sin(p1) * 1.2 * Math.exp(-t / 0.09) + Math.sin(p2) * 0.25 * Math.exp(-t / 0.05) + Math.sin(p3) * 1.1 * Math.exp(-t / 0.16)); }
+    { const g = new Float32Array(ms(70)); for (let i = 0; i < g.length; i++) g[i] = nz() * Math.exp(-i / ms(9)); filt(g, 'bp', j(760), 1.8, 2); for (let i = 0; i < g.length; i++) B[i] += g[i] * 2.4; }
+    { const b = new Float32Array(L); for (let i = 0; i < L; i++) b[i] = nz() * (i < 20 ? i / 20 : 1) * Math.exp(-i / ms(32)); filt(b, 'lp', j(700), 0.8, 2); for (let i = 0; i < L; i++) B[i] += b[i] * 1.6; }
+    for (let i = 0; i < L; i++) B[i] = Math.tanh(B[i] * 2.2) / Math.tanh(2.2); mixIn(out, B, 0);
+    for (const [t, f, g, q] of [[j(68, 0.05), 1250, 0.55, 7], [j(72, 0.05), 2300, 0.3, 9], [j(150, 0.05), 1700, 0.3, 8]]) { const k = new Float32Array(ms(60)); for (let i = 0; i < k.length; i++) k[i] = nz() * Math.exp(-i / ms(6)); filt(k, 'bp', j(f, 0.04), q, 2); mixIn(out, k, t / 1000, g * 1.4); }
+    mixIn(out, smokeHiss(ms(260), 0.01, (t) => Math.exp(-t / 0.07), 4200, 2600), 0.02, 0.06); /* only a breath of hiss as the round leaves */
+    slapTail(out, B, 0, [[40, 0.5, 1800], [100, 0.38, 1300], [180, 0.26, 950], [290, 0.16, 720]], 0.9, 0.5, 650);
+    filt(out, 'hp', 26, 0.7); for (let i = len - ms(30); i < len; i++) out[i] *= (len - i) / ms(30); return out; },
+  /* a 40 mm round bursting: a hard crack, the body of the blast, the steel of its case ringing out and spattering, a roll off the walls */
+  gl40() { const len = Math.round(SR * 3.0), out = new Float32Array(len);
+    const B = boom({ crack: 1.0, nwave: 1.1, hissF: 2200, hissT: 7, body: 1.1, bodyF: 2200, bodyT: 60, thump: 1.4, f0: 80, f1: 26, thumpT: 180, drive: 3.2, blen: 800 }); mixIn(out, B, 0);
+    mixIn(out, crackle(Math.round(SR * 1.2), 0.03, 0.9, 340, 0.45, 2200), 0.02, 0.7); /* fragments spattering */
+    { const d = new Float32Array(Math.round(SR * 1.6)); for (let i = 0; i < d.length; i++) if (rnd() < 40 / SR) { const a = 0.25 * (0.3 + rnd()) * Math.exp(-i / (SR * 0.5)); for (let k = 0; k < ms(30) && i + k < d.length; k++) d[i + k] += nz() * a * Math.exp(-k / ms(5)); } filt(d, 'bp', 3200, 1.2, 1); mixIn(out, d, 0.25, 0.9); } /* debris coming down */
+    mixIn(out, smokeHiss(Math.round(SR * 1.4), 0.02, (t) => Math.exp(-t / 0.35), 1800, 600), 0.01, 0.3);
+    slapTail(out, B, 0, [[45, 0.55, 2000], [115, 0.42, 1400], [210, 0.3, 1000], [340, 0.2, 760], [500, 0.12, 600]], 1.3, 0.85, 620);
+    filt(out, 'hp', 26, 0.7); for (let i = len - ms(40); i < len; i++) out[i] *= (len - i) / ms(40); return out; },
   /* the Javelin in two pieces, played when each happens in the game: the soft launch, and the flight motor (~0.3 s on, at the missile) */
   javPop() { const len = Math.round(SR * 1.6), out = new Float32Array(len);
     const pop = boom({ crack: 0.25, nwave: 2.2, hissF: 900, hissT: 4, body: 0.9, bodyF: 520, bodyT: 45, thump: 1.4, f0: 118, f1: 44, thumpT: 120, drive: 1.8, blen: 400 }); mixIn(out, pop, 0, 0.9);
@@ -102,8 +122,8 @@ const LAUNCH = {
 /* gas rushing out: wide-band noise, a slow turbulent flutter in its level, its colour falling from f0 to f1 over its length */
 function smokeHiss(len, att, env, f0, f1) { let a = 0, tgt = 1; const flut = new Float32Array(len); for (let i = 0; i < len; i++) { if (i % 900 === 0) tgt = 0.65 + 0.35 * rnd(); a += (tgt - a) * 0.004; flut[i] = a; }
   const x = noiseSweep(len, f0, f1, 0.45, (t) => Math.min(1, t / att) * env(t)); for (let i = 0; i < len; i++) x[i] *= flut[i]; return filt(x, 'lp', 6500, 0.7); }
-const LAUNCH_ID = { rpgL: 'rpg', javPop: 'javPop', javFly: 'javFly' }; /* the takes the game plays, by its id */
-function launch(kind, v = 0) { seed = 9000 + ({ rpg: 0, jav: 400, javPop: 400, javFly: 700 })[kind] + v * 31; return norm(LAUNCH[kind](), 0.92); }
+const LAUNCH_ID = { rpgL: 'rpg', javPop: 'javPop', javFly: 'javFly', agl: 'agl', gl40: 'gl40' }; /* the takes the game plays, by its id */
+function launch(kind, v = 0) { seed = 9000 + ({ rpg: 0, jav: 400, javPop: 400, javFly: 700, agl: 1100, gl40: 1500 })[kind] + v * 31; return norm(LAUNCH[kind](), 0.92); }
 /* one take: the same seeds as the preview strip the user listened to (near); far takes their own */
 function take(id, v, far = false) { if (LAUNCH_ID[id]) return launch(LAUNCH_ID[id], v); const ids = Object.keys(GUNS); seed = 1000 * (ids.indexOf(id) + 1) + v * 77 + (far ? 500 : 0); return norm(shot(GUNS[id], far), far ? 0.6 : 0.89); }
 return { SR, GUNS, shot, norm, take, launch, rnd, setSeed: (s) => { seed = s; } };

@@ -4,11 +4,11 @@
    and past ~50 m more and more of a far take (darker, longer roll); the takes rotate, the pitch moves a hair, and each gun keeps at most
    8 shots ringing (the oldest is faded out: a minigun would otherwise stack hundreds of tails) */
 const GUNSFX = { data: {}, n: 0, jobs: 0, ms: 0, started: false };
-const GUN_ORDER = ['rifle', 'enemy', 'mg', 'rpgL', 'javPop', 'javFly', 'usrifle', 'pistol', 'hmg', 'sniper', 'cannon'], GUN_NOFAR = { rpgL: 1, javPop: 1, javFly: 1 }; /* the launches: one take each distance (a lowpass for far) */
-const GUN_KIND = { rifle: 'rifle', enemy: 'enemy', pistol: 'pistol', sniper: 'sniper', mg: 'mg', hmg: 'hmg', cannon: 'cannon', rpg: 'rpgL', javPop: 'javPop', javFly: 'javFly' };
-const GUN_WID = { usrifle: 'usrifle', ak: 'enemy', nkpistol: 'pistol' }; /* the player's own guns that sound like another */
-const GUN_VOL = { rifle: 0.78, usrifle: 0.78, enemy: 0.7, pistol: 0.66, sniper: 0.9, mg: 0.76, hmg: 0.86, cannon: 1.05, rpgL: 1.05, javPop: 0.9, javFly: 1.0 };
-const GUN_REF = { sniper: 35, hmg: 35, cannon: 60, rpgL: 50, javPop: 25, javFly: 45 };
+const GUN_ORDER = ['rifle', 'enemy', 'mg', 'rpgL', 'javPop', 'javFly', 'agl', 'gl40', 'usrifle', 'pistol', 'hmg', 'sniper', 'cannon'], GUN_NOFAR = { rpgL: 1, javPop: 1, javFly: 1, agl: 1, gl40: 1 }; /* the launches: one take each distance (a lowpass for far) */
+const GUN_KIND = { rifle: 'rifle', enemy: 'enemy', pistol: 'pistol', sniper: 'sniper', mg: 'mg', hmg: 'hmg', cannon: 'cannon', rpg: 'rpgL', javPop: 'javPop', javFly: 'javFly', agl: 'agl', gl40: 'gl40' };
+const GUN_WID = { heligl: 'agl', usrifle: 'usrifle', ak: 'enemy', nkpistol: 'pistol' }; /* the player's own guns that sound like another */
+const GUN_VOL = { rifle: 0.78, usrifle: 0.78, enemy: 0.7, pistol: 0.66, sniper: 0.9, mg: 0.76, hmg: 0.86, cannon: 1.05, rpgL: 1.05, javPop: 0.9, javFly: 1.0, agl: 0.95, gl40: 1.0 };
+const GUN_REF = { sniper: 35, hmg: 35, cannon: 60, rpgL: 50, javPop: 25, javFly: 45, agl: 25, gl40: 45 };
 function gunSfxStart() {
   if (GUNSFX.started) return; GUNSFX.started = true;
   const jobs = []; for (const far of [false, true]) for (const id of GUN_ORDER) for (let v = 0; v < 3; v++) if (!(far && GUN_NOFAR[id])) jobs.push([id, v, far]); GUNSFX.jobs = jobs.length;

@@ -139,7 +139,7 @@ function hatchMinigunTick(dt) {
 /* its voice (2026-12-17 user: "뽕 이런 소리가 메인, 쉭이 메인이 아님"): a hollow, round 뽕 — a short tone falling from 260 to 110 Hz with
    a pop of gas on its front edge and some weight under it — then the bolt slamming home and the roll of it off the blocks; only a
    breath of hiss as the round leaves */
-function aglSound() {
+function aglSound() { if (gunPlay('agl')) return; /* the rendered K4 (08b), once ready; this synth until then */
   tone({ dur: 0.12, f: 260, f2: 105, type: 'sine', gain: 1.1, att: 0.002, wet: 0.3 });
   tone({ dur: 0.1, f: 520, f2: 210, type: 'triangle', gain: 0.22, att: 0.002, wet: 0.25 });
   noiseBurst({ dur: 0.055, f: 760, f2: 320, type: 'bandpass', q: 1.8, gain: 0.75, att: 0.001, wet: 0.3 });
