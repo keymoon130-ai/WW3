@@ -1,6 +1,6 @@
 const _mmL = []; /* grid query scratch for the minimap */
 /* ---------------- HUD ---------------- */
-const hud = { xh: $('xh'), mag: $('mag'), res: $('res'), wname: $('wname'), nades: $('nades'), obj: $('objText'), objBox: $('obj'), subs: $('subs'), prompt: $('prompt'), marker: $('marker'), vig: $('dmgvig'), mm: $('minimap'), ally: $('allyname'), kf: $('killfeed'), timer: $('timer'), hitm: $('hitm'), hint: $('hint'), cp: $('cpmsg'), dirs: $('dmgdirs'), binoc: $('binoc'), nvg: $('nvg'), ring: $('ringfx'), white: $('flash') };
+const hud = { xh: $('xh'), mag: $('mag'), res: $('res'), wname: $('wname'), nades: $('nades'), obj: $('objText'), objBox: $('obj'), subs: $('subs'), prompt: $('prompt'), marker: $('marker'), vig: $('dmgvig'), vhit: $('dmghit'), mm: $('minimap'), ally: $('allyname'), kf: $('killfeed'), timer: $('timer'), hitm: $('hitm'), hint: $('hint'), cp: $('cpmsg'), dirs: $('dmgdirs'), binoc: $('binoc'), nvg: $('nvg'), ring: $('ringfx'), white: $('flash') };
 const mmx = hud.mm.getContext('2d');
 /* two subtitle lanes: the radio line above, what someone near you says below. A new line replaces only the line in its own lane,
    so a radio call is never cut off by a squadmate talking over it (and the other way round) */
@@ -84,7 +84,11 @@ function updateHUD(dt) {
   updateLockPrompt();
   hud.xh.classList.toggle('ally', !!G.aimAlly);
   // damage vignette
-  const k = clamp(1 - P.hp / 100, 0, 1); hud.vig.style.opacity = (k * 1.1).toFixed(3);
+  /* two layers of red. The wound: how hurt we are, from a tinge at the very edge to dark blood closed in round the middle, beating with the
+     heart when it is bad. The hit: a flash at the moment of it, as strong as that one hit was, gone in half a second */
+  const k = clamp(1 - P.hp / 100, 0, 1); { const w = P.woundK = damp(P.woundK || 0, k, k > (P.woundK || 0) ? 14 : 5, dt), bad = clamp((w - 0.6) / 0.35, 0, 1), beat = bad * 0.14 * Math.pow(0.5 + 0.5 * Math.cos((G.hbT || 0) / 0.9 * TAU), 3);
+    const op = w < 0.004 ? 0 : clamp(w * 1.12 - bad * 0.1 + beat, 0, 1), f = P.hitK = (P.hitK || 0) < 0.01 ? 0 : P.hitK * Math.exp(-dt * 5.5);
+    hud.vig.style.opacity = op.toFixed(3); hud.vig.style.transform = `scale(${(1.9 - 0.9 * w * w * (1.6 - 0.6 * w) - beat * 0.3).toFixed(3)})`; hud.vhit.style.opacity = f.toFixed(3); }
   if (P.hp < 35 && P.alive) { G.hbT = (G.hbT || 0) - dt; if (G.hbT <= 0) { G.hbT = 0.9; SFX.heartbeat(); } }
   for (const D of dirEls) { if (D.t > 0) { D.t -= dt; D.e.style.opacity = clamp(D.t, 0, 1); } }
   // SAM seeker box

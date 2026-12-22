@@ -23,7 +23,8 @@ kbd{font-family:var(--f-mono);font-size:.85em;border:1px solid var(--line);borde
 
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;font-family:var(--f-body)}
-#dmgvig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 35%,rgba(120,0,0,.55) 75%,rgba(70,0,0,.9) 100%);opacity:0}
+#dmgvig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 16%,rgba(135,0,0,.42) 42%,rgba(105,0,0,.8) 68%,rgba(48,0,0,.97) 100%);opacity:0;will-change:transform,opacity}
+#dmghit{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(200,10,0,.1) 0%,rgba(215,15,5,.34) 55%,rgba(225,20,8,.85) 100%);opacity:0;will-change:opacity}
 #vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.45) 100%)}
 #ringfx{position:absolute;inset:0;background:rgba(255,255,255,.08);backdrop-filter:blur(2px);opacity:0}
 #xh{--s:4px;--L:6px;--T:1.5px;position:absolute;left:50%;top:50%;width:0;height:0;transition:opacity .12s}
@@ -291,7 +292,7 @@ input[type=range]{accent-color:var(--amber);width:100%}
 
 <canvas id="game"></canvas>
 <div id="hud" hidden>
-  <div id="vig"></div><div id="dmgvig"></div><div id="ringfx"></div><div id="binoc"></div><div id="lockBox" hidden></div><div id="jvBoxes"></div><div id="shouts"></div><div id="binocFx"><span class="lab">좌클릭 · 함포 사격 요청</span></div><div id="flash"></div><div id="underwater"></div>
+  <div id="vig"></div><div id="dmgvig"></div><div id="dmghit"></div><div id="ringfx"></div><div id="binoc"></div><div id="lockBox" hidden></div><div id="jvBoxes"></div><div id="shouts"></div><div id="binocFx"><span class="lab">좌클릭 · 함포 사격 요청</span></div><div id="flash"></div><div id="underwater"></div>
   <div id="xh"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b class="dot"></b></div>
   <div id="mdot" aria-hidden="true"></div>
   <svg id="gsight" viewBox="-60 -60 120 120" aria-hidden="true"><circle r="34" fill="none" stroke-width="1.6"/><circle r="2.2"/><path d="M0 -50V-40M0 40V50M-50 0H-40M40 0H50M-12 0H-6M6 0H12M0 -12V-6M0 6V12" fill="none" stroke-width="1.6"/><path d="M-24 -24l4 4M24 -24l-4 4M-24 24l4 -4M24 24l-4 -4" fill="none" stroke-width="1.2"/></svg>

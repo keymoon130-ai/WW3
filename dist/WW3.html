@@ -28,7 +28,8 @@ kbd{font-family:var(--f-mono);font-size:.85em;border:1px solid var(--line);borde
 
 /* ---------- HUD ---------- */
 #hud{position:fixed;inset:0;pointer-events:none;font-family:var(--f-body)}
-#dmgvig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 35%,rgba(120,0,0,.55) 75%,rgba(70,0,0,.9) 100%);opacity:0}
+#dmgvig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 16%,rgba(135,0,0,.42) 42%,rgba(105,0,0,.8) 68%,rgba(48,0,0,.97) 100%);opacity:0;will-change:transform,opacity}
+#dmghit{position:absolute;inset:0;background:radial-gradient(ellipse at center,rgba(200,10,0,.1) 0%,rgba(215,15,5,.34) 55%,rgba(225,20,8,.85) 100%);opacity:0;will-change:opacity}
 #vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.45) 100%)}
 #ringfx{position:absolute;inset:0;background:rgba(255,255,255,.08);backdrop-filter:blur(2px);opacity:0}
 #xh{--s:4px;--L:6px;--T:1.5px;position:absolute;left:50%;top:50%;width:0;height:0;transition:opacity .12s}
@@ -298,7 +299,7 @@ input[type=range]{accent-color:var(--amber);width:100%}
 <body>
 <canvas id="game"></canvas>
 <div id="hud" hidden>
-  <div id="vig"></div><div id="dmgvig"></div><div id="ringfx"></div><div id="binoc"></div><div id="lockBox" hidden></div><div id="jvBoxes"></div><div id="shouts"></div><div id="binocFx"><span class="lab">좌클릭 · 함포 사격 요청</span></div><div id="flash"></div><div id="underwater"></div>
+  <div id="vig"></div><div id="dmgvig"></div><div id="dmghit"></div><div id="ringfx"></div><div id="binoc"></div><div id="lockBox" hidden></div><div id="jvBoxes"></div><div id="shouts"></div><div id="binocFx"><span class="lab">좌클릭 · 함포 사격 요청</span></div><div id="flash"></div><div id="underwater"></div>
   <div id="xh"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><b class="dot"></b></div>
   <div id="mdot" aria-hidden="true"></div>
   <svg id="gsight" viewBox="-60 -60 120 120" aria-hidden="true"><circle r="34" fill="none" stroke-width="1.6"/><circle r="2.2"/><path d="M0 -50V-40M0 40V50M-50 0H-40M40 0H50M-12 0H-6M6 0H12M0 -12V-6M0 6V12" fill="none" stroke-width="1.6"/><path d="M-24 -24l4 4M24 -24l-4 4M-24 24l4 -4M24 24l-4 -4" fill="none" stroke-width="1.2"/></svg>
@@ -9601,7 +9602,7 @@ function hitscan(o, d, maxT, dmg, headMul, src) {
 /* ---------------- damage / death ---------------- */
 function damagePlayer(dmg, from, explosive = false) {
   if (!P.alive || P.god || G.cut) return;
-  P.hp -= dmg; P.lastHit = G.time; G.shake += explosive ? 0.4 : 0.12; P.punchP += rand(-0.02, 0.02); P.punchY += rand(-0.02, 0.02);
+  P.hp -= dmg; P.lastHit = G.time; P.hitK = Math.min(1, Math.max(P.hitK || 0, 0.62 + dmg / 80)); /* the red flash of this hit (hud) */ G.shake += explosive ? 0.4 : 0.12; P.punchP += rand(-0.02, 0.02); P.punchY += rand(-0.02, 0.02);
   SFX.hurt(); dmgIndicator(from);
   if (P.hp <= 0) { P.hp = 0; playerDie(); }
 }
@@ -9638,7 +9639,7 @@ function jvBeep(f, dur, k = 1) {
 
 const _mmL = []; /* grid query scratch for the minimap */
 /* ---------------- HUD ---------------- */
-const hud = { xh: $('xh'), mag: $('mag'), res: $('res'), wname: $('wname'), nades: $('nades'), obj: $('objText'), objBox: $('obj'), subs: $('subs'), prompt: $('prompt'), marker: $('marker'), vig: $('dmgvig'), mm: $('minimap'), ally: $('allyname'), kf: $('killfeed'), timer: $('timer'), hitm: $('hitm'), hint: $('hint'), cp: $('cpmsg'), dirs: $('dmgdirs'), binoc: $('binoc'), nvg: $('nvg'), ring: $('ringfx'), white: $('flash') };
+const hud = { xh: $('xh'), mag: $('mag'), res: $('res'), wname: $('wname'), nades: $('nades'), obj: $('objText'), objBox: $('obj'), subs: $('subs'), prompt: $('prompt'), marker: $('marker'), vig: $('dmgvig'), vhit: $('dmghit'), mm: $('minimap'), ally: $('allyname'), kf: $('killfeed'), timer: $('timer'), hitm: $('hitm'), hint: $('hint'), cp: $('cpmsg'), dirs: $('dmgdirs'), binoc: $('binoc'), nvg: $('nvg'), ring: $('ringfx'), white: $('flash') };
 const mmx = hud.mm.getContext('2d');
 /* two subtitle lanes: the radio line above, what someone near you says below. A new line replaces only the line in its own lane,
    so a radio call is never cut off by a squadmate talking over it (and the other way round) */
@@ -9722,7 +9723,11 @@ function updateHUD(dt) {
   updateLockPrompt();
   hud.xh.classList.toggle('ally', !!G.aimAlly);
   // damage vignette
-  const k = clamp(1 - P.hp / 100, 0, 1); hud.vig.style.opacity = (k * 1.1).toFixed(3);
+  /* two layers of red. The wound: how hurt we are, from a tinge at the very edge to dark blood closed in round the middle, beating with the
+     heart when it is bad. The hit: a flash at the moment of it, as strong as that one hit was, gone in half a second */
+  const k = clamp(1 - P.hp / 100, 0, 1); { const w = P.woundK = damp(P.woundK || 0, k, k > (P.woundK || 0) ? 14 : 5, dt), bad = clamp((w - 0.6) / 0.35, 0, 1), beat = bad * 0.14 * Math.pow(0.5 + 0.5 * Math.cos((G.hbT || 0) / 0.9 * TAU), 3);
+    const op = w < 0.004 ? 0 : clamp(w * 1.12 - bad * 0.1 + beat, 0, 1), f = P.hitK = (P.hitK || 0) < 0.01 ? 0 : P.hitK * Math.exp(-dt * 5.5);
+    hud.vig.style.opacity = op.toFixed(3); hud.vig.style.transform = `scale(${(1.9 - 0.9 * w * w * (1.6 - 0.6 * w) - beat * 0.3).toFixed(3)})`; hud.vhit.style.opacity = f.toFixed(3); }
   if (P.hp < 35 && P.alive) { G.hbT = (G.hbT || 0) - dt; if (G.hbT <= 0) { G.hbT = 0.9; SFX.heartbeat(); } }
   for (const D of dirEls) { if (D.t > 0) { D.t -= dt; D.e.style.opacity = clamp(D.t, 0, 1); } }
   // SAM seeker box
