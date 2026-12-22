@@ -17,7 +17,7 @@ function crushable(x, z, kind, o = {}) {
   const it = { g, col, x, z, r: Math.max(rx, 1), kind, alive: true }; (G.crush = G.crush || []).push(it); if (kind !== 'wire') G.covers.push(v3(x, 0, z + 0.6 + 0.8 * sc));
   if (!G.crushOn) { G.crushOn = true; let acc = 0; G.updaters.push((dt) => { acc += dt; if (acc < 0.1) return; acc = 0;
     const movers = [...G.vehicles.filter((v) => v.alive && v.team === 'ally' && !v.air && !v.stopped && v.path && v.pi < v.path.length).map((v) => v.pos), ...(G.crushers || []).filter((c) => c.moving).map((c) => c.root.position)];
-    for (const it of G.crush) { if (!it.alive) continue; for (const p of movers) { const dx = p.x - it.x, dz = p.z - it.z; if (Math.abs(dz) < 6.8 && Math.abs(dx) < it.r + 4.8) { crushIt(it, p); break; } /* knocked down before the hull reaches it, never driven through standing */ } } }); }
+    for (const it of G.crush) { if (!it.alive) continue; for (const p of movers) { const dx = p.x - it.x, dz = p.z - it.z; if (Math.abs(dz) < 7.4 && Math.abs(dx) < it.r + 5.9) { crushIt(it, p); break; } /* knocked down before the hull reaches it, never driven through standing; wider than the hull's own corner when it stands across (about 5 m + the obstacle): short of that the obstacle, still up, held the vehicle off like a wall for good */ } } }); }
   return it;
 }
 function crushIt(it, by) {
@@ -40,10 +40,11 @@ function corpse(style, x, z, o = {}) {
 }
 function landingDressing(o) {
   const { xMin, xMax, zWater, zWall, smokeZ } = o;
+  if (!o.wash) { /* (o.wash: the ground's own shader does the wet sand and the foam, beachWet) */
   const wet = mat('wetsand', { color: 0x6a6252, rough: 0.35, metal: 0.05 });
   for (let x = xMin; x < xMax; x += 20) { const z0 = zWater, z1 = zWater - 16, y0 = G.groundAt(x, z0), y1 = G.groundAt(x, z1); addMesh(boxGeo(20.4, 0.03, 16.2), wet, x + 10, (y0 + y1) / 2 + 0.05, (z0 + z1) / 2, { cast: false, rot: [Math.atan2(y1 - y0, 16), 0, 0] }); }
   const foams = []; for (let i = 0; i < 3; i++) { const m = addMesh(boxGeo(xMax - xMin, 0.02, 1.4 + i), new THREE.MeshBasicMaterial({ color: 0xf2f6f6, transparent: true, opacity: 0.5, depthWrite: false }), (xMin + xMax) / 2, 0.06, zWater + 3 + i * 5, { cast: false }); foams.push(m); }
-  G.updaters.push(() => { foams.forEach((m, i) => { const k = (Math.sin(G.time * 0.6 + i * 2.1) + 1) / 2; m.position.z = zWater + 4 + i * 5 - k * 7; m.material.opacity = 0.15 + 0.5 * k; }); });
+  G.updaters.push(() => { foams.forEach((m, i) => { const k = (Math.sin(G.time * 0.6 + i * 2.1) + 1) / 2; m.position.z = zWater + 4 + i * 5 - k * 7; m.material.opacity = 0.15 + 0.5 * k; }); }); }
   const buoyM = mat('buoy', { color: 0xd8642a, rough: 0.6 }), weedM = mat('weed', { color: 0x3a3a22, rough: 1 }), plateM = MT.rust();
   for (let i = 0; i < 60; i++) { const x = rand(xMin, xMax), z = rand(zWall + 6, zWater - 2), y = G.groundAt(x, z); const r = Math.random();
     if (r < 0.3) addMesh(new THREE.CylinderGeometry(0.25, 0.25, 0.7, 10), buoyM, x, y + 0.25, z, { rot: [Math.PI / 2, rand(0, 3), 0] });

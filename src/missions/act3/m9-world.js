@@ -589,7 +589,7 @@ function buildYongyu() {
         'vec3 gC = texture2D( gMap, vMapUv * 0.62 ).rgb * vec3( 4.0, 3.5, 2.3 );',
         'vec3 dC = texture2D( dMap, vMapUv * 0.8 ).rgb * vec3( 3.3, 3.0, 2.6 );',
         'diffuseColor.rgb = mix( diffuseColor.rgb * sC.rgb, mix( gC, dC, vBl.y ), vBl.x );'].join('\n')); }, 'ygground');
-    terr.material = mt; }
+    beachWet(mt, { y: 0, a: 0.4, sea: 0x1e3a5c, z: [-400, -300] }); terr.material = mt; }
   /* the sea: one calm grey-green sheet that catches the sky, its surface broken by two layers of ripples drifting different ways */
   { const rip = (n, a, b) => canvasTex(256, 256, (c, w, h) => { c.fillStyle = 'rgb(128,128,255)'; c.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = randi(a, b); c.fillStyle = `rgba(${v},${randi(a, b)},255,.55)`; c.beginPath(); c.ellipse(rand(0, w), rand(0, h), rand(4, 22), rand(1, 3), rand(-0.3, 0.3), 0, Math.PI * 2); c.fill(); } }, false);
     const n1 = rip(1100, 100, 156), n2 = rip(500, 112, 144); n1.repeat.set(420, 360); n2.repeat.set(90, 80);
@@ -599,11 +599,11 @@ function buildYongyu() {
       'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN2 = texture2D( n2, vNormalMapUv * 0.2143 + n2o ).xyz * 2.0 - 1.0;', /* a second, broader swell under the ripples */
       'mapN = normalize( vec3( mapN.xy + mapN2.xy * 0.8, mapN.z ) ); mapN.xy *= normalScale;', 'normal = normalize( tbn * mapN );'].join('\n')); }, 'ygsea');
     G.updaters.push((dt) => { n1.offset.x += dt * 0.006; n1.offset.y += dt * 0.003; n2.offset.x -= dt * 0.002; n2.offset.y += dt * 0.004; }); }
-  G.waterY = 0;
+  G.waterY = 0; G.noWade = true;
   buildMountains(2600, 30, 0x5a6458, 60, 160, false, 0, -1500, (x, z, w) => z + w > -330); // none out on the open sea, where the fleet comes from
   { const base = G.groundAt; G.groundAt = (x, z) => { const d = ygDeckY(z); return d !== null && Math.abs(x) < 14.4 && !(G.ygUnder && x > -13.8 && x < 15.9 && z < -2644 && z > -2700) ? d : base(x, z); }; } // under the deck (G.ygUnder) the catwalk's grating is the floor // the bridge deck is the ground for whoever is on it
   // the beach: wet sand, foam, the junk of a fight; the dune line where the defenders dug in
-  landingDressing({ xMin: -150, xMax: 160, zWater: YG.water - 4, zWall: YG.beachTop, smokeZ: -440 });
+  landingDressing({ xMin: -150, xMax: 160, zWater: YG.water - 4, zWall: YG.beachTop, smokeZ: -440, wash: true });
   /* the other sections' landing: amphibians burning in the shallows out at both ends of the beach (on their own random numbers, so the
      rest of the beach comes out as it always has) */
   { const r0 = Math.random; let k = 0.37; Math.random = () => (k = ((k * 9301 + 0.4929) * 1.37) % 1); const nc = G.covers.length; try { for (const [x, z, r] of [[-205, -338, 0.6], [226, -342, -0.45], [-245, -350, 2.4]]) acvWreck(x, z, r); } finally { Math.random = r0; G.covers.length = nc; } } /* (not cover points: nobody of ours goes that far out) */

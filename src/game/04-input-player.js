@@ -98,7 +98,7 @@ function updatePlayer(dt) {
     P.pos.copy(wp); P.onGround = true; P.speed = Math.hypot(P.vel.x, P.vel.z) * 0.3;
   } else {
     const h = lerp(1.8, 1.2, P.crouch);
-    moveCircle(P.pos, P.vel.x * dt, P.vel.z * dt, 0.35, P.pos.y, h);
+    const wx = P.pos.x, wz = P.pos.z; moveCircle(P.pos, P.vel.x * dt, P.vel.z * dt, 0.35, P.pos.y, h); if (G.noWade) shoreStop(wx, wz);
     if (P.bounds) { const b = P.bounds; P.pos.x = clamp(P.pos.x, b[0], b[2]); P.pos.z = clamp(P.pos.z, b[1], b[3]); }
     const fl = floorAt(P.pos.x, P.pos.z, P.pos.y);
     if (ctl && K.Space && P.onGround && P.crouch < 0.5 && !P.locked) { P.vel.y = 3.4; P.onGround = false; }

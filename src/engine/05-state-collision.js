@@ -19,7 +19,7 @@ function newWorld() {
   G.world = new THREE.Group(); scene.add(G.world); lampLight.intensity = 0;
   G.staticRoot = new THREE.Group(); G.world.add(G.staticRoot);
   cgReset();
-  Object.assign(G, { colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
+  Object.assign(G, { colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, noWade: false, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
   clearParticles();
 }
 
@@ -98,6 +98,7 @@ function addMesh(geo, material, x, y, z, o = {}) {
 
 /* merge static geometry per material to cut draw calls */
 function mergeStatic() {
+  facadeFlush();
   const groups = new Map();
   G.staticRoot.updateMatrixWorld(true);
   G.staticRoot.traverse((o) => {

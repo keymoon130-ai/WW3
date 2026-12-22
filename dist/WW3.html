@@ -4117,7 +4117,7 @@ function tex(name) {
     case 'snowdirt': t = canvasTex(512, 512, (g, w, h) => { noiseFill(g, w, h, '#cfd3d6', 0.07, 12000, 4); for (let i = 0; i < 70; i++) { const x = rand(0, w), y = rand(0, h), r = rand(14, 50); const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${randi(80, 100)},${randi(72, 88)},${randi(62, 76)},${rand(0.12, 0.3)})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); } g.strokeStyle = 'rgba(60,54,46,.16)'; for (let i = 0; i < 4; i++) { g.lineWidth = rand(6, 12); g.beginPath(); const x = rand(0, w); g.moveTo(x, 0); g.lineTo(x + rand(-30, 30), h); g.stroke(); } }); break;
     case 'dirt': t = canvasTex(512, 512, (g, w, h) => { noiseFill(g, w, h, '#5f5446', 0.1, 20000, 3); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${randi(110, 150)},${randi(100, 135)},${randi(85, 115)},${rand(0.3, 0.7)})`; const r = rand(1, 3.5); g.beginPath(); g.arc(rand(0, w), rand(0, h), r, 0, TAU); g.fill(); g.fillStyle = 'rgba(20,16,12,.35)'; g.fillRect(rand(0, w), rand(0, h), r, r * 0.6); } for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(40,34,28,${rand(0.1, 0.25)})`; g.beginPath(); g.ellipse(rand(0, w), rand(0, h), rand(20, 70), rand(10, 30), rand(0, 3), 0, TAU); g.fill(); } }); break;
     case 'grass': t = canvasTex(512, 512, (g, w, h) => { noiseFill(g, w, h, '#4e5a3a', 0.1, 16000, 3); for (let i = 0; i < 90; i++) { g.fillStyle = `rgba(${randi(80, 110)},${randi(76, 96)},${randi(54, 70)},${rand(0.2, 0.45)})`; g.beginPath(); g.ellipse(rand(0, w), rand(0, h), rand(10, 50), rand(6, 26), rand(0, 3), 0, TAU); g.fill(); } for (let i = 0; i < 5000; i++) { const x = rand(0, w), y = rand(0, h); g.strokeStyle = `rgba(${randi(60, 120)},${randi(80, 120)},${randi(40, 70)},${rand(0.25, 0.6)})`; g.lineWidth = 1; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rand(-2, 2), y - rand(3, 8)); g.stroke(); } }); break;
-    case 'sand': t = canvasTex(512, 512, (g, w, h) => { noiseFill(g, w, h, '#b5a582', 0.07, 20000, 2); g.strokeStyle = 'rgba(120,104,76,.18)'; for (let y = 0; y < h; y += rand(10, 22)) { g.lineWidth = rand(1, 3); g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= w; x += 32) g.lineTo(x, y + Math.sin(x * 0.03 + y) * 4); g.stroke(); } }); break;
+    case 'sand': t = sandMaps().map; break; /* world/beach.js */
     case 'concrete': t = canvasTex(512, 512, (g, w, h) => { noiseFill(g, w, h, '#8c8b86', 0.07, 18000, 2); for (let i = 0; i < 26; i++) { const x = rand(0, w); const gr = g.createLinearGradient(x, 0, x + rand(8, 26), 0); gr.addColorStop(0, 'rgba(50,48,44,0)'); gr.addColorStop(0.5, `rgba(50,48,44,${rand(0.05, 0.15)})`); gr.addColorStop(1, 'rgba(50,48,44,0)'); g.fillStyle = gr; g.fillRect(x, rand(0, h * 0.5), 26, rand(80, h)); } for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${rand(0, 1) < 0.5 ? '60,58,54' : '170,168,160'},${rand(0.04, 0.1)})`; g.beginPath(); g.ellipse(rand(0, w), rand(0, h), rand(10, 60), rand(6, 30), rand(0, 3), 0, TAU); g.fill(); } g.fillStyle = 'rgba(30,30,28,.3)'; for (let y = 0; y < h; y += 128) g.fillRect(0, y, w, 2); for (let x = 0; x < w; x += 256) g.fillRect(x, 0, 2, h); g.strokeStyle = 'rgba(20,20,20,.35)'; for (let i = 0; i < 7; i++) { g.lineWidth = rand(0.8, 1.6); g.beginPath(); let x = rand(0, w), y = rand(0, h); g.moveTo(x, y); for (let k = 0; k < 7; k++) { x += rand(-22, 22); y += rand(-22, 22); g.lineTo(x, y); } g.stroke(); } }); break;
     case 'asphalt': t = canvasTex(512, 512, (g, w, h) => { noiseFill(g, w, h, '#3d3e40', 0.09, 26000, 2); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${randi(120, 170)},${randi(120, 165)},${randi(115, 155)},${rand(0.12, 0.35)})`; g.fillRect(rand(0, w), rand(0, h), rand(1, 2.2), rand(1, 2.2)); } for (let i = 0; i < 8; i++) { g.fillStyle = `rgba(20,20,22,${rand(0.06, 0.16)})`; g.beginPath(); g.ellipse(rand(0, w), rand(0, h), rand(30, 100), rand(12, 45), rand(0, 3), 0, TAU); g.fill(); } g.strokeStyle = 'rgba(12,12,14,.6)'; for (let i = 0; i < 6; i++) { g.lineWidth = rand(0.8, 2); g.beginPath(); let x = rand(0, w), y = rand(0, h); g.moveTo(x, y); for (let k = 0; k < 9; k++) { x += rand(-18, 18); y += rand(-18, 18); g.lineTo(x, y); } g.stroke(); } }); break;
     case 'roadDivL': case 'roadDivR': { const med = name === 'roadDivL' ? 1 : 0; /* one carriageway of a divided road: no centre line in the lanes — the yellow edge line runs along the median side, white along the outside, white dashes between three lanes */
@@ -4304,7 +4304,7 @@ function newWorld() {
   G.world = new THREE.Group(); scene.add(G.world); lampLight.intensity = 0;
   G.staticRoot = new THREE.Group(); G.world.add(G.staticRoot);
   cgReset();
-  Object.assign(G, { colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
+  Object.assign(G, { colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, noWade: false, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
   clearParticles();
 }
 
@@ -4383,6 +4383,7 @@ function addMesh(geo, material, x, y, z, o = {}) {
 
 /* merge static geometry per material to cut draw calls */
 function mergeStatic() {
+  facadeFlush();
   const groups = new Map();
   G.staticRoot.updateMatrixWorld(true);
   G.staticRoot.traverse((o) => {
@@ -8434,7 +8435,7 @@ function rubble(x, z, s = 1) {
 function building(x, z, w, d, h, o = {}) {
   const y = o.y ?? G.groundAt(x, z); const hue = o.hue ?? pick([30, 200, 40, 210, 20]);
   const fm = mat(`fac_${hue}_${o.lit ?? 0.08}_${o.broken ?? 0.25}`, { map: `facade:${hue}:${o.lit ?? 0.08}:${o.broken ?? 0.25}` });
-  addBox(x, y, z, w, h, d, fm, { tile: 7 });
+  facadeOld(fm); addBox(x, y, z, w, h, d, fm, { tile: 7 }); if (h > 6) facadeDetail(x, z, w, d, y, y + h, 'old', 0, false, true);
   addBox(x, y + h, z, w + 0.3, 0.6, d + 0.3, MT.concreteD(), { collide: false, tile: 3 });
   if (o.snowRoof) addBox(x, y + h + 0.6, z, w, 0.15, d, MT.snowM(), { collide: false, cast: false });
   if (o.ruin) { for (let i = 0; i < 4; i++) { const bw = rand(2, w * 0.4), bh = rand(2, 6); addBox(x + rand(-w / 2 + bw / 2, w / 2 - bw / 2), y + h, z + rand(-d / 2 + 1, d / 2 - 1), bw, bh, rand(1, d * 0.5), fm, { tile: 7, collide: false }); } }
@@ -8560,11 +8561,11 @@ function roadStrip(x, z, w, len, rot = 0, y, o = {}) {
   }
   const m = addMesh(boxGeo(w, 0.04, len), MT.road(), x, (y ?? G.groundAt(x, z)) + 0.02, z, { rot: [0, rot, 0], cast: false }); const uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * len / 20); return m; }
 /* water plane */
-function waterPlane(x, z, w, d, y, col = 0x2a3a44, waves = false) {
+function waterPlane(x, z, w, d, y, col = 0x2a3a44, waves = false, shore = null) { /* shore: z of a beach on its -z side; the swell dies down over the last 70 m, the wash on the sand takes over (beachWet) */
   const geo = new THREE.PlaneGeometry(w, d, waves ? 80 : 1, waves ? 80 : 1); geo.rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(col).multiplyScalar(1.45), roughness: 0.3, metalness: 0.15, transparent: true, opacity: 0.93, side: THREE.DoubleSide }));
   m.position.set(x, y, z); m.receiveShadow = true; G.world.add(m);
-  if (waves) { const base = geo.attributes.position.array.slice(); G.updaters.push(() => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const bx = base[i * 3] + x, bz = base[i * 3 + 2] + z; p.setY(i, Math.sin(bx * 0.08 + G.time * 1.1) * 0.35 + Math.sin(bz * 0.11 + G.time * 0.8) * 0.3 + Math.sin((bx + bz) * 0.3 + G.time * 2) * 0.08); } p.needsUpdate = true; geo.computeVertexNormals(); }); }
+  if (waves) { const base = geo.attributes.position.array.slice(); G.updaters.push(() => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const bx = base[i * 3] + x, bz = base[i * 3 + 2] + z; p.setY(i, (shore === null ? 1 : 0.1 + 0.9 * clamp((bz - shore - 12) / 70, 0, 1)) * (Math.sin(bx * 0.08 + G.time * 1.1) * 0.35 + Math.sin(bz * 0.11 + G.time * 0.8) * 0.3 + Math.sin((bx + bz) * 0.3 + G.time * 2) * 0.08)); } p.needsUpdate = true; geo.computeVertexNormals(); }); }
   return m;
 }
 /* distant city silhouettes (cheap) */
@@ -9208,7 +9209,7 @@ function updatePlayer(dt) {
     P.pos.copy(wp); P.onGround = true; P.speed = Math.hypot(P.vel.x, P.vel.z) * 0.3;
   } else {
     const h = lerp(1.8, 1.2, P.crouch);
-    moveCircle(P.pos, P.vel.x * dt, P.vel.z * dt, 0.35, P.pos.y, h);
+    const wx = P.pos.x, wz = P.pos.z; moveCircle(P.pos, P.vel.x * dt, P.vel.z * dt, 0.35, P.pos.y, h); if (G.noWade) shoreStop(wx, wz);
     if (P.bounds) { const b = P.bounds; P.pos.x = clamp(P.pos.x, b[0], b[2]); P.pos.z = clamp(P.pos.z, b[1], b[3]); }
     const fl = floorAt(P.pos.x, P.pos.z, P.pos.y);
     if (ctl && K.Space && P.onGround && P.crouch < 0.5 && !P.locked) { P.vel.y = 3.4; P.onGround = false; }
@@ -14654,7 +14655,7 @@ function crushable(x, z, kind, o = {}) {
   const it = { g, col, x, z, r: Math.max(rx, 1), kind, alive: true }; (G.crush = G.crush || []).push(it); if (kind !== 'wire') G.covers.push(v3(x, 0, z + 0.6 + 0.8 * sc));
   if (!G.crushOn) { G.crushOn = true; let acc = 0; G.updaters.push((dt) => { acc += dt; if (acc < 0.1) return; acc = 0;
     const movers = [...G.vehicles.filter((v) => v.alive && v.team === 'ally' && !v.air && !v.stopped && v.path && v.pi < v.path.length).map((v) => v.pos), ...(G.crushers || []).filter((c) => c.moving).map((c) => c.root.position)];
-    for (const it of G.crush) { if (!it.alive) continue; for (const p of movers) { const dx = p.x - it.x, dz = p.z - it.z; if (Math.abs(dz) < 6.8 && Math.abs(dx) < it.r + 4.8) { crushIt(it, p); break; } /* knocked down before the hull reaches it, never driven through standing */ } } }); }
+    for (const it of G.crush) { if (!it.alive) continue; for (const p of movers) { const dx = p.x - it.x, dz = p.z - it.z; if (Math.abs(dz) < 7.4 && Math.abs(dx) < it.r + 5.9) { crushIt(it, p); break; } /* knocked down before the hull reaches it, never driven through standing; wider than the hull's own corner when it stands across (about 5 m + the obstacle): short of that the obstacle, still up, held the vehicle off like a wall for good */ } } }); }
   return it;
 }
 function crushIt(it, by) {
@@ -14677,10 +14678,11 @@ function corpse(style, x, z, o = {}) {
 }
 function landingDressing(o) {
   const { xMin, xMax, zWater, zWall, smokeZ } = o;
+  if (!o.wash) { /* (o.wash: the ground's own shader does the wet sand and the foam, beachWet) */
   const wet = mat('wetsand', { color: 0x6a6252, rough: 0.35, metal: 0.05 });
   for (let x = xMin; x < xMax; x += 20) { const z0 = zWater, z1 = zWater - 16, y0 = G.groundAt(x, z0), y1 = G.groundAt(x, z1); addMesh(boxGeo(20.4, 0.03, 16.2), wet, x + 10, (y0 + y1) / 2 + 0.05, (z0 + z1) / 2, { cast: false, rot: [Math.atan2(y1 - y0, 16), 0, 0] }); }
   const foams = []; for (let i = 0; i < 3; i++) { const m = addMesh(boxGeo(xMax - xMin, 0.02, 1.4 + i), new THREE.MeshBasicMaterial({ color: 0xf2f6f6, transparent: true, opacity: 0.5, depthWrite: false }), (xMin + xMax) / 2, 0.06, zWater + 3 + i * 5, { cast: false }); foams.push(m); }
-  G.updaters.push(() => { foams.forEach((m, i) => { const k = (Math.sin(G.time * 0.6 + i * 2.1) + 1) / 2; m.position.z = zWater + 4 + i * 5 - k * 7; m.material.opacity = 0.15 + 0.5 * k; }); });
+  G.updaters.push(() => { foams.forEach((m, i) => { const k = (Math.sin(G.time * 0.6 + i * 2.1) + 1) / 2; m.position.z = zWater + 4 + i * 5 - k * 7; m.material.opacity = 0.15 + 0.5 * k; }); }); }
   const buoyM = mat('buoy', { color: 0xd8642a, rough: 0.6 }), weedM = mat('weed', { color: 0x3a3a22, rough: 1 }), plateM = MT.rust();
   for (let i = 0; i < 60; i++) { const x = rand(xMin, xMax), z = rand(zWall + 6, zWater - 2), y = G.groundAt(x, z); const r = Math.random();
     if (r < 0.3) addMesh(new THREE.CylinderGeometry(0.25, 0.25, 0.7, 10), buoyM, x, y + 0.25, z, { rot: [Math.PI / 2, rand(0, 3), 0] });
@@ -15614,7 +15616,7 @@ function buildYongyu() {
         'vec3 gC = texture2D( gMap, vMapUv * 0.62 ).rgb * vec3( 4.0, 3.5, 2.3 );',
         'vec3 dC = texture2D( dMap, vMapUv * 0.8 ).rgb * vec3( 3.3, 3.0, 2.6 );',
         'diffuseColor.rgb = mix( diffuseColor.rgb * sC.rgb, mix( gC, dC, vBl.y ), vBl.x );'].join('\n')); }, 'ygground');
-    terr.material = mt; }
+    beachWet(mt, { y: 0, a: 0.4, sea: 0x1e3a5c, z: [-400, -300] }); terr.material = mt; }
   /* the sea: one calm grey-green sheet that catches the sky, its surface broken by two layers of ripples drifting different ways */
   { const rip = (n, a, b) => canvasTex(256, 256, (c, w, h) => { c.fillStyle = 'rgb(128,128,255)'; c.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = randi(a, b); c.fillStyle = `rgba(${v},${randi(a, b)},255,.55)`; c.beginPath(); c.ellipse(rand(0, w), rand(0, h), rand(4, 22), rand(1, 3), rand(-0.3, 0.3), 0, Math.PI * 2); c.fill(); } }, false);
     const n1 = rip(1100, 100, 156), n2 = rip(500, 112, 144); n1.repeat.set(420, 360); n2.repeat.set(90, 80);
@@ -15624,11 +15626,11 @@ function buildYongyu() {
       'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN2 = texture2D( n2, vNormalMapUv * 0.2143 + n2o ).xyz * 2.0 - 1.0;', /* a second, broader swell under the ripples */
       'mapN = normalize( vec3( mapN.xy + mapN2.xy * 0.8, mapN.z ) ); mapN.xy *= normalScale;', 'normal = normalize( tbn * mapN );'].join('\n')); }, 'ygsea');
     G.updaters.push((dt) => { n1.offset.x += dt * 0.006; n1.offset.y += dt * 0.003; n2.offset.x -= dt * 0.002; n2.offset.y += dt * 0.004; }); }
-  G.waterY = 0;
+  G.waterY = 0; G.noWade = true;
   buildMountains(2600, 30, 0x5a6458, 60, 160, false, 0, -1500, (x, z, w) => z + w > -330); // none out on the open sea, where the fleet comes from
   { const base = G.groundAt; G.groundAt = (x, z) => { const d = ygDeckY(z); return d !== null && Math.abs(x) < 14.4 && !(G.ygUnder && x > -13.8 && x < 15.9 && z < -2644 && z > -2700) ? d : base(x, z); }; } // under the deck (G.ygUnder) the catwalk's grating is the floor // the bridge deck is the ground for whoever is on it
   // the beach: wet sand, foam, the junk of a fight; the dune line where the defenders dug in
-  landingDressing({ xMin: -150, xMax: 160, zWater: YG.water - 4, zWall: YG.beachTop, smokeZ: -440 });
+  landingDressing({ xMin: -150, xMax: 160, zWater: YG.water - 4, zWall: YG.beachTop, smokeZ: -440, wash: true });
   /* the other sections' landing: amphibians burning in the shallows out at both ends of the beach (on their own random numbers, so the
      rest of the beach comes out as it always has) */
   { const r0 = Math.random; let k = 0.37; Math.random = () => (k = ((k * 9301 + 0.4929) * 1.37) % 1); const nc = G.covers.length; try { for (const [x, z, r] of [[-205, -338, 0.6], [226, -342, -0.45], [-245, -350, 2.4]]) acvWreck(x, z, r); } finally { Math.random = r0; G.covers.length = nc; } } /* (not cover points: nobody of ours goes that far out) */
@@ -16611,8 +16613,8 @@ function gsHills() {
 /* ---------------- the whole map ---------------- */
 function buildGoseongTown() {
   G.groundAt = gsGround; G.gsB = []; G.gsCut = false; G.gsShopI = -1;
-  buildTerrain(1800, 280, 'sand', 6, 0xc4bca4, 0, -150);
-  waterPlane(0, 420, 2400, 820, -0.3, 0x24485a, true); G.waterY = -0.3;
+  { const t = buildTerrain(1800, 280, 'sand', 6, 0xc4bca4, 0, -150); t.material = t.material.clone(); beachWet(t.material, { y: -0.3, a: 0.55, sea: 0x2c566a, z: [-20, 60] }); }
+  waterPlane(0, 420, 2400, 820, -0.3, 0x24485a, true, 10); G.waterY = -0.3; G.noWade = true;
   gsFlat(-400, -480, 400, -46, mat('gstownground', { map: 'concrete', color: 0x8a8882 }), 0.01, 6); // pavement and packed earth under the whole town
   gsSeafront();
   gsStreet(-6.5, -470, 6.5, -46, false); gsStreet(-400, -269, 400, -255, true); gsStreet(-400, -379, 400, -365, true);
@@ -20626,7 +20628,8 @@ function hrX(x0, z) { return -143.5 + hrOff(z) + (x0 + 143.5) / Math.cos(hrYaw(z
      depth  how far the glass sits back from the wall face, metres (window depth, interior view)
      glass  the whole wall is glazing (curtain wall: mullions, spandrels), no solid wall between openings
    facadeMask(kind) draws the same layout into a second canvas, mapped exactly like the picture:
-     R = glass (1 in an opening), G = the reveal ring round it (for the recess and baked shadow), B = solid wall
+     R = glass (1 in an opening), G = the reveal ring round it, B = baked shade (step 5): under every slab line, round the openings,
+     and on the glass under the head and down the sides of its recess
    facadeMat(kind, o) gives the wall material both building functions used to make themselves, the same key, now carrying
    userData.facade = { kind, spec, mask } for the passes that come next. */
 const FACADE = (() => {
@@ -20637,9 +20640,10 @@ const FACADE = (() => {
   S.mid = { px: [264, 264], win: bays(2, 2, 132, 132, 13, 25, 106, 64), frame: 3, depth: 0.3, reveal: 0x9a9690, room: [2, 2, 5] };
   S.shop = { px: [512, 192], win: bays(4, 1, 128, 0, 8, 70, 112, 110), frame: 3, depth: 0.35, reveal: 0x5a5c5e, room: [4, 1, 7] };
   S.fins = { px: [128, 128], win: [], frame: 0, depth: 0.5, fins: { step: 16, w: 9 }, reveal: 0xd8d8d4 };           /* the fins stand proud, the glass behind */
+  S.old = { px: [128, 128], win: bays(2, 2, 64, 64, 12, 18, 40, 32), frame: 3, depth: 0.3, reveal: 0x77736c, room: [2, 2, 5], tileM: [7, 7] }; /* building() in props.js: every other town (step 8) */
   S.core = { px: [128, 128], win: [], frame: 0, depth: 0 };
   S.mall = { px: [256, 256], win: bays(1, 2, 256, 128, 0, 30, 256, 70), frame: 2, depth: 0.3, glass: true, reveal: 0xa8a49c, room: [2, 2, 8] };
-  for (const k in S) S[k].tile = HGTILE[k];
+  for (const k in S) S[k].tile = S[k].tileM || HGTILE[k];
   return S;
 })();
 const FACMASK = {};
@@ -20650,6 +20654,7 @@ function facadeMask(kind) {
     const r = F.frame; for (const [x, y, ww, hh] of F.win) { g.fillStyle = 'rgb(0,255,0)'; g.fillRect(x - r, y - r, ww + 2 * r, hh + 2 * r); }
     g.globalCompositeOperation = 'source-over'; for (const [x, y, ww, hh] of F.win) { g.fillStyle = 'rgb(255,0,0)'; g.fillRect(x, y, ww, hh); }
     if (F.fins) { g.fillStyle = 'rgb(255,0,0)'; for (let x = 0; x < w; x += F.fins.step) g.fillRect(x + F.fins.w, 0, F.fins.step - F.fins.w, h); }
+    facadeShade(g, w, h, F, kind);
   }, false);
   t.anisotropy = 8; t.userData = { kind }; FACMASK[kind] = t; return t;
 }
@@ -20679,13 +20684,13 @@ vec3 facEmit = vec3(0.0);
 { vec3 p = -vViewPosition, dp1 = dFdx(p), dp2 = dFdy(p); vec2 du1 = dFdx(vMapUv), du2 = dFdy(vMapUv);
   vec3 n = normalize(cross(dp1, dp2)); if (dot(n, p) > 0.0) n = -n;
   vec3 r = normalize(p); float rn = dot(r, n);
-  vec4 mk = texture2D(facMask, vMapUv); vec2 uvS = vMapUv; float reveal = 0.0, useRoom = 0.0; vec4 sampledDiffuseColor0 = vec4(1.0);
-  if (mk.r > 0.5 && rn < -0.05) {
-    float t = min(facDepth / -rn, facDepth * 4.0);
+  vec4 mk = texture2D(facMask, vMapUv); float dist = length(p), facFar = smoothstep(110.0, 190.0, dist), ao = mk.b; vec2 uvS = vMapUv; float reveal = 0.0, useRoom = 0.0; vec4 sampledDiffuseColor0 = vec4(1.0);
+  if (mk.r > 0.5 && rn < -0.05 && facFar < 1.0) {
+    float t = min(facDepth / -rn, facDepth * 4.0) * (1.0 - facFar); /* step 6: past 110 m the recess and the room fade into the flat picture, all of it gone by 190 m */
     vec3 d = r * t; mat3 A = mat3(dp1, dp2, n); mat3 Ai = inverse(A); vec3 c = Ai * d;
     vec2 duv = du1 * c.x + du2 * c.y;
-    vec2 uvG = vMapUv + duv; vec4 mg = texture2D(facMask, uvG);
-    if (mg.r > 0.5) { uvS = uvG;
+    vec2 uvG = vMapUv + duv; vec4 mg = textureGrad(facMask, uvG, du1, du2);
+    if (mg.r > 0.5) { uvS = uvG; ao = mg.b;
       if (facRoom.z > 0.0) { /* step 3: the room behind the glass, a box cols x rows to the tile, facRoom.z metres deep */
         vec3 c2 = Ai * r; vec2 dU = du1 * c2.x + du2 * c2.y; vec3 rd = vec3(dU * facRoom.xy, -rn / facRoom.z);
         vec2 cell = floor(uvG * facRoom.xy); vec3 f = vec3(fract(uvG * facRoom.xy), 0.0);
@@ -20697,43 +20702,156 @@ vec3 facEmit = vec3(0.0);
         else if (th == tt.y) { room = rd.y > 0.0 ? wallC * 1.15 : vec3(0.2, 0.17, 0.14); }            /* ceiling, floor */
         else { room = wallC * 0.7; }                                                                    /* side walls */
         float depthF = clamp(hp.z, 0.0, 1.0); room *= 1.0 - 0.55 * depthF;
-        vec4 gl = texture2D(map, uvG); float lum = dot(gl.rgb, vec3(0.3, 0.59, 0.11));
-        float lit = step(0.91, h), dark = step(h, 0.45);                                                /* some rooms lit, many dark (power's out) */
+        vec4 gl = textureGrad(map, uvG, du1, du2); float lum = dot(gl.rgb, vec3(0.3, 0.59, 0.11));
+        float pic = step(0.3, gl.r - gl.b), lit = max(step(0.91, h), pic), dark = step(h, 0.45) * (1.0 - pic); /* a window drawn lit is lit */                                                /* some rooms lit, many dark (power's out) */
         room *= mix(1.0, 0.18, dark);
         facEmit = lit * room * vec3(0.3, 0.19, 0.09) * (0.55 + 0.45 * facHash(cell + 9.0)) * (1.0 - 0.6 * depthF) * (th == tt.y && rd.y > 0.0 ? 1.4 : 1.0); /* a lamp's warm glow, brightest on the ceiling, falling off to the back */
-        float refl = lum < 0.04 ? 0.0 : 0.45;                                                           /* black panes are broken: no glass */
-        sampledDiffuseColor0 = vec4(mix(room, gl.rgb, refl), 1.0); useRoom = 1.0; facEmit *= 1.0 - refl * 0.6;
+        float refl = lum < 0.008 ? 0.0 : pic > 0.5 ? 0.6 : 0.45;                                                           /* black panes are broken: no glass */
+        sampledDiffuseColor0 = vec4(mix(room, gl.rgb, refl), 1.0); useRoom = 1.0; facEmit *= (1.0 - refl * 0.6) * (1.0 - facFar); sampledDiffuseColor0.rgb = mix(sampledDiffuseColor0.rgb, gl.rgb, facFar);
       }
     } else { reveal = 1.0; }
   }
-  vec4 sampledDiffuseColor = useRoom > 0.5 ? sampledDiffuseColor0 : texture2D(map, uvS);
+  vec4 sampledDiffuseColor = useRoom > 0.5 ? sampledDiffuseColor0 : textureGrad(map, uvS, du1, du2);
   if (reveal > 0.5) sampledDiffuseColor.rgb = facReveal * (0.42 + 0.25 * clamp(1.0 + rn * 2.0, 0.0, 1.0)); /* the recess wall, in its own shade */
+  sampledDiffuseColor.rgb *= ao; /* step 5 */
   diffuseColor *= sampledDiffuseColor; }`);
-  }, 'facDepth2');
+  }, 'facDepth3');
 }
 
-/* ---- step 4 (2026-12-21): what really stands out of the wall, as geometry (static, merged by material: one draw each).
+/* ---- step 4 (2026-12-21): what really stands out of the wall, as geometry (static; see facadeFlush for how they are drawn).
    On the slab line of every floor (where the picture draws it) a band round the building; under some windows an air-con unit
    on its bracket; over a shopfront a ledge under the signs. lx / lz are the building's own width and depth (before yaw). */
-const FACDET = { apt: { band: 0.25, th: 0.22, ac: 0.14 }, mid: { band: 0.15, th: 0.3, ac: 0.1 }, glass: { band: 0.1, th: 0.18 }, mall: { band: 0.12, th: 0.25 } };
+const FACDET = { apt: { band: 0.25, th: 0.22, ac: 0.14 }, mid: { band: 0.15, th: 0.3, ac: 0.1 }, old: { band: 0.12, th: 0.25, ac: 0.08 }, glass: { band: 0.1, th: 0.18 }, mall: { band: 0.12, th: 0.25 } };
 let FACTRIS = 0;
-function facadeDetail(x, z, lx, lz, y0, y1, kind, yaw = 0, shops = false) {
+function facadeDetail(x, z, lx, lz, y0, y1, kind, yaw = 0, shops = false, all = false) {
   const D = FACDET[kind], F = FACADE[kind]; if (SET.quality === 'low') return;
-  if (!(Math.abs(x) < 150 && z > -1150 && z < 700) && !(typeof RT !== 'undefined' && rtDist(x, z) < 150)) return; /* only what the routes pass close by: 한강대로 (RT) and the 한강대교 / 노량진 axis */
+  if (!all && !(Math.abs(x) < 150 && z > -1150 && z < 700) && !(typeof RT !== 'undefined' && rtDist(x, z) < 150)) return; /* only what the routes pass close by: 한강대로 (RT) and the 한강대교 / 노량진 axis */
   const cs = Math.cos(yaw), sn = Math.sin(yaw), at = (ax, az) => [x + ax * cs + az * sn, z - ax * sn + az * cs];
-  const put = (geo, m, ax, y, az) => { const [px, pz] = at(ax, az); const me = hgMesh(geo, m, px, y, pz, { ry: yaw, cast: true }); FACTRIS += geo.index ? geo.index.count / 3 : 12; return me; };
-  if (shops) { const lm = hgMat('fac_ledge', { color: 0x6a6c6e, rough: 0.7, metal: 0.3 }); const y = y0 - 5.2 + 4.12;
-    put(new THREE.BoxGeometry(lx + 1.0, 0.12, 0.5), lm, 0, y, lz / 2 + 0.25); put(new THREE.BoxGeometry(lx + 1.0, 0.12, 0.5), lm, 0, y, -lz / 2 - 0.25);
-    put(new THREE.BoxGeometry(0.5, 0.12, lz), lm, lx / 2 + 0.25, y, 0); put(new THREE.BoxGeometry(0.5, 0.12, lz), lm, -lx / 2 - 0.25, y, 0); }
+  const put = (sz, col, ax, y, az) => { const [px, pz] = at(ax, az); FACTRIS += 12; if (HGR) { hgMesh(new THREE.BoxGeometry(...sz), hgMat('fac_piece' + col, { color: col, rough: 0.85 }), px, y, pz, { ry: yaw }); return; } facadeQueue().push([px, y, pz, yaw, ...sz, col]); };
+  if (shops) { const lm = 0x6a6c6e; const y = y0 - 5.2 + 4.12;
+    put([lx + 1.0, 0.12, 0.5], lm, 0, y, lz / 2 + 0.25); put([lx + 1.0, 0.12, 0.5], lm, 0, y, -lz / 2 - 0.25);
+    put([0.5, 0.12, lz], lm, lx / 2 + 0.25, y, 0); put([0.5, 0.12, lz], lm, -lx / 2 - 0.25, y, 0); }
   if (!D) return;
-  const fh = F.tile[1] / (kind === 'mall' ? 2 : 2), bm = hgMat('fac_band_' + kind, { color: F.reveal, rough: 0.9 }), b = D.band;
-  const gs = new THREE.BoxGeometry(lx + 2 * b, D.th, lz + 2 * b); /* one slab through the building: only its rim shows */
+  const fh = F.tile[1] / (kind === 'mall' ? 2 : 2), bm = F.reveal, b = D.band;
+  const gs = [lx + 2 * b, D.th, lz + 2 * b]; /* one slab through the building: only its rim shows */
   for (let y = y0 + fh; y < y1 - 0.6; y += fh) put(gs, bm, 0, y, 0);
-  if (D.ac) { const am = hgMat('fac_ac', { color: 0xc9c9c2, rough: 0.6, metal: 0.2 }), ag = new THREE.BoxGeometry(0.85, 0.6, 0.32), bw = F.tile[0] / 2;
+  if (D.ac) { const am = 0xc9c9c2, ag = [0.85, 0.6, 0.32], bw = F.tile[0] / 2;
     for (const [len, sideAx, sgn] of [[lx, 'z', 1], [lx, 'z', -1], [lz, 'x', 1], [lz, 'x', -1]]) {
-      const n = Math.floor(len / bw); for (let i = 0; i < n; i++) for (let y = y0; y < y1 - fh; y += fh) { if (Math.random() > D.ac) continue;
+      const n = Math.floor(len / bw); for (let i = 0; i < n; i++) for (let y = shops ? y0 : y0 + fh; y < y1 - fh; y += fh) { if (Math.random() > D.ac) continue;
         const u = -len / 2 + (i + 0.5) * bw + rand(-0.6, 0.6), yy = y + 0.45;
         if (sideAx === 'z') put(ag, am, u, yy, sgn * (lz / 2 + 0.18)); else put(ag, am, sgn * (lx / 2 + 0.18), yy, u); } } }
+}
+
+/* step 5: the shade the light never reaches, baked into the mask's blue once per kind (costs nothing to draw) */
+function facadeShade(g, w, h, F, kind) {
+  const I = g.getImageData(0, 0, w, h), D = I.data, B = new Float32Array(w * h).fill(1), pm = h / F.tile[1], px = w / F.tile[0], band = FACDET[kind];
+  const mul = (x, y, k) => { x = (x + w) % w; y = (y + h) % h; B[y * w + x] *= k; };
+  if (band || kind === 'shop') { const rows = kind === 'shop' ? [Math.round(h * (1 - 4.12 / 6))] : [0, h / 2], L = Math.round(0.7 * pm); /* under each slab line (the shop's ledge) */
+    for (const y0 of rows) for (let j = 0; j < L; j++) { const k = 1 - 0.42 * Math.pow(1 - j / L, 2); for (let x = 0; x < w; x++) mul(x, Math.round(y0) + j, k); } }
+  for (const [x0, y0, ww, hh] of F.win) { const r = Math.max(2, Math.round(0.22 * px)), T = Math.max(3, 0.55 * pm), Q = Math.max(2, 0.3 * px);
+    for (let y = -r; y < hh + r; y++) for (let x = -r; x < ww + r; x++) { const inX = x >= 0 && x < ww, inY = y >= 0 && y < hh;
+      if (inX && inY) mul(x0 + x, y0 + y, (1 - 0.5 * Math.pow(Math.max(0, 1 - y / T), 1.5)) * (1 - 0.3 * Math.pow(Math.max(0, 1 - Math.min(x, ww - 1 - x) / Q), 1.5)));
+      else { const d = Math.hypot(inX ? 0 : x < 0 ? -x : x - ww + 1, inY ? 0 : y < 0 ? -y : y - hh + 1); if (d < r) mul(x0 + x, y0 + y, 1 - 0.2 * (1 - d / r)); } } }
+  for (let i = 0; i < w * h; i++) D[i * 4 + 2] = B[i] * 255; g.putImageData(I, 0, 0);
+}
+/* step 8: building() in props.js, the block every other town is made of (회령, 무산, 수도, 평양, 인천), gets the same windows */
+function facadeOld(m) { if (!m.userData.facade) { m.userData.facade = { kind: 'old', spec: FACADE.old, mask: facadeMask('old') }; facadeDepth(m); } return m; }
+/* step 6: the standing-out pieces are boxes of one material, instanced by 120 m cell of the map: a cell out of view is not drawn (in
+   the shadow pass too), nor one past 300 m, where a band is under a pixel and the shade baked under it carries the line on */
+let FACQ = null, FACBOX = null;
+function facadeQueue() { if (!FACQ || FACQ.world !== G.world) { FACQ = []; FACQ.world = G.world; } return FACQ; }
+function facadeFlush() {
+  if (!FACQ || FACQ.world !== G.world || !FACQ.length) return; const cells = new Map(); for (const p of FACQ) { const k = Math.floor(p[0] / 120) + ',' + Math.floor(p[2] / 120); (cells.get(k) || cells.set(k, []).get(k)).push(p); } FACQ = null;
+  if (!FACBOX) { FACBOX = new THREE.BoxGeometry(1, 1, 1); FACBOX.userData.keep = true; }
+  const m = mat('fac_piece', { color: 0xffffff, rough: 0.85 }), d = new THREE.Object3D(), c = new THREE.Color(), parts = [], world = G.world;
+  for (const L of cells.values()) { const im = new THREE.InstancedMesh(FACBOX, m, L.length); L.forEach((p, i) => { d.position.set(p[0], p[1], p[2]); d.rotation.y = p[3]; d.scale.set(p[4], p[5], p[6]); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, c.set(p[7])); });
+    im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); world.add(im); parts.push(im); }
+  G.updaters.push(() => { for (const im of parts) { const b = im.boundingSphere; im.visible = b.center.distanceTo(camera.position) < 300 + b.radius; } });
+}
+
+/* ================= the beach (2026-12-22): real-looking sand, and a wash that runs up it and leaves it wet =================
+   sandMaps()   one tile of sand worked out as a height field (wind ripples that wander and break up, trodden hollows, grain), its colour
+                (grain by grain, damp hollows darker, shell flecks) and a normal map from the same heights. Its own random numbers, so the
+                map's come out as ever.
+   beachWet(m)  patches a terrain material: per pixel, how high the ground is over the still water decides when each wave covers it and
+                how long ago it left. Under the wash: a thin sheet of water with foam on its lip and lace behind it. Just left: a mirror
+                sheen of the sky that dulls over a few seconds as the water sinks in. Up to where the waves reach: dark damp sand.
+                No meshes, no draw calls. */
+let SANDM = null;
+function sandMaps() {
+  if (SANDM) return SANDM; const N = 512; let s = 1234567; const R = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+  const grid = (n) => { const g = new Float32Array(n * n); for (let i = 0; i < g.length; i++) g[i] = R(); return (x, y) => { const fx = x / N * n, fy = y / N * n, ix = Math.floor(fx), iy = Math.floor(fy); let u = fx - ix, v = fy - iy; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); const X = ix % n, Y = iy % n, X1 = (X + 1) % n, Y1 = (Y + 1) % n; const a = g[Y * n + X], b = g[Y * n + X1], c = g[Y1 * n + X], d = g[Y1 * n + X1]; return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; }; };
+  const n4 = grid(4), n7 = grid(7), n16 = grid(16), n40 = grid(40), n110 = grid(110), H = new Float32Array(N * N), G1 = new Float32Array(N * N);
+  const pits = []; for (let i = 0; i < 26; i++) pits.push([R() * N, R() * N, 9 + R() * 10, 0.55 + R() * 0.35, R() * Math.PI]); /* old footprints, half filled in */
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const w = n4(x, y), k = Math.max(0, Math.min(1, (n7(x, y) - 0.38) * 3.2)); /* the ripples come and go */
+    const ph = (y / N) * 26 * TAU + n7(y, x) * 9 + n16(x, y) * 3.2; const rp = Math.pow(0.5 + 0.5 * Math.sin(ph), 1.6);
+    const gr = R(); G1[y * N + x] = gr; H[y * N + x] = w * 0.5 + n16(x, y) * 0.32 + n40(x, y) * 0.2 + n110(x, y) * 0.1 + rp * k * 0.2 + gr * 0.05; }
+  for (const [px, py, r, q, a] of pits) { const ca = Math.cos(a), sa = Math.sin(a), e = Math.ceil(r * 1.9); for (let j = -e; j <= e; j++) for (let i = -e; i <= e; i++) { const u = (i * ca + j * sa) / r, v = (-i * sa + j * ca) / (r * q), d = Math.sqrt(u * u + v * v); if (d > 1.8) continue; const at = ((Math.round(py + j) + N) % N) * N + (Math.round(px + i) + N) % N; H[at] += d < 1 ? -0.17 * (1 - d * d) : 0.05 * Math.sin((d - 1) / 0.8 * Math.PI); } }
+  const cv = () => { const c = document.createElement('canvas'); c.width = c.height = N; return c; }, c = cv(), nc = cv(), g = c.getContext('2d'), ng = nc.getContext('2d'), I = g.createImageData(N, N), J = ng.createImageData(N, N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, h = H[i], hx = H[y * N + (x + 1) % N] - H[y * N + (x + N - 1) % N], hy = H[((y + 1) % N) * N + x] - H[((y + N - 1) % N) * N + x];
+    const av = (H[y * N + (x + 5) % N] + H[y * N + (x + N - 5) % N] + H[((y + 5) % N) * N + x] + H[((y + N - 5) % N) * N + x]) / 4, cav = Math.max(-0.12, Math.min(0.12, h - av)); /* hollows hold the dark grains */
+    const m = n4(y, x), gr = G1[i] - 0.5, l = 1 + cav * 1.1 + gr * 0.17 + (n16(y, x) - 0.5) * 0.1; let r = (182 + m * 12) * l, gg = (170 + m * 10) * l, b = (147 + m * 6) * l;
+    const q = R(); if (q < 0.012) { r *= 0.55; gg *= 0.54; b *= 0.55; } else if (q > 0.9965) { r = 232; gg = 226; b = 212; }
+    I.data[i * 4] = r; I.data[i * 4 + 1] = gg; I.data[i * 4 + 2] = b; I.data[i * 4 + 3] = 255;
+    let nx = -hx * 5, ny = hy * 5; const L = Math.hypot(nx, ny, 1); J.data[i * 4] = (nx / L * 0.5 + 0.5) * 255; J.data[i * 4 + 1] = (ny / L * 0.5 + 0.5) * 255; J.data[i * 4 + 2] = (1 / L * 0.5 + 0.5) * 255; J.data[i * 4 + 3] = 255; }
+  g.putImageData(I, 0, 0); ng.putImageData(J, 0, 0);
+  const mk = (cc, srgb) => { const t = new THREE.CanvasTexture(cc); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  return (SANDM = { map: mk(c, true), n: mk(nc, false) });
+}
+/* o.sea = the sea's colour, o.y = still water, o.a = how high up the sand the biggest waves run (metres of height), o.z = [z0, z1] the strip it works in */
+function beachWet(m, o) {
+  const sm = sandMaps(), T = { value: 0 }; m.normalMap = sm.n; m.normalScale.set(0.8, 0.8);
+  shaderPatch(m, (s) => {
+    s.uniforms.bT = T; s.uniforms.bSea = { value: new THREE.Color(o.sea) }; s.uniforms.bW = { value: new THREE.Vector4(o.y, o.a, o.z[0], o.z[1]) };
+    s.vertexShader = 'varying vec3 vBP;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvBP = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    s.fragmentShader = `uniform float bT; uniform vec4 bW; uniform vec3 bSea; varying vec3 vBP;
+float bH(vec2 p) { return fract(sin(dot(p, vec2(41.3, 289.1))) * 9973.13); }
+float bN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bH(i), bH(i + vec2(1, 0)), f.x), mix(bH(i + vec2(0, 1)), bH(i + vec2(1, 1)), f.x), f.y); }
+float bCell(vec2 p) { vec2 i = floor(p), f = fract(p); float a = 9.0, b = 9.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y), q = g + vec2(bH(i + g), bH(i + g + 17.0)) - f; float d = dot(q, q); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return sqrt(b) - sqrt(a); } /* 0 on the walls between bubbles */
+` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+float bSheen = 0.0, bDamp = 0.0, bFilm = 0.0, bFoam = 0.0;
+{ vec2 q = vBP.xz; float far = clamp(length(vViewPosition) / 60.0, 0.0, 1.0);
+  diffuseColor.rgb *= 0.86 + 0.28 * mix(bN(q * 0.09), bN(q * 0.31 + 7.0), 0.4); /* broad light and dark, so the tile never shows */
+  float inZ = step(bW.z, q.y) * step(q.y, bW.w), e = vBP.y - bW.x;
+  if (inZ > 0.5 && e < bW.y * 1.7) {
+    const float P = 7.5; float t = bT / P + bN(vec2(q.x * 0.011, 3.0)) * 1.6; /* the crests come in at a slant, never all along the shore at once */
+    float wob = (bN(q * 0.16) - 0.5) * 0.24 + (bN(q * 0.7) - 0.5) * 0.09, since = 99.0, hi = 0.0;
+    for (int k = 0; k < 4; k++) { float w = floor(t) - float(k), f = t - w; /* this wave and the three before it */
+      float A = bW.y * (0.45 + 0.55 * bN(vec2(q.x * 0.035 + w * 5.7, w * 1.31))) * (1.0 + wob), x = clamp(e / A, 0.0, 1.0); if (e > A) continue;
+      hi = max(hi, (1.0 - x * 0.35) * (1.0 - smoothstep(0.84, 1.0, x)));
+      float up = f < 0.26 ? sin(f / 0.26 * 1.5708) : 1.0 - pow(min((f - 0.26) / 0.7, 1.0), 1.7), out0 = 0.26 + 0.7 * pow(max(1.0 - x, 0.0), 1.0 / 1.7); /* up fast, back slowly; out0 = when it leaves this height */
+      if (k == 0 && up * A > e) { float d = (up * A - e) / bW.y; bFilm = 1.0; float lip = 1.0 - smoothstep(0.0, f < 0.26 ? 0.13 : 0.05, d); /* the lip is thick going up, a thin line drawing back */
+        vec2 lq = q + (vec2(bN(q * 1.9), bN(q * 1.9 + 31.0)) - 0.5) * 0.9 + (vec2(bN(q * 6.0), bN(q * 6.0 + 11.0)) - 0.5) * 0.22; lq.y += f * 1.1; /* torn, uneven lace: a coarse web and a fine one inside it */
+        float web = 1.0 - smoothstep(0.0, 0.1, bCell(lq * vec2(1.7, 2.6))); web = max(web, 0.55 * (1.0 - smoothstep(0.0, 0.16, bCell(lq * vec2(5.0, 7.0) + 3.0))));
+        float lace = web * (1.0 - smoothstep(0.05, 0.6, d)) * smoothstep(0.38, 0.72, bN(q * 0.5 + f) * 0.7 + bN(q * 2.1) * 0.3) * (f < 0.26 ? 0.8 : 0.65 * (1.0 - f)) * (1.0 - far);
+        bFoam = clamp(lip * (0.35 + 0.7 * bN(q * 4.0 + f * 3.0)) + lace, 0.0, 1.0); since = 0.0; }
+      else if (f > out0) since = min(since, (f - out0) * P); }
+    bDamp = max(hi, bFilm); bDamp *= bFilm > 0.5 ? 1.0 : 1.0 - 0.45 * smoothstep(3.0, 26.0, since);
+    bDamp = max(bDamp, smoothstep(bW.y * 1.35, bW.y * 0.75, e * (1.0 + wob * 2.0)) * 0.5); /* the tide mark above the last waves */
+    bSheen = bFilm > 0.5 ? 1.0 : exp(-since / 4.5) * smoothstep(0.1, 0.5, hi); /* the shine sinks into the sand */
+    bSheen *= bFilm > 0.5 ? 1.0 : 0.65 + 0.35 * bN(q * 1.3);
+    vec3 dry = diffuseColor.rgb; diffuseColor.rgb = mix(dry, dry * dry * 0.8 + dry * vec3(0.13, 0.14, 0.16), bDamp * 0.92); /* wet sand: darker, deeper */
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.72, 0.84, 0.88) + vec3(0.012, 0.022, 0.026), bFilm * 0.7);
+    diffuseColor.rgb = mix(diffuseColor.rgb, bSea, bFilm * 0.92 * (1.0 - smoothstep(0.0, bW.y * 0.42, e))); /* deeper towards the sea, into its own colour */
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.81, 0.8), bFoam * 0.9); } }`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+roughnessFactor = mix(mix(roughnessFactor, 0.62, bDamp), 0.13, bSheen * (1.0 - bFoam));`)
+      .replace('#include <normal_fragment_maps>', `vec3 bFlat = normal;
+#include <normal_fragment_maps>
+normal = normalize(mix(normal, bFlat, max(bSheen * 0.86, bDamp * 0.45)));`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+#ifdef USE_FOG
+{ vec3 vd = normalize(vViewPosition); float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(vd, normal), 0.0, 1.0), 4.0); totalEmissiveRadiance += fogColor * fr * bSheen * (1.0 - bFoam) * (bFilm > 0.5 ? 0.1 : 0.3); } /* the environment map gives most of the sky in it; this lifts the grazing view a little */
+#endif`);
+  }, 'beach');
+  G.updaters.push(() => { T.value = G.time; });
+}
+/* the landing beaches (G.noWade): the edge of the sea is as far as he goes. One way only: from the shallows he can always come ashore, and
+   along the water's edge he slides instead of sticking */
+function shoreStop(x0, z0) {
+  const lim = G.waterY, g0 = G.groundAt(x0, z0), deeper = (x, z) => { const g = G.groundAt(x, z); return g < lim && g < g0 - 1e-5; };
+  if (P.pos.y > lim + 1.5 || !deeper(P.pos.x, P.pos.z)) return; /* (on a deck or a ramp over the water: not wading) */
+  if (!deeper(P.pos.x, z0)) { P.pos.z = z0; P.vel.z = 0; } else if (!deeper(x0, P.pos.z)) { P.pos.x = x0; P.vel.x = 0; } else { P.pos.x = x0; P.pos.z = z0; P.vel.x = P.vel.z = 0; }
 }
 
 /* ---------- the route north of 신용산: straight legs joined by easy curves (real bearings, 한강대로 → 세종대로) ----------

@@ -97,7 +97,7 @@ function rubble(x, z, s = 1) {
 function building(x, z, w, d, h, o = {}) {
   const y = o.y ?? G.groundAt(x, z); const hue = o.hue ?? pick([30, 200, 40, 210, 20]);
   const fm = mat(`fac_${hue}_${o.lit ?? 0.08}_${o.broken ?? 0.25}`, { map: `facade:${hue}:${o.lit ?? 0.08}:${o.broken ?? 0.25}` });
-  addBox(x, y, z, w, h, d, fm, { tile: 7 });
+  facadeOld(fm); addBox(x, y, z, w, h, d, fm, { tile: 7 }); if (h > 6) facadeDetail(x, z, w, d, y, y + h, 'old', 0, false, true);
   addBox(x, y + h, z, w + 0.3, 0.6, d + 0.3, MT.concreteD(), { collide: false, tile: 3 });
   if (o.snowRoof) addBox(x, y + h + 0.6, z, w, 0.15, d, MT.snowM(), { collide: false, cast: false });
   if (o.ruin) { for (let i = 0; i < 4; i++) { const bw = rand(2, w * 0.4), bh = rand(2, 6); addBox(x + rand(-w / 2 + bw / 2, w / 2 - bw / 2), y + h, z + rand(-d / 2 + 1, d / 2 - 1), bw, bh, rand(1, d * 0.5), fm, { tile: 7, collide: false }); } }
@@ -223,11 +223,11 @@ function roadStrip(x, z, w, len, rot = 0, y, o = {}) {
   }
   const m = addMesh(boxGeo(w, 0.04, len), MT.road(), x, (y ?? G.groundAt(x, z)) + 0.02, z, { rot: [0, rot, 0], cast: false }); const uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * len / 20); return m; }
 /* water plane */
-function waterPlane(x, z, w, d, y, col = 0x2a3a44, waves = false) {
+function waterPlane(x, z, w, d, y, col = 0x2a3a44, waves = false, shore = null) { /* shore: z of a beach on its -z side; the swell dies down over the last 70 m, the wash on the sand takes over (beachWet) */
   const geo = new THREE.PlaneGeometry(w, d, waves ? 80 : 1, waves ? 80 : 1); geo.rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(col).multiplyScalar(1.45), roughness: 0.3, metalness: 0.15, transparent: true, opacity: 0.93, side: THREE.DoubleSide }));
   m.position.set(x, y, z); m.receiveShadow = true; G.world.add(m);
-  if (waves) { const base = geo.attributes.position.array.slice(); G.updaters.push(() => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const bx = base[i * 3] + x, bz = base[i * 3 + 2] + z; p.setY(i, Math.sin(bx * 0.08 + G.time * 1.1) * 0.35 + Math.sin(bz * 0.11 + G.time * 0.8) * 0.3 + Math.sin((bx + bz) * 0.3 + G.time * 2) * 0.08); } p.needsUpdate = true; geo.computeVertexNormals(); }); }
+  if (waves) { const base = geo.attributes.position.array.slice(); G.updaters.push(() => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const bx = base[i * 3] + x, bz = base[i * 3 + 2] + z; p.setY(i, (shore === null ? 1 : 0.1 + 0.9 * clamp((bz - shore - 12) / 70, 0, 1)) * (Math.sin(bx * 0.08 + G.time * 1.1) * 0.35 + Math.sin(bz * 0.11 + G.time * 0.8) * 0.3 + Math.sin((bx + bz) * 0.3 + G.time * 2) * 0.08)); } p.needsUpdate = true; geo.computeVertexNormals(); }); }
   return m;
 }
 /* distant city silhouettes (cheap) */

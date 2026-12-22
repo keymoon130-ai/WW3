@@ -341,8 +341,8 @@ function gsHills() {
 /* ---------------- the whole map ---------------- */
 function buildGoseongTown() {
   G.groundAt = gsGround; G.gsB = []; G.gsCut = false; G.gsShopI = -1;
-  buildTerrain(1800, 280, 'sand', 6, 0xc4bca4, 0, -150);
-  waterPlane(0, 420, 2400, 820, -0.3, 0x24485a, true); G.waterY = -0.3;
+  { const t = buildTerrain(1800, 280, 'sand', 6, 0xc4bca4, 0, -150); t.material = t.material.clone(); beachWet(t.material, { y: -0.3, a: 0.55, sea: 0x2c566a, z: [-20, 60] }); }
+  waterPlane(0, 420, 2400, 820, -0.3, 0x24485a, true, 10); G.waterY = -0.3; G.noWade = true;
   gsFlat(-400, -480, 400, -46, mat('gstownground', { map: 'concrete', color: 0x8a8882 }), 0.01, 6); // pavement and packed earth under the whole town
   gsSeafront();
   gsStreet(-6.5, -470, 6.5, -46, false); gsStreet(-400, -269, 400, -255, true); gsStreet(-400, -379, 400, -365, true);
