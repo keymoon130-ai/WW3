@@ -28,6 +28,8 @@ models/04-wheeled.js
 models/05-helicopters.js
 models/05c-surion.js
 models/05e-hind.js
+models/05f-blackhawk.js
+models/05d-airkit.js
 models/05d-osprey.js
 models/06-naval.js
 models/07-acv.js

@@ -9,17 +9,40 @@
 let HIND_T = null; const HIND_BOOM = 2.2; /* the tail boom this much longer than the real one (the user likes the long tail) */
 /* a hull lofted through key sections [z, w, h, yc, n] (filled in smoothly between them), each section plane leaning back by `lean`;
    keep(z, deg) picks the faces (deg: 0 right, 90 up), so panes and frames are cut from one shape along its own grid */
-function hindLoft(keys, o = {}) {
-  const { sub = 3, rs = 36, lean = 0, keep = null, grow = 0, caps = true } = o, secs = [];
+function loftSecs(keys, sub = 3, at = null) { let secs = [];
   const cr = (a, b, c, d, t) => { const m0 = (c - a) / 2, m1 = (d - b) / 2, t2 = t * t, t3 = t2 * t; return (2 * t3 - 3 * t2 + 1) * b + (t3 - 2 * t2 + t) * m0 + (-2 * t3 + 3 * t2) * c + (t3 - t2) * m1; };
   for (let i = 0; i < keys.length - 1; i++) { const a = keys[Math.max(0, i - 1)], b = keys[i], c = keys[i + 1], d = keys[Math.min(keys.length - 1, i + 2)];
     for (let j = 0; j < sub; j++) { const t = j / sub, s = [lerp(b[0], c[0], t)]; for (let q = 1; q < 5; q++) { const lo = Math.min(b[q], c[q]), hi = Math.max(b[q], c[q]), pad = (hi - lo) * 0.1; s.push(clamp(cr(a[q], b[q], c[q], d[q], t), lo - pad, hi + pad)); } secs.push(s); } }
   secs.push(keys[keys.length - 1].slice());
+  if (at) { /* sections put in exactly at these z, so an opening's edges fall on them */ for (const z of at) { const i = secs.findIndex((s) => s[0] > z); if (i < 1 || z - secs[i - 1][0] < 1e-4) continue; const a = secs[i - 1], b = secs[i], t = (z - a[0]) / (b[0] - a[0]); secs.splice(i, 0, a.map((v, q) => lerp(v, b[q], t))); } }
+  return secs;
+}
+function hindLoft(keys, o = {}) {
+  const { sub = 3, rs = 36, lean = 0, keep = null, grow = 0, caps = true, at = null } = o, secs = loftSecs(keys, sub, at);
   const pos = [], idx = [], N = secs.length;
   for (const [z, w, h, yc, n] of secs) for (let k = 0; k <= rs; k++) { const a = k / rs * TAU, c = Math.cos(a), s = Math.sin(a), e = 2 / n, y = yc + (h / 2 + grow) * Math.sign(s) * Math.pow(Math.abs(s), e); pos.push((w / 2 + grow) * Math.sign(c) * Math.pow(Math.abs(c), e), y, z + (y - yc) * lean); }
   for (let i = 0; i < N - 1; i++) for (let k = 0; k < rs; k++) { if (keep && !keep((secs[i][0] + secs[i + 1][0]) / 2, (k + 0.5) / rs * 360)) continue; const a = i * (rs + 1) + k, b = a + rs + 1; idx.push(a, a + 1, b, b, a + 1, b + 1); }
   if (caps) for (const [i, first] of [[0, true], [N - 1, false]]) { const ci = pos.length / 3; pos.push(0, secs[i][3], secs[i][0]); for (let k = 0; k < rs; k++) { const a = i * (rs + 1) + k; first ? idx.push(ci, a + 1, a) : idx.push(ci, a, a + 1); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/* short hands for building parts under a group */
+function airKit(par) {
+  const add = (g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, p = par) => mk(p, g, m, x, y, z, rx, ry, rz);
+  return { add, box: (w, h, d, m, x, y, z, rx, ry, rz, p) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rx, ry, rz, p), cyl: (r0, r1, L, m, x, y, z, rx, ry, rz, s = 16, p) => add(new THREE.CylinderGeometry(r0, r1, L, s), m, x, y, z, rx, ry, rz, p),
+    ball: (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const g = new THREE.SphereGeometry(r, r > 0.25 ? 22 : 12, r > 0.25 ? 14 : 8); g.scale(sx, sy, sz); return add(g, m, x, y, z); } };
+}
+/* a round bar from a to b */
+function airRod(add, r, m, a, b, s = 12) { const d = b.clone().sub(a), c = add(new THREE.CylinderGeometry(r, r, d.length(), s), m); c.position.copy(a).addScaledVector(d, 0.5); c.quaternion.setFromUnitVectors(v3(0, 1, 0), d.normalize()); return c; }
+/* everything under g into one mesh per material (panes and markings too); the painted parts take their place on the paint's side picture:
+   uvAt(point, lies flat) → [u, v] */
+function airBake(g, paint, uvAt, shadow) {
+  g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), L = []; g.traverse((o) => { if (o.isMesh) L.push(o); });
+  for (const o of L) { if (o.parent === g) continue; const m4 = inv.clone().multiply(o.matrixWorld); o.parent.remove(o); m4.decompose(o.position, o.quaternion, o.scale); g.add(o); }
+  for (const c of g.children.slice()) if (!c.isMesh) g.remove(c);
+  for (const o of L) { if (o.material !== paint) continue; o.updateMatrix(); const p = o.geometry.attributes.position, n = o.geometry.attributes.normal, uv = o.geometry.attributes.uv, q = v3(), u = v3(), nm = new THREE.Matrix3().getNormalMatrix(o.matrix); let top = 0; for (let i = 0; i < p.count; i++) top += Math.abs(u.fromBufferAttribute(n, i).applyMatrix3(nm).normalize().y);
+    const flat = top / p.count > 0.75; for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i).applyMatrix4(o.matrix); const [a, b] = uvAt(q, flat); uv.setXY(i, a, b); } }
+  const tr = new Set(L.map((o) => o.material).filter((m) => m.transparent)); tr.forEach((m) => { m.transparent = false; }); mergeLocal(g); tr.forEach((m) => { m.transparent = true; });
+  g.traverse((o) => { if (o.isMesh) { o.castShadow = shadow && !o.material.transparent; o.receiveShadow = true; } });
 }
 /* the paint: the whole side of the aircraft on one picture (18 m by 5 m): two greens and a sand in soft patches, the pale blue belly,
    panel lines and rivets, streaks, soot behind the exhausts */
@@ -50,10 +73,7 @@ function hindBuild() {
     rub: mat('rubber', { color: 0x202020, rough: 1 }), suit: mat('hindSuit', { color: 0x4a4e40, rough: 0.95 }), helm: mat('hindHelm', { color: 0xa8aaa2, rough: 0.5 }), lampR: mat('surRed', { color: 0x400808, emissive: 0xff2010, ei: 1.4 }), lampG: mat('surGrn', { color: 0x083008, emissive: 0x20ff40, ei: 1.2 }),
     face: surDecal('hindPodFace', 128, 128, (x) => { x.fillStyle = '#4c5240'; x.beginPath(); x.arc(64, 64, 63, 0, TAU); x.fill(); x.fillStyle = '#0b0c0b'; for (const [n, r] of [[1, 0], [6, 23], [13, 48]]) for (let i = 0; i < n; i++) { const a = i / n * TAU; x.beginPath(); x.arc(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, 9.5, 0, TAU); x.fill(); } }),
   };
-  const add = (g, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, p = body) => mk(p, g, m, x, y, z, rx, ry, rz);
-  const box = (w, h, d, m, x, y, z, rx, ry, rz, p) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z, rx, ry, rz, p);
-  const cyl = (r0, r1, L, m, x, y, z, rx, ry, rz, s = 16, p) => add(new THREE.CylinderGeometry(r0, r1, L, s), m, x, y, z, rx, ry, rz, p);
-  const ball = (r, m, x, y, z, sx = 1, sy = 1, sz = 1) => { const g = new THREE.SphereGeometry(r, r > 0.25 ? 22 : 12, r > 0.25 ? 14 : 8); g.scale(sx, sy, sz); return add(g, m, x, y, z); };
+  const { add, box, cyl, ball } = airKit(body);
   /* the hull: a blunt nose, flat cabin sides, a long tapering boom */
   add(hindLoft([[-5.98, 0.5, 0.56, -0.5, 2.2], [-5.9, 0.88, 0.9, -0.5, 2.5], [-5.6, 1.14, 1.22, -0.47, 2.8], [-4.9, 1.34, 1.5, -0.43, 3], [-4.0, 1.46, 1.74, -0.36, 3.1], [-3.2, 1.6, 2.06, -0.22, 3.4], [-2.4, 1.7, 2.36, -0.1, 3.8], [-1.6, 1.76, 2.52, -0.02, 4.2],
     [2.0, 1.76, 2.52, -0.02, 4.2], [2.9, 1.66, 2.3, 0.08, 3.7], [3.9, 1.36, 1.8, 0.29, 3.1], [5.2, 1.0, 1.22, 0.5, 2.5], [8.8, 0.56, 0.68, 0.68, 2.2], [10.3, 0.4, 0.5, 0.76, 2]], { rs: 40 }), PT_);
@@ -130,12 +150,9 @@ function hindBuild() {
   const star = surDecal('hindStar', 128, 128, (x) => { const s = (r, c) => { x.fillStyle = c; x.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r * 0.4 : r; x.lineTo(64 + Math.cos(a) * q, 68 + Math.sin(a) * q); } x.fill(); }; s(63, '#a83028'); s(56, '#e2ddd0'); s(48, '#a3231d'); }), num = surText('hindNum', '72', 128, 96, 'bold 88px sans-serif', '#b8a13c');
   for (const s of [-1, 1]) for (const [m, w, h, x, y, z, ry] of [[star, 0.72, 0.72, 0.735, 0.45, 3.86, 0.24], [star, 0.5, 0.5, 0.125, 2.0, 10.48, 0], [num, 0.62, 0.48, 0.895, 0.98, 1.75, 0]]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(s * x, y, z); q.rotation.y = s * (Math.PI / 2 - ry); body.add(q); }
   /* everything into one mesh per material; the painted parts take their place on the side picture (flat ones from above) */
-  for (const g of [body, rotor, tail]) { g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), L = []; g.traverse((o) => { if (o.isMesh) L.push(o); });
-    for (const o of L) { if (o.parent === g) continue; const m4 = inv.clone().multiply(o.matrixWorld); o.parent.remove(o); m4.decompose(o.position, o.quaternion, o.scale); g.add(o); }
-    for (const c of g.children.slice()) if (!c.isMesh) g.remove(c);
-    for (const o of L) { if (o.material !== PT_) continue; o.updateMatrix(); const p = o.geometry.attributes.position, n = o.geometry.attributes.normal, uv = o.geometry.attributes.uv, q = v3(), u = v3(); const nm = new THREE.Matrix3().getNormalMatrix(o.matrix); let top = 0; for (let i = 0; i < p.count; i++) top += Math.abs(u.fromBufferAttribute(n, i).applyMatrix3(nm).normalize().y);
-      const flat = top / p.count > 0.75; for (let i = 0; i < p.count; i++) { q.fromBufferAttribute(p, i).applyMatrix4(o.matrix); uv.setXY(i, (q.z + 6.6) / 18, ((flat ? 0.3 + Math.abs(q.x) * 0.8 : q.y + Math.max(0, 0.5 - Math.abs(q.x)) * 0.25) + 1.7) / 5); } }
-    const tr = new Set(L.map((o) => o.material).filter((m) => m.transparent)); tr.forEach((m) => { m.transparent = false; }); mergeLocal(g); if (g === body) for (const o of g.children) { const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + HIND_BOOM * smooth(clamp((p.getZ(i) - 4.6) / 4, 0, 1))); p.needsUpdate = true; o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere(); } /* the boom drawn out, the fin and stabilisers moved back whole */ tr.forEach((m) => { m.transparent = true; }); /* the panes and the markings are merged too */ g.traverse((o) => { if (o.isMesh) { o.castShadow = g === body && !o.material.transparent; o.receiveShadow = true; } }); }
+  const uvAt = (q, top) => [(q.z + 6.6) / 18, ((top ? 0.3 + Math.abs(q.x) * 0.8 : q.y + Math.max(0, 0.5 - Math.abs(q.x)) * 0.25) + 1.7) / 5];
+  for (const g of [body, rotor, tail]) airBake(g, PT_, uvAt, g === body);
+  for (const o of body.children) { const p = o.geometry.attributes.position; for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + HIND_BOOM * smooth(clamp((p.getZ(i) - 4.6) / 4, 0, 1))); p.needsUpdate = true; o.geometry.computeBoundingBox(); o.geometry.computeBoundingSphere(); } /* the boom drawn out, the fin and stabilisers moved back whole */
   tail.position.z += HIND_BOOM;
   return { root, body, rotor, tail, disc };
 }

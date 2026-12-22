@@ -88,7 +88,7 @@ defMission({
         S.fade(0, 1.5);
         // fighters launching off the runway
         const launch = S.every(14, () => jetPass([300, 2, -160], [-500, 120, -160], { speed: 120 }));
-        S.later(3, () => new Vehicle('heli', 300, 200, { team: 'ally', armed: false, invuln: true, path: [[100, 40, 0], [-150, 35, -40], [-400, 60, -100]], speed: 30 }));
+        S.later(3, () => new Vehicle('heli', 300, 200, { team: 'ally', livery: 'us', armed: false, invuln: true, path: [[100, 40, 0], [-150, 35, -40], [-400, 60, -100]], speed: 30 }));
         await S.say('서한준', '(캠프 험프리스. 살아남은 부대는 전부 여기로 왔다.)', { dur: 3 });
         // a breather before the briefing: the squad, one by one
         let go = false;

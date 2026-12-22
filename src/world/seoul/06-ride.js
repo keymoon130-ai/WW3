@@ -1,6 +1,6 @@
 /* ---------- the helicopter ride: same cabin as 「북쪽으로」, flying the real road ---------- */
 function hgAir(S, z0, gun = 'km19') {
-  const H = new Vehicle('heli', -30, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false }); H.m.root.scale.setScalar(1.5);
+  const H = new Vehicle('heli', -30, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false, men: 'crew' }); bhRide(H.m);
   heliCabin(H); H.pos.y = 20; H.q = -(z0 + 50); H.d = -8; H.m.root.position.copy(H.pos);
   G.heliT = { z: z0, follow: true, alt: 20, x: 0 }; let clrT = 0, clr = 20, weave = 0, vy = 0;
   let vd = 0, vq = 0, roll = 0; H.yaw = 0;

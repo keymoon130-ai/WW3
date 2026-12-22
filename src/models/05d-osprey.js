@@ -1,97 +1,85 @@
-/* ---------------- MV-22 type tiltrotor, built properly ----------------
-   Real proportions (17.5 m long, 14 m across the wing, 11.6 m proprotors), nose to -z, wheels near y -1.3. A smooth outward-wound hull
-   (surLoft) with the wraparound cockpit glazing, the chin turret and the refuelling probe; the wing fairing on its back and the thick,
-   slightly forward-swept high wing with its flaperons; the H tail (stabiliser with a fin at each end); sponsons on the lower sides with
-   the main gear, twin nose wheels, the rear ramp's upswept belly; and at each wingtip a nacelle that really tilts (engine housing, intake
-   grille, exhaust, spinner) with three long, strongly twisted black blades. Light grey with stained nacelles, MARINES and a side number.
+/* ---------------- MV-22 type tiltrotor ----------------
+   Rebuilt from a photograph (2026-12-22). Real size (17.5 m long, 14 m between the nacelles, 11.6 m proprotors), nose to -z, wheels at
+   y -1.66. A blunt drooped nose under a tall framed cockpit (two windscreens, roof panes, a big side window over a smaller one), the
+   sensor ball under the chin, the crew door open on the right with its man in it, long low sponsons with the main gear, a really thick wing
+   with black de-icing boots, the H tail, and at each wingtip a square-built nacelle, stained by its exhaust, that tilts. Built once; later
+   ones share its geometry, and far off a plain one stands in (OSP_FAR).
    mesh.rotors = [{ nac, hub }]: nac.rotation.x = tilt (0 = forward like an aeroplane, PI/2 = straight up like a helicopter),
    hub.rotation.z spins the blades */
-const OSP_HULL = [
-  [-8.95, 0.2, 0.2, -0.12, 2], [-8.7, 0.9, 0.85, -0.1, 2.2], [-8.25, 1.5, 1.45, -0.02, 2.4], [-7.6, 2.0, 1.95, 0.08, 2.8], [-6.8, 2.32, 2.3, 0.14, 3.2],
-  [-5.8, 2.54, 2.48, 0.12, 3.6], [-4.8, 2.6, 2.56, 0.1, 4], [2.6, 2.6, 2.56, 0.1, 4], [3.6, 2.5, 2.36, 0.24, 3.8], [5.0, 2.04, 1.76, 0.62, 3.2],
-  [6.5, 1.46, 1.2, 0.96, 2.8], [7.9, 0.94, 0.8, 1.2, 2.4], [8.75, 0.42, 0.44, 1.3, 2]];
-let OSP_DEC = null;
-function ospDecals() {
-  if (OSP_DEC) return OSP_DEC;
-  return (OSP_DEC = { marines: surText('ospMar', 'MARINES', 256, 48, 'bold 34px Arial', 'rgba(36,40,44,0.85)'), n: ['01', '02', '03', '04', '05', '06'].map((t) => surText('ospN' + t, t, 128, 96, 'bold 78px Arial', 'rgba(44,48,52,0.8)')) });
-}
-/* a blade: long, tapering, and twisted hard from root to tip (a proprotor is half propeller); lies along +y from the hub */
-function ospBladeGeo() {
-  return vg('ospBlade', () => { const L = 5.55, g = new THREE.BoxGeometry(0.62, L, 0.07, 1, 14, 1); g.translate(0, L / 2 + 0.25, 0); const p = g.attributes.position;
-    for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = (y - 0.25) / L, w = 1 - 0.38 * k, tw = (0.75 - 0.72 * k), x = p.getX(i) * w, z = p.getZ(i) * (1 - 0.4 * k);
-      p.setX(i, x * Math.cos(tw) - z * Math.sin(tw)); p.setZ(i, x * Math.sin(tw) + z * Math.cos(tw)); }
-    g.computeVertexNormals(); return g; });
-}
-/* the thick wing section, chord along z, extruded across x */
-function ospWingGeo(span, chord, th) {
-  return vg(`ospWing${span}_${chord}`, () => { const s = new THREE.Shape(), N = 12, pts = [];
-    for (let i = 0; i <= N; i++) { const t = i / N, x = 1 - Math.cos(t * Math.PI / 2), y = th * 2.6 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4); pts.push([x, y]); }
-    s.moveTo(-chord / 2, 0); for (const [x, y] of pts) s.lineTo(-chord / 2 + x * chord, y); for (let i = pts.length - 1; i >= 0; i--) s.lineTo(-chord / 2 + pts[i][0] * chord, -pts[i][1] * 0.55);
-    const g = new THREE.ExtrudeGeometry(s, { depth: span, bevelEnabled: false }); g.rotateY(-Math.PI / 2); g.translate(span / 2, 0, 0); g.computeVertexNormals(); return g; });
-}
-function makeOsprey(col = 0x8b9196) {
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body); const c = new THREE.Color(col);
-  const M = {
-    paint: mat('ospPaint' + col, { color: col, rough: 0.62, metal: 0.12 }),
-    paint2: mat('ospPaint2' + col, { color: c.clone().multiplyScalar(0.86).getHex(), rough: 0.66, metal: 0.12 }),
-    nac: mat('ospNac' + col, { color: c.clone().lerp(new THREE.Color(0x9a8c74), 0.28).getHex(), rough: 0.72, metal: 0.1 }),
-    seam: mat('ospSeam', { color: 0x4a4f54, rough: 0.8 }), dk: mat('ospDk', { color: 0x16181a, rough: 0.85 }), grille: mat('ospGrl', { color: 0x2a2c2e, rough: 0.9, metal: 0.3 }),
-    glass: mat('ospGlass', { color: 0x3a4c58, rough: 0.06, metal: 0.4, emissive: 0x16242c, ei: 0.5 }), blade: mat('ospBlade', { color: 0x1b1c1e, rough: 0.55, metal: 0.2 }),
-    tire: mat('ospTire', { color: 0x151515, rough: 0.95 }), strut: mat('ospStrut', { color: 0x9aa0a4, rough: 0.4, metal: 0.6 }), red: mat('ospRed', { color: 0xff2a1a, emissive: 0xff2a1a, ei: 2 }), grn: mat('ospGrn', { color: 0x2aff4a, emissive: 0x2aff4a, ei: 2 }),
-    disc: mat('ospDisc', { color: 0x202224, transparent: true, opacity: 0.09, depthWrite: false, side: THREE.DoubleSide })
-  };
-  const box = (w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0, p = body) => mk(p, VB(w, h, d), m, x, y, z, rx, ry, rz);
-  const cyl = (rt, rb, h, m, x, y, z, rx = 0, ry = 0, rz = 0, p = body, s = 12) => mk(p, VC(rt, rb, h, s), m, x, y, z, rx, ry, rz);
-  /* hull */
-  mk(body, surLoft(OSP_HULL, 28), M.paint);
-  /* the wraparound glazing: the same nose, a hair proud, only where the canopy is (upper nose, down the sides by the pilots) */
-  const gl = surLoft(OSP_HULL.slice(1, 7).map(([z, w, h, yc, n]) => [z, w + 0.03, h + 0.03, yc, n]), 28, (x, y, z) => (z > -7.75 && z < -5.95 && y > 0.12 + Math.max(0, -6.4 - z) * 0.2 && !(Math.abs(x) < 0.08)) || (z > -6.7 && z < -5.95 && y > -0.2 && Math.abs(x) > 1.0));
-  mk(body, gl, M.glass);
-  /* canopy frame: the centre post and the side posts, dark */
-  box(0.07, 0.75, 0.06, M.dk, 0, 0.78, -7.2, -0.85); for (const s of [-1, 1]) { box(0.06, 0.95, 0.07, M.dk, s * 0.98, 0.55, -6.72, -0.35, 0, s * 0.35); box(0.06, 1.05, 0.07, M.dk, s * 1.2, 0.42, -6.0, 0, 0, s * 0.12); }
-  /* chin turret, radome seam, refuelling probe on the right of the nose */
-  cyl(0.24, 0.24, 0.3, M.dk, 0, -0.98, -7.4); mk(body, new THREE.SphereGeometry(0.22, 12, 8), M.glass, 0, -1.1, -7.4);
-  box(1.6, 0.02, 0.02, M.seam, 0, -0.12, -8.42, 0, 0, 0); cyl(0.07, 0.07, 4.4, M.paint2, 1.02, 0.62, -7.6, Math.PI / 2); cyl(0.11, 0.05, 0.35, M.dk, 1.02, 0.62, -9.95, Math.PI / 2);
-  for (const z of [-5.3, -4.6]) box(0.4, 0.07, 0.06, M.paint2, 1.02, 0.42, z, 0, 0, -0.4); /* probe brackets */
-  /* the crew door forward on the right, cabin windows, panel seams */
-  box(0.03, 1.55, 0.9, M.seam, 1.31, -0.05, -4.3); box(0.03, 0.36, 0.42, M.glass, 1.315, 0.3, -4.3);
-  for (const s of [-1, 1]) { for (const z of [-2.6, -0.4, 1.6]) box(0.03, 0.3, 0.3, M.glass, s * 1.31, 0.42, z); for (const z of [-5.1, -3.2, 3.1]) box(0.025, 2.0, 0.03, M.seam, s * 1.305, 0.1, z); box(0.025, 0.03, 7.6, M.seam, s * 1.305, 0.95, -1.2); }
-  /* the rear ramp: its hinge line and the seams of the upswept belly */
-  box(2.1, 0.03, 0.03, M.seam, 0, -0.98, 3.25); for (const s of [-1, 1]) box(0.03, 0.03, 3.6, M.seam, s * 0.86, -0.3, 5.0, 0.42);
-  /* sponsons with the main gear and fuel, the antenna and the beacon */
-  for (const s of [-1, 1]) mk(body, surLoft([[-3.0, 0.2, 0.3, -0.7, 2, s * 1.25], [-2.4, 0.6, 0.8, -0.68, 2.6, s * 1.35], [-1.4, 0.75, 0.98, -0.66, 3.2, s * 1.42], [1.8, 0.75, 0.98, -0.66, 3.2, s * 1.42], [2.8, 0.5, 0.7, -0.62, 2.6, s * 1.36], [3.4, 0.15, 0.25, -0.58, 2, s * 1.28]], 16), M.paint);
-  cyl(0.02, 0.02, 0.8, M.dk, 0, 1.75, 4.6, 0.5); box(0.12, 0.1, 0.2, M.red, 0, 1.92, 2.8);
-  /* gear: twin nose wheels, double mains under each sponson */
-  cyl(0.06, 0.06, 0.8, M.strut, 0, -1.0, -6.25); for (const s of [-1, 1]) cyl(0.3, 0.3, 0.2, M.tire, s * 0.17, -1.35, -6.25, 0, 0, Math.PI / 2, body, 14);
-  for (const s of [-1, 1]) { cyl(0.07, 0.07, 0.75, M.strut, s * 1.48, -1.05, 0.7); for (const dz of [-0.22, 0.22]) cyl(0.36, 0.36, 0.26, M.tire, s * 1.62, -1.32, 0.7 + dz * 2, 0, 0, Math.PI / 2, body, 14); }
-  /* the fairing on the back that carries the wing */
-  mk(body, surLoft([[-3.1, 0.5, 0.25, 1.22, 2], [-2.4, 1.4, 0.6, 1.36, 3], [-1.2, 1.7, 0.78, 1.42, 3.6], [1.6, 1.7, 0.78, 1.42, 3.6], [2.8, 1.2, 0.55, 1.36, 3], [3.8, 0.4, 0.22, 1.26, 2]], 18), M.paint);
-  cyl(0.32, 0.36, 0.3, M.paint2, 0, 1.92, -0.2, 0, 0, 0, body, 16); /* the wing's swivel ring */
-  /* the wing: high, thick, a touch of forward sweep, flaperons along the trailing edge, nav lights at the tips */
-  for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * 0.15, 1.95, -0.2); w.rotation.set(0, s * -0.1, s * 0.03); body.add(w);
-    mk(w, ospWingGeo(5.9, 2.55, 0.23), M.paint, s * 3.1, 0, 0); box(5.0, 0.07, 0.62, M.paint2, s * 3.4, -0.05, 1.42, 0.22, 0, 0, w); box(5.2, 0.02, 0.02, M.seam, s * 3.3, 0.16, 0.6, 0, 0, 0, w);
-    box(0.1, 0.06, 0.1, s > 0 ? M.grn : M.red, s * 6.1, 0.05, -1.0, 0, 0, 0, w); }
-  /* the H tail */
-  box(5.7, 0.16, 1.55, M.paint, 0, 1.42, 7.85); box(5.4, 0.06, 0.45, M.paint2, 0, 1.4, 8.75, 0.15);
-  for (const s of [-1, 1]) { const f = new THREE.Shape(); f.moveTo(-0.85, -0.75); f.lineTo(0.85, -0.75); f.lineTo(1.25, 2.05); f.lineTo(0.15, 2.05); f.lineTo(-0.85, -0.75);
-    const fg = new THREE.ExtrudeGeometry(f, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1 }); fg.translate(0, 0, -0.07); fg.rotateY(-Math.PI / 2);
-    mk(body, fg, M.paint, s * 2.85, 1.42, 7.8, 0, 0, s * -0.06); box(0.12, 0.06, 0.08, M.red, s * 2.85, 3.5, 9.0); }
-  /* markings */
-  const D = ospDecals(), num = D.n[Math.floor(Math.random() * D.n.length)];
-  for (const s of [-1, 1]) { const mm = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.32), D.marines); mm.position.set(s * 0.82, 1.02, 6.2); mm.rotation.set(0, s * Math.PI / 2, s * -0.22); body.add(mm);
-    const nn = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.56), num); nn.position.set(s * 1.312, -0.15, -2.9); nn.rotation.y = s * Math.PI / 2; body.add(nn);
-    const tn = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.45), num); tn.position.set(s * 2.935, 2.6, 8.35); tn.rotation.y = s * Math.PI / 2; body.add(tn); }
+const OSP_HULL = [[-8.7, 0.12, 0.1, -0.46, 2], [-8.67, 0.66, 0.52, -0.46, 2.1], [-8.5, 1.24, 0.98, -0.46, 2.4], [-8.12, 1.86, 1.44, -0.43, 2.7], [-7.55, 2.28, 1.84, -0.32, 3], [-7.0, 2.46, 2.3, -0.08, 3.4], [-6.4, 2.56, 2.58, 0.07, 3.8], [-5.6, 2.6, 2.62, 0.1, 4.2],
+  [2.6, 2.6, 2.62, 0.1, 4.2], [3.6, 2.5, 2.4, 0.22, 4], [5.0, 2.04, 1.8, 0.6, 3.4], [6.5, 1.46, 1.22, 0.95, 2.8], [7.9, 0.94, 0.8, 1.2, 2.4], [8.75, 0.42, 0.44, 1.32, 2]];
+const OSP_T = {}, OSP_FAR = 140;
+const ospUV = (q, top) => [(q.z + 9) / 18.5, ((top ? 0.3 + Math.abs(q.x) * 0.35 : q.y + Math.max(0, 0.7 - Math.abs(q.x)) * 0.2) + 1.6) / 5.8];
+const ospNacUV = (q) => [(q.z + 2.1) / 5.6, (q.y + q.x * 0.35 + 1) / 2];
+function ospMats(col) { const k = 'osp' + col; return {
+  paint: airPaint(k + 'P', col, { z0: -9, zl: 18.5, y0: -1.6, yl: 5.8, ink: 0.55, zs: [-7.55, -5.7, -4.5, -3.0, -1.5, 0, 1.5, 3.1, 4.4, 5.8, 7.2], ys: [-0.62, 0.1, 1.02, 1.6] }),
+  nac: MATS[k + 'N'] || (MATS[k + 'N'] = (() => { const c = new THREE.Color(col), t = canvasTex(512, 256, (g) => { const gr = g.createLinearGradient(0, 0, 512, 0), h = (q) => '#' + c.clone().lerp(new THREE.Color(0xa68d68), q).getHexString(); gr.addColorStop(0, h(0.1)); gr.addColorStop(0.35, h(0.3)); gr.addColorStop(1, h(0.75)); g.fillStyle = gr; g.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 130; i++) { g.fillStyle = `rgba(${pick(['40,32,22', '30,30,30', '190,170,135'])},${rand(0.05, 0.16)})`; g.fillRect(rand(0, 420), rand(0, 256), rand(30, 170), rand(1, 7)); } g.strokeStyle = 'rgba(25,24,20,0.5)'; for (const x of [70, 150, 235, 330, 420]) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, 256); g.stroke(); } for (const y of [60, 128, 200]) { g.beginPath(); g.moveTo(60, y); g.lineTo(512, y); g.stroke(); }
+    for (let i = 0; i < 9; i++) { g.strokeRect(rand(60, 440), rand(10, 210), rand(20, 60), rand(16, 40)); } }); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.75, metalness: 0.12 }); })()),
+  frame: mat(k + 'F', { color: new THREE.Color(col).multiplyScalar(0.8).getHex(), rough: 0.6, metal: 0.15 }), seam: mat('ospSeam', { color: 0x4a4f54, rough: 0.8 }), dk: mat('hindDk', { color: 0x17191a, rough: 0.8, metal: 0.2 }), boot: mat('ospBoot', { color: 0x222426, rough: 0.9 }),
+  glass: mat('airGlass', { color: 0x54707a, rough: 0.04, metal: 0.35, emissive: 0x0a1114, ei: 1, transparent: true, opacity: 0.36, depthWrite: false }), roof: mat('airRoof', { color: 0x1c3236, rough: 0.06, metal: 0.5 }), blade: mat('ospBlade', { color: 0x1b1c1e, rough: 0.55, metal: 0.2 }),
+  rub: mat('rubber', { color: 0x202020, rough: 1 }), steel: mat('hindSteel', { color: 0x62666a, rough: 0.42, metal: 0.7 }), strut: mat('ospStrut', { color: 0xb4b8ba, rough: 0.5, metal: 0.3 }), in2: mat('surIn2', { color: 0x262a26, rough: 0.95 }), seat: mat('surSeat', { color: 0x3c4434, rough: 0.95 }),
+  suit: mat('bhSuit', { color: 0x6a6248, rough: 0.95 }), helm: mat('bhHelm', { color: 0x4c4f3c, rough: 0.6 }), skin: mat('bhSkin', { color: 0xb98d6c, rough: 0.8 }), red: mat('ospRed', { color: 0xff2a1a, emissive: 0xff2a1a, ei: 2 }), grn: mat('ospGrn', { color: 0x2aff4a, emissive: 0x2aff4a, ei: 2 }),
+  disc: mat('ospDisc', { color: 0x202224, transparent: true, opacity: 0.09, depthWrite: false, side: THREE.DoubleSide }) }; }
+/* a blade along +y from the hub: broad, tapering, twisted hard from root to tip (a proprotor is half propeller) */
+function ospBladeGeo(n = 14) { const L = 5.5, g = new THREE.BoxGeometry(0.86, L, 0.09, n > 5 ? 4 : 1, n, 1); g.translate(0, L / 2 + 0.3, 0); const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = (y - 0.3) / L, w = (0.62 + 0.38 * smooth(clamp(k / 0.16, 0, 1))) * (1 - 0.42 * k), tw = 0.72 - 0.7 * k, x0 = p.getX(i), x = (x0 - 0.06) * w - (k > 0.93 ? -(k - 0.93) * 2.2 : 0), z = p.getZ(i) * (1 - 0.45 * k) * (1 - Math.pow(Math.abs(x0) / 0.43, 2) * 0.75); p.setX(i, x * Math.cos(tw) - z * Math.sin(tw)); p.setZ(i, x * Math.sin(tw) + z * Math.cos(tw)); }
+  g.computeVertexNormals(); return g; }
+/* the wing's section, chord along z, th = its thickness in metres, extruded across x */
+function ospWingGeo(span, chord, th, N = 12) { const s = new THREE.Shape(), pts = []; for (let i = 0; i <= N; i++) { const x = 1 - Math.cos(i / N * Math.PI / 2); pts.push([x, th * 5.6 * (0.2969 * Math.sqrt(x) - 0.126 * x - 0.3516 * x * x + 0.2843 * x ** 3 - 0.1036 * x ** 4)]); }
+  s.moveTo(-chord / 2, 0); for (const [x, y] of pts) s.lineTo(-chord / 2 + x * chord, y); for (let i = pts.length - 1; i > 0; i--) s.lineTo(-chord / 2 + pts[i][0] * chord, -pts[i][1] * 0.72); const g = new THREE.ExtrudeGeometry(s, { depth: span, bevelEnabled: false }); g.rotateY(-Math.PI / 2); g.translate(span / 2, 0, 0); return g; }
+const OSP_NAC = [[-1.98, 0.86, 0.86, 0, 2], [-1.6, 1.04, 1.06, 0, 2.6], [-0.9, 1.16, 1.26, 0, 3.6], [0.6, 1.22, 1.44, -0.03, 4.4], [2.0, 1.2, 1.42, -0.05, 5], [3.1, 1.04, 1.14, -0.02, 6], [3.3, 0.94, 1.0, 0, 6]];
+const OSP_SPON = [[-4.35, 0.2, 0.3, -0.7, 2], [-3.8, 0.66, 0.86, -0.68, 2.6], [-2.8, 0.88, 1.12, -0.63, 3.2], [1.6, 0.9, 1.16, -0.62, 3.2], [2.7, 0.62, 0.84, -0.6, 2.8], [3.5, 0.16, 0.26, -0.55, 2]];
+function ospWindows(S, seg) { const { X, Y } = S, L = [], both = (C, r, kind) => { const W = airOutline(S, C, r, seg); L.push([W, kind]); L.push([airOutline(S, airMir(C), r, seg), kind]); };
+  both([X(-7.5, 0.06), Y(-7.24, 0.16), Y(-6.76, 0.98), X(-6.58, 0.06)], 0.09, 'glass'); /* windscreens, wrapped round to the corner posts */
+  both([X(-6.44, 0.1), Y(-6.5, 1.19), Y(-6.0, 1.22), X(-5.98, 0.1)], 0.06, 'roof');
+  both([Y(-6.97, 0.42), Y(-6.62, 1.02), Y(-5.98, 1.02), Y(-5.98, 0.42)], 0.09, 'glass'); both([Y(-7.1, -0.14), Y(-7.02, 0.3), Y(-5.98, 0.3), Y(-5.98, -0.14)], 0.08, 'glass');
+  for (const z of [-2.6, -0.6, 1.5]) both([Y(z, 0.3), Y(z, 0.68), Y(z + 0.36, 0.68), Y(z + 0.36, 0.3)], 0.1, 'dk');
+  L.push([airOutline(S, [Y(-5.6, -0.95), Y(-5.6, 0.98), Y(-4.72, 0.98), Y(-4.72, -0.95)], 0.16, seg), 'door']); return L; }
+function ospTail(add, paint, n = 22) { const at = (k, z, sweep, m) => { const g = hindLoft(k, { rs: n, sub: 2 }); m(g); const p = g.attributes.position; if (sweep) for (let i = 0; i < p.count; i++) p.setZ(i, p.getZ(i) + (p.getY(i)) * sweep); g.computeVertexNormals(); return g; };
+  for (const s of [-1, 1]) { const g = hindLoft([[0, 1.7, 0.24, 0, 2.2], [2.85, 1.45, 0.18, 0, 2.2]], { rs: n, sub: 1 }); g.rotateY(s * Math.PI / 2); add(g, paint, 0, 1.5, 7.95);
+    add(at([[0, 1.7, 0.16, 0, 2.2], [0.9, 2.15, 0.2, 0, 2.2], [3.0, 1.25, 0.14, 0, 2.2]], 0, 0.17, (q) => { q.rotateY(Math.PI / 2); q.rotateZ(Math.PI / 2); }), paint, s * 2.87, 0.72, 7.85, 0, 0, s * -0.03); } }
+function ospBuild(col) {
+  const root = new THREE.Group(), body = new THREE.Group(); root.add(body); const M = ospMats(col), { add, box, cyl, ball } = airKit(body), S = airSkin(OSP_HULL, 4), W = ospWindows(S, 5), sh = airShell(S, W.map((w) => w[0]), { rs: 48 });
+  add(sh.skin, M.paint); W.forEach(([w, kind], i) => { if (kind !== 'door') add(sh.panes[i], kind === 'glass' ? M.glass : kind === 'roof' ? M.roof : M.dk); add(airFrame(S, w, 0.004, kind === 'dk' ? 0.045 : 0.05, 0.016), M.frame); if (kind !== 'door') add(airFrame(S, w, -0.02, 0.006, 0.006), M.dk); });
+  /* cockpit: floor, panel under its hood, seats and pilots; behind the crew door a lit bay, the crew chief at the sill */
+  box(2.2, 0.05, 2.3, M.in2, 0, -0.72, -6.3); box(1.7, 0.5, 0.35, M.in2, 0, 0.0, -7.22, -0.3); box(1.9, 0.06, 0.5, M.dk, 0, 0.27, -7.1, 0.12); box(0.34, 0.5, 1.1, M.in2, 0, -0.45, -6.5); box(2.3, 2.1, 0.05, M.in2, 0, 0.1, -5.68); box(2.3, 2.2, 0.05, M.in2, 0, 0.08, -4.3); box(2.3, 0.05, 1.4, M.in2, 0, -0.99, -5.0); box(0.05, 2.0, 1.4, M.seat, -1.1, 0.05, -5.0);
+  for (const x of [-0.55, 0.55]) { box(0.52, 0.12, 0.5, M.seat, x, -0.3, -6.32); box(0.52, 0.95, 0.1, M.seat, x, 0.2, -6.05, -0.08); airMan(body, M, x, -0.16, -6.36, 0); } airMan(body, M, 0.72, -0.5, -5.15, -Math.PI / 2); box(0.45, 0.1, 0.45, M.seat, 0.6, -0.64, -5.15);
+  for (const x of [-0.5, 0.5]) box(0.03, 0.025, 0.62, M.dk, x, 0.93, -7.08, 0.72, x * 0.4); /* wipers */
+  /* nose: the sensor ball on its mount, the warning-sensor bumps, pitots, lamps, the gun-metal chin aerials */
+  cyl(0.2, 0.24, 0.2, M.frame, 0.12, -1.13, -7.75); ball(0.23, M.dk, 0.12, -1.3, -7.75); ball(0.09, M.roof, 0.12, -1.3, -7.94); for (const s of [-1, 1]) { ball(0.13, M.dk, s * 0.88, -0.28, -8.08, 1, 1, 1.2); ball(0.1, M.frame, s * 0.98, -0.72, -7.75, 1, 1, 1.6); cyl(0.018, 0.018, 0.4, M.steel, s * 0.95, 0.02, -8.0, Math.PI / 2, 0, 0, 6); box(0.03, 0.1, 0.24, M.dk, s * 1.2, 0.0, -7.3, 0, -s * 0.2); ball(0.07, M.strut, s * 0.42, -0.72, -8.42); } box(0.5, 0.03, 0.4, M.dk, 0, 0.28, -7.92, 0.42);
+  /* sponsons and what is on them; the ramp's hinge; the aerials on the back and belly */
+  for (const s of [-1, 1]) { add(hindLoft(OSP_SPON, { rs: 28, sub: 3 }), M.paint, s * 1.34, 0, 0); box(0.02, 0.5, 1.5, M.seam, s * 1.795, -0.66, 0.35); box(0.021, 0.44, 1.42, M.frame, s * 1.795, -0.66, 0.35); for (let i = 0; i < 4; i++) box(0.02, 0.035, 0.4, M.dk, s * 1.79, -0.4 - i * 0.09, -2.0); box(0.05, 0.12, 0.3, M.dk, s * 1.5, -0.05, 2.0); box(0.025, 0.03, 3.4, M.seam, s * 0.98, -0.42, 5.0, -0.32); ball(0.12, M.dk, s * 1.12, 0.6, 3.9); }
+  box(2.3, 0.03, 0.05, M.seam, 0, -1.2, 2.75); box(0.03, 0.36, 0.26, M.frame, 0, 1.58, -4.9, -0.3); box(0.03, 0.3, 0.22, M.dk, 0, -1.33, -3.2, 0.3); cyl(0.015, 0.015, 0.8, M.dk, 0, 1.75, 5.1, 0.5, 0, 0, 6); ball(0.08, M.red, 0, 2.42, 1.2); ball(0.07, M.red, 0, -1.24, -1.2);
+  /* gear: twin wheels on all three legs, with their doors */
+  const leg = (x, z, r) => { const y = -1.66 + r; cyl(0.075, 0.075, 0.75, M.strut, x, y + 0.36, z); airRod(add, 0.04, M.strut, v3(x, y + 0.6, z + 0.5), v3(x, y + 0.1, z)); cyl(0.05, 0.05, 0.42, M.steel, x, y, z, 0, 0, Math.PI / 2, 10); for (const q of [-1, 1]) { cyl(r, r, 0.19, M.rub, x + q * 0.2, y, z, 0, 0, Math.PI / 2, 22); cyl(r * 0.5, r * 0.5, 0.2, M.strut, x + q * 0.2, y, z, 0, 0, Math.PI / 2, 14); } };
+  leg(0, -6.35, 0.29); for (const s of [-1, 1]) { leg(s * 1.32, 0.5, 0.35); box(0.03, 0.42, 0.8, M.paint, s * 0.3, -1.3, -5.85, 0, 0, s * 0.15); box(0.03, 0.4, 1.0, M.paint, s * 1.72, -1.24, 0.5, 0, 0, s * 0.18); }
+  /* the fairing on the back, the thick wing with its black boots, flaperons, the tips' round housings; the tail */
+  add(hindLoft([[-3.3, 0.6, 0.3, 1.28, 2.2], [-2.4, 1.7, 0.86, 1.46, 3], [-1.2, 2.0, 1.2, 1.6, 3.6], [1.4, 2.0, 1.2, 1.6, 3.6], [2.8, 1.4, 0.8, 1.44, 3], [4.1, 0.4, 0.26, 1.3, 2]], { rs: 30, sub: 3 }), M.paint);
+  for (const s of [-1, 1]) { const w = new THREE.Group(); w.position.set(s * 0.1, 1.86, -0.15); w.rotation.set(0, s * -0.085, s * 0.022); body.add(w); const Q = airKit(w); Q.add(ospWingGeo(5.75, 2.5, 0.52), M.paint, s * 3.0, 0, 0); { const b = new THREE.CylinderGeometry(0.2, 0.2, 4.6, 16); b.rotateZ(Math.PI / 2); b.scale(1, 0.92, 1); Q.add(b, M.boot, s * 3.35, 0.03, -1.1); } for (const q of [2.35, 4.6]) { const f = ospWingGeo(2.15, 0.95, 0.22, 6); Q.add(f, M.paint, s * q, -0.06, 1.42, 0.3); Q.box(0.06, 0.3, 0.8, M.frame, s * (q - 0.6), -0.25, 1.05, 0.2); } Q.box(4.9, 0.012, 0.03, M.seam, s * 3.2, 0.2, 0.62, 0.14);
+    { const t = new THREE.CylinderGeometry(0.52, 0.52, 0.55, 26); t.rotateZ(Math.PI / 2); Q.add(t, M.frame, s * 5.75, 0.02, -0.15); } Q.ball(0.07, s > 0 ? M.grn : M.red, s * 5.4, 0.12, -1.28); }
+  ospTail(add, M.paint);
+  const mar = new THREE.PlaneGeometry(1.7, 0.32), md = surText('ospMar', 'MARINES', 256, 48, 'bold 34px Arial', 'rgba(36,40,44,0.85)'); for (const s of [-1, 1]) { const m = new THREE.Mesh(mar.clone(), md); m.position.set(s * 0.97, 1.0, 5.6); m.rotation.set(0, s * (Math.PI / 2 - 0.19), 0); body.add(m); }
+  airBake(body, M.paint, ospUV, true);
   /* nacelles: pivot at the wingtip; the housing reaches forward to the spinner and back past the wing */
-  const rotors = [];
-  for (const s of [-1, 1]) { const nac = new THREE.Group(); nac.position.set(s * 6.55, 1.98, -0.35); root.add(nac);
-    mk(nac, surLoft([[-1.95, 0.9, 0.9, 0, 2], [-1.55, 1.12, 1.12, 0, 2.4], [-0.9, 1.2, 1.3, 0, 3.2], [1.2, 1.24, 1.42, -0.04, 3.6], [2.4, 1.16, 1.3, -0.06, 3.4], [3.05, 0.95, 1.0, -0.06, 2.8], [3.2, 0.7, 0.7, -0.06, 2.4]], 18), M.nac);
-    box(0.04, 0.95, 1.5, M.grille, s * 0.61, -0.05, 1.5, 0, 0, 0, nac); box(0.8, 0.04, 1.2, M.grille, 0, -0.74, 1.1, 0, 0, 0, nac); /* intake grilles, outboard and underneath */
-    cyl(0.33, 0.4, 0.35, M.dk, 0, -0.06, 3.3, Math.PI / 2, 0, 0, nac); box(1.26, 0.02, 0.02, M.seam, 0, 0.66, 0.2, 0, 0, 0, nac); box(0.02, 0.02, 3.6, M.seam, s * 0.62, 0.3, 0.9, 0, 0, 0, nac);
-    const hub = new THREE.Group(); hub.position.set(0, 0, -2.0); nac.add(hub);
-    mk(hub, new THREE.ConeGeometry(0.5, 0.95, 16), M.paint2, 0, 0, -0.45, -Math.PI / 2); cyl(0.5, 0.52, 0.22, M.dk, 0, 0, 0.02, Math.PI / 2, 0, 0, hub, 16);
-    for (let k = 0; k < 3; k++) { const piv = new THREE.Group(); piv.rotation.z = (k * TAU) / 3; hub.add(piv); mk(piv, ospBladeGeo(), M.blade, 0, 0, -0.05); cyl(0.11, 0.11, 0.5, M.dk, 0, 0.38, -0.05, 0, 0, 0, piv, 8); }
-    const disc = new THREE.Mesh(vg('ospDiscG', () => new THREE.CircleGeometry(5.8, 40)), M.disc); disc.position.z = -0.08; disc.castShadow = false; hub.parent.add(disc); disc.position.copy(hub.position); disc.position.z -= 0.05;
-    nac.rotation.x = Math.PI / 2; rotors.push({ nac, hub, dir: s }); /* the two proprotors turn opposite ways */ }
-  mergeLocal(body);
+  const rotors = []; for (const s of [-1, 1]) { const nac = new THREE.Group(), nb = new THREE.Group(), hub = new THREE.Group(); nac.position.set(s * 6.55, 1.98, -0.35); root.add(nac); nac.add(nb); nac.add(hub); hub.position.set(0, 0, -2.0); const K = airKit(nb), H = airKit(hub);
+    K.add(hindLoft(OSP_NAC, { rs: 36, sub: 3 }), M.nac); K.add(hindLoft([[-1.5, 0.3, 0.2, 0.5, 2.4], [-0.9, 0.7, 0.5, 0.62, 3], [1.3, 0.72, 0.5, 0.62, 3], [2.2, 0.4, 0.24, 0.56, 2.4]], { rs: 20, sub: 2 }), M.nac);
+    for (const q of [-1, 1]) { K.box(0.03, 0.5, 0.9, M.nac, q * 0.6, -0.12, 2.35, 0, q * 0.03); K.box(0.02, 0.34, 0.62, M.dk, q * 0.612, 0.3, 1.0); for (let i = 0; i < 4; i++) K.box(0.03, 0.03, 0.6, M.nac, q * 0.616, 0.18 + i * 0.08, 1.0, 0, 0, q * 0.5); { const r = new THREE.CylinderGeometry(0.1, 0.1, 0.03, 16); r.rotateZ(Math.PI / 2); K.add(r, M.dk, q * 0.605, 0.12, -0.35); K.add(r.clone(), M.dk, q * 0.6, -0.4, 0.35); } }
+    K.box(0.7, 0.05, 0.75, M.dk, 0, -0.75, 0.55); for (let i = 0; i < 4; i++) K.box(0.68, 0.06, 0.04, M.nac, 0, -0.765, 0.28 + i * 0.18, 0.5); K.box(0.62, 0.7, 0.04, M.dk, 0, 0, 3.3); for (const y of [-0.18, 0.18]) K.box(0.64, 0.05, 0.1, M.nac, 0, y, 3.31); K.box(0.5, 0.04, 0.7, M.dk, 0, 0.66, 2.5, -0.05); K.box(1.14, 0.02, 0.025, M.seam, 0, 0.6, -0.9);
+    { const g = new THREE.SphereGeometry(0.46, 26, 14, 0, TAU, 0, Math.PI / 2); g.scale(1, 1.75, 1); g.rotateX(-Math.PI / 2); H.add(g, M.blade, 0, 0, -0.08); } H.cyl(0.47, 0.45, 0.2, M.dk, 0, 0, 0.02, Math.PI / 2, 0, 0, 26);
+    for (let k = 0; k < 3; k++) { const piv = new THREE.Group(); piv.rotation.z = k * TAU / 3; hub.add(piv); const Q = airKit(piv); Q.add(ospBladeGeo(), M.blade, 0, 0, -0.12); Q.cyl(0.13, 0.16, 0.5, M.dk, 0, 0.52, -0.12, 0, 0, 0, 14); }
+    airBake(nb, M.nac, ospNacUV, true); airBake(hub, M.nac, ospNacUV, false); const disc = new THREE.Mesh(new THREE.CircleGeometry(5.8, 44), M.disc); disc.position.set(0, 0, -2.13); nac.add(disc); rotors.push({ nac, hub, dir: s }); /* the two proprotors turn opposite ways */ }
+  /* far off */
+  const fb = new THREE.Group(), F = airKit(fb), S1 = airSkin(OSP_HULL, 1), W1 = ospWindows(S1, 1), s1 = airShell(S1, W1.map((w) => w[0]), { rs: 20, sink: 0.03 }); F.add(s1.skin, M.paint); for (const g of s1.panes) F.add(g, M.dk);
+  F.add(hindLoft([[-3.3, 0.6, 0.3, 1.28, 2.2], [-1.2, 2.0, 1.2, 1.6, 3.6], [1.4, 2.0, 1.2, 1.6, 3.6], [4.1, 0.4, 0.26, 1.3, 2]], { rs: 12, sub: 1 }), M.paint); for (const s of [-1, 1]) { F.add(hindLoft(OSP_SPON, { rs: 10, sub: 1 }), M.paint, s * 1.34, 0, 0); F.cyl(0.35, 0.35, 0.6, M.dk, s * 1.32, -1.31, 0.5, 0, 0, Math.PI / 2, 10); F.add(ospWingGeo(5.75, 2.5, 0.52, 4), M.paint, s * 3.1, 1.86, -0.15, 0, s * -0.085, s * 0.022); F.box(4.6, 0.36, 0.34, M.dk, s * 3.45, 1.95, -1.5, 0, s * -0.085, s * 0.022); } F.cyl(0.29, 0.29, 0.55, M.dk, 0, -1.37, -6.35, 0, 0, Math.PI / 2, 10); ospTail(F.add, M.paint, 8); airBake(fb, M.paint, ospUV, true);
+  const lod = (g, far) => { const near = new THREE.Group(), L = new THREE.LOD(); for (const c of g.children.slice()) near.add(c); L.addLevel(near, 0); L.addLevel(far, OSP_FAR); g.add(L); }; lod(body, fb);
+  for (const r of rotors) { const a = new THREE.Group(), b = new THREE.Group(); airKit(a).add(hindLoft(OSP_NAC, { rs: 12, sub: 1 }), M.nac); airKit(b).ball(0.5, M.blade, 0, 0, -0.2, 1, 1, 1.4); for (let k = 0; k < 3; k++) { const p = new THREE.Group(); p.rotation.z = k * TAU / 3; b.add(p); airKit(p).add(ospBladeGeo(3), M.blade, 0, 0, -0.12); } airBake(a, M.nac, ospNacUV, true); airBake(b, M.nac, ospNacUV, false); lod(r.nac.children[0], a); lod(r.hub, b); }
   return { root, rotors };
+}
+/* the aircraft's number on its sides and fins: one mesh for all of them, the number picked a craft */
+function ospNumber() { const g = OSP_T.num || (OSP_T.num = (() => { const q = new THREE.Group(), m = mat('ospDk', { color: 0x16181a, rough: 0.85 }); for (const s of [-1, 1]) { for (const [w, h, x, y, z] of [[0.95, 0.7, 1.318, 0.32, -3.75], [0.6, 0.45, 2.99, 2.5, 8.35]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(s * x, y, z); p.rotation.y = s * Math.PI / 2; q.add(p); } } mergeLocal(q); return q.children[0].geometry; })());
+  const t = pick(['01', '02', '03', '04', '05', '06']); return new THREE.Mesh(g, surText('ospN' + t, t, 128, 96, 'bold 78px Arial', 'rgba(44,48,52,0.8)')); }
+function makeOsprey(col = 0x8d9499) {
+  const T = G.wsNoMerge ? ospBuild(col) : OSP_T[col] || (OSP_T[col] = ospBuild(col)); if (G.wsNoMerge) return T; const root = T.root.clone(true); root.add(ospNumber());
+  return { root, rotors: T.rotors.map((r) => { const nac = root.children[T.root.children.indexOf(r.nac)]; nac.rotation.x = Math.PI / 2; return { nac, hub: nac.children[r.nac.children.indexOf(r.hub)], dir: r.dir }; }) };
 }

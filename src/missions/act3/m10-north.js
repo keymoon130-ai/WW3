@@ -86,7 +86,7 @@ function heliCabin(H) {
 function m11Air(S, z0) {
   // our helicopter flies nose-first up the avenue, a little behind the lead tanks and well above them; smooth, no rolling or bobbing.
   // we sit in the right cockpit seat on the K-M19
-  const H = new Vehicle('heli', srx(z0), z0 + 40, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false }); H.m.root.scale.setScalar(1.5);
+  const H = new Vehicle('heli', srx(z0), z0 + 40, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false, men: 'crew' }); bhRide(H.m);
   heliCabin(H);
   G.heliT = { z: z0, follow: true, alt: 24 };
   const heading = (z) => { const fx = srx(z - 8) - srx(z + 8); return Math.atan2(-fx, 16); };

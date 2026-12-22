@@ -176,7 +176,7 @@ function m10DoorCabin(H) {
    'goto' flies to F.tgt â€” hard acceleration, braking that flares the nose up, bank into the turns, and (F.face) a pedal turn that
    swings the open door onto a point. The gunner's view turns, pitches and rolls with the cabin */
 function m10Air(S, z0) {
-  const H = new Vehicle('heli', 28, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false, manual: true }); /* flown and posed here, not by Vehicle */ H.m.root.scale.setScalar(1.5); H.m.root.rotation.order = 'YXZ';
+  const H = new Vehicle('heli', 28, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false, manual: true, men: 'crew' }); /* flown and posed here, not by Vehicle */ bhRide(H.m); H.m.root.rotation.order = 'YXZ';
   H.pos.y = 30; H.yaw = 0; H.q = -(z0 + 50); H.m.root.position.copy(H.pos);
   const C = m10DoorCabin(H); let GUN = null;
   const F = G.m10Fly = { mode: 'follow', side: 28, alt: 30, /* 2026-12-17: 16 m / 26 m was too close over the column to see anything (user); the old place, only nearer the bridge over the river (below) */ tgt: H.pos.clone().setY(0), face: null, yaw: null, vmax: 24, acc: 6, turn: 0.9, land: false };
@@ -623,7 +623,7 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of ë
    station over the column, one each side, all the way up the avenue */
 function m10Escorts(z0) {
   const tok = G.token, E = [[-62, 23, 18, 0.9, 0.31], [-104, 33, -26, 0.6, 0.23]].map(([d, alt, lead, lag, f], i) => {
-    const v = new Vehicle('heli', d, z0 + 40 + lead, { team: 'ally', armed: false, invuln: true, speed: 0, manual: true, bob: false }); v.m.root.scale.setScalar(1.35); v.m.root.rotation.order = 'YXZ';
+    const v = new Vehicle('heli', d, z0 + 40 + lead, { team: 'ally', armed: false, invuln: true, speed: 0, manual: true, bob: false }); v.m.root.rotation.order = 'YXZ';
     v.pos.y = alt; v.root = v.m.root; v.root.userData.role = 'escort'; v.pose = flyVehPose; v.cp = v.pos.clone(); v.fwA = [rand(0.8, 2), rand(0.4, 0.9)]; /* flown by the shared autopilot like ours, each with its own drift */
     const F = { tgt: v.pos.clone().setY(0), alt, vmax: 30, acc: 4, turn: 0.7, face: null, yaw: null }; flyAuto(v, F, { around: true });
     return { v, F, d, alt, lead, lag, f, ph: rand(0, TAU), i }; });

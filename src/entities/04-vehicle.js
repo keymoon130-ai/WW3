@@ -27,6 +27,7 @@ class Vehicle {
     else if (type === 'acv') { mesh = o.acvMesh || makeACV(o.color ?? 0x5b6150, o.num || ''); this.size = [1.55 / VSCALE, 1.3 / VSCALE, 4.6 / VSCALE]; }
     else if (type === 'truck') { mesh = makeTruckMesh(o.color ?? (this.team === 'enemy' ? 0x5c6156 : 0x4d5340)); this.size = [1.25, 1.5, 3.2]; }
     else if (type === 'aheli' && this.team === 'enemy' && hindFoe()) { mesh = makeHindMesh(); this.size = mesh.size.slice(); this.air = true; } /* where Russians fight, their gunship is the Mi-24 */
+    else if (type === 'heli' && this.team === 'ally') { mesh = makeBlackHawkMesh(o.livery || 'rok', o.men); this.size = mesh.size.slice(); this.air = true; }
     else if (type === 'heli' || type === 'aheli') { mesh = makeHeliMesh(o.color ?? (this.team === 'enemy' ? 0x50555a : 0x3e4336), type === 'aheli', !!o.openDoor); this.size = [1.4, 1.2, 4]; this.air = true; }
     else if (type === 'drone') { mesh = makeDroneMesh(); this.size = [1.2, 0.4, 1.5]; this.air = true; }
     else if (type === 'bus') { mesh = makeBusMesh(o.color ?? 0x2f6a46); this.size = [1.3, 1.6, 5.5]; }
