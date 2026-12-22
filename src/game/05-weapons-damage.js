@@ -345,7 +345,7 @@ function hitscan(o, d, maxT, dmg, headMul, src) {
 function damagePlayer(dmg, from, explosive = false) {
   if (!P.alive || P.god || G.cut) return;
   P.hp -= dmg; P.lastHit = G.time; P.hitK = Math.min(1, Math.max(P.hitK || 0, 0.62 + dmg / 80)); /* the red flash of this hit (hud) */ G.shake += explosive ? 0.4 : 0.12; P.punchP += rand(-0.02, 0.02); P.punchY += rand(-0.02, 0.02);
-  SFX.hurt(); dmgIndicator(from);
+  SFX.hurt(dmg, explosive, from); dmgIndicator(from);
   if (P.hp <= 0) { P.hp = 0; playerDie(); }
 }
 function playerDie() {

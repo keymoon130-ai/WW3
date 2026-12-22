@@ -18,7 +18,7 @@ function initAudio() {
   const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; AU.noise = nb;
   const bb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const bd = bb.getChannelData(0); let last = 0; for (let i = 0; i < bd.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = last * 3.5; } AU.brown = bb;
   AU.voices = 0;
-  gunSfxBuffers();
+  gunSfxBuffers(); hurtSfxBuffers();
   startAmbience();
 }
 function setVolumes() { if (!AU.ctx) return; AU.master.gain.value = SET.vol; AU.music.gain.value = SET.music * 0.5; }
@@ -139,7 +139,7 @@ const SFX = {
   metal(pos) { const sp = spatial(pos, 10); tone({ dur: 0.18, f: rand(1400, 2400), type: 'triangle', gain: 0.2 * sp.g, pan: sp.pan }); },
   hit() { tone({ dur: 0.06, f: 1800, type: 'square', gain: 0.07, wet: 0 }); noiseBurst({ dur: 0.04, f: 4000, type: 'highpass', gain: 0.12, wet: 0 }); },
   head() { tone({ dur: 0.09, f: 2600, type: 'square', gain: 0.08, wet: 0 }); tone({ t: 0.03, dur: 0.12, f: 900, type: 'sine', gain: 0.15, wet: 0 }); },
-  hurt() { noiseBurst({ dur: 0.2, f: 400, gain: 0.5, wet: 0 }); tone({ dur: 0.25, f: 70, f2: 40, gain: 0.5, wet: 0 }); },
+  hurt(dmg = 9, explosive = false, from = null) { if (AU.ctx && hurtPlay(dmg, explosive, from)) return; noiseBurst({ dur: 0.2, f: 400, gain: 0.5, wet: 0 }); tone({ dur: 0.25, f: 70, f2: 40, gain: 0.5, wet: 0 }); },
   click() { tone({ dur: 0.03, f: 2400, type: 'square', gain: 0.08, wet: 0 }); },
   reload(w) {
     const seq = w === 'pistol' ? [[0.2, 1600], [0.9, 1200], [1.2, 2200]] : w === 'rpg' || w === 'atgm' ? [[0.5, 800], [1.6, 600], [2.4, 1500]] : [[0.25, 1700], [0.8, 1100], [1.4, 1500], [1.8, 2300]];
