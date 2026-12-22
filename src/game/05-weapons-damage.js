@@ -257,6 +257,7 @@ function fireDesignator() {
   if ((G.navalCd || 0) > G.time) { hint(`${desigSupport().wait} ${Math.ceil(G.navalCd - G.time)}초`, 1.5); return; }
   const d = v3(); camera.getWorldDirection(d); const r = rayWorld(camera.position, d, 700); if (!r.c) { hint('표적을 지정할 수 없어요', 1.5); return; }
   const at = camera.position.clone().addScaledVector(d, r.t);
+  if (G.desigHook && G.desigHook(at)) return; /* a scene of its own answers the mark (m9h-beach) */
   G.navalCd = G.time + (WD.desig.cooldown || 14); SFX.radio();
   if (desigSupport().kind === 'naval') subtitle('함포 통제', G.navalShip ? '좌표 수신. 함포 사격 개시!' : '좌표 수신. 사격 개시, 탄착까지 5초.', 3, true);
   G.navalMark = { pos: at.clone(), t: G.time + 5.5 };

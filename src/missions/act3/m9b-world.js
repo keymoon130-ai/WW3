@@ -102,7 +102,7 @@ function gsHouse(x0, z0, x1, z1, o = {}) {
   const y = Math.min(G.groundAt(x0, z1), G.groundAt(x1, z1), G.groundAt(x0, z0), G.groundAt(x1, z0)) - 0.15; // sunk into the slope, never floating
   const fl = o.fl ?? (w * d < 40 ? randi(1, 2) : pick([2, 2, 2, 3, 3, 3, 4])), h = fl * 3.0 + 0.3, wk = o.wall || pick(GS_WALLS), wm = gsWallMat(wk);
   const body = addBox(x, y, z, w, h, d, wm, { tile: 3, collide: o.collide !== false });
-  const top = y + h; const info = { x0, z0, x1, z1, x, z, y, top, fl, w, d, flat: true };
+  const top = y + h; const info = { x0, z0, x1, z1, x, z, y, top, fl, w, d, flat: true, wk };
   const roofKind = o.roof || (Math.random() < 0.72 ? 'flat' : Math.random() < 0.75 ? 'tin' : 'tinR');
   if (roofKind === 'flat') {
     addBox(x, top, z, w + 0.1, 0.12, d + 0.1, Math.random() < 0.7 ? GS_M.roof() : GS_M.roofW(), { collide: false, cast: false });
@@ -177,7 +177,7 @@ function gsTown() {
         const r = [p[0] + ins(p[0], 1), p[1] + ins(p[1], 0), p[2] - ins(p[2], 1), p[3] - ins(p[3], 0)];
         const cx = (r[0] + r[2]) / 2, cz = (r[1] + r[3]) / 2, isNear = near(cx, cz);
         if (isNear && Math.random() < 0.07 && r[2] - r[0] > 7 && r[3] - r[1] > 7) { gsYard(r); continue; }
-        const b = gsHouse(r[0], r[1], r[2], r[3], { far: !isNear, collide: cx > -95 && cx < 215 });
+        const b = gsHouse(r[0], r[1], r[2], r[3], { ...(G.gbTall && z === -46 && r[0] > 3 && r[0] < 11 ? { fl: 4, roof: 'flat', wall: G.gbTall } : null) /* m9h: the corner house the gunship pulls down */, far: !isNear, collide: cx > -95 && cx < 215 });
         if (!b || !isNear) continue;
         // which faces look onto a street (shops) or an alley (balconies)
         const faces = { s: [cx, r[3] + 1.6], n: [cx, r[1] - 1.6], e: [r[2] + 1.6, cz], w: [r[0] - 1.6, cz] };

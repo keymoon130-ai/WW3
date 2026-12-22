@@ -228,7 +228,7 @@ function skySeeWarm(h) { const made = [];
      tested through it (1.2 km either side: the low passes' lines reach that far) (a new tile is several ms) */
   { const F = skyFrame(h), TS = SKY.S * SKY.T, ks = new Map(); for (let D = -400; D <= 1400; D += TS / 2) for (let L = -1200; L <= 1200; L += TS / 2) { const q = F.at(D, L, 0), ti = Math.floor(q.x / TS), tj = Math.floor(q.z / TS); ks.set(ti * 100003 + tj, [ti, tj]); }
     const list = [...ks.values()]; G.updaters.push(() => { if (!list.length || G.mode !== 'play') return true; const [ti, tj] = list.shift(); skyTile(ti, tj); }); }
-  for (const [pool, mk, kind] of [['skyjet', () => makeJetMesh(), 'jet'], ['skyjet' + 0x6a6458, () => makeJetMesh(0x6a6458), 'jet'], ['jet', () => makeJetMesh(), 'jet'], ['cobra', () => makeHeliMesh(0x4a5048, true), 'heli']]) {
+  for (const [pool, mk, kind] of [['skyjet', () => makeJetMesh(), 'jet'], ['skyjet' + 0x6a6458, () => makeJetMesh(0x6a6458), 'jet'], ['jet', () => makeJetMesh(), 'jet'], usCobra() ? ['cobraus', () => makeSuperCobra(), 'heli'] : ['cobra', () => makeHeliMesh(0x4a5048, true), 'heli']]) {
     const m = mk(); m.root.position.set(P.pos.x, P.pos.y + 5000, P.pos.z); m.root.userData.noGuard = true; G.world.add(m.root); /* far above everything (past the far plane): only compiled */ skyDress(m.root, kind); made.push([pool, m]); }
   setGameTimeout(() => { warmShaders(); setGameTimeout(() => { for (const [pool, m] of made) { G.world.remove(m.root); m.root.userData.noGuard = false; if (G.mode === 'play') airPool(pool).push(m); } }, 1.5); }, 0.1); }
 function skyFogLive() { if (SKYFOG.on && SKYFOG.tok !== G.token) skySeeOn(false); return SKYFOG.on; }

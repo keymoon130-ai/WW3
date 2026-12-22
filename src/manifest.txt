@@ -29,6 +29,7 @@ models/05-helicopters.js
 models/05c-surion.js
 models/05e-hind.js
 models/05f-blackhawk.js
+models/05g-supercobra.js
 models/05d-airkit.js
 models/05d-osprey.js
 models/06-naval.js
@@ -100,6 +101,7 @@ world/seoul/09-noryangjin.js
 world/seoul/10-sejong-hall.js
 missions/act0/rv-revolution.js
 missions/act0/jk-takeover.js
+missions/act3/m9h-beach.js
 missions/act3/m9h-heli.js
 missions/act3/m9h-wreck.js
 game/14-workshop.js
