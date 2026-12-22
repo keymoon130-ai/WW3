@@ -32,8 +32,12 @@ models/05f-blackhawk.js
 models/05d-airkit.js
 models/05d-osprey.js
 models/06-naval.js
+models/06b-shipkit.js
+models/06c-burke.js
+models/06d-lcac.js
 models/07-acv.js
 models/08-assault-ship.js
+models/08b-makin-island.js
 models/09-transport.js
 models/10-train.js
 world/props.js

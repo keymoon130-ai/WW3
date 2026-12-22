@@ -21,44 +21,6 @@ function makeBoat() {
   g.userData.ramp = ramp;
   return g;
 }
-function makeHover() {
-  // LCAC-type air-cushion landing craft: wide open cargo deck between two side structures, bow ramp, twin ducted fans aft; two tanks abreast
-  const g = new THREE.Group(); const M = vmats(0x6a6e66); const body = new THREE.Group(); g.add(body);
-  const sk = mat('skirt', { color: 0x1a1a1a, rough: 0.95 }); const HW = 8, HL = 13;
-  for (const s of [-1, 1]) { mk(body, VC(0.85, 0.85, HL * 2, 12), sk, s * HW, 0.8, 0, Math.PI / 2); mk(body, VC(0.85, 0.85, HW * 2, 12), sk, 0, 0.8, s * HL, 0, 0, Math.PI / 2); }
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) mk(body, vg('skc2', () => new THREE.SphereGeometry(0.85, 12, 8)), sk, sx * HW, 0.8, sz * HL);
-  for (let i = 0; i < 24; i++) for (const s of [-1, 1]) mk(body, VB(0.06, 1.4, 0.08), M.dk, s * (HW + 0.8), 0.7, -HL + 1 + i * 1.04);
-  mk(body, VB(HW * 2, 0.7, HL * 2), M.m, 0, 1.55, 0);
-  mk(body, VB(12.4, 0.08, HL * 2 - 3), M.m3, 0, 1.94, -0.5);
-  for (const x of [-5.2, -1.8, 1.8, 5.2]) mk(body, VB(0.12, 0.03, HL * 2 - 4), M.dk, x, 1.99, -0.5); // tie-down rails
-  for (const s of [-1, 1]) {
-    mk(body, VB(1.6, 2.6, HL * 2 - 5), M.m, s * (HW - 1.1), 3.2, 0.5);
-    for (let i = 0; i < 7; i++) mk(body, VB(0.04, 1.9, 0.12), M.m2, s * (HW - 0.28), 3.2, -9 + i * 3);
-    mk(body, VB(1.3, 0.12, HL * 2 - 6), M.steel, s * (HW - 1.1), 4.56, 0.5);
-  }
-  // pilot house on the starboard side, navigation mast, horns
-  mk(body, VB(1.6, 1.8, 3.6), M.m2, HW - 1.1, 5.4, -6.0); mk(body, VB(0.05, 0.5, 3.0), M.gl, HW - 1.92, 5.7, -6.0); mk(body, VB(1.5, 0.5, 0.05), M.gl, HW - 1.1, 5.7, -7.82);
-  mk(body, VC(0.06, 0.06, 4, 6), M.steel, HW - 1.1, 8.3, -5.2); mk(body, VB(0.9, 0.08, 0.08), M.steel, HW - 1.1, 9.4, -5.2);
-  mk(body, VB(1.2, 1.3, 2.2), M.m2, -(HW - 1.1), 5.1, -6.5);
-  const fans = [];
-  for (const x of [-3.6, 3.6]) {
-    mk(body, vg('duct2', () => new THREE.TorusGeometry(2.1, 0.38, 10, 26)), M.m, x, 4.6, HL - 0.6);
-    mk(body, VB(0.36, 2.4, 0.5), M.m2, x, 2.9, HL - 0.6);
-    for (const dx of [-0.35, 0.35]) mk(body, VB(0.05, 4.0, 0.6), M.m2, x + dx, 4.6, HL - 0.05);
-    const f = new THREE.Group(); f.position.set(x, 4.6, HL - 0.8); g.add(f);
-    for (let i = 0; i < 4; i++) mk(f, VB(3.7, 0.26, 0.05), M.dk, 0, 0, 0, 0, 0, i * Math.PI / 4);
-    mk(f, VC(0.36, 0.36, 0.3, 10), M.steel, 0, 0, 0, Math.PI / 2);
-    fans.push(f);
-  }
-  mergeLocal(body);
-  // bow ramp: raised it closes the cargo deck; lowered (rotation.x about -1.2) it lies on the sand
-  const ramp = new THREE.Group(); ramp.position.set(0, 1.9, -HL + 0.4); g.add(ramp);
-  mk(ramp, VB(11.4, 3.4, 0.18), M.m, 0, 1.7, 0); for (let i = 0; i < 6; i++) mk(ramp, VB(11.0, 0.06, 0.08), M.m2, 0, 0.4 + i * 0.52, -0.1); mergeLocal(ramp);
-  g.userData.fan0 = fans[0]; g.userData.fan1 = fans[1]; g.userData.ramp = ramp;
-  const tanks = [-3.0, 3.0].map((x) => { const t = makeTankMesh(0x4f5539); t.root.position.set(x, 1.98, 0.4); g.add(t.root); return t; });
-  g.userData.tanks = tanks; g.userData.tank = tanks[0];
-  return g;
-}
 function makeAAV() {
   const g = new THREE.Group(); const M = vmats(0x6a6448); const body = new THREE.Group(); g.add(body);
   mk(body, VB(3.3, 0.3, 8), M.m, 0, 0.2, 0);

@@ -190,20 +190,20 @@ defMission({
       setup(S) { S.player(0, 300, 0); },
       async run(S) { { const fg = MUSIC.fileGain; MUSIC.fileGain = 0.05; S.music('m9b-landing.mp3'); MUSIC.fileGain = fg; } /* (2026-12-19 user) the track runs from the start, barely there inside the hull, and swells when the hatch opens */
         // the fleet off the coast: the big deck, the destroyers firing, the landing ships
-        { const lhd = makeLHD(); lhd.position.set(-120, 0, 980); lhd.rotation.y = 0.3; G.world.add(lhd); }
-        const dds = []; for (const [x, z, r] of [[-330, 620, 1.4], [-60, 760, 1.7], [260, 640, 1.3], [470, 820, 1.9]]) { const d = makeShip(150, 18, 12); d.position.set(x, 0, z); d.rotation.y = r; G.world.add(d); dds.push(d); }
+        { const lhd = makeMakinIsland({ speed: 2 }); lhd.position.set(-120, 0, 980); lhd.rotation.y = 0.3; G.world.add(lhd); }
+        const dds = []; for (const [x, z, r] of [[-330, 620, 1.4], [-60, 760, 1.7], [260, 640, 1.3], [470, 820, 1.9]]) { const d = makeBurke(['125', '83', '86', '88'][dds.length], { speed: 2 }); d.position.set(x, 0, z); d.rotation.y = r; G.world.add(d); dds.push(d); }
         const fleet = S.every(1.3, () => { const d = pick(dds); const from = d.position.clone().add(v3(rand(-40, 40), 12, 0)); const tgt = G.gsAshore ? gsShipAim() : v3(rand(-150, 180), 0, rand(-130, -60)); tgt.y = G.groundAt(tgt.x, tgt.z) + 1; gsShipShot(from, tgt, rand(5, 7)); });
         G.gsFleet = { h: fleet, tok: G.token };
         // nine ACVs, each on its own line and speed; two hovercraft with the K2s behind them
         const acvs = []; G.crushers = [];
         const LANES = [-112, -84, -58, -14, 2, 20, 70, 96, 124];
-        LANES.forEach((lx, i) => { const a = makeACV(0x6a6448, `B-${21 + i}`); const mine = i === 4; const x = mine ? lx : lx + rand(-6, 6);
+        LANES.forEach((lx, i) => { const a = makeACV(0x6a6448, `B-${21 + i}`, { us: 1, gun30: i === 1 || i === 7 }); const mine = i === 4; const x = mine ? lx : lx + rand(-6, 6);
           a.root.position.set(x, -0.35, mine ? 300 : 280 + rand(-30, 60)); a.root.rotation.y = mine ? 0 : rand(-0.12, 0.12); G.world.add(a.root);
           Object.assign(a, { lane: x, stopZ: mine ? 2 : rand(-1, 6), vmax: mine ? 9 : rand(7.6, 10.4), sp: 0, state: 'sea', moving: true, yawT: mine ? 0 : rand(-0.18, 0.18), mine }); acvs.push(a); G.crushers.push(a); });
         const mine = acvs[4]; acvInterior(mine, 6);
         // the men in the back are Marines: re-dress the seated figures
         mine.men = mine.men.map((m) => { const n = makeSoldierMesh('usmc'); n.root.position.copy(m.root.position); n.root.rotation.copy(m.root.rotation); poseSoldier(n, { crouch: 1, aim: 0, moving: false }, 1); m.root.parent.add(n.root); m.root.parent.remove(m.root); return n; });
-        const hov = [-32, 42].map((x, i) => { const h = makeHover(); gsHoverK2(h); h.position.set(x + rand(-2, 2), 0.2, 360 + i * 40); h.rotation.y = rand(-0.06, 0.06); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; });
+        const hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); gsHoverK2(h); h.position.set(x + rand(-2, 2), 0.2, 360 + i * 40); h.rotation.y = rand(-0.06, 0.06); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; });
         G.gsBoats = { acvs, hov, tok: G.token };
         let T = 0;
         G.updaters.push((dt) => { if (G.mode !== 'play') return true; T += dt;
@@ -290,7 +290,7 @@ defMission({
       setup(S) { S.player(3, 12, 0); },
       async run(S) {
         if (!S.sq.lopez || !S.sq.lopez.alive) { gsSq(S, P.pos.x, P.pos.z);
-          if (G.mission.landed) G.mission.landed(S); else { const a = makeACV(0x6a6448, 'B-25'); a.root.position.set(2, G.groundAt(2, 2), 2); a.ramp.rotation.x = 1.32; G.world.add(a.root); addCollider(0.4, -1, -2.6, 3.6, 2.4, 6.6); } }
+          if (G.mission.landed) G.mission.landed(S); else { const a = makeACV(0x6a6448, 'B-25', { us: 1 }); a.root.position.set(2, G.groundAt(2, 2), 2); a.ramp.rotation.x = 1.32; G.world.add(a.root); addCollider(0.4, -1, -2.6, 3.6, 2.4, 6.6); } }
         for (const k of ['lopez', 'reyes', 'miller', 'brooks']) { const a = S.sq[k]; if (a) { a.m.root.visible = true; a._out = true; } }
         if (!G.gsFleet || G.gsFleet.tok !== G.token) { G.gsAshore = true; G.gsFleet = { h: S.every(2.2, () => gsShipShot(v3(rand(-400, 400), 12, rand(560, 800)), gsShipAim(), rand(6, 8))), tok: G.token }; }
         G.gsAshore = true; G.gsSky = gsWarSky(S); G.hitMul = 0.75;
@@ -310,7 +310,7 @@ defMission({
         for (let i = 0; i < 14; i++) { const a = ally(rand(-120, 130), rand(-4, 10), { style: 'usmc', hp: 110 }); beachRun(a, -22); }
         // the hovercraft come in and put the K2s ashore; the K2s grind up through the gaps onto the main street
         let hov = G.gsBoats && G.gsBoats.tok === G.token ? G.gsBoats.hov : null;
-        if (!hov) { hov = [-32, 42].map((x, i) => { const h = makeHover(); gsHoverK2(h); h.position.set(x, G.groundAt(x, [3, 5][i]) + 0.3, [3, 5][i]); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; }); }
+        if (!hov) { hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); gsHoverK2(h); h.position.set(x, G.groundAt(x, [3, 5][i]) + 0.3, [3, 5][i]); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; }); }
         S.later(2, async () => { await S.until(() => hov.every((h) => h.position.z <= h.userData.stopZ + 0.4));
           for (const h of hov) S.tween(1.2, (k) => { h.userData.ramp.rotation.x = -2.05 * k; }); await S.wait(1.4); h_off(); });
         const h_off = () => { const [hA, hB] = hov; const tanks = [];
