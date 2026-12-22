@@ -290,7 +290,7 @@ defMission({
       setup(S) { S.player(3, 12, 0); },
       async run(S) {
         if (!S.sq.lopez || !S.sq.lopez.alive) { gsSq(S, P.pos.x, P.pos.z);
-          const a = makeACV(0x6a6448, 'B-25'); a.root.position.set(2, G.groundAt(2, 2), 2); a.ramp.rotation.x = 1.32; G.world.add(a.root); addCollider(0.4, -1, -2.6, 3.6, 2.4, 6.6); }
+          if (G.mission.landed) G.mission.landed(S); else { const a = makeACV(0x6a6448, 'B-25'); a.root.position.set(2, G.groundAt(2, 2), 2); a.ramp.rotation.x = 1.32; G.world.add(a.root); addCollider(0.4, -1, -2.6, 3.6, 2.4, 6.6); } }
         for (const k of ['lopez', 'reyes', 'miller', 'brooks']) { const a = S.sq[k]; if (a) { a.m.root.visible = true; a._out = true; } }
         if (!G.gsFleet || G.gsFleet.tok !== G.token) { G.gsAshore = true; G.gsFleet = { h: S.every(2.2, () => gsShipShot(v3(rand(-400, 400), 12, rand(560, 800)), gsShipAim(), rand(6, 8))), tok: G.token }; }
         G.gsAshore = true; G.gsSky = gsWarSky(S); G.hitMul = 0.75;

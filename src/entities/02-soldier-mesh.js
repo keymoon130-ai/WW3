@@ -256,7 +256,10 @@ function poseSoldier(m, st, dt) {
    sees, and each part costs a draw in the shadow pass: 100+ soldiers doubled the frame); past the third (Actors only, see actorFar
    in 03c-bg-troops.js) he is drawn as one instance of the baked background body, his own joints no longer posed */
 const SOLDIER_LOD = { low: [25, 45, 53], medium: [32, 55, 63], high: [38, 60, 68], ultra: [50, 80, 88] }; /* the third = the shadow line + 8: back on his own model (8 m in) just as his shadow would start */
-function lodDist() { return SOLDIER_LOD[SET.quality] || SOLDIER_LOD.high; }
+/* menNear(k): for a scene that puts a crowd right in front of us, the three lines come k times as close (this mission only; menNear(1) ends it) */
+const MEN_NEAR = { k: 1, tok: -1, q: null };
+function menNear(k) { MEN_NEAR.k = k; MEN_NEAR.tok = G.token; MEN_NEAR.q = (SOLDIER_LOD[SET.quality] || SOLDIER_LOD.high).map((d) => d * k); }
+function lodDist() { return MEN_NEAR.k !== 1 && MEN_NEAR.tok === G.token ? MEN_NEAR.q : SOLDIER_LOD[SET.quality] || SOLDIER_LOD.high; }
 function soldierLod(m, d) { const Q = lodDist(); const l = d > Q[1] ? 2 : d > Q[0] ? 1 : 0; if (l === m.lod || !m.det) return; const was = m.lod; m.lod = l;
   if ((l > 0) !== (was > 0)) for (const c of m.det) c.visible = !l;
   if ((l > 1) !== (was > 1)) { if (!m.all) { m.all = []; m.root.traverse((c) => { if (c.isMesh && c.castShadow) m.all.push(c); }); } for (const c of m.all) c.castShadow = l < 2; } }

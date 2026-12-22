@@ -1,12 +1,12 @@
 /* ---------------- UH-60 type utility helicopter ----------------
    Real size (rotor 16.4 m, hull 15 m), nose to -z, origin under the mast at mid hull, wheels at y -1.65. Liveries: 'us' (UNITED STATES
-   ARMY), 'rok' (육군 and the roundel), 'navy' (grey, for a ship's deck). Unarmed: no stub wings, no guns (a mission adds what it needs).
+   ARMY), 'rok' (육군 and the roundel), 'navy' (grey, for a ship's deck), 'usmc' (grey, MARINES). Unarmed: no stub wings, no guns (a mission adds what it needs).
    The hull, its three-pane windscreen, the cockpit door panes and the chin windows are cut out of one lofted shape; both cabin doors are
    slid back and the cabin can be seen through: floor, seats, the crew chief at his window, men sitting inside. Two round engine
    nacelles with their suppressors either side of the gearbox fairing, a tall mast, four blades with swept tips, the swept fin with a
    canted four-blade tail rotor on its right, the wide stabilator, a tail wheel. Built once a livery; later ones share its geometry */
 const BHAWK = {};
-const BH_SKIN = { us: [0x5b5844, '#1b1b16'], rok: [0x474d38, '#c8c4b0'], navy: [0x7d8488, '#3a4044'] };
+const BH_SKIN = { us: [0x5b5844, '#1b1b16'], rok: [0x474d38, '#c8c4b0'], navy: [0x7d8488, '#3a4044'], usmc: [0x656c70, '#23282b'] };
 const BH_HULL = [[-4.4, 0.12, 0.08, -0.4, 2], [-4.37, 0.62, 0.42, -0.4, 2.1], [-4.24, 1.18, 0.8, -0.41, 2.3], [-3.95, 1.76, 1.16, -0.4, 2.7], [-3.5, 2.1, 1.44, -0.32, 3], [-2.95, 2.24, 1.82, -0.1, 3.4], [-2.4, 2.32, 2.0, 0.0, 4], [-1.8, 2.36, 2.02, 0.02, 4.6],
   [1.9, 2.36, 2.02, 0.02, 4.6], [2.7, 2.18, 1.8, 0.11, 4], [3.6, 1.62, 1.42, 0.25, 3.4], [4.6, 1.18, 1.12, 0.31, 3], [8.0, 0.64, 0.74, 0.34, 2.6], [9.3, 0.5, 0.62, 0.42, 2.4]];
 const bhPaint = (liv) => airPaint('bhPaint' + liv, BH_SKIN[liv][0], { z0: -5, zl: 16, y0: -1.2, yl: 4.5, zs: [-4.1, -1.82, -0.85, 1.0, 2.62, 3.4, 4.2, 5.0, 5.8, 6.6, 7.4, 8.2, 9.0], ys: [-0.78, 0.92, 1.4], soot: [2.8, 5.2, 0.8, 1.5] }); /* soot behind the exhausts */
@@ -76,9 +76,9 @@ function bhBuild(liv, men = 'full') {
       for (let j = 0; j < 4; j++) Q.box(0.52, 0.045, 1.6, M.blade, 0.03, -0.015 - j * j * 0.022, 2.0 + j * 1.585, 0.003 + j * 0.026, 0, 0.05); Q.box(0.5, 0.043, 0.55, M.blade, 0.07, -0.298, 7.79, 0.1, 0.3, 0.05); Q.box(0.5, 0.046, 0.08, M.tip, 0.15, -0.327, 8.07, 0.1, 0.3, 0.05); } }
   const disc = new THREE.Mesh(new THREE.CircleGeometry(8.18, 56).rotateX(-Math.PI / 2), mat('surDisc', { color: 0x202020, transparent: true, opacity: 0.08, depthWrite: false, side: THREE.DoubleSide })); disc.position.set(0, 2.3, 0); root.add(disc);
   /* markings along the boom and on the fin */
-  const word = { us: 'UNITED STATES ARMY', rok: '육군', navy: 'NAVY' }[liv], tx = surText('bhWord' + liv, word, liv === 'us' ? 1024 : 256, 96, 'bold 78px ' + (liv === 'rok' ? 'sans-serif' : 'Arial, sans-serif'), ink), sn = surText('bhSer' + liv, { us: '26702', rok: '90-1427', navy: '168' }[liv], 256, 64, 'bold 50px Arial, sans-serif', ink);
+  const word = { us: 'UNITED STATES ARMY', rok: '육군', navy: 'NAVY', usmc: 'MARINES' }[liv], tx = surText('bhWord' + liv, word, liv === 'us' ? 1024 : liv === 'usmc' ? 512 : 256, 96, 'bold 78px ' + (liv === 'rok' ? 'sans-serif' : 'Arial, sans-serif'), ink), sn = surText('bhSer' + liv, { us: '26702', rok: '90-1427', navy: '168', usmc: '165' }[liv], 256, 64, 'bold 50px Arial, sans-serif', ink);
   for (const s of [-1, 1]) { const put = (m, w, h, x, y, z, ry) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); q.position.set(s * x, y, z); q.rotation.y = s * (Math.PI / 2 - ry); body.add(q); }, bx = (z) => lerp(0.59, 0.32, (z - 4.6) / 3.4) + 0.014;
-    if (liv === 'us') put(tx, 2.4, 0.225, bx(6.5), 0.36, 6.5, 0.08); else put(tx, liv === 'rok' ? 0.9 : 0.8, liv === 'rok' ? 0.34 : 0.3, bx(5.6), 0.36, 5.6, 0.08);
+    if (liv === 'us') put(tx, 2.4, 0.225, bx(6.5), 0.36, 6.5, 0.08); else if (liv === 'usmc') put(tx, 1.7, 0.32, bx(6.0), 0.36, 6.0, 0.08); else put(tx, liv === 'rok' ? 0.9 : 0.8, liv === 'rok' ? 0.34 : 0.3, bx(5.6), 0.36, 5.6, 0.08);
     if (liv === 'rok') put(surRoundel(), 0.46, 0.46, bx(6.6), 0.36, 6.6, 0.08); put(sn, 0.5, 0.125, 0.158, 1.34, 9.62, 0); }
   for (const g of [body, rotor, tail]) airBake(g, PT_, bhUV, g === body);
   return { root, body, rotor, tail, disc };
