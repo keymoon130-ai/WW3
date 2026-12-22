@@ -219,6 +219,7 @@ function makeS() {
     stopLead(key) { const L = S.sq[key]; if (L) { L.leading = false; L.goal = null; } },
     clock(label, text) { if (text == null) { G.timerText = null; hud.timer.hidden = true; return; } G.timerText = text; hud.timer.hidden = false; hud.timer.innerHTML = (label ? `<small>${label}</small>` : '') + text; },
     async white(dur = 1.2) { const f = hud.white; f.style.transition = 'none'; f.style.opacity = 1; void f.offsetWidth; f.style.transition = `opacity ${dur}s`; f.style.opacity = 0; },
+    daze: (K, o) => dazeRun(K, o),
     blur(px, dur = 0) { canvas.style.transition = `filter ${dur}s`; canvas.style.filter = px ? `blur(${px}px)` : ''; },
     flashlight(on) { flashlight.intensity = on ? 18 : 0; },
     fail(reason) { failMission(reason); },
@@ -231,4 +232,17 @@ function makeS() {
     battleZone(id, o) { return battleZone(id, o); }, zoneIntensity(id, v, sec) { zoneIntensity(id, v, sec); }, zoneAdvance(id, dz, sec) { zoneAdvance(id, dz, sec); }, zoneEnd(id, o) { zoneEnd(id, o); }, zoneTruck(id, o) { return zoneTruck(id, o); }, /* 6단계 battle zones (07c) */ skyWar(id, o) { return skyWar(S, id, o); }, skyEnd(id) { skyEnd(id); }, skyIntensity(id, v) { skyIntensity(id, v); }, /* 8단계 the war in the sky (07e) */ /* section fog and view distance: 'ground' | 'air' | 'vista' | 'inside' | { fogD, far } | 'auto' */
   };
   return S;
+}
+/* ---- knocked out and coming round: what the eyes see. K: [seconds, lids open 0..1, blur px, colour 0..1, brightness, head roll, head droop] in order;
+   the values ease from one to the next, the lids fast. eyes(…) can be called alone for a dimming of the edges. Cleared when a mission starts */
+function eyesOff() { const e = document.getElementById('eyes'); if (e) e.remove(); document.body.classList.remove('dazed'); G.dazeHead = null; }
+function eyesSet(open, blur, sat, bri) {
+  let e = document.getElementById('eyes'); if (!e) { e = document.createElement('div'); e.id = 'eyes'; $('hud').before(e); }
+  const h = open * open * 118, w = 78 + open * 60, soft = 8 + open * 26; e.style.background = open >= 0.995 ? 'none' : open <= 0.01 ? '#000' : `radial-gradient(ellipse ${w}vw ${h}vh at 50% ${52 + (1 - open) * 5}%, transparent ${100 - soft * 1.7}%, rgba(8,2,1,.78) ${100 - soft * 0.6}%, #000 100%)`;
+  canvas.style.transition = ''; canvas.style.filter = blur > 0.05 || sat < 0.99 || Math.abs(bri - 1) > 0.01 ? `blur(${blur.toFixed(1)}px) saturate(${sat.toFixed(2)}) brightness(${bri.toFixed(2)})` : '';
+}
+function dazeRun(K, o = {}) {
+  const tok = G.token; let t = 0, i = 0; return new Promise((res) => G.updaters.push((dt) => { if (G.token !== tok) return true; t += dt; while (i < K.length - 2 && t >= K[i + 1][0]) i++; const a = K[i], b = K[i + 1], k = clamp((t - a[0]) / (b[0] - a[0]), 0, 1), s = k * k * (3 - 2 * k), f = (n) => lerp(a[n], b[n], s);
+    eyesSet(f(1), f(2) * (1 + 0.18 * Math.sin(t * 2.3)), f(3), f(4)); G.dazeHead = [f(5) + Math.sin(t * 1.1) * 0.02 * f(2) / 8, f(6)]; if (o.hud !== false) document.body.classList.toggle('dazed', t < K[K.length - 1][0] - 1.2);
+    if (t >= K[K.length - 1][0]) { eyesOff(); canvas.style.filter = ''; res(); return true; } }));
 }

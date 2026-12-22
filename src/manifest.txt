@@ -97,5 +97,6 @@ world/seoul/10-sejong-hall.js
 missions/act0/rv-revolution.js
 missions/act0/jk-takeover.js
 missions/act3/m9h-heli.js
+missions/act3/m9h-wreck.js
 game/14-workshop.js
 boot.js

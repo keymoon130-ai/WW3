@@ -4,10 +4,10 @@
    Everything after the beach is m9b's own phases. m9b itself is unchanged.
    Axes: sea +z, inland -z, north +x. We fly +x, so the left door looks over the water at the town. T = seconds since take-up. */
 const GH_AIR = { sky: [0xa9a596, 0xdccfb0, 0xe0d2ae], glow: 0x86683c, glowDir: [0.12, 0.2, -1], fog: 0xb4a585, fogD: 0.00135, hemi: [0xd2c7ae, 0x5a5448, 0.85], sun: [0xffd49a, 1.7], sunDir: [0.12, 0.24, -1], exposure: 1.08, snow: 0, viewDist: 170, battle: 0.5, windSnd: 0.6, flashes: 0.4, flashDir: [0, -1] };
-const GH = { x: 8, z: 1, yaw: -Math.PI / 2 + 0.3, hit: 64, down: 73.5, lanes: [-112, -84, -56, 25, 66, 93, 122], slots: [[79.5, -2], [107.5, -3], [142, -4], [-71, -3], [-14, -2]] };
+const GH = { x: 8, z: 1, tx: 13.2, tz: 2.4, yaw: -Math.PI / 2 + 0.3, hit: 64, down: 73.5, lanes: [-112, -84, -56, 30, 66, 93, 122], slots: [[79.5, -2], [107.5, -3], [142, -4], [-71, -3], [-14, -2]] };
 /* where we fly: [T, x, y, z] */
 const GH_PATH = [[0, -1750, 38, 620], [10, -1440, 36, 555], [20, -1125, 33, 475], [30, -805, 31, 395], [40, -490, 33, 318], [48, -245, 35, 252], [55, -30, 37, 190], [60, 85, 33, 140], [64, 118, 27, 92]];
-const GH_FALL = [[64, 118, 27, 92], [66.5, 96, 25, 70], [69.5, 58, 17, 38], [72, 24, 7.5, 13], [73.5, 8, 0, 1]];
+const GH_FALL = [[64, 118, 27, 92], [66.5, 96, 25, 70], [69.5, 58, 17, 38], [72, 26, 7.5, 12], [73.5, 13.2, 0, 2.4]];
 /* oil-black smoke (puff colours are linear: the sky war's SMOKE_C comes out mid grey against this light) */
 const GH_SM = [0.028, 0.025, 0.022];
 function ghColumn(p, dur, big) { let t = 0, n = 0; const tok = G.token, lean = rand(0.6, 1.6); G.updaters.push((dt) => { t += dt; if (t > dur || G.token !== tok) return true; if ((n -= dt) > 0) return; n = 0.3 / big; skyPuff(p.clone().add(v3(rand(-2, 2), rand(0, 3), rand(-2, 2))), { v: v3(-lean, rand(3.5, 5.5), rand(-0.4, 0.4)), life: rand(30, 50), s0: 4 * big, s1: 19 * big, c: GH_SM, a: 0.55 * Math.min(1, (dur - t) / 6 + 0.2) }); }); }
@@ -55,6 +55,14 @@ function ghExit(H, m, seat, side, run, delay, then) {
     poseSoldier(m, { moving: t > T1 * 0.3, speed: t < T1 ? 2.5 : v, walk, crouch: cr, aim: 0.3 }, dt);
     if (t >= T3) { G.world.remove(m.root); then(P3.clone(), y1); return true; } });
 }
+/* Reyes, out first, turns back to the door, stoops to look in at us and beckons with his free arm, looks over his shoulder at the town, then goes */
+function ghCall(m, p, y, dur, then) {
+  const y1 = Math.atan2(-(GH.x - p.x), -(GH.z - p.z)), tok = G.token; let t = 0, w = 0; G.world.add(m.root); m.root.position.copy(p); const a0 = { x: 0, z: 0, e: 0 };
+  G.updaters.push((dt) => { if (G.token !== tok || G.mode !== 'play') return true; t += dt; const out = clamp((t - dur + 0.7) / 0.7, 0, 1), k = smooth(clamp(t / 0.7, 0, 1)) * (1 - smooth(out)); m.root.rotation.y = y + angDiff(y, y1) * k; w += dt * (t < 0.7 || out > 0 ? 6 : 0);
+    poseSoldier(m, { moving: t < 0.7 || out > 0, speed: 1.6, walk: w, crouch: 0.3 * k, aim: 0.05 }, dt); const g = smooth(clamp((t - 0.5) / 0.5, 0, 1)) * (1 - smooth(clamp((t - dur + 1) / 0.5, 0, 1))), b = Math.sin(t * 7.5) * (0.6 + 0.4 * Math.sin(t * 1.3)); a0.x = m.armL.rotation.x; a0.z = m.armL.rotation.z; a0.e = m.elL.rotation.x;
+    m.armL.rotation.x = lerp(a0.x, 1.7 + b * 0.22, g); m.armL.rotation.z = lerp(a0.z, -0.35, g); m.elL.rotation.x = lerp(a0.e, 0.75 + b * 0.55, g); if (m.head) { const l = smooth(clamp(1 - Math.abs(t - 3.4) / 0.6, 0, 1)); m.head.rotation.y = l * 1.1; m.head.rotation.x = -0.12 * (1 - l); }
+    if (t >= dur) { G.world.remove(m.root); then(p.clone(), y); return true; } });
+}
 /* the town's far coast: the shore south of the map's edge, villages along it burning */
 function ghCoast() {
   const g = new THREE.Group(), sand = mat('ghsand', { color: 0xb3a887, rough: 1 }), land = mat('ghland', { color: 0x4c5440, rough: 1 }); G.world.add(g); G.ghFar = { g, sm: [] };
@@ -77,14 +85,19 @@ function ghGlitter() {
   const tok = G.token; G.updaters.push((dt) => { if (G.token !== tok) return true; tx.offset.x += dt * 0.012; tx.offset.y -= dt * 0.021; });
   const c1 = new THREE.Color(0x5d625a), set = (k) => { for (const m of L) { m.normalScale.setScalar(lerp(0.55, 0.3, k)); m.roughness = lerp(0.27, 0.3, k); m.metalness = lerp(0.45, 0.15, k); m.color.copy(c1).lerp(m.userData.c0, k); } }; set(0); return set;
 }
-/* our Black Hawk once it is down: on its belly, a wheel gone, smoking; three boxes along the hull keep men and rounds out of it */
-function ghWreckCols() {
-  const c = Math.cos(GH.yaw), s = Math.sin(GH.yaw), at = (x, z) => [GH.x + x * c + z * s, GH.z - x * s + z * c]; for (const [z, r] of [[-3.3, 1.0], [-1.3, 1.15], [0.6, 1.15], [2.3, 1.05], [4.2, 0.7], [6.2, 0.5], [8.6, 0.5]]) { const [x, w] = at(0, z); addCollider(x - r, -1, w - r, x + r, r > 0.9 ? 2.6 : 1.9, w + r); }
+/* our Black Hawk once it is down (m9h-wreck.js breaks it): on her crushed belly, leaning to the sea; boxes along the hull and the dropped boom keep men and rounds out of it */
+function ghWreckCols(D) {
+  const c = Math.cos(GH.yaw), s = Math.sin(GH.yaw), at = (x, z) => [GH.x + x * c + z * s, GH.z - x * s + z * c]; for (const [z, r] of [[-3.3, 1.0], [-1.3, 1.15], [0.6, 1.15], [2.3, 1.05], [4.0, 0.7]]) { const [x, w] = at(0, z); addCollider(x - r, -1, w - r, x + r, r > 0.9 ? 2.5 : 1.7, w + r); }
+  D.root.updateMatrixWorld(true); for (const z of [0.6, 1.7, 2.8]) { const q = D.boom.localToWorld(v3(0, 0.1, z)); addCollider(q.x - 0.45, -1, q.z - 0.45, q.x + 0.45, q.y + 0.4, q.z + 0.45); }
   for (const z of [-3, 1, 4]) { const [x, w] = at(1.9, z); G.covers.push(v3(x, 0, w)); }
 }
-function ghWreckSmoke(root) { root.updateMatrixWorld(true); const p = root.localToWorld(v3(0.9, 1.7, 2.9)), q = root.localToWorld(v3(0, 1, 8.6)); addEmitter(p, 'smoke', 1.5, 5, 400); addEmitter(p, 'fire', 0.6, 14, 400); addEmitter(q, 'fire', 0.9, 16, 200); addEmitter(q.clone().add(v3(0, 1, 0)), 'smoke', 1.4, 4, 300); }
-function ghSetDown(root) { root.rotation.order = 'YXZ'; root.position.set(GH.x, G.groundAt(GH.x, GH.z) + 1.12, GH.z); root.rotation.set(-0.035, GH.yaw, 0.075); }
-function ghWreck() { const m = makeBlackHawkMesh('usmc', 'none'); m.root.userData.noGuard = true; ghSetDown(m.root); m.rotor.rotation.y = 0.5; m.disc.visible = false; G.world.add(m.root); ghWreckCols(); ghWreckSmoke(m.root); return m; }
+function ghWreckSmoke(D) { D.root.updateMatrixWorld(true); const p = D.root.localToWorld(v3(0.9, 1.7, 2.7)), q = D.root.localToWorld(v3(0.1, 0.5, 4.9)), e = D.boom.localToWorld(v3(0, 0.1, 3.5)); addEmitter(p, 'smoke', 1.5, 5, 400); addEmitter(p, 'fire', 0.6, 14, 400); addEmitter(q, 'fire', 0.5, 12, 200); addEmitter(q.clone().add(v3(0, 0.8, 0)), 'smoke', 1.2, 3, 300); addEmitter(e, 'smoke', 0.7, 3, 200); }
+function ghSetDown(root) { root.rotation.order = 'YXZ'; root.position.set(GH.x, G.groundAt(GH.x, GH.z) + 0.93, GH.z); root.rotation.set(-0.02, GH.yaw, -0.11); }
+function ghWreck() {
+  const m = makeBlackHawkMesh('usmc', 'none'); m.root.userData.noGuard = true; m.root.userData.role = 'ride'; m.disc.visible = false; m.rotor.rotation.y = 0.5; G.world.add(m.root); ghSetDown(m.root); const D = ghBreakable(m); D.down(); D.pose(1, D.rest()); D.swing(0); for (const s of D.sw) { s.h.visible = true; s.h.rotation.set(0.02, 0, 0.11); }
+  for (const e of GH_LIE) { const g = e[0] === 'tw' ? D.twheel : D.blades[+e[0][1]].g; g.position.copy(ghLieAt(e)); g.rotation.set(e[4], e[3], 0, 'YXZ'); g.visible = true; }
+  ghFurrow().show(1); ghLitter().visible = true; ghWreckCols(D); ghWreckSmoke(D); return m;
+}
 
 /* ---------------- the flight ---------------- */
 async function ghFlight(S) {
@@ -124,6 +137,7 @@ async function ghFlight(S) {
   /* from inside, the skin is seen from its back too: the hull is its own wall, its windows and door frame where they are */
   { const DS = new Map(); me.root.traverse((o) => { if (!o.isMesh || o.material.transparent) return; if (!DS.has(o.material)) { const m = o.material.clone(); m.side = THREE.DoubleSide; DS.set(o.material, m); } o.material = DS.get(o.material); }); }
   me.disc.material = me.disc.material.clone(); me.disc.material.opacity = 0.05; me.root.traverse((o) => { if (o.isMesh && o.material.color && o.material.color.getHex() === 0x3c4434) o.material.color.set(0x55584c); }); /* our own copies: a softer rotor blur, seat cloth that does not go black in the shade */
+  const BR = ghBreakable(me), furrow = ghFurrow(), litter = ghLitter(); let boomR = null;
   const cab = new THREE.Group(); me.root.add(cab); { const fr = mat('ghfr', { color: 0x3c4144, rough: 0.7, metal: 0.3 }), pd = mat('ghpad', { color: 0x2a2d2c, rough: 1 }), st = mat('ghstrap', { color: 0x7a6a3a, rough: 0.9 }), B = (w, h, d, m, x, y, z, rx = 0, rz = 0) => { const q = new THREE.Mesh(boxGeo(w, h, d), m); q.position.set(x, y, z); q.rotation.set(rx, 0, rz); cab.add(q); return q; };
     for (const s of [-1, 1]) { B(0.09, 1.72, 0.09, fr, s * 1.09, 0.02, -0.76); B(0.09, 1.72, 0.09, fr, s * 1.09, 0.02, 1.02); B(0.1, 0.09, 1.86, fr, s * 1.08, 0.87, 0.13); B(0.16, 0.035, 1.8, pd, s * 1.08, -0.825, 0.13); for (const z of [1.4, 1.9, 2.4]) B(0.05, 1.7, 0.06, fr, s * 1.1, 0.02, z); }
     for (const x of [-0.6, 0, 0.6]) B(0.07, 0.05, 3.6, fr, x, 0.89, 0.6); for (const z of [0.3, 0.75]) B(0.025, 0.3, 0.025, st, -0.4, 0.72, z, 0.1, 0.05); }
@@ -146,15 +160,15 @@ async function ghFlight(S) {
   G.updaters.push((dt) => { if (!live()) { G.camTilt = null; return true; } T += dt;
     /* ours */
     const p = pv; if (!down) { if (T < GH.hit) { myAir(T, p); ghPose(H, p, dt, { turn: 0.42, calm: 0.75 }); }
-      else { myFall(T, p); const gy = G.groundAt(GH.x, GH.z) + 1.12, k = clamp((T - GH.hit) / (GH.down - GH.hit), 0, 1); p.y = Math.max(p.y + gy * smooth(clamp((k - 0.6) / 0.4, 0, 1)), gy);
-        if (!hit) { hit = true; H.oy = H.root.position.y - p.y; H.oz = H.root.position.z - p.z; H.y0 = H.yaw; H.r0 = H.root.rotation.z; H.p0 = H.root.rotation.x; const d = angDiff(H.yaw, GH.yaw); H.turn = (d > 0 ? d - TAU : d) - TAU; if (H.turn < -10.5) H.turn += TAU; }
+      else { myFall(T, p); const gy = G.groundAt(GH.tx, GH.tz) + 1.0, k = clamp((T - GH.hit) / (GH.down - GH.hit), 0, 1); p.y = Math.max(p.y + gy * smooth(clamp((k - 0.6) / 0.4, 0, 1)), gy);
+        if (!hit) { hit = true; H.oy = H.root.position.y - p.y; H.oz = H.root.position.z - p.z; H.y0 = H.yaw; H.r0 = H.root.rotation.z; H.p0 = H.root.rotation.x; const d = angDiff(H.yaw, GH.yaw + 0.42); H.turn = (d > 0 ? d - TAU : d) - TAU; if (H.turn < -10.5) H.turn += TAU; }
         /* the tail rotor is gone: she winds up to the right, the pilot half catches it, and it slows as the wheels reach for the sand */
         const s = k < 0.3 ? 1.55 * k * k / 0.6 : 0, e = k < 0.3 ? s : 0.2325 + (k - 0.3) * (1 - 0.2325) / 0.7, ee = lerp(e, 1 - (1 - e) * (1 - e), clamp((k - 0.55) / 0.45, 0, 1)); H.yaw = H.y0 + H.turn * ee; const w = Math.sin(k * Math.PI);
         H.root.position.set(p.x + Math.sin((T - GH.hit) * 5) * 0.35 * w, p.y + H.oy * Math.max(0, 1 - k * 3) + Math.sin(T * 7.3) * 0.25 * w, p.z + H.oz * Math.max(0, 1 - k * 3)); H.root.rotation.set(lerp(H.p0, -0.035, smooth(k)) + Math.sin(T * 3.1) * 0.13 * w, H.yaw, lerp(H.r0, 0.075, smooth(k)) + Math.sin(T * 2.3 + 1) * 0.2 * w); } }
-    me.rotor.rotation.y += dt * 30 * H.spin; me.tail.rotation.x += dt * (hit ? 6 : 44) * H.spin; me.disc.visible = H.spin > 0.5; me.rotor.visible = !me.disc.visible; /* from under it a blade at speed is a blur, not a black slab caught in each frame */
-    if (tail) { me.root.updateMatrixWorld(true); const q = me.root.localToWorld(v3(0.2, 1.9, 9.6)); for (const e of tail) e.pos.copy(q); if (!down && Math.random() < 0.8) skyPuff(q, { life: rand(14, 26), s0: 2, s1: 11, c: GH_SM, a: 0.5 }); }
+    me.rotor.rotation.y += dt * 30 * H.spin; me.tail.rotation.x += dt * (hit ? 6 : 44) * H.spin; me.disc.visible = H.spin > 0.5; me.rotor.visible = !me.disc.visible; BR.swing(dt); /* from under it a blade at speed is a blur, not a black slab caught in each frame */
+    if (tail) { me.root.updateMatrixWorld(true); const q = me.root.localToWorld(v3(0, 0.45, 8.35)); for (const e of tail) e.pos.copy(q); if (!down && Math.random() < 0.8) skyPuff(q, { life: rand(14, 26), s0: 2, s1: 11, c: GH_SM, a: 0.5 }); }
     /* the view turns and leans with the airframe */
-    if (P.ride && P.ride.obj === me.root) { if (cYaw != null) P.yaw += angDiff(cYaw, H.yaw); cYaw = H.yaw; P.yawLim = [H.yaw + Math.PI / 2, 1.12]; Q.setFromEuler(new THREE.Euler(me.root.rotation.x * 0.8, 0, me.root.rotation.z * 0.8, 'YXZ')); QY.setFromAxisAngle(UP, H.yaw); G.camTilt = QY.clone().multiply(Q).multiply(QY.clone().invert()); if (H.v) P.ride.vel = H.v; }
+    if (P.ride && P.ride.obj === me.root) { if (cYaw != null) P.yaw += angDiff(cYaw, H.yaw); cYaw = H.yaw; P.yawLim = [H.yaw + Math.PI / 2, 1.12]; { const dz = G.dazeHead || [0, 0]; Q.setFromEuler(new THREE.Euler(me.root.rotation.x * 0.8 + dz[0], 0, me.root.rotation.z * 0.8 + dz[1], 'YXZ')); } /* we look out to the left: our head rolls about the hull's cross axis, nods about its long one */ QY.setFromAxisAngle(UP, H.yaw); G.camTilt = QY.clone().multiply(Q).multiply(QY.clone().invert()); if (H.v) P.ride.vel = H.v; }
     /* the men: sway against the bank, look about each in his own time */
     const rl = me.root.rotation.z, rp = me.root.rotation.x; for (const q of men) { if (q.out) continue; const r = q.m.root; q.sw = damp(q.sw, -rl * 0.55, 2.2, dt); if ((q.ht -= dt) < 0) { q.ht = rand(1.2, 4.2); q.hy = Math.random() < 0.3 ? 0 : rand(-0.75, 0.75); } seatPose(q, dt); const b = hit && !down ? 1 : 0; q.b = damp(q.b || 0, b, 4, dt);
       r.rotation.set(-rp * 0.4 + q.b * -0.12, q.yaw + Math.sin(T * 0.6 + q.ph) * 0.03, 0); r.rotation.z = q.kind === 'sill' || q.kind === 'kneel' ? 0 : q.sw * 0.4; q.m.torso.rotation.z += (q.sw * 0.5 + Math.sin(T * 1.7 + q.ph) * 0.02) * 0.2; r.position.y = q.y + (hit && !down ? Math.sin(T * 13 + q.ph) * 0.02 : Math.sin(T * 9 + q.ph) * 0.004); if (q.m.head) { q.m.head.rotation.y = damp(q.m.head.rotation.y, q.hy * (1 - q.b), 3.2, dt); q.m.head.rotation.x = damp(q.m.head.rotation.x, q.b * -0.4 + Math.sin(T * 0.8 + q.ph) * 0.05, 3, dt); } }
@@ -169,7 +183,7 @@ async function ghFlight(S) {
       o.C(T, p); ghPose(o, p, dt, { turn: 0.35, calm: 0.7 }); const tl = lerp(0.95, 0.3, smooth(clamp((T - 52) / 16, 0, 1))); for (const r of o.m.rotors) { r.nac.rotation.x = o.burn ? 0.95 : tl; r.hub.rotation.z += dt * 24 * (r.dir || 1) * (o.em && r.dir > 0 ? 0.35 : 1); } if (o.snd) o.snd.at(o.root.position, 40, 0.7);
       if (o.burn && T > 49) { if (!o.em) { const q = o.root.localToWorld(v3(6.6, 2, -0.3)); o.em = [addEmitter(q, 'fire', 1.2, 30, 40), addEmitter(q, 'smoke', 1.7, 14, 40)]; FX.explosion(q, 1.4); SFX.explosion(q, 1); flashLight(q, 0xffa050, 90, 120, 0.3); o.tp = q.clone(); /* not lp: ghPose measures her speed with that */ } o.root.rotation.z -= 0.1 + Math.sin(T * 3.3) * 0.09; o.root.rotation.x += Math.sin(T * 2.1) * 0.05; o.root.updateMatrixWorld(true); const q = o.root.localToWorld(v3(6.6, 2, -0.3)); for (const e of o.em) e.pos.copy(q); if (q.distanceTo(o.tp) > 3) { skyTrail(o.tp, q, { step: 2.5, life: rand(22, 40), s0: 2.5, s1: 13, c: GH_SM, a: 0.5 }); o.tp.copy(q); } } } });
   menNear(0.6); S.until(() => P.pos.z < -30 && !P.ride).then(() => menNear(1)); /* five helicopters and seven boats empty onto one beach: past 36 m a man is drawn as one of the crowd */
-  G.ghAir = { T: () => T, me, H, ESC, OSP, men, curve: myAir };
+  G.ghAir = { T: () => T, me, H, ESC, OSP, men, curve: myAir, get BR() { return BR; } };
   /* ---- our seat: just inside the left door ---- */
   P.ride = { obj: me.root, off: [-0.3, 0.12 - 1.62, -0.2], frame: true, vel: v3() }; P.locked = true; P.noFire = true; H.yaw = Math.atan2(-31, 6.5); P.yaw = H.yaw + Math.PI / 2 + 0.12; P.pitch = -0.06; G.swayMul = 0.8;
   S.hint('헬기 문가 · 마우스로 둘러보기', 4);
@@ -210,33 +224,44 @@ async function ghFlight(S) {
   for (let i = 0; i < 16; i++) S.later(0.5 + i * 0.09, () => { const q = me.root.localToWorld(v3(rand(-1, 1), -0.8, 4)); particle({ add: true, x: q.x, y: q.y, z: q.z, vx: H.v.x + rand(-9, 9), vy: rand(-7, 0), vz: H.v.z + rand(-9, 9), life: rand(1.4, 2.4), size: 1.4, size1: 0.5, color: [1, 0.86, 0.5], grav: 4 }); });
   await at(GH.hit);
   /* hit in the tail */
-  { me.root.updateMatrixWorld(true); const q = me.root.localToWorld(v3(0.2, 1.6, 9.4)); P.noFire = true; explode(q, { noPlayer: true, noAlly: true, size: 3, dmg: 0, vdmg: 0, radius: 1 }); SFX.explosion(q, 2.2); flashLight(q, 0xffa050, 160, 120, 0.4); G.shake += 1.5; G.ringT = 2.5; S.blur(3, 0); S.later(0.12, () => S.blur(0, 1.2)); skyDebris(q, H.v, 9, { size: 0.8 }); me.root.userData.noGuard = true; tail = [addEmitter(q, 'smoke', 1.6, 18, 12), addEmitter(q, 'fire', 0.9, 26, 12)]; for (let i = 0; i < 26; i++) { const s = me.root.localToWorld(v3(rand(-0.6, 0.6), rand(0.2, 0.8), rand(1, 2.3))); particle({ add: true, x: s.x, y: s.y, z: s.z, vx: H.v.x + rand(-3, 3), vy: rand(-2, 3), vz: H.v.z + rand(-3, 3), life: rand(0.3, 0.8), size: 0.06, color: [1, 0.8, 0.4], grav: 7 }); } }
+  { me.root.updateMatrixWorld(true); const q = me.root.localToWorld(v3(0.2, 1.6, 9.4)); P.noFire = true; explode(q, { noPlayer: true, noAlly: true, size: 3, dmg: 0, vdmg: 0, radius: 1 }); SFX.explosion(q, 2.2); flashLight(q, 0xffa050, 160, 120, 0.4); G.shake += 1.5; G.ringT = 2.5; S.blur(3, 0); S.later(0.12, () => S.blur(0, 1.2)); skyDebris(q, H.v, 5, { size: 0.45 }); ghTorn(BR, H, live, () => down); me.root.userData.noGuard = true; tail = [addEmitter(q, 'smoke', 1.6, 18, 12), addEmitter(q, 'fire', 0.9, 26, 12)]; for (let i = 0; i < 26; i++) { const s = me.root.localToWorld(v3(rand(-0.6, 0.6), rand(0.2, 0.8), rand(1, 2.3))); particle({ add: true, x: s.x, y: s.y, z: s.z, vx: H.v.x + rand(-3, 3), vy: rand(-2, 3), vz: H.v.z + rand(-3, 3), life: rand(0.3, 0.8), size: 0.06, color: [1, 0.8, 0.4], grav: 7 }); } }
   const lamp = holdLight(); if (lamp) { lamp.color.set(0xff2010); lamp.distance = 5; lamp.decay = 1.4; } let lt = 0; const lampU = (dt) => { if (!live() || (down && T > GH.down + 6)) { if (lamp) releaseLight(lamp); return true; } lt += dt; if (lamp) { me.root.localToWorld(lamp.position.set(0, 0.7, 0.4)); lamp.intensity = (lt * 2.2) % 1 < 0.5 ? 3 : 0.2; } if (!down) { ghEnv(GH_AIR, G.mission.env, smooth(clamp((T - GH.hit) / (GH.down - GH.hit), 0, 1))); glit(clamp((T - GH.hit) / 9, 0, 1)); if (Math.random() < 0.35) { const s = me.root.localToWorld(v3(rand(-0.8, 0.8), 0.6, rand(1, 2.4))); particle({ x: s.x, y: s.y, z: s.z, vx: H.v.x * 0.96, vy: 0.2, vz: H.v.z * 0.96, life: 0.7, size: 0.4, size1: 1.3, alpha: 0.16, color: [0.35, 0.33, 0.31] }); } } }; G.updaters.push(lampU);
+  /* the spin drains the blood from the head: the edges close in, focus comes and goes, colour fades */
+  G.updaters.push(() => { if (!live() || down) return true; const u = T - GH.hit, k = smooth(clamp((u - 1.2) / 6.5, 0, 1)); if (k > 0) eyesSet(1 - k * 0.3 - 0.05 * k * Math.sin(u * 2.1), k * (1.3 + 1.2 * Math.sin(u * 1.7)), 1 - 0.45 * k, 1 - 0.1 * k); });
   const beep = S.every(0.42, () => { if (down) return true; tone({ dur: 0.2, f: 980, f2: 760, type: 'square', gain: 0.05, wet: 0.05 }); }), shk = S.every(0.1, () => { if (down) return true; G.shake = Math.max(G.shake, 0.22); });
   S.tween(8, (k) => { eng.set(0.55 - k * 0.12); H.spin = 1 - k * 0.3; }, (k) => k);
   S.later(0.9, () => S.radio('조종사', '테일 로터 나갔다! 꽉 잡아! 꽉 잡아!', { dur: 2.4 })); S.later(6.2, () => S.sayBg('로페즈 중위', '충격 대비!', { dur: 1.6 }));
   await at(GH.down);
   /* down: hard on the wheels, the gear folds, she slews a little in the sand and stops */
-  down = true; { const o = me.root; const p0 = o.position.clone(), r0 = o.rotation.clone(); ghSetDown(o); const p1 = o.position.clone(), r1 = o.rotation.clone(); o.position.copy(p0); o.rotation.copy(r0); S.tween(0.9, (k) => { const b = Math.sin(k * Math.PI * 2.4) * Math.exp(-k * 4); o.position.lerpVectors(p0, p1, Math.min(1, k * 4)); o.position.y += Math.max(0, b * 0.22); H.yaw = GH.yaw; o.rotation.set(lerp(r0.x, r1.x, k) + b * 0.05, r0.y + angDiff(r0.y, r1.y) * Math.min(1, k * 3), lerp(r0.z, r1.z, Math.min(1, k * 3)) + b * 0.07); }, (k) => k); }
-  G.shake += 2.2; G.ringT = 3.5; SFX.metal(me.root.position); SFX.explosion(me.root.position, 1.6); SFX.impact && SFX.metal(me.root.position.clone().add(v3(1, 0, 1))); S.fade(0.92, 0.04); S.blur(5, 0);
-  for (let i = 0; i < 46; i++) { const a = rand(0, TAU), v = rand(4, 13); particle({ x: GH.x + Math.cos(a) * 3, y: 0.6, z: GH.z + Math.sin(a) * 3, vx: Math.cos(a) * v, vy: rand(1, 6), vz: Math.sin(a) * v, life: rand(1.6, 3.6), size: 1.6, size1: 7, alpha: 0.5, color: [0.74, 0.68, 0.55], drag: 1.3 }); }
+  down = true; me.disc.visible = false; { const o = me.root, p0 = o.position.clone(), r0 = o.rotation.clone(); ghSetDown(o); const p1 = o.position.clone(), r1 = o.rotation.clone(); BR.down(); boomR = BR.rest(); o.position.copy(p0); o.rotation.copy(r0); BR.swing(0, 1); ghBladesOff(BR, live);
+    BR.twheel.position.copy(o.localToWorld(v3(0, -1.0, 7.6))); o.getWorldQuaternion(BR.twheel.quaternion); { const e = GH_LIE.find((q) => q[0] === 'tw'); ghFling(BR.twheel, ghLieAt(e), { head: e[3], tilt: e[4], dur: 1.3, turns: 2, top: 1.1, lift: 0.14 }); } litter.visible = true;
+    /* she keeps going: ploughs up the beach on her belly, slews round, rocks and lies still */
+    let dst = 0; S.tween(1.25, (k) => { const e = 1 - (1 - k) * (1 - k), b = Math.sin(k * 15) * Math.exp(-k * 3.4); o.position.lerpVectors(p0, p1, e); o.position.y = G.groundAt(o.position.x, o.position.z) + lerp(1.0, 0.93, Math.min(1, k * 5)) + Math.max(0, b) * 0.16; H.yaw = r0.y + angDiff(r0.y, r1.y) * e; o.rotation.set(lerp(r0.x, r1.x, Math.min(1, k * 2)) + b * 0.05, H.yaw, lerp(r0.z, r1.z, Math.min(1, k * 1.6)) + b * 0.08); BR.pose(Math.min(1, k * 2.6) ** 1.5 * (1 + 0.06 * b), boomR); furrow.show(e);
+      if (k < 0.85 && k - dst > 0.03) { dst = k; G.shake = Math.max(G.shake, 0.9 * (1 - k)); const v = 9 * (1 - k); for (let i = 0; i < 5; i++) { const q = o.localToWorld(v3(rand(-1.4, 1.4), -0.9, rand(-3.5, 4.5))); particle({ x: q.x, y: q.y + 0.2, z: q.z, vx: -v * 0.7 + rand(-3, 3), vy: rand(1.5, 5), vz: rand(-4, 3), life: rand(0.8, 1.9), size: 0.8, size1: 3.4, alpha: 0.5, color: [0.7, 0.63, 0.5], drag: 1.2, grav: 3 }); } } }, (k) => k); }
+  G.shake += 2.2; SFX.metal(me.root.position); SFX.explosion(me.root.position, 1.6); SFX.impact && SFX.metal(me.root.position.clone().add(v3(1, 0, 1))); G.ringT = 0; SFX.ring(11);
+  /* the slam, the slide seen in a smear, then his head meets the door post: out. Black, his own heart, someone shouting from far off; the lids part twice before they stay open */
+  P.hideVM = true; P.yawLim = [H.yaw + Math.PI / 2, 0.5]; S.daze([[0, 0.75, 7, 0.6, 1.5, 0, 0], [0.18, 0.72, 6, 0.6, 1.0, 0.05, 0.02], [0.98, 0.66, 8, 0.45, 0.9, -0.12, 0.05], [1.1, 0, 14, 0.2, 0.5, -0.42, 0.3], [3.5, 0, 16, 0.2, 0.7, -0.42, 0.3], [4.3, 0.36, 15, 0.25, 0.8, -0.4, 0.27], [4.75, 0.3, 13, 0.25, 0.75, -0.38, 0.26], [4.95, 0, 13, 0.25, 0.7, -0.38, 0.26], [5.5, 0, 12, 0.3, 0.8, -0.36, 0.22], [6.0, 0.62, 9, 0.4, 0.95, -0.27, 0.14], [6.7, 0.6, 7, 0.5, 0.95, -0.2, 0.08], [6.85, 0.05, 7, 0.5, 0.95, -0.19, 0.08], [7.1, 0.8, 5, 0.6, 1.0, -0.12, 0.03], [8.4, 0.93, 2.2, 0.8, 1, -0.02, 0], [10.6, 1, 0, 1, 1, 0, 0]]);
+  S.later(1.02, () => { noiseBurst({ dur: 0.35, f: 420, f2: 90, gain: 1.4, wet: 0.1, brown: true }); tone({ dur: 0.3, f: 85, f2: 32, gain: 1.2, wet: 0 }); G.shake += 0.8; duckSfx(0.05, 0.2); musicGain(0.05, 0.3); });
+  for (const [t, g] of [[1.9, 1], [2.9, 1], [3.85, 1], [4.75, 1], [5.6, 1], [6.4, 1]]) S.later(t, () => { tone({ dur: 0.16, f: 58, f2: 38, gain: 1.1 * g, wet: 0 }); tone({ t: 0.24, dur: 0.16, f: 50, f2: 34, gain: 0.8 * g, wet: 0 }); });
+  S.later(4.2, () => { duckSfx(0.2, 2.5); }); S.later(6.2, () => { duckSfx(1, 5); musicGain(0.75, 2.5); });
+  for (let i = 0; i < 46; i++) { const a = rand(0, TAU), v = rand(4, 13); particle({ x: GH.tx + Math.cos(a) * 3, y: 0.6, z: GH.tz + Math.sin(a) * 3, vx: Math.cos(a) * v, vy: rand(1, 6), vz: Math.sin(a) * v, life: rand(1.6, 3.6), size: 1.6, size1: 7, alpha: 0.5, color: [0.74, 0.68, 0.55], drag: 1.3 }); }
   for (const e of tail) e.life = 0.01; tail = null; applyEnv(G.mission.env); glit(1); wind.stop(); G.rideMiss = false;
-  S.tween(4.5, (k) => { H.spin = 0.7 * (1 - k) * (1 - k); eng.set(0.42 * (1 - k)); }, (k) => k).then(() => { eng.stop(); H.spin = 0; });
-  await S.wait(0.5); S.fade(0, 1.4); S.blur(0, 2.2); ghWreckSmoke(me.root); G.gsAshore = true;
+  S.tween(2.4, (k) => { H.spin = 0.42 * (1 - k) * (1 - k); eng.set(0.42 * (1 - k)); }, (k) => k).then(() => { eng.stop(); H.spin = 0; });
+  await S.wait(1.5); ghWreckSmoke(BR); G.gsAshore = true;
   /* what is behind us now is not drawn any more */
   if (G.ghFar) { G.world.remove(G.ghFar.g); for (const c of G.ghFar.sm.slice(0, 6)) { for (const q of [...c.parts, ...c.flames]) G.world.remove(q.s); const i = G.gsSmokes.indexOf(c); if (i >= 0) G.gsSmokes.splice(i, 1); } }
-  await S.wait(0.7); S.say('로페즈 중위', '다 살았나? 나가! 나가! 방파제까지 뛰어!', { dur: 2.2 });
+  S.later(1.3, () => S.sayBg('레예스 상병', '…하사님! …하사님!', { dur: 1.7 })); S.later(3.6, () => S.sayBg('레예스 상병', '콜 하사님! 정신 차리십시오! 불붙었습니다!', { dur: 2.3 })); S.later(6.0, () => S.sayBg('로페즈 중위', '다 살았나? 나가! 나가! 방파제까지 뛰어!', { dur: 2.2 }));
   /* out of the left door, one after another: Reyes off the sill, Lopez over the seat, us, then the other two */
   gsSq(S, GH.x - 1, GH.z - 5); for (const q of men) { const a = S.sq[q.key]; a.m.root.visible = false; a.hold = true; a.noShoot = true; }
   const hide = S.every(0.05, () => { let n = 0; for (const q of men) { const a = S.sq[q.key]; if (a && !a._out) { a.m.root.visible = false; n++; } } return !n; });
-  men.forEach((q, i) => { q.m.userData_yaw = q.yaw; S.later([0.1, 0.9, 2.5, 3.1][i], () => { q.out = true; ghExit(H, q.m, [q.x, q.y + (q.kind === 'seat' ? 0 : 0), q.z], -1, 3 + i * 0.7, 0, (p, y) => { const a = S.sq[q.key]; if (!a) return; a._out = true; a.pos.copy(p); a.lastPos.copy(p); a.m.root.position.copy(p); a.yaw = y; a.m.root.rotation.y = y; a.hold = false; a.noShoot = false; a.m.root.visible = true; }); }); });
-  await S.wait(1.9);
+  men.forEach((q, i) => { q.m.userData_yaw = q.yaw; S.later([0.5, 4.5, 7.6, 8.2][i], () => { q.out = true; ghExit(H, q.m, [q.x, q.y + (q.kind === 'seat' ? 0 : 0), q.z], -1, i ? 3 + i * 0.7 : 0.9, 0, (p, y) => { const on = (p, y) => { const a = S.sq[q.key]; if (!a) return; a._out = true; a.pos.copy(p); a.lastPos.copy(p); a.m.root.position.copy(p); a.yaw = y; a.m.root.rotation.y = y; a.hold = false; a.noShoot = false; a.m.root.visible = true; }; if (i) on(p, y); else ghCall(q.m, p, y, 5.2, on); }); }); });
+  await S.wait(5.6); P.hideVM = false; P.switchT = 0.5;
   const R = P.ride, off = (x, y, z, d, e) => { const f = R.off.slice(); return S.tween(d, (k) => { R.off[0] = lerp(f[0], x, k); R.off[1] = lerp(f[1], y, k); R.off[2] = lerp(f[2], z, k); }, e || ((k) => k * k * (3 - 2 * k))); };
   await off(-0.78, -1.34, 0.12, 0.6); await off(-1.12, -1.2, 0.16, 0.35);
   { me.root.updateMatrixWorld(true); const g = me.root.localToWorld(v3(-2, 0, 0.16)), l = me.root.worldToLocal(v3(g.x, G.groundAt(g.x, g.z), g.z)); await off(l.x, l.y, l.z, 0.36, (k) => k * k); }
   SFX.step(false); P.landV = -1.4; G.shake += 0.15; P.ride = null; G.camTilt = null; P.yawLim = null; P.locked = false; P.noFire = false; P.pos.y = G.groundAt(P.pos.x, P.pos.z); P.vel.set(0, 0, 0); G.swayMul = 1.6;
   G.viewAir = null; G.bossMusic = null; G.musicMin = 0.5; S.later(20, () => { G.musicMin = 0; });
-  S.until(() => men.every((q) => S.sq[q.key] && S.sq[q.key]._out) && Math.hypot(P.pos.x - GH.x, P.pos.z - GH.z) > 2.6).then(() => ghWreckCols());
+  S.until(() => men.every((q) => S.sq[q.key] && S.sq[q.key]._out) && Math.hypot(P.pos.x - GH.x, P.pos.z - GH.z) > 2.6).then(() => ghWreckCols(BR));
 }
 /* one of the others is down: five men out of both doors, then she lifts away for the next load */
 function ghUnload(S, h) {

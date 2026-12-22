@@ -133,7 +133,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   if (wkey !== 'A') { const W = m.worlds[wkey]; G.allyStyle = W.allyStyle || G.allyStyle; applyEnv(W.env || m.env); resetPlayer(W.loadout || m.loadout || {}); W.build(S); }
   else m.build(S);
   mergeStatic(); applyRealism();
-  flashlight.intensity = 0; canvas.style.filter = ''; canvas.style.transition = ''; hud.white.style.opacity = 0;
+  flashlight.intensity = 0; canvas.style.filter = ''; canvas.style.transition = ''; eyesOff(); hud.white.style.opacity = 0;
   setObjective(''); hud.subs.innerHTML = ''; $('fade').style.transition = 'none'; $('fade').style.opacity = phase === 0 && m.card !== false ? 1 : 0;
   if (AU.wind) AU.wind.set((G.env.windSnd ?? 0.4) * 0.35);
   $('loading').hidden = true; $('hud').hidden = false;

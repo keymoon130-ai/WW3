@@ -123,6 +123,7 @@ body.locked #game{cursor:none}
 #letterbox i{position:fixed;left:0;right:0;height:0;background:#000;transition:height .8s ease;z-index:5}
 #letterbox i:first-child{top:0}#letterbox i:last-child{bottom:0}
 body.cine #letterbox i{height:11vh}
+#eyes{position:fixed;inset:0;pointer-events:none}body.dazed #hud>*:not(#subs):not(#ringfx){opacity:0!important}
 body.cine #hud>*:not(#subs):not(#flash):not(#ringfx):not(#dmgvig){opacity:0!important}
 #skipUI{position:fixed;right:max(28px,env(safe-area-inset-right,0px));bottom:36px;display:flex;align-items:center;gap:10px;color:#e8e4d8;font-size:13px;letter-spacing:.04em;opacity:0;transition:opacity .4s;z-index:75;pointer-events:none;text-shadow:0 1px 3px #000}
 #skipUI.on{opacity:.85}
