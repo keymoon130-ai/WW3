@@ -205,7 +205,7 @@ function m7BridgeHelis(S, mine) {
     const x = clamp(Math.sin(t * h.wf + h.ph) * 12 + Math.sin(t * h.wf * 2.3 + h.ph * 2) * 3, -15, 15), d = h.d + Math.sin(t * 0.5 + h.ph) * 12;
     return v3(x, ARCH(c.z - d) ? h.ya : h.yg, c.z - d); };
   const rockets = (h) => { const v = h.v; let k = 0; const n = 2;
-    const one = () => { if (!v.alive || v.falling || k++ >= n) return; const fw = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), from = v.pos.clone().addScaledVector(fw, 2.5).add(v3((k % 2 ? 1 : -1) * 1.2, -1.2, 0));
+    const one = () => { if (!v.alive || v.falling || k++ >= n) return; const fw = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), side = (k % 2 ? 1 : -1) * (v.m.pods || 1.2), from = v.pos.clone().addScaledVector(fw, 2.5).add(v3(-fw.z * side, v.m.pods ? -0.55 : -1.2, fw.x * side)); /* out of the pods under its wings */
       const aim = mine.pos.clone().add(v3(rand(-1, 1) * 10, 0.3, rand(-18, 14))); if (Math.hypot(aim.x - mine.pos.x, aim.z - mine.pos.z) < 6) aim.z -= 8; /* near, not on us */
       new Proj('rocket', from, aim.sub(from).normalize().multiplyScalar(95), { team: 'enemy', owner: v }); FX.muzzle(from, fw, 1.4); SFX.shot('rocket', from); setGameTimeout(one, 0.2); };
     one(); };
@@ -246,10 +246,15 @@ function m7BridgeHelis(S, mine) {
       if (!h.sm && v.hp < h.hp0 * 0.5) { h.sm = addEmitter(v.pos, 'smoke', 1.1, 14); h.fi = addEmitter(v.pos, 'fire', 0.5, 10); } /* hit hard: smoke and a flicker of fire out of the engine */
       if (h.sm) { h.sm.pos.copy(v.pos).y += 1; h.fi.pos.copy(v.pos).y += 0.8; if (!v.alive || v.falling) { h.sm.life = h.fi.life = 0; } }
       const p = slot(h); if (ARCH(p.z) || ARCH(v.pos.z)) p.y = Math.max(p.y, 16); /* never down among the arches */
+      /* two at once keep a rotor's width and more apart: the later one gives way, ahead or behind, whichever side it is on */
+      const q = B.live.find((k) => k !== h && k.v.alive); if (q && B.live.indexOf(q) < B.live.indexOf(h)) { const dx = p.x - q.v.pos.x, W = 30; if (Math.abs(dx) < W && Math.abs(p.z - q.v.pos.z) < W) { const sg = v.pos.z >= q.v.pos.z ? 1 : -1; p.z = q.v.pos.z + sg * Math.sqrt(W * W - dx * dx); } }
       const gap = v.pos.distanceTo(p); v.speed = clamp(B.cs + gap * 1.2, 8, h.leg === 'pass' ? 30 : 46);
       v.path = [p]; v.pi = 0; v.stopped = false; }
     if (!B.stop && B.live.length < 2 && B.n < B.MAX && G.time - B.lastSpawn > (B.n < 2 ? 4 : 6)) spawn();
     const near = B.live.filter((h) => h.v.alive).sort((a, b) => a.v.pos.distanceTo(P.pos) - b.v.pos.distanceTo(P.pos))[0]; G.objPos = near ? near.v.pos.clone().add(v3(0, 2, 0)) : null; });
+  /* and if the chase still brings them close, they drift apart (the closer, the faster) */
+  G.updaters.push((dt) => { if (G.phaseI !== 6 && G.phaseI !== 7) return true; const L = B.live.filter((h) => h.v.alive && !h.v.falling); if (L.length < 2) return; const a = L[0].v.pos, b = L[1].v.pos, dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz); if (d > 28) return;
+    const k = clamp((28 - d) * 3, 0, 30) * dt, ux = d > 0.5 ? dx / d : 0, uz = d > 0.5 ? dz / d : -1; b.x += ux * k * 0.5; b.z += uz * k * 0.5; a.x -= ux * k * 0.5; a.z -= uz * k * 0.5; });
   spawn();
   return { end() { if (B.stop) return; B.stop = true; S.stop(steer); G.objPos = null;
       const left = B.live.filter((h) => h.v.alive); if (left.length) S.radio('방공 2중대', '국경 3-3, 여기 방공. 다리 위 적 헬기, 우리가 처리한다.', { dur: 2.6 });

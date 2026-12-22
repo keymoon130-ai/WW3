@@ -26,6 +26,7 @@ class Vehicle {
     else if (type === 'bmp') { mesh = this.team === 'ally' ? (o.k808 ? makeK808Mesh(undefined, !!o.real) : makeK21Mesh()) : makeBMPMesh(o.color ?? 0x6a6e5c); this.size = o.k808 ? (o.real ? [1.45, 1.1, 3.7] : [1.45, 1.4, 3.55]) : [1.6, 1.25, 3.45]; }
     else if (type === 'acv') { mesh = o.acvMesh || makeACV(o.color ?? 0x5b6150, o.num || ''); this.size = [1.55 / VSCALE, 1.3 / VSCALE, 4.6 / VSCALE]; }
     else if (type === 'truck') { mesh = makeTruckMesh(o.color ?? (this.team === 'enemy' ? 0x5c6156 : 0x4d5340)); this.size = [1.25, 1.5, 3.2]; }
+    else if (type === 'aheli' && this.team === 'enemy' && hindFoe()) { mesh = makeHindMesh(); this.size = mesh.size.slice(); this.air = true; } /* where Russians fight, their gunship is the Mi-24 */
     else if (type === 'heli' || type === 'aheli') { mesh = makeHeliMesh(o.color ?? (this.team === 'enemy' ? 0x50555a : 0x3e4336), type === 'aheli', !!o.openDoor); this.size = [1.4, 1.2, 4]; this.air = true; }
     else if (type === 'drone') { mesh = makeDroneMesh(); this.size = [1.2, 0.4, 1.5]; this.air = true; }
     else if (type === 'bus') { mesh = makeBusMesh(o.color ?? 0x2f6a46); this.size = [1.3, 1.6, 5.5]; }
@@ -33,7 +34,7 @@ class Vehicle {
     // real-size meshes keep their sizes; o.scale resizes a VSCALE mesh to a given scale (real scale ≈ 1.05)
     if (o.scale && mesh.root) { mesh.root.scale.setScalar(o.scale); if (this.size) this.size = this.size.map((v) => v * o.scale); }
     else if (!this.air && this.size && type !== 'drone' && !o.k2 && !o.real) this.size = this.size.map((v) => v * VSCALE);
-    if (this.team === 'enemy' && type !== 'drone' && type !== 'car' && type !== 'bus' && !o.noMark) { // national markings on both flanks
+    if (this.team === 'enemy' && !mesh.gun && type !== 'drone' && type !== 'car' && type !== 'bus' && !o.noMark) { // national markings on both flanks (the Mi-24 carries its own)
       const ru = foeStyle() === 'enemy2'; const sc = mesh.root.scale.x || 1; const bb = new THREE.Box3(), tb = new THREE.Box3(); mesh.root.updateMatrixWorld(true);
       mesh.root.traverse((c) => { if (!c.isMesh) return; tb.setFromObject(c); const sx = tb.max.x - tb.min.x, sz = tb.max.z - tb.min.z; if (sx < 0.35 && sz < 0.35) return; bb.union(tb); }); // ignore antennas and other thin bits
       const H = (bb.max.y - bb.min.y) / sc, lowX = []; mesh.root.traverse((c) => { if (!c.isMesh) return; tb.setFromObject(c); if ((tb.min.y + tb.max.y) / 2 < bb.min.y + (bb.max.y - bb.min.y) * 0.5) lowX.push(Math.max(Math.abs(tb.max.x), Math.abs(tb.min.x))); });
@@ -357,7 +358,7 @@ class Vehicle {
       if (this.mgCd <= 0) {
         if (this.burst <= 0) this.burst = randi(6, 14);
         this.burst--; this.mgCd = this.burst > 0 ? 0.1 : rand(1.5, 3);
-        const from = this.m.muzzle ? this.m.turret.getWorldPosition(v3()).add(v3(0, 0.6, 0)) : this.pos.clone().add(v3(0, -0.8, -3).applyAxisAngle(v3(0, 1, 0), this.yaw));
+        const from = this.m.muzzle ? this.m.turret.getWorldPosition(v3()).add(v3(0, 0.6, 0)) : this.pos.clone().add((this.m.gun ? this.m.gun.clone() : v3(0, -0.8, -3)).applyAxisAngle(v3(0, 1, 0), this.yaw));
         const d = from.distanceTo(tp); let ch = 0.18 * DIFF[SET.diff].acc * clamp(1.2 - d / 80, 0.15, 1);
         if (t.isPlayer) { if (P.speed > 3) ch *= 0.6; if (!hasLOS(from, P.chestPos, [this])) ch *= 0.25; ch *= (G.hitMul ?? 1); }
         const hit = Math.random() < ch; const end = tp.clone(); if (!hit) end.add(v3(rand(-2, 2), rand(-0.8, 1.5), rand(-2, 2)));

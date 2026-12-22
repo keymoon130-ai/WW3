@@ -378,7 +378,7 @@ defMission({
           /* the attack helicopter is not ours to fight (one launcher: the RPG for the BMP): it makes its runs, then the battalion's air-defence company
              (a 비호 at the head of the column) puts a missile into it on our call, smoke trail across 세종대로 */
           S.zoneIntensity('sejong', 0.7, 3); /* the attack helicopter's moment: the line quietens a little so it reads */
-          const ht = S.threat('heli', { x: h0.x, z: h0.z, path: hp, line: '방공 2중대, 여기 국경 3-3. 세종대로 북쪽 상공, 적 공격헬기 1대 확인된다. 격추 바란다!', done: false, mark: false, noTut: true });
+          const ht = S.threat('heli', { x: h0.x, z: h0.z, y: 78, path: hp, line: '방공 2중대, 여기 국경 3-3. 세종대로 북쪽 상공, 적 공격헬기 1대 확인된다. 격추 바란다!', done: false, mark: false, noTut: true });
           S.later(9, async () => { const v0 = G.threatV; if (v0 && v0.alive) await whenSeen(() => (v0.alive ? v0.pos : null), 12); /* shot down where we can see it */ const v = G.threatV; if (!v || !v.alive || !v.air) return; const f0 = L(8, 60), from = v3(f0.x, 4, f0.z); S.radio('방공 2중대', '국경 3-3, 여기 방공 2중대. 표적 포착, 발사한다.', { dur: 2.8 });
             new Proj('missile', from, v.pos.clone().sub(from).normalize().multiplyScalar(120), { team: 'ally', guide: () => v.pos, turn: 5, accel: 120, vmax: 300, prox: true, life: 6 });
             S.later(2.2, () => { if (v.alive) v.die(); S.radio('방공 2중대', '적 헬기 격추 확인.', { dur: 2 }); S.later(1.4, () => S.sayBg('한지운 하사', '헬기 떨어진다!', { dur: 1.8 })); }); });

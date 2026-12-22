@@ -184,7 +184,7 @@ function makeS() {
       const lines = { heli: ['공격 헬기 접근! 대공미사일 꺼내십시오!', '적 헬기! 하늘입니다!'], bmp: ['적 BMP 접근! RPG 준비하십시오!', '적 장갑차입니다! 대전차 화기!'], tank: ['적 전차! 로켓으로 잡아야 합니다!', '전차 접근 중입니다!'], mg: ['기관총 진지! 표적지시기로 찍으십시오!', '적 기관총 진지입니다!'] }[kind];
       S.radio(who, o.line || pick(lines), { dur: 2.6 });
       let v;
-      if (kind === 'heli') v = new Vehicle('aheli', o.x ?? -300, o.z ?? -300, { path: o.path, loop: true, speed: o.speed ?? 22, armed: true, hp: o.hp ?? 520 });
+      if (kind === 'heli') v = new Vehicle('aheli', o.x ?? -300, o.z ?? -300, { y: o.y, path: o.path, loop: true, speed: o.speed ?? 22, armed: true, hp: o.hp ?? 520 });
       else if (kind === 'bmp' || kind === 'tank') v = new Vehicle(kind, o.x, o.z, { path: o.path, speed: kind === 'tank' ? 3 : 4.2, hp: o.hp, reload: o.reload, yFn: o.yFn });
       if (v) { G.threatV = v; if (o.mark !== false) { let mine = null; const mk = S.every(0.2, () => { if (!v.alive) return; const noAT = (kind === 'bmp' || kind === 'tank') && G.atBox && !['rpg', 'atgm'].some((w) => P.weapons.includes(w)); G.objPos = mine = noAT ? G.atBox.clone() : v.pos.clone().add(v3(0, 2, 0)); }); await S.until(() => !v.alive || (o.timeout && 0)); S.stop(mk); if (G.objPos && G.objPos === mine) G.objPos = null; } /* the marker goes with the kill */ else await S.until(() => !v.alive); }
       G.threatV = null; if (o.done !== false) S.sayBg(who, pick(['격파 확인!', '처리했습니다!', '좋습니다, 제거됐습니다!']), { dur: 1.8 });
