@@ -13,7 +13,7 @@ function m7Lose(v, side = 1, o = {}) {
   if (!v || v.m7pin) return; const q = hgQ(v.pos, v.q || hgQ(v.pos)), fwd = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), rt = v3(-fwd.z, 0, fwd.x);
   if (!o.quiet) { explode(v.pos.clone().add(v3(0, 1.6, 0)), { noPlayer: true, size: 3.4, dmg: 0, vdmg: 0, radius: 1 }); SFX.explosion(v.pos, 2); }
   v.invuln = true; v.armed = false; if (v.snd) { v.snd.stop(); v.snd = null; } v.sndKind = null;
-  const burnt = mat('burnt', { color: 0x1d1b19, rough: 1 }); v.m.root.traverse((c) => { if (c.isMesh && !c.material.transparent && !(v.m.inside && isChildOf(c, v.m.inside))) c.material = burnt; });
+  const burnt = mat('burnt', { color: 0x1d1b19, rough: 1 }); v.m.root.traverse((c) => { if (c.isMesh && !c.material.transparent && c.material !== MATS.k808in && c.material !== MATS.k808ind && !(v.m.inside && isChildOf(c, v.m.inside))) c.material = burnt; });
   if (o.toward) side = Math.sign(rt.x * (o.toward.x - v.pos.x) + rt.z * (o.toward.z - v.pos.z)) || side; const LAT = o.lat || 3.2;
   let sp = Math.max(2, v.cs || 6), t = 0; const p0 = v.pos.clone(), y0 = v.yaw, slew = side * rand(0.25, 0.45); let d = 0, lat = 0;
   G.updaters.push((dt) => { t += dt; sp = Math.max(0, sp - 9 * dt); d += sp * dt; lat = Math.min(lat + sp * dt * (o.lat ? 0.6 : 0.35), LAT); const k = smooth(Math.min(1, t / 1.6));
@@ -34,11 +34,11 @@ function m7Rocket(from, to, dur = 0.55, onHit) {
 /* ---------------- 1. the RPG: knocked off the gun into the hull, smoke and fire inside, the rear ramp jammed, kicked open, out onto the road ---------------- */
 function m7HullFire(v) {
   const r = v.m.root, ins = v.m.inside; if (!ins) return; ins.visible = true; if (v.m.doorway) v.m.doorway.visible = true;
-  const lamp = holdLight(); if (lamp) { lamp.color.set(0xff6020); lamp.distance = 7; lamp.decay = 1.5; }
+  const lamp = holdLight(); if (lamp) { lamp.color.set(0xff6020); lamp.distance = 11; lamp.decay = 1.3; }
   let t = 0; G.updaters.push((dt) => { if (!r.parent || G.mode !== 'play' || !v.m7fire) { if (lamp) releaseLight(lamp); return true; } t += dt;
-    if (lamp) { r.localToWorld(lamp.position.set(0.2, 1.4, -0.4)); lamp.intensity = 2.2 + Math.sin(t * 17) * 0.6 + Math.random() * 0.8; }
+    if (lamp) { r.localToWorld(lamp.position.set(0.1, 1.55, 0.6)); lamp.intensity = 2.2 + Math.sin(t * 17) * 0.6 + Math.random() * 0.8; }
     /* the engine bay forward of the compartment is burning: flame licks back through the bulkhead and the smoke rolls along the roof */
-    if (Math.random() < 0.7) { const p = r.localToWorld(v3(rand(-0.5, 0.6), rand(0.9, 1.6), rand(-0.6, -0.1))); particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-0.3, 0.3), vy: rand(0.4, 1.2), vz: rand(-0.3, 0.3), life: rand(0.3, 0.6), size: rand(0.12, 0.25), size1: 0.05, color: [1, rand(0.45, 0.7), 0.2] }); }
+    if (Math.random() < 0.7) { const p = r.localToWorld(v3(rand(-0.5, 0.1), rand(1.2, 1.7), rand(0.25, 0.4))); particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-0.3, 0.3), vy: rand(0.4, 1.2), vz: rand(-0.3, 0.3), life: rand(0.3, 0.6), size: rand(0.12, 0.25), size1: 0.05, color: [1, rand(0.45, 0.7), 0.2] }); }
     if (Math.random() < 0.6) { const p = r.localToWorld(v3(rand(-0.9, 0.9), rand(1.4, 1.9), rand(-0.4, 3))); particle({ x: p.x, y: p.y, z: p.z, vx: rand(-0.2, 0.2), vy: rand(-0.05, 0.1), vz: rand(-0.2, 0.6), life: rand(2.5, 4), size: rand(0.3, 0.5), size1: rand(1, 1.6), alpha: 0.32, color: [0.16, 0.15, 0.14], drag: 0.6 }); }
     if (Math.random() < 0.04) { const p = r.localToWorld(v3(0.6, 1.5, 0.4)); for (let i = 0; i < 8; i++) particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-1.5, 1.5), vy: rand(-2, 1), vz: rand(-1.5, 1.5), life: 0.4, size: 0.05, color: [1, 0.8, 0.4], grav: 9 }); SFX.metal(p); } });
 }

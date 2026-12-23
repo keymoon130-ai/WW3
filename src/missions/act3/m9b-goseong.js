@@ -166,7 +166,6 @@ function gsZones(S, from) {
     } }
 }
 /* the hovercraft's tanks are ROK Marine K2s: swap the generic deck tanks for K2 meshes at the same places */
-function gsHoverK2(h) { for (const t of h.userData.tanks) { const k = makeK2Mesh(); k.root.position.copy(t.root.position); h.add(k.root); h.remove(t.root); t.root = k.root; } }
 /* a craft's deck, then its ramp, then the sand: the height under a tank driving off */
 function gsDeckOff(h) { return (x, z) => { const l = h.worldToLocal(v3(x, 0, z)), gy = G.groundAt(x, z); if (Math.abs(l.x) > 6.6 || l.z > 12.5) return gy; if (l.z > -12.6) return Math.max(gy, h.position.y + 1.98); if (l.z > -15.8) return Math.max(gy, h.position.y + lerp(1.98, 0.45, (-12.6 - l.z) / 3.2)); return gy; }; }
 /* a tank reversing down the main street, its front armour still towards them (the vehicles only know forwards: sent to a point behind it,
@@ -205,10 +204,8 @@ defMission({
         LANES.forEach((lx, i) => { const a = makeACV(0x6a6448, `B-${21 + i}`, { us: 1, gun30: i === 1 || i === 7 }); const mine = i === 4; const x = mine ? lx : lx + rand(-6, 6);
           a.root.position.set(x, -0.35, mine ? 300 : 280 + rand(-30, 60)); a.root.rotation.y = mine ? 0 : rand(-0.12, 0.12); G.world.add(a.root);
           Object.assign(a, { lane: x, stopZ: mine ? 2 : rand(-1, 6), vmax: mine ? 9 : rand(7.6, 10.4), sp: 0, state: 'sea', moving: true, yawT: mine ? 0 : rand(-0.18, 0.18), mine }); acvs.push(a); G.crushers.push(a); });
-        const mine = acvs[4]; acvInterior(mine, 6);
-        // the men in the back are Marines: re-dress the seated figures
-        mine.men = mine.men.map((m) => { const n = makeSoldierMesh('usmc'); n.root.position.copy(m.root.position); n.root.rotation.copy(m.root.rotation); poseSoldier(n, { crouch: 1, aim: 0, moving: false }, 1); m.root.parent.add(n.root); m.root.parent.remove(m.root); return n; });
-        const hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); gsHoverK2(h); h.position.set(x + rand(-2, 2), 0.2, 360 + i * 40); h.rotation.y = rand(-0.06, 0.06); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; });
+        const mine = acvs[4]; acvInterior(mine, 6, 'usmc', [null, null, '브룩스 일병', '밀러 일병', '레예스 상병', '로페즈 중위']);
+        const hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); h.position.set(x + rand(-2, 2), 0.2, 360 + i * 40); h.rotation.y = rand(-0.06, 0.06); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; });
         G.gsBoats = { acvs, hov, tok: G.token };
         let T = 0;
         G.updaters.push((dt) => { if (G.mode !== 'play') return true; T += dt;
@@ -226,7 +223,7 @@ defMission({
           for (const h of hov) { const hp = h.position, sz = h.userData.stopZ; h.cs = lerp(h.cs || 0, hp.z > sz ? Math.min(10, (hp.z - sz) * 0.6 + 0.3) : 0, Math.min(1, dt * 0.6)); if (hp.z > sz) hp.z = Math.max(sz, hp.z - h.cs * dt); hp.y = Math.max(0.2, G.groundAt(hp.x, hp.z) + 0.3) + (hp.z > 12 ? Math.sin(T * 2 + hp.x) * 0.1 : 0); h.userData.fan0.rotation.z += dt * 30; h.userData.fan1.rotation.z += dt * 30;
             if (h.cs > 1 && Math.random() < 0.7) for (let k = 0; k < 2; k++) particle({ x: hp.x + rand(-7, 7), y: 0.6, z: hp.z + rand(-11, 11), vx: rand(-5, 5), vy: rand(1.5, 4), vz: rand(3, 8), life: 1.6, size: 1, size1: 4, alpha: 0.5, color: [0.86, 0.9, 0.93], grav: 2 }); } });
         // inside our ACV: red light, the men either side, us at the front of the bench
-        P.ride = { obj: mine.root, off: [-1.05, 0.3, -0.5] }; P.locked = true; P.noFire = true; P.yaw = Math.PI - 0.5; P.pitch = 0.02; P.hideVM = true;
+        P.ride = { obj: mine.root, off: ACV_ME.slice() }; P.locked = true; P.noFire = true; P.yaw = Math.PI + 0.42; P.pitch = 0.02; P.hideVM = true;
         const eng = makeLoop('engine'); eng.set(0.45, 0, 4); const sea = makeLoop('sea'); sea.set(0.3); G.gsSea = sea;
         S.hint('상륙장갑차 안 · 마우스로 둘러보기', 4);
         const ping = S.every(0.4, () => { if (Math.random() < 0.5) { SFX.metal(mine.root.position.clone().add(v3(rand(-1.5, 1.5), 2, rand(-3, 3)))); if (Math.random() < 0.2) G.shake += 0.06; } });
@@ -238,7 +235,7 @@ defMission({
         await S.say('로페즈 중위', '에단 콜, 해치 열고 해안 봐라.', { dur: 2.2 });
         // up through the hatch: the whole landing at once
         SFX.metal(mine.root.position.clone().add(v3(0, 2.4, 1))); if (mine.turret) mine.turret.position.x = 1.05;
-        { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(-1.05, -0.25, k); P.ride.off[1] = lerp(0.3, 1.32, k); P.ride.off[2] = lerp(-0.5, 1.0, k); P.yaw = lerp(y0, 0.12, k); P.pitch = lerp(0.02, 0.03, k); }); }
+        { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(ACV_ME[0], -0.25, k); P.ride.off[1] = lerp(ACV_ME[1], 1.32, k); P.ride.off[2] = lerp(ACV_ME[2], 1.0, k); P.yaw = lerp(y0, 0.12, k); P.pitch = lerp(0.02, 0.03, k); }); }
         P.hideVM = false; G.bossMusic = true; G.musicMin = 0.7; S.missionCard(1.0 + 3); { S.music('m9b-landing.mp3'); musicGain(0.75, 1.6); duckSfx(0.6, 2); S.later(16, () => duckSfx(1, 5)); } /* (2026-12-19 user: music drowned all else) swells from almost nothing to a little under the old level; the fight is turned down less */ /* (2026-12-19 user's own Suno track) the landing music comes in as the head comes up out of the hatch, over a fight turned down for it, as in 인천 */ /* the hatch tween is 1 s: head out, then three seconds of the beach before the card */
         // the Cobras go in over us and rocket the waterfront; the troop lift behind them; one of ours hit on the way in
         S.later(1.5, () => { airPass('cobra', [-40, 32, mine.root.position.z + 240], [-60, 36, -900], { speed: 50, rockets: [[-24, -48], [30, -50]] }); airPass('cobra', [58, 28, mine.root.position.z + 280], [40, 32, -900], { speed: 52, rockets: [[60, -52], [-4, -70]] }); S.radio('바이퍼 2-1', '바이퍼 2-1, 해안도로 건물 로켓 사격. 블루 투, 머리 숙여.', { dur: 3 }); });
@@ -253,8 +250,8 @@ defMission({
         S.radio('마이어스 대령', '쌍룡 동쪽 날개, 상륙 개시. 7번 국도를 끊는다.', { dur: 3.2 });
         await S.until(() => mine.root.position.z < 70);
         await S.say('로페즈 중위', '머리 숙여! 내려와! 곧 닿는다!', { dur: 2.2 });
-        S.tween(0.7, (k) => { P.ride.off[0] = lerp(-0.25, -1.05, k); P.ride.off[1] = lerp(1.32, 0.3, k); P.ride.off[2] = lerp(1.0, -0.5, k); });
-        { const y0 = P.yaw; S.tween(0.8, (k) => { P.yaw = lerp(y0, Math.PI, k); }); } P.hideVM = true;
+        S.tween(0.7, (k) => { P.ride.off[0] = lerp(-0.25, ACV_ME[0], k); P.ride.off[1] = lerp(1.32, ACV_ME[1], k); P.ride.off[2] = lerp(1.0, ACV_ME[2], k); });
+        { const y0 = P.yaw; S.tween(0.8, (k) => { P.yaw = lerp(y0, Math.PI + 0.25, k); }); } P.hideVM = true;
         await S.until(() => mine.state === 'beached');
         G.shake += 0.6; SFX.metal(mine.root.position); S.stop(mg); S.stop(geysers); S.stop(ours); S.stop(ping); eng.stop(); G.gsAshore = true;
         await S.say('로페즈 중위', '램프 내린다! 나가, 나가, 나가!', { dur: 1.6, wait: 0.6 });
@@ -262,16 +259,10 @@ defMission({
         await S.tween(1.1, (k) => { mine.ramp.rotation.x = k * 1.32; }, (t) => t * t); G.shake += 0.3; SFX.metal(mine.root.position.clone().add(v3(0, 0, 6))); FX.dust(mine.root.localToWorld(v3(0, 0.2, 6.3)), 8, [0.72, 0.68, 0.6], 0.6);
         if (mine.redLight) mine.redLight.userData.I = 0;
         // everyone runs out down the ramp, nearest first; we go out behind them
-        const order = [5, 4, 3, 2, 1, 0], keys = ['lopez', 'reyes', 'miller', 'brooks', null, null], outs = [[1.4, 13], [-1.8, 12.4], [2.6, 11.6], [-0.4, 14.2], [3.6, 10.6], [-3.2, 10.8]];
-        order.forEach((mi, j) => { const m = mine.men[mi]; if (!m) return; const p0 = m.root.position.clone(); let walk = 0;
-          S.later(j * 0.32, () => { m.root.rotation.y = Math.PI; const a = v3(0, p0.y, p0.z), b = v3(0, 0.25, 6.4), c = v3(outs[j][0], G.groundAt(mine.root.position.x + outs[j][0], mine.root.position.z + outs[j][1]) - mine.root.position.y, outs[j][1]); let t = 0;
-            G.updaters.push((dt) => { t += dt; walk += dt * 9; const T1 = 0.35, T2 = T1 + (6.4 - p0.z) / 5.2, T3 = T2 + 1.2;
-              if (t < T1) m.root.position.lerpVectors(p0, a, t / T1); else if (t < T2) m.root.position.lerpVectors(a, b, (t - T1) / (T2 - T1)); else m.root.position.lerpVectors(b, c, Math.min(1, (t - T2) / (T3 - T2)));
-              poseSoldier(m, { moving: true, speed: 5.4, walk, crouch: t < T2 ? 0.35 : 0.1, aim: 0.3 }, dt);
-              if (t >= T3) { const wp = mine.root.localToWorld(m.root.position.clone()); m.root.parent.remove(m.root); const k = keys[j];
-                if (k) { /* the squad man takes over exactly where the figure is */ const ac = S.sq[k] || null; if (ac && !ac._out) { ac._out = true; ac.pos.set(wp.x, G.groundAt(wp.x, wp.z), wp.z); ac.lastPos.copy(ac.pos); ac.m.root.position.copy(ac.pos); ac.yaw = mine.root.rotation.y + Math.PI; ac.m.root.rotation.y = ac.yaw; ac.hold = false; ac.noShoot = false; ac.m.root.visible = true; } }
-                else { const ac = ally(wp.x, wp.z, { style: 'usmc', hp: 120, yaw: mine.root.rotation.y + Math.PI }); beachRun(ac, -22); }
-                return true; } if (G.mode !== 'play') return true; }); }); });
+        const keys = ['lopez', 'reyes', 'miller', 'brooks'];
+        acvFileOut(S, mine, [[1.4, 13], [-1.8, 12.4], [2.6, 11.6], [-0.4, 14.2], [3.6, 10.6], [-3.2, 10.8]], (j, wp) => { const k = keys[j];
+          if (k) { /* the squad man takes over exactly where the figure is */ const ac = S.sq[k] || null; if (ac && !ac._out) { ac._out = true; ac.pos.set(wp.x, G.groundAt(wp.x, wp.z), wp.z); ac.lastPos.copy(ac.pos); ac.m.root.position.copy(ac.pos); ac.yaw = mine.root.rotation.y + Math.PI; ac.m.root.rotation.y = ac.yaw; ac.hold = false; ac.noShoot = false; ac.m.root.visible = true; } }
+          else beachRun(ally(wp.x, wp.z, { style: 'usmc', hp: 120, yaw: mine.root.rotation.y + Math.PI }), -22); });
         // the squad is made the moment the first man is out (hidden until then, behind the hull)
         S.later(0.05, () => { if (!S.sq.lopez) { gsSq(S, mine.root.position.x, mine.root.position.z - 6); for (const k of ['lopez', 'reyes', 'miller', 'brooks']) { const a = S.sq[k]; a.pos.set(mine.root.position.x + rand(-1, 1), G.groundAt(mine.root.position.x, mine.root.position.z) , mine.root.position.z - 1); a.m.root.visible = false; a.hold = true; a.noShoot = true; } }
           S.every(0.1, () => { let done = true; for (const k of ['lopez', 'reyes', 'miller', 'brooks']) { const a = S.sq[k]; if (!a) continue; if (a._out) a.m.root.visible = true; else { done = false; a.m.root.visible = false; } } return done; }); });
@@ -281,7 +272,7 @@ defMission({
         await off(0, 0.55, 2.2, 0.7); await off(0, 0.55, 4.3, 0.45);
         const gy = G.groundAt(mine.root.position.x, mine.root.position.z + 8) - mine.root.position.y;
         await off(0, 0.2, 6.4, 0.4); await off(0.4, gy + 0.05, 9.0, 0.5);
-        if (mine.interior) mine.root.remove(mine.interior);
+        if (mine.out) mine.out();
         P.ride = null; P.locked = false; P.noFire = false; P.hideVM = false; P.pos.y = G.groundAt(P.pos.x, P.pos.z); P.vel.set(0, 0, 0);
         G.bossMusic = null; G.musicMin = 0.5; S.later(20, () => { G.musicMin = 0; });
         // the other boats open up and their men run for the wall
@@ -315,7 +306,7 @@ defMission({
         for (let i = 0; i < 14; i++) { const a = ally(rand(-120, 130), rand(-4, 10), { style: 'usmc', hp: 110 }); beachRun(a, -22); }
         // the hovercraft come in and put the K2s ashore; the K2s grind up through the gaps onto the main street
         let hov = G.gsBoats && G.gsBoats.tok === G.token ? G.gsBoats.hov : null;
-        if (!hov) { hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); gsHoverK2(h); h.position.set(x, G.groundAt(x, [3, 5][i]) + 0.3, [3, 5][i]); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; }); }
+        if (!hov) { hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); h.position.set(x, G.groundAt(x, [3, 5][i]) + 0.3, [3, 5][i]); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; }); }
         S.later(2, async () => { await S.until(() => hov.every((h) => h.position.z <= h.userData.stopZ + 0.4));
           for (const h of hov) S.tween(1.2, (k) => { h.userData.ramp.rotation.x = -2.05 * k; }); await S.wait(1.4); h_off(); });
         const h_off = () => { const [hA, hB] = hov; const tanks = [];
@@ -564,6 +555,8 @@ defMission({
 });
 
 /* ---------------- 7번 국도: the pier goes, both spans either side of it come down, and everything on them ---------------- */
+/* the smoke of the burning trucks in the wreck, for good: thin, leaning off on the wind */
+const GS_WRECK = { h: 110, w: 8, flames: 2, speed: 6, alpha: 0.7, n: 14 };
 function gsBlown() {
   // the end state, for a restart after the blast: the pier gone, the spans down at their broken ends
   const [sa, sb] = G.gsSpans || []; const drop = Math.atan2(GS.deck - G.groundAt(GS.pier0, GS.VZ) - 1.2, 30);
@@ -571,36 +564,31 @@ function gsBlown() {
   for (const [s, px, dir] of [[sa, GS.cutA, -1], [sb, GS.cutB, 1]]) { if (!s) continue; const pv = new THREE.Object3D(); pv.position.set(px, GS.deck, GS.VZ); G.world.add(pv); pv.attach(s); pv.rotation.z = dir * drop; }
   for (const c of G.gsPierCols || []) { removeCollider(c); }
   { removeCollider(G.gsCutCol); }
-  gsSmoke(GS.pier0, G.groundAt(GS.pier0, GS.VZ) + 2, GS.VZ, { h: 300, w: 26, flames: 4, speed: 9 });
+  gsSmoke(GS.pier0, G.groundAt(GS.pier0, GS.VZ) + 1, GS.VZ, GS_WRECK);
 }
 async function gsBlow(S, onSpan) {
   const base = v3(GS.pier0, G.groundAt(GS.pier0, GS.VZ), GS.VZ), top = v3(GS.pier0, GS.deck, GS.VZ);
   G.gsCut = true;
-  // the charges: a white flash at the foot of the pier, time slows, the light over everything
-  for (const dz of [5.6, -2.4]) { const p = v3(GS.pier0, base.y + 1.2, GS.VZ + dz); flashLight(p, 0xfff0d0, 900, 260, 0.8); for (let i = 0; i < 40; i++) particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-30, 30), vy: rand(-2, 26), vz: rand(-30, 30), life: rand(0.4, 1), size: rand(2, 6), size1: 0.5, color: [1, 0.85, 0.6], drag: 1.2 }); }
-  S.white(0.9); G.shake += 2.4; G.ringT = 4; S.blur(4, 0); S.later(0.25, () => S.blur(0, 2.4));
+  /* a bridge demolition, not a bomb: cutting charges on two columns. A hard white crack at each, gone in a tenth of a second; grey
+     concrete dust shot out sideways, much faster than up; then the deck comes down and the dust it raises rolls out along the ground.
+     Nothing glows for long and nothing climbs far above the deck: the only flames are the trucks' own fuel */
+  const DUST = [0.4, 0.375, 0.34], PALE = [0.56, 0.53, 0.48], wind = -1.6;
+  const charge = (x, y, z, k = 1) => {
+    flashLight(v3(x, y, z), 0xfff0d8, 700 * k, 160, 0.16);
+    for (let i = 0; i < 26 * k; i++) particle({ add: true, x, y, z, vx: rand(-34, 34), vy: rand(-4, 26), vz: rand(-34, 34), life: rand(0.1, 0.34), size: rand(3, 6) * k, size1: 1.5, color: [1, 0.92, 0.75], color1: [1, 0.5, 0.15], drag: 3 });
+    for (let i = 0; i < 90 * k; i++) { const an = rand(0, TAU), sp = rand(18, 84) * k; particle({ x, y: y + rand(-0.6, 1), z, vx: Math.cos(an) * sp, vy: rand(-1, 34) * k, vz: Math.sin(an) * sp, life: rand(2.5, 5.5), size: rand(2, 4), size1: rand(9, 16) * k, alpha: 0.92, color: DUST, color1: PALE, drag: 3.4, grav: 0.5 }); }
+    for (let i = 0; i < 40 * k; i++) { const an = rand(0, TAU), sp = rand(12, 46); particle({ x, y, z, vx: Math.cos(an) * sp, vy: rand(3, 17), vz: Math.sin(an) * sp, life: rand(1, 2.2), size: rand(0.12, 0.42), color: [0.24, 0.23, 0.21], grav: 17, drag: 0.35 }); }
+    FX.sparks(v3(x, y, z), 14); };
+  charge(GS.pier0, base.y + 1.2, GS.VZ + 5.6); S.later(0.03, () => charge(GS.pier0, base.y + 1.2, GS.VZ - 2.4)); /* the two a hair apart */
+  S.later(0.1, () => { for (const dz of [5.6, 1.6, -2.4]) charge(GS.pier0, GS.deck - 2.6, GS.VZ + dz, 0.55); }); /* and the cap, under the deck */
+  S.white(0.3); G.shake += 1.9; G.ringT = 4; S.blur(2.5, 0); S.later(0.2, () => S.blur(0, 1.2));
   G.timeScale = 0.4;
-  // the fireball: big glowing spheres swelling up the pier and along the deck, the condensation dome
-  const balls = []; const fbM = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), fbM(i < 4 ? 0xffe0a0 : 0xff8a30)); m.position.set(GS.pier0 + rand(-26, 26), base.y + rand(2, GS.deck - base.y + 14), GS.VZ + rand(-12, 12)); G.world.add(m); (G.noAO ||= []).push(m); balls.push({ m, r: rand(16, 34), d: rand(0, 0.7), up: rand(5, 12) }); }
-  // the pillar of fire: a column of flame climbing far above the deck, then the smoke rolling over the top of it like a mushroom
-  const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1, 1, 20, 1, true), fbM(0xff9a40)); pil.position.copy(base); G.world.add(pil); (G.noAO ||= []).push(pil);
-  const pil2 = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 1, 16, 1, true), fbM(0xfff0c0)); pil2.position.copy(base); G.world.add(pil2); (G.noAO ||= []).push(pil2);
-  const capM = new THREE.MeshStandardMaterial({ color: 0x1a1612, roughness: 1, transparent: true, opacity: 0, depthWrite: false }), caps = [];
-  for (let i = 0; i < 9; i++) { const c = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), capM); G.world.add(c); (G.noAO ||= []).push(c); caps.push({ c, a: (i / 9) * TAU, r: rand(10, 24), s: rand(14, 24) }); }
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), fbM(0xff6a20)); G.world.add(glow); (G.noAO ||= []).push(glow);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, TAU, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false, fog: false })); dome.position.copy(base); G.world.add(dome); (G.noAO ||= []).push(dome);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color: 0xd8d0c0, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.copy(base).add(v3(0, 0.4, 0)); G.world.add(ring); (G.noAO ||= []).push(ring);
-  let t = 0; G.updaters.push((dt) => { t += dt;
-    for (const b of balls) { const k = clamp((t - b.d) / 2.8, 0, 1); b.m.scale.setScalar(b.r * (0.2 + 0.8 * Math.sqrt(k))); b.m.material.opacity = k > 0 ? (1 - k * k) * 0.95 : 0; b.m.position.y += dt * b.up; b.m.material.color.lerp(new THREE.Color(0x6a1a06), dt * 0.6); }
-    { const k = clamp(t / 1.4, 0, 1); dome.scale.setScalar(6 + k * 90); dome.material.opacity = 0.4 * (1 - k); } { const k = clamp(t / 3.2, 0, 1); ring.scale.setScalar(6 + k * 260); ring.material.opacity = 0.75 * (1 - k); }
-    { const h = 105 * Math.sqrt(clamp(t / 2.2, 0, 1)), f = t < 3 ? 1 : clamp(1 - (t - 3) / 5, 0, 1), w = (15 + t * 3) * (1 + Math.sin(t * 23) * 0.06); if (f > 0.2 && Math.random() < 0.7) particle({ add: true, x: base.x + rand(-w, w) * 0.5, y: base.y + rand(0, h), z: base.z + rand(-w, w) * 0.5, vx: rand(-3, 3), vy: rand(6, 16), vz: rand(-3, 3), life: rand(0.6, 1.2), size: rand(6, 12), size1: 2, color: [1, rand(0.45, 0.7), 0.2], drag: 0.6 }); pil.scale.set(w, h, w); pil.position.y = base.y + h / 2; pil.material.opacity = 0.7 * f; pil2.scale.set(w * 0.4, h * 0.8, w * 0.4); pil2.position.y = base.y + h * 0.4; pil2.material.opacity = 0.6 * f;
-      const cy = base.y + h + 6; glow.position.set(base.x, cy, base.z); glow.scale.setScalar(24 + t * 6); glow.material.opacity = 0.9 * f;
-      capM.opacity = clamp(t / 1.5, 0, 1) * 0.92; for (const c of caps) { const rr = c.r + t * 5; c.c.position.set(base.x + Math.cos(c.a) * rr, cy + 4 + Math.sin(c.a * 3) * 4 + t * 2, base.z + Math.sin(c.a) * rr); c.c.scale.setScalar(c.s + t * 4); } }
-    if (t > 8.5) { for (const b of balls) G.world.remove(b.m); for (const o of [dome, ring, pil, pil2, glow, ...caps.map((c) => c.c)]) G.world.remove(o); return true; } });
-  // ground-level fire left burning in the rubble
-  S.later(2, () => { for (let i = 0; i < 4; i++) addEmitter(v3(GS.pier0 + rand(-8, 8), base.y + 0.5, GS.VZ + rand(-6, 6)), 'fire', 1.4, 60, 30); });
-  for (let i = 0; i < 9; i++) S.later(i * 0.12, () => { const q = v3(GS.pier0 + rand(-20, 20), rand(base.y + 1, GS.deck + 2), GS.VZ + rand(-9, 9)); FX.explosion(q, rand(2.4, 3.8)); SFX.explosion(q, 2.2, false); });
+  /* the dust that hangs round the pier, a dozen metres over the deck at most, and what is shaken off the underside of the spans */
+  { let t = 0, n = 0; G.updaters.push((dt) => { t += dt; for (; n < Math.min(1, t / 1.1) * 170; n++) { const an = rand(0, TAU), q = rand(0, 7); particle({ x: base.x + Math.cos(an) * q, y: base.y + rand(0, 7), z: GS.VZ + Math.sin(an) * q * 1.3, vx: Math.cos(an) * rand(2, 14) + wind, vy: rand(2, 17), vz: Math.sin(an) * rand(2, 14), life: rand(4.5, 9), size: rand(4, 7), size1: rand(12, 20), alpha: 0.72, color: DUST, color1: PALE, drag: 0.9, grav: 0.35 }); }
+      return n >= 170; }); }
+  for (let i = 0; i < 50; i++) particle({ x: rand(GS.cutA, GS.cutB), y: GS.deck - rand(1.2, 2), z: GS.VZ + rand(-9, 9), vx: wind * 0.5, vy: rand(-3, 0), vz: rand(-1, 1), life: rand(1.8, 3.5), size: rand(0.6, 1.4), size1: rand(3, 6), alpha: 0.5, color: PALE, grav: 3, drag: 0.9 });
+  // fires left in the rubble, where the trucks end up
+  S.later(3, () => { for (let i = 0; i < 3; i++) addEmitter(v3(GS.pier0 + rand(-8, 8), base.y + 0.5, GS.VZ + rand(-6, 6)), 'fire', 1.1, 60, 30); });
   // the pier breaks up: the columns sink and lean out, the cap drops
   if (G.gsPier) { const pr = G.gsPier; S.tween(1.6, (k) => { pr.position.y = -9 * k * k; pr.rotation.z = 0.5 * k; pr.rotation.x = -0.12 * k; }, (k) => k); }
   for (const c of G.gsPierCols || []) { removeCollider(c); }
@@ -616,19 +604,21 @@ async function gsBlow(S, onSpan) {
   S.later(0.2, () => { SFX.boomFar(base); SFX.explosion(base, 3, false); SFX.explosion(top, 3, false); G.shake += 1.4; });
   for (const [pv, dir] of pivots) S.tween(2.1, (k) => { pv.rotation.z = dir * drop * k; }, (k) => k * k).then(() => {
     // the broken ends hit: a wall of dust rolling out, a second blast where the deck lands
-    const end = v3(GS.pier0 - dir * 2, base.y + 1, GS.VZ); FX.explosion(end, 3); SFX.explosion(end, 2.4, false); G.shake += 1.2;
-    for (let i = 0; i < 70; i++) { const a = rand(0, TAU), sp = rand(6, 22); particle({ x: end.x + rand(-6, 6), y: end.y + rand(0, 3), z: end.z + rand(-10, 10), vx: Math.cos(a) * sp, vy: rand(1, 5), vz: Math.sin(a) * sp, life: rand(3, 6), size: rand(3, 5), size1: rand(10, 18), alpha: 0.55, color: [0.6, 0.57, 0.52], drag: 0.8 }); }
+    const end = v3(GS.pier0 + dir * 2, base.y + 1, GS.VZ); SFX.explosion(end, 2.4, false); G.shake += 1.4;
+    for (let i = 0; i < 190; i++) { const a = rand(0, TAU), sp = rand(8, 36), hi = i % 4 === 0; particle({ x: end.x + rand(-7, 7), y: end.y + rand(0, 2), z: end.z + rand(-10, 10), vx: Math.cos(a) * sp * (hi ? 0.35 : 1) + wind, vy: hi ? rand(3, 9) : rand(0.4, 2.6), vz: Math.sin(a) * sp * (hi ? 0.35 : 1), life: rand(5, 10), size: rand(3, 5.5), size1: rand(12, 20), alpha: 0.68, color: PALE, color1: [0.6, 0.58, 0.54], drag: 0.95, grav: hi ? 0.5 : 0 }); }
     // a little bounce and settle
     S.tween(0.5, (k) => { pv.rotation.z = dir * drop * (1 - Math.sin(k * Math.PI) * 0.05); }); });
-  // burning debris thrown out far, each with its smoke, some landing in the town
-  for (let i = 0; i < 34; i++) { const m = new THREE.Mesh(debGeo(i % 3 ? 'lump' : 'plate'), i % 3 ? MT.concreteD() : mat('skyDeb2', { map: 'rust', color: 0x8f867c, rough: 0.85, metal: 0.15 })); m.scale.set(rand(0.7, 2.3), rand(0.5, 1.3), rand(0.7, 2.4)); m.position.set(GS.pier0 + rand(-6, 6), rand(base.y + 2, GS.deck), GS.VZ + rand(-6, 6)); m.castShadow = true; G.world.add(m);
-    const vel = v3(rand(-28, 28), rand(10, 34), rand(-10, 30)), sp = v3(rand(-4, 4), rand(-4, 4), rand(-4, 4)), fire = Math.random() < 0.5;
-    G.updaters.push((dt) => { vel.y -= 16 * dt; m.position.addScaledVector(vel, dt); m.rotation.x += sp.x * dt; m.rotation.y += sp.y * dt; m.rotation.z += sp.z * dt; if (fire) { FX.smokeTrail(m.position, 2.2); particle({ add: true, x: m.position.x, y: m.position.y, z: m.position.z, life: 0.15, size: 1.2, color: [1, 0.6, 0.25] }); }
-      const gy = G.groundAt(m.position.x, m.position.z); if (m.position.y < gy + 0.3 && vel.y < 0) { m.position.y = gy + 0.3; FX.dust(m.position, 8, [0.5, 0.47, 0.43], 0.8); if (fire) addEmitter(m.position.clone(), 'fire', 0.5, 10, 20); return true; } if (G.mode !== 'play') return true; }); }
-  // the black column of smoke and fire where the pier was; the fuel truck's own fireball a moment later
-  const sm = gsSmoke(GS.pier0, base.y + 2, GS.VZ, { h: 320, w: 28, flames: 4, speed: 10 });
-  if (G.gsFuel) S.later(2.4, () => { const p = G.gsFuel.m.root.getWorldPosition(v3()); explode(p.clone().add(v3(0, 2, 0)), { radius: 14, dmg: 0, vdmg: 0, size: 5, noPlayer: true }); flashLight(p, 0xff9030, 400, 200, 0.8); G.shake += 0.8;
-    const fb = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), fbM(0xff9a40)); fb.position.copy(p).add(v3(0, 3, 0)); G.world.add(fb); (G.noAO ||= []).push(fb); S.tween(2.4, (k) => { fb.scale.setScalar(4 + k * 20); fb.position.y += 0.12; fb.material.opacity = 1 - k; }).then(() => G.world.remove(fb)); gsSmoke(p.x, p.y, p.z, { h: 220, w: 14, flames: 3 }); });
+  // lumps of the columns and the parapet thrown out low
+  for (let i = 0; i < 34; i++) { const m = new THREE.Mesh(debGeo(i % 3 ? 'lump' : 'plate'), i % 3 ? MT.concreteD() : mat('skyDeb2', { map: 'rust', color: 0x8f867c, rough: 0.85, metal: 0.15 })); m.scale.set(rand(0.4, 1.7), rand(0.3, 1), rand(0.4, 1.8)); m.position.set(GS.pier0 + rand(-6, 6), rand(base.y + 2, GS.deck), GS.VZ + rand(-6, 6)); m.castShadow = true; G.world.add(m);
+    const vel = v3(rand(-24, 24), rand(3, 19), rand(-14, 24)), sp = v3(rand(-4, 4), rand(-4, 4), rand(-4, 4));
+    G.updaters.push((dt) => { vel.y -= 16 * dt; m.position.addScaledVector(vel, dt); m.rotation.x += sp.x * dt; m.rotation.y += sp.y * dt; m.rotation.z += sp.z * dt; if (vel.lengthSq() > 60 && Math.random() < dt * 14) particle({ x: m.position.x, y: m.position.y, z: m.position.z, life: rand(0.7, 1.3), size: 0.4, size1: 1.8, alpha: 0.4, color: PALE, drag: 1 }); /* dust off it as it flies */
+      const gy = G.groundAt(m.position.x, m.position.z); if (m.position.y < gy + 0.3 && vel.y < 0) { m.position.y = gy + 0.3; FX.dust(m.position, 8, [0.5, 0.47, 0.43], 0.8); return true; } if (G.mode !== 'play') return true; }); }
+  // the trucks burn where they lie: their smoke comes up slowly, once the dust is thinning
+  S.later(3, () => { const sm = gsSmoke(GS.pier0, base.y + 1, GS.VZ, GS_WRECK); sm.k = 0; S.tween(6, (k) => { sm.k = k; }, (k) => k); });
+  // the fuel truck's tank lets go as it hits the ground: orange, rolling up black, the size of a truck and not of a town
+  if (G.gsFuel) S.later(2.4, () => { const p = G.gsFuel.m.root.getWorldPosition(v3()); explode(p.clone().add(v3(0, 1.5, 0)), { radius: 10, dmg: 0, vdmg: 0, size: 1.8, noPlayer: true }); flashLight(p, 0xff9030, 260, 120, 0.7); G.shake += 0.5;
+    for (let i = 0; i < 44; i++) { const a = rand(0, TAU), q = rand(0.5, 6); particle({ add: true, x: p.x + rand(-1.5, 1.5), y: p.y + rand(0, 2), z: p.z + rand(-1.5, 1.5), vx: Math.cos(a) * q, vy: rand(3, 13), vz: Math.sin(a) * q, life: rand(0.5, 1.3), size: rand(2, 3.4), size1: rand(3.5, 5.5), alpha: 0.8, color: [1, 0.6, 0.2], color1: [0.5, 0.09, 0.01], drag: 1.3 }); }
+    for (let i = 0; i < 36; i++) S.later(rand(0.2, 1), () => { const a = rand(0, TAU), q = rand(0.5, 4); particle({ x: p.x + Math.cos(a) * 2, y: p.y + rand(3, 8), z: p.z + Math.sin(a) * 2, vx: Math.cos(a) * q + wind, vy: rand(3, 8), vz: Math.sin(a) * q, life: rand(3, 6), size: rand(2, 4), size1: rand(6, 11), alpha: 0.7, color: [0.07, 0.06, 0.055], color1: [0.2, 0.19, 0.18], drag: 0.8, grav: -0.2 }); }); });
   S.later(1.4, () => { S.sayBg('레예스 상병', '엎드려!', { dur: 1.2 }); });
   await S.wait(4.5);
 }

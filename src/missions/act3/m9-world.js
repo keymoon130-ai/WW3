@@ -566,7 +566,7 @@ function buildYongyu() {
   { const rip = (n, a, b) => canvasTex(256, 256, (c, w, h) => { c.fillStyle = 'rgb(128,128,255)'; c.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = randi(a, b); c.fillStyle = `rgba(${v},${randi(a, b)},255,.55)`; c.beginPath(); c.ellipse(rand(0, w), rand(0, h), rand(4, 22), rand(1, 3), rand(-0.3, 0.3), 0, Math.PI * 2); c.fill(); } }, false);
     const n1 = rip(1100, 100, 156), n2 = rip(500, 112, 144); n1.repeat.set(420, 360); n2.repeat.set(90, 80);
     const wm = new THREE.MeshStandardMaterial({ color: 0x1e3a5c, roughness: 0.2, metalness: 0.08, normalMap: n1, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: null });
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 5200), wm); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0, -1500); sea.receiveShadow = true; G.world.add(sea);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 5200), wm); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0, -1500); sea.receiveShadow = true; G.world.add(sea); G.ygSea = sea;
     shaderPatch(wm, (sh) => { sh.uniforms.n2 = { value: n2 }; sh.uniforms.n2o = { value: n2.offset }; sh.fragmentShader = 'uniform sampler2D n2;\nuniform vec2 n2o;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', [
       'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN2 = texture2D( n2, vNormalMapUv * 0.2143 + n2o ).xyz * 2.0 - 1.0;', /* a second, broader swell under the ripples */
       'mapN = normalize( vec3( mapN.xy + mapN2.xy * 0.8, mapN.z ) ); mapN.xy *= normalScale;', 'normal = normalize( tbn * mapN );'].join('\n')); }, 'ygsea');

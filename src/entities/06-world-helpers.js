@@ -71,7 +71,7 @@ function onActorDeath(a, src) {
 }
 function igniteBody(a) {
   const e = addEmitter(a.pos.clone().add(v3(0, 0.5, 0)), 'fire', 0.45, 14, rand(10, 16)); let t = 0;
-  G.updaters.push((dt) => { t += dt; if (!a.m) return true; e.pos.copy(a.pos).add(v3(0, 0.4, 0)); if (t > 3 && !a.charred) { a.charred = true; a.m.root.traverse((c) => { if (c.isMesh) c.material = MT.burnt(); }); } return t > 16; });
+  G.updaters.push((dt) => { t += dt; if (!a.m) return true; e.pos.copy(a.pos).add(v3(0, 0.4, 0)); if (t > 3 && !a.charred) { a.charred = true; solChar(a.m.root); } return t > 16; });
   if (Math.random() < 0.5) setGameTimeout(() => SFX.scream && SFX.scream(a.pos), 0.2);
 }
 function allyDownLine(a) {

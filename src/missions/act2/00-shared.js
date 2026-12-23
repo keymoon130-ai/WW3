@@ -1,7 +1,7 @@
 /* =========================================================
    ACT 2 「대후퇴」
    ========================================================= */
-function parkedTank(x, z, rot = 0, col = 0x4f5539, apc = false) { const t = makeTankMesh(col, apc); t.root.position.set(x, G.groundAt(x, z), z); t.root.rotation.y = rot; G.staticRoot.add(t.root); const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); const hx = (1.8 * c + 3.5 * s) * VSCALE, hz = (1.8 * s + 3.5 * c) * VSCALE; addCollider(x - hx, G.groundAt(x, z), z - hz, x + hx, G.groundAt(x, z) + 2.6 * VSCALE, z + hz); G.covers.push(v3(x + hx + 1, 0, z), v3(x - hx - 1, 0, z)); return t; }
+function parkedTank(x, z, rot = 0) { const t = makeK2Mesh(); t.root.position.set(x, G.groundAt(x, z), z); t.root.rotation.y = rot; G.world.add(t.root); const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); const hx = 1.8 * c + 3.75 * s, hz = 1.8 * s + 3.75 * c; addCollider(x - hx, G.groundAt(x, z), z - hz, x + hx, G.groundAt(x, z) + 2.5, z + hz); G.covers.push(v3(x + hx + 1, 0, z), v3(x - hx - 1, 0, z)); return t; }
 function parkedHeli(x, z, rot = 0, attack = false) { const h = attack ? makeApache('us') : makeBlackHawkMesh('us', 'none'); h.root.position.set(x, G.groundAt(x, z) + (attack ? 1.3 : 1.65), z); h.root.rotation.y = rot; G.world.add(h.root); flyPark(h.root); addCollider(x - 1.4, 0, z - 4, x + 1.4, 2.6, z + 4); return h; }
 function corridor(x0, z0, x1, z1, w = 5, h = 4, m) {
   const y = G.groundAt((x0 + x1) / 2, (z0 + z1) / 2); m = m || mat('rock', { map: 'concrete', color: 0x5a554e });

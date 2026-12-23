@@ -17,7 +17,7 @@ function buildBase() {
   tent(BRIEF.x, BRIEF.z, BRIEF.w, BRIEF.d, -Math.PI / 2, { h: 4.2, roof: 3.2 });
   signBoard(BRIEF.x + BRIEF.d / 2 + 0.3, 5.4, BRIEF.z, '작전 브리핑실', { ry: Math.PI / 2, w: 5, bg: '#2a3a26' });
   // motor pool: tanks, IFVs, trucks in neat rows
-  for (let i = 0; i < 8; i++) parkedTank(66 + (i % 4) * 15, 10 + Math.floor(i / 4) * 20, Math.PI, 0x4f5539);
+  for (let i = 0; i < 8; i++) parkedTank(66 + (i % 4) * 15, 10 + Math.floor(i / 4) * 20, Math.PI);
   for (let i = 0; i < 6; i++) { const b = makeK21Mesh(); b.root.position.set(136 + (i % 3) * 13, G.groundAt(130, 10), 10 + Math.floor(i / 3) * 20); b.root.rotation.y = Math.PI; G.world.add(b.root); addCollider(b.root.position.x - 2.6, 0, b.root.position.z - 5.2, b.root.position.x + 2.6, 3.6, b.root.position.z + 5.2); }
   for (let i = 0; i < 8; i++) truckProp(-170 + i * 9, 75, 0, 0x4d5340);
   for (let i = 0; i < 6; i++) parkedHeli(-210 + i * 26, -40, 0, i % 2 === 1);

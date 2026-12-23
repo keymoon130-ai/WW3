@@ -37,6 +37,78 @@ const INSIG = { plane: new THREE.PlaneGeometry(1, 1), _m: {},
   cn() { return this.m('cnflag', (g, w, h) => { g.fillStyle = '#d42a1e'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2cc30'; this.starPath(g, 30, 34, 20, 8); g.fill(); for (const [x, y] of [[62, 14], [72, 30], [72, 50], [62, 64]]) { this.starPath(g, x, y, 7, 3); g.fill(); } }, 128, 88); },
   ru() { return this.m('ruflag', (g, w, h) => { g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, w, h / 3); g.fillStyle = '#1f4fa8'; g.fillRect(0, h / 3, w, h / 3); g.fillStyle = '#d42a1e'; g.fillRect(0, 2 * h / 3, w, h / 3 + 1); }, 128, 84); },
 };
+/* ---- one man, a handful of draws ----
+   A soldier used to be a mesh per joint per material: 33 of them, some 65 draws a man with his shadow and the AO pass, so the dozen
+   nearest men were a third of a beach. The template's meshes are now joined into a few whose vertices follow the joints on the card
+   (rigid skinning, one joint each): his camouflage, everything of one plain colour (colour, roughness and metal carried per vertex),
+   and the small kit that soldierLod hides. The rifle, the neck (it takes the face's skin) and the insignia stay meshes of their own.
+   The joints are the same Object3Ds as ever: posing, hiding a limb or a rifle and hanging things on them all work as before. */
+const SOLB = ['hips', 'legL', 'kneeL', 'legR', 'kneeR', 'torso', 'head', 'armR', 'elR', 'armL', 'elL'], SOLBP = [-1, 0, 1, 0, 3, 0, 5, 5, 7, 5, 9];
+class SolRig {
+  constructor(mesh) { this.mesh = mesh; this.j = []; mesh.parent.traverse((c) => { const i = SOLB.indexOf(c.userData.sk); if (i >= 0 && !this.j[i]) this.j[i] = c; });
+    this.d = new Float32Array(256); this.v = []; this.inv = new THREE.Matrix4(); this.M = new THREE.Matrix4(); this.boneTexture = null; }
+  computeBoneTexture() { this.boneTexture = new THREE.DataTexture(this.d, 8, 8, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true; return this; }
+  /* each joint in the man's own frame (small numbers: no jitter two kilometres from the origin); a hidden joint folds up to nothing */
+  update() { const d = this.d; let ch = false; this.inv.copy(this.mesh.matrixWorld).invert();
+    for (let i = 0; i < SOLB.length; i++) { const j = this.j[i], on = this.v[i] = !!j && j.visible && (SOLBP[i] < 0 || this.v[SOLBP[i]]), o = i * 16;
+      const e = on ? this.M.multiplyMatrices(this.inv, j.matrixWorld).elements : null;
+      for (let k = 0; k < 16; k++) { const x = e ? Math.fround(e[k]) : k === 15 ? 1 : 0; if (d[o + k] !== x) { d[o + k] = x; ch = true; } } }
+    if (ch && this.boneTexture) this.boneTexture.needsUpdate = true; }
+  dispose() { if (this.boneTexture) { this.boneTexture.dispose(); this.boneTexture = null; } }
+}
+/* the rig is found from the joints beside the mesh when first drawn, so a copied soldier (clone, meshOnce) gets one of his own */
+class SolSkin extends THREE.SkinnedMesh {
+  constructor(g, m) { super(g, m); this.bindMode = 'detached'; this.customDepthMaterial = SolSkin.dm || (SolSkin.dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })); }
+  get skeleton() { const p = this.parent; if (!p) return SolSkin.none || (SolSkin.none = new SolRig({ parent: { traverse() {} }, matrixWorld: new THREE.Matrix4() })); return p._solRig || (p._solRig = new SolRig(this)); }
+  set skeleton(v) {}
+  copy(o, r) { super.copy(o, r); this.customDepthMaterial = o.customDepthMaterial; return this; }
+}
+/* plain colours, their gloss and metal per vertex (z: the stronger sky reflection hgDetailMaterial gives metal) */
+function solPlain(skin) {
+  const k = skin ? 'solPlainS' : 'solPlain'; if (MATS[k]) return MATS[k];
+  const m = MATS[k] = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, metalness: 0 });
+  return shaderPatch(m, (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRM; varying vec3 vRM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = aRM;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRM;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;')
+      .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace(/envMapIntensity/g, '(envMapIntensity * vRM.z)')); }, 'solPlain');
+}
+const solIsPlain = (m) => m.isMeshStandardMaterial && !m.map && !m.transparent && !m.vertexColors && m.side === THREE.FrontSide && m.emissive.getHex() === 0 && !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile');
+/* join meshes ([mesh, joint number, matrix into the joint]) into one indexed geometry; plain: with colour and gloss; skin: with joints */
+function solJoin(L, plain, skin) {
+  /* vertices that agree to a tenth of a millimetre are shared (skinning reads sixteen texels each): an open hash over whole numbers */
+  let tot = 0; for (const [c] of L) tot += c.geometry.index ? c.geometry.index.count : c.geometry.attributes.position.count;
+  const N = plain ? 14 : 8, S = N + 1, V = new Float32Array(tot * S), K = new Int32Array(tot * S), idx = new Uint32Array(tot), v = new THREE.Vector3(), nm = new THREE.Matrix3(); let hs = 1024, n = 0, qi = 0; while (hs < tot * 2) hs *= 2; const H = new Int32Array(hs).fill(-1);
+  for (const [c, b, M] of L) { const g = c.geometry, p = g.attributes.position, nn = g.attributes.normal, u = g.attributes.uv, m = c.material; nm.getNormalMatrix(M);
+    const ex = plain ? [m.color.r, m.color.g, m.color.b, m.roughness, m.metalness, m.metalness >= 0.3 ? 1.15 / 0.55 : 1] : [];
+    for (let q = 0, Q = g.index ? g.index.count : p.count; q < Q; q++) { const i = g.index ? g.index.getX(q) : q, o = n * S; /* written at the end of the list; kept only if it is new */
+      v.fromBufferAttribute(p, i).applyMatrix4(M); V[o] = v.x; V[o + 1] = v.y; V[o + 2] = v.z; v.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize(); V[o + 3] = v.x; V[o + 4] = v.y; V[o + 5] = v.z;
+      if (plain) { V[o + 6] = V[o + 7] = 0; for (let k = 0; k < 6; k++) V[o + 8 + k] = ex[k]; } else { V[o + 6] = u ? u.getX(i) : 0; V[o + 7] = u ? u.getY(i) : 0; } V[o + N] = b;
+      let h = 17; for (let k = 0; k < S; k++) { const x = K[o + k] = Math.round(V[o + k] * 1e4); h = Math.imul(h ^ x, 0x9e3779b1); h ^= h >>> 15; }
+      let at = h & (hs - 1); for (;; at = (at + 1) & (hs - 1)) { const e = H[at]; if (e < 0) { H[at] = n; idx[qi++] = n++; break; } let same = true; for (let k = 0; k < S; k++) if (K[e * S + k] !== K[o + k]) { same = false; break; } if (same) { idx[qi++] = e; break; } } } }
+  const geo = new THREE.BufferGeometry(), at = (name, o, w) => { const a = new Float32Array(n * w); for (let i = 0; i < n; i++) for (let k = 0; k < w; k++) a[i * w + k] = V[i * S + o + k]; geo.setAttribute(name, new THREE.BufferAttribute(a, w)); };
+  at('position', 0, 3); at('normal', 3, 3); if (plain) { at('color', 8, 3); at('aRM', 11, 3); } else at('uv', 6, 2); geo.setIndex(new THREE.BufferAttribute(n < 65535 ? new Uint16Array(idx) : idx, 1));
+  if (skin) { const si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { si[i * 4] = V[i * S + N]; sw[i * 4] = 255; } geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
+    /* the vertices lie in their joints' frames: the bounds are a whole man's */
+    geo.boundingBox = new THREE.Box3(new THREE.Vector3(-0.4, 0, -0.9), new THREE.Vector3(0.4, 1.85, 0.4)); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.8, 0), 2.2); }
+  else geo.computeBoundingSphere();
+  return geo;
+}
+/* the template's joint meshes joined (once a kind) */
+function solSkin(m) {
+  const small = new Set(m.det), body = [], kit = [], maps = new Map(), gone = [], I = new THREE.Matrix4();
+  for (const j of SOLB) for (const c of m[j].children) { if (!c.isMesh || c.material.transparent) continue; if (j === 'torso' && c.material.userData.solSkinTone) continue;
+    c.updateMatrix(); const e = [c, SOLB.indexOf(j), c.matrix.clone()]; gone.push(c);
+    if (!solIsPlain(c.material)) { if (!maps.has(c.material)) maps.set(c.material, []); maps.get(c.material).push(e); } else (small.has(c) ? kit : body).push(e); }
+  for (const c of gone) c.parent.remove(c);
+  const add = (L, mt, plain, det) => { if (!L.length) return; const me = new SolSkin(solJoin(L, plain, true), mt); me.boundingSphere = me.geometry.boundingSphere.clone(); me.boundingBox = me.geometry.boundingBox.clone(); /* set, or three would skin every vertex on the CPU to find them */ me.castShadow = me.receiveShadow = true; me.userData.solDet = det; me.geometry.userData.keep = true; m.root.add(me); if (det) m.det.push(me); };
+  m.det = m.det.filter((c) => !gone.includes(c));
+  for (const [mt, L] of maps) add(L, mt, false, false); add(body, solPlain(true), true, false); add(kit, solPlain(true), true, true);
+  if (m.gun) { const L = m.gun.children.filter((c) => c.isMesh && solIsPlain(c.material)); if (L.length) { L.forEach((c) => c.updateMatrix()); const me = new THREE.Mesh(solJoin(L.map((c) => [c, 0, c.matrix]), true, false), solPlain(false)); me.castShadow = me.receiveShadow = true; me.geometry.userData.keep = true; L.forEach((c) => m.gun.remove(c)); m.gun.add(me); m.det = m.det.filter((c) => !L.includes(c)); } }
+}
+/* burnt black: a material of its own on the joined body (one shared with plain meshes would change programs back and forth) */
+function solChar(root) { const s = mat('burntSkin', { color: 0x1d1b19, rough: 1 }); root.traverse((c) => { if (c.isMesh) c.material = c.isSkinnedMesh ? s : MT.burnt(); }); }
+/* the fine parts of a face, one draw */
+function solFace(g) { const L = g.children.filter((c) => c.isMesh && solIsPlain(c.material)); if (L.length < 2) return; L.forEach((c) => c.updateMatrix()); const me = new THREE.Mesh(solJoin(L.map((c) => [c, 0, c.matrix]), true, false), solPlain(false)); me.receiveShadow = true; L.forEach((c) => { g.remove(c); c.geometry.dispose(); }); g.add(me); }
 /* building a soldier is mostly merging his parts (≈70 ms a man). Every man of one kind comes out the same before his face goes on, so
    the merged body is built once per kind (per mission) and each new man is a copy sharing its geometry and materials (≈3 ms):
    no hitch when a squad or a wave of fifty appears at once. The workshop (wsNoMerge) still builds every one from parts. */
@@ -45,11 +117,12 @@ function makeSoldierMesh(styleName, o = {}) {
   if (G.wsNoMerge) return buildSoldierMesh(styleName, o);
   const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || '', o.ak ? 1 : 0].join('|'); let t = SOLT[key];
   if (!t || t.tok !== G.token) { const m0 = buildSoldierMesh(styleName, Object.assign({}, o, { _tpl: true })); for (const k of SOLK) if (m0[k]) m0[k].userData.sk = k;
+    solSkin(m0); for (const c of m0.det) c.userData.solDet = true;
     /* the smallest parts (buckles, grip, chin strap: under 7 cm) cast no shadow of their own: it falls inside the body's, a draw each in the shadow pass for nothing */
     m0.root.updateMatrixWorld(true); m0.root.traverse((c) => { if (!c.isMesh || !c.castShadow) return; if (!c.geometry.boundingSphere) c.geometry.computeBoundingSphere(); if (c.geometry.boundingSphere.radius * c.getWorldScale(_lodS).x < 0.07) c.castShadow = false; });
-    t = SOLT[key] = { tok: G.token, m0, det: new Set(m0.det.map((c) => c.material)) }; }
+    t = SOLT[key] = { tok: G.token, m0 }; }
   const root = t.m0.root.clone(true), m = { hat: t.m0.hat, civ: t.m0.civ, root, det: [], lod: 0 }; root.userData.soldier = true; /* (shadowLOD: a crew or passengers inside an aircraft cast none) */
-  root.traverse((c) => { if (c.userData.sk) m[c.userData.sk] = c; if (c.isMesh && (t.det.has(c.material) || c.geometry === INSIG.plane)) m.det.push(c); });
+  root.traverse((c) => { if (c.userData.sk) m[c.userData.sk] = c; if (c.isMesh && c.userData.solDet) m.det.push(c); });
   const foe = styleName.startsWith('enemy'); soldierFace(m, o.face || randomFace(foe ? 'foe' : o.civ ? 'civ' : 'rok'));
   poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
   return m;
@@ -96,7 +169,7 @@ function buildSoldierMesh(styleName, o = {}) {
     if (!foe) { part(torso, 0.3, 0.34, 0.14, vest2, 0, 0.37, 0.22); part(torso, 0.26, 0.1, 0.12, vest, 0, 0.18, 0.21); const ant = new THREE.Mesh(mbg(0.012, 0.42, 0.012), strap); ant.position.set(-0.11, 0.66, 0.2); torso.add(ant); part(torso, 0.08, 0.14, 0.06, gunM2, -0.11, 0.45, 0.2); }
   }
   if (o.armband) part(torso, 0.1, 0.07, 0.15, mat('armband', { color: 0x9a2a22 }), -0.27, 0.46, 0);
-  capPart(torso, 0.05, 0.05, skin, 0, 0.6, 0.005);
+  skin.userData.solSkinTone = true; capPart(torso, 0.05, 0.05, skin, 0, 0.6, 0.005); /* the neck: soldierFace gives it the face's skin */
   const head = new THREE.Group(); head.position.y = 0.62; torso.add(head);
   const hm0 = new THREE.Mesh(sphG(0.105, 0.92, 1.12, 1.0), skin); hm0.position.set(0, 0.12, 0); hm0.castShadow = true; head.add(hm0); hm0.userData.skin = true;
   if (st.beret && !civ) part(head, 0.24, 0.07, 0.25, helm, 0, 0.25, 0);
@@ -298,7 +371,7 @@ function newFace(kind) {
   return { skin: pick(skins), jaw: rand(0.92, 1.1), long: rand(0.96, 1.07), brow: rand(0.8, 1.5), browA: rand(-0.02, 0.18), stub: Math.random() < 0.4 ? rand(0.2, 0.7) : 0, cheek: rand(0.85, 1.2), nose: rand(0.9, 1.2), mus: Math.random() < 0.06, hairC: pick([0x141210, 0x1a1714, 0x221d18]) };
 }
 const FACEG = new WeakMap(), SKINM = new WeakMap();
-function soldierFace(m, f) {
+function soldierFace(m, f, raw = false) { /* raw: the fine parts left as a mesh per material (bgTemplate bakes them by material) */
   if (!f || !m.head) return; if (m.faceG) { for (const g of m.faceG) m.head.remove(g); m.det = m.det.filter((c) => !m.faceG.includes(c)); }
   const H = m.head, sk = mat('skin' + f.skin.toString(16), { color: f.skin, rough: 0.62 }), skD = mat('skinD' + f.skin.toString(16), { color: new THREE.Color(f.skin).multiplyScalar(0.8).getHex(), rough: 0.75 });
   const dark = (c, k) => new THREE.Color(f.skin).lerp(new THREE.Color(c), k).getHex(), J = f.jaw || 1, Lg = f.long || 1;
@@ -309,7 +382,7 @@ function soldierFace(m, f) {
   if (m.hm0) { m.hm0.material = sk; m.hm0.scale.set(J * 0.98 + 0.02, Lg, 1); }
   for (const c of m.torso.children) if (c.isMesh && c.material) { const n = SKINM.get(c.material); if (n === undefined ? (SKINM.set(c.material, /^skin/.test(Object.keys(MATS).find((k) => MATS[k] === c.material) || '')), SKINM.get(c.material)) : n) c.material = sk; }
   const put = (core, det) => { H.add(core, det); m.faceG = [core, det]; det.visible = core.visible = !m.lod; m.det.push(core, det); }; /* past LOD range the bare skull is enough: no draw calls for faces nobody can make out */
-  const hk = m.hat !== 'none' ? 'g1' : 'g0', had = !G.wsNoMerge && FACEG.get(f); if (had && had[hk]) { put(had[hk][0].clone(true), had[hk][1].clone(true)); return; }
+  const hk = m.hat !== 'none' ? 'g1' : 'g0', had = !raw && !G.wsNoMerge && FACEG.get(f); if (had && had[hk]) { put(had[hk][0].clone(true), had[hk][1].clone(true)); return; }
   const core = new THREE.Group(), det = new THREE.Group();
   const B = (g, w, h, d, mt, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(bg(w, h, d), mt); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.castShadow = g === core; g.add(me); return me; };
   const Sp = (g, r, sx, sy, sz, mt, x, y, z) => { const me = new THREE.Mesh(sphG(r, sx, sy, sz), mt); me.position.set(x, y, z); me.castShadow = g === core; g.add(me); return me; };
@@ -330,7 +403,7 @@ function soldierFace(m, f) {
   if (f.age) for (const sx of [-1, 1]) B(det, 0.003, 0.03, 0.004, skD, sx * 0.026, 0.08, -0.106, 0, 0, sx * 0.3);
   if (m.hat !== 'none') { B(det, 0.17 * J, 0.06, 0.05, hairM, 0, 0.13, 0.082); for (const sx of [-1, 1]) B(det, 0.012, 0.04, 0.03, hairM, sx * 0.094 * (0.7 + 0.3 * J), 0.13, -0.02); }
   if (f.bun) Sp(det, 0.036, 1.1, 0.9, 1, hairM, 0, 0.125, 0.118);
-  mergeLocal(core); mergeLocal(det); core.traverse((c) => { c.castShadow = false; }); /* the face sits inside the head's and the helmet's shadow */
-  if (!G.wsNoMerge) { for (const g of [core, det]) g.traverse((c) => { if (c.isMesh) c.geometry.userData.keep = true; }); const e = had || {}; e[hk] = [core.clone(true), det.clone(true)]; FACEG.set(f, e); }
+  mergeLocal(core); mergeLocal(det); if (!raw && !G.wsNoMerge) solFace(det); core.traverse((c) => { c.castShadow = false; }); /* the face sits inside the head's and the helmet's shadow */
+  if (!raw && !G.wsNoMerge) { for (const g of [core, det]) g.traverse((c) => { if (c.isMesh) c.geometry.userData.keep = true; }); const e = had || {}; e[hk] = [core.clone(true), det.clone(true)]; FACEG.set(f, e); }
   put(core, det);
 }

@@ -5724,6 +5724,78 @@ const INSIG = { plane: new THREE.PlaneGeometry(1, 1), _m: {},
   cn() { return this.m('cnflag', (g, w, h) => { g.fillStyle = '#d42a1e'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2cc30'; this.starPath(g, 30, 34, 20, 8); g.fill(); for (const [x, y] of [[62, 14], [72, 30], [72, 50], [62, 64]]) { this.starPath(g, x, y, 7, 3); g.fill(); } }, 128, 88); },
   ru() { return this.m('ruflag', (g, w, h) => { g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, w, h / 3); g.fillStyle = '#1f4fa8'; g.fillRect(0, h / 3, w, h / 3); g.fillStyle = '#d42a1e'; g.fillRect(0, 2 * h / 3, w, h / 3 + 1); }, 128, 84); },
 };
+/* ---- one man, a handful of draws ----
+   A soldier used to be a mesh per joint per material: 33 of them, some 65 draws a man with his shadow and the AO pass, so the dozen
+   nearest men were a third of a beach. The template's meshes are now joined into a few whose vertices follow the joints on the card
+   (rigid skinning, one joint each): his camouflage, everything of one plain colour (colour, roughness and metal carried per vertex),
+   and the small kit that soldierLod hides. The rifle, the neck (it takes the face's skin) and the insignia stay meshes of their own.
+   The joints are the same Object3Ds as ever: posing, hiding a limb or a rifle and hanging things on them all work as before. */
+const SOLB = ['hips', 'legL', 'kneeL', 'legR', 'kneeR', 'torso', 'head', 'armR', 'elR', 'armL', 'elL'], SOLBP = [-1, 0, 1, 0, 3, 0, 5, 5, 7, 5, 9];
+class SolRig {
+  constructor(mesh) { this.mesh = mesh; this.j = []; mesh.parent.traverse((c) => { const i = SOLB.indexOf(c.userData.sk); if (i >= 0 && !this.j[i]) this.j[i] = c; });
+    this.d = new Float32Array(256); this.v = []; this.inv = new THREE.Matrix4(); this.M = new THREE.Matrix4(); this.boneTexture = null; }
+  computeBoneTexture() { this.boneTexture = new THREE.DataTexture(this.d, 8, 8, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true; return this; }
+  /* each joint in the man's own frame (small numbers: no jitter two kilometres from the origin); a hidden joint folds up to nothing */
+  update() { const d = this.d; let ch = false; this.inv.copy(this.mesh.matrixWorld).invert();
+    for (let i = 0; i < SOLB.length; i++) { const j = this.j[i], on = this.v[i] = !!j && j.visible && (SOLBP[i] < 0 || this.v[SOLBP[i]]), o = i * 16;
+      const e = on ? this.M.multiplyMatrices(this.inv, j.matrixWorld).elements : null;
+      for (let k = 0; k < 16; k++) { const x = e ? Math.fround(e[k]) : k === 15 ? 1 : 0; if (d[o + k] !== x) { d[o + k] = x; ch = true; } } }
+    if (ch && this.boneTexture) this.boneTexture.needsUpdate = true; }
+  dispose() { if (this.boneTexture) { this.boneTexture.dispose(); this.boneTexture = null; } }
+}
+/* the rig is found from the joints beside the mesh when first drawn, so a copied soldier (clone, meshOnce) gets one of his own */
+class SolSkin extends THREE.SkinnedMesh {
+  constructor(g, m) { super(g, m); this.bindMode = 'detached'; this.customDepthMaterial = SolSkin.dm || (SolSkin.dm = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking })); }
+  get skeleton() { const p = this.parent; if (!p) return SolSkin.none || (SolSkin.none = new SolRig({ parent: { traverse() {} }, matrixWorld: new THREE.Matrix4() })); return p._solRig || (p._solRig = new SolRig(this)); }
+  set skeleton(v) {}
+  copy(o, r) { super.copy(o, r); this.customDepthMaterial = o.customDepthMaterial; return this; }
+}
+/* plain colours, their gloss and metal per vertex (z: the stronger sky reflection hgDetailMaterial gives metal) */
+function solPlain(skin) {
+  const k = skin ? 'solPlainS' : 'solPlain'; if (MATS[k]) return MATS[k];
+  const m = MATS[k] = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.9, metalness: 0 });
+  return shaderPatch(m, (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aRM; varying vec3 vRM;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRM = aRM;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRM;').replace('#include <roughnessmap_fragment>', 'float roughnessFactor = vRM.x;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = vRM.y;')
+      .replace('#include <envmap_physical_pars_fragment>', THREE.ShaderChunk.envmap_physical_pars_fragment.replace(/envMapIntensity/g, '(envMapIntensity * vRM.z)')); }, 'solPlain');
+}
+const solIsPlain = (m) => m.isMeshStandardMaterial && !m.map && !m.transparent && !m.vertexColors && m.side === THREE.FrontSide && m.emissive.getHex() === 0 && !Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile');
+/* join meshes ([mesh, joint number, matrix into the joint]) into one indexed geometry; plain: with colour and gloss; skin: with joints */
+function solJoin(L, plain, skin) {
+  /* vertices that agree to a tenth of a millimetre are shared (skinning reads sixteen texels each): an open hash over whole numbers */
+  let tot = 0; for (const [c] of L) tot += c.geometry.index ? c.geometry.index.count : c.geometry.attributes.position.count;
+  const N = plain ? 14 : 8, S = N + 1, V = new Float32Array(tot * S), K = new Int32Array(tot * S), idx = new Uint32Array(tot), v = new THREE.Vector3(), nm = new THREE.Matrix3(); let hs = 1024, n = 0, qi = 0; while (hs < tot * 2) hs *= 2; const H = new Int32Array(hs).fill(-1);
+  for (const [c, b, M] of L) { const g = c.geometry, p = g.attributes.position, nn = g.attributes.normal, u = g.attributes.uv, m = c.material; nm.getNormalMatrix(M);
+    const ex = plain ? [m.color.r, m.color.g, m.color.b, m.roughness, m.metalness, m.metalness >= 0.3 ? 1.15 / 0.55 : 1] : [];
+    for (let q = 0, Q = g.index ? g.index.count : p.count; q < Q; q++) { const i = g.index ? g.index.getX(q) : q, o = n * S; /* written at the end of the list; kept only if it is new */
+      v.fromBufferAttribute(p, i).applyMatrix4(M); V[o] = v.x; V[o + 1] = v.y; V[o + 2] = v.z; v.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize(); V[o + 3] = v.x; V[o + 4] = v.y; V[o + 5] = v.z;
+      if (plain) { V[o + 6] = V[o + 7] = 0; for (let k = 0; k < 6; k++) V[o + 8 + k] = ex[k]; } else { V[o + 6] = u ? u.getX(i) : 0; V[o + 7] = u ? u.getY(i) : 0; } V[o + N] = b;
+      let h = 17; for (let k = 0; k < S; k++) { const x = K[o + k] = Math.round(V[o + k] * 1e4); h = Math.imul(h ^ x, 0x9e3779b1); h ^= h >>> 15; }
+      let at = h & (hs - 1); for (;; at = (at + 1) & (hs - 1)) { const e = H[at]; if (e < 0) { H[at] = n; idx[qi++] = n++; break; } let same = true; for (let k = 0; k < S; k++) if (K[e * S + k] !== K[o + k]) { same = false; break; } if (same) { idx[qi++] = e; break; } } } }
+  const geo = new THREE.BufferGeometry(), at = (name, o, w) => { const a = new Float32Array(n * w); for (let i = 0; i < n; i++) for (let k = 0; k < w; k++) a[i * w + k] = V[i * S + o + k]; geo.setAttribute(name, new THREE.BufferAttribute(a, w)); };
+  at('position', 0, 3); at('normal', 3, 3); if (plain) { at('color', 8, 3); at('aRM', 11, 3); } else at('uv', 6, 2); geo.setIndex(new THREE.BufferAttribute(n < 65535 ? new Uint16Array(idx) : idx, 1));
+  if (skin) { const si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { si[i * 4] = V[i * S + N]; sw[i * 4] = 255; } geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
+    /* the vertices lie in their joints' frames: the bounds are a whole man's */
+    geo.boundingBox = new THREE.Box3(new THREE.Vector3(-0.4, 0, -0.9), new THREE.Vector3(0.4, 1.85, 0.4)); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.8, 0), 2.2); }
+  else geo.computeBoundingSphere();
+  return geo;
+}
+/* the template's joint meshes joined (once a kind) */
+function solSkin(m) {
+  const small = new Set(m.det), body = [], kit = [], maps = new Map(), gone = [], I = new THREE.Matrix4();
+  for (const j of SOLB) for (const c of m[j].children) { if (!c.isMesh || c.material.transparent) continue; if (j === 'torso' && c.material.userData.solSkinTone) continue;
+    c.updateMatrix(); const e = [c, SOLB.indexOf(j), c.matrix.clone()]; gone.push(c);
+    if (!solIsPlain(c.material)) { if (!maps.has(c.material)) maps.set(c.material, []); maps.get(c.material).push(e); } else (small.has(c) ? kit : body).push(e); }
+  for (const c of gone) c.parent.remove(c);
+  const add = (L, mt, plain, det) => { if (!L.length) return; const me = new SolSkin(solJoin(L, plain, true), mt); me.boundingSphere = me.geometry.boundingSphere.clone(); me.boundingBox = me.geometry.boundingBox.clone(); /* set, or three would skin every vertex on the CPU to find them */ me.castShadow = me.receiveShadow = true; me.userData.solDet = det; me.geometry.userData.keep = true; m.root.add(me); if (det) m.det.push(me); };
+  m.det = m.det.filter((c) => !gone.includes(c));
+  for (const [mt, L] of maps) add(L, mt, false, false); add(body, solPlain(true), true, false); add(kit, solPlain(true), true, true);
+  if (m.gun) { const L = m.gun.children.filter((c) => c.isMesh && solIsPlain(c.material)); if (L.length) { L.forEach((c) => c.updateMatrix()); const me = new THREE.Mesh(solJoin(L.map((c) => [c, 0, c.matrix]), true, false), solPlain(false)); me.castShadow = me.receiveShadow = true; me.geometry.userData.keep = true; L.forEach((c) => m.gun.remove(c)); m.gun.add(me); m.det = m.det.filter((c) => !L.includes(c)); } }
+}
+/* burnt black: a material of its own on the joined body (one shared with plain meshes would change programs back and forth) */
+function solChar(root) { const s = mat('burntSkin', { color: 0x1d1b19, rough: 1 }); root.traverse((c) => { if (c.isMesh) c.material = c.isSkinnedMesh ? s : MT.burnt(); }); }
+/* the fine parts of a face, one draw */
+function solFace(g) { const L = g.children.filter((c) => c.isMesh && solIsPlain(c.material)); if (L.length < 2) return; L.forEach((c) => c.updateMatrix()); const me = new THREE.Mesh(solJoin(L.map((c) => [c, 0, c.matrix]), true, false), solPlain(false)); me.receiveShadow = true; L.forEach((c) => { g.remove(c); c.geometry.dispose(); }); g.add(me); }
 /* building a soldier is mostly merging his parts (≈70 ms a man). Every man of one kind comes out the same before his face goes on, so
    the merged body is built once per kind (per mission) and each new man is a copy sharing its geometry and materials (≈3 ms):
    no hitch when a squad or a wave of fifty appears at once. The workshop (wsNoMerge) still builds every one from parts. */
@@ -5732,11 +5804,12 @@ function makeSoldierMesh(styleName, o = {}) {
   if (G.wsNoMerge) return buildSoldierMesh(styleName, o);
   const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || '', o.ak ? 1 : 0].join('|'); let t = SOLT[key];
   if (!t || t.tok !== G.token) { const m0 = buildSoldierMesh(styleName, Object.assign({}, o, { _tpl: true })); for (const k of SOLK) if (m0[k]) m0[k].userData.sk = k;
+    solSkin(m0); for (const c of m0.det) c.userData.solDet = true;
     /* the smallest parts (buckles, grip, chin strap: under 7 cm) cast no shadow of their own: it falls inside the body's, a draw each in the shadow pass for nothing */
     m0.root.updateMatrixWorld(true); m0.root.traverse((c) => { if (!c.isMesh || !c.castShadow) return; if (!c.geometry.boundingSphere) c.geometry.computeBoundingSphere(); if (c.geometry.boundingSphere.radius * c.getWorldScale(_lodS).x < 0.07) c.castShadow = false; });
-    t = SOLT[key] = { tok: G.token, m0, det: new Set(m0.det.map((c) => c.material)) }; }
+    t = SOLT[key] = { tok: G.token, m0 }; }
   const root = t.m0.root.clone(true), m = { hat: t.m0.hat, civ: t.m0.civ, root, det: [], lod: 0 }; root.userData.soldier = true; /* (shadowLOD: a crew or passengers inside an aircraft cast none) */
-  root.traverse((c) => { if (c.userData.sk) m[c.userData.sk] = c; if (c.isMesh && (t.det.has(c.material) || c.geometry === INSIG.plane)) m.det.push(c); });
+  root.traverse((c) => { if (c.userData.sk) m[c.userData.sk] = c; if (c.isMesh && c.userData.solDet) m.det.push(c); });
   const foe = styleName.startsWith('enemy'); soldierFace(m, o.face || randomFace(foe ? 'foe' : o.civ ? 'civ' : 'rok'));
   poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
   return m;
@@ -5783,7 +5856,7 @@ function buildSoldierMesh(styleName, o = {}) {
     if (!foe) { part(torso, 0.3, 0.34, 0.14, vest2, 0, 0.37, 0.22); part(torso, 0.26, 0.1, 0.12, vest, 0, 0.18, 0.21); const ant = new THREE.Mesh(mbg(0.012, 0.42, 0.012), strap); ant.position.set(-0.11, 0.66, 0.2); torso.add(ant); part(torso, 0.08, 0.14, 0.06, gunM2, -0.11, 0.45, 0.2); }
   }
   if (o.armband) part(torso, 0.1, 0.07, 0.15, mat('armband', { color: 0x9a2a22 }), -0.27, 0.46, 0);
-  capPart(torso, 0.05, 0.05, skin, 0, 0.6, 0.005);
+  skin.userData.solSkinTone = true; capPart(torso, 0.05, 0.05, skin, 0, 0.6, 0.005); /* the neck: soldierFace gives it the face's skin */
   const head = new THREE.Group(); head.position.y = 0.62; torso.add(head);
   const hm0 = new THREE.Mesh(sphG(0.105, 0.92, 1.12, 1.0), skin); hm0.position.set(0, 0.12, 0); hm0.castShadow = true; head.add(hm0); hm0.userData.skin = true;
   if (st.beret && !civ) part(head, 0.24, 0.07, 0.25, helm, 0, 0.25, 0);
@@ -5985,7 +6058,7 @@ function newFace(kind) {
   return { skin: pick(skins), jaw: rand(0.92, 1.1), long: rand(0.96, 1.07), brow: rand(0.8, 1.5), browA: rand(-0.02, 0.18), stub: Math.random() < 0.4 ? rand(0.2, 0.7) : 0, cheek: rand(0.85, 1.2), nose: rand(0.9, 1.2), mus: Math.random() < 0.06, hairC: pick([0x141210, 0x1a1714, 0x221d18]) };
 }
 const FACEG = new WeakMap(), SKINM = new WeakMap();
-function soldierFace(m, f) {
+function soldierFace(m, f, raw = false) { /* raw: the fine parts left as a mesh per material (bgTemplate bakes them by material) */
   if (!f || !m.head) return; if (m.faceG) { for (const g of m.faceG) m.head.remove(g); m.det = m.det.filter((c) => !m.faceG.includes(c)); }
   const H = m.head, sk = mat('skin' + f.skin.toString(16), { color: f.skin, rough: 0.62 }), skD = mat('skinD' + f.skin.toString(16), { color: new THREE.Color(f.skin).multiplyScalar(0.8).getHex(), rough: 0.75 });
   const dark = (c, k) => new THREE.Color(f.skin).lerp(new THREE.Color(c), k).getHex(), J = f.jaw || 1, Lg = f.long || 1;
@@ -5996,7 +6069,7 @@ function soldierFace(m, f) {
   if (m.hm0) { m.hm0.material = sk; m.hm0.scale.set(J * 0.98 + 0.02, Lg, 1); }
   for (const c of m.torso.children) if (c.isMesh && c.material) { const n = SKINM.get(c.material); if (n === undefined ? (SKINM.set(c.material, /^skin/.test(Object.keys(MATS).find((k) => MATS[k] === c.material) || '')), SKINM.get(c.material)) : n) c.material = sk; }
   const put = (core, det) => { H.add(core, det); m.faceG = [core, det]; det.visible = core.visible = !m.lod; m.det.push(core, det); }; /* past LOD range the bare skull is enough: no draw calls for faces nobody can make out */
-  const hk = m.hat !== 'none' ? 'g1' : 'g0', had = !G.wsNoMerge && FACEG.get(f); if (had && had[hk]) { put(had[hk][0].clone(true), had[hk][1].clone(true)); return; }
+  const hk = m.hat !== 'none' ? 'g1' : 'g0', had = !raw && !G.wsNoMerge && FACEG.get(f); if (had && had[hk]) { put(had[hk][0].clone(true), had[hk][1].clone(true)); return; }
   const core = new THREE.Group(), det = new THREE.Group();
   const B = (g, w, h, d, mt, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(bg(w, h, d), mt); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.castShadow = g === core; g.add(me); return me; };
   const Sp = (g, r, sx, sy, sz, mt, x, y, z) => { const me = new THREE.Mesh(sphG(r, sx, sy, sz), mt); me.position.set(x, y, z); me.castShadow = g === core; g.add(me); return me; };
@@ -6017,8 +6090,8 @@ function soldierFace(m, f) {
   if (f.age) for (const sx of [-1, 1]) B(det, 0.003, 0.03, 0.004, skD, sx * 0.026, 0.08, -0.106, 0, 0, sx * 0.3);
   if (m.hat !== 'none') { B(det, 0.17 * J, 0.06, 0.05, hairM, 0, 0.13, 0.082); for (const sx of [-1, 1]) B(det, 0.012, 0.04, 0.03, hairM, sx * 0.094 * (0.7 + 0.3 * J), 0.13, -0.02); }
   if (f.bun) Sp(det, 0.036, 1.1, 0.9, 1, hairM, 0, 0.125, 0.118);
-  mergeLocal(core); mergeLocal(det); core.traverse((c) => { c.castShadow = false; }); /* the face sits inside the head's and the helmet's shadow */
-  if (!G.wsNoMerge) { for (const g of [core, det]) g.traverse((c) => { if (c.isMesh) c.geometry.userData.keep = true; }); const e = had || {}; e[hk] = [core.clone(true), det.clone(true)]; FACEG.set(f, e); }
+  mergeLocal(core); mergeLocal(det); if (!raw && !G.wsNoMerge) solFace(det); core.traverse((c) => { c.castShadow = false; }); /* the face sits inside the head's and the helmet's shadow */
+  if (!raw && !G.wsNoMerge) { for (const g of [core, det]) g.traverse((c) => { if (c.isMesh) c.geometry.userData.keep = true; }); const e = had || {}; e[hk] = [core.clone(true), det.clone(true)]; FACEG.set(f, e); }
   put(core, det);
 }
 
@@ -6076,7 +6149,7 @@ class Actor {
     if (this.team === 'civ' && src === PT) civilianShot();
     if (this.o.onDeath) this.o.onDeath(this);
   }
-  remove() { if (this._inst) actorNear(this); G.world.remove(this.m.root); const i = G.actors.indexOf(this); if (i >= 0) G.actors.splice(i, 1); }
+  remove() { if (this._inst) actorNear(this); if (this.m.root._solRig) this.m.root._solRig.dispose(); G.world.remove(this.m.root); const i = G.actors.indexOf(this); if (i >= 0) G.actors.splice(i, 1); }
   visibleTargets() {
     const out = [];
     if (this.team === 'enemy') {
@@ -6624,7 +6697,7 @@ function bgPatch(m, U) {
 function bgTemplate(style, ak, v = 0, o = {}) {
   const arm = o.armband ?? style.startsWith('enemy'), key = style + (ak ? '|ak' : '') + '|' + v + (arm ? '|a' : '') + (o.heavy ? '|h' : '') + (o.lite ? '|l' : '') + (o.aim ? '|aim' : ''); let t = BG.tpl.get(key); if (t && t.tok === G.token) return t;
   const m = buildSoldierMesh(style, { _tpl: true, armband: arm, ak, heavy: !!o.heavy });
-  if (!o.lite) soldierFace(m, randomFace(style.startsWith('enemy') ? 'foe' : 'rok')); /* (lite: far Actors, no face or small kit) */ /* a real face (nose, brows, eyes, jaw), one per look variant */
+  if (!o.lite) soldierFace(m, randomFace(style.startsWith('enemy') ? 'foe' : 'rok'), true); /* (lite: far Actors, no face or small kit) */ /* a real face (nose, brows, eyes, jaw), one per look variant */
   for (let i = 0; i < 6; i++) poseSoldier(m, o.aim ? { moving: false, speed: 0, crouch: 0, aim: 1, walk: 0, pitch: 0 } : { moving: true, speed: 3, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1); /* aim: rifle at the shoulder (far Actors in a fight) */
   for (const g of [m.legL, m.legR, m.kneeL, m.kneeR, m.torso]) g.rotation.set(0, 0, 0); m.hips.position.y = 0.95; m.root.updateMatrixWorld(true);
   const wp = (o) => o.getWorldPosition(v3()), det = new Set(o.lite ? m.det : []);
@@ -6786,7 +6859,7 @@ function actorFar(a, d) {
   /* the fallen as well: a field of forty bodies 400 m off was forty times seventeen draws. Laid out by his own root, once he lies still */
   if (!a.alive) { const I = a._inst;
     if (I && I.dead) { if (d < D - 8) { a._inst = null; bgFreeSlot(I.b, I.slot); I.b.im.needsUpdate = true; a.m.root.visible = true; } }
-    else if (d > D && a.deadT > 2.5 && !a.frozen && !a.m.custom && !a.puppet && a.team !== 'civ' && !a.o.unarmed && !a.o.civLook && !a.o.noInst && a.m.root.visible && a.m.root.parent === G.world) { if (I) actorNear(a);
+    else if (d > D && a.deadT > 2.5 && !(a.frozen && a.frozen.length) && !a.m.custom && !a.puppet && a.team !== 'civ' && !a.o.unarmed && !a.o.civLook && !a.o.noInst && a.m.root.visible && a.m.root.parent === G.world) { if (I) actorNear(a);
       bgReset(); const b = actorBatch(a, false), s = bgSlot(b); a._inst = { b, slot: s, dead: true }; a.m.root.updateMatrixWorld(true); bgPlace(b, s, a.m.root.matrixWorld); a.m.root.visible = false; }
     return; }
   if (a._inst) { if (d < D - 8 || !actorInstOk(a)) actorNear(a); return; }
@@ -6837,6 +6910,7 @@ class Vehicle {
     this.speed = o.speed ?? (type === 'heli' || type === 'aheli' ? 22 : type === 'drone' ? 34 : 5);
     this.fireCd = rand(2, 4); this.mgCd = rand(1, 3); this.burst = 0; this.armed = o.armed ?? (this.team === 'enemy'); this.targetable = o.targetable ?? false;
     this.invuln = !!o.invuln; this.vel = v3();
+    if (type === 'tank' && this.team === 'ally' && o.k2 === undefined) o.k2 = true; /* every tank of ours is a K2; k2: false for the other tracked guns (the K9s) */
     let mesh;
     if (type === 'tank' && o.k2) { mesh = makeK2Mesh(); this.size = [1.8, 1.25, 3.75]; }
     else if (type === 'tank') { mesh = makeTankMesh(o.color ?? (this.team === 'enemy' ? 0x6a6e66 : 0x4f5539), false, { command: o.command, style: this.team === 'ally' ? 'ally' : undefined }); this.size = [1.9, 1.4, 3.5]; }
@@ -7431,7 +7505,7 @@ function onActorDeath(a, src) {
 }
 function igniteBody(a) {
   const e = addEmitter(a.pos.clone().add(v3(0, 0.5, 0)), 'fire', 0.45, 14, rand(10, 16)); let t = 0;
-  G.updaters.push((dt) => { t += dt; if (!a.m) return true; e.pos.copy(a.pos).add(v3(0, 0.4, 0)); if (t > 3 && !a.charred) { a.charred = true; a.m.root.traverse((c) => { if (c.isMesh) c.material = MT.burnt(); }); } return t > 16; });
+  G.updaters.push((dt) => { t += dt; if (!a.m) return true; e.pos.copy(a.pos).add(v3(0, 0.4, 0)); if (t > 3 && !a.charred) { a.charred = true; solChar(a.m.root); } return t > 16; });
   if (Math.random() < 0.5) setGameTimeout(() => SFX.scream && SFX.scream(a.pos), 0.2);
 }
 function allyDownLine(a) {
@@ -9016,7 +9090,7 @@ function makeHover(o = {}) {
   ramp.add(shipCopy(T.ramp ||= (() => { const r = new THREE.Group(), K = airKit(r); K.box(12.9, 3.0, 0.2, P.wall, 0, 1.5, 0); K.box(13.1, 0.14, 0.3, P.lt, 0, 3.0, 0); for (let i = 0; i < 9; i++) K.box(0.12, 2.8, 0.14, P.mid, -6 + i * 1.5, 1.5, 0.16); for (let i = 0; i < 4; i++) K.box(12.7, 0.06, 0.1, P.mid, 0, 0.4 + i * 0.72, 0.15); for (let i = 0; i < 24; i++) for (const y of [0.5, 1.3, 2.2]) K.box(0.05, 0.12, 0.05, P.lt, -6.2 + i * 0.54, y, -0.11); K.box(0.1, 2.9, 0.05, P.dk, 0, 1.5, -0.11); shipBake(r); const w = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 0.42), surText('lcacDanger', us ? 'DANGER - RAMP AREA   KEEP 15 FT CLEAR' : '위험 · 램프 구역   접근 금지 5 m', 1024, 64, 'bold 46px Arial', '#c79a2c')); w.position.set(1.2, 1.35, -0.13); w.rotation.y = Math.PI; r.add(w); return r; })())); { const n = new THREE.Mesh(LCAC.pg || (LCAC.pg = vg('lcacNum', () => new THREE.PlaneGeometry(2.6, 0.98))), nm.a); n.position.set(-4.3, 2.0, -0.14); n.rotation.y = Math.PI; ramp.add(n); for (const s of [-1, 1]) { const q = new THREE.Mesh(LCAC.pg, nm.a); q.position.set(s * 9.2, 3.6, -9.8); q.rotation.y = s * Math.PI / 2; g.add(q); } }
   /* the bow bag: full while the ramp is up, settling under it as it comes down */
   const bag = new THREE.Mesh(vg('lcacBow', () => lcacBag([[-9.7, 1.5, 1.5, 0.86, 2], [-8.4, 2.3, 1.9, 0.98, 2.1], [-4.5, 3.2, 2.3, 1.14, 2.1], [0, 3.6, 2.45, 1.2, 2.1], [4.5, 3.2, 2.3, 1.14, 2.1], [8.4, 2.3, 1.9, 0.98, 2.1], [9.7, 1.5, 1.5, 0.86, 2]], true, 24, 5)), lcacSkirtMat()); bag.position.set(0, 0, -13.1); bag.castShadow = bag.receiveShadow = true; g.add(bag); bag.onBeforeRender = () => { const k = clamp(-ramp.rotation.x / 1.6, 0, 1); bag.scale.set(1, 1 - 0.68 * k, 1 - 0.3 * k); bag.updateMatrixWorld(); };
-  g.add(lcacMist()); const tanks = [-3.0, 3.0].map((x) => { const t = makeTankMesh(0x4f5539); t.root.position.set(x, 1.98, 0.4); g.add(t.root); return t; }); g.userData = { fan0: fans[0], fan1: fans[1], ramp, tanks, tank: tanks[0] }; return g;
+  g.add(lcacMist()); const tanks = [-3.0, 3.0].map((x) => { const t = makeK2Mesh(); t.root.position.set(x, 1.98, 0.4); g.add(t.root); return t; }); g.userData = { fan0: fans[0], fan1: fans[1], ramp, tanks, tank: tanks[0] }; return g;
 }
 
 /* ---------------- ACV: 8-wheeled amphibious combat vehicle, rear ramp; with a troop compartment you can sit in ----------------
@@ -9043,7 +9117,7 @@ function acvBuild(us) {
   const g = new THREE.Group(), K = airKit(g), { add, box, cyl, ball } = K, C = acvPaint(), dk = mat('shipDk', { color: 0x1b1e20, rough: 0.85 }), gr = mat('acvGr', { color: 0x46523a, rough: 0.75 }), gd = mat('acvGd', { color: 0x2f3829, rough: 0.8 }), st = mat('steel', {}), gl = mat('shipGl', {}), tan = mat('acvTan', { color: 0x9a835e, rough: 0.95 }), tan2 = mat('acvTan2', { color: 0x84704e, rough: 0.95 }), rub = mat('rubber', {}), rod = (r, m, ...q) => { for (let i = 1; i < q.length; i++) airRod(add, r, m, v3(...q[i - 1]), v3(...q[i]), 6); };
   add(acvHull(), C);
   /* back wall round the ramp opening */
-  for (const s of [-1, 1]) { box(0.26, 1.8, 0.14, C, s * 1.33, 1.5, 4.36); box(0.12, 0.2, 0.06, basicMat('acvtail', 0xb02018), s * 1.36, 2.12, 4.46); box(0.22, 0.3, 0.06, gd, s * 1.36, 1.75, 4.45); } box(2.4, 0.2, 0.14, gd, 0, 0.52, 4.36); box(2.7, 0.14, 0.14, C, 0, 2.36, 4.38);
+  for (const s of [-1, 1]) { box(0.4, 1.8, 0.14, C, s * 1.26, 1.5, 4.36); box(0.12, 0.2, 0.06, basicMat('acvtail', 0xb02018), s * 1.36, 2.12, 4.46); box(0.22, 0.3, 0.06, gd, s * 1.36, 1.75, 4.45); } box(2.4, 0.2, 0.14, gd, 0, 0.52, 4.36); box(2.7, 0.14, 0.14, C, 0, 2.36, 4.38);
   for (const s of [-1, 1]) {
     /* panels bolted to the wall between the edge and the roof: leaning with it */
     const wall = (z0, z1, y0, y1, m, out = 0.02) => { const xa = 1.63 - (y0 - 1.66) * 0.26 + out, xb = 1.63 - (y1 - 1.66) * 0.26 + out; add(shipBlock([[s * (xa - 0.06), z0], [s * xa, z0], [s * xa, z1], [s * (xa - 0.06), z1]], [[s * (xb - 0.06), z0], [s * xb, z0], [s * xb, z1], [s * (xb - 0.06), z1]], y0, y1), m); return (y) => 1.63 - (y - 1.66) * 0.26 + out; };
@@ -9058,8 +9132,8 @@ function acvBuild(us) {
     /* rails, sandbag-coloured packs and jerrycans on the after sides, pipes along the roof */
     rod(0.022, gr, [s * 1.3, 2.47, -0.6], [s * 1.3, 2.6, -0.55], [s * 1.3, 2.6, 3.9], [s * 1.3, 2.45, 4.1]); rod(0.02, gr, [s * 1.5, 2.36, 0.9], [s * 1.62, 2.4, 0.95], [s * 1.62, 2.4, 4.1]); cyl(0.05, 0.05, 1.6, gr, s * 1.12, 2.55, 2.3, Math.PI / 2, 0, 0, 8); cyl(0.05, 0.05, 1.6, gr, s * 1.0, 2.55, 2.4, Math.PI / 2, 0, 0, 8);
     if (s > 0) for (let i = 0; i < 2; i++) { box(0.2, 0.46, 0.3, tan, 1.71, 1.98, 3.55 + i * 0.33); box(0.21, 0.04, 0.31, basicMat('acvStrap', 0x7a2620), 1.71, 1.98, 3.55 + i * 0.33); } else for (const [z, y, r] of [[3.75, 2.02, 0.2], [3.35, 1.95, -0.1], [2.95, 2.05, 0.1], [3.55, 2.32, 0.4]]) { ball(0.26, i2(z) ? tan : tan2, -1.7, y, z, 0.6, 1.0, 0.85); box(0.1, 0.2, 0.3, tan2, -1.84, y - 0.06, z, r); }
-    /* propeller shrouds behind the last wheels */
-    { const e = new THREE.CylinderGeometry(0.36, 0.33, 0.42, 20, 1, true); e.rotateX(Math.PI / 2); add(e, gr, s * 1.02, 0.78, 4.55); const q = e.clone(); q.scale(0.93, 0.93, 1); q.scale(-1, 1, 1); add(q, gd, s * 1.02, 0.78, 4.55); rod(0.04, gr, [s * 1.02, 1.12, 4.55], [s * 1.02, 1.3, 4.35]); for (const a of [0.5, 2.6, 4.7]) rod(0.02, gd, [s * 1.02, 0.78, 4.4], [s * 1.02 + Math.cos(a) * 0.34, 0.78 + Math.sin(a) * 0.34, 4.4]); cyl(0.07, 0.07, 0.3, gd, s * 1.02, 0.78, 4.42, Math.PI / 2, 0, 0, 10); }
+    /* propeller shrouds behind the last wheels, outboard of the ramp: it comes down between them */
+    { const X = s * 1.37, e = new THREE.CylinderGeometry(0.3, 0.27, 0.42, 20, 1, true); e.rotateX(Math.PI / 2); add(e, gr, X, 0.78, 4.6); const q = e.clone(); q.scale(0.93, 0.93, 1); q.scale(-1, 1, 1); add(q, gd, X, 0.78, 4.6); rod(0.04, gr, [X, 1.06, 4.6], [X, 1.24, 4.38]); for (const a of [0.5, 2.6, 4.7]) rod(0.02, gd, [X, 0.78, 4.45], [X + Math.cos(a) * 0.28, 0.78 + Math.sin(a) * 0.28, 4.45]); cyl(0.06, 0.06, 0.3, gd, X, 0.78, 4.47, Math.PI / 2, 0, 0, 10); }
     for (const [x, z, h] of [[1.2, 3.95, 2.6], [1.24, 2.7, 2.3]]) { cyl(0.07, 0.09, 0.2, dk, s * x, 2.56, z, 0, 0, 0, 10); cyl(0.012, 0.024, h, dk, s * x, 2.66 + h / 2, z, -0.03, 0, s * -0.02, 5); } }
   function i2(z) { return Math.round(z * 5) % 2; }
   /* roof: the ring we stand in, driver's and commander's hatches standing open or shut, periscopes, cooling louvres, stowed boxes, the troop hatch */
@@ -9077,37 +9151,99 @@ function acvTurret(big) { const tur = new THREE.Group(), b = new THREE.Group(), 
     barrel.position.set(0, 0.72, -0.1); Q.box(0.14, 0.17, 0.75, dk, 0, 0, -0.05); Q.cyl(0.045, 0.045, 0.34, dk, 0, 0.01, -0.58, Math.PI / 2, 0, 0, 10); Q.cyl(0.024, 0.026, 1.0, st, 0, 0.01, -1.2, Math.PI / 2, 0, 0, 8); Q.cyl(0.04, 0.034, 0.14, dk, 0, 0.01, -1.72, Math.PI / 2, 0, 0, 8); muzzle.position.set(0, 0.01, -1.85); }
   acvBake(b); { const m = barrel.children.filter((c) => c.isMesh), h = new THREE.Group(); m.forEach((c) => h.add(c)); acvBake(h); h.children.slice().forEach((c) => barrel.add(c)); } return tur; }
 function makeACV(col = 0x5b6150, num = '', o = {}) {
-  const T = ACV_T, us = !!o.us, big = !!o.gun30; if (!T.body || G.wsNoMerge) { vmats(0x5b6150); shipPaint(); /* the shared steel, rubber and glass, before anything asks for them by name only */ T.body = acvBuild(); T.tur = [acvTurret(false), acvTurret(true)]; T.vane = (() => { const v = new THREE.Group(), K = airKit(v); K.add(shipBlock([[-1.26, -0.03], [1.26, -0.03], [1.26, 0.03], [-1.26, 0.03]], [[-1.12, -0.02], [1.12, -0.02], [1.12, 0.02], [-1.12, 0.02]], 0, 1.0), acvPaint()); for (const x of [-0.7, 0.7]) { K.box(0.08, 0.9, 0.05, mat('acvGd', {}), x, 0.48, 0.05); K.box(0.13, 0.1, 0.1, mat('steel', {}), x, 0.04, 0); } acvBake(v); return v; })(); T.ramp = (() => { const r = new THREE.Group(), K = airKit(r), gd = mat('acvGd', {}); K.box(2.42, 1.75, 0.12, acvPaint(), 0, 0.88, 0); for (let i = 0; i < 4; i++) K.box(2.2, 0.05, 0.06, gd, 0, 0.3 + i * 0.4, 0.07); for (const x of [-0.6, 0.6]) K.box(0.46, 0.24, 0.04, mat('shipGl', {}), x, 1.45, 0.07); K.box(0.9, 1.35, 0.03, gd, 0, 0.8, 0.075); K.box(0.84, 1.29, 0.04, acvPaint(), 0, 0.8, 0.08); K.cyl(0.05, 0.05, 0.3, mat('steel', {}), 0.3, 0.85, 0.13, 0, 0, Math.PI / 2, 8); acvBake(r); return r; })(); T.prop = (() => { const p = new THREE.Group(), K = airKit(p); for (let i = 0; i < 4; i++) { const q = new THREE.Group(); q.rotation.z = i * Math.PI / 2; p.add(q); airKit(q).box(0.13, 0.27, 0.025, mat('acvBrass', { color: 0x7c6a3c, rough: 0.5, metal: 0.5 }), 0, 0.16, 0, 0, 0.6); } shipBake(p, false); return p; })(); T.num = {}; }
+  const T = ACV_T, us = !!o.us, big = !!o.gun30; if (!T.body || G.wsNoMerge) { vmats(0x5b6150); shipPaint(); /* the shared steel, rubber and glass, before anything asks for them by name only */ T.body = acvBuild(); T.tur = [acvTurret(false), acvTurret(true)]; T.vane = (() => { const v = new THREE.Group(), K = airKit(v); K.add(shipBlock([[-1.26, -0.03], [1.26, -0.03], [1.26, 0.03], [-1.26, 0.03]], [[-1.12, -0.02], [1.12, -0.02], [1.12, 0.02], [-1.12, 0.02]], 0, 1.0), acvPaint()); for (const x of [-0.7, 0.7]) { K.box(0.08, 0.9, 0.05, mat('acvGd', {}), x, 0.48, 0.05); K.box(0.13, 0.1, 0.1, mat('steel', {}), x, 0.04, 0); } acvBake(v); return v; })(); T.ramp = (() => { const r = new THREE.Group(), K = airKit(r), gd = mat('acvGd', {}); K.box(2.1, 1.75, 0.12, acvPaint(), 0, 0.88, 0); for (let i = 0; i < 4; i++) K.box(1.94, 0.05, 0.06, gd, 0, 0.3 + i * 0.4, 0.07); for (const x of [-0.6, 0.6]) K.box(0.46, 0.24, 0.04, mat('shipGl', {}), x, 1.45, 0.07); K.box(0.9, 1.35, 0.03, gd, 0, 0.8, 0.075); K.box(0.84, 1.29, 0.04, acvPaint(), 0, 0.8, 0.08); K.cyl(0.05, 0.05, 0.3, mat('steel', {}), 0.3, 0.85, 0.13, 0, 0, Math.PI / 2, 8); acvBake(r); return r; })(); T.prop = (() => { const p = new THREE.Group(), K = airKit(p); for (let i = 0; i < 4; i++) { const q = new THREE.Group(); q.rotation.z = i * Math.PI / 2; p.add(q); airKit(q).box(0.13, 0.27, 0.025, mat('acvBrass', { color: 0x7c6a3c, rough: 0.5, metal: 0.5 }), 0, 0.16, 0, 0, 0.6); } shipBake(p, false); return p; })(); T.num = {}; }
   const g = new THREE.Group(); g.add(shipCopy(T.body)); const wheels = [], wm = MATS.acvWheel || (MATS.acvWheel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 })); for (const s of [-1, 1]) for (const z of [-3.05, -1.75, 1.65, 2.95]) { const w = new THREE.Mesh(acvWheel(), wm); w.position.set(s * 1.37, 0.6, z); w.castShadow = w.receiveShadow = true; w.userData.r = 0.6; g.add(w); wheels.push(w); }
   const tur = shipCopy(T.tur[big ? 1 : 0]); tur.position.set(big ? 0.1 : 0.25, 2.47, big ? -1.35 : -1.9); g.add(tur); const barrel = tur.children[1], muzzle = barrel.children.find((c) => !c.isMesh), ramp = shipCopy(T.ramp); ramp.position.set(0, 0.62, 4.5); g.add(ramp);
   if (num) { const k = (us ? 'u' : 'k') + num, m = T.num[k] || (T.num[k] = surText('acvNo' + k, us ? num : '해병 ' + num, 256, 64, 'bold 46px Arial', 'rgba(216,212,194,0.92)')), q = T.ng || (T.ng = (() => { const a = new THREE.Group(); for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.325), mat('shipDk', {})); p.position.set(s * 1.578, 2.0, -0.1); p.rotation.set(0, s * Math.PI / 2, 0); p.rotateX(-0.255); a.add(p); } mergeLocal(a); const h = a.children[0].geometry; h.userData.keep = true; return h; })()); g.add(new THREE.Mesh(q, m)); }
   /* trim vane and propellers run themselves: by the depth of water under her */
-  const vane = shipCopy(T.vane), pr = [-1, 1].map((s) => { const p = shipCopy(T.prop); p.position.set(s * 1.02, 0.78, 4.6); g.add(p); return p; }); vane.position.set(0, 1.77, -5.36); g.add(vane); let k = -1, lt = 0; vane.rotation.x = 1.31; const w = v3(); T.body.children[0] && (g.children[0].children[0].onBeforeRender = () => { const dt = G.time - lt; if (dt === 0) return; lt = G.time; g.getWorldPosition(w); const wet = G.groundAt && G.groundAt(w.x, w.z) < -0.45 ? 1 : 0; k = k < 0 ? wet : clamp(k + clamp(dt, 0, 0.1) * (wet ? 0.6 : -0.55), 0, 1); vane.rotation.x = lerp(1.31, -0.42, smooth(k)); if (wet) for (const p of pr) p.rotation.z += dt * 21; });
+  const vane = shipCopy(T.vane), pr = [-1, 1].map((s) => { const p = shipCopy(T.prop); p.position.set(s * 1.37, 0.78, 4.64); p.scale.setScalar(0.82); g.add(p); return p; }); vane.position.set(0, 1.77, -5.36); g.add(vane); let k = -1, lt = 0; vane.rotation.x = 1.31; const w = v3(); T.body.children[0] && (g.children[0].children[0].onBeforeRender = () => { const dt = G.time - lt; if (dt === 0) return; lt = G.time; g.getWorldPosition(w); const wet = G.groundAt && G.groundAt(w.x, w.z) < -0.45 ? 1 : 0; k = k < 0 ? wet : clamp(k + clamp(dt, 0, 0.1) * (wet ? 0.6 : -0.55), 0, 1); vane.rotation.x = lerp(1.31, -0.42, smooth(k)); if (wet) for (const p of pr) p.rotation.z += dt * 21; });
   return { root: g, wheels, ramp, turret: tur, barrel, muzzle, vane };
 }
-/* the troop compartment, seen from inside: walls drawn from the inside, benches, dim red light, the squad sitting face to face */
-function acvInterior(acv, squadN = 6) {
-  const g = new THREE.Group(); acv.root.add(g);
-  const wall = new THREE.MeshStandardMaterial({ color: 0x4a4e44, roughness: 0.9, side: THREE.DoubleSide }), floor = new THREE.MeshStandardMaterial({ color: 0x2a2a28, roughness: 1, side: THREE.DoubleSide }), seat = new THREE.MeshStandardMaterial({ color: 0x3a3a34, roughness: 0.9 }), metal = new THREE.MeshStandardMaterial({ color: 0x55575a, metalness: 0.5, roughness: 0.5 });
-  const B = (w, h, d, m, x, y, z) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.castShadow = false; g.add(me); return me; };
-  const FL = 0.78, CE = 2.32, Z0 = -1.6, Z1 = 4.35, X = 1.38;
-  B(2 * X, 0.04, Z1 - Z0, floor, 0, FL, (Z0 + Z1) / 2);
-  B(2 * X, 0.04, Z1 - Z0 - 1.0, wall, 0, CE, (Z0 + Z1) / 2 - 0.5); B(2 * X, 0.04, 0.4, wall, 0, CE, 4.15); B(0.85, 0.04, 0.9, wall, -0.95, CE, 1.0); B(0.85, 0.04, 0.9, wall, 0.95, CE, 1.0); // ceiling with the hatch hole at z 0.55..1.45
-  for (const s of [-1, 1]) B(0.04, CE - FL + 0.1, Z1 - Z0 + 0.3, wall, s * X, (CE + FL) / 2, (Z0 + Z1) / 2 + 0.15);
-  B(2 * X, CE - FL, 0.04, wall, 0, (CE + FL) / 2, Z0);
-  // a frame round the ramp opening so nothing of the outside shows past the ramp edges; floor and ceiling run out to it
-  for (const s of [-1, 1]) B(0.22, CE - FL + 0.2, 0.3, wall, s * (X - 0.08), (CE + FL) / 2, 4.47);
-  B(2 * X, 0.2, 0.3, wall, 0, CE - 0.05, 4.47); B(2 * X, 0.12, 0.35, floor, 0, FL - 0.04, 4.45);
-  for (const s of [-1, 1]) { B(0.42, 0.06, 4.6, seat, s * (X - 0.24), FL + 0.42, 1.6); B(0.06, 0.55, 4.6, seat, s * (X - 0.04), FL + 0.75, 1.6); for (let z = -0.4; z < 4; z += 0.9) B(0.04, 0.4, 0.04, metal, s * (X - 0.3), FL + 0.2, z); }
-  for (let z = Z0 + 0.4; z < Z1; z += 0.6) B(2 * X - 0.1, 0.04, 0.05, metal, 0, CE - 0.04, z);
-  for (const s of [-1, 1]) B(0.08, 0.08, 4.4, metal, s * 0.5, CE - 0.1, 1.6); // grab rails
-  const red = hostLamp(g, 0xff3a28, 1.4, 6, 2, 0, CE - 0.2, 1.4); /* the red lamp */
-  const glowM = new THREE.MeshBasicMaterial({ color: 0xff4030 }); B(0.25, 0.05, 0.12, glowM, 0, CE - 0.06, 2.6); B(0.25, 0.05, 0.12, glowM, 0, CE - 0.06, 0.2);
-  const men = [];
-  for (let i = 0; i < squadN; i++) { const s = i % 2 ? 1 : -1, z = 0.0 + (i >> 1) * 1.05; const m = makeSoldierMesh('rok'); m.root.position.set(s * (X - 0.3), FL + 0.02, z + 0.4); m.root.rotation.y = s > 0 ? Math.PI / 2 : -Math.PI / 2; poseSoldier(m, { crouch: 1, aim: 0, moving: false }, 1); g.add(m.root); men.push(m); }
+/* the troop compartment, built to the new hull: the tub between the wheels, the shelf over them, walls that lean in to the roof, so nothing
+   of the outside shows. Blast seats hung clear of the floor face to face, with harnesses; kit lashed on the shelves, cable runs, light bars,
+   the roof hatch, the crew bulkhead with its screens, and the inside face of the ramp (on the ramp, so it goes down with it) */
+const ACV_IN = { fl: 0.6, ce: 2.4, z0: -1.4, z1: 4.27, seat: Array.from({ length: 9 }, (_, i) => -0.75 + i * 0.525) };
+const ACV_MEN = [[1, 0.3], [-1, 1.35], [1, 1.875], [-1, 2.4], [1, 2.925], [-1, 3.45]]; /* side, z: the one nearest the ramp last (he is out first); the seats beside ours are empty */
+const ACV_ME = [-0.72, 0.1, -0.225]; /* where we sit: the third seat back on the left, looking down the aisle */
+function acvLiner() {
+  const g = new THREE.Group(), { add, box, cyl } = airKit(g), I = ACV_IN, L = I.z1 - I.z0, zc = (I.z0 + I.z1) / 2;
+  const wl = mat('acvInW', { color: 0xa3aa98, rough: 0.75 }), wd = mat('acvInD', { color: 0x757c6c, rough: 0.8 }), fl = mat('acvInF', { color: 0x33352f, rough: 0.95 }), st = mat('acvInS', { color: 0x5d6163, rough: 0.45, metal: 0.5 }), dk = mat('acvInK', { color: 0x17191a, rough: 0.8 }), seat = mat('acvInC', { color: 0x3d4436, rough: 0.95 }), web = mat('acvInB', { color: 0x8a7650, rough: 0.95 }), tan = mat('acvTan', { color: 0x9a835e, rough: 0.95 }), gn = mat('acvInG', { color: 0x4a5439, rough: 0.9 }), rd = mat('acvInR', { color: 0xa82a1c, rough: 0.5 });
+  const lit = basicMat('acvInL', 0xff5a44), scr = basicMat('acvInScr', 0x3f8f7a), amb = basicMat('acvInAmb', 0xd89030), grnL = basicMat('acvInGr', 0x58d060);
+  const rod = (r, m, ...q) => { for (let i = 1; i < q.length; i++) airRod(add, r, m, v3(...q[i - 1]), v3(...q[i]), 6); };
+  /* floor: plate with tread bars and a drain down the middle */
+  box(2.1, 0.04, L + 0.2, fl, 0, I.fl - 0.02, zc + 0.1); for (let z = I.z0 + 0.15; z < I.z1; z += 0.17) box(0.95, 0.012, 0.035, st, 0, I.fl + 0.004, z); for (const s of [-1, 1]) box(0.03, 0.02, L, dk, s * 0.5, I.fl + 0.005, zc);
+  for (const s of [-1, 1]) {
+    box(0.03, 0.68, L, wd, s * 1.035, I.fl + 0.33, zc); box(0.46, 0.03, L, wd, s * 1.26, 1.265, zc); /* the tub's side, the shelf over the wheels */
+    const slab = (xa, xb, y0, y1, m) => add(shipBlock([[s * (xa - 0.03), I.z0], [s * xa, I.z0], [s * xa, I.z1], [s * (xa - 0.03), I.z1]], [[s * (xb - 0.03), I.z0], [s * xb, I.z0], [s * xb, I.z1], [s * (xb - 0.03), I.z1]], y0, y1), m); slab(1.47, 1.56, 1.26, 1.66, wl); slab(1.56, 1.37, 1.66, 2.42, wl);
+    /* frames down the wall every half metre and a bit, in two pieces to follow the lean; a padded spall liner between */
+    for (let z = -1.1; z < 4.2; z += 0.66) { box(0.05, 0.42, 0.06, wd, s * 1.485, 1.46, z, 0, 0, s * -0.22); box(0.05, 0.76, 0.06, wd, s * 1.43, 2.03, z, 0, 0, s * 0.245); if (z < 3.7) { box(0.03, 0.56, 0.5, gn, s * 1.425, 2.02, z + 0.33, 0, 0, s * 0.245); for (const y of [1.8, 2.24]) for (const d of [0.12, 0.54]) box(0.045, 0.03, 0.03, st, s * (1.412 - (y - 2.02) * 0.25), y, z + d); } }
+    /* pipes and cable looms along the top corner, clipped */
+    for (const [x, y, r, m] of [[1.27, 2.33, 0.03, st], [1.2, 2.355, 0.018, dk], [1.155, 2.36, 0.016, rd], [1.115, 2.36, 0.016, dk]]) cyl(r, r, L - 0.1, m, s * x, y, zc, Math.PI / 2, 0, 0, 7); for (let z = -1; z < 4.2; z += 0.75) box(0.24, 0.02, 0.05, wd, s * 1.19, 2.33, z);
+    /* light bars */
+    for (const z of [-0.2, 1.7, 3.3]) { box(0.13, 0.05, 0.62, wd, s * 0.72, 2.365, z); box(0.09, 0.02, 0.54, lit, s * 0.72, 2.335, z); }
+    /* the seats: a pan and a back on two tubes from roof to shock mount, headrest, four-point harness, a footrest bar off the floor */
+    for (const z of I.seat) { const q = (w, h, d, m, x, y, dz, a = 0) => box(w, h, d, m, s * x, y, z + dz, 0, 0, s * a);
+      q(0.42, 0.05, 0.44, st, 0.79, 0.985, 0); q(0.4, 0.06, 0.42, seat, 0.79, 1.035, 0); q(0.05, 0.62, 0.42, seat, 1.09, 1.5, 0, -0.06); q(0.03, 0.66, 0.46, st, 1.125, 1.5, 0, -0.06); q(0.07, 0.17, 0.28, seat, 1.09, 1.94, 0, -0.06);
+      for (const d of [-0.2, 0.2]) { rod(0.016, st, [s * 1.13, 2.36, z + d], [s * 1.12, 1.0, z + d], [s * 0.99, 0.9, z + d]); q(0.014, 0.58, 0.045, web, 1.058, 1.52, d * 0.45, -0.06); q(0.34, 0.014, 0.045, web, 0.84, 1.072, d * 0.8); } q(0.02, 0.07, 0.08, dk, 1.05, 1.25, 0);
+      rod(0.014, st, [s * 0.56, 0.68, z - 0.17], [s * 0.56, 0.68, z + 0.17]); for (const d of [-0.17, 0.17]) rod(0.012, st, [s * 0.56, 0.68, z + d], [s * 0.72, 0.99, z + d]); }
+    /* lashed on the shelves behind them: packs, ammunition cans, a water can, a stretcher rolled up */
+    for (let i = 0; i < 9; i++) { const z = -0.95 + i * 0.58, k = (i * 7 + (s > 0 ? 3 : 0)) % 5; if (k < 2) { box(0.26, 0.34, 0.4, k ? tan : gn, s * 1.29, 1.45, z, 0, 0, s * -0.05); box(0.27, 0.35, 0.035, web, s * 1.29, 1.45, z - 0.1, 0, 0, s * -0.05); box(0.27, 0.35, 0.035, web, s * 1.29, 1.45, z + 0.1, 0, 0, s * -0.05); } else if (k === 2) for (const d of [-0.12, 0.06]) { box(0.2, 0.2, 0.14, gn, s * 1.28, 1.38, z + d); box(0.05, 0.02, 0.1, st, s * 1.28, 1.49, z + d); box(0.005, 0.05, 0.1, amb, s * 1.178, 1.39, z + d); } else if (k === 3) { box(0.17, 0.38, 0.32, gn, s * 1.29, 1.47, z); cyl(0.03, 0.03, 0.04, dk, s * 1.29, 1.68, z + 0.08, 0, 0, 0, 8); } }
+    /* the frame round the ramp */
+    box(0.52, 1.84, 0.06, wd, s * 1.3, 1.5, I.z1 + 0.01); box(0.035, 1.7, 0.1, rd, s * 1.045, 1.46, I.z1 - 0.02); }
+  box(2.9, 0.26, 0.06, wd, 0, 2.31, I.z1 + 0.01); box(2.2, 0.05, 0.3, fl, 0, I.fl - 0.02, I.z1 + 0.12); for (let i = 0; i < 9; i++) box(0.12, 0.05, 0.012, i % 2 ? dk : amb, -0.48 + i * 0.12, 2.24, I.z1 - 0.028); /* black and yellow over the way out */
+  /* roof: panel, cross beams, the air duct, the hatch with its handle */
+  box(2.82, 0.03, L, wl, 0, 2.415, zc); for (let z = -1.1; z < 4.2; z += 0.66) if (Math.abs(z - 1) > 0.5) box(2.5, 0.05, 0.06, wd, 0, 2.38, z); for (const s of [-1, 1]) { rod(0.016, st, [s * 0.42, 2.27, 1.7], [s * 0.42, 2.27, 4.0]); for (const z of [1.7, 2.85, 4.0]) rod(0.012, st, [s * 0.42, 2.27, z], [s * 0.42, 2.4, z]); for (let z = 2.0; z < 3.9; z += 0.45) box(0.02, 0.16, 0.05, web, s * 0.42, 2.19, z); } /* the rails to steady yourself by, straps on them */
+  { const t = new THREE.TorusGeometry(0.44, 0.035, 8, 28); add(t, wd, 0, 2.385, 1.0, Math.PI / 2); cyl(0.42, 0.42, 0.03, gn, 0, 2.395, 1.0, 0, 0, 0, 28); box(0.5, 0.03, 0.05, st, 0, 2.365, 1.0); cyl(0.05, 0.05, 0.04, rd, 0.2, 2.35, 1.0, 0, 0, 0, 10); }
+  /* the crew bulkhead: the way through to the driver, the vehicle commander's screens, radios, an extinguisher */
+  { const z = I.z0; box(0.95, 1.84, 0.05, wl, 0.98, 1.5, z); box(1.25, 1.84, 0.05, wl, -0.87, 1.5, z); box(0.75, 0.42, 0.05, wl, 0.12, 2.21, z); box(0.75, 0.34, 0.05, wl, 0.12, 0.76, z); box(0.8, 1.1, 0.02, dk, 0.12, 1.46, z - 0.12); box(0.05, 1.1, 0.12, st, -0.25, 1.46, z); box(0.05, 1.1, 0.12, st, 0.5, 1.46, z); box(0.8, 0.05, 0.12, st, 0.12, 2.0, z); box(0.3, 0.2, 0.02, scr, 0.2, 1.6, z - 0.1); for (let i = 0; i < 5; i++) box(0.02, 0.02, 0.02, i % 2 ? amb : grnL, 0.0 + i * 0.06, 1.42, z - 0.09);
+    for (const [x, y, w, h, m] of [[0.86, 1.72, 0.36, 0.26, scr], [0.86, 1.4, 0.36, 0.22, scr]]) { box(w + 0.06, h + 0.06, 0.06, dk, x, y, z + 0.05); box(w, h, 0.01, m, x, y, z + 0.085); } for (let i = 0; i < 6; i++) box(0.03, 0.02, 0.02, dk, 0.72 + i * 0.056, 1.235, z + 0.05);
+    for (const y of [1.36, 1.6, 1.84]) { box(0.44, 0.2, 0.18, dk, -0.72, y, z + 0.1); box(0.16, 0.06, 0.01, amb, -0.82, y + 0.03, z + 0.195); for (let i = 0; i < 3; i++) cyl(0.022, 0.022, 0.03, st, -0.66 + i * 0.07, y - 0.03, z + 0.2, Math.PI / 2, 0, 0, 8); } rod(0.012, dk, [-0.5, 1.3, z + 0.16], [-0.46, 1.05, z + 0.12], [-0.6, 0.95, z + 0.1]);
+    cyl(0.07, 0.07, 0.36, rd, 0.62, 0.9, z + 0.12, 0, 0, 0, 12); cyl(0.03, 0.04, 0.08, dk, 0.62, 1.12, z + 0.12, 0, 0, 0, 8); box(0.18, 0.03, 0.03, st, 0.62, 0.95, z + 0.12); }
+  shipBake(g, false); return g;
+}
+/* the inside of the ramp: ribbed plate, the escape door in it with its lever, two vision blocks */
+function acvRampIn() { const g = new THREE.Group(), { box, cyl, add } = airKit(g), wl = mat('acvInW', {}), wd = mat('acvInD', {}), st = mat('acvInS', {}), dk = mat('acvInK', {}), rd = mat('acvInR', {}), fl = mat('acvInF', {});
+  box(2.06, 1.74, 0.03, wl, 0, 0.88, -0.075); for (const x of [-0.96, -0.56, 0.56, 0.96]) box(0.06, 1.7, 0.05, wd, x, 0.88, -0.1); for (let i = 0; i < 9; i++) for (const s of [-1, 1]) box(0.34, 0.02, 0.03, fl, s * 0.76, 0.16 + i * 0.18, -0.1);
+  box(0.96, 1.42, 0.03, wd, 0, 0.82, -0.095); box(0.86, 1.32, 0.04, wl, 0, 0.82, -0.105); for (const y of [0.4, 1.24]) { cyl(0.03, 0.03, 0.16, st, -0.46, y, -0.13, 0, 0, 0, 8); } box(0.34, 0.04, 0.04, rd, 0.22, 0.86, -0.15, 0, 0, 0.5); cyl(0.05, 0.05, 0.05, st, 0.36, 0.93, -0.14, Math.PI / 2, 0, 0, 12); box(0.3, 0.12, 0.05, dk, 0, 1.3, -0.12); box(0.24, 0.07, 0.01, basicMat('acvInV', 0x6f8590), 0, 1.3, -0.148);
+  shipBake(g, false); return g; }
+/* men on their seats: feet on the floor, rifle upright between the knees. who: names for the faces, in the order of ACV_MEN */
+function acvInterior(acv, squadN = 6, style = 'rok', who = []) {
+  const g = new THREE.Group(), I = ACV_IN; acv.root.add(g); g.add(shipCopy(ACV_T.liner || (ACV_T.liner = acvLiner()))); acv.ramp.add(shipCopy(ACV_T.rampIn || (ACV_T.rampIn = acvRampIn())));
+  const lh = new THREE.Group(); g.add(lh); const red = hostLamp(lh, 0xff6a50, 2.6, 7, 1.7, 0, I.ce - 0.35, 1.2); /* the red lamp */
+  const men = ACV_MEN.slice(0, squadN).map(([s, z], i) => { const m = makeSoldierMesh(style, who[i] ? { face: faceOf(who[i]) } : {}); poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1); m7Sit(m, 1); m.root.position.set(s * 0.76, I.fl, z); m.root.rotation.y = s * Math.PI / 2; g.add(m.root); return m; });
+  let t = rand(0, 9); G.updaters.push((dt) => { if (!red.userData.I || !g.parent || !lh.parent) return true; t += dt; men.forEach((m, i) => { m.torso.rotation.z = Math.sin(t * 1.3 + i * 0.4) * 0.04; m.torso.rotation.x = 0.1 + Math.sin(t * 0.8 + i) * 0.025; m.head.rotation.x = 0.1 + Math.sin(t * 0.9 + i * 2) * 0.08; m.head.rotation.y = Math.sin(t * 0.37 + i * 1.7) * 0.4; }); }); /* rocking with the boat, looking about */
+  /* the swell stands higher than her floor: shut in, with nothing of the outside in view, the sheet of sea is not drawn (it showed on the floor plates) */
+  const sea = [G.gsWater, G.ygSea].find((m) => m && m.parent); if (sea) G.updaters.push(() => { const over = !g.parent || !lh.parent; sea.visible = over || !(P.ride && P.ride.obj === acv.root && P.ride.off[1] < 0.7 && acv.ramp.rotation.x < 0.005 && !G.cut); return over; });
+  acv.out = () => { g.remove(lh); for (const m of men) if (m.root.parent === g) g.remove(m.root); }; /* we have left her: lamp and men gone, the compartment stays, seen in through the ramp */
   acv.interior = g; acv.men = men; acv.redLight = red;
   return g;
 }
+/* the section out of the back: nearest the ramp first, each up off his seat into the aisle, down the ramp and off it to his own spot
+   (outs: [x, z] in her frame). done(j, where) as each steps off: the figure is gone and the caller's man stands there instead */
+function acvFileOut(S, acv, outs, done) { acvWade(acv);
+  [...Array(acv.men.length).keys()].reverse().forEach((mi, j) => { const m = acv.men[mi], p0 = m.root.position.clone(), o = outs[j % outs.length]; let walk = 0;
+    S.later(j * 0.32, () => { const r0 = m.root.rotation.y, a = v3(0, p0.y, p0.z), b = v3(0, 0.25, 6.4), rp = acv.root.position, c = v3(o[0], G.groundAt(rp.x + o[0], rp.z + o[1]) - rp.y, o[1]); let t = 0;
+      G.updaters.push((dt) => { t += dt; walk += dt * 9; const T1 = 0.4, T2 = T1 + (6.4 - p0.z) / 5.2, T3 = T2 + 1.2; m.root.rotation.y = r0 + angDiff(r0, Math.PI) * smooth(Math.min(1, t / T1));
+        if (t < T1) m.root.position.lerpVectors(p0, a, smooth(t / T1)); else if (t < T2) m.root.position.lerpVectors(a, b, (t - T1) / (T2 - T1)); else m.root.position.lerpVectors(b, c, Math.min(1, (t - T2) / (T3 - T2)));
+        poseSoldier(m, { moving: true, speed: 5.4, walk, crouch: t < T2 ? 0.35 : 0.1, aim: 0.3 }, dt); if (t < T1) m7Sit(m, 1 - smooth(t / T1));
+        if (t >= T3) { const wp = acv.root.localToWorld(m.root.position.clone()); m.root.parent && m.root.parent.remove(m.root); done(j, wp); return true; } if (G.mode !== 'play') return true; }); }); });
+}
+/* legs in the shallows: rings of foam going out round the shins, and white water kicked up when they run. For the first half minute
+   ashore, whoever is near us and standing in the sea (one shared set of rings, no new lights or materials on the way) */
+function acvWade(acv) { const sea = [G.gsWater, G.ygSea].find((m) => m && m.parent); if (!sea) return; const y = sea.position.y, N = 48, g = new THREE.RingGeometry(0.62, 1, 24, 2); g.rotateX(-Math.PI / 2); { const n = g.attributes.position.count, C = new Float32Array(n * 4); for (let i = 0; i < n; i++) { C.fill(1, i * 4, i * 4 + 3); C[i * 4 + 3] = Math.floor(i / 25) === 1 ? 1 : 0; } g.setAttribute('color', new THREE.BufferAttribute(C, 4)); } /* soft at both edges */
+  const mt = MATS.wadeRing || (MATS.wadeRing = new THREE.MeshBasicMaterial({ color: 0xc8d4da, vertexColors: true, transparent: true, opacity: 0.45, depthWrite: false })), im = new THREE.InstancedMesh(g, mt, N), O = new THREE.Object3D(), R = Array.from({ length: N }, () => ({ t: 9, x: 0, z: 0, s: 1 }));
+  /* where the surface is right now: Goseong's sheet heaves, vertex by vertex */
+  const sy = (x, z) => { const q = sea.geometry.parameters, A = sea.geometry.attributes.position, nx = q.widthSegments, nz = q.heightSegments; if (nx < 2) return y; const u = clamp((x - sea.position.x) / q.width + 0.5, 0, 0.9999) * nx, v = clamp((z - sea.position.z) / q.height + 0.5, 0, 0.9999) * nz, i = Math.floor(u), j = Math.floor(v), h = (a, b) => A.getY(b * (nx + 1) + a); return y + lerp(lerp(h(i, j), h(i + 1, j), u - i), lerp(h(i, j + 1), h(i + 1, j + 1), u - i), v - j); };
+  im.frustumCulled = false; (G.noAO ||= []).push(im); G.world.add(im); let nx = 0, t = 0; const last = new Map();
+  const at = (key, x, z, gy, dt) => { const l = last.get(key) || { x, z, n: 0 }, sp = Math.hypot(x - l.x, z - l.z) / Math.max(dt, 1e-3); l.x = x; l.z = z; l.n -= dt; last.set(key, l); if (l.n > 0) return; const w = sy(x, z); if (gy > w - 0.03) return; const run = sp > 1.2; l.n = run ? 0.24 : 0.75;
+    Object.assign(R[nx = (nx + 1) % N], { t: 0, x, z, s: run ? 0.9 : 0.55 });
+    if (run) for (let i = 0; i < 8; i++) particle({ x: x + rand(-0.2, 0.2), y: w + 0.04, z: z + rand(-0.15, 0.15), vx: rand(-0.9, 0.9), vy: rand(0.9, 2.4), vz: rand(-0.9, 0.9), life: rand(0.35, 0.6), size: 0.1, size1: 0.3, alpha: 0.6, color: [0.85, 0.89, 0.92], grav: 7 }); };
+  G.updaters.push((dt) => { if (!im.parent) return true; t += dt;
+    if (t < 30) { const c = P.pos; for (const a of G.actors) if (a.alive && a.m.root.visible && a.pos.distanceToSquared(c) < 1600) at(a, a.pos.x, a.pos.z, a.pos.y, dt);
+      for (const m of acv.men || []) if (m.root.parent) { const w = m.root.getWorldPosition(v3()); if (m.root.position.z > 6.2) at(m, w.x, w.z, w.y, dt); } if (!P.ride) at(P, c.x, c.z, c.y, dt); }
+    R.forEach((r, i) => { r.t += dt; const k = r.t / 1.1; O.position.set(r.x, k < 1 ? sy(r.x, r.z) + 0.02 : y, r.z); O.scale.setScalar(k >= 1 ? 0 : r.s * (0.25 + k * 0.75) * (1 - k * k * k * 0.3)); O.scale.y = 1; O.updateMatrix(); im.setMatrixAt(i, O.matrix); }); im.instanceMatrix.needsUpdate = true;
+    if (t > 32) { G.world.remove(im); im.dispose(); g.dispose(); return true; } }); }
+
 /* ---------------- K2 Black Panther, in real metres ----------------
    From the user's photographs (2026-12-23): hull 7.5 m, 3.6 m wide, 2.4 m to the turret roof, 10.8 m with the gun forward. Arrow cheeks either
    side of a narrow mantlet, stowage boxes down the turret's sides, a railed basket behind with the snorkel tub, skirts flush with the
@@ -9270,11 +9406,13 @@ const k8Mats = () => { vmats(0x4b5530); return { C: k8Paint(), gn: mat('k8gn', {
 /* the hull: [always drawn, drawn near] */
 function k8Hull() { const g = new THREE.Group(), d = new THREE.Group(), K = airKit(g), D = airKit(d), { C, gn, dg, dk, st, rub, gl, can, blk, strap } = k8Mats(), P = [], rod = (r, m, ...q) => { for (let i = 1; i < q.length; i++) airRod(D.add, r, m, v3(...q[i - 1]), v3(...q[i]), 6); }, bolt = (x, y, z, ax = 0) => D.cyl(0.013, 0.013, 0.016, gn, x, y, z, ax ? Math.PI / 2 : 0, 0, ax ? 0 : Math.PI / 2, 6);
   const A = [0.86, 1.46, -3.68], CC = [1.41, 1.577, -3.2], B = [0.62, 0.52, -3.06], Dl = [1.14, 0.58, -2.98], E = [1.43, 1.1, -2.88], R = [1.36, 1.98, -1.55], m = (q, s) => [q[0] * s, q[1], q[2]];
-  P.push([m(A, -1), A, B, m(B, -1)], [m(A, -1), A, R, m(R, -1)], [m(R, -1), R, [1.36, 1.98, 3.46], [-1.36, 1.98, 3.46]], [[-1.36, 1.98, 3.46], [1.36, 1.98, 3.46], [1.43, 1.1, 3.48], [-1.43, 1.1, 3.48]], [[-0.97, 1.1, 3.48], [0.97, 1.1, 3.48], [0.97, 0.5, 3.36], [-0.97, 0.5, 3.36]]);
+  P.push([m(A, -1), A, B, m(B, -1)], [m(A, -1), A, R, m(R, -1)], [m(R, -1), R, [1.36, 1.98, 3.46], [-1.36, 1.98, 3.46]]);
+  /* the tail plate, with the doorway really cut in it (x -0.5..0.8, up to 1.86): the ramp fills it, and open you look into the cabin */
+  { const a = -0.5, b = 0.8, U = 1.86, F = 0.62, zu = lerp(3.48, 3.46, (U - 1.1) / 0.88), zf = 3.384; P.push([[-1.36, 1.98, 3.46], [a, 1.98, 3.46], [a, 1.1, 3.48], [-1.43, 1.1, 3.48]], [[b, 1.98, 3.46], [1.36, 1.98, 3.46], [1.43, 1.1, 3.48], [b, 1.1, 3.48]], [[a, 1.98, 3.46], [b, 1.98, 3.46], [b, U, zu], [a, U, zu]], [[-0.97, 1.1, 3.48], [a, 1.1, 3.48], [a, 0.5, 3.36], [-0.97, 0.5, 3.36]], [[b, 1.1, 3.48], [0.97, 1.1, 3.48], [0.97, 0.5, 3.36], [b, 0.5, 3.36]], [[a, F, zf], [b, F, zf], [b, 0.5, 3.36], [a, 0.5, 3.36]]); }
   for (const s of [-1, 1]) P.push([m(A, s), m(CC, s), m(Dl, s), m(B, s)], [m(CC, s), m(E, s), m(Dl, s)], [m(A, s), m(CC, s), m(R, s)], [m(CC, s), m(R, s), [s * 1.36, 1.98, 3.46], [s * 1.43, 1.1, 3.48], m(E, s)]);
   K.add(k8Plates(P), C);
   /* the tub between the wheels, the dark of the wells, the belly under the bow */
-  K.box(1.94, 0.62, 6.4, dg, 0, 0.8, 0.18); K.box(2.84, 0.02, 6.32, dk, 0, 1.095, 0.3); K.add(k8Plates([[m(B, -1), B, Dl, m(Dl, -1)].map(([x, y, z]) => [x, y, z]), [m(Dl, -1), Dl, [1.1, 0.5, -2.9], [-1.1, 0.5, -2.9]]]), dg); K.box(2.2, 0.6, 0.04, dk, 0, 0.8, -2.92);
+  K.box(1.94, 0.62, 3.17, dg, 0, 0.8, -1.435); K.box(1.94, 0.1, 3.2, dg, 0, 0.54, 1.75); K.box(2.84, 0.02, 3.01, dk, 0, 1.095, -1.355); for (const s of [-1, 1]) { K.box(0.03, 0.62, 3.2, dg, s * 0.96, 0.8, 1.75); K.box(0.46, 0.02, 3.31, dk, s * 1.19, 1.095, 1.805); } /* the cabin (z 0.15 on) is hollow: only its floor, its sides and the lids of the wheel wells */ K.add(k8Plates([[m(B, -1), B, Dl, m(Dl, -1)].map(([x, y, z]) => [x, y, z]), [m(Dl, -1), Dl, [1.1, 0.5, -2.9], [-1.1, 0.5, -2.9]]]), dg); K.box(2.2, 0.6, 0.04, dk, 0, 0.8, -2.92);
   /* the brow: the folded wave vane lying along the front of the deck, its edge over the bow */
   { const v = [[0.9, -3.8], [1.46, -3.24], [1.44, -2.86], [-1.44, -2.86], [-1.46, -3.24], [-0.9, -3.8]], y = (z) => 1.49 + (z + 3.68) * 0.244; K.add(shipBlock(v, v.map(([x, z]) => [x * 0.985, z + 0.02]), (z) => y(z) - 0.035, (z) => y(z) + 0.055), C); for (const x of [-0.95, -0.35, 0.35, 0.95]) D.box(0.1, 0.05, 0.12, gn, x, y(-2.83) + 0.02, -2.83, -0.24); for (let i = -4; i < 5; i++) D.cyl(0.014, 0.014, 0.02, gn, i * 0.24, y(-3.7) + 0.062, -3.7, 0, 0, 0, 6); }
   for (const s of [-1, 1]) {
@@ -9318,8 +9456,43 @@ function k8Turret() { const g = new THREE.Group(), d = new THREE.Group(), b = ne
 /* the ramp's outside: the big hinged frame, the small door let into it with its caps, bar and hinges */
 function k8Ramp() { const g = new THREE.Group(), K = airKit(g), { C, gn, dg, dk } = k8Mats(); K.box(1.34, 1.26, 0.09, C, 0, 0.63, 0.03); for (const s of [-1, 1]) { K.box(0.05, 1.2, 0.03, gn, s * 0.64, 0.63, 0.085); K.box(0.16, 0.12, 0.07, gn, s * 0.42, 0.05, 0.09); K.cyl(0.03, 0.03, 0.2, dg, s * 0.42, 0.02, 0.12, 0, 0, Math.PI / 2, 10); } K.box(1.3, 0.05, 0.03, gn, 0, 1.23, 0.085);
   K.add(sideExtrude([[-0.03, 0.1], [0.03, 0.1], [0.03, 1.1], [-0.03, 1.1]], 0.66, 0.012), C, 0, 0, 0.09); for (const y of [0.1, 1.1]) K.box(0.68, 0.02, 0.02, dg, 0, y, 0.085); for (const x of [-0.34, 0.34]) K.box(0.02, 1.02, 0.02, dg, x, 0.6, 0.085); for (const x of [-0.45, 0.18]) { K.cyl(0.085, 0.085, 0.03, gn, x, 0.84, x < 0 ? 0.085 : 0.125, Math.PI / 2, 0, 0, 20); } for (const y of [0.3, 0.92]) { K.box(0.24, 0.05, 0.05, gn, 0.36, y, 0.13); K.cyl(0.03, 0.03, 0.12, gn, 0.36, y, 0.14, 0, 0, 0, 10); } K.box(0.04, 0.22, 0.05, dg, -0.22, 0.52, 0.14);
-  for (let i = 0; i < 6; i++) K.box(1.1, 0.025, 0.03, dk, 0, 0.18 + i * 0.17, -0.03); /* the treads on its inside face */ return k2Bake(g, false); }
-function k8Parts() { const T = K8T; if (T.hull && !G.wsNoMerge) return T; T.hull = k8Hull(); T.tur = k8Turret(); T.ramp = k8Ramp(); T.wheel = [k8Wheel(-1), k8Wheel(1)]; T.wm = MATS.k2Wheel || (MATS.k2Wheel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.08, side: THREE.DoubleSide })); return T; }
+  for (let i = 0; i < 6; i++) K.box(1.1, 0.025, 0.03, dk, 0, 0.18 + i * 0.17, -0.03); /* the treads on its inside face */
+  K.box(1.28, 1.2, 0.012, k8CabM().wl, 0, 0.63, -0.02); for (const x of [-0.6, 0.6]) K.box(0.05, 1.18, 0.02, k8CabM().wd, x, 0.63, -0.03); return k2Bake(g, false); }
+/* ---- the cabin ---- (hull units: x across, z 0.2 the crew bulkhead to 3.42 the tail; floor 0.64, roof 1.92, the tub's sides at 0.93, a shelf
+   over the wheels at 1.1, walls at 1.25; the hatch at 0.55, 1.0). Seats hung in two rows face to face, z in K8S; ours is the third on the left */
+const K8S = [0.8, 1.33, 1.86, 2.39, 2.92], K8SEATS = [[1, 2.39], [1, 1.86], [-1, 0.8], [1, 2.92]], K8ME = [-0.64, 0.66, 1.86];
+const k8CabM = () => ({ wl: mat('k808in', { color: 0x9aa190, rough: 0.78 }), wd: mat('k808ind', { color: 0x6c7364, rough: 0.8 }), fl: mat('k808fl', { color: 0x34362f, rough: 0.95 }), se: mat('k808seat', { color: 0x3c4335, rough: 0.95 }), st: mat('k808im', { color: 0x62666a, rough: 0.45, metal: 0.45 }), dk: mat('k808radio', { color: 0x1c1f1d, rough: 0.65 }), web: mat('k808web', { color: 0x857250, rough: 0.95 }), gn: mat('k808kit', { color: 0x49533a, rough: 0.9 }), tan: mat('k808kit2', { color: 0x8c7a56, rough: 0.95 }), gun: mat('k808gun', { color: 0x1a1b1c, rough: 0.5, metal: 0.4 }), rd: mat('k808red2', { color: 0xa52a1c, rough: 0.55 }), dome: mat('k808dome', { color: 0xfff2d8, emissive: 0xffe2b0, ei: 1.4 }), led: mat('k808led', { color: 0x103010, emissive: 0x30ff60, ei: 1.2 }), red: mat('k808red', { color: 0x401010, emissive: 0xff3020, ei: 0.8 }), scr: basicMat('k808scr', 0x3f8f7a), amb: basicMat('k808amb', 0xd89030) });
+function k8Cabin() { const g = new THREE.Group(), p = new THREE.Group(), K = airKit(g), Q = airKit(p), M = k8CabM(), { wl, wd, fl, se, st, dk, web, gn, tan, gun, rd, dome, led, red, scr, amb } = M;
+  const rod = (A, r, m, ...q) => { for (let i = 1; i < q.length; i++) airRod(A.add, r, m, v3(...q[i - 1]), v3(...q[i]), 6); };
+  /* floor plate with tread bars; roof lining, open over the hatch; bulkhead */
+  K.box(1.88, 0.04, 3.28, fl, 0, 0.62, 1.84); for (let z = 0.35; z < 3.4; z += 0.12) K.box(0.72, 0.01, 0.025, st, 0.08, 0.643, z);
+  for (const [x0, x1] of [[-1.25, 0.13], [0.97, 1.25]]) K.box(x1 - x0, 0.04, 3.26, wl, (x0 + x1) / 2, 1.94, 1.84); for (const [z0, z1] of [[0.2, 0.58], [1.42, 3.47]]) K.box(0.84, 0.04, z1 - z0, wl, 0.55, 1.94, (z0 + z1) / 2);
+  { const t = new THREE.TorusGeometry(0.43, 0.025, 8, 26); K.add(t, wd, 0.55, 1.925, 1.0, Math.PI / 2); for (const [x, z] of [[0.17, 0.62], [0.93, 0.62], [0.17, 1.38], [0.93, 1.38]]) K.box(0.13, 0.03, 0.13, wd, x, 1.93, z, 0, Math.PI / 4); }
+  for (const z of [0.42, 1.62, 2.12, 2.65, 3.18]) K.box(2.3, 0.035, 0.045, wd, 0, 1.905, z);
+  K.box(1.9, 1.3, 0.04, wl, 0, 1.28, 0.2); for (const s of [-1, 1]) K.box(0.34, 0.84, 0.04, wl, s * 1.1, 1.52, 0.2);
+  const seat = (A, s, z) => { const q = (w, h, d, m, x, y, dz = 0, a = 0) => A.box(w, h, d, m, s * x, y, z + dz, 0, 0, s * a); q(0.3, 0.03, 0.32, st, 0.76, 0.915); q(0.29, 0.045, 0.3, se, 0.76, 0.945); q(0.035, 0.42, 0.3, se, 1.0, 1.32, 0, -0.06); q(0.02, 0.45, 0.33, st, 1.025, 1.32, 0, -0.06); q(0.05, 0.11, 0.2, se, 1.005, 1.61, 0, -0.06);
+    for (const d of [-0.145, 0.145]) { rod(A, 0.011, st, [s * 1.03, 1.9, z + d], [s * 1.02, 1.12, z + d], [s * 0.91, 0.9, z + d]); q(0.01, 0.4, 0.03, web, 0.977, 1.33, d * 0.45, -0.06); q(0.24, 0.01, 0.03, web, 0.77, 0.972, d * 0.75); rod(A, 0.009, st, [s * 0.63, 0.7, z + d * 0.85], [s * 0.7, 0.9, z + d * 0.85]); } rod(A, 0.01, st, [s * 0.63, 0.7, z - 0.123], [s * 0.63, 0.7, z + 0.123]); };
+  const low = (A, s, z, l) => { A.box(0.04, 0.46, l, wd, s * 0.95, 0.85, z); A.box(0.34, 0.04, l, wd, s * 1.11, 1.09, z); };
+  for (const s of [-1, 1]) {
+    /* the walls: right side whole, left round the loose panel (z 1.55..2.55, up to 1.31) */
+    if (s > 0) { low(K, s, 1.84, 3.28); K.box(0.04, 0.84, 3.28, wl, s * 1.27, 1.52, 1.84); } else { for (const [l, z] of [[1.35, 0.875], [0.93, 3.015]]) { low(K, s, z, l); K.box(0.04, 0.84, l, wl, s * 1.27, 1.52, z); } K.box(0.04, 0.62, 1.0, wl, s * 1.27, 1.63, 2.05); low(Q, s, 2.05, 1.0); Q.box(0.04, 0.22, 1.0, wl, s * 1.27, 1.21, 2.05); }
+    for (let z = 0.55; z < 3.4; z += 0.53) { K.box(0.035, 0.6, 0.04, wd, s * 1.24, 1.64, z); if (z < 3) K.box(0.02, 0.34, 0.4, gn, s * 1.24, 1.72, z + 0.265); }
+    /* cables and pipes in the top corner, the light bars, the grab rail with its straps */
+    for (const [x, y, r, m] of [[1.19, 1.88, 0.02, st], [1.145, 1.895, 0.012, dk], [1.115, 1.898, 0.011, rd]]) K.cyl(r, r, 3.2, m, s * x, y, 1.84, Math.PI / 2, 0, 0, 7); for (let z = 0.6; z < 3.4; z += 0.55) K.box(0.16, 0.015, 0.035, wd, s * 1.16, 1.875, z);
+    for (const z of s > 0 ? [2.0, 3.0] : [0.8, 2.0, 3.0]) { K.box(0.1, 0.035, 0.42, wd, s * 0.72, 1.905, z); K.box(0.07, 0.014, 0.36, dome, s * 0.72, 1.884, z); }
+    for (const z of K8S) seat(s < 0 && (z === 1.86 || z === 2.39) ? Q : K, s, z);
+    /* stowed on the shelf behind the seats, between their tubes */
+    [0.53, 1.065, 2.13, 2.655, 3.2].forEach((z, i) => { const A = s < 0 && i === 2 ? Q : K; if ((i + (s > 0 ? 1 : 0)) % 3 === 0) { A.box(0.17, 0.24, 0.24, i % 2 ? tan : gn, s * 1.14, 1.24, z); for (const d of [-0.06, 0.06]) A.box(0.176, 0.245, 0.022, web, s * 1.14, 1.24, z + d); } else if ((i + (s > 0 ? 1 : 0)) % 3 === 1) { for (const d of [-0.055, 0.055]) { A.box(0.13, 0.13, 0.09, gn, s * 1.14, 1.18, z + d); A.box(0.03, 0.014, 0.065, st, s * 1.14, 1.25, z + d); A.box(0.004, 0.035, 0.065, amb, s * 1.073, 1.185, z + d); } } else { A.cyl(0.055, 0.055, 0.24, tan, s * 1.13, 1.17, z, Math.PI / 2, 0, 0, 12); A.box(0.115, 0.115, 0.02, web, s * 1.13, 1.17, z); } });
+    K.box(0.32, 0.84, 0.04, wd, s * 1.11, 1.52, 3.42); }
+  rod(K, 0.011, st, [-0.34, 1.83, 1.6], [-0.34, 1.83, 3.2]); rod(K, 0.011, st, [0.34, 1.83, 1.6], [0.34, 1.83, 3.2]); for (const x of [-0.34, 0.34]) for (const z of [1.62, 2.4, 3.18]) { rod(K, 0.009, st, [x, 1.83, z], [x, 1.92, z]); if (z < 3) K.box(0.014, 0.11, 0.035, web, x, 1.775, z + 0.35); }
+  /* the frame of the doorway, striped */
+  K.box(0.45, 1.32, 0.05, wd, -0.745, 1.28, 3.43); K.box(0.14, 1.32, 0.05, wd, 0.89, 1.28, 3.43); K.box(1.34, 0.1, 0.05, wd, 0.15, 1.905, 3.43); for (let i = 0; i < 9; i++) K.box(0.1, 0.035, 0.008, i % 2 ? dk : amb, -0.25 + i * 0.1, 1.885, 3.4); K.box(0.12, 0.03, 0.08, red, 0.15, 1.905, 3.25); for (const x of [-0.5, 0.8]) K.box(0.025, 0.9, 0.06, rd, x, 1.3, 3.4);
+  /* the bulkhead: radios, the way through to the crew shut by a curtain, a screen for the section leader, rifles in their rack, an extinguisher */
+  for (const y of [1.2, 1.38, 1.56]) { K.box(0.36, 0.15, 0.16, dk, -0.86, y, 0.3); K.box(0.13, 0.045, 0.008, amb, -0.93, y + 0.02, 0.384); for (let i = 0; i < 3; i++) K.cyl(0.016, 0.016, 0.02, st, -0.8 + i * 0.05, y - 0.02, 0.385, Math.PI / 2, 0, 0, 8); K.box(0.02, 0.014, 0.008, led, -0.72, y + 0.045, 0.384); } K.box(0.4, 0.04, 0.2, st, -0.86, 1.1, 0.31);
+  K.box(0.54, 1.02, 0.02, dk, -0.22, 1.24, 0.225); for (let i = 0; i < 6; i++) K.cyl(0.05, 0.05, 1.0, gn, -0.44 + i * 0.088, 1.24, 0.235, 0, 0, 0, 8); rod(K, 0.012, st, [-0.52, 1.76, 0.26], [0.08, 1.76, 0.26]); K.box(0.26, 0.18, 0.05, dk, 0.24, 1.6, 0.25); K.box(0.22, 0.14, 0.006, scr, 0.24, 1.6, 0.278);
+  for (let i = 0; i < 4; i++) { const x = 0.52 + i * 0.12; K.box(0.035, 0.62, 0.055, gun, x, 1.2, 0.27); K.box(0.035, 0.18, 0.09, gun, x, 0.86, 0.29); K.cyl(0.01, 0.01, 0.2, gun, x, 1.6, 0.265, 0, 0, 0, 6); K.box(0.028, 0.13, 0.05, gun, x, 1.2, 0.325, 0.25); } K.box(0.52, 0.035, 0.1, st, 0.7, 1.46, 0.28); K.box(0.52, 0.05, 0.14, st, 0.7, 0.76, 0.29); K.cyl(0.05, 0.05, 0.26, rd, 1.05, 1.24, 0.32, 0, 0, 0, 12); K.cyl(0.02, 0.028, 0.05, dk, 1.05, 1.4, 0.32, 0, 0, 0, 8);
+  shipBake(g, false); shipBake(p, false); return [g, p]; }
+function k8Parts() { const T = K8T; if (T.hull && !G.wsNoMerge) return T; T.hull = k8Hull(); T.tur = k8Turret(); T.ramp = k8Ramp(); T.cabin = k8Cabin(); T.wheel = [k8Wheel(-1), k8Wheel(1)]; T.wm = MATS.k2Wheel || (MATS.k2Wheel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0.08, side: THREE.DoubleSide })); return T; }
 /* while a mission loads, as with the K2 */
 function k8Ready() { k8Parts(); renderer.initTexture(k8Paint().map); }
 function makeK808Mesh(col, real = false) {
@@ -9328,28 +9501,12 @@ function makeK808Mesh(col, real = false) {
   const tur = new THREE.Group(); tur.position.set(0.1, 1.99, -0.45); root.add(tur); put(tur, T.tur[0]); const tdet = put(tur, T.tur[1]), bar = new THREE.Group(); bar.position.set(-0.02, 0.5, -0.32); tur.add(bar); put(bar, T.tur[2]); const muzzle = new THREE.Object3D(); muzzle.position.z = -1.92; bar.add(muzzle);
   /* the rear ramp, hinged along its bottom edge: up it is the back door, down it lies on the road for the section to run up into the hull */
   const ramp = new THREE.Group(); ramp.position.set(0.15, 0.62, 3.5); root.add(ramp); put(ramp, T.ramp);
-  /* the troop compartment you can sit in: floor, walls and roof lining, the two benches facing each other, dome lights, the radio stack,
-     a rifle rack, grab rails; the inner rear wall frames the doorway (from inside, the hull's own rear face is see-through) */
-  const inside = new THREE.Group(); inside.visible = false; root.add(inside);
-  const wallM = mat('k808in', { color: 0x4b5243, rough: 0.8 }), floorM = mat('k808fl', { color: 0x30332c, rough: 0.9 }), seatM = mat('k808seat', { color: 0x262a22, rough: 0.9 }), metalI = mat('k808im', { color: 0x6a6e66, rough: 0.5, metal: 0.4 });
-  const domeM = mat('k808dome', { color: 0xfff2d8, emissive: 0xffe2b0, ei: 1.4 }), ledM = mat('k808led', { color: 0x103010, emissive: 0x30ff60, ei: 1.2 }), redM = mat('k808red', { color: 0x401010, emissive: 0xff3020, ei: 0.8 });
-  mk(inside, VB(1.92, 0.04, 3.3), floorM, 0, 0.62, 1.85); for (let i = 0; i < 8; i++) mk(inside, VB(1.8, 0.012, 0.05), metalI, 0, 0.645, 0.4 + i * 0.4);
-  for (const [x0, x1] of [[-1.25, 0.13], [0.97, 1.25]]) mk(inside, VB(x1 - x0, 0.04, 3.3), wallM, (x0 + x1) / 2, 1.94, 1.85); /* the roof lining, open over the hatch */
-  for (const [z0, z1] of [[0.2, 0.58], [1.42, 3.5]]) mk(inside, VB(0.84, 0.04, z1 - z0), wallM, 0.55, 1.94, (z0 + z1) / 2);
-  mk(inside, VB(0.04, 0.84, 3.3), wallM, 1.27, 1.52, 1.85); mk(inside, VB(0.04, 0.46, 3.3), wallM, 0.95, 0.85, 1.85); mk(inside, VB(0.34, 0.04, 3.3), wallM, 1.11, 1.09, 1.85); mk(inside, VB(1.9, 1.32, 0.04), wallM, 0, 1.28, 0.2); for (const s of [-1, 1]) mk(inside, VB(0.34, 0.84, 0.04), wallM, s * 1.1, 1.52, 0.2); /* the wheel boxes come in under the benches */
-  /* the left wall in pieces round a panel low down amidships: the panel is its own piece, so a scene can tear it out */
-  for (const [l, z] of [[1.35, 0.875], [0.95, 3.025]]) { mk(inside, VB(0.04, 0.84, l), wallM, -1.27, 1.52, z); mk(inside, VB(0.04, 0.46, l), wallM, -0.95, 0.85, z); mk(inside, VB(0.34, 0.04, l), wallM, -1.11, 1.09, z); } mk(inside, VB(0.04, 0.64, 1.0), wallM, -1.27, 1.62, 2.05);
-  const patch = new THREE.Group(); inside.add(patch); mk(patch, VB(0.04, 0.22, 1.0), wallM, -1.27, 1.2, 2.05); mk(patch, VB(0.04, 0.46, 1.0), wallM, -0.95, 0.85, 2.05); mk(patch, VB(0.34, 0.04, 1.0), wallM, -1.11, 1.09, 2.05);
-  mk(inside, VB(0.45, 1.32, 0.04), wallM, -0.745, 1.28, 3.42); mk(inside, VB(0.14, 1.32, 0.04), wallM, 0.89, 1.28, 3.42); for (const s of [-1, 1]) mk(inside, VB(0.32, 0.84, 0.04), wallM, s * 1.11, 1.52, 3.42); mk(inside, VB(1.34, 0.1, 0.04), wallM, 0.15, 1.9, 3.42);
-  for (const sx of [-1, 1]) { mk(inside, VB(0.48, 0.09, 2.7), seatM, sx * 0.98, 0.98, 1.9); mk(inside, VB(0.07, 0.52, 2.7), seatM, sx * 1.2, 1.32, 1.9); for (const z of [0.8, 1.9, 3.0]) mk(inside, VB(0.05, 0.36, 0.05), metalI, sx * 0.86, 0.8, z);
-    mk(inside, VC(0.02, 0.02, 3.0, 6), metalI, sx * 0.55, 1.86, 1.9, Math.PI / 2); for (const z of [0.9, 2.2]) mk(inside, VB(0.03, 0.08, 0.08), metalI, sx * 0.55, 1.9, z); }
-  mk(inside, VB(0.34, 0.04, 0.16), domeM, -0.5, 1.915, 1.4); mk(inside, VB(0.34, 0.04, 0.16), domeM, -0.5, 1.915, 2.8); mk(inside, VB(0.12, 0.03, 0.08), redM, 0.15, 1.915, 3.25);
-  mk(inside, VB(0.42, 0.5, 0.3), mat('k808radio', { color: 0x262a24, rough: 0.6 }), -0.85, 1.38, 0.42); for (let i = 0; i < 4; i++) mk(inside, VB(0.03, 0.02, 0.01), i % 2 ? redM : ledM, -0.95 + i * 0.06, 1.5, 0.265);
-  mk(inside, VB(0.3, 0.12, 0.2), metalI, -0.85, 1.07, 0.42); for (let i = 0; i < 4; i++) { mk(inside, VB(0.04, 0.85, 0.06), mat('k808gun', { color: 0x1a1b1c, rough: 0.5, metal: 0.4 }), 0.55 + i * 0.12, 1.25, 0.27); } mk(inside, VB(0.6, 0.04, 0.1), metalI, 0.73, 1.62, 0.28);
-  const doorway = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.2), new THREE.MeshBasicMaterial({ color: 0x0c0e0b })); doorway.position.set(0.15, 1.25, 3.54); doorway.visible = false; root.add(doorway); /* the dark of the open doorway seen from outside (from inside it is see-through) */
+  /* the troop compartment you can sit in (k8Cabin); the panel low on the left amidships is its own piece, with the seats before it, so a scene can tear it out */
+  const inside = new THREE.Group(), patch = shipCopy(T.cabin[1]); inside.visible = false; root.add(inside); inside.add(shipCopy(T.cabin[0])); inside.add(patch);
+  const doorway = new THREE.Group(); doorway.visible = false; root.add(doorway); /* once a black sheet that hid the cabin from outside: the doorway is a real opening now */
   /* the commander's hatch lid, hinged at its back edge */
   const hatch = new THREE.Group(); hatch.position.set(0.55, 2.06, 1.42); root.add(hatch); mk(hatch, VC(0.42, 0.44, 0.06, 24), M.m, 0, 0, -0.42); mk(hatch, VC(0.3, 0.32, 0.03, 20), M.m2, 0, 0.04, -0.42); for (const s of [-1, 1]) mk(hatch, VB(0.09, 0.07, 0.16), M.m2, s * 0.17, 0, -0.02); mk(hatch, VB(0.16, 0.06, 0.05), M.steel, 0, 0.06, -0.62);
-  mergeLocal(inside); mergeLocal(hatch);
+  mk(hatch, VC(0.41, 0.41, 0.012, 24), k8CabM().wd, 0, -0.036, -0.42); mk(hatch, VB(0.36, 0.025, 0.035), k8CabM().st, 0, -0.06, -0.42); mk(hatch, VC(0.035, 0.035, 0.03, 10), k8CabM().rd, 0.14, -0.07, -0.42); /* its underside, seen from the cabin */ mergeLocal(hatch);
   root.scale.setScalar(real ? 1.04 : VSCALE); if (real) for (const w of wheels) w.userData.r = 0.52 * 1.04;
   return { root, turret: tur, barrel: bar, muzzle, wheels, details: [det, tdet], ramp, inside, hatch, doorway, patch };
 }
@@ -11540,7 +11697,8 @@ function bzCorpse(a) {
 /* a body in plain view and too near for the instance: once it lies still, its model (some fifty parts) is merged by material into a
    few meshes in the very same pose: nothing on the screen changes, the draws drop to a handful */
 function bzFreeze(a) {
-  const r = a.m.root; r.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(r.matrixWorld).invert(), by = new Map(), M = new THREE.Matrix4();
+  const r = a.m.root; if (r.children.some((c) => c.isSkinnedMesh)) { a.frozen = []; return; } /* already a handful of draws (solSkin) */
+  r.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(r.matrixWorld).invert(), by = new Map(), M = new THREE.Matrix4();
   r.traverseVisible((c) => { if (!c.isMesh || c === r || c.isInstancedMesh || c.material.transparent || Array.isArray(c.material)) return;
     const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(); g.clearGroups(); g.applyMatrix4(M.multiplyMatrices(inv, c.matrixWorld));
     if (!g.attributes.normal) g.computeVertexNormals(); const k = c.material.uuid; if (!by.has(k)) by.set(k, { m: c.material, g: [] }); by.get(k).g.push(g); });
@@ -12501,12 +12659,13 @@ async function startMission(idx, phase = 0, keepSub = false) {
       for (const st of f === 'cn' ? ['enemy'] : f === 'ru' ? ['enemy2'] : ['enemy', 'enemy2']) kinds.push([st, { armband: true }], [st, { armband: true, heavy: true }]);
       facesReady([...new Set(kinds.map(([st]) => (st.startsWith('enemy') ? 'foe' : 'rok')))]);
       const tmp = kinds.map(([st, o]) => { try { const sm = makeSoldierMesh(st, o); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); return sm.root; } catch (e) { return null; } });
+      try { const sm = makeSoldierMesh(...kinds[0]); solChar(sm.root); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); tmp.push(sm.root); } catch (e) { /* a man on fire: his scorched body's program ready before the first one burns */ }
       if (['m5', 'm7', 'm10b'].includes(m.id)) { const h = makeHindMesh(); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* the missions with Mi-24s: its geometry, paint and shaders too */
       if (['m6', 'm9', 'm10a'].includes(m.id)) { const h = makeBlackHawkMesh('rok'); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* and ours, where they come over later */
       if (m.id === 'm7') { const h = makeBlackHawkMesh('rok', 'crew'); bhInside(h); bhDoorK4(h.root); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* the one we leave 서울역 in, her door gun with her */
       if (m.id === 'm9b' || m.id === 'm9h') for (const h of [makeOsprey(), makeBlackHawkMesh('usmc')]) { h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); }
       if (m.id === 'm9h' && phase === 0) for (const h of [makeBlackHawkMesh('usmc', 'crew'), makeJetMesh(), makeSuperCobra()]) { h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); }
-      if (['m9', 'm9b', 'm10a', 'm10', 'm10b', 'm11'].includes(m.id)) for (const mk of [() => makeK2Mesh(), () => makeK808Mesh(undefined, true)]) { const h = mk(); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* our armour rolls in during these */
+      if (['m2', 'm7', 'm9', 'm9b', 'm9h', 'm10a', 'm10', 'm10b', 'm11'].includes(m.id)) for (const mk of [() => makeK2Mesh(), () => makeK808Mesh(undefined, true)]) { const h = mk(); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* our armour rolls in during these */
       if (['m9', 'm9b', 'm9h'].includes(m.id)) for (const r of [makeACV(0x5b6150, '3-01').root, makeHover()]) { r.position.set(P.pos.x, -80, P.pos.z); r.userData.noGuard = true; G.world.add(r); tmp.push(r); } /* the landing craft, and the tanks on the hovercraft */
       tmp.push(...warmZoo());
       S.later(3, () => { for (const r of tmp) if (r && r.parent) { r.parent.remove(r); r.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); } });
@@ -14076,7 +14235,7 @@ defMission({
 /* =========================================================
    ACT 2 「대후퇴」
    ========================================================= */
-function parkedTank(x, z, rot = 0, col = 0x4f5539, apc = false) { const t = makeTankMesh(col, apc); t.root.position.set(x, G.groundAt(x, z), z); t.root.rotation.y = rot; G.staticRoot.add(t.root); const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); const hx = (1.8 * c + 3.5 * s) * VSCALE, hz = (1.8 * s + 3.5 * c) * VSCALE; addCollider(x - hx, G.groundAt(x, z), z - hz, x + hx, G.groundAt(x, z) + 2.6 * VSCALE, z + hz); G.covers.push(v3(x + hx + 1, 0, z), v3(x - hx - 1, 0, z)); return t; }
+function parkedTank(x, z, rot = 0) { const t = makeK2Mesh(); t.root.position.set(x, G.groundAt(x, z), z); t.root.rotation.y = rot; G.world.add(t.root); const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); const hx = 1.8 * c + 3.75 * s, hz = 1.8 * s + 3.75 * c; addCollider(x - hx, G.groundAt(x, z), z - hz, x + hx, G.groundAt(x, z) + 2.5, z + hz); G.covers.push(v3(x + hx + 1, 0, z), v3(x - hx - 1, 0, z)); return t; }
 function parkedHeli(x, z, rot = 0, attack = false) { const h = attack ? makeApache('us') : makeBlackHawkMesh('us', 'none'); h.root.position.set(x, G.groundAt(x, z) + (attack ? 1.3 : 1.65), z); h.root.rotation.y = rot; G.world.add(h.root); flyPark(h.root); addCollider(x - 1.4, 0, z - 4, x + 1.4, 2.6, z + 4); return h; }
 function corridor(x0, z0, x1, z1, w = 5, h = 4, m) {
   const y = G.groundAt((x0 + x1) / 2, (z0 + z1) / 2); m = m || mat('rock', { map: 'concrete', color: 0x5a554e });
@@ -15008,7 +15167,7 @@ function buildBase() {
   tent(BRIEF.x, BRIEF.z, BRIEF.w, BRIEF.d, -Math.PI / 2, { h: 4.2, roof: 3.2 });
   signBoard(BRIEF.x + BRIEF.d / 2 + 0.3, 5.4, BRIEF.z, '작전 브리핑실', { ry: Math.PI / 2, w: 5, bg: '#2a3a26' });
   // motor pool: tanks, IFVs, trucks in neat rows
-  for (let i = 0; i < 8; i++) parkedTank(66 + (i % 4) * 15, 10 + Math.floor(i / 4) * 20, Math.PI, 0x4f5539);
+  for (let i = 0; i < 8; i++) parkedTank(66 + (i % 4) * 15, 10 + Math.floor(i / 4) * 20, Math.PI);
   for (let i = 0; i < 6; i++) { const b = makeK21Mesh(); b.root.position.set(136 + (i % 3) * 13, G.groundAt(130, 10), 10 + Math.floor(i / 3) * 20); b.root.rotation.y = Math.PI; G.world.add(b.root); addCollider(b.root.position.x - 2.6, 0, b.root.position.z - 5.2, b.root.position.x + 2.6, 3.6, b.root.position.z + 5.2); }
   for (let i = 0; i < 8; i++) truckProp(-170 + i * 9, 75, 0, 0x4d5340);
   for (let i = 0; i < 6; i++) parkedHeli(-210 + i * 26, -40, 0, i % 2 === 1);
@@ -15621,7 +15780,7 @@ function m7Lose(v, side = 1, o = {}) {
   if (!v || v.m7pin) return; const q = hgQ(v.pos, v.q || hgQ(v.pos)), fwd = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)), rt = v3(-fwd.z, 0, fwd.x);
   if (!o.quiet) { explode(v.pos.clone().add(v3(0, 1.6, 0)), { noPlayer: true, size: 3.4, dmg: 0, vdmg: 0, radius: 1 }); SFX.explosion(v.pos, 2); }
   v.invuln = true; v.armed = false; if (v.snd) { v.snd.stop(); v.snd = null; } v.sndKind = null;
-  const burnt = mat('burnt', { color: 0x1d1b19, rough: 1 }); v.m.root.traverse((c) => { if (c.isMesh && !c.material.transparent && !(v.m.inside && isChildOf(c, v.m.inside))) c.material = burnt; });
+  const burnt = mat('burnt', { color: 0x1d1b19, rough: 1 }); v.m.root.traverse((c) => { if (c.isMesh && !c.material.transparent && c.material !== MATS.k808in && c.material !== MATS.k808ind && !(v.m.inside && isChildOf(c, v.m.inside))) c.material = burnt; });
   if (o.toward) side = Math.sign(rt.x * (o.toward.x - v.pos.x) + rt.z * (o.toward.z - v.pos.z)) || side; const LAT = o.lat || 3.2;
   let sp = Math.max(2, v.cs || 6), t = 0; const p0 = v.pos.clone(), y0 = v.yaw, slew = side * rand(0.25, 0.45); let d = 0, lat = 0;
   G.updaters.push((dt) => { t += dt; sp = Math.max(0, sp - 9 * dt); d += sp * dt; lat = Math.min(lat + sp * dt * (o.lat ? 0.6 : 0.35), LAT); const k = smooth(Math.min(1, t / 1.6));
@@ -15642,11 +15801,11 @@ function m7Rocket(from, to, dur = 0.55, onHit) {
 /* ---------------- 1. the RPG: knocked off the gun into the hull, smoke and fire inside, the rear ramp jammed, kicked open, out onto the road ---------------- */
 function m7HullFire(v) {
   const r = v.m.root, ins = v.m.inside; if (!ins) return; ins.visible = true; if (v.m.doorway) v.m.doorway.visible = true;
-  const lamp = holdLight(); if (lamp) { lamp.color.set(0xff6020); lamp.distance = 7; lamp.decay = 1.5; }
+  const lamp = holdLight(); if (lamp) { lamp.color.set(0xff6020); lamp.distance = 11; lamp.decay = 1.3; }
   let t = 0; G.updaters.push((dt) => { if (!r.parent || G.mode !== 'play' || !v.m7fire) { if (lamp) releaseLight(lamp); return true; } t += dt;
-    if (lamp) { r.localToWorld(lamp.position.set(0.2, 1.4, -0.4)); lamp.intensity = 2.2 + Math.sin(t * 17) * 0.6 + Math.random() * 0.8; }
+    if (lamp) { r.localToWorld(lamp.position.set(0.1, 1.55, 0.6)); lamp.intensity = 2.2 + Math.sin(t * 17) * 0.6 + Math.random() * 0.8; }
     /* the engine bay forward of the compartment is burning: flame licks back through the bulkhead and the smoke rolls along the roof */
-    if (Math.random() < 0.7) { const p = r.localToWorld(v3(rand(-0.5, 0.6), rand(0.9, 1.6), rand(-0.6, -0.1))); particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-0.3, 0.3), vy: rand(0.4, 1.2), vz: rand(-0.3, 0.3), life: rand(0.3, 0.6), size: rand(0.12, 0.25), size1: 0.05, color: [1, rand(0.45, 0.7), 0.2] }); }
+    if (Math.random() < 0.7) { const p = r.localToWorld(v3(rand(-0.5, 0.1), rand(1.2, 1.7), rand(0.25, 0.4))); particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-0.3, 0.3), vy: rand(0.4, 1.2), vz: rand(-0.3, 0.3), life: rand(0.3, 0.6), size: rand(0.12, 0.25), size1: 0.05, color: [1, rand(0.45, 0.7), 0.2] }); }
     if (Math.random() < 0.6) { const p = r.localToWorld(v3(rand(-0.9, 0.9), rand(1.4, 1.9), rand(-0.4, 3))); particle({ x: p.x, y: p.y, z: p.z, vx: rand(-0.2, 0.2), vy: rand(-0.05, 0.1), vz: rand(-0.2, 0.6), life: rand(2.5, 4), size: rand(0.3, 0.5), size1: rand(1, 1.6), alpha: 0.32, color: [0.16, 0.15, 0.14], drag: 0.6 }); }
     if (Math.random() < 0.04) { const p = r.localToWorld(v3(0.6, 1.5, 0.4)); for (let i = 0; i < 8; i++) particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-1.5, 1.5), vy: rand(-2, 1), vz: rand(-1.5, 1.5), life: 0.4, size: 0.05, color: [1, 0.8, 0.4], grav: 9 }); SFX.metal(p); } });
 }
@@ -17084,7 +17243,7 @@ function buildYongyu() {
   { const rip = (n, a, b) => canvasTex(256, 256, (c, w, h) => { c.fillStyle = 'rgb(128,128,255)'; c.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = randi(a, b); c.fillStyle = `rgba(${v},${randi(a, b)},255,.55)`; c.beginPath(); c.ellipse(rand(0, w), rand(0, h), rand(4, 22), rand(1, 3), rand(-0.3, 0.3), 0, Math.PI * 2); c.fill(); } }, false);
     const n1 = rip(1100, 100, 156), n2 = rip(500, 112, 144); n1.repeat.set(420, 360); n2.repeat.set(90, 80);
     const wm = new THREE.MeshStandardMaterial({ color: 0x1e3a5c, roughness: 0.2, metalness: 0.08, normalMap: n1, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: null });
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 5200), wm); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0, -1500); sea.receiveShadow = true; G.world.add(sea);
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 5200), wm); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0, -1500); sea.receiveShadow = true; G.world.add(sea); G.ygSea = sea;
     shaderPatch(wm, (sh) => { sh.uniforms.n2 = { value: n2 }; sh.uniforms.n2o = { value: n2.offset }; sh.fragmentShader = 'uniform sampler2D n2;\nuniform vec2 n2o;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', [
       'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN2 = texture2D( n2, vNormalMapUv * 0.2143 + n2o ).xyz * 2.0 - 1.0;', /* a second, broader swell under the ripples */
       'mapN = normalize( vec3( mapN.xy + mapN2.xy * 0.8, mapN.z ) ); mapN.xy *= normalScale;', 'normal = normalize( tbn * mapN );'].join('\n')); }, 'ygsea');
@@ -17339,7 +17498,7 @@ defMission({
           { const base = [-128, -96, -64, -36, -12, 6, 30, 54, 80, 104, 128, 150][i], c = base + rand(-9, 9); /* not a parade: each boat its own line, speed, landfall and angle — never into a hovercraft's lane */
             a.beachLane = i === 4 || [67, 116, -50, -112].some((hx) => Math.abs(c - hx) < 12.2) ? base : c; }
           a.stopZ = i === 4 ? -362 : -362 + rand(-10, 9); a.vmax = i === 4 ? 9 : rand(7.4, 10.6); a.yawT = i === 4 ? 0 : rand(-0.2, 0.2); a.lane = LX + col * 6.6; a.state = 'dock'; a.t0 = row * 2.4 + (col + 1) * 0.3; a.sp = 0; a.moving = false; acvs.push(a); G.crushers.push(a); }
-        const mine = acvs[4]; mine.mine = true; acvInterior(mine, 6);
+        const mine = acvs[4]; mine.mine = true; acvInterior(mine, 6, 'rok', ['박도현 중위', '한지운 하사', '리선우 병장', '윤하린 중사']);
         const HOVX = [67, 116, -50, -112]; const hovers = HOVX.map((x, i) => { const h = makeHover(); h.position.set(x, 0, 260 + i * 18); G.world.add(h); return h; });
         const sea = makeLoop('sea'); sea.set(0.35);
         let T = 0, go = false; const STOP = -362;
@@ -17403,7 +17562,7 @@ defMission({
         });
         { const ls = []; lhd.traverse((o) => { if (o.isLight) ls.push(o); }); for (const l of ls) l.intensity = 0; } /* switched off, not removed: a change in the number of lights recompiles every shader (a two-second stall) */
         // inside our ACV, then up through the hatch to see it all
-        P.ride = { obj: mine.root, off: [-1.05, 0.3, 3.75] }; P.locked = true; P.noFire = true; P.yaw = Math.PI - 0.55; P.pitch = 0.04; P.hideVM = true;
+        P.ride = { obj: mine.root, off: ACV_ME.slice() }; P.locked = true; P.noFire = true; P.yaw = Math.PI + 0.42; P.pitch = 0.04; P.hideVM = true;
         S.fade(0, 0.8); S.hint('상륙장갑차 안 · 마우스로 둘러보기', 4);
         const eng = makeLoop('engine'); eng.set(0.45, 0, 4);
         await S.say('리선우 병장', '…하느님, 부처님, 아무나 좀 들어주십시오.', { dur: 2.8 });
@@ -17411,7 +17570,7 @@ defMission({
         await S.say('한지운 하사', '괜찮다. 내 등만 보고 뛰어.', { dur: 2.6 });
         await S.say('박도현 중위', '서한준! 해치 열고 바깥 봐라!', { dur: 2.2 });
         SFX.metal(mine.root.position.clone().add(v3(0, 2.4, 1)));
-        if (mine.turret) mine.turret.position.x = 1.05; { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(-1.05, -0.25, k); P.ride.off[1] = lerp(0.3, 1.32, k); P.ride.off[2] = lerp(3.75, 1.0, k); P.yaw = lerp(y0, 0.55, k); P.pitch = lerp(P.pitch, 0.02, k); }); } S.missionCard(3); { S.music('m9-hatch.mp3'); musicGain(0.75, 1.6); duckSfx(0.6, 2); S.later(16, () => duckSfx(1, 5)); } /* (2026-12-19 user: music drowned all else) swells from almost nothing to a little under the old level; the fight is turned down less */ /* the hatch open and the whole landing laid out in front of us: the music comes in over a fight turned down for it (the user's own track, made with Suno) */ // the title two seconds after 서한준 is up through the hatch and looking out
+        if (mine.turret) mine.turret.position.x = 1.05; { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(ACV_ME[0], -0.25, k); P.ride.off[1] = lerp(ACV_ME[1], 1.32, k); P.ride.off[2] = lerp(ACV_ME[2], 1.0, k); P.yaw = lerp(y0, 0.55, k); P.pitch = lerp(P.pitch, 0.02, k); }); } S.missionCard(3); { S.music('m9-hatch.mp3'); musicGain(0.75, 1.6); duckSfx(0.6, 2); S.later(16, () => duckSfx(1, 5)); } /* (2026-12-19 user: music drowned all else) swells from almost nothing to a little under the old level; the fight is turned down less */ /* the hatch open and the whole landing laid out in front of us: the music comes in over a fight turned down for it (the user's own track, made with Suno) */ // the title two seconds after 서한준 is up through the hatch and looking out
         P.hideVM = false; G.bossMusic = true; G.musicMin = 0.7;
         // the helicopters come in low over us: gunships for the dune line, the troop lift, one of them hit
         S.later(2, () => ygHeloWave(S, mine.root.position.z));
@@ -17439,21 +17598,24 @@ defMission({
         S.later(2.2, () => { const v = acvs[7]; v.sunk = true; v.moving = false; const vp = v.root.position.clone(); explode(vp.clone().add(v3(0, 2, 0)), { noPlayer: true, size: 2.6, dmg: 0, vdmg: 0 }); addEmitter(vp.clone().add(v3(0, 1, 0)), 'fire', 1.6, 20, 16); addEmitter(vp.clone().add(v3(0, 3, 0)), 'smoke', 2, 3, 30); S.tween(6, (k) => { v.root.position.y = -0.35 - k * 3.5; v.root.rotation.z = k * 0.6; }); G.shake += 0.6; });
         await S.until(() => mine.root.position.z < -290);
         await S.say('박도현 중위', '머리 숙여! 상륙한다! 램프 내려가면 바로 뛰어!', { dur: 2.4 });
-        S.tween(0.6, (k) => { P.ride.off[0] = lerp(-0.25, 0, k); P.ride.off[1] = lerp(1.32, 0.05, k); P.ride.off[2] = lerp(1.0, 2.6, k); });
-        P.yaw = Math.PI; P.noFire = true; P.hideVM = true;
+        S.tween(0.6, (k) => { P.ride.off[0] = lerp(-0.25, ACV_ME[0], k); P.ride.off[1] = lerp(1.32, ACV_ME[1], k); P.ride.off[2] = lerp(1.0, ACV_ME[2], k); }); /* back down onto our seat, eyes on the ramp */
+        { const y0 = P.yaw, p0 = P.pitch; P.locked = true; S.tween(0.8, (k) => { P.yaw = y0 + angDiff(y0, Math.PI + 0.25) * smooth(k); P.pitch = lerp(p0, 0, k); }); } P.noFire = true; P.hideVM = true;
         await S.until(() => mine.state === 'beached');
         G.shake += 0.6; SFX.metal(mine.root.position); await S.wait(0.6);
         const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' };
         const mp = mine.root.position; const rearZ = mp.z + 6.5;
-        squad(S, [{ key: 'park', name: names.park, x: mp.x - 0.8, z: rearZ }, { key: 'lee', name: names.lee, x: mp.x + 2, z: rearZ + 0.6 }, { key: 'yoon', name: names.yoon, x: mp.x - 2, z: rearZ + 0.8 }, { key: 'han', name: names.han, x: mp.x + 0.4, z: rearZ + 2 }]); /* out first, behind the closed ramp: when it drops they are already going */
         await S.tween(0.9, (k) => { mine.ramp.rotation.x = k * 1.9; }, (t) => t * t); /* all the way down: past level until its lip bites into the sand */
         if (mine.redLight) mine.redLight.userData.I = 0;
+        /* they go out past us, each up off his seat and down the ramp; as he steps off he is the squad man from there on */
+        { const keys = [null, null, 'yoon', 'lee', 'han', 'park']; acvFileOut(S, mine, [[4.2, 9.2], [-4.4, 9.4], [-2.2, 9.6], [2.6, 10.2], [0.6, 10.8], [-2.4, 8.2]], (j, wp) => { const k = keys[j], y = G.groundAt(wp.x, wp.z); if (!k) { beachRun(ally(wp.x, wp.z, { hp: 110, yaw: Math.PI }), -392); return; }
+            const had = S.sq[k]; if (had && had.alive && G.actors.includes(had)) return; squad(S, [{ key: k, name: names[k], x: wp.x, z: wp.z }]); const a = S.sq[k]; if (a) { a.pos.y = y; a.yaw = Math.PI; a.m.root.rotation.y = Math.PI; } }); }
+        await S.wait(3.2); /* the lieutenant is off the ramp before we come down it */
         S.stop(ping); S.stop(mg); S.stop(geysers); S.stop(shore); eng.stop();
         G.bossMusic = null; G.musicMin = 0.5; S.later(20, () => { G.musicMin = 0; });
         /* out the back on our own feet: up off the bench, along the troop compartment and down the ramp onto the sand behind the others */
         { const root = mine.root, from = P.ride.off.slice(), foot = root.worldToLocal(v3(mp.x + 0.8, G.groundAt(mp.x + 0.8, rearZ + 1.2), rearZ + 1.2)), mid = [from[0] * 0.5, from[1] + 0.05, (from[2] + foot.z) * 0.5]; P.hideVM = false; P.crouchOn = true;
           await S.tween(1.5, (k) => { const a = k < 0.5 ? from : mid, b = k < 0.5 ? mid : [foot.x, foot.y, foot.z], u = k < 0.5 ? k * 2 : (k - 0.5) * 2; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(a[j], b[j], u); P.bob += 0.2; if (k > 0.6) P.yaw = lerp(Math.PI, Math.PI * 2, smooth((k - 0.6) / 0.4)); }, (k) => k); SFX.step(false); } /* turning inland as the feet hit the sand */
-        const out = P.pos.clone(); if (mine.interior) mine.root.remove(mine.interior);
+        const out = P.pos.clone(); if (mine.out) mine.out();
         P.ride = null; P.locked = false; P.noFire = false; P.hideVM = false; P.crouchOn = false;
         setPlayer(out.x, out.z, P.yaw); P.pos.y = G.groundAt(P.pos.x, P.pos.z);
         acvs.forEach((a) => { if (a.sunk || a === mine) return; S.later(rand(0.3, 2.4), () => { if (a.state !== 'beached') return; S.tween(0.9, (k) => { a.ramp.rotation.x = k * 1.9; }); const ap = a.root.position;
@@ -17665,7 +17827,7 @@ defMission({
         for (const v of G.vehicles) if (v.alive && v.team === 'ally' && !v.air) { v.path = [v3(v.pos.x, 0, YG.end - 1200)]; v.pi = 0; v.speed = 12; v.stopped = false; v.o.noDetour = true; }
         const lanes = [-10, -4, 4, 8.2], kinds = ['tank', 'k9', 'k808', 'tank', 'k21', 'tank'];
         lanes.forEach((lx, li) => { for (let k = 0; k < 6; k++) S.later(k * 2.4 + li * 0.6, () => { const z = -2260 - rand(0, 10), kind = kinds[(k + li) % kinds.length], path = [[lx, YG.end - 600]];
-          const v = kind === 'k808' || kind === 'k21' ? S.allyBMP(lx, z, 0, { k808: kind === 'k808', invuln: true, speed: 12, sam: false, rpg: false, armed: false, path }) : new Vehicle('tank', lx, z, { team: 'ally', armed: false, invuln: true, speed: kind === 'k9' ? 11 : 12, path, color: kind === 'k9' ? 0x5c6046 : 0x4f5539, yieldPeople: false });
+          const v = kind === 'k808' || kind === 'k21' ? S.allyBMP(lx, z, 0, { k808: kind === 'k808', invuln: true, speed: 12, sam: false, rpg: false, armed: false, path }) : new Vehicle('tank', lx, z, { team: 'ally', armed: false, invuln: true, speed: kind === 'k9' ? 11 : 12, path, k2: kind !== 'k9', color: 0x5c6046, yieldPeople: false });
           v.o.noDetour = true; v.o.yieldPeople = false; }); });
         // and over it all the helicopters, flight after flight, low
         for (let f = 0; f < 5; f++) S.later(4 + f * 3, () => { for (let k = 0; k < 4; k++) S.later(rand(0, 1.2), () => { const x = -120 + f * 50 + k * 14 + rand(-6, 6), y = 55 + k * 5 + f * 4 + rand(-4, 4); new Vehicle('heli', x, -2150 - k * 18 - rand(0, 20), { team: 'ally', armed: false, invuln: true, y, path: [[x + rand(-15, 15), y + rand(-5, 5), -2700], [x * 0.6 + rand(-30, 30), y + 10 + rand(-8, 8), -4200]], speed: rand(39, 45) }); }); });
@@ -18371,7 +18533,6 @@ function gsZones(S, from) {
     } }
 }
 /* the hovercraft's tanks are ROK Marine K2s: swap the generic deck tanks for K2 meshes at the same places */
-function gsHoverK2(h) { for (const t of h.userData.tanks) { const k = makeK2Mesh(); k.root.position.copy(t.root.position); h.add(k.root); h.remove(t.root); t.root = k.root; } }
 /* a craft's deck, then its ramp, then the sand: the height under a tank driving off */
 function gsDeckOff(h) { return (x, z) => { const l = h.worldToLocal(v3(x, 0, z)), gy = G.groundAt(x, z); if (Math.abs(l.x) > 6.6 || l.z > 12.5) return gy; if (l.z > -12.6) return Math.max(gy, h.position.y + 1.98); if (l.z > -15.8) return Math.max(gy, h.position.y + lerp(1.98, 0.45, (-12.6 - l.z) / 3.2)); return gy; }; }
 /* a tank reversing down the main street, its front armour still towards them (the vehicles only know forwards: sent to a point behind it,
@@ -18410,10 +18571,8 @@ defMission({
         LANES.forEach((lx, i) => { const a = makeACV(0x6a6448, `B-${21 + i}`, { us: 1, gun30: i === 1 || i === 7 }); const mine = i === 4; const x = mine ? lx : lx + rand(-6, 6);
           a.root.position.set(x, -0.35, mine ? 300 : 280 + rand(-30, 60)); a.root.rotation.y = mine ? 0 : rand(-0.12, 0.12); G.world.add(a.root);
           Object.assign(a, { lane: x, stopZ: mine ? 2 : rand(-1, 6), vmax: mine ? 9 : rand(7.6, 10.4), sp: 0, state: 'sea', moving: true, yawT: mine ? 0 : rand(-0.18, 0.18), mine }); acvs.push(a); G.crushers.push(a); });
-        const mine = acvs[4]; acvInterior(mine, 6);
-        // the men in the back are Marines: re-dress the seated figures
-        mine.men = mine.men.map((m) => { const n = makeSoldierMesh('usmc'); n.root.position.copy(m.root.position); n.root.rotation.copy(m.root.rotation); poseSoldier(n, { crouch: 1, aim: 0, moving: false }, 1); m.root.parent.add(n.root); m.root.parent.remove(m.root); return n; });
-        const hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); gsHoverK2(h); h.position.set(x + rand(-2, 2), 0.2, 360 + i * 40); h.rotation.y = rand(-0.06, 0.06); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; });
+        const mine = acvs[4]; acvInterior(mine, 6, 'usmc', [null, null, '브룩스 일병', '밀러 일병', '레예스 상병', '로페즈 중위']);
+        const hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); h.position.set(x + rand(-2, 2), 0.2, 360 + i * 40); h.rotation.y = rand(-0.06, 0.06); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; });
         G.gsBoats = { acvs, hov, tok: G.token };
         let T = 0;
         G.updaters.push((dt) => { if (G.mode !== 'play') return true; T += dt;
@@ -18431,7 +18590,7 @@ defMission({
           for (const h of hov) { const hp = h.position, sz = h.userData.stopZ; h.cs = lerp(h.cs || 0, hp.z > sz ? Math.min(10, (hp.z - sz) * 0.6 + 0.3) : 0, Math.min(1, dt * 0.6)); if (hp.z > sz) hp.z = Math.max(sz, hp.z - h.cs * dt); hp.y = Math.max(0.2, G.groundAt(hp.x, hp.z) + 0.3) + (hp.z > 12 ? Math.sin(T * 2 + hp.x) * 0.1 : 0); h.userData.fan0.rotation.z += dt * 30; h.userData.fan1.rotation.z += dt * 30;
             if (h.cs > 1 && Math.random() < 0.7) for (let k = 0; k < 2; k++) particle({ x: hp.x + rand(-7, 7), y: 0.6, z: hp.z + rand(-11, 11), vx: rand(-5, 5), vy: rand(1.5, 4), vz: rand(3, 8), life: 1.6, size: 1, size1: 4, alpha: 0.5, color: [0.86, 0.9, 0.93], grav: 2 }); } });
         // inside our ACV: red light, the men either side, us at the front of the bench
-        P.ride = { obj: mine.root, off: [-1.05, 0.3, -0.5] }; P.locked = true; P.noFire = true; P.yaw = Math.PI - 0.5; P.pitch = 0.02; P.hideVM = true;
+        P.ride = { obj: mine.root, off: ACV_ME.slice() }; P.locked = true; P.noFire = true; P.yaw = Math.PI + 0.42; P.pitch = 0.02; P.hideVM = true;
         const eng = makeLoop('engine'); eng.set(0.45, 0, 4); const sea = makeLoop('sea'); sea.set(0.3); G.gsSea = sea;
         S.hint('상륙장갑차 안 · 마우스로 둘러보기', 4);
         const ping = S.every(0.4, () => { if (Math.random() < 0.5) { SFX.metal(mine.root.position.clone().add(v3(rand(-1.5, 1.5), 2, rand(-3, 3)))); if (Math.random() < 0.2) G.shake += 0.06; } });
@@ -18443,7 +18602,7 @@ defMission({
         await S.say('로페즈 중위', '에단 콜, 해치 열고 해안 봐라.', { dur: 2.2 });
         // up through the hatch: the whole landing at once
         SFX.metal(mine.root.position.clone().add(v3(0, 2.4, 1))); if (mine.turret) mine.turret.position.x = 1.05;
-        { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(-1.05, -0.25, k); P.ride.off[1] = lerp(0.3, 1.32, k); P.ride.off[2] = lerp(-0.5, 1.0, k); P.yaw = lerp(y0, 0.12, k); P.pitch = lerp(0.02, 0.03, k); }); }
+        { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(ACV_ME[0], -0.25, k); P.ride.off[1] = lerp(ACV_ME[1], 1.32, k); P.ride.off[2] = lerp(ACV_ME[2], 1.0, k); P.yaw = lerp(y0, 0.12, k); P.pitch = lerp(0.02, 0.03, k); }); }
         P.hideVM = false; G.bossMusic = true; G.musicMin = 0.7; S.missionCard(1.0 + 3); { S.music('m9b-landing.mp3'); musicGain(0.75, 1.6); duckSfx(0.6, 2); S.later(16, () => duckSfx(1, 5)); } /* (2026-12-19 user: music drowned all else) swells from almost nothing to a little under the old level; the fight is turned down less */ /* (2026-12-19 user's own Suno track) the landing music comes in as the head comes up out of the hatch, over a fight turned down for it, as in 인천 */ /* the hatch tween is 1 s: head out, then three seconds of the beach before the card */
         // the Cobras go in over us and rocket the waterfront; the troop lift behind them; one of ours hit on the way in
         S.later(1.5, () => { airPass('cobra', [-40, 32, mine.root.position.z + 240], [-60, 36, -900], { speed: 50, rockets: [[-24, -48], [30, -50]] }); airPass('cobra', [58, 28, mine.root.position.z + 280], [40, 32, -900], { speed: 52, rockets: [[60, -52], [-4, -70]] }); S.radio('바이퍼 2-1', '바이퍼 2-1, 해안도로 건물 로켓 사격. 블루 투, 머리 숙여.', { dur: 3 }); });
@@ -18458,8 +18617,8 @@ defMission({
         S.radio('마이어스 대령', '쌍룡 동쪽 날개, 상륙 개시. 7번 국도를 끊는다.', { dur: 3.2 });
         await S.until(() => mine.root.position.z < 70);
         await S.say('로페즈 중위', '머리 숙여! 내려와! 곧 닿는다!', { dur: 2.2 });
-        S.tween(0.7, (k) => { P.ride.off[0] = lerp(-0.25, -1.05, k); P.ride.off[1] = lerp(1.32, 0.3, k); P.ride.off[2] = lerp(1.0, -0.5, k); });
-        { const y0 = P.yaw; S.tween(0.8, (k) => { P.yaw = lerp(y0, Math.PI, k); }); } P.hideVM = true;
+        S.tween(0.7, (k) => { P.ride.off[0] = lerp(-0.25, ACV_ME[0], k); P.ride.off[1] = lerp(1.32, ACV_ME[1], k); P.ride.off[2] = lerp(1.0, ACV_ME[2], k); });
+        { const y0 = P.yaw; S.tween(0.8, (k) => { P.yaw = lerp(y0, Math.PI + 0.25, k); }); } P.hideVM = true;
         await S.until(() => mine.state === 'beached');
         G.shake += 0.6; SFX.metal(mine.root.position); S.stop(mg); S.stop(geysers); S.stop(ours); S.stop(ping); eng.stop(); G.gsAshore = true;
         await S.say('로페즈 중위', '램프 내린다! 나가, 나가, 나가!', { dur: 1.6, wait: 0.6 });
@@ -18467,16 +18626,10 @@ defMission({
         await S.tween(1.1, (k) => { mine.ramp.rotation.x = k * 1.32; }, (t) => t * t); G.shake += 0.3; SFX.metal(mine.root.position.clone().add(v3(0, 0, 6))); FX.dust(mine.root.localToWorld(v3(0, 0.2, 6.3)), 8, [0.72, 0.68, 0.6], 0.6);
         if (mine.redLight) mine.redLight.userData.I = 0;
         // everyone runs out down the ramp, nearest first; we go out behind them
-        const order = [5, 4, 3, 2, 1, 0], keys = ['lopez', 'reyes', 'miller', 'brooks', null, null], outs = [[1.4, 13], [-1.8, 12.4], [2.6, 11.6], [-0.4, 14.2], [3.6, 10.6], [-3.2, 10.8]];
-        order.forEach((mi, j) => { const m = mine.men[mi]; if (!m) return; const p0 = m.root.position.clone(); let walk = 0;
-          S.later(j * 0.32, () => { m.root.rotation.y = Math.PI; const a = v3(0, p0.y, p0.z), b = v3(0, 0.25, 6.4), c = v3(outs[j][0], G.groundAt(mine.root.position.x + outs[j][0], mine.root.position.z + outs[j][1]) - mine.root.position.y, outs[j][1]); let t = 0;
-            G.updaters.push((dt) => { t += dt; walk += dt * 9; const T1 = 0.35, T2 = T1 + (6.4 - p0.z) / 5.2, T3 = T2 + 1.2;
-              if (t < T1) m.root.position.lerpVectors(p0, a, t / T1); else if (t < T2) m.root.position.lerpVectors(a, b, (t - T1) / (T2 - T1)); else m.root.position.lerpVectors(b, c, Math.min(1, (t - T2) / (T3 - T2)));
-              poseSoldier(m, { moving: true, speed: 5.4, walk, crouch: t < T2 ? 0.35 : 0.1, aim: 0.3 }, dt);
-              if (t >= T3) { const wp = mine.root.localToWorld(m.root.position.clone()); m.root.parent.remove(m.root); const k = keys[j];
-                if (k) { /* the squad man takes over exactly where the figure is */ const ac = S.sq[k] || null; if (ac && !ac._out) { ac._out = true; ac.pos.set(wp.x, G.groundAt(wp.x, wp.z), wp.z); ac.lastPos.copy(ac.pos); ac.m.root.position.copy(ac.pos); ac.yaw = mine.root.rotation.y + Math.PI; ac.m.root.rotation.y = ac.yaw; ac.hold = false; ac.noShoot = false; ac.m.root.visible = true; } }
-                else { const ac = ally(wp.x, wp.z, { style: 'usmc', hp: 120, yaw: mine.root.rotation.y + Math.PI }); beachRun(ac, -22); }
-                return true; } if (G.mode !== 'play') return true; }); }); });
+        const keys = ['lopez', 'reyes', 'miller', 'brooks'];
+        acvFileOut(S, mine, [[1.4, 13], [-1.8, 12.4], [2.6, 11.6], [-0.4, 14.2], [3.6, 10.6], [-3.2, 10.8]], (j, wp) => { const k = keys[j];
+          if (k) { /* the squad man takes over exactly where the figure is */ const ac = S.sq[k] || null; if (ac && !ac._out) { ac._out = true; ac.pos.set(wp.x, G.groundAt(wp.x, wp.z), wp.z); ac.lastPos.copy(ac.pos); ac.m.root.position.copy(ac.pos); ac.yaw = mine.root.rotation.y + Math.PI; ac.m.root.rotation.y = ac.yaw; ac.hold = false; ac.noShoot = false; ac.m.root.visible = true; } }
+          else beachRun(ally(wp.x, wp.z, { style: 'usmc', hp: 120, yaw: mine.root.rotation.y + Math.PI }), -22); });
         // the squad is made the moment the first man is out (hidden until then, behind the hull)
         S.later(0.05, () => { if (!S.sq.lopez) { gsSq(S, mine.root.position.x, mine.root.position.z - 6); for (const k of ['lopez', 'reyes', 'miller', 'brooks']) { const a = S.sq[k]; a.pos.set(mine.root.position.x + rand(-1, 1), G.groundAt(mine.root.position.x, mine.root.position.z) , mine.root.position.z - 1); a.m.root.visible = false; a.hold = true; a.noShoot = true; } }
           S.every(0.1, () => { let done = true; for (const k of ['lopez', 'reyes', 'miller', 'brooks']) { const a = S.sq[k]; if (!a) continue; if (a._out) a.m.root.visible = true; else { done = false; a.m.root.visible = false; } } return done; }); });
@@ -18486,7 +18639,7 @@ defMission({
         await off(0, 0.55, 2.2, 0.7); await off(0, 0.55, 4.3, 0.45);
         const gy = G.groundAt(mine.root.position.x, mine.root.position.z + 8) - mine.root.position.y;
         await off(0, 0.2, 6.4, 0.4); await off(0.4, gy + 0.05, 9.0, 0.5);
-        if (mine.interior) mine.root.remove(mine.interior);
+        if (mine.out) mine.out();
         P.ride = null; P.locked = false; P.noFire = false; P.hideVM = false; P.pos.y = G.groundAt(P.pos.x, P.pos.z); P.vel.set(0, 0, 0);
         G.bossMusic = null; G.musicMin = 0.5; S.later(20, () => { G.musicMin = 0; });
         // the other boats open up and their men run for the wall
@@ -18520,7 +18673,7 @@ defMission({
         for (let i = 0; i < 14; i++) { const a = ally(rand(-120, 130), rand(-4, 10), { style: 'usmc', hp: 110 }); beachRun(a, -22); }
         // the hovercraft come in and put the K2s ashore; the K2s grind up through the gaps onto the main street
         let hov = G.gsBoats && G.gsBoats.tok === G.token ? G.gsBoats.hov : null;
-        if (!hov) { hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); gsHoverK2(h); h.position.set(x, G.groundAt(x, [3, 5][i]) + 0.3, [3, 5][i]); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; }); }
+        if (!hov) { hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); h.position.set(x, G.groundAt(x, [3, 5][i]) + 0.3, [3, 5][i]); h.userData.stopZ = [3, 5][i]; G.world.add(h); return h; }); }
         S.later(2, async () => { await S.until(() => hov.every((h) => h.position.z <= h.userData.stopZ + 0.4));
           for (const h of hov) S.tween(1.2, (k) => { h.userData.ramp.rotation.x = -2.05 * k; }); await S.wait(1.4); h_off(); });
         const h_off = () => { const [hA, hB] = hov; const tanks = [];
@@ -18769,6 +18922,8 @@ defMission({
 });
 
 /* ---------------- 7번 국도: the pier goes, both spans either side of it come down, and everything on them ---------------- */
+/* the smoke of the burning trucks in the wreck, for good: thin, leaning off on the wind */
+const GS_WRECK = { h: 110, w: 8, flames: 2, speed: 6, alpha: 0.7, n: 14 };
 function gsBlown() {
   // the end state, for a restart after the blast: the pier gone, the spans down at their broken ends
   const [sa, sb] = G.gsSpans || []; const drop = Math.atan2(GS.deck - G.groundAt(GS.pier0, GS.VZ) - 1.2, 30);
@@ -18776,36 +18931,31 @@ function gsBlown() {
   for (const [s, px, dir] of [[sa, GS.cutA, -1], [sb, GS.cutB, 1]]) { if (!s) continue; const pv = new THREE.Object3D(); pv.position.set(px, GS.deck, GS.VZ); G.world.add(pv); pv.attach(s); pv.rotation.z = dir * drop; }
   for (const c of G.gsPierCols || []) { removeCollider(c); }
   { removeCollider(G.gsCutCol); }
-  gsSmoke(GS.pier0, G.groundAt(GS.pier0, GS.VZ) + 2, GS.VZ, { h: 300, w: 26, flames: 4, speed: 9 });
+  gsSmoke(GS.pier0, G.groundAt(GS.pier0, GS.VZ) + 1, GS.VZ, GS_WRECK);
 }
 async function gsBlow(S, onSpan) {
   const base = v3(GS.pier0, G.groundAt(GS.pier0, GS.VZ), GS.VZ), top = v3(GS.pier0, GS.deck, GS.VZ);
   G.gsCut = true;
-  // the charges: a white flash at the foot of the pier, time slows, the light over everything
-  for (const dz of [5.6, -2.4]) { const p = v3(GS.pier0, base.y + 1.2, GS.VZ + dz); flashLight(p, 0xfff0d0, 900, 260, 0.8); for (let i = 0; i < 40; i++) particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-30, 30), vy: rand(-2, 26), vz: rand(-30, 30), life: rand(0.4, 1), size: rand(2, 6), size1: 0.5, color: [1, 0.85, 0.6], drag: 1.2 }); }
-  S.white(0.9); G.shake += 2.4; G.ringT = 4; S.blur(4, 0); S.later(0.25, () => S.blur(0, 2.4));
+  /* a bridge demolition, not a bomb: cutting charges on two columns. A hard white crack at each, gone in a tenth of a second; grey
+     concrete dust shot out sideways, much faster than up; then the deck comes down and the dust it raises rolls out along the ground.
+     Nothing glows for long and nothing climbs far above the deck: the only flames are the trucks' own fuel */
+  const DUST = [0.4, 0.375, 0.34], PALE = [0.56, 0.53, 0.48], wind = -1.6;
+  const charge = (x, y, z, k = 1) => {
+    flashLight(v3(x, y, z), 0xfff0d8, 700 * k, 160, 0.16);
+    for (let i = 0; i < 26 * k; i++) particle({ add: true, x, y, z, vx: rand(-34, 34), vy: rand(-4, 26), vz: rand(-34, 34), life: rand(0.1, 0.34), size: rand(3, 6) * k, size1: 1.5, color: [1, 0.92, 0.75], color1: [1, 0.5, 0.15], drag: 3 });
+    for (let i = 0; i < 90 * k; i++) { const an = rand(0, TAU), sp = rand(18, 84) * k; particle({ x, y: y + rand(-0.6, 1), z, vx: Math.cos(an) * sp, vy: rand(-1, 34) * k, vz: Math.sin(an) * sp, life: rand(2.5, 5.5), size: rand(2, 4), size1: rand(9, 16) * k, alpha: 0.92, color: DUST, color1: PALE, drag: 3.4, grav: 0.5 }); }
+    for (let i = 0; i < 40 * k; i++) { const an = rand(0, TAU), sp = rand(12, 46); particle({ x, y, z, vx: Math.cos(an) * sp, vy: rand(3, 17), vz: Math.sin(an) * sp, life: rand(1, 2.2), size: rand(0.12, 0.42), color: [0.24, 0.23, 0.21], grav: 17, drag: 0.35 }); }
+    FX.sparks(v3(x, y, z), 14); };
+  charge(GS.pier0, base.y + 1.2, GS.VZ + 5.6); S.later(0.03, () => charge(GS.pier0, base.y + 1.2, GS.VZ - 2.4)); /* the two a hair apart */
+  S.later(0.1, () => { for (const dz of [5.6, 1.6, -2.4]) charge(GS.pier0, GS.deck - 2.6, GS.VZ + dz, 0.55); }); /* and the cap, under the deck */
+  S.white(0.3); G.shake += 1.9; G.ringT = 4; S.blur(2.5, 0); S.later(0.2, () => S.blur(0, 1.2));
   G.timeScale = 0.4;
-  // the fireball: big glowing spheres swelling up the pier and along the deck, the condensation dome
-  const balls = []; const fbM = (c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
-  for (let i = 0; i < 12; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), fbM(i < 4 ? 0xffe0a0 : 0xff8a30)); m.position.set(GS.pier0 + rand(-26, 26), base.y + rand(2, GS.deck - base.y + 14), GS.VZ + rand(-12, 12)); G.world.add(m); (G.noAO ||= []).push(m); balls.push({ m, r: rand(16, 34), d: rand(0, 0.7), up: rand(5, 12) }); }
-  // the pillar of fire: a column of flame climbing far above the deck, then the smoke rolling over the top of it like a mushroom
-  const pil = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 1, 1, 20, 1, true), fbM(0xff9a40)); pil.position.copy(base); G.world.add(pil); (G.noAO ||= []).push(pil);
-  const pil2 = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.7, 1, 16, 1, true), fbM(0xfff0c0)); pil2.position.copy(base); G.world.add(pil2); (G.noAO ||= []).push(pil2);
-  const capM = new THREE.MeshStandardMaterial({ color: 0x1a1612, roughness: 1, transparent: true, opacity: 0, depthWrite: false }), caps = [];
-  for (let i = 0; i < 9; i++) { const c = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), capM); G.world.add(c); (G.noAO ||= []).push(c); caps.push({ c, a: (i / 9) * TAU, r: rand(10, 24), s: rand(14, 24) }); }
-  const glow = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), fbM(0xff6a20)); G.world.add(glow); (G.noAO ||= []).push(glow);
-  const dome = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 12, 0, TAU, 0, Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.4, depthWrite: false, fog: false })); dome.position.copy(base); G.world.add(dome); (G.noAO ||= []).push(dome);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color: 0xd8d0c0, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.copy(base).add(v3(0, 0.4, 0)); G.world.add(ring); (G.noAO ||= []).push(ring);
-  let t = 0; G.updaters.push((dt) => { t += dt;
-    for (const b of balls) { const k = clamp((t - b.d) / 2.8, 0, 1); b.m.scale.setScalar(b.r * (0.2 + 0.8 * Math.sqrt(k))); b.m.material.opacity = k > 0 ? (1 - k * k) * 0.95 : 0; b.m.position.y += dt * b.up; b.m.material.color.lerp(new THREE.Color(0x6a1a06), dt * 0.6); }
-    { const k = clamp(t / 1.4, 0, 1); dome.scale.setScalar(6 + k * 90); dome.material.opacity = 0.4 * (1 - k); } { const k = clamp(t / 3.2, 0, 1); ring.scale.setScalar(6 + k * 260); ring.material.opacity = 0.75 * (1 - k); }
-    { const h = 105 * Math.sqrt(clamp(t / 2.2, 0, 1)), f = t < 3 ? 1 : clamp(1 - (t - 3) / 5, 0, 1), w = (15 + t * 3) * (1 + Math.sin(t * 23) * 0.06); if (f > 0.2 && Math.random() < 0.7) particle({ add: true, x: base.x + rand(-w, w) * 0.5, y: base.y + rand(0, h), z: base.z + rand(-w, w) * 0.5, vx: rand(-3, 3), vy: rand(6, 16), vz: rand(-3, 3), life: rand(0.6, 1.2), size: rand(6, 12), size1: 2, color: [1, rand(0.45, 0.7), 0.2], drag: 0.6 }); pil.scale.set(w, h, w); pil.position.y = base.y + h / 2; pil.material.opacity = 0.7 * f; pil2.scale.set(w * 0.4, h * 0.8, w * 0.4); pil2.position.y = base.y + h * 0.4; pil2.material.opacity = 0.6 * f;
-      const cy = base.y + h + 6; glow.position.set(base.x, cy, base.z); glow.scale.setScalar(24 + t * 6); glow.material.opacity = 0.9 * f;
-      capM.opacity = clamp(t / 1.5, 0, 1) * 0.92; for (const c of caps) { const rr = c.r + t * 5; c.c.position.set(base.x + Math.cos(c.a) * rr, cy + 4 + Math.sin(c.a * 3) * 4 + t * 2, base.z + Math.sin(c.a) * rr); c.c.scale.setScalar(c.s + t * 4); } }
-    if (t > 8.5) { for (const b of balls) G.world.remove(b.m); for (const o of [dome, ring, pil, pil2, glow, ...caps.map((c) => c.c)]) G.world.remove(o); return true; } });
-  // ground-level fire left burning in the rubble
-  S.later(2, () => { for (let i = 0; i < 4; i++) addEmitter(v3(GS.pier0 + rand(-8, 8), base.y + 0.5, GS.VZ + rand(-6, 6)), 'fire', 1.4, 60, 30); });
-  for (let i = 0; i < 9; i++) S.later(i * 0.12, () => { const q = v3(GS.pier0 + rand(-20, 20), rand(base.y + 1, GS.deck + 2), GS.VZ + rand(-9, 9)); FX.explosion(q, rand(2.4, 3.8)); SFX.explosion(q, 2.2, false); });
+  /* the dust that hangs round the pier, a dozen metres over the deck at most, and what is shaken off the underside of the spans */
+  { let t = 0, n = 0; G.updaters.push((dt) => { t += dt; for (; n < Math.min(1, t / 1.1) * 170; n++) { const an = rand(0, TAU), q = rand(0, 7); particle({ x: base.x + Math.cos(an) * q, y: base.y + rand(0, 7), z: GS.VZ + Math.sin(an) * q * 1.3, vx: Math.cos(an) * rand(2, 14) + wind, vy: rand(2, 17), vz: Math.sin(an) * rand(2, 14), life: rand(4.5, 9), size: rand(4, 7), size1: rand(12, 20), alpha: 0.72, color: DUST, color1: PALE, drag: 0.9, grav: 0.35 }); }
+      return n >= 170; }); }
+  for (let i = 0; i < 50; i++) particle({ x: rand(GS.cutA, GS.cutB), y: GS.deck - rand(1.2, 2), z: GS.VZ + rand(-9, 9), vx: wind * 0.5, vy: rand(-3, 0), vz: rand(-1, 1), life: rand(1.8, 3.5), size: rand(0.6, 1.4), size1: rand(3, 6), alpha: 0.5, color: PALE, grav: 3, drag: 0.9 });
+  // fires left in the rubble, where the trucks end up
+  S.later(3, () => { for (let i = 0; i < 3; i++) addEmitter(v3(GS.pier0 + rand(-8, 8), base.y + 0.5, GS.VZ + rand(-6, 6)), 'fire', 1.1, 60, 30); });
   // the pier breaks up: the columns sink and lean out, the cap drops
   if (G.gsPier) { const pr = G.gsPier; S.tween(1.6, (k) => { pr.position.y = -9 * k * k; pr.rotation.z = 0.5 * k; pr.rotation.x = -0.12 * k; }, (k) => k); }
   for (const c of G.gsPierCols || []) { removeCollider(c); }
@@ -18821,19 +18971,21 @@ async function gsBlow(S, onSpan) {
   S.later(0.2, () => { SFX.boomFar(base); SFX.explosion(base, 3, false); SFX.explosion(top, 3, false); G.shake += 1.4; });
   for (const [pv, dir] of pivots) S.tween(2.1, (k) => { pv.rotation.z = dir * drop * k; }, (k) => k * k).then(() => {
     // the broken ends hit: a wall of dust rolling out, a second blast where the deck lands
-    const end = v3(GS.pier0 - dir * 2, base.y + 1, GS.VZ); FX.explosion(end, 3); SFX.explosion(end, 2.4, false); G.shake += 1.2;
-    for (let i = 0; i < 70; i++) { const a = rand(0, TAU), sp = rand(6, 22); particle({ x: end.x + rand(-6, 6), y: end.y + rand(0, 3), z: end.z + rand(-10, 10), vx: Math.cos(a) * sp, vy: rand(1, 5), vz: Math.sin(a) * sp, life: rand(3, 6), size: rand(3, 5), size1: rand(10, 18), alpha: 0.55, color: [0.6, 0.57, 0.52], drag: 0.8 }); }
+    const end = v3(GS.pier0 + dir * 2, base.y + 1, GS.VZ); SFX.explosion(end, 2.4, false); G.shake += 1.4;
+    for (let i = 0; i < 190; i++) { const a = rand(0, TAU), sp = rand(8, 36), hi = i % 4 === 0; particle({ x: end.x + rand(-7, 7), y: end.y + rand(0, 2), z: end.z + rand(-10, 10), vx: Math.cos(a) * sp * (hi ? 0.35 : 1) + wind, vy: hi ? rand(3, 9) : rand(0.4, 2.6), vz: Math.sin(a) * sp * (hi ? 0.35 : 1), life: rand(5, 10), size: rand(3, 5.5), size1: rand(12, 20), alpha: 0.68, color: PALE, color1: [0.6, 0.58, 0.54], drag: 0.95, grav: hi ? 0.5 : 0 }); }
     // a little bounce and settle
     S.tween(0.5, (k) => { pv.rotation.z = dir * drop * (1 - Math.sin(k * Math.PI) * 0.05); }); });
-  // burning debris thrown out far, each with its smoke, some landing in the town
-  for (let i = 0; i < 34; i++) { const m = new THREE.Mesh(debGeo(i % 3 ? 'lump' : 'plate'), i % 3 ? MT.concreteD() : mat('skyDeb2', { map: 'rust', color: 0x8f867c, rough: 0.85, metal: 0.15 })); m.scale.set(rand(0.7, 2.3), rand(0.5, 1.3), rand(0.7, 2.4)); m.position.set(GS.pier0 + rand(-6, 6), rand(base.y + 2, GS.deck), GS.VZ + rand(-6, 6)); m.castShadow = true; G.world.add(m);
-    const vel = v3(rand(-28, 28), rand(10, 34), rand(-10, 30)), sp = v3(rand(-4, 4), rand(-4, 4), rand(-4, 4)), fire = Math.random() < 0.5;
-    G.updaters.push((dt) => { vel.y -= 16 * dt; m.position.addScaledVector(vel, dt); m.rotation.x += sp.x * dt; m.rotation.y += sp.y * dt; m.rotation.z += sp.z * dt; if (fire) { FX.smokeTrail(m.position, 2.2); particle({ add: true, x: m.position.x, y: m.position.y, z: m.position.z, life: 0.15, size: 1.2, color: [1, 0.6, 0.25] }); }
-      const gy = G.groundAt(m.position.x, m.position.z); if (m.position.y < gy + 0.3 && vel.y < 0) { m.position.y = gy + 0.3; FX.dust(m.position, 8, [0.5, 0.47, 0.43], 0.8); if (fire) addEmitter(m.position.clone(), 'fire', 0.5, 10, 20); return true; } if (G.mode !== 'play') return true; }); }
-  // the black column of smoke and fire where the pier was; the fuel truck's own fireball a moment later
-  const sm = gsSmoke(GS.pier0, base.y + 2, GS.VZ, { h: 320, w: 28, flames: 4, speed: 10 });
-  if (G.gsFuel) S.later(2.4, () => { const p = G.gsFuel.m.root.getWorldPosition(v3()); explode(p.clone().add(v3(0, 2, 0)), { radius: 14, dmg: 0, vdmg: 0, size: 5, noPlayer: true }); flashLight(p, 0xff9030, 400, 200, 0.8); G.shake += 0.8;
-    const fb = new THREE.Mesh(new THREE.SphereGeometry(1, 18, 12), fbM(0xff9a40)); fb.position.copy(p).add(v3(0, 3, 0)); G.world.add(fb); (G.noAO ||= []).push(fb); S.tween(2.4, (k) => { fb.scale.setScalar(4 + k * 20); fb.position.y += 0.12; fb.material.opacity = 1 - k; }).then(() => G.world.remove(fb)); gsSmoke(p.x, p.y, p.z, { h: 220, w: 14, flames: 3 }); });
+  // lumps of the columns and the parapet thrown out low
+  for (let i = 0; i < 34; i++) { const m = new THREE.Mesh(debGeo(i % 3 ? 'lump' : 'plate'), i % 3 ? MT.concreteD() : mat('skyDeb2', { map: 'rust', color: 0x8f867c, rough: 0.85, metal: 0.15 })); m.scale.set(rand(0.4, 1.7), rand(0.3, 1), rand(0.4, 1.8)); m.position.set(GS.pier0 + rand(-6, 6), rand(base.y + 2, GS.deck), GS.VZ + rand(-6, 6)); m.castShadow = true; G.world.add(m);
+    const vel = v3(rand(-24, 24), rand(3, 19), rand(-14, 24)), sp = v3(rand(-4, 4), rand(-4, 4), rand(-4, 4));
+    G.updaters.push((dt) => { vel.y -= 16 * dt; m.position.addScaledVector(vel, dt); m.rotation.x += sp.x * dt; m.rotation.y += sp.y * dt; m.rotation.z += sp.z * dt; if (vel.lengthSq() > 60 && Math.random() < dt * 14) particle({ x: m.position.x, y: m.position.y, z: m.position.z, life: rand(0.7, 1.3), size: 0.4, size1: 1.8, alpha: 0.4, color: PALE, drag: 1 }); /* dust off it as it flies */
+      const gy = G.groundAt(m.position.x, m.position.z); if (m.position.y < gy + 0.3 && vel.y < 0) { m.position.y = gy + 0.3; FX.dust(m.position, 8, [0.5, 0.47, 0.43], 0.8); return true; } if (G.mode !== 'play') return true; }); }
+  // the trucks burn where they lie: their smoke comes up slowly, once the dust is thinning
+  S.later(3, () => { const sm = gsSmoke(GS.pier0, base.y + 1, GS.VZ, GS_WRECK); sm.k = 0; S.tween(6, (k) => { sm.k = k; }, (k) => k); });
+  // the fuel truck's tank lets go as it hits the ground: orange, rolling up black, the size of a truck and not of a town
+  if (G.gsFuel) S.later(2.4, () => { const p = G.gsFuel.m.root.getWorldPosition(v3()); explode(p.clone().add(v3(0, 1.5, 0)), { radius: 10, dmg: 0, vdmg: 0, size: 1.8, noPlayer: true }); flashLight(p, 0xff9030, 260, 120, 0.7); G.shake += 0.5;
+    for (let i = 0; i < 44; i++) { const a = rand(0, TAU), q = rand(0.5, 6); particle({ add: true, x: p.x + rand(-1.5, 1.5), y: p.y + rand(0, 2), z: p.z + rand(-1.5, 1.5), vx: Math.cos(a) * q, vy: rand(3, 13), vz: Math.sin(a) * q, life: rand(0.5, 1.3), size: rand(2, 3.4), size1: rand(3.5, 5.5), alpha: 0.8, color: [1, 0.6, 0.2], color1: [0.5, 0.09, 0.01], drag: 1.3 }); }
+    for (let i = 0; i < 36; i++) S.later(rand(0.2, 1), () => { const a = rand(0, TAU), q = rand(0.5, 4); particle({ x: p.x + Math.cos(a) * 2, y: p.y + rand(3, 8), z: p.z + Math.sin(a) * 2, vx: Math.cos(a) * q + wind, vy: rand(3, 8), vz: Math.sin(a) * q, life: rand(3, 6), size: rand(2, 4), size1: rand(6, 11), alpha: 0.7, color: [0.07, 0.06, 0.055], color1: [0.2, 0.19, 0.18], drag: 0.8, grav: -0.2 }); }); });
   S.later(1.4, () => { S.sayBg('레예스 상병', '엎드려!', { dur: 1.2 }); });
   await S.wait(4.5);
 }
@@ -19158,7 +19310,7 @@ function giRubble(vs) {
    dome light hanging by its wires and sparking, the left-side panel torn out by a slab of tunnel wall that came through it (daylight
    and dust past it), shards of plating round the hole; a red emergency glow. Built into the hull's own compartment */
 function giHullWreck(v) {
-  const m = v.m, ins = m.inside, M = mat('k808in', { color: 0x4b5243 }), dark = mat('gtrust', { color: 0x6a4a36, rough: 0.8 }), rib = mat('gtrib', { color: 0x2f5f90, rough: 0.6, metal: 0.4 }), conc = MT.concreteD(), edge = mat('k808torn', { color: 0x8a8f86, rough: 0.4, metal: 0.6 });
+  const m = v.m, ins = m.inside, M = mat('k808in', { color: 0x9aa190, rough: 0.78 }), dark = mat('gtrust', { color: 0x6a4a36, rough: 0.8 }), rib = mat('gtrib', { color: 0x2f5f90, rough: 0.6, metal: 0.4 }), conc = MT.concreteD(), edge = mat('k808torn', { color: 0x8a8f86, rough: 0.4, metal: 0.6 });
   const g = new THREE.Group(); ins.add(g); const B = (w, h, d, mt, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(boxGeo(w, h, d), mt); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); g.add(me); return me; };
   if (m.patch) m.patch.visible = false;
   /* and from outside: the hull's own left flank (one merged piece) is still whole, so the hole is put on it: a black, ragged opening
@@ -19297,23 +19449,33 @@ const giRear = (v, back = 1.6) => v.pos.clone().add(v3(Math.sin(v.yaw) * (v.size
 function k808Ramp(v, open, dur = 1.3) { const m = v.m; if (!m.ramp || v.rampOpen === open) return Promise.resolve(); v.rampOpen = open; const a0 = m.ramp.rotation.x, a1 = open ? 2.14 : 0; if (open) { m.inside.visible = true; m.doorway.visible = true; }
   SFX.metal(v.pos); let t = 0; return new Promise((res) => G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); m.ramp.rotation.x = lerp(a0, a1, e); if (k >= 1) { if (!open) { m.doorway.visible = false; SFX.impact(v.pos); G.shake += 0.08; } else SFX.metal(v.pos); res(); return true; } })); }
 function k808Hatch(v, open, dur = 0.7) { const h = v.m.hatch; if (!h) return; const a0 = h.rotation.x, a1 = open ? -1.75 : 0; let t = 0; SFX.metal(v.pos.clone().add(v3(0, 2.5, 0))); G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur); h.rotation.x = lerp(a0, a1, k * k * (3 - 2 * k)); return k >= 1; }); }
-/* men sitting on the benches inside, faces and all, swaying with the hull: built while we are in there, gone when we are up in the hatch */
-function k808Riders(v, names) { const rigs = []; [[0.95, 1.3, -1], [0.95, 2.4, -1], [-0.95, 2.9, 1], [0.95, 3.0, -1]].slice(0, names.length).forEach(([x, z, f], i) => { const m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(names[i]) }); poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1);
-    m.hips.position.y = 0.52 / v.m.root.scale.x * 0 + 0.5; m.legL.rotation.x = m.legR.rotation.x = 1.45; m.kneeL.rotation.x = m.kneeR.rotation.x = -1.45; m.torso.rotation.x = 0.12; if (m.gun) { m.gun.rotation.x = -1.2; m.gun.position.set(0.05, 0.2, -0.3); }
-    m.root.scale.setScalar(1 / v.m.root.scale.x); m.root.position.set(x, 0.64, z); m.root.rotation.y = f > 0 ? -Math.PI / 2 : Math.PI / 2; v.m.inside.add(m.root); rigs.push(m); });
-  let t = rand(0, 5); const sway = (dt) => { if (!rigs[0].root.parent) return true; t += dt; rigs.forEach((m, i) => { m.torso.rotation.z = Math.sin(t * 1.7 + i) * 0.03 * (1 + (v.cs || 0) * 0.15); m.head.rotation.x = 0.1 + Math.sin(t * 0.9 + i * 2) * 0.05; }); }; G.updaters.push(sway);
-  return { remove() { for (const m of rigs) if (m.root.parent) m.root.parent.remove(m.root); } }; }
+/* men on the seats inside, faces and all, swaying with the hull, looking about. One a seat (K8SEATS), in the order they get in; v.k8r: who is in.
+   from: standing in the aisle where he came up the ramp — he goes to his seat, turns and lets himself down */
+function k808Rider(v, name, from = null) { const R = v.k8r || (v.k8r = []), used = R.map((r) => r.i), i = [0, 1, 2, 3].find((n) => !used.includes(n)); if (i === undefined || R.some((r) => r.name === name)) return;
+  const [s, z] = K8SEATS[i], m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(name) }), k1 = 1 / v.m.root.scale.x, stand = { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }; poseSoldier(m, stand, 1); m.root.scale.setScalar(k1); v.m.inside.add(m.root);
+  const to = v3(s * 0.74, 0.64, z), mid = v3(s * 0.3, 0.64, z), rec = { i, name, m }; R.push(rec); let t = from ? 0 : 9, sw = rand(0, 5), ph = 0; const T1 = from ? 0.35 + from.distanceTo(mid) * 0.75 : 0;
+  G.updaters.push((dt) => { if (!m.root.parent || !v.m.root.parent) return true; t += dt; sw += dt; const k = clamp((t - T1) / 0.9, 0, 1), e = smooth(k);
+    if (t < T1) { const u = t / T1; m.root.position.lerpVectors(from, mid, u); m.root.rotation.y = 0; ph += dt * 8; poseSoldier(m, { moving: true, speed: 2, crouch: 0.6, aim: 0, walk: ph, pitch: 0, skipIK: true }, dt); return; }
+    if (k < 1) { poseSoldier(m, stand, 1); m.root.position.lerpVectors(mid, to, smooth(clamp(k * 1.3, 0, 1))); m.root.rotation.y = s * Math.PI / 2 * smooth(clamp(k * 1.8, 0, 1)); m7Sit(m, smooth(clamp(k * 1.5 - 0.5, 0, 1))); m.torso.rotation.x -= Math.sin(k * Math.PI) * 0.35; return; }
+    if (!rec.set) { rec.set = 1; poseSoldier(m, stand, 1); m7Sit(m, 1); m.root.position.copy(to); m.root.rotation.y = s * Math.PI / 2; }
+    m.torso.rotation.z = Math.sin(sw * 1.7 + i) * 0.03 * (1 + (v.cs || 0) * 0.15); m.torso.rotation.x = 0.1 + Math.sin(sw * 0.8 + i) * 0.02; m.head.rotation.x = 0.1 + Math.sin(sw * 0.9 + i * 2) * 0.06; m.head.rotation.y = Math.sin(sw * 0.4 + i * 1.9) * 0.4; }); }
+function k808Empty(v) { for (const r of v.k8r || []) if (r.m.root.parent) r.m.root.parent.remove(r.m.root); v.k8r = []; }
+/* a vehicle we are not in: when the last of its men has sat down the ramp comes up and it is shut */
+function k808Shut(S, v) { if (v.k8shut) return; v.k8shut = true; S.every(0.3, () => { if (!v.alive || v.k8mine) return true; if (v.k8n > 0 || (v.k8r || []).some((r) => !r.set)) return; k808Ramp(v, false, 1.4).then(() => { if (!v.k8mine) { v.m.inside.visible = false; k808Empty(v); } v.k8shut = false; }); return true; }); }
 /* through the motions of a feet-on-the-ground private boarding an APC: up to the back, the ramp comes down, up it and in, along to a
    bench seat and sit (the others already sitting there), the ramp comes up and it goes dim, then up off the bench, shove the
    commander's hatch open and stand up into it, head and shoulders out, on the gun. Never a cut, never a jump: one path, eased */
 async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로', names = null) {
   S.obj(label, giRear(v)); const mk = S.every(0.15, () => { G.objPos = giRear(v).add(v3(0, 1.2, 0)); });
-  if (v.m.ramp) k808Ramp(v, true);
+  v.k8mine = true; if (v.m.ramp) k808Ramp(v, true);
   await S.until(() => { const p = giRear(v); return Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 2.6; });
   S.stop(mk); G.objPos = null;
   if (!v.m.ramp) { await S.cut(async () => { v.m.root.updateMatrixWorld(); const seat = v3(off[0], off[1], off[2]).applyMatrix4(v.m.root.matrixWorld), fwd = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)); const mid = giRear(v, 0.4).add(v3(0, 1.9, 0)); await S.cam(mid, mid.clone().addScaledVector(fwd, 10), 0.6); SFX.metal(mid); await S.cam(seat.clone().add(v3(0, 1.62, 0)), seat.clone().add(v3(0, 1.4, 0)).addScaledVector(fwd, 14), 0.9); SFX.impact(seat); G.shake += 0.3; }); P.ride = { obj: v.m.root, off }; P.yaw = v.yaw; P.pitch = -0.05; P.noFire = false; return; }
   await k808Ramp(v, true, 0.9);
-  const root = v.m.root; root.updateMatrixWorld(true); const here = root.worldToLocal(P.pos.clone()), riders = k808Riders(v, names || ['박도현 중위', '윤하린 중사']);
+  const root = v.m.root; root.updateMatrixWorld(true); const here = root.worldToLocal(P.pos.clone()), who = names || ['박도현 중위', '윤하린 중사'];
+  for (const k in S.sq) { const a = S.sq[k]; if (a && a.alive && a.emb === v && !a.puppet && G.actors.includes(a)) a.remove(); } /* still on his way round behind us as we go up: he is the one already sitting there */
+  { const come = G.actors.filter((a) => a.emb === v && a.alive && a.puppet).map((a) => a.name); for (const n of who) if (!come.includes(n)) k808Rider(v, n); }
+  const lamp = holdLight(); if (lamp) { lamp.color.set(0xffe6c4); lamp.distance = 6.5; lamp.decay = 1.5; lamp.intensity = 0; let on = true; const L0 = v3(0, 1.62, 1.75); G.updaters.push((dt) => { if (!on || !lamp.userData.held) return true; lamp.intensity = Math.min(1.6, lamp.intensity + dt * 3); root.localToWorld(lamp.position.copy(L0)); }); lamp.userData.off = () => { on = false; }; } /* the cabin's lights, on before we are in, and staying with the hull */
   P.ride = { obj: root, off: [here.x, here.y, here.z] }; P.locked = true; P.noFire = true; P.crouchOn = false;
   const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts]; const y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); if (look) { P.yaw = y0 + angDiff(y0, v.yaw + look[0]) * smooth(k); P.pitch = lerp(p0, look[1], smooth(k)); } P.bob += 0.15; }, (k) => k); };
   /* come round to the foot of the ramp first: from beside the hull a straight line to the ramp would cut through its rear corner
@@ -19322,14 +19484,14 @@ async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로', na
     if (z < 4.9 && Math.abs(x - 0.15) > 0.55) { if (Math.abs(x) < cl) { x = (x < 0.15 ? -1 : 1) * cl; pts.push([x, 0, z]); } pts.push([x, 0, 5.15]); }
     if (pts.length) { pts.push([lerp(x, 0.15, 0.6), 0.05, 5.0]); await walk(pts, 0.5 + pts.length * 0.35, [0, -0.1]); } }
   // up the ramp and in, bent under the roof, along the left bench and sit
-  await walk([[0.15, 0.1, 4.6], [0.15, 0.64, 3.35], [-0.2, 0.64, 2.6], [-0.62, 0.64, 2.1]], 2.6, [0, -0.12]); P.crouchOn = true; SFX.step(false);
-  await walk([[-0.72, 0.72, 2.0]], 0.5, [-Math.PI / 2, -0.05]); /* down onto the bench, looking across at the men opposite */
-  const lamp = holdLight(); if (lamp) { lamp.color.set(0xffe2b8); lamp.distance = 6; lamp.decay = 1.5; lamp.intensity = 2.2; root.localToWorld(lamp.position.set(-0.3, 1.85, 1.9)); }
-  await S.wait(0.4); await k808Ramp(v, false, 1.4); if (v.snd && v.snd.set) {} G.shake += 0.1; await S.wait(0.6);
+  await walk([[0.15, 0.1, 4.6], [0.15, 0.64, 3.35], [0.02, 0.64, 2.75], [-0.18, 0.64, 2.1]], 2.6, [0, -0.1]); P.crouchOn = true; SFX.step(false);
+  await walk([K8ME], 0.7, [-Math.PI / 2, -0.03]); /* down onto the bench, looking across at the men opposite */
+  await S.wait(0.35); { const y0 = P.yaw; S.tween(0.7, (k) => { P.yaw = y0 - 0.62 * smooth(k); }); } /* the head goes round to the ramp as it comes up, and back */
+  await k808Ramp(v, false, 1.4); G.shake += 0.1; await S.wait(0.15); { const y0 = P.yaw; S.tween(0.6, (k) => { P.yaw = y0 + 0.62 * smooth(k); }); } await S.wait(0.5);
   // up off the bench, under the hatch, shove it open and stand up into it
   await walk([[0.45, 0.64, 1.1]], 0.8, [0, 0.35]); handsSet('push'); S.tween(0.7, (k) => { HANDS.k = k; }); k808Hatch(v, true); await S.wait(0.6); handsSet(null);
   await walk([[0.45, 1.3, 1.02], [off[0], off[1], off[2]]], 0.9, [0, -0.05]); P.crouchOn = false;
-  releaseLight(lamp); riders.remove(); v.m.inside.visible = false; SFX.metal(v.pos.clone().add(v3(0, 2.6, 0)));
+  if (lamp) lamp.userData.off(); releaseLight(lamp); k808Empty(v); v.m.inside.visible = false; v.k8mine = false; SFX.metal(v.pos.clone().add(v3(0, 2.6, 0)));
   P.ride = { obj: root, off }; P.locked = false; P.noFire = false;
 }
 /* and out: down off the hatch into the hull, the ramp drops, out down it onto the road behind */
@@ -19349,7 +19511,7 @@ async function giDismount(S, v) {
 /* soldiers climbing into the back of a vehicle: walk to the hatch, then they are inside */
 /* soldiers climbing into the back of a vehicle: round the hull (never through it: vehicles are not colliders, a straight run from in
    front would go through the body), to the foot of the ramp, then up it bent under the door frame and into the dark of the doorway */
-function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) k808Ramp(v, true);
+function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) { k808Ramp(v, true); a.emb = v; v.k8n = (v.k8n || 0) + 1; const t0 = G.time; S.every(0.2, () => { if (a.alive && G.actors.includes(a) && v.alive && G.time - t0 < 25) return; v.k8n--; return true; }); k808Shut(S, v); }
   const loc = (p) => { const d = v3().subVectors(p, v.pos), c = Math.cos(v.yaw), s = Math.sin(v.yaw); return [d.x * c - d.z * s, d.x * s + d.z * c]; }; /* [across, back] in metres */
   const wld = (lx, lb) => { const c = Math.cos(v.yaw), s = Math.sin(v.yaw); return [v.pos.x + lx * c + lb * s, v.pos.z - lx * s + lb * c]; };
   const hw = 1.25 * VSCALE + 0.9, hl = (v.size ? v.size[2] : 3.5 * VSCALE) + 0.9, [ax, ab] = loc(a.pos), side = ax < 0 ? -1 : 1, pts = [];
@@ -19358,14 +19520,14 @@ function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) k808Ramp(
   S.route(a, pts.map(([x, z], i) => [x, z, { run: true }])).then(() => { if (!a.alive) return;
     if (!v.m.ramp || !v.alive) { SFX.metal(a.pos); a.remove(); return; }
     /* up the ramp: the figure is moved by hand along the hull's own frame (it may already be rolling), stooping under the frame */
-    const root = v.m.root, path = [[0.15, 0, (v.size ? v.size[2] / VSCALE : 3.5) + 0.5 / VSCALE], [0.15, 0.08, 4.6], [0.15, 0.64, 3.5], [0.2, 0.64, 2.7]]; let t = -rand(0, 0.25), ph = 0, said = false;
+    const root = v.m.root, path = [[0.15, 0, (v.size ? v.size[2] / VSCALE : 3.5) + 0.5 / VSCALE], [0.15, 0.08, 4.6], [0.15, 0.64, 3.5], [0.1, 0.64, 2.9]]; let t = -rand(0, 0.25), ph = 0, said = false;
     a.noShoot = true; a.puppet = (b, dt) => { if (!v.alive || !root.parent) { b.puppet = null; b.noShoot = false; return; }
       if (v.m.ramp.rotation.x < 1.9) { b.m.root.position.copy(b.pos); poseSoldier(b.m, { moving: false, speed: 0, crouch: 0.2, aim: 0, walk: 0, pitch: 0 }, dt); return; } /* ramp still coming down */
       t += dt / 1.5; const k = clamp(t, 0, 1), f = k * (path.length - 1), i = Math.min(path.length - 2, Math.floor(f)), u = f - i, p = path[i].map((q, j) => lerp(q, path[i + 1][j], u));
       root.updateMatrixWorld(true); const w = v3(p[0], p[1], p[2]).applyMatrix4(root.matrixWorld); b.pos.copy(w); b.lastPos.copy(w); b.yaw = v.yaw; ph += dt * 9;
       b.m.root.position.copy(w); b.m.root.rotation.set(0, b.yaw, 0); poseSoldier(b.m, { moving: true, speed: 2.4, crouch: k > 0.35 ? 0.75 : 0.25, aim: 0, walk: ph, pitch: 0 }, dt); b.m.torso.rotation.x -= k > 0.35 ? 0.25 : 0.1;
       if (!said && k > 0.45) { said = true; SFX.metal(w); }
-      if (k >= 1) { b.remove(); return; } };
+      if (k >= 1) { const at = path[path.length - 1]; if (v.m.inside.visible) k808Rider(v, b.name || '', v3(...at)); b.remove(); return; } }; /* on from here he is one of the men in the cabin, going to his seat */
   });
   S.later(18, () => { if (a.alive && !a.puppet && hiddenFromView(a.pos)) a.remove(); }); }
 /* the 신월IC line: dug-in tanks on the ramps, MG nests behind the jersey barriers, riflemen. Put in place well before anyone can see it */
@@ -19646,9 +19808,9 @@ defMission({
         for (const v of [...arr, ...k21s]) if (!under.includes(v) && v.pos.z < GT.z1) v.remove(); /* anything of ours that got out ahead (it would sit in the edge of the wreck) is gone while we are down in the hole */
         [[k2a, -15.6, -1740, 0.55], [k2b, 3.0, -1746, -0.74]].forEach(/* close in front of the hole, slewed round 35-45 degrees where they stopped to fight */ ([v, x, z, yw]) => { v.pos.set(x, G.groundAt(x, z), z); v.yaw = yw; v.path = [v.pos.clone()]; v.pi = 1; v.speed = 0; v.cs = 0; v.stopped = true; v.invuln = true; v.armed = true; v.o.range = 330; v.o.reload = v === k2b ? 8 : 5.5; v.o.accurate = false; v.m.root.position.copy(v.pos); v.m.root.rotation.y = yw; if (v.syncCol) v.syncCol(); });
         { const tr = MT.burnt(), wheel = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 10); /* 2호차: the right track blown off and lying out behind it in a curl, a road wheel off; burning on the engine deck */
-          for (let i = 0; i < 16; i++) { const t = i / 15, x = k2b.pos.x + 2.3 + Math.sin(t * 2.6) * 1.6, z = k2b.pos.z + 2.2 + t * 6.5; addMesh(boxGeo(0.62, 0.09, 0.42), tr, x, 0.06 + Math.max(0, Math.sin(t * 9)) * 0.08, z, { rot: [rand(-0.15, 0.15), t * 1.4 + rand(-0.2, 0.2), rand(-0.15, 0.15)], dynamic: true }); }
-          addMesh(wheel, tr, k2b.pos.x + 3.6, 0.42, k2b.pos.z + 5.2, { rot: [0.3, 0.6, Math.PI / 2 - 0.4], dynamic: true }); addMesh(wheel, tr, k2b.pos.x + 1.4, 0.17, k2b.pos.z + 8.6, { rot: [Math.PI / 2, 0, 0.2], dynamic: true });
-          addEmitter(k2b.pos.clone().add(v3(0.3, 2.4, 1.6)), 'smoke', 1.4, 3); addEmitter(k2b.pos.clone().add(v3(0.6, 1.9, 1.8)), 'fire', 0.7, 10); }
+          for (let i = 0; i < 16; i++) { const t = i / 15, x = k2b.pos.x + 1.8 + Math.sin(t * 2.6) * 1.6, z = k2b.pos.z + 2.2 + t * 6.5; addMesh(boxGeo(0.62, 0.09, 0.42), tr, x, 0.06 + Math.max(0, Math.sin(t * 9)) * 0.08, z, { rot: [rand(-0.15, 0.15), t * 1.4 + rand(-0.2, 0.2), rand(-0.15, 0.15)], dynamic: true }); }
+          addMesh(wheel, tr, k2b.pos.x + 3.0, 0.42, k2b.pos.z + 5.2, { rot: [0.3, 0.6, Math.PI / 2 - 0.4], dynamic: true }); addMesh(wheel, tr, k2b.pos.x + 1.4, 0.17, k2b.pos.z + 8.6, { rot: [Math.PI / 2, 0, 0.2], dynamic: true });
+          addEmitter(k2b.pos.clone().add(v3(0.3, 2.0, 1.6)), 'smoke', 1.4, 3); addEmitter(k2b.pos.clone().add(v3(0.6, 1.65, 1.8)), 'fire', 0.7, 10); }
         const foes = [[-16.1, -1846, 0.04], [16.1, -1880, -0.03], [-16.0, -1897, -0.02], [16.1, -1830, 0.05]] /* tight on the shoulders (any further in and their wrecks stop the column after us), staggered, barely slewed so the hulls clear the noise walls */.map(([x, z, a]) => /* staggered up both shoulders, each slewed its own way; never in the lanes (their wrecks would block the column after us) */ new Vehicle('tank', x, z, { yaw: Math.PI + a, path: [[x, z + 3]], speed: 1.0, reload: rand(6, 9), hp: 4000, invuln: true, armed: true, range: 320, target: 'veh' }));
         for (const [x, z, r] of [[-11.8, -1870, 0.4], [10.6, -1882, -0.3], [-12.2, -1906, 2.6], [12.8, -1920, 2.9]]) carProp(x, z, r, 0x4a5560, true, Math.random() < 0.5);
         for (const [x, z] of [[-13.8, -1884], [13.9, -1858], [-14.2, -1918]]) sandbags(x, z, 3.4, Math.PI / 2);
@@ -26271,7 +26433,7 @@ async function gbBeach(S) {
   const ospr = S.every(11, () => { const x = rand(-150, 170), y = rand(60, 90); for (let k = 0; k < 2; k++) S.later(k * rand(0.7, 1.4), () => airPass('osprey', [x + k * 34, y + k * 8, 640], [x + rand(-120, 120), y + 24, -1200], { speed: rand(40, 46), tilt: 0.9 })); });
 
   /* ---- the hovercraft put the K2s ashore; the first pair comes up to the gaps in the wall, shelling the town, and waits there for the charge ---- */
-  const K = { list: [] }, hov = flew ? G.gsBoats.hov : [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); gsHoverK2(h); h.position.set(x, G.groundAt(x, [11, 13][i]) + 0.3, [11, 13][i]); h.userData.stopZ = [11, 13][i]; G.world.add(h); return h; });
+  const K = { list: [] }, hov = flew ? G.gsBoats.hov : [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); h.position.set(x, G.groundAt(x, [11, 13][i]) + 0.3, [11, 13][i]); h.userData.stopZ = [11, 13][i]; G.world.add(h); return h; });
   S.later(2, async () => { await S.until(() => hov.every((h) => h.position.z <= h.userData.stopZ + 0.4)); for (const h of hov) S.tween(1.2, (k) => { h.userData.ramp.rotation.x = -2.05 * k; }); await S.wait(1.4);
     const off = (h, lx, stop, on, short) => { const t = h.userData.tanks.find((m) => Math.abs(m.root.position.x - lx) < 0.5); if (t) t.root.visible = false; const s = h.localToWorld(v3(lx, 0, 0.4)), o = h.localToWorld(v3(lx, 0, short ? -13 : -20)), v = gsK2(s.x, s.z, [[o.x, o.z], ...stop], { yFn: gsDeckOff(h), yaw: h.rotation.y, speed: short ? 2 : 4 }); v._go = on; return v; };
     const [a, b] = hov; K.list = [off(a, -3, [[-32.5, -21]], [[-30, -31], [-12, -36], [-4, -36.5], [-1, -44], [-1, -58]]), off(b, 3, [[42.5, -21]], [[41, -31], [16, -35.5], [5, -36], [1, -43], [1, -47]])]; for (const v of K.list) S.every(0.5, () => { if (v.pos.z < -24) { v.o.yFn = null; return true; } }); G.gsT = { tok, list: K.list };
@@ -26493,9 +26655,9 @@ async function ghFlight(S) {
   /* ---- boats: the landing wave on its lanes, timed to touch the sand as we come over; a company further down the coast on its way up ---- */
   const acvs = []; G.crushers = [];
   GH.lanes.forEach((lx, i) => { const a = makeACV(0x6a6448, `B-${21 + i}`, { us: 1, gun30: i === 1 || i === 7 }), v = rand(7.8, 9.6), arr = rand(58, 69), x = lx + rand(-1.4, 1.4), stop = rand(5, 12); a.root.position.set(x, -0.35, stop + v * arr); a.root.rotation.y = rand(-0.08, 0.08); G.world.add(a.root); a.wake = shipWake(a.root, { b: 1.7, L: 9, zs: 4.2, len: 78, v }); Object.assign(a, { lane: x, stopZ: stop, vmax: v, sp: v, state: 'sea', moving: true, yawT: rand(-0.12, 0.12) }); acvs.push(a); G.crushers.push(a); });
-  const hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); gsHoverK2(h); h.position.set(x + rand(-1, 1), 0.2, 590 + i * 42); h.userData.stopZ = [11, 13][i]; G.world.add(h); h.wake = shipWake(h, { b: 6.5, L: 26, zs: 13, len: 150, v: 8.4 }); return h; });
+  const hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); h.position.set(x + rand(-1, 1), 0.2, 590 + i * 42); h.userData.stopZ = [11, 13][i]; G.world.add(h); h.wake = shipWake(h, { b: 6.5, L: 26, zs: 13, len: 150, v: 8.4 }); return h; });
   G.gsBoats = { acvs, hov, tok };
-  const conv = []; [[-1010, 372], [-968, 338], [-930, 384], [-884, 346], [-838, 372], [-780, 322]].forEach(([x, z], i) => { const h = i === 5, a = h ? makeHover({ us: 1 }) : makeACV(0x6a6448, `C-${11 + i}`, { us: 1, gun30: i === 1 || i === 7 }), r = h ? a : a.root, sp = h ? 13 : rand(7.4, 9), ry = Math.atan2(-0.9, 0.42) + rand(-0.06, 0.06); if (h) gsHoverK2(a); r.rotation.y = ry; r.position.set(x + Math.sin(ry) * sp * 24, h ? 0.2 : -0.35, z + Math.cos(ry) * sp * 24); G.world.add(r); const wk = shipWake(r, h ? { b: 6.5, L: 26, zs: 13, len: 170, v: sp } : { b: 1.7, L: 9, zs: 4.2, len: 78, v: sp }); conv.push({ a, r, sp, h, wk, ph: rand(0, 6) }); });
+  const conv = []; [[-1010, 372], [-968, 338], [-930, 384], [-884, 346], [-838, 372], [-780, 322]].forEach(([x, z], i) => { const h = i === 5, a = h ? makeHover({ us: 1 }) : makeACV(0x6a6448, `C-${11 + i}`, { us: 1, gun30: i === 1 || i === 7 }), r = h ? a : a.root, sp = h ? 13 : rand(7.4, 9), ry = Math.atan2(-0.9, 0.42) + rand(-0.06, 0.06); r.rotation.y = ry; r.position.set(x + Math.sin(ry) * sp * 24, h ? 0.2 : -0.35, z + Math.cos(ry) * sp * 24); G.world.add(r); const wk = shipWake(r, h ? { b: 6.5, L: 26, zs: 13, len: 170, v: sp } : { b: 1.7, L: 9, zs: 4.2, len: 78, v: sp }); conv.push({ a, r, sp, h, wk, ph: rand(0, 6) }); });
   const spray = (p, w, z0, ry, n) => { if (p.distanceToSquared(camera.position) > 260 * 260) return; for (let k = 0; k < n; k++) { const sx = pick([-1, 1]) * rand(w * 0.7, w), c = Math.cos(ry), s = Math.sin(ry); particle({ x: p.x + sx * c + z0 * s, y: 0.4, z: p.z - sx * s + z0 * c, vx: sx * c * 0.9 + rand(-1, 1), vy: rand(1.5, 4.5), vz: -sx * s * 0.9 + rand(-1, 1), life: rand(0.8, 1.4), size: w * 0.24, size1: w * 0.75, alpha: 0.5, color: [0.93, 0.9, 0.84], grav: 5 }); } };
   G.updaters.push((dt) => { if (!live()) return true;
     for (const c of conv) { if (c.gone) continue; const p = c.r.position; if (T > 52) { c.gone = true; G.world.remove(c.r); continue; } if (c.sunk) { c.wk.v = 0; c.wk.set(0); continue; } p.x -= Math.sin(c.r.rotation.y) * c.sp * dt; p.z -= Math.cos(c.r.rotation.y) * c.sp * dt; if (c.h) { p.y = 0.25 + Math.sin(T * 2 + c.ph) * 0.12; c.a.userData.fan0.rotation.z += dt * 30; c.a.userData.fan1.rotation.z += dt * 30; } else { p.y = -0.35 + Math.sin(T * 1.5 + c.ph) * 0.14; c.r.rotation.x = Math.sin(T * 1.2 + c.ph) * 0.035; c.r.rotation.z = Math.sin(T * 0.9 + c.ph) * 0.035; } if (Math.random() < 0.7) spray(p, c.h ? 8 : 2, c.h ? -8 : -4, c.r.rotation.y, c.h ? 4 : 2); }

@@ -53,7 +53,7 @@ function bgPatch(m, U) {
 function bgTemplate(style, ak, v = 0, o = {}) {
   const arm = o.armband ?? style.startsWith('enemy'), key = style + (ak ? '|ak' : '') + '|' + v + (arm ? '|a' : '') + (o.heavy ? '|h' : '') + (o.lite ? '|l' : '') + (o.aim ? '|aim' : ''); let t = BG.tpl.get(key); if (t && t.tok === G.token) return t;
   const m = buildSoldierMesh(style, { _tpl: true, armband: arm, ak, heavy: !!o.heavy });
-  if (!o.lite) soldierFace(m, randomFace(style.startsWith('enemy') ? 'foe' : 'rok')); /* (lite: far Actors, no face or small kit) */ /* a real face (nose, brows, eyes, jaw), one per look variant */
+  if (!o.lite) soldierFace(m, randomFace(style.startsWith('enemy') ? 'foe' : 'rok'), true); /* (lite: far Actors, no face or small kit) */ /* a real face (nose, brows, eyes, jaw), one per look variant */
   for (let i = 0; i < 6; i++) poseSoldier(m, o.aim ? { moving: false, speed: 0, crouch: 0, aim: 1, walk: 0, pitch: 0 } : { moving: true, speed: 3, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1); /* aim: rifle at the shoulder (far Actors in a fight) */
   for (const g of [m.legL, m.legR, m.kneeL, m.kneeR, m.torso]) g.rotation.set(0, 0, 0); m.hips.position.y = 0.95; m.root.updateMatrixWorld(true);
   const wp = (o) => o.getWorldPosition(v3()), det = new Set(o.lite ? m.det : []);
@@ -215,7 +215,7 @@ function actorFar(a, d) {
   /* the fallen as well: a field of forty bodies 400 m off was forty times seventeen draws. Laid out by his own root, once he lies still */
   if (!a.alive) { const I = a._inst;
     if (I && I.dead) { if (d < D - 8) { a._inst = null; bgFreeSlot(I.b, I.slot); I.b.im.needsUpdate = true; a.m.root.visible = true; } }
-    else if (d > D && a.deadT > 2.5 && !a.frozen && !a.m.custom && !a.puppet && a.team !== 'civ' && !a.o.unarmed && !a.o.civLook && !a.o.noInst && a.m.root.visible && a.m.root.parent === G.world) { if (I) actorNear(a);
+    else if (d > D && a.deadT > 2.5 && !(a.frozen && a.frozen.length) && !a.m.custom && !a.puppet && a.team !== 'civ' && !a.o.unarmed && !a.o.civLook && !a.o.noInst && a.m.root.visible && a.m.root.parent === G.world) { if (I) actorNear(a);
       bgReset(); const b = actorBatch(a, false), s = bgSlot(b); a._inst = { b, slot: s, dead: true }; a.m.root.updateMatrixWorld(true); bgPlace(b, s, a.m.root.matrixWorld); a.m.root.visible = false; }
     return; }
   if (a._inst) { if (d < D - 8 || !actorInstOk(a)) actorNear(a); return; }

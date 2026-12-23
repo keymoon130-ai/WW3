@@ -222,7 +222,8 @@ function bzCorpse(a) {
 /* a body in plain view and too near for the instance: once it lies still, its model (some fifty parts) is merged by material into a
    few meshes in the very same pose: nothing on the screen changes, the draws drop to a handful */
 function bzFreeze(a) {
-  const r = a.m.root; r.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(r.matrixWorld).invert(), by = new Map(), M = new THREE.Matrix4();
+  const r = a.m.root; if (r.children.some((c) => c.isSkinnedMesh)) { a.frozen = []; return; } /* already a handful of draws (solSkin) */
+  r.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(r.matrixWorld).invert(), by = new Map(), M = new THREE.Matrix4();
   r.traverseVisible((c) => { if (!c.isMesh || c === r || c.isInstancedMesh || c.material.transparent || Array.isArray(c.material)) return;
     const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(); g.clearGroups(); g.applyMatrix4(M.multiplyMatrices(inv, c.matrixWorld));
     if (!g.attributes.normal) g.computeVertexNormals(); const k = c.material.uuid; if (!by.has(k)) by.set(k, { m: c.material, g: [] }); by.get(k).g.push(g); });

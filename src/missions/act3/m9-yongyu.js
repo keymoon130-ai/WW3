@@ -209,7 +209,7 @@ defMission({
           { const base = [-128, -96, -64, -36, -12, 6, 30, 54, 80, 104, 128, 150][i], c = base + rand(-9, 9); /* not a parade: each boat its own line, speed, landfall and angle — never into a hovercraft's lane */
             a.beachLane = i === 4 || [67, 116, -50, -112].some((hx) => Math.abs(c - hx) < 12.2) ? base : c; }
           a.stopZ = i === 4 ? -362 : -362 + rand(-10, 9); a.vmax = i === 4 ? 9 : rand(7.4, 10.6); a.yawT = i === 4 ? 0 : rand(-0.2, 0.2); a.lane = LX + col * 6.6; a.state = 'dock'; a.t0 = row * 2.4 + (col + 1) * 0.3; a.sp = 0; a.moving = false; acvs.push(a); G.crushers.push(a); }
-        const mine = acvs[4]; mine.mine = true; acvInterior(mine, 6);
+        const mine = acvs[4]; mine.mine = true; acvInterior(mine, 6, 'rok', ['박도현 중위', '한지운 하사', '리선우 병장', '윤하린 중사']);
         const HOVX = [67, 116, -50, -112]; const hovers = HOVX.map((x, i) => { const h = makeHover(); h.position.set(x, 0, 260 + i * 18); G.world.add(h); return h; });
         const sea = makeLoop('sea'); sea.set(0.35);
         let T = 0, go = false; const STOP = -362;
@@ -273,7 +273,7 @@ defMission({
         });
         { const ls = []; lhd.traverse((o) => { if (o.isLight) ls.push(o); }); for (const l of ls) l.intensity = 0; } /* switched off, not removed: a change in the number of lights recompiles every shader (a two-second stall) */
         // inside our ACV, then up through the hatch to see it all
-        P.ride = { obj: mine.root, off: [-1.05, 0.3, 3.75] }; P.locked = true; P.noFire = true; P.yaw = Math.PI - 0.55; P.pitch = 0.04; P.hideVM = true;
+        P.ride = { obj: mine.root, off: ACV_ME.slice() }; P.locked = true; P.noFire = true; P.yaw = Math.PI + 0.42; P.pitch = 0.04; P.hideVM = true;
         S.fade(0, 0.8); S.hint('상륙장갑차 안 · 마우스로 둘러보기', 4);
         const eng = makeLoop('engine'); eng.set(0.45, 0, 4);
         await S.say('리선우 병장', '…하느님, 부처님, 아무나 좀 들어주십시오.', { dur: 2.8 });
@@ -281,7 +281,7 @@ defMission({
         await S.say('한지운 하사', '괜찮다. 내 등만 보고 뛰어.', { dur: 2.6 });
         await S.say('박도현 중위', '서한준! 해치 열고 바깥 봐라!', { dur: 2.2 });
         SFX.metal(mine.root.position.clone().add(v3(0, 2.4, 1)));
-        if (mine.turret) mine.turret.position.x = 1.05; { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(-1.05, -0.25, k); P.ride.off[1] = lerp(0.3, 1.32, k); P.ride.off[2] = lerp(3.75, 1.0, k); P.yaw = lerp(y0, 0.55, k); P.pitch = lerp(P.pitch, 0.02, k); }); } S.missionCard(3); { S.music('m9-hatch.mp3'); musicGain(0.75, 1.6); duckSfx(0.6, 2); S.later(16, () => duckSfx(1, 5)); } /* (2026-12-19 user: music drowned all else) swells from almost nothing to a little under the old level; the fight is turned down less */ /* the hatch open and the whole landing laid out in front of us: the music comes in over a fight turned down for it (the user's own track, made with Suno) */ // the title two seconds after 서한준 is up through the hatch and looking out
+        if (mine.turret) mine.turret.position.x = 1.05; { const y0 = P.yaw; S.tween(1.0, (k) => { P.ride.off[0] = lerp(ACV_ME[0], -0.25, k); P.ride.off[1] = lerp(ACV_ME[1], 1.32, k); P.ride.off[2] = lerp(ACV_ME[2], 1.0, k); P.yaw = lerp(y0, 0.55, k); P.pitch = lerp(P.pitch, 0.02, k); }); } S.missionCard(3); { S.music('m9-hatch.mp3'); musicGain(0.75, 1.6); duckSfx(0.6, 2); S.later(16, () => duckSfx(1, 5)); } /* (2026-12-19 user: music drowned all else) swells from almost nothing to a little under the old level; the fight is turned down less */ /* the hatch open and the whole landing laid out in front of us: the music comes in over a fight turned down for it (the user's own track, made with Suno) */ // the title two seconds after 서한준 is up through the hatch and looking out
         P.hideVM = false; G.bossMusic = true; G.musicMin = 0.7;
         // the helicopters come in low over us: gunships for the dune line, the troop lift, one of them hit
         S.later(2, () => ygHeloWave(S, mine.root.position.z));
@@ -309,21 +309,24 @@ defMission({
         S.later(2.2, () => { const v = acvs[7]; v.sunk = true; v.moving = false; const vp = v.root.position.clone(); explode(vp.clone().add(v3(0, 2, 0)), { noPlayer: true, size: 2.6, dmg: 0, vdmg: 0 }); addEmitter(vp.clone().add(v3(0, 1, 0)), 'fire', 1.6, 20, 16); addEmitter(vp.clone().add(v3(0, 3, 0)), 'smoke', 2, 3, 30); S.tween(6, (k) => { v.root.position.y = -0.35 - k * 3.5; v.root.rotation.z = k * 0.6; }); G.shake += 0.6; });
         await S.until(() => mine.root.position.z < -290);
         await S.say('박도현 중위', '머리 숙여! 상륙한다! 램프 내려가면 바로 뛰어!', { dur: 2.4 });
-        S.tween(0.6, (k) => { P.ride.off[0] = lerp(-0.25, 0, k); P.ride.off[1] = lerp(1.32, 0.05, k); P.ride.off[2] = lerp(1.0, 2.6, k); });
-        P.yaw = Math.PI; P.noFire = true; P.hideVM = true;
+        S.tween(0.6, (k) => { P.ride.off[0] = lerp(-0.25, ACV_ME[0], k); P.ride.off[1] = lerp(1.32, ACV_ME[1], k); P.ride.off[2] = lerp(1.0, ACV_ME[2], k); }); /* back down onto our seat, eyes on the ramp */
+        { const y0 = P.yaw, p0 = P.pitch; P.locked = true; S.tween(0.8, (k) => { P.yaw = y0 + angDiff(y0, Math.PI + 0.25) * smooth(k); P.pitch = lerp(p0, 0, k); }); } P.noFire = true; P.hideVM = true;
         await S.until(() => mine.state === 'beached');
         G.shake += 0.6; SFX.metal(mine.root.position); await S.wait(0.6);
         const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' };
         const mp = mine.root.position; const rearZ = mp.z + 6.5;
-        squad(S, [{ key: 'park', name: names.park, x: mp.x - 0.8, z: rearZ }, { key: 'lee', name: names.lee, x: mp.x + 2, z: rearZ + 0.6 }, { key: 'yoon', name: names.yoon, x: mp.x - 2, z: rearZ + 0.8 }, { key: 'han', name: names.han, x: mp.x + 0.4, z: rearZ + 2 }]); /* out first, behind the closed ramp: when it drops they are already going */
         await S.tween(0.9, (k) => { mine.ramp.rotation.x = k * 1.9; }, (t) => t * t); /* all the way down: past level until its lip bites into the sand */
         if (mine.redLight) mine.redLight.userData.I = 0;
+        /* they go out past us, each up off his seat and down the ramp; as he steps off he is the squad man from there on */
+        { const keys = [null, null, 'yoon', 'lee', 'han', 'park']; acvFileOut(S, mine, [[4.2, 9.2], [-4.4, 9.4], [-2.2, 9.6], [2.6, 10.2], [0.6, 10.8], [-2.4, 8.2]], (j, wp) => { const k = keys[j], y = G.groundAt(wp.x, wp.z); if (!k) { beachRun(ally(wp.x, wp.z, { hp: 110, yaw: Math.PI }), -392); return; }
+            const had = S.sq[k]; if (had && had.alive && G.actors.includes(had)) return; squad(S, [{ key: k, name: names[k], x: wp.x, z: wp.z }]); const a = S.sq[k]; if (a) { a.pos.y = y; a.yaw = Math.PI; a.m.root.rotation.y = Math.PI; } }); }
+        await S.wait(3.2); /* the lieutenant is off the ramp before we come down it */
         S.stop(ping); S.stop(mg); S.stop(geysers); S.stop(shore); eng.stop();
         G.bossMusic = null; G.musicMin = 0.5; S.later(20, () => { G.musicMin = 0; });
         /* out the back on our own feet: up off the bench, along the troop compartment and down the ramp onto the sand behind the others */
         { const root = mine.root, from = P.ride.off.slice(), foot = root.worldToLocal(v3(mp.x + 0.8, G.groundAt(mp.x + 0.8, rearZ + 1.2), rearZ + 1.2)), mid = [from[0] * 0.5, from[1] + 0.05, (from[2] + foot.z) * 0.5]; P.hideVM = false; P.crouchOn = true;
           await S.tween(1.5, (k) => { const a = k < 0.5 ? from : mid, b = k < 0.5 ? mid : [foot.x, foot.y, foot.z], u = k < 0.5 ? k * 2 : (k - 0.5) * 2; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(a[j], b[j], u); P.bob += 0.2; if (k > 0.6) P.yaw = lerp(Math.PI, Math.PI * 2, smooth((k - 0.6) / 0.4)); }, (k) => k); SFX.step(false); } /* turning inland as the feet hit the sand */
-        const out = P.pos.clone(); if (mine.interior) mine.root.remove(mine.interior);
+        const out = P.pos.clone(); if (mine.out) mine.out();
         P.ride = null; P.locked = false; P.noFire = false; P.hideVM = false; P.crouchOn = false;
         setPlayer(out.x, out.z, P.yaw); P.pos.y = G.groundAt(P.pos.x, P.pos.z);
         acvs.forEach((a) => { if (a.sunk || a === mine) return; S.later(rand(0.3, 2.4), () => { if (a.state !== 'beached') return; S.tween(0.9, (k) => { a.ramp.rotation.x = k * 1.9; }); const ap = a.root.position;
@@ -535,7 +538,7 @@ defMission({
         for (const v of G.vehicles) if (v.alive && v.team === 'ally' && !v.air) { v.path = [v3(v.pos.x, 0, YG.end - 1200)]; v.pi = 0; v.speed = 12; v.stopped = false; v.o.noDetour = true; }
         const lanes = [-10, -4, 4, 8.2], kinds = ['tank', 'k9', 'k808', 'tank', 'k21', 'tank'];
         lanes.forEach((lx, li) => { for (let k = 0; k < 6; k++) S.later(k * 2.4 + li * 0.6, () => { const z = -2260 - rand(0, 10), kind = kinds[(k + li) % kinds.length], path = [[lx, YG.end - 600]];
-          const v = kind === 'k808' || kind === 'k21' ? S.allyBMP(lx, z, 0, { k808: kind === 'k808', invuln: true, speed: 12, sam: false, rpg: false, armed: false, path }) : new Vehicle('tank', lx, z, { team: 'ally', armed: false, invuln: true, speed: kind === 'k9' ? 11 : 12, path, color: kind === 'k9' ? 0x5c6046 : 0x4f5539, yieldPeople: false });
+          const v = kind === 'k808' || kind === 'k21' ? S.allyBMP(lx, z, 0, { k808: kind === 'k808', invuln: true, speed: 12, sam: false, rpg: false, armed: false, path }) : new Vehicle('tank', lx, z, { team: 'ally', armed: false, invuln: true, speed: kind === 'k9' ? 11 : 12, path, k2: kind !== 'k9', color: 0x5c6046, yieldPeople: false });
           v.o.noDetour = true; v.o.yieldPeople = false; }); });
         // and over it all the helicopters, flight after flight, low
         for (let f = 0; f < 5; f++) S.later(4 + f * 3, () => { for (let k = 0; k < 4; k++) S.later(rand(0, 1.2), () => { const x = -120 + f * 50 + k * 14 + rand(-6, 6), y = 55 + k * 5 + f * 4 + rand(-4, 4); new Vehicle('heli', x, -2150 - k * 18 - rand(0, 20), { team: 'ally', armed: false, invuln: true, y, path: [[x + rand(-15, 15), y + rand(-5, 5), -2700], [x * 0.6 + rand(-30, 30), y + 10 + rand(-8, 8), -4200]], speed: rand(39, 45) }); }); });

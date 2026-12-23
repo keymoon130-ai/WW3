@@ -19,6 +19,7 @@ class Vehicle {
     this.speed = o.speed ?? (type === 'heli' || type === 'aheli' ? 22 : type === 'drone' ? 34 : 5);
     this.fireCd = rand(2, 4); this.mgCd = rand(1, 3); this.burst = 0; this.armed = o.armed ?? (this.team === 'enemy'); this.targetable = o.targetable ?? false;
     this.invuln = !!o.invuln; this.vel = v3();
+    if (type === 'tank' && this.team === 'ally' && o.k2 === undefined) o.k2 = true; /* every tank of ours is a K2; k2: false for the other tracked guns (the K9s) */
     let mesh;
     if (type === 'tank' && o.k2) { mesh = makeK2Mesh(); this.size = [1.8, 1.25, 3.75]; }
     else if (type === 'tank') { mesh = makeTankMesh(o.color ?? (this.team === 'enemy' ? 0x6a6e66 : 0x4f5539), false, { command: o.command, style: this.team === 'ally' ? 'ally' : undefined }); this.size = [1.9, 1.4, 3.5]; }

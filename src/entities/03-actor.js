@@ -52,7 +52,7 @@ class Actor {
     if (this.team === 'civ' && src === PT) civilianShot();
     if (this.o.onDeath) this.o.onDeath(this);
   }
-  remove() { if (this._inst) actorNear(this); G.world.remove(this.m.root); const i = G.actors.indexOf(this); if (i >= 0) G.actors.splice(i, 1); }
+  remove() { if (this._inst) actorNear(this); if (this.m.root._solRig) this.m.root._solRig.dispose(); G.world.remove(this.m.root); const i = G.actors.indexOf(this); if (i >= 0) G.actors.splice(i, 1); }
   visibleTargets() {
     const out = [];
     if (this.team === 'enemy') {

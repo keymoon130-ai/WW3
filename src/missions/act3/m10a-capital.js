@@ -318,7 +318,7 @@ function giRubble(vs) {
    dome light hanging by its wires and sparking, the left-side panel torn out by a slab of tunnel wall that came through it (daylight
    and dust past it), shards of plating round the hole; a red emergency glow. Built into the hull's own compartment */
 function giHullWreck(v) {
-  const m = v.m, ins = m.inside, M = mat('k808in', { color: 0x4b5243 }), dark = mat('gtrust', { color: 0x6a4a36, rough: 0.8 }), rib = mat('gtrib', { color: 0x2f5f90, rough: 0.6, metal: 0.4 }), conc = MT.concreteD(), edge = mat('k808torn', { color: 0x8a8f86, rough: 0.4, metal: 0.6 });
+  const m = v.m, ins = m.inside, M = mat('k808in', { color: 0x9aa190, rough: 0.78 }), dark = mat('gtrust', { color: 0x6a4a36, rough: 0.8 }), rib = mat('gtrib', { color: 0x2f5f90, rough: 0.6, metal: 0.4 }), conc = MT.concreteD(), edge = mat('k808torn', { color: 0x8a8f86, rough: 0.4, metal: 0.6 });
   const g = new THREE.Group(); ins.add(g); const B = (w, h, d, mt, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(boxGeo(w, h, d), mt); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); g.add(me); return me; };
   if (m.patch) m.patch.visible = false;
   /* and from outside: the hull's own left flank (one merged piece) is still whole, so the hole is put on it: a black, ragged opening
@@ -457,23 +457,33 @@ const giRear = (v, back = 1.6) => v.pos.clone().add(v3(Math.sin(v.yaw) * (v.size
 function k808Ramp(v, open, dur = 1.3) { const m = v.m; if (!m.ramp || v.rampOpen === open) return Promise.resolve(); v.rampOpen = open; const a0 = m.ramp.rotation.x, a1 = open ? 2.14 : 0; if (open) { m.inside.visible = true; m.doorway.visible = true; }
   SFX.metal(v.pos); let t = 0; return new Promise((res) => G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); m.ramp.rotation.x = lerp(a0, a1, e); if (k >= 1) { if (!open) { m.doorway.visible = false; SFX.impact(v.pos); G.shake += 0.08; } else SFX.metal(v.pos); res(); return true; } })); }
 function k808Hatch(v, open, dur = 0.7) { const h = v.m.hatch; if (!h) return; const a0 = h.rotation.x, a1 = open ? -1.75 : 0; let t = 0; SFX.metal(v.pos.clone().add(v3(0, 2.5, 0))); G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur); h.rotation.x = lerp(a0, a1, k * k * (3 - 2 * k)); return k >= 1; }); }
-/* men sitting on the benches inside, faces and all, swaying with the hull: built while we are in there, gone when we are up in the hatch */
-function k808Riders(v, names) { const rigs = []; [[0.95, 1.3, -1], [0.95, 2.4, -1], [-0.95, 2.9, 1], [0.95, 3.0, -1]].slice(0, names.length).forEach(([x, z, f], i) => { const m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(names[i]) }); poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1);
-    m.hips.position.y = 0.52 / v.m.root.scale.x * 0 + 0.5; m.legL.rotation.x = m.legR.rotation.x = 1.45; m.kneeL.rotation.x = m.kneeR.rotation.x = -1.45; m.torso.rotation.x = 0.12; if (m.gun) { m.gun.rotation.x = -1.2; m.gun.position.set(0.05, 0.2, -0.3); }
-    m.root.scale.setScalar(1 / v.m.root.scale.x); m.root.position.set(x, 0.64, z); m.root.rotation.y = f > 0 ? -Math.PI / 2 : Math.PI / 2; v.m.inside.add(m.root); rigs.push(m); });
-  let t = rand(0, 5); const sway = (dt) => { if (!rigs[0].root.parent) return true; t += dt; rigs.forEach((m, i) => { m.torso.rotation.z = Math.sin(t * 1.7 + i) * 0.03 * (1 + (v.cs || 0) * 0.15); m.head.rotation.x = 0.1 + Math.sin(t * 0.9 + i * 2) * 0.05; }); }; G.updaters.push(sway);
-  return { remove() { for (const m of rigs) if (m.root.parent) m.root.parent.remove(m.root); } }; }
+/* men on the seats inside, faces and all, swaying with the hull, looking about. One a seat (K8SEATS), in the order they get in; v.k8r: who is in.
+   from: standing in the aisle where he came up the ramp — he goes to his seat, turns and lets himself down */
+function k808Rider(v, name, from = null) { const R = v.k8r || (v.k8r = []), used = R.map((r) => r.i), i = [0, 1, 2, 3].find((n) => !used.includes(n)); if (i === undefined || R.some((r) => r.name === name)) return;
+  const [s, z] = K8SEATS[i], m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(name) }), k1 = 1 / v.m.root.scale.x, stand = { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }; poseSoldier(m, stand, 1); m.root.scale.setScalar(k1); v.m.inside.add(m.root);
+  const to = v3(s * 0.74, 0.64, z), mid = v3(s * 0.3, 0.64, z), rec = { i, name, m }; R.push(rec); let t = from ? 0 : 9, sw = rand(0, 5), ph = 0; const T1 = from ? 0.35 + from.distanceTo(mid) * 0.75 : 0;
+  G.updaters.push((dt) => { if (!m.root.parent || !v.m.root.parent) return true; t += dt; sw += dt; const k = clamp((t - T1) / 0.9, 0, 1), e = smooth(k);
+    if (t < T1) { const u = t / T1; m.root.position.lerpVectors(from, mid, u); m.root.rotation.y = 0; ph += dt * 8; poseSoldier(m, { moving: true, speed: 2, crouch: 0.6, aim: 0, walk: ph, pitch: 0, skipIK: true }, dt); return; }
+    if (k < 1) { poseSoldier(m, stand, 1); m.root.position.lerpVectors(mid, to, smooth(clamp(k * 1.3, 0, 1))); m.root.rotation.y = s * Math.PI / 2 * smooth(clamp(k * 1.8, 0, 1)); m7Sit(m, smooth(clamp(k * 1.5 - 0.5, 0, 1))); m.torso.rotation.x -= Math.sin(k * Math.PI) * 0.35; return; }
+    if (!rec.set) { rec.set = 1; poseSoldier(m, stand, 1); m7Sit(m, 1); m.root.position.copy(to); m.root.rotation.y = s * Math.PI / 2; }
+    m.torso.rotation.z = Math.sin(sw * 1.7 + i) * 0.03 * (1 + (v.cs || 0) * 0.15); m.torso.rotation.x = 0.1 + Math.sin(sw * 0.8 + i) * 0.02; m.head.rotation.x = 0.1 + Math.sin(sw * 0.9 + i * 2) * 0.06; m.head.rotation.y = Math.sin(sw * 0.4 + i * 1.9) * 0.4; }); }
+function k808Empty(v) { for (const r of v.k8r || []) if (r.m.root.parent) r.m.root.parent.remove(r.m.root); v.k8r = []; }
+/* a vehicle we are not in: when the last of its men has sat down the ramp comes up and it is shut */
+function k808Shut(S, v) { if (v.k8shut) return; v.k8shut = true; S.every(0.3, () => { if (!v.alive || v.k8mine) return true; if (v.k8n > 0 || (v.k8r || []).some((r) => !r.set)) return; k808Ramp(v, false, 1.4).then(() => { if (!v.k8mine) { v.m.inside.visible = false; k808Empty(v); } v.k8shut = false; }); return true; }); }
 /* through the motions of a feet-on-the-ground private boarding an APC: up to the back, the ramp comes down, up it and in, along to a
    bench seat and sit (the others already sitting there), the ramp comes up and it goes dim, then up off the bench, shove the
    commander's hatch open and stand up into it, head and shoulders out, on the gun. Never a cut, never a jump: one path, eased */
 async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로', names = null) {
   S.obj(label, giRear(v)); const mk = S.every(0.15, () => { G.objPos = giRear(v).add(v3(0, 1.2, 0)); });
-  if (v.m.ramp) k808Ramp(v, true);
+  v.k8mine = true; if (v.m.ramp) k808Ramp(v, true);
   await S.until(() => { const p = giRear(v); return Math.hypot(P.pos.x - p.x, P.pos.z - p.z) < 2.6; });
   S.stop(mk); G.objPos = null;
   if (!v.m.ramp) { await S.cut(async () => { v.m.root.updateMatrixWorld(); const seat = v3(off[0], off[1], off[2]).applyMatrix4(v.m.root.matrixWorld), fwd = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)); const mid = giRear(v, 0.4).add(v3(0, 1.9, 0)); await S.cam(mid, mid.clone().addScaledVector(fwd, 10), 0.6); SFX.metal(mid); await S.cam(seat.clone().add(v3(0, 1.62, 0)), seat.clone().add(v3(0, 1.4, 0)).addScaledVector(fwd, 14), 0.9); SFX.impact(seat); G.shake += 0.3; }); P.ride = { obj: v.m.root, off }; P.yaw = v.yaw; P.pitch = -0.05; P.noFire = false; return; }
   await k808Ramp(v, true, 0.9);
-  const root = v.m.root; root.updateMatrixWorld(true); const here = root.worldToLocal(P.pos.clone()), riders = k808Riders(v, names || ['박도현 중위', '윤하린 중사']);
+  const root = v.m.root; root.updateMatrixWorld(true); const here = root.worldToLocal(P.pos.clone()), who = names || ['박도현 중위', '윤하린 중사'];
+  for (const k in S.sq) { const a = S.sq[k]; if (a && a.alive && a.emb === v && !a.puppet && G.actors.includes(a)) a.remove(); } /* still on his way round behind us as we go up: he is the one already sitting there */
+  { const come = G.actors.filter((a) => a.emb === v && a.alive && a.puppet).map((a) => a.name); for (const n of who) if (!come.includes(n)) k808Rider(v, n); }
+  const lamp = holdLight(); if (lamp) { lamp.color.set(0xffe6c4); lamp.distance = 6.5; lamp.decay = 1.5; lamp.intensity = 0; let on = true; const L0 = v3(0, 1.62, 1.75); G.updaters.push((dt) => { if (!on || !lamp.userData.held) return true; lamp.intensity = Math.min(1.6, lamp.intensity + dt * 3); root.localToWorld(lamp.position.copy(L0)); }); lamp.userData.off = () => { on = false; }; } /* the cabin's lights, on before we are in, and staying with the hull */
   P.ride = { obj: root, off: [here.x, here.y, here.z] }; P.locked = true; P.noFire = true; P.crouchOn = false;
   const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts]; const y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); if (look) { P.yaw = y0 + angDiff(y0, v.yaw + look[0]) * smooth(k); P.pitch = lerp(p0, look[1], smooth(k)); } P.bob += 0.15; }, (k) => k); };
   /* come round to the foot of the ramp first: from beside the hull a straight line to the ramp would cut through its rear corner
@@ -482,14 +492,14 @@ async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로', na
     if (z < 4.9 && Math.abs(x - 0.15) > 0.55) { if (Math.abs(x) < cl) { x = (x < 0.15 ? -1 : 1) * cl; pts.push([x, 0, z]); } pts.push([x, 0, 5.15]); }
     if (pts.length) { pts.push([lerp(x, 0.15, 0.6), 0.05, 5.0]); await walk(pts, 0.5 + pts.length * 0.35, [0, -0.1]); } }
   // up the ramp and in, bent under the roof, along the left bench and sit
-  await walk([[0.15, 0.1, 4.6], [0.15, 0.64, 3.35], [-0.2, 0.64, 2.6], [-0.62, 0.64, 2.1]], 2.6, [0, -0.12]); P.crouchOn = true; SFX.step(false);
-  await walk([[-0.72, 0.72, 2.0]], 0.5, [-Math.PI / 2, -0.05]); /* down onto the bench, looking across at the men opposite */
-  const lamp = holdLight(); if (lamp) { lamp.color.set(0xffe2b8); lamp.distance = 6; lamp.decay = 1.5; lamp.intensity = 2.2; root.localToWorld(lamp.position.set(-0.3, 1.85, 1.9)); }
-  await S.wait(0.4); await k808Ramp(v, false, 1.4); if (v.snd && v.snd.set) {} G.shake += 0.1; await S.wait(0.6);
+  await walk([[0.15, 0.1, 4.6], [0.15, 0.64, 3.35], [0.02, 0.64, 2.75], [-0.18, 0.64, 2.1]], 2.6, [0, -0.1]); P.crouchOn = true; SFX.step(false);
+  await walk([K8ME], 0.7, [-Math.PI / 2, -0.03]); /* down onto the bench, looking across at the men opposite */
+  await S.wait(0.35); { const y0 = P.yaw; S.tween(0.7, (k) => { P.yaw = y0 - 0.62 * smooth(k); }); } /* the head goes round to the ramp as it comes up, and back */
+  await k808Ramp(v, false, 1.4); G.shake += 0.1; await S.wait(0.15); { const y0 = P.yaw; S.tween(0.6, (k) => { P.yaw = y0 + 0.62 * smooth(k); }); } await S.wait(0.5);
   // up off the bench, under the hatch, shove it open and stand up into it
   await walk([[0.45, 0.64, 1.1]], 0.8, [0, 0.35]); handsSet('push'); S.tween(0.7, (k) => { HANDS.k = k; }); k808Hatch(v, true); await S.wait(0.6); handsSet(null);
   await walk([[0.45, 1.3, 1.02], [off[0], off[1], off[2]]], 0.9, [0, -0.05]); P.crouchOn = false;
-  releaseLight(lamp); riders.remove(); v.m.inside.visible = false; SFX.metal(v.pos.clone().add(v3(0, 2.6, 0)));
+  if (lamp) lamp.userData.off(); releaseLight(lamp); k808Empty(v); v.m.inside.visible = false; v.k8mine = false; SFX.metal(v.pos.clone().add(v3(0, 2.6, 0)));
   P.ride = { obj: root, off }; P.locked = false; P.noFire = false;
 }
 /* and out: down off the hatch into the hull, the ramp drops, out down it onto the road behind */
@@ -509,7 +519,7 @@ async function giDismount(S, v) {
 /* soldiers climbing into the back of a vehicle: walk to the hatch, then they are inside */
 /* soldiers climbing into the back of a vehicle: round the hull (never through it: vehicles are not colliders, a straight run from in
    front would go through the body), to the foot of the ramp, then up it bent under the door frame and into the dark of the doorway */
-function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) k808Ramp(v, true);
+function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) { k808Ramp(v, true); a.emb = v; v.k8n = (v.k8n || 0) + 1; const t0 = G.time; S.every(0.2, () => { if (a.alive && G.actors.includes(a) && v.alive && G.time - t0 < 25) return; v.k8n--; return true; }); k808Shut(S, v); }
   const loc = (p) => { const d = v3().subVectors(p, v.pos), c = Math.cos(v.yaw), s = Math.sin(v.yaw); return [d.x * c - d.z * s, d.x * s + d.z * c]; }; /* [across, back] in metres */
   const wld = (lx, lb) => { const c = Math.cos(v.yaw), s = Math.sin(v.yaw); return [v.pos.x + lx * c + lb * s, v.pos.z - lx * s + lb * c]; };
   const hw = 1.25 * VSCALE + 0.9, hl = (v.size ? v.size[2] : 3.5 * VSCALE) + 0.9, [ax, ab] = loc(a.pos), side = ax < 0 ? -1 : 1, pts = [];
@@ -518,14 +528,14 @@ function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) k808Ramp(
   S.route(a, pts.map(([x, z], i) => [x, z, { run: true }])).then(() => { if (!a.alive) return;
     if (!v.m.ramp || !v.alive) { SFX.metal(a.pos); a.remove(); return; }
     /* up the ramp: the figure is moved by hand along the hull's own frame (it may already be rolling), stooping under the frame */
-    const root = v.m.root, path = [[0.15, 0, (v.size ? v.size[2] / VSCALE : 3.5) + 0.5 / VSCALE], [0.15, 0.08, 4.6], [0.15, 0.64, 3.5], [0.2, 0.64, 2.7]]; let t = -rand(0, 0.25), ph = 0, said = false;
+    const root = v.m.root, path = [[0.15, 0, (v.size ? v.size[2] / VSCALE : 3.5) + 0.5 / VSCALE], [0.15, 0.08, 4.6], [0.15, 0.64, 3.5], [0.1, 0.64, 2.9]]; let t = -rand(0, 0.25), ph = 0, said = false;
     a.noShoot = true; a.puppet = (b, dt) => { if (!v.alive || !root.parent) { b.puppet = null; b.noShoot = false; return; }
       if (v.m.ramp.rotation.x < 1.9) { b.m.root.position.copy(b.pos); poseSoldier(b.m, { moving: false, speed: 0, crouch: 0.2, aim: 0, walk: 0, pitch: 0 }, dt); return; } /* ramp still coming down */
       t += dt / 1.5; const k = clamp(t, 0, 1), f = k * (path.length - 1), i = Math.min(path.length - 2, Math.floor(f)), u = f - i, p = path[i].map((q, j) => lerp(q, path[i + 1][j], u));
       root.updateMatrixWorld(true); const w = v3(p[0], p[1], p[2]).applyMatrix4(root.matrixWorld); b.pos.copy(w); b.lastPos.copy(w); b.yaw = v.yaw; ph += dt * 9;
       b.m.root.position.copy(w); b.m.root.rotation.set(0, b.yaw, 0); poseSoldier(b.m, { moving: true, speed: 2.4, crouch: k > 0.35 ? 0.75 : 0.25, aim: 0, walk: ph, pitch: 0 }, dt); b.m.torso.rotation.x -= k > 0.35 ? 0.25 : 0.1;
       if (!said && k > 0.45) { said = true; SFX.metal(w); }
-      if (k >= 1) { b.remove(); return; } };
+      if (k >= 1) { const at = path[path.length - 1]; if (v.m.inside.visible) k808Rider(v, b.name || '', v3(...at)); b.remove(); return; } }; /* on from here he is one of the men in the cabin, going to his seat */
   });
   S.later(18, () => { if (a.alive && !a.puppet && hiddenFromView(a.pos)) a.remove(); }); }
 /* the 신월IC line: dug-in tanks on the ramps, MG nests behind the jersey barriers, riflemen. Put in place well before anyone can see it */
@@ -806,9 +816,9 @@ defMission({
         for (const v of [...arr, ...k21s]) if (!under.includes(v) && v.pos.z < GT.z1) v.remove(); /* anything of ours that got out ahead (it would sit in the edge of the wreck) is gone while we are down in the hole */
         [[k2a, -15.6, -1740, 0.55], [k2b, 3.0, -1746, -0.74]].forEach(/* close in front of the hole, slewed round 35-45 degrees where they stopped to fight */ ([v, x, z, yw]) => { v.pos.set(x, G.groundAt(x, z), z); v.yaw = yw; v.path = [v.pos.clone()]; v.pi = 1; v.speed = 0; v.cs = 0; v.stopped = true; v.invuln = true; v.armed = true; v.o.range = 330; v.o.reload = v === k2b ? 8 : 5.5; v.o.accurate = false; v.m.root.position.copy(v.pos); v.m.root.rotation.y = yw; if (v.syncCol) v.syncCol(); });
         { const tr = MT.burnt(), wheel = new THREE.CylinderGeometry(0.42, 0.42, 0.3, 10); /* 2호차: the right track blown off and lying out behind it in a curl, a road wheel off; burning on the engine deck */
-          for (let i = 0; i < 16; i++) { const t = i / 15, x = k2b.pos.x + 2.3 + Math.sin(t * 2.6) * 1.6, z = k2b.pos.z + 2.2 + t * 6.5; addMesh(boxGeo(0.62, 0.09, 0.42), tr, x, 0.06 + Math.max(0, Math.sin(t * 9)) * 0.08, z, { rot: [rand(-0.15, 0.15), t * 1.4 + rand(-0.2, 0.2), rand(-0.15, 0.15)], dynamic: true }); }
-          addMesh(wheel, tr, k2b.pos.x + 3.6, 0.42, k2b.pos.z + 5.2, { rot: [0.3, 0.6, Math.PI / 2 - 0.4], dynamic: true }); addMesh(wheel, tr, k2b.pos.x + 1.4, 0.17, k2b.pos.z + 8.6, { rot: [Math.PI / 2, 0, 0.2], dynamic: true });
-          addEmitter(k2b.pos.clone().add(v3(0.3, 2.4, 1.6)), 'smoke', 1.4, 3); addEmitter(k2b.pos.clone().add(v3(0.6, 1.9, 1.8)), 'fire', 0.7, 10); }
+          for (let i = 0; i < 16; i++) { const t = i / 15, x = k2b.pos.x + 1.8 + Math.sin(t * 2.6) * 1.6, z = k2b.pos.z + 2.2 + t * 6.5; addMesh(boxGeo(0.62, 0.09, 0.42), tr, x, 0.06 + Math.max(0, Math.sin(t * 9)) * 0.08, z, { rot: [rand(-0.15, 0.15), t * 1.4 + rand(-0.2, 0.2), rand(-0.15, 0.15)], dynamic: true }); }
+          addMesh(wheel, tr, k2b.pos.x + 3.0, 0.42, k2b.pos.z + 5.2, { rot: [0.3, 0.6, Math.PI / 2 - 0.4], dynamic: true }); addMesh(wheel, tr, k2b.pos.x + 1.4, 0.17, k2b.pos.z + 8.6, { rot: [Math.PI / 2, 0, 0.2], dynamic: true });
+          addEmitter(k2b.pos.clone().add(v3(0.3, 2.0, 1.6)), 'smoke', 1.4, 3); addEmitter(k2b.pos.clone().add(v3(0.6, 1.65, 1.8)), 'fire', 0.7, 10); }
         const foes = [[-16.1, -1846, 0.04], [16.1, -1880, -0.03], [-16.0, -1897, -0.02], [16.1, -1830, 0.05]] /* tight on the shoulders (any further in and their wrecks stop the column after us), staggered, barely slewed so the hulls clear the noise walls */.map(([x, z, a]) => /* staggered up both shoulders, each slewed its own way; never in the lanes (their wrecks would block the column after us) */ new Vehicle('tank', x, z, { yaw: Math.PI + a, path: [[x, z + 3]], speed: 1.0, reload: rand(6, 9), hp: 4000, invuln: true, armed: true, range: 320, target: 'veh' }));
         for (const [x, z, r] of [[-11.8, -1870, 0.4], [10.6, -1882, -0.3], [-12.2, -1906, 2.6], [12.8, -1920, 2.9]]) carProp(x, z, r, 0x4a5560, true, Math.random() < 0.5);
         for (const [x, z] of [[-13.8, -1884], [13.9, -1858], [-14.2, -1918]]) sandbags(x, z, 3.4, Math.PI / 2);
