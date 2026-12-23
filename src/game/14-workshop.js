@@ -381,7 +381,7 @@ addEventListener('keydown', (e) => {
 /* the objective has just changed: if it is one of this phase's in-phase checkpoints (jumps) and further on than the last one, it becomes the checkpoint a death returns to */
 function jumpMark(text) {
   if (G.jumping || !G.mission) return; const ph = G.mission.phases[G.phaseI]; if (!ph || !ph.jumps) return; const key = G.missionIdx + ':' + G.phaseI, had = G.jumpCp && G.jumpCp.key === key ? G.jumpCp.j : -1;
-  ph.jumps.forEach((J, j) => { if (j > had && !J.until && J.obj && text.includes(J.obj)) { G.jumpCp = { key, j }; } });
+  ph.jumps.forEach((J, j) => { if (j > had && !J.until && J.obj && text.includes(J.obj)) { G.jumpCp = { key, j }; G.saveT = G.time; } });
   if (G.jumpCp && G.jumpCp.key === key && G.jumpCp.j > had) toast('체크포인트');
 }
 async function cpJump(mi, ph, j) {

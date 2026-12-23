@@ -53,7 +53,7 @@ function hgSampleMenu() {
     <div class="hg-b"><button id="hgFly">헬기 미션 (약 4분)</button><button id="hgWalk">걸어서 둘러보기</button></div>
     <div class="hg-q">그래픽 <button data-q="high">높음 (기존)</button><button data-q="ultra">최고 (새 렌더링)</button></div></div>`;
   document.body.appendChild(el);
-  const setQ = (q) => { SET.quality = q; store.set('tumen_set', SET); applyQuality(); el.querySelectorAll('[data-q]').forEach((b) => b.classList.toggle('on', b.dataset.q === q)); };
+  const setQ = (q) => { SET.gfx = SET.quality = q; store.set('tumen_set', SET); applyQuality(); el.querySelectorAll('[data-q]').forEach((b) => b.classList.toggle('on', b.dataset.q === q)); };
   if (!store.get('hg_q_set', false)) { setQ('ultra'); store.set('hg_q_set', true); } else setQ(SET.quality === 'low' ? 'high' : SET.quality);
   el.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => setQ(b.dataset.q)));
   const go = (ph) => { el.hidden = true; initAudio(); startMission(idx, ph); };

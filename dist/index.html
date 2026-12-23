@@ -7,7 +7,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Do+Hyeon&family=Jua&family=IBM+Plex+Mono:wght@400;600&family=Share+Tech+Mono&family=Nanum+Gothic+Coding:wght@400;700&family=Noto+Sans+KR:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Do+Hyeon&family=Jua&family=IBM+Plex+Mono:wght@400;600&family=Share+Tech+Mono&family=Nanum+Gothic+Coding:wght@400;700&family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
 <style>
 /* Layout: full-bleed canvas; HUD pinned to corners like a field instrument; menus are left-aligned dossier panels over the live scene */
 :root{
@@ -158,8 +158,6 @@ body.cine #hud>*:not(#subs):not(#flash):not(#ringfx):not(#dmgvig){opacity:0!impo
 #card div.l{font-family:var(--f-term);font-size:clamp(20px,2vw,28px);line-height:1.38;color:#c8efb8;min-height:1.38em;text-shadow:0 0 7px rgba(140,255,120,.35),0 2px 3px #000;font-weight:700}
 #cardWho{color:var(--khaki)!important}
 #cardFoe{color:#e0705a!important}
-#mDetail{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.62);padding:16px}
-#mDetail[hidden]{display:none!important}
 #gsight{position:fixed;left:50%;top:50%;width:120px;height:120px;transform:translate(-50%,-50%);pointer-events:none;opacity:0;transition:opacity .2s;filter:drop-shadow(0 0 2px rgba(0,0,0,.8))}
 #gsight circle,#gsight path{stroke:#b8f070}#gsight circle[r="2.2"]{fill:#b8f070;stroke:none}
 #gsight.on{opacity:.9}
@@ -196,64 +194,133 @@ body.guncam #game{filter:grayscale(1) contrast(1.25) brightness(1.08)}
 #hgMenu .hg-q{display:flex;gap:8px;align-items:center;color:var(--dim);font-size:14px;flex-wrap:wrap}
 #hgMenu .hg-q button{padding:7px 12px;background:transparent;border:1px solid var(--line);color:var(--dim);cursor:pointer}
 #hgMenu .hg-q button.on{border-color:var(--khaki);color:var(--snow)}
-.intel-panel{width:min(720px,100%);max-height:88vh;overflow-y:auto;background:rgba(10,13,11,.96);border:1px solid var(--line);padding:22px 24px}
-#intelBody{display:flex;flex-direction:column;gap:18px;margin:6px 0 18px}
-#intelBody h3{font-size:12px;letter-spacing:.18em;color:var(--khaki);margin:0 0 8px;font-weight:700}
-#intelBody .in-sit{font-size:16px;line-height:1.6;color:var(--snow)}
-#intelBody .in-bg{font-size:14px;line-height:1.6;color:var(--dim);border-left:2px solid var(--line);padding-left:10px}
-#intelBody .in-meta{font-size:13px;color:var(--dim)}
-#intelBody .in-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
-#intelBody .in-p{border:1px solid var(--line);padding:10px 12px;min-width:0}
-#intelBody .in-p.me{border-color:var(--khaki)}
-#intelBody .in-p b{display:block;font-size:15px;color:var(--snow)}
-#intelBody .in-p span{display:block;font-size:12px;color:var(--khaki);margin:2px 0 6px}
-#intelBody .in-p p{margin:0;font-size:13px;line-height:1.5;color:var(--dim)}
-#mDetail .md-box{width:min(560px,100%);background:#111612;border:1px solid rgba(214,196,140,.35);border-left:4px solid var(--khaki);padding:22px 24px;box-shadow:0 18px 50px rgba(0,0,0,.6)}
-#mDetail h2{margin:4px 0 10px}
-#mDetail .md-desc{margin:0 0 14px;line-height:1.6;color:var(--snow)}
-#mDetail .md-meta{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin:0 0 18px;font-family:var(--f-mono);font-size:13px}
-#mDetail .md-meta dt{color:var(--khaki)}
-#mDetail .md-meta dd{margin:0;color:var(--snow)}
-#mDetail .md-btns{display:flex;gap:10px;flex-wrap:wrap}
-#mDetail .md-go{background:var(--khaki);color:#111;border:0;padding:10px 22px;font-weight:700;cursor:pointer}
+/* ---------- menus ----------
+   One size rules them all: 1rem is a hundredth of the screen's width (or its 16:9 part), so every menu is the same picture on a 1366 laptop
+   and on a 4K screen. The live scene stays behind: .veil (its own layer, so it can fade out after the text has gone) blurs and darkens it */
+html{font-size:clamp(10.5px,min(1vw,1.7778vh),30px)}body{font-size:16px}
+#veil{position:fixed;inset:0;z-index:9;opacity:0;visibility:hidden;transition:opacity .22s ease,visibility 0s .22s;pointer-events:none}
+body.menuOn #veil{opacity:1;visibility:visible;transition:opacity .28s ease}
+body.menuOn[data-scr=menu] #veil{background:linear-gradient(90deg,rgba(6,8,8,.94) 0,rgba(6,8,8,.8) 32%,rgba(6,8,8,.12) 70%,rgba(6,8,8,.05) 100%)}
+#veil{background:linear-gradient(90deg,rgba(9,11,10,.92) 0,rgba(9,11,10,.82) 60%,rgba(9,11,10,.62) 100%);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+body[data-scr=menu] #veil{-webkit-backdrop-filter:none;backdrop-filter:none}
+body[data-scr=pause] #veil,body[data-scr=fail] #veil,body[data-scr=done] #veil{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);background:linear-gradient(90deg,rgba(8,10,9,.96) 0,rgba(8,10,9,.88) 30%,rgba(8,10,9,.34) 62%,rgba(8,10,9,.16) 100%),linear-gradient(0deg,rgba(8,10,9,.9) 0,transparent 36%)}
+body[data-scr=fail] #veil{background:linear-gradient(90deg,rgba(14,5,4,.96) 0,rgba(16,6,5,.88) 30%,rgba(30,6,4,.5) 62%,rgba(40,6,4,.34) 100%)}
+body.menuOn #hud,body.menuOn #clickLock,body.menuOn #card,body.menuOn #skipUI,body.menuOn #letterbox,body.menuOn #gcam,body.menuOn #hgWarn,body.menuOn #hgMark,body.menuOn #fpsBox{visibility:hidden!important}
+.screen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;padding:0 max(6rem,env(safe-area-inset-right)) 0 max(6rem,env(safe-area-inset-left));color:var(--snow)}
+.screen button,.ask button{background:none;border:0;padding:0;font-family:var(--f-body);text-align:left}
+.screen h1,.screen h2.big{font-family:var(--f-display);font-weight:400;line-height:1;margin:0;color:#f1eee4;white-space:nowrap}
+.m-kick{font-size:1.25rem;font-weight:700;color:var(--amber);line-height:1.3;margin-bottom:.4rem}
+.m-sub{font-size:1.25rem;color:#cfccc1;margin-top:1rem}
+@keyframes mIn{from{opacity:0;transform:translateX(-1.4rem)}}
+@keyframes mUp{from{opacity:0;transform:translateY(1rem)}}
+.screen .in{animation:mIn .34s cubic-bezier(.2,.8,.3,1) both;animation-delay:calc(var(--i,0)*36ms)}
+.screen .up{animation:mUp .4s cubic-bezier(.2,.8,.3,1) both;animation-delay:.12s}
 
-/* ---------- menus ---------- */
-.screen{position:fixed;inset:0;z-index:10;display:flex;align-items:stretch;background:linear-gradient(90deg,rgba(6,8,7,.92) 0%,rgba(6,8,7,.75) 40%,rgba(6,8,7,.1) 75%);padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
-.panel{width:min(520px,100%);padding-block:clamp(28px,8vh,80px);padding-left:clamp(0px,5vw,64px);display:flex;flex-direction:column;gap:20px;overflow:auto}
-.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.28em;color:var(--amber)}
-h1.logo{font-family:var(--f-display);font-weight:400;font-size:clamp(64px,11vw,128px);line-height:.92;margin:0;letter-spacing:-.01em;text-wrap:balance}
-h1.logo small{display:block;font-family:var(--f-mono);font-size:14px;letter-spacing:.42em;color:var(--dim);margin-top:14px;font-weight:400}
-h2{font-family:var(--f-display);font-weight:400;font-size:40px;margin:0}
-.menu-list{display:flex;flex-direction:column;gap:2px;margin-top:20px}
-.mbtn{display:flex;align-items:baseline;gap:14px;text-align:left;background:none;border:0;padding:10px 0;font-size:22px;font-weight:500;color:var(--dim);border-left:2px solid transparent;padding-left:14px;transition:color .15s,border-color .15s,padding .15s}
-.mbtn:hover,.mbtn:focus-visible{color:var(--snow);border-color:var(--amber);padding-left:20px;outline:none}
-.mbtn span{font-family:var(--f-mono);font-size:12px;color:var(--amber);letter-spacing:.1em}
-.foot{margin-top:auto;font-family:var(--f-mono);font-size:11px;color:var(--dim);line-height:1.7;letter-spacing:.04em}
-#missionList{display:flex;flex-direction:column;gap:2px}
-#missionList h3{font-family:var(--f-mono);font-size:12px;letter-spacing:.24em;color:var(--amber);font-weight:400;margin:18px 0 6px}
-.mrow{display:grid;grid-template-columns:76px 1fr;grid-template-areas:"num title" "num meta";column-gap:12px;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:10px 4px}
-.mrow:hover,.mrow:focus-visible{background:rgba(240,180,60,.08);outline:none}
-.mnum{grid-area:num;font-family:var(--f-mono);font-size:11px;color:var(--dim);letter-spacing:.06em;padding-top:5px}
-.mtitle{grid-area:title;font-size:19px;font-weight:700}
-.mmeta{grid-area:meta;font-family:var(--f-mono);font-size:11px;color:var(--dim)}
-.mwho{display:none}
-.mrow.done .mtitle::after{content:"  완료";font-family:var(--f-mono);font-size:11px;color:var(--ally);font-weight:400}
-.field{display:grid;grid-template-columns:120px 1fr 56px;align-items:center;gap:12px;font-size:15px}
-.field output{font-family:var(--f-mono);font-size:13px;text-align:right;color:var(--dim)}
-input[type=range]{accent-color:var(--amber);width:100%}
-.seg{display:flex;gap:6px;flex-wrap:wrap}.seg button{background:rgba(255,255,255,.04);border:1px solid var(--line);padding:6px 12px;font-size:14px;color:var(--dim)}
-.seg button.on{border-color:var(--amber);color:var(--snow)}
-.back{align-self:flex-start;background:none;border:1px solid var(--line);padding:8px 16px;font-size:14px;color:var(--dim)}
-.back:hover{color:var(--snow);border-color:var(--snow)}
-.ctl{display:grid;grid-template-columns:max-content 1fr;gap:10px 18px;font-size:15px;align-items:center}
-.ctl dt{text-align:right}.ctl dd{margin:0;color:var(--dim)}
-#doneStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line)}
-#doneStats div{background:rgba(10,12,11,.9);padding:12px 14px;display:flex;flex-direction:column;gap:2px}
-#doneStats span{font-size:12px;color:var(--dim)}#doneStats b{font-family:var(--f-mono);font-size:26px;font-variant-numeric:tabular-nums}
-.tip{font-size:15px;color:var(--dim);border-left:2px solid var(--blood);padding-left:12px;line-height:1.6}
-#loading{position:fixed;inset:0;z-index:12;background:#000;display:flex;flex-direction:column;justify-content:flex-end;padding:0 0 14vh max(8vw,16px)}
-#loadLine{width:min(420px,70vw);height:2px;margin-top:18px;background:rgba(255,255,255,.14)}#loadBar{display:block;height:100%;width:0;background:var(--blood);transition:width .15s linear}
-#loadTitle{font-family:var(--f-display);font-size:48px}#loadSub{font-family:var(--f-mono);color:var(--dim);font-size:13px;margin-top:6px}
+/* the list with the amber band: one band, sliding under whichever line is chosen */
+.big-list{position:relative;margin:3.4rem -6rem 0;width:35rem;display:flex;flex-direction:column}
+.big-list .band{position:absolute;left:0;top:0;width:100%;height:4rem;background:var(--amber);clip-path:polygon(0 0,100% 0,calc(100% - 1.6rem) 100%,0 100%);transition:transform .17s cubic-bezier(.2,.8,.25,1),height .17s;transform:translateY(var(--y,0));height:var(--h,4rem)}
+.big-list button{position:relative;height:4rem;padding-left:6rem;font-size:1.65rem;font-weight:700;color:#d6d3c8;transition:color .12s;outline:none;transform-origin:6rem 50%}
+.big-list button>span{display:inline-block;transition:transform .17s cubic-bezier(.2,.8,.25,1);transform-origin:0 50%}
+.big-list button.sel{color:#14110a}.big-list button.sel>span{transform:scale(1.12);font-weight:900}
+.big-list button.low{height:3.2rem;font-size:1.3rem;color:#a19f94}.big-list button.low.sel{color:#14110a}
+.big-list button.first-low{margin-top:1.5rem}
+.keys{margin:auto 0 2.2rem;padding-top:1rem;display:flex;flex-wrap:wrap;gap:.6rem 1.9rem;font-size:1rem;color:#b5b2a7}
+.keys button,.keys span{font-size:1rem;color:inherit;display:inline-flex;align-items:center;gap:.5rem}
+.keys button:hover{color:#fff}
+.keys kbd,.ask kbd,.ctl kbd{font:700 .85rem var(--f-body);color:#f1eee4;border:1.5px solid rgba(241,238,228,.42);border-radius:.25rem;padding:.12rem .55rem;background:none;min-width:1rem;text-align:center}
+.m-corner{position:absolute;right:6rem;bottom:6.6rem;max-width:34rem;text-align:right}
+.m-corner b{display:block;font-size:2.15rem;font-weight:900;line-height:1.32;margin:.4rem 0 .7rem;word-break:keep-all;text-wrap:balance}
+.m-corner span{font-size:1.15rem;color:#cfccc1}
+#pause,#fail,#done{padding-top:min(5.6rem,9.5vh)}
+#menu{padding-top:min(6.4rem,11vh)}
+#menu h1{font-size:11rem;letter-spacing:-.02em}
+#menu .big-list{margin-top:2.6rem}
+#pauseTitle{font-size:calc(var(--k,1)*7.6rem);margin-top:.3rem!important}
+#failHead{font-size:6.6rem}#fail .m-kick{color:#ff6a58}
+#failTip{font-size:1.35rem;line-height:1.7;color:#ddd9ce;max-width:40rem;margin:1.6rem 0 0;word-break:keep-all}
+#doneTitle{font-size:calc(var(--k,1)*7rem);margin-top:.3rem!important}
+#doneStats{display:flex;gap:4rem;margin-top:2.6rem}#doneStats b{display:block;font-size:3.4rem;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}#doneStats span{font-size:1.1rem;color:#b5b2a7}
+
+/* pages: a heading, tabs, a body and the key line */
+.page{padding-top:min(3.3rem,5.6vh)}
+.page h1{font-size:3.9rem}
+.tabs{display:flex;gap:3.2rem;margin-top:1.6rem;border-bottom:2px solid rgba(241,238,228,.14);position:relative;flex:none}
+.tabs button{font-size:1.5rem;font-weight:700;color:#918f85;padding:0 0 .95rem;transition:color .15s;outline:none}
+.tabs button:hover{color:#d6d3c8}.tabs button.on{color:#f1eee4}
+.tabs i{position:absolute;bottom:-2px;left:0;height:.3rem;width:100px;background:var(--amber);transform-origin:0 0;transform:translateX(var(--x,0)) scaleX(var(--w,0));transition:transform .2s cubic-bezier(.2,.8,.25,1)}
+.cols{display:grid;grid-template-columns:minmax(0,54rem) minmax(0,29rem);justify-content:space-between;gap:3rem;margin-top:2.1rem;min-height:0;flex:0 1 auto}
+.row{display:flex;align-items:center;justify-content:space-between;height:4.5rem;border-bottom:1px solid rgba(241,238,228,.13);font-size:1.32rem;font-weight:500;color:#cfccc1;padding-right:1.4rem;position:relative}
+.row::before{content:"";position:absolute;left:-6rem;right:0;top:0;bottom:0;background:linear-gradient(90deg,rgba(240,180,60,.24),rgba(240,180,60,.05));box-shadow:inset .5rem 0 0 var(--amber);opacity:0;transform:translateX(-1.2rem);transition:opacity .14s,transform .18s cubic-bezier(.2,.8,.25,1)}
+.row.sel{color:#fff;font-weight:700}.row.sel::before{opacity:1;transform:none}
+.row>*{position:relative}
+.seg{display:flex;gap:.25rem}
+.seg button{font-size:1.06rem;font-weight:500;color:#b9b6ab;padding:.56rem 1.06rem;background:rgba(241,238,228,.08);transition:background .14s,color .14s;outline:none}
+.seg button:hover{background:rgba(241,238,228,.17);color:#fff}
+.seg button.on{background:#f1eee4;color:#12130f;font-weight:900}.row.sel .seg button.on{background:var(--amber)}
+.rng{display:flex;align-items:center;gap:1.2rem}
+.rng output{width:4rem;text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+.rng input{-webkit-appearance:none;appearance:none;width:19rem;height:2.4rem;margin:0;background:none;outline:none;cursor:pointer;--c:#f1eee4}
+.row.sel .rng input{--c:var(--amber)}
+.rng input::-webkit-slider-runnable-track{height:.4rem;background:linear-gradient(90deg,var(--c) var(--p),rgba(241,238,228,.18) var(--p))}
+.rng input::-webkit-slider-thumb{-webkit-appearance:none;width:.65rem;height:1.45rem;margin-top:-.525rem;background:var(--c);border:0;border-radius:0}
+.rng input::-moz-range-track{height:.4rem;background:linear-gradient(90deg,var(--c) var(--p),rgba(241,238,228,.18) var(--p))}
+.rng input::-moz-range-thumb{width:.65rem;height:1.45rem;background:var(--c);border:0;border-radius:0}
+.side h2{font-family:var(--f-body);font-size:2.1rem;font-weight:900;margin:0 0 .6rem;line-height:1.3}
+.side p{font-size:1.14rem;line-height:1.7;color:#c9c6bb;margin:0;word-break:keep-all}
+.pv{position:relative;width:100%;aspect-ratio:16/8.6;margin-bottom:1.35rem;outline:1px solid rgba(241,238,228,.16);background:#0c0e0d;overflow:hidden}
+.pv canvas{width:100%;height:100%;display:block}
+.pv .xh{position:absolute;left:50%;top:50%;--s:4px;--L:6px;--T:1.5px}
+.pv .xh i{position:absolute;background:#fff;box-shadow:0 0 2px #000}
+.pv .xh .t{left:calc(var(--T)/-2);bottom:var(--s);width:var(--T);height:var(--L)}.pv .xh .b{left:calc(var(--T)/-2);top:var(--s);width:var(--T);height:var(--L)}
+.pv .xh .l{top:calc(var(--T)/-2);right:var(--s);height:var(--T);width:var(--L)}.pv .xh .r{top:calc(var(--T)/-2);left:var(--s);height:var(--T);width:var(--L)}
+.pv .xh .d{left:-1px;top:-1px;width:2px;height:2px}
+.pv .ring{position:absolute;left:50%;top:50%;width:11rem;height:11rem;margin:-5.5rem;border-radius:50%;border:.75rem solid #0b0c0b;box-shadow:0 0 0 2px #26292a,0 0 0 40rem rgba(5,6,6,.55)}
+.pv .ring i{position:absolute;left:50%;top:50%;width:1rem;height:1rem;margin:-.5rem;border-radius:50%;background:#ff2a1a;box-shadow:0 0 .6rem rgba(255,50,30,.8)}
+.pv .lev{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:.45rem}
+.pv .lev i{width:.75rem;background:rgba(241,238,228,.16);transition:background .12s}.pv .lev i.on{background:var(--amber)}
+.side .stat{display:flex;margin-top:1.5rem;border-top:1px solid rgba(241,238,228,.14);padding-top:1.1rem}
+.side .stat div{flex:1}.side .stat b{display:block;font-size:2.1rem;font-weight:900;line-height:1.2;font-variant-numeric:tabular-nums}.side .stat span{font-size:1rem;color:#b5b2a7}
+.scr{overflow-y:auto;min-height:0;margin-left:-6rem;padding-left:6rem;scrollbar-width:thin;scrollbar-color:rgba(241,238,228,.3) transparent}
+#settings .cols{overflow:visible}#settings .side{max-height:100%;overflow:hidden}
+
+/* missions: the list on the left, the chosen one told on the right */
+#campaign .cols{flex:1 1 auto;grid-template-columns:minmax(0,40rem) minmax(0,42rem);margin-top:1.6rem;margin-bottom:1rem}
+#missionList h3{font-size:1.1rem;font-weight:700;color:var(--amber);margin:1.6rem 0 .3rem}#missionList h3:first-child{margin-top:0}
+#missionList .row{width:100%;height:4rem;padding:0 1.4rem 0 0;cursor:pointer;outline:none}
+#missionList .row span:first-child{font-size:1.4rem;font-weight:700}
+#missionList .row .mm{font-size:1rem;font-weight:400;color:#a9a79c;display:flex;gap:1rem;align-items:center}
+#missionList .row .ok{color:var(--ally);font-weight:700}
+#mInfo h2{font-family:var(--f-display);font-weight:400;font-size:calc(var(--k,1)*4.6rem);line-height:1.08;margin:.3rem 0 1.4rem;white-space:nowrap}
+#mInfo p{font-size:1.22rem;line-height:1.75}
+#mInfo dl{display:grid;grid-template-columns:max-content 1fr;gap:.5rem 1.6rem;font-size:1.1rem;margin:1.8rem 0 2.2rem}#mInfo dt{color:#a9a79c}#mInfo dd{margin:0;word-break:keep-all}
+.go{display:inline-flex!important;align-items:center;gap:1rem;height:3.9rem;padding:0 3.4rem 0 1.8rem!important;font-size:1.45rem;font-weight:900;color:#14110a;background:var(--amber)!important;clip-path:polygon(0 0,100% 0,calc(100% - 1.5rem) 100%,0 100%);transition:filter .12s,padding .16s}
+.go:hover{filter:brightness(1.12);padding-right:4rem!important}
+
+.ctl{display:grid;grid-template-columns:1fr 1fr;column-gap:7rem;margin-top:2.4rem}
+.ctl div{display:flex;align-items:center;gap:1.6rem;height:4.5rem;border-bottom:1px solid rgba(241,238,228,.13);font-size:1.25rem;color:#cfccc1}
+.ctl dt{width:15rem;display:flex;align-items:center;gap:.4rem;font-weight:700;color:#f1eee4;flex:none}.ctl kbd{font-size:1.1rem;padding:.2rem .7rem}
+.ctl dd{margin:0}
+
+#intelBody{margin-top:1.8rem;display:flex;flex-direction:column;gap:2rem;padding-bottom:1rem;padding-right:2rem}
+#intelBody h3{font-size:1.1rem;color:var(--amber);margin:0 0 .7rem;font-weight:700}
+#intelBody .in-sit{font-size:1.55rem;line-height:1.65;font-weight:500;color:var(--snow);max-width:62rem;word-break:keep-all}
+#intelBody .in-bg{font-size:1.15rem;line-height:1.7;color:#b5b2a7;max-width:62rem;word-break:keep-all}
+#intelBody .in-meta{font-size:1.1rem;color:#a9a79c;margin-top:.7rem}
+#intelBody .in-people{display:grid;grid-template-columns:repeat(auto-fill,minmax(25rem,1fr));gap:1.6rem 3rem}
+#intelBody .in-p{border-top:2px solid rgba(241,238,228,.2);padding-top:.9rem;min-width:0}#intelBody .in-p.me{border-color:var(--amber)}
+#intelBody .in-p b{font-size:1.45rem;font-weight:900;color:var(--snow);margin-right:.7rem}#intelBody .in-p span{font-size:1.05rem;color:#b5b2a7}
+#intelBody .in-p p{margin:.5rem 0 0;font-size:1.1rem;line-height:1.65;color:#c9c6bb;word-break:keep-all}
+
+/* asked once more before anything is lost */
+.ask{position:fixed;inset:0;z-index:11;display:flex;flex-direction:column;justify-content:center;padding:0 6rem;animation:askIn .16s ease both}
+@keyframes askIn{from{opacity:0}}body.asking .screen{visibility:hidden}
+.ask h2{font-family:var(--f-body);font-size:2.9rem;font-weight:900;margin:0 0 .8rem;line-height:1.3}.ask p{font-size:1.3rem;color:#cfccc1;margin:0}
+.ask .big-list{margin-top:2.4rem}
+#fpsBox{position:fixed;right:max(24px,env(safe-area-inset-right));top:4px;z-index:5;font:700 13px var(--f-mono);color:#d8f0c0;text-shadow:0 1px 2px #000,0 0 3px #000;pointer-events:none;font-variant-numeric:tabular-nums}
+@media (max-width:900px),(max-aspect-ratio:1/1){.cols,#campaign .cols{grid-template-columns:minmax(0,1fr)}#settings .side .pv{display:none}.screen{padding-left:1.6rem;padding-right:1.6rem}.big-list{margin-left:-1.6rem;margin-right:0;width:100%}.big-list button{padding-left:1.6rem}.m-corner{position:static;text-align:left;margin-top:2rem}.ctl{grid-template-columns:1fr}.scr{margin-left:-1.6rem;padding-left:1.6rem}.row::before{left:-1.6rem}.rng input{width:9rem}.screen{overflow-y:auto}#pauseTitle,#doneTitle,#failHead{white-space:normal}.ask{padding:0 1.6rem}}
+#loading{position:fixed;inset:0;z-index:12;background:#000;display:flex;flex-direction:column;justify-content:flex-end;padding:0 6rem 12vh}
+#loadLine{width:35rem;max-width:80vw;height:.3rem;margin-top:1.8rem;background:rgba(255,255,255,.14)}#loadBar{display:block;height:100%;width:0;background:var(--amber);transition:width .15s linear}
+#loadTitle{font-family:var(--f-display);font-size:5rem;line-height:1.1;color:#f1eee4}#loadSub{color:#cfccc1;font-size:1.25rem;margin-top:.8rem}
 #touchNote{position:fixed;left:16px;right:16px;bottom:16px;z-index:20;font-size:13px;color:var(--dim);text-align:center}
 @media (max-width:600px){.field{grid-template-columns:90px 1fr 46px}#minimap{width:120px;height:120px}#mag{font-size:32px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
@@ -341,98 +408,76 @@ input[type=range]{accent-color:var(--amber);width:100%}
 <div id="card" hidden><div id="cardNum"></div><div id="cardTitle"></div><div class="l" id="cardDate"></div><div class="l" id="cardPlace"></div><div class="l" id="cardWho"></div><div class="l" id="cardFoe"></div></div>
 <div id="loading" hidden><div id="loadTitle"></div><div id="loadSub"></div><div id="loadLine"><i id="loadBar"></i></div></div>
 
-<section id="menu" class="screen"><div class="panel">
-  <div class="eyebrow">2032. 01. 01 — 00:00 KST</div>
-  <h1 class="logo">WW3<small>WORLD WAR 3</small></h1>
-  <nav class="menu-list">
-    <button class="mbtn" id="btnStart">캠페인 시작</button>
-    <button class="mbtn" id="btnMissions">미션 선택</button>
-    <button class="mbtn" id="btnSettings">설정</button>
-    <button class="mbtn" id="btnControls">조작법</button>
-  </nav>
-  <div class="foot">통일 한국군 제12국경수비대 · 작전 기록<br>키보드와 마우스로 플레이 · 헤드폰 권장</div>
-</div></section>
+<div id="veil"></div>
+<section id="menu" class="screen">
+  <h1 class="in">WW3</h1>
+  <nav class="big-list"><i class="band"></i><button id="btnStart"><span>캠페인 시작</span></button><button id="btnMissions"><span>미션 선택</span></button><button id="btnSettings"><span>설정</span></button><button id="btnControls"><span>조작법</span></button></nav>
+  <div class="m-corner up"><div class="m-kick">다음 작전</div><b id="menuNext"></b><span id="menuNextSub"></span></div>
+  <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>선택</span><span><kbd>Enter</kbd>확인</span><span>키보드와 마우스로 플레이해요. 헤드폰을 권해요.</span></div>
+</section>
 
-<section id="campaign" class="screen" hidden><div class="panel">
-  <div class="eyebrow">작전 기록</div><h2>미션 선택</h2>
-  <div id="missionList"></div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="back" data-back>뒤로</button><button class="back" id="btnReset">기록 초기화</button></div>
-</div></section>
+<section id="campaign" class="screen page" hidden>
+  <h1 class="in">미션 선택</h1>
+  <div class="cols"><div id="missionList" class="scr"></div><div id="mInfo" class="side up"></div></div>
+  <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>선택</span><button data-act="ok"><kbd>Enter</kbd>작전 시작</button><button data-act="back"><kbd>Esc</kbd>뒤로</button><button id="btnReset">기록 초기화</button></div>
+</section>
 
-<section id="settings" class="screen" hidden><div class="panel">
-  <div class="eyebrow">설정</div><h2>설정</h2>
-  <label class="field">마우스 감도<input type="range" id="setSens" min="0.2" max="3" step="0.05"><output id="setSensV"></output></label>
-  <label class="field">효과음<input type="range" id="setVol" min="0" max="1" step="0.05"><output id="setVolV"></output></label>
-  <label class="field">음악<input type="range" id="setMusic" min="0" max="1" step="0.05"><output id="setMusicV"></output></label>
-  <label class="field">밝기<input type="range" id="setBright" min="0.6" max="1.6" step="0.05"><output id="setBrightV"></output></label>
-  <label class="field">기본 시야각<input type="range" id="setFov" min="60" max="95" step="1"><output id="setFovV"></output></label>
-  <div class="field">난이도<div class="seg" id="setDiff"><button>신병</button><button>정규군</button><button>역전용사</button></div><span></span></div>
-  <div class="field">정조준 방식<div class="seg" id="setAds"><button>토글</button><button>누르고 있기</button></div><span></span></div>
-  <label class="field">조준선 크기<input type="range" id="setXh" min="0" max="1" step="0.05"><output id="setXhV"></output></label>
-  <label class="field">도트사이트 점 크기<input type="range" id="setRdot" min="0" max="1" step="0.05"><output id="setRdotV"></output></label>
-  <div class="field">조준선 가운데 점<div class="seg" id="setDot"><button>켜기</button><button>끄기</button></div><span></span></div>
-  <div class="field">총격 불꽃 효과<div class="seg" id="setSpark"><button>켜기</button><button>끄기</button></div><span></span></div>
-  <div class="field">그래픽<div class="seg" id="setQual"><button>낮음</button><button>높음</button><button>최고</button></div><span></span></div>
-  <button class="back" data-back>뒤로</button>
-</div></section>
+<section id="settings" class="screen page" hidden>
+  <h1 class="in">설정</h1>
+  <div class="tabs" id="setTabs"></div>
+  <div class="cols"><div id="setRows"></div><div class="side up" id="setSide"></div></div>
+  <div class="keys"><button data-act="next"><kbd>Q</kbd><kbd>E</kbd>탭 이동</button><span><kbd>←</kbd><kbd>→</kbd>값 바꾸기</span><button data-act="def"><kbd>R</kbd>이 항목 기본값으로</button><button data-act="back"><kbd>Esc</kbd>뒤로</button></div>
+</section>
 
-<section id="controls" class="screen" hidden><div class="panel">
-  <div class="eyebrow">조작법</div><h2>조작법</h2>
+<section id="controls" class="screen page" hidden>
+  <h1 class="in">조작법</h1>
   <dl class="ctl">
-    <dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>이동</dd>
-    <dt>마우스</dt><dd>조준 · 좌클릭 사격 · 우클릭 정조준</dd>
-    <dt><kbd>Shift</kbd></dt><dd>달리기 (누르고 있는 동안)</dd>
-    <dt>우클릭</dt><dd>정조준 (기본 토글 · 설정에서 변경)</dd>
-    <dt><kbd>C</kbd></dt><dd>앉기 / 일어서기</dd>
-    <dt><kbd>Space</kbd></dt><dd>점프</dd>
-    <dt><kbd>R</kbd></dt><dd>재장전</dd>
-    <dt><kbd>G</kbd></dt><dd>수류탄 투척</dd>
-    <dt><kbd>V</kbd></dt><dd>근접 공격</dd>
-    <dt><kbd>F</kbd></dt><dd>상호작용 · 줍기</dd>
-    <dt><kbd>1</kbd>–<kbd>4</kbd> · 휠 · <kbd>Q</kbd></dt><dd>무기 교체</dd>
-    <dt><kbd>N</kbd></dt><dd>야간투시경 (해당 미션)</dd>
-    <dt><kbd>Esc</kbd></dt><dd>일시정지</dd>
+    <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>이동</dd></div>
+    <div><dt>마우스 왼쪽</dt><dd>사격</dd></div>
+    <div><dt><kbd>Shift</kbd></dt><dd>누르고 있는 동안 달리기</dd></div>
+    <div><dt>마우스 오른쪽</dt><dd>정조준 (방식은 설정에서 변경)</dd></div>
+    <div><dt><kbd>C</kbd></dt><dd>앉기, 일어서기</dd></div>
+    <div><dt><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><kbd>4</kbd></dt><dd>무기 고르기</dd></div>
+    <div><dt><kbd>Space</kbd></dt><dd>점프</dd></div>
+    <div><dt><kbd>Q</kbd> 또는 휠</dt><dd>다음 무기</dd></div>
+    <div><dt><kbd>R</kbd></dt><dd>재장전</dd></div>
+    <div><dt><kbd>N</kbd></dt><dd>야간투시경 (있는 미션에서)</dd></div>
+    <div><dt><kbd>G</kbd></dt><dd>수류탄</dd></div>
+    <div><dt><kbd>F</kbd></dt><dd>상호작용, 줍기</dd></div>
+    <div><dt><kbd>V</kbd></dt><dd>근접 공격</dd></div>
+    <div><dt><kbd>Esc</kbd></dt><dd>일시정지</dd></div>
   </dl>
-  <button class="back" data-back>뒤로</button>
-</div></section>
+  <div class="keys"><button data-act="back"><kbd>Esc</kbd>뒤로</button></div>
+</section>
 
-<section id="pause" class="screen" hidden><div class="panel">
-  <div class="eyebrow">일시정지</div><h2 id="pauseTitle"></h2>
-  <nav class="menu-list">
-    <button class="mbtn" id="btnResume">계속하기</button>
-    <button class="mbtn" id="btnRestartCp">체크포인트부터 다시</button>
-    <button class="mbtn" id="btnRestart">미션 처음부터</button>
-    <button class="mbtn" id="btnIntel">작전 정보</button>
-    <button class="mbtn" id="btnPauseSettings">설정</button>
-    <button class="mbtn" id="btnQuit">메인 메뉴로</button>
-  </nav>
-</div></section>
+<section id="pause" class="screen" hidden>
+  <div class="m-kick in">일시정지</div><h1 id="pauseTitle" class="in"></h1><div class="m-sub in" id="pauseSub"></div>
+  <nav class="big-list"><i class="band"></i><button id="btnResume"><span>계속하기</span></button><button id="btnRestartCp"><span>체크포인트부터 다시</span></button><button id="btnIntel"><span>작전 정보</span></button><button id="btnPauseSettings"><span>설정</span></button><button id="btnRestart" class="low first-low"><span>미션 처음부터</span></button><button id="btnQuit" class="low"><span>메인 메뉴로</span></button></nav>
+  <div class="m-corner up"><div class="m-kick">현재 목표</div><b id="pauseObj"></b><span id="pauseSave"></span></div>
+  <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>선택</span><span><kbd>Enter</kbd>확인</span><button data-act="back"><kbd>Esc</kbd>계속하기</button></div>
+</section>
 
-<section id="intel" class="screen" hidden><div class="panel intel-panel">
-  <div class="eyebrow">작전 정보</div><h2 id="intelTitle"></h2>
-  <div id="intelBody"></div>
-  <button class="back" data-back>뒤로</button>
-</div></section>
+<section id="intel" class="screen page" hidden>
+  <h1 class="in" id="intelTitle"></h1>
+  <div id="intelBody" class="scr"></div>
+  <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>넘겨 보기</span><button data-act="back"><kbd>Esc</kbd>뒤로</button></div>
+</section>
 
-<section id="fail" class="screen" hidden><div class="panel">
-  <div class="eyebrow" style="color:var(--blood)">작전 실패</div><h2 id="failHead">전사했습니다</h2>
-  <p class="tip" id="failTip"></p>
-  <nav class="menu-list">
-    <button class="mbtn" id="btnRetry">체크포인트부터 다시</button>
-    <button class="mbtn" id="btnRetryStart">미션 처음부터</button>
-    <button class="mbtn" id="btnFailQuit">메인 메뉴로</button>
-  </nav>
-</div></section>
+<section id="fail" class="screen" hidden>
+  <div class="m-kick in" id="failKick"></div><h1 id="failHead" class="in">전사했습니다</h1>
+  <p id="failTip" class="in"></p>
+  <nav class="big-list"><i class="band"></i><button id="btnRetry"><span>체크포인트부터 다시</span></button><button id="btnRetryStart" class="low first-low"><span>미션 처음부터</span></button><button id="btnFailQuit" class="low"><span>메인 메뉴로</span></button></nav>
+  <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>선택</span><span><kbd>Enter</kbd>확인</span></div>
+</section>
 
-<section id="done" class="screen" hidden><div class="panel">
-  <div class="eyebrow" id="doneNum"></div><h2 id="doneTitle"></h2>
-  <div class="eyebrow" style="color:var(--ally)">임무 완료</div>
-  <div id="doneStats"></div>
-  <nav class="menu-list">
-    <button class="mbtn" id="btnNext">다음 미션</button>
-    <button class="mbtn" id="btnDoneMenu">메인 메뉴로</button>
-  </nav>
-</div></section>
+<section id="done" class="screen" hidden>
+  <div class="m-kick in">임무 완료, <span id="doneNum"></span></div><h1 id="doneTitle" class="in"></h1>
+  <div id="doneStats" class="in"></div>
+  <nav class="big-list"><i class="band"></i><button id="btnNext"><span>다음 미션</span></button><button id="btnDoneMenu" class="low first-low"><span>메인 메뉴로</span></button></nav>
+  <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>선택</span><span><kbd>Enter</kbd>확인</span></div>
+</section>
+<div id="ask" class="ask" hidden><h2 id="askQ"></h2><p id="askP"></p><nav class="big-list"><i class="band"></i><button id="askNo"><span>취소</span></button><button id="askYes" class="low first-low"><span></span></button></nav></div>
+<div id="fpsBox" hidden></div>
 <div id="touchNote" hidden>이 게임은 키보드와 마우스가 있는 PC에서 플레이할 수 있어요.</div>
 
 <script type="module">
@@ -3947,7 +3992,7 @@ const store = {
 };
 class Abort extends Error { constructor() { super('abort'); } }
 
-const SET = Object.assign({ sens: 1, vol: 0.8, music: 0.5, quality: 'high', fov: 75, diff: 1, adsToggle: true, xhair: 0.5, xdot: true, rdot: 0.3, sparks: true, bright: 1 }, store.get('tumen_set', {}));
+const SET = Object.assign({ sens: 1, vol: 0.8, music: 0.5, quality: 'high', fov: 75, diff: 1, adsToggle: true, xhair: 0.5, xdot: true, rdot: 0.3, sparks: true, bright: 1, gfx: 'auto', auto: null, fps: false }, store.get('tumen_set', {})); /* gfx: what the player picked; quality: what it comes to now (11b-auto-quality.js) */
 const DIFF = [
   { name: '신병', dmg: 0.45, acc: 0.6 },
   { name: '정규군', dmg: 1, acc: 1 },
@@ -3969,8 +4014,9 @@ renderer.autoClear = false;
 renderer.debug.checkShaderErrors = !!window.__shaderCheck; /* asking the driver for its log stops the game until the program is done (0.1 s each time something new shows); the test tools turn it on */
 renderer.shadowMap.enabled = SET.quality !== 'low';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const QK = { k: 1 }; /* the automatic setting's share of the full resolution (11b-auto-quality.js) */
 function applyQuality() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, SET.quality === 'low' ? 1 : SET.quality === 'ultra' ? 1.0 : 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, SET.quality === 'low' ? 1 : SET.quality === 'ultra' ? 1.0 : 1.5) * QK.k);
   renderer.shadowMap.enabled = SET.quality !== 'low';
 }
 applyQuality();
@@ -5066,6 +5112,7 @@ const SFX = {
   pin() { tone({ dur: 0.05, f: 3200, type: 'triangle', gain: 0.12 }); tone({ t: 0.1, dur: 0.05, f: 2800, type: 'triangle', gain: 0.1 }); },
   radio() { tone({ dur: 0.06, f: 1300, type: 'square', gain: 0.05, wet: 0 }); noiseBurst({ dur: 0.18, f: 2500, type: 'bandpass', q: 0.6, gain: 0.08, wet: 0 }); },
   ui() { tone({ dur: 0.05, f: 720, type: 'triangle', gain: 0.08, wet: 0 }); },
+  uiMove() { tone({ dur: 0.03, f: 410, type: 'triangle', gain: 0.045, wet: 0 }); },
   uiOk() { tone({ dur: 0.08, f: 520, type: 'triangle', gain: 0.1, wet: 0 }); tone({ t: 0.07, dur: 0.12, f: 780, type: 'triangle', gain: 0.1, wet: 0 }); },
   type() { noiseBurst({ dur: 0.02, f: 3000, type: 'bandpass', q: 2, gain: 0.06, wet: 0 }); },
   objective() { tone({ dur: 0.15, f: 660, type: 'sine', gain: 0.12 }); tone({ t: 0.12, dur: 0.25, f: 990, type: 'sine', gain: 0.12 }); },
@@ -11032,7 +11079,7 @@ function makeS() {
     stop(u) { const i = G.updaters.indexOf(u); if (i >= 0) G.updaters.splice(i, 1); },
     checkpoint() { toast('체크포인트'); },
     /* a checkpoint inside a phase: retrying resumes from step n of the same phase */
-    cp(n) { const key = G.missionIdx + ':' + G.phaseI; const had = G.cpSub && G.cpSub.key === key ? G.cpSub.v : 0; G.cpSub = { key, v: n }; if (n > had) toast('체크포인트'); },
+    cp(n) { const key = G.missionIdx + ':' + G.phaseI; const had = G.cpSub && G.cpSub.key === key ? G.cpSub.v : 0; G.cpSub = { key, v: n }; if (n > had) { G.saveT = G.time; toast('체크포인트'); } },
     cpGet() { return G.cpSub && G.cpSub.key === G.missionIdx + ':' + G.phaseI ? G.cpSub.v : 0; },
     ammoCrate(x, z) { const y = G.groundAt(x, z), tk = G.token; /* the hint waits until we are near the crate (a crate 4 km off announced on a restart only confused) */
       const say = () => tut('ammo', '<b>탄약 상자</b>(노란 마름모)에서 <kbd>F</kbd> — 탄약과 수류탄이 가득 차요.', v3(x, y + 0.8, z), 8);
@@ -12304,7 +12351,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   if (m.id === 'p' && phase === 0 && !G.testMode && !window.__skipNews) { hideScreens(); await playNews(); if (tok !== G.token) return; }
   if (!keepSub || !G.cpSub || G.cpSub.key !== idx + ':' + phase) G.cpSub = null;
   if (!keepSub || !G.jumpCp || G.jumpCp.key !== idx + ':' + phase) G.jumpCp = null; /* the furthest in-phase checkpoint (phase.jumps) reached: a retry fast-forwards to it */
-  G.mission = m; G.missionIdx = idx; G.phaseI = phase;
+  G.mission = m; G.missionIdx = idx; G.phaseI = phase; G.saveT = 0; gfxOnLoad();
   if (G.ffwd) endFfwd(); if (G.onLeave) { G.onLeave(); G.onLeave = null; } if (G.envReset) { G.envReset(); G.envReset = null; } G.realism = false; G.skipHold = 0; G.sqMarks = null; G.gunCam = false; G.beatFov = 0; G.gunCamPod = null; G.gunCamCockpit = null; G.atBox = null; G.worryT = G.ammoT = G.praiseT = G.multiT = -99; G.killTimes = []; G.chats = 0; G.inCredits = false; { const cr = $('credits'); if (cr) { cr.hidden = true; cr.classList.remove('on'); } }
   G.strikeMode = null; G.desigHook = null; G.strictDetour = false; G.m7war = null; G.camTilt = null; G.rideMiss = false; G.lookAt = null; G.lookK = 0; G.viewAir = null; G.camHook = null; G.m7radio = null; G.m7squads = null; G.m7sqOn = false; G.m7sky = false; G.smash = null; G.ridersName = null; G.armorFree = false; G.armorHold = false; G.vehWalls = false; G.swayMul = 1; G.vehSlope = false; G.seoulCollapse = null; G.crush = []; G.crushOn = false; G.crushers = [];
   for (const v of AU.jets || []) v.stop(); AU.jets = [];
@@ -12363,7 +12410,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
     else toast('체크포인트');
     for (let i = phase; i < m.phases.length; i++) {
       const ph = m.phases[i];
-      if (i > phase) { G.phaseI = i; if ((ph.world || 'A') !== G.worldKey) { await rebuildWorld(m, ph.world || 'A', S); warmShaders.keys = null; await preloadScene(tok); if (tok !== G.token) return; } else S.checkpoint(); }
+      if (i > phase) { G.phaseI = i; if ((ph.world || 'A') !== G.worldKey) { await rebuildWorld(m, ph.world || 'A', S); warmShaders.keys = null; await preloadScene(tok); if (tok !== G.token) return; } else S.checkpoint(); G.saveT = G.time; }
       if (i > phase) S.later(0.2, warmShaders);
       await m.phases[i].run(S);
     }
@@ -12466,9 +12513,9 @@ function missionComplete() {
   const m = G.mission; progress[m.id] = true; store.set('tumen_prog', progress);
   const s = G.stats; const acc = s.shots ? Math.round(s.hits / s.shots * 100) : 0;
   $('doneTitle').textContent = m.title; $('doneNum').textContent = m.num;
-  $('doneStats').innerHTML = `<div><span>사살</span><b>${s.kills}</b></div><div><span>헤드샷</span><b>${s.heads}</b></div><div><span>명중률</span><b>${acc}%</b></div><div><span>난이도</span><b>${DIFF[SET.diff].name}</b></div>`;
+  $('doneStats').innerHTML = `<div><b>${s.kills}</b><span>사살</span></div><div><b>${s.heads}</b><span>헤드샷</span></div><div><b>${acc}%</b><span>명중률</span></div><div><b>${DIFF[SET.diff].name}</b><span>난이도</span></div>`;
   const next = MISSIONS[G.missionIdx + 1];
-  $('btnNext').hidden = !next || !!next.hidden; if (next) $('btnNext').textContent = `다음 · ${next.title}`;
+  $('btnNext').hidden = !next || !!next.hidden; if (next) $('btnNext').firstChild.textContent = `다음 작전, ${next.title}`;
   $('hud').hidden = true; showScreen('done'); stopMusic(); playMusic('sad');
 }
 /* the realism pass for every chapter (high / ultra): sky reflections into all materials, relief and gloss maps derived from each
@@ -12524,7 +12571,7 @@ const BIOS = {
 const FOE_BIO = { '볼코프': ['볼코프 대령', '러시아 제3전차사단장. 적군 사이에선 \'늑대\'로 불린다. 회령부터 무전에 계속 이름이 나왔다.'] };
 function renderIntel() {
   const m = G.mission || {}; const mi = MISSIONS.indexOf(m);
-  $('intelTitle').textContent = `${m.num || ''} · ${m.title || ''}`;
+  $('intelTitle').textContent = '작전 정보';
   const me = m.who || ''; const meName = (m.whoShort || '서한준');
   const seen = new Set([meName]); const people = [];
   const add = (full) => { const key = Object.keys(BIOS).find((k) => full.startsWith(k)); if (!key || seen.has(key)) return; seen.add(key); people.push([full, BIOS[key]]); };
@@ -12544,75 +12591,171 @@ function renderIntel() {
   if (foes.length) html += `<div><h3>적</h3><div class="in-people">${foes.join('')}</div></div>`;
   $('intelBody').innerHTML = html;
 }
-function pauseGame() { if (G.loading || G.mode !== 'play' || G.paused || G.inCredits || G.inVideo) return; /* never under a film: the pause screen would sit hidden beneath it and the game would hang on black */ G.paused = true; audioHold(true); showScreen('pause'); $('pauseTitle').textContent = G.mission ? G.mission.title : ''; MS.l = MS.r = false; }
+function pauseGame() { if (G.loading || G.mode !== 'play' || G.paused || G.inCredits || G.inVideo) return; /* never under a film: the pause screen would sit hidden beneath it and the game would hang on black */ G.paused = true; if (document.pointerLockElement) document.exitPointerLock(); audioHold(true); menuStack = []; MENU.back = {}; showScreen('pause'); MS.l = MS.r = false; }
 function resume() { lockPointer(); hideScreens(); G.paused = false; audioHold(false); }
 
 /* ---------------- menus ---------------- */
 const SCREENS = ['menu', 'campaign', 'settings', 'controls', 'pause', 'intel', 'fail', 'done'];
-function hideScreens() { for (const s of SCREENS) $(s).hidden = true; }
-function showScreen(id) { hideScreens(); $(id).hidden = false; }
+function hideScreens() { for (const s of SCREENS) $(s).hidden = true; $('ask').hidden = true; document.body.classList.remove('menuOn', 'asking'); }
+function showScreen(id) {
+  hideScreens(); $(id).hidden = false; document.body.dataset.scr = id; document.body.classList.add('menuOn'); MENU.at = performance.now();
+  $(id).querySelectorAll('.in').forEach((e, i) => e.style.setProperty('--i', i)); $(id).querySelectorAll('.big-list button').forEach((b, i) => { b.classList.add('in'); b.style.setProperty('--i', i + 2); });
+  if (id === 'menu') menuNextFill(); if (id === 'pause') pauseFill(); if (id === 'settings') settingsOpen();
+  if (id === 'fail') $('failKick').textContent = G.mission ? G.mission.title : ''; if (id === 'done') fitTitle($('doneTitle')); if (id === 'campaign') buildCampaignList();
+  const L = $(id).querySelector('.big-list'); if (L) listPick(L, MENU.back[id] || 0, true);
+}
+const MENU = { at: 0, back: {}, ask: null, tab: 0, row: 0, mi: -1, pv: null, pvT: 0 };
 let menuStack = [];
 function openScreen(id) { menuStack.push(SCREENS.find((s) => !$(s).hidden) || 'menu'); showScreen(id); SFX.ui(); }
-function menuBack() { const prev = menuStack.pop() || 'menu'; showScreen(prev); }
+function menuBack() { const prev = menuStack.pop() || 'menu'; showScreen(prev); MENU.back = {}; }
 function toMenu() {
   G.loading = false; $('loading').hidden = true;
   abortScripts(); eyesOff(); canvas.style.filter = ''; G.token++; G.mode = 'menu'; stopAllSounds(); G.paused = false; $('hud').hidden = true; document.body.classList.remove('cine'); G.nvg = false; canvas.classList.remove('nvg'); $('nvg').hidden = true;
   if (document.pointerLockElement) document.exitPointerLock();
-  buildMenuScene(); menuStack = []; showScreen('menu'); $('fade').style.opacity = 0;
+  buildMenuScene(); menuStack = []; MENU.back = {}; showScreen('menu'); $('fade').style.opacity = 0;
   if (AU.ctx) playMusic('title.mp3');
   if (G.onLeave) { G.onLeave(); G.onLeave = null; } if (G.envReset) { G.envReset(); G.envReset = null; } G.realism = false; if (G.onMenu) G.onMenu();
 }
-function showMissionDetail(i) {
-  const m = MISSIONS[i]; let d = $('mDetail'); if (!d) { d = document.createElement('div'); d.id = 'mDetail'; $('campaign').appendChild(d); }
-  d.innerHTML = `<div class="md-box"><div class="eyebrow">${m.act} · ${m.num}</div><h2>${m.title}</h2>
-    <p class="md-desc">${m.desc || '작전 설명 준비 중'}</p>
-    <dl class="md-meta"><dt>일시</dt><dd>${m.dateText}</dd><dt>장소</dt><dd>${m.place}</dd><dt>인물</dt><dd>${m.who}</dd>${m.foeText ? `<dt>적</dt><dd>${m.foeText}</dd>` : ''}</dl>
-    <div class="md-btns"><button class="md-go">작전 시작</button><button class="back md-close">닫기</button></div></div>`;
-  d.hidden = false; d.querySelector('.md-go').onclick = () => { SFX.uiOk(); d.hidden = true; startMission(i); };
-  d.querySelector('.md-close').onclick = () => { d.hidden = true; }; d.onclick = (e) => { if (e.target === d) d.hidden = true; };
+/* long mission names step down in size to stay on one line */
+function fitTitle(el) { const n = [...el.textContent].reduce((a, c) => a + (c === ' ' || c === '·' || c === '-' ? 0.45 : 1), 0); el.style.setProperty('--k', Math.min(1, 9.2 / Math.max(1, n)).toFixed(3)); }
+function nextMission() { const i = MISSIONS.findIndex((m) => !m.hidden && !/테스트/.test(m.act) && !progress[m.id]); return i < 0 ? MISSIONS.findIndex((m) => m.id === 'p') : i; }
+function menuNextFill() { const m = MISSIONS[nextMission()], any = Object.keys(progress).length > 0; $('btnStart').firstChild.textContent = any ? '이어하기' : '캠페인 시작'; $('menuNext').textContent = m.title; $('menuNextSub').textContent = m.dateText + ', ' + (m.placeShort || m.place); }
+function pauseFill() {
+  const m = G.mission || {}; $('pauseTitle').textContent = m.title || ''; fitTitle($('pauseTitle')); $('pauseSub').textContent = `${m.dateText || ''}, ${m.place || ''}`;
+  const o = $('objText').textContent.trim(); $('pauseObj').textContent = o || '지시를 기다리는 중'; const s = Math.max(0, G.time - (G.saveT || 0));
+  $('pauseSave').textContent = (s < 60 ? '방금 저장됨' : `마지막 저장 ${Math.floor(s / 60)}분 전`) + `, 난이도 ${DIFF[SET.diff].name}`;
 }
+
+/* ---- the list with the sliding band ---- */
+const listItems = (L) => [...L.querySelectorAll('button')].filter((b) => !b.hidden);
+function listPick(L, i, quiet) {
+  const B = listItems(L); if (!B.length) return; i = (i + B.length) % B.length; const was = B.findIndex((b) => b.classList.contains('sel')); if (was === i && !quiet) return;
+  L.querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b === B[i])); L.dataset.i = i; const band = L.querySelector('.band'); if (quiet) band.style.transition = 'none';
+  band.style.setProperty('--y', B[i].offsetTop + 'px'); band.style.setProperty('--h', B[i].offsetHeight + 'px'); if (quiet) { void band.offsetWidth; band.style.transition = ''; } else SFX.uiMove();
+}
+/* anything that throws progress away is asked about once more; the answer that changes nothing is the one already chosen */
+function askFirst(q, p, yes, fn) { MENU.ask = fn; $('askQ').textContent = q; $('askP').textContent = p; $('askYes').firstChild.textContent = yes; $('ask').hidden = false; document.body.classList.add('asking'); listPick($('ask').querySelector('.big-list'), 0, true); SFX.ui(); }
+function askClose() { $('ask').hidden = true; document.body.classList.remove('asking'); MENU.ask = null; }
+/* back to the last checkpoint: inside one long phase (북쪽으로's flight) the last in-phase one, not the phase start */
+function retryCp() { const J = G.jumpCp; if (J && J.key === G.missionIdx + ':' + G.phaseI) cpJump(G.missionIdx, G.phaseI, J.j); else startMission(G.missionIdx, G.phaseI, true); }
+
+/* ---- missions ---- */
 function buildCampaignList() {
-  const box = $('missionList'); box.innerHTML = '';
-  let act = null;
+  const box = $('missionList'); box.innerHTML = ''; let act = null; if (MENU.mi < 0) MENU.mi = nextMission();
   MISSIONS.forEach((m, i) => {
     if (m.hidden) return;
     if (m.act !== act) { act = m.act; const h = document.createElement('h3'); h.textContent = m.act; box.appendChild(h); }
-    const b = document.createElement('button'); b.className = 'mrow' + (progress[m.id] ? ' done' : '');
-    b.innerHTML = `<span class="mnum">${m.num}</span><span class="mtitle">${m.title}</span><span class="mmeta">${m.dateShort} · ${m.placeShort || m.place}</span><span class="mwho">${m.whoShort || ''}</span>`;
-    b.onclick = () => { SFX.uiOk(); showMissionDetail(i); };
-    box.appendChild(b);
+    const b = document.createElement('button'); b.className = 'row'; b.dataset.mi = i;
+    b.innerHTML = `<span>${m.title}</span><span class="mm">${m.dateShort || ''}${progress[m.id] ? '<span class="ok">완료</span>' : ''}</span>`;
+    b.onclick = () => { if (MENU.mi === i) missionGo(); else missionPick(i); }; box.appendChild(b);
   });
+  missionPick(MENU.mi, true);
 }
+function missionPick(i, quiet) {
+  const m = MISSIONS[i]; if (!m) return; MENU.mi = i; $('missionList').querySelectorAll('.row').forEach((r) => { const on = +r.dataset.mi === i; r.classList.toggle('sel', on); if (on) r.scrollIntoView({ block: 'nearest' }); });
+  const d = $('mInfo'); d.innerHTML = `<div class="m-kick">${m.num}</div><h2>${m.title}</h2><p>${m.desc || ''}</p>
+    <dl><dt>일시</dt><dd>${m.dateText}</dd><dt>장소</dt><dd>${m.place}</dd><dt>인물</dt><dd>${m.who}</dd>${m.foeText ? `<dt>적</dt><dd>${m.foeText}</dd>` : ''}</dl><button class="go">작전 시작</button>`;
+  fitTitle(d.querySelector('h2')); d.querySelector('.go').onclick = missionGo; if (!quiet) SFX.uiMove();
+}
+function missionGo() { SFX.uiOk(); initAudio(); startMission(MENU.mi); }
+
+/* ---- settings ---- */
+const pct = (v) => Math.round(v * 100) + '%', ONOFF = [[true, '켜기'], [false, '끄기']];
+const GFX_TXT = { auto: '이 컴퓨터가 60프레임을 지키도록 게임이 해상도를 스스로 맞춰요. 화질을 직접 고르면 그 값으로 고정돼요.', low: '그림자와 세밀한 재질을 빼고 가볍게 그려요. 느린 노트북에 맞아요.', medium: '그림자를 가까운 곳에만 넣어요. 높음보다 조금 가벼워요.', high: '그림자와 재질을 모두 넣어요. 해상도가 바뀌지 않아요.', ultra: '음영과 빛 번짐까지 넣은 가장 좋은 화질이에요. 좋은 그래픽카드가 필요해요.' };
+const OPTS = [['화면', [
+  { k: 'gfx', n: '그래픽', v: [['auto', '자동'], ['low', '낮음'], ['medium', '중간'], ['high', '높음'], ['ultra', '최고']], d: () => GFX_TXT[SET.gfx] + (gfxWaits() ? ' 그림자와 재질은 다음에 미션을 불러올 때 바뀌어요.' : ''), pv: 'scene', stat: true, f: () => gfxSet(SET.gfx) },
+  { k: 'bright', n: '밝기', r: [0.6, 1.6, 0.05], t: pct, d: '화면 전체의 밝기예요. 밤 미션이 너무 어두우면 올리세요.', pv: 'scene', f: () => { renderer.toneMappingExposure = (G.env.exposure || 1) * 1.12 * (G.nvg ? 2 : 1) * SET.bright; } },
+  { k: 'fov', n: '기본 시야각', r: [60, 95, 1], t: (v) => v + '°', d: '한눈에 보이는 넓이예요. 넓히면 옆이 더 보이고, 멀리 있는 것은 작아져요.', pv: 'scene', f: () => { if (!G.cut) { camera.fov = SET.fov; camera.updateProjectionMatrix(); updateParticleScale(); } } },
+  { k: 'sparks', n: '총격 불꽃 효과', v: ONOFF, d: '총구 불꽃과 총알이 튀는 불똥이에요. 끄면 눈이 편하고 조금 가벼워요.', pv: 'scene' },
+  { k: 'fps', n: '프레임 표시', v: ONOFF, d: '플레이 중 오른쪽 위에 초당 프레임 수와 해상도를 작게 보여 줘요.', pv: 'scene', stat: true, f: () => {} }]],
+['소리', [
+  { k: 'vol', n: '효과음', r: [0, 1, 0.05], t: pct, d: '총소리, 폭발, 대사와 무전의 크기예요.', pv: 'level', f: setVolumes },
+  { k: 'music', n: '음악', r: [0, 1, 0.05], t: pct, d: '배경 음악의 크기예요.', pv: 'level', f: setVolumes }]],
+['조작', [
+  { k: 'sens', n: '마우스 감도', r: [0.2, 3, 0.05], t: (v) => v.toFixed(2), d: '마우스를 움직일 때 시야가 도는 빠르기예요. 정조준하면 배율에 맞춰 저절로 느려져요.' },
+  { k: 'adsToggle', n: '정조준 방식', v: [[true, '토글'], [false, '누르고 있기']], d: () => SET.adsToggle ? '마우스 오른쪽 버튼을 한 번 누르면 조준하고, 다시 누르면 풀려요.' : '마우스 오른쪽 버튼을 누르고 있는 동안만 조준해요.' },
+  { k: 'xhair', n: '조준선 크기', r: [0, 1, 0.05], t: (v) => (v <= 0.01 ? '끔' : v.toFixed(2)), d: '화면 가운데 조준선의 크기예요. 0으로 내리면 꺼져요.', pv: 'xh' },
+  { k: 'xdot', n: '조준선 가운데 점', v: ONOFF, d: '조준선 한가운데의 작은 점이에요.', pv: 'xh' },
+  { k: 'rdot', n: '도트사이트 점 크기', r: [0, 1, 0.05], t: (v) => v.toFixed(2), d: '정조준할 때 조준경 안에 보이는 빨간 점의 크기예요.', pv: 'ring', f: () => { if (VM.dot) VM.dot.scale.setScalar((0.25 + 1.25 * SET.rdot) * (VM.dotK || 1)); } }]],
+['게임', [
+  { k: 'diff', n: '난이도', v: DIFF.map((d, i) => [i, d.name]), d: () => ['적이 덜 정확하고, 맞아도 덜 아파요. 이야기를 편하게 즐길 때 골라요.', '기본 난이도예요.', '적이 더 정확하고, 몇 발만 맞아도 쓰러져요.'][SET.diff] }]]];
+const optDef = { sens: 1, vol: 0.8, music: 0.5, gfx: 'auto', fov: 75, diff: 1, adsToggle: true, xhair: 0.5, xdot: true, rdot: 0.3, sparks: true, bright: 1, fps: false };
+const optCur = () => OPTS[MENU.tab][1][MENU.row];
+function settingsOpen() {
+  const T = $('setTabs'); if (!T.children.length) { T.innerHTML = OPTS.map((o) => `<button>${o[0]}</button>`).join('') + '<i></i>'; T.querySelectorAll('button').forEach((b, i) => (b.onclick = () => tabPick(i))); }
+  tabPick(MENU.tab, true);
+}
+function tabPick(t, quiet) {
+  const n = OPTS.length; if (!quiet && t === MENU.tab) return; MENU.tab = (t + n) % n; MENU.row = 0; const T = $('setTabs'), B = [...T.querySelectorAll('button')];
+  B.forEach((b, i) => b.classList.toggle('on', i === MENU.tab)); T.lastChild.style.setProperty('--x', B[MENU.tab].offsetLeft + 'px'); T.lastChild.style.setProperty('--w', B[MENU.tab].offsetWidth / 100);
+  const box = $('setRows'); box.innerHTML = '';
+  OPTS[MENU.tab][1].forEach((o, i) => { const r = document.createElement('div'); r.className = 'row in'; r.style.setProperty('--i', i); r.innerHTML = `<span>${o.n}</span>`; r.onpointerenter = () => rowPick(i);
+    if (o.v) { const s = document.createElement('div'); s.className = 'seg'; for (const [v, t2] of o.v) { const b = document.createElement('button'); b.textContent = t2; b.tabIndex = -1; b.onclick = () => { rowPick(i, true); optSet(o, v); }; s.appendChild(b); } r.appendChild(s); }
+    else { const s = document.createElement('div'); s.className = 'rng'; s.innerHTML = `<input type="range" tabindex="-1" aria-label="${o.n}" min="${o.r[0]}" max="${o.r[1]}" step="${o.r[2]}"><output></output>`; const e = s.firstChild; e.oninput = () => { rowPick(i, true); optSet(o, +e.value, true); }; e.onchange = () => e.blur(); r.appendChild(s); }
+    box.appendChild(r); optShow(o, i); });
+  rowPick(0, true, true); if (!quiet) SFX.ui();
+}
+function optShow(o, i) { const r = $('setRows').children[i]; if (!r) return; const v = SET[o.k]; if (o.v) r.querySelectorAll('.seg button').forEach((b, j) => b.classList.toggle('on', o.v[j][0] === v)); else { const e = r.querySelector('input'); e.value = v; e.style.setProperty('--p', ((v - o.r[0]) / (o.r[1] - o.r[0]) * 100).toFixed(1) + '%'); r.querySelector('output').textContent = o.t(v); } }
+function rowPick(i, quiet, force) {
+  const n = OPTS[MENU.tab][1].length; i = (i + n) % n; if (i === MENU.row && !force) return; MENU.row = i; [...$('setRows').children].forEach((r, j) => r.classList.toggle('sel', j === i)); if (!quiet) SFX.uiMove(); sideFill(); }
+function sideFill() {
+  const o = optCur(), S = $('setSide'); MENU.pv = null; let h = '';
+  if (o.pv === 'level') h = '<div class="pv"><div class="lev">' + Array.from({ length: 20 }, (_, i) => `<i style="height:${16 + i * 3.1}%"></i>`).join('') + '</div></div>';
+  else if (o.pv) h = `<div class="pv"><canvas width="640" height="344"></canvas>${o.pv === 'xh' ? '<div class="xh"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>' : o.pv === 'ring' ? '<div class="ring"><i></i></div>' : ''}</div>`;
+  const cur = o.k === 'gfx' ? o.v.find((v) => v[0] === SET.gfx)[1] : o.n;
+  S.innerHTML = `${h}<h2>${cur}</h2><p></p>` + (o.stat ? '<div class="stat"><div><b id="stFps"></b><span>지금 프레임</span></div><div><b id="stRes"></b><span>지금 해상도</span></div></div>' : '');
+  MENU.pv = S.querySelector('.pv canvas'); MENU.pvT = 0; sideTick();
+}
+function sideTick() {
+  const o = optCur(), S = $('setSide'), v = SET[o.k]; S.querySelector('p').textContent = typeof o.d === 'function' ? o.d() : o.d; if (o.k === 'gfx') S.querySelector('h2').textContent = o.v.find((x) => x[0] === v)[1];
+  if (o.pv === 'level') S.querySelectorAll('.lev i').forEach((e, i) => e.classList.toggle('on', i < Math.round(v * 20)));
+  if (o.pv === 'xh') { const x = S.querySelector('.xh'), k = SET.xhair; x.style.visibility = k <= 0.01 ? 'hidden' : ''; x.style.setProperty('--s', 1.5 + 4 * k + 'px'); x.style.setProperty('--L', 2 + 8 * k + 'px'); x.style.setProperty('--T', 1 + k + 'px'); x.querySelector('.d').hidden = !SET.xdot; }
+  if (o.pv === 'ring') S.querySelector('.ring i').style.transform = `scale(${0.25 + 1.25 * v})`;
+  statTick();
+}
+function statTick() { const a = $('stFps'); if (a) { a.textContent = Math.round(fpsEl.v); $('stRes').textContent = `${renderer.domElement.width} × ${renderer.domElement.height}`; } }
+function optSet(o, v, slide) { if (SET[o.k] === v) return; SET[o.k] = v; store.set('tumen_set', SET); if (o.f) o.f(); optShow(o, OPTS[MENU.tab][1].indexOf(o)); if (o === optCur()) sideTick(); if (!slide) SFX.ui(); else if (o.k === 'vol' && performance.now() - (MENU.vt || 0) > 160) { MENU.vt = performance.now(); SFX.uiOk(); } }
+function optStep(d) { const o = optCur(); if (o.v) { const j = o.v.findIndex((x) => x[0] === SET[o.k]), n = clamp(j + d, 0, o.v.length - 1); optSet(o, o.v[n][0]); } else optSet(o, clamp(Math.round((SET[o.k] + d * o.r[2]) / o.r[2]) * o.r[2], o.r[0], o.r[1]), true); }
+/* called by the main loop right after a frame is drawn: the picture beside the settings is the game itself, as it is now */
+function menuPreview(now) { if (!MENU.pv || $('settings').hidden || now - MENU.pvT < 100) return; MENU.pvT = now; const c = MENU.pv, W = canvas.width, H = canvas.height, h = Math.min(H, W * c.height / c.width), w = h * c.width / c.height; try { c.getContext('2d').drawImage(canvas, (W - w) / 2, (H - h) / 2, w, h, 0, 0, c.width, c.height); } catch (e) {} statTick(); }
+
+/* ---- keys: every screen can be worked without the mouse ---- */
+function menuAct(a) {
+  const id = SCREENS.find((s) => !$(s).hidden);
+  if (a === 'back') { if (!$('ask').hidden) { askClose(); SFX.ui(); } else if (id === 'pause') resume(); else if (['campaign', 'settings', 'controls', 'intel'].includes(id)) { SFX.ui(); menuBack(); } }
+  else if (a === 'next') tabPick(MENU.tab + 1); else if (a === 'def') { const o = optCur(); optSet(o, optDef[o.k]); } else if (a === 'ok') missionGo();
+}
+addEventListener('keydown', (e) => {
+  if (!document.body.classList.contains('menuOn') || e.ctrlKey || e.altKey || e.metaKey || /^F\d/.test(e.code) || G.cpPanel || WS.open || ($('hgMenu') && !$('hgMenu').hidden) || !$('news').hidden || !$('loading').hidden) return;
+  const id = SCREENS.find((s) => !$(s).hidden), up = e.code === 'ArrowUp' || e.code === 'KeyW', dn = e.code === 'ArrowDown' || e.code === 'KeyS', lf = e.code === 'ArrowLeft' || e.code === 'KeyA', rt = e.code === 'ArrowRight' || e.code === 'KeyD', ok = e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space';
+  if (!(up || dn || lf || rt || ok || ['Escape', 'KeyQ', 'KeyE', 'KeyR', 'Tab'].includes(e.code))) return; e.preventDefault(); e.stopImmediatePropagation();
+  if (e.code === 'Escape') { if (!e.repeat && performance.now() - MENU.at > 250) menuAct('back'); return; } /* the Esc that opened the pause does not also close it */
+  const L = (!$('ask').hidden ? $('ask') : $(id)).querySelector('.big-list');
+  if (L) { const i = +(L.dataset.i || 0); if (up || dn) listPick(L, i + (up ? -1 : 1)); else if (ok && !e.repeat) { const b = listItems(L)[i]; if (b) b.click(); } return; }
+  if (id === 'settings') { if (up || dn) rowPick(MENU.row + (up ? -1 : 1)); else if (lf || rt) optStep(lf ? -1 : 1); else if (e.code === 'KeyQ') tabPick(MENU.tab - 1); else if (e.code === 'KeyE' || e.code === 'Tab') tabPick(MENU.tab + 1); else if (e.code === 'KeyR') menuAct('def'); }
+  else if (id === 'campaign') { if (up || dn) { const R = [...$('missionList').querySelectorAll('.row')].map((r) => +r.dataset.mi), i = R.indexOf(MENU.mi); missionPick(R[clamp(i + (up ? -1 : 1), 0, R.length - 1)]); } else if (ok && !e.repeat) missionGo(); }
+  else if (id === 'intel' && (up || dn)) $('intelBody').scrollBy({ top: up ? -140 : 140, behavior: 'smooth' });
+}, true);
 function bindMenus() {
-  $('btnStart').onclick = () => { initAudio(); const i = MISSIONS.findIndex((m) => !progress[m.id]); startMission(i < 0 ? 0 : i); };
-  $('btnStart').textContent = Object.keys(progress).length ? '이어하기' : '캠페인 시작';
-  $('btnMissions').onclick = () => { initAudio(); buildCampaignList(); openScreen('campaign'); };
-  $('btnSettings').onclick = () => { initAudio(); openScreen('settings'); };
-  $('btnControls').onclick = () => { initAudio(); openScreen('controls'); };
-  document.querySelectorAll('[data-back]').forEach((b) => (b.onclick = () => { SFX.ui(); menuBack(); }));
+  document.querySelectorAll('.big-list').forEach((L) => L.querySelectorAll('button').forEach((b) => { b.tabIndex = -1; b.addEventListener('pointermove', () => listPick(L, listItems(L).indexOf(b))); }));
+  document.querySelectorAll('[data-act]').forEach((b) => { b.tabIndex = -1; b.onclick = () => menuAct(b.dataset.act); });
+  $('btnStart').onclick = () => { initAudio(); SFX.uiOk(); startMission(nextMission()); };
+  $('btnMissions').onclick = () => { initAudio(); MENU.back.menu = 1; MENU.mi = -1; openScreen('campaign'); };
+  $('btnSettings').onclick = () => { initAudio(); MENU.back.menu = 2; openScreen('settings'); };
+  $('btnControls').onclick = () => { initAudio(); MENU.back.menu = 3; openScreen('controls'); };
   $('btnResume').onclick = () => resume();
-  $('btnRestartCp').onclick = () => startMission(G.missionIdx, G.phaseI, true);
-  $('btnRestart').onclick = () => startMission(G.missionIdx, 0);
-  $('btnPauseSettings').onclick = () => openScreen('settings');
-  $('btnIntel').onclick = () => { renderIntel(); openScreen('intel'); };
-  $('btnQuit').onclick = () => toMenu();
-  $('btnRetry').onclick = () => { const J = G.jumpCp; if (J && J.key === G.missionIdx + ':' + G.phaseI) cpJump(G.missionIdx, G.phaseI, J.j); else startMission(G.missionIdx, G.phaseI, true); }; /* inside one long phase (북쪽으로's flight) a death goes back to the last in-phase checkpoint, not to the phase start */
-  $('btnRetryStart').onclick = () => startMission(G.missionIdx, 0);
-  $('btnFailQuit').onclick = () => toMenu();
+  $('btnRestartCp').onclick = () => retryCp();
+  $('btnIntel').onclick = () => { MENU.back.pause = 2; renderIntel(); openScreen('intel'); };
+  $('btnPauseSettings').onclick = () => { MENU.back.pause = 3; openScreen('settings'); };
+  const again = () => askFirst('미션을 처음부터 다시 할까요?', '이 미션에서 지금까지 진행한 구간이 사라져요.', '처음부터 다시', () => startMission(G.missionIdx, 0)), quit = () => askFirst('메인 메뉴로 나갈까요?', '다음에 이 미션을 시작하면 처음부터 하게 돼요.', '메인 메뉴로', toMenu);
+  $('btnRestart').onclick = again; $('btnRetryStart').onclick = again; $('btnQuit').onclick = quit; $('btnFailQuit').onclick = quit;
+  $('btnRetry').onclick = () => retryCp();
   $('btnNext').onclick = () => startMission(G.missionIdx + 1);
   $('btnDoneMenu').onclick = () => toMenu();
-  // settings
-  const bind = (id, key, fmt, after) => { const el = $(id), out = $(id + 'V'); el.value = SET[key]; const show = () => (out.textContent = fmt(SET[key])); show(); el.oninput = () => { SET[key] = +el.value; show(); store.set('tumen_set', SET); if (after) after(); }; };
-  bind('setSens', 'sens', (v) => v.toFixed(2));
-  bind('setVol', 'vol', (v) => Math.round(v * 100) + '%', setVolumes);
-  bind('setMusic', 'music', (v) => Math.round(v * 100) + '%', setVolumes);
-  bind('setBright', 'bright', (v) => Math.round(v * 100) + '%', () => { renderer.toneMappingExposure = (G.env.exposure || 1) * 1.12 * SET.bright; });
-  bind('setFov', 'fov', (v) => v + '°', () => { if (G.mode !== 'play') { camera.fov = SET.fov; camera.updateProjectionMatrix(); } });
-  const seg = (id, key, vals) => { const box = $(id); box.querySelectorAll('button').forEach((b, i) => { b.classList.toggle('on', String(SET[key]) === String(vals[i])); b.onclick = () => { SET[key] = vals[i]; store.set('tumen_set', SET); box.querySelectorAll('button').forEach((x, j) => x.classList.toggle('on', j === i)); if (key === 'quality') applyQuality(); SFX.ui(); }; }); };
-  seg('setDiff', 'diff', [0, 1, 2]); seg('setQual', 'quality', ['low', 'high', 'ultra']); seg('setAds', 'adsToggle', [true, false]); seg('setDot', 'xdot', [true, false]); seg('setSpark', 'sparks', [true, false]);
-  bind('setXh', 'xhair', (v) => (v <= 0.01 ? '끔' : v.toFixed(2)));
-  bind('setRdot', 'rdot', (v) => v.toFixed(2), () => { if (VM.dot) VM.dot.scale.setScalar((0.25 + 1.25 * SET.rdot) * (VM.dotK || 1)); });
-  $('btnReset').onclick = () => { progress = {}; store.set('tumen_prog', progress); buildCampaignList(); $('btnStart').textContent = '캠페인 시작'; };
+  $('askNo').onclick = () => { askClose(); SFX.ui(); }; $('askYes').onclick = () => { const f = MENU.ask; askClose(); if (f) f(); };
+  $('btnReset').onclick = () => askFirst('미션 기록을 지울까요?', '완료 표시가 모두 사라지고 프롤로그부터 시작해요. 되돌릴 수 없어요.', '기록 지우기', () => { progress = {}; store.set('tumen_prog', progress); MENU.mi = -1; buildCampaignList(); });
+  addEventListener('resize', () => { const id = SCREENS.find((s) => !$(s).hidden); if (!id) return; const L = $(id).querySelector('.big-list'); if (L) listPick(L, +(L.dataset.i || 0), true); if (id === 'settings') { const r = MENU.row; tabPick(MENU.tab, true); rowPick(r, true); } });
+  showScreen('menu');
 }
 
 /* ---------------- menu backdrop scene ---------------- */
@@ -12661,6 +12804,55 @@ function ambientBattle(dt) {
   }
   if (bat && Math.random() < dt * bat * 0.15) { const a = rand(0, TAU); SFX.boomFar(v3(P.pos.x + Math.cos(a) * rand(200, 500), 0, P.pos.z + Math.sin(a) * rand(200, 500))); }
 }
+
+/* ---------------- picture quality: the player's choice (SET.gfx) and what it comes to (SET.quality) ----------------
+   Everything in the game reads SET.quality (low / medium / high / ultra). SET.gfx is what was picked in the settings: 'auto' or one of those.
+   'auto' keeps 60 frames a second in two ways:
+   1. in play only the resolution moves, a small step at a time (QK.k, a share of the full pixel ratio): nothing in the picture appears or goes;
+   2. when even the smallest picture is not enough, the next mission loads one quality down (never in play: shadows and models would pop).
+   A smaller picture only helps where the graphics card is the slow part. If two steps down gain nothing, the processor is: the steps are taken back */
+const AQ = { steps: [1, 0.92, 0.85, 0.78, 0.71, 0.65, 0.59, 0.54], i: 0, sum: 0, fr: [], good: 0, need: 8, upAt: -99, base: 0, tried: 0, hold: 0, wait: 40, slow: 0, fast: 0, t: 0, log: null };
+const GFX_ORDER = ['low', 'medium', 'high', 'ultra'];
+/* a laptop's built-in graphics start one quality lower */
+function gfxFirst() {
+  let r = ''; try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'); r = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch (e) {}
+  if (/swiftshader|llvmpipe|basic render/i.test(r)) return 'low';
+  return (/intel/i.test(r) && !/\barc\b/i.test(r)) || /radeon(\(tm\))?\s+(graphics|vega \d+|\d{3}m\b)/i.test(r) ? 'medium' : 'high';
+}
+const gfxWant = () => (SET.gfx === 'auto' ? SET.auto || (SET.auto = gfxFirst()) : SET.gfx);
+/* low has no shadows: going to or from it changes every material, so in play it waits for the next load */
+const gfxWaits = () => G.mode === 'play' && gfxWant() !== SET.quality;
+function gfxApply(q) {
+  const sh = renderer.shadowMap.enabled; SET.quality = q; QK.k = SET.gfx === 'auto' ? AQ.steps[AQ.i] : 1; applyQuality();
+  if (sh !== renderer.shadowMap.enabled) { const seen = new Set(Object.values(MATS)); scene.traverse((o) => { for (const m of [].concat(o.material || [])) seen.add(m); }); for (const m of seen) if (m && m.isMaterial) m.needsUpdate = true; }
+  updateParticleScale(); resizePost();
+}
+function gfxSet() {
+  if (SET.gfx === 'auto') { SET.auto = null; AQ.i = 0; } /* picked again: measured afresh */
+  const q = gfxWant(); aqReset(); if (G.mode === 'play' && (q === 'low') !== (SET.quality === 'low')) gfxApply(SET.quality); else gfxApply(q); store.set('tumen_set', SET);
+}
+/* at the start of every mission's loading: what last mission taught us, and any choice that was waiting */
+function gfxOnLoad() {
+  if (SET.gfx === 'auto' && AQ.slow + AQ.fast > 60 && AQ.slow > 0.25 * (AQ.slow + AQ.fast)) { const i = GFX_ORDER.indexOf(gfxWant()); if (i > 0) { SET.auto = GFX_ORDER[i - 1]; AQ.i = Math.max(0, AQ.i - 2); } }
+  AQ.slow = AQ.fast = 0; aqReset(); const q = gfxWant(); if (q !== SET.quality || QK.k !== (SET.gfx === 'auto' ? AQ.steps[AQ.i] : 1)) gfxApply(q); store.set('tumen_set', SET);
+}
+function aqReset() { AQ.sum = AQ.good = 0; AQ.fr = []; AQ.need = 8; AQ.tried = 0; AQ.hold = 0; AQ.wait = 40; AQ.t = 0; AQ.upAt = -99; }
+function aqStep(i) { AQ.i = clamp(i, 0, AQ.steps.length - 1); QK.k = AQ.steps[AQ.i]; applyQuality(); updateParticleScale(); resizePost(); if (AQ.log) AQ.log.push([+AQ.t.toFixed(1), QK.k]); }
+/* every drawn frame of play, with the real time since the last one (seconds). Judged a second at a time; single hitches do not count */
+function aqFrame(raw) {
+  if (SET.gfx !== 'auto' || document.hidden || raw > 0.6) return; AQ.t += raw; if (AQ.t < 3) return; /* the first moments after loading are never typical */
+  AQ.fr.push(raw); AQ.sum += raw; if (AQ.sum < 1) return; const F = AQ.fr.sort((a, b) => a - b), m = Math.max(1, Math.ceil(F.length * 0.9)); let ms = 0; for (let j = 0; j < m; j++) ms += F[j] * 1000 / m; AQ.fr = []; AQ.sum = 0; /* the slowest tenth is left out */
+  if (ms > 18.5) AQ.slow++; else AQ.fast++;
+  if (AQ.hold > 0) { AQ.hold--; return; }
+  if (ms > 18) { AQ.good = 0;
+    if (AQ.t - AQ.upAt < 4) { AQ.need = Math.min(120, AQ.need * 2); AQ.upAt = -99; aqStep(AQ.i + 1); return; } /* the step up was too much: back, and wait longer before the next try */
+    if (AQ.tried === 0) AQ.base = ms;
+    if (AQ.tried >= 2 && ms > AQ.base * 0.95) { aqStep(AQ.i - AQ.tried); AQ.tried = 0; AQ.hold = AQ.wait; AQ.wait = Math.min(480, AQ.wait * 3); return; }
+    if (AQ.tried >= 2) { AQ.tried = 0; AQ.base = ms; }
+    if (AQ.i < AQ.steps.length - 1) { AQ.tried++; aqStep(AQ.i + 1); } }
+  else { AQ.tried = 0; if (++AQ.good >= (ms < 12 ? 3 : AQ.need) && AQ.i > 0) { AQ.good = 0; AQ.upAt = AQ.t; aqStep(AQ.i - 1); } }
+}
+function fpsBoxTick() { const b = $('fpsBox'); b.hidden = !SET.fps || G.mode !== 'play'; if (!b.hidden) b.textContent = `${Math.round(fpsEl.v)} FPS  ${renderer.domElement.width}×${renderer.domElement.height}`; }
 
 /* ---------------- main loop ---------------- */
 let last = performance.now();
@@ -12824,7 +13016,8 @@ function loop(now) {
   }
   else if (G.mode === 'menu' || G.mode === 'done') { if (G.mode === 'menu') menuTick(rdt); else { G.time += rdt; updateParticles(rdt); updateEmitters(rdt); updateSnow(rdt); } sky.position.copy(camera.position); stars.position.copy(camera.position); }
   if (G.ffwd) return; // nothing to see behind the black while a skipped cutscene runs out
-  renderFrame(G.mode === 'play' && (VM.root.visible || HANDS.g.visible));
+  if (G.mode === 'play' && !G.paused) aqFrame(raw); /* before the draw: a new size clears the picture */
+  renderFrame(G.mode === 'play' && (VM.root.visible || HANDS.g.visible)); menuPreview(now); if (fpsEl.t === 0) fpsBoxTick();
 }
 
 /* =========================================================
@@ -23345,7 +23538,7 @@ function hgSampleMenu() {
     <div class="hg-b"><button id="hgFly">헬기 미션 (약 4분)</button><button id="hgWalk">걸어서 둘러보기</button></div>
     <div class="hg-q">그래픽 <button data-q="high">높음 (기존)</button><button data-q="ultra">최고 (새 렌더링)</button></div></div>`;
   document.body.appendChild(el);
-  const setQ = (q) => { SET.quality = q; store.set('tumen_set', SET); applyQuality(); el.querySelectorAll('[data-q]').forEach((b) => b.classList.toggle('on', b.dataset.q === q)); };
+  const setQ = (q) => { SET.gfx = SET.quality = q; store.set('tumen_set', SET); applyQuality(); el.querySelectorAll('[data-q]').forEach((b) => b.classList.toggle('on', b.dataset.q === q)); };
   if (!store.get('hg_q_set', false)) { setQ('ultra'); store.set('hg_q_set', true); } else setQ(SET.quality === 'low' ? 'high' : SET.quality);
   el.querySelectorAll('[data-q]').forEach((b) => (b.onclick = () => setQ(b.dataset.q)));
   const go = (ph) => { el.hidden = true; initAudio(); startMission(idx, ph); };
@@ -26627,7 +26820,7 @@ addEventListener('keydown', (e) => {
 /* the objective has just changed: if it is one of this phase's in-phase checkpoints (jumps) and further on than the last one, it becomes the checkpoint a death returns to */
 function jumpMark(text) {
   if (G.jumping || !G.mission) return; const ph = G.mission.phases[G.phaseI]; if (!ph || !ph.jumps) return; const key = G.missionIdx + ':' + G.phaseI, had = G.jumpCp && G.jumpCp.key === key ? G.jumpCp.j : -1;
-  ph.jumps.forEach((J, j) => { if (j > had && !J.until && J.obj && text.includes(J.obj)) { G.jumpCp = { key, j }; } });
+  ph.jumps.forEach((J, j) => { if (j > had && !J.until && J.obj && text.includes(J.obj)) { G.jumpCp = { key, j }; G.saveT = G.time; } });
   if (G.jumpCp && G.jumpCp.key === key && G.jumpCp.j > had) toast('체크포인트');
 }
 async function cpJump(mi, ph, j) {

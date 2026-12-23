@@ -111,7 +111,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   if (m.id === 'p' && phase === 0 && !G.testMode && !window.__skipNews) { hideScreens(); await playNews(); if (tok !== G.token) return; }
   if (!keepSub || !G.cpSub || G.cpSub.key !== idx + ':' + phase) G.cpSub = null;
   if (!keepSub || !G.jumpCp || G.jumpCp.key !== idx + ':' + phase) G.jumpCp = null; /* the furthest in-phase checkpoint (phase.jumps) reached: a retry fast-forwards to it */
-  G.mission = m; G.missionIdx = idx; G.phaseI = phase;
+  G.mission = m; G.missionIdx = idx; G.phaseI = phase; G.saveT = 0; gfxOnLoad();
   if (G.ffwd) endFfwd(); if (G.onLeave) { G.onLeave(); G.onLeave = null; } if (G.envReset) { G.envReset(); G.envReset = null; } G.realism = false; G.skipHold = 0; G.sqMarks = null; G.gunCam = false; G.beatFov = 0; G.gunCamPod = null; G.gunCamCockpit = null; G.atBox = null; G.worryT = G.ammoT = G.praiseT = G.multiT = -99; G.killTimes = []; G.chats = 0; G.inCredits = false; { const cr = $('credits'); if (cr) { cr.hidden = true; cr.classList.remove('on'); } }
   G.strikeMode = null; G.desigHook = null; G.strictDetour = false; G.m7war = null; G.camTilt = null; G.rideMiss = false; G.lookAt = null; G.lookK = 0; G.viewAir = null; G.camHook = null; G.m7radio = null; G.m7squads = null; G.m7sqOn = false; G.m7sky = false; G.smash = null; G.ridersName = null; G.armorFree = false; G.armorHold = false; G.vehWalls = false; G.swayMul = 1; G.vehSlope = false; G.seoulCollapse = null; G.crush = []; G.crushOn = false; G.crushers = [];
   for (const v of AU.jets || []) v.stop(); AU.jets = [];
@@ -170,7 +170,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
     else toast('체크포인트');
     for (let i = phase; i < m.phases.length; i++) {
       const ph = m.phases[i];
-      if (i > phase) { G.phaseI = i; if ((ph.world || 'A') !== G.worldKey) { await rebuildWorld(m, ph.world || 'A', S); warmShaders.keys = null; await preloadScene(tok); if (tok !== G.token) return; } else S.checkpoint(); }
+      if (i > phase) { G.phaseI = i; if ((ph.world || 'A') !== G.worldKey) { await rebuildWorld(m, ph.world || 'A', S); warmShaders.keys = null; await preloadScene(tok); if (tok !== G.token) return; } else S.checkpoint(); G.saveT = G.time; }
       if (i > phase) S.later(0.2, warmShaders);
       await m.phases[i].run(S);
     }
@@ -273,8 +273,8 @@ function missionComplete() {
   const m = G.mission; progress[m.id] = true; store.set('tumen_prog', progress);
   const s = G.stats; const acc = s.shots ? Math.round(s.hits / s.shots * 100) : 0;
   $('doneTitle').textContent = m.title; $('doneNum').textContent = m.num;
-  $('doneStats').innerHTML = `<div><span>사살</span><b>${s.kills}</b></div><div><span>헤드샷</span><b>${s.heads}</b></div><div><span>명중률</span><b>${acc}%</b></div><div><span>난이도</span><b>${DIFF[SET.diff].name}</b></div>`;
+  $('doneStats').innerHTML = `<div><b>${s.kills}</b><span>사살</span></div><div><b>${s.heads}</b><span>헤드샷</span></div><div><b>${acc}%</b><span>명중률</span></div><div><b>${DIFF[SET.diff].name}</b><span>난이도</span></div>`;
   const next = MISSIONS[G.missionIdx + 1];
-  $('btnNext').hidden = !next || !!next.hidden; if (next) $('btnNext').textContent = `다음 · ${next.title}`;
+  $('btnNext').hidden = !next || !!next.hidden; if (next) $('btnNext').firstChild.textContent = `다음 작전, ${next.title}`;
   $('hud').hidden = true; showScreen('done'); stopMusic(); playMusic('sad');
 }

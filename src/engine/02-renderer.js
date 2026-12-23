@@ -7,8 +7,9 @@ renderer.autoClear = false;
 renderer.debug.checkShaderErrors = !!window.__shaderCheck; /* asking the driver for its log stops the game until the program is done (0.1 s each time something new shows); the test tools turn it on */
 renderer.shadowMap.enabled = SET.quality !== 'low';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const QK = { k: 1 }; /* the automatic setting's share of the full resolution (11b-auto-quality.js) */
 function applyQuality() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, SET.quality === 'low' ? 1 : SET.quality === 'ultra' ? 1.0 : 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, SET.quality === 'low' ? 1 : SET.quality === 'ultra' ? 1.0 : 1.5) * QK.k);
   renderer.shadowMap.enabled = SET.quality !== 'low';
 }
 applyQuality();

@@ -149,6 +149,7 @@ const SFX = {
   pin() { tone({ dur: 0.05, f: 3200, type: 'triangle', gain: 0.12 }); tone({ t: 0.1, dur: 0.05, f: 2800, type: 'triangle', gain: 0.1 }); },
   radio() { tone({ dur: 0.06, f: 1300, type: 'square', gain: 0.05, wet: 0 }); noiseBurst({ dur: 0.18, f: 2500, type: 'bandpass', q: 0.6, gain: 0.08, wet: 0 }); },
   ui() { tone({ dur: 0.05, f: 720, type: 'triangle', gain: 0.08, wet: 0 }); },
+  uiMove() { tone({ dur: 0.03, f: 410, type: 'triangle', gain: 0.045, wet: 0 }); },
   uiOk() { tone({ dur: 0.08, f: 520, type: 'triangle', gain: 0.1, wet: 0 }); tone({ t: 0.07, dur: 0.12, f: 780, type: 'triangle', gain: 0.1, wet: 0 }); },
   type() { noiseBurst({ dur: 0.02, f: 3000, type: 'bandpass', q: 2, gain: 0.06, wet: 0 }); },
   objective() { tone({ dur: 0.15, f: 660, type: 'sine', gain: 0.12 }); tone({ t: 0.12, dur: 0.25, f: 990, type: 'sine', gain: 0.12 }); },

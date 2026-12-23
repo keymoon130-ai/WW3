@@ -100,7 +100,7 @@ function makeS() {
     stop(u) { const i = G.updaters.indexOf(u); if (i >= 0) G.updaters.splice(i, 1); },
     checkpoint() { toast('체크포인트'); },
     /* a checkpoint inside a phase: retrying resumes from step n of the same phase */
-    cp(n) { const key = G.missionIdx + ':' + G.phaseI; const had = G.cpSub && G.cpSub.key === key ? G.cpSub.v : 0; G.cpSub = { key, v: n }; if (n > had) toast('체크포인트'); },
+    cp(n) { const key = G.missionIdx + ':' + G.phaseI; const had = G.cpSub && G.cpSub.key === key ? G.cpSub.v : 0; G.cpSub = { key, v: n }; if (n > had) { G.saveT = G.time; toast('체크포인트'); } },
     cpGet() { return G.cpSub && G.cpSub.key === G.missionIdx + ':' + G.phaseI ? G.cpSub.v : 0; },
     ammoCrate(x, z) { const y = G.groundAt(x, z), tk = G.token; /* the hint waits until we are near the crate (a crate 4 km off announced on a restart only confused) */
       const say = () => tut('ammo', '<b>탄약 상자</b>(노란 마름모)에서 <kbd>F</kbd> — 탄약과 수류탄이 가득 차요.', v3(x, y + 0.8, z), 8);

@@ -29,7 +29,7 @@ const store = {
 };
 class Abort extends Error { constructor() { super('abort'); } }
 
-const SET = Object.assign({ sens: 1, vol: 0.8, music: 0.5, quality: 'high', fov: 75, diff: 1, adsToggle: true, xhair: 0.5, xdot: true, rdot: 0.3, sparks: true, bright: 1 }, store.get('tumen_set', {}));
+const SET = Object.assign({ sens: 1, vol: 0.8, music: 0.5, quality: 'high', fov: 75, diff: 1, adsToggle: true, xhair: 0.5, xdot: true, rdot: 0.3, sparks: true, bright: 1, gfx: 'auto', auto: null, fps: false }, store.get('tumen_set', {})); /* gfx: what the player picked; quality: what it comes to now (11b-auto-quality.js) */
 const DIFF = [
   { name: '신병', dmg: 0.45, acc: 0.6 },
   { name: '정규군', dmg: 1, acc: 1 },

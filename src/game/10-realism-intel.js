@@ -51,7 +51,7 @@ const BIOS = {
 const FOE_BIO = { '볼코프': ['볼코프 대령', '러시아 제3전차사단장. 적군 사이에선 \'늑대\'로 불린다. 회령부터 무전에 계속 이름이 나왔다.'] };
 function renderIntel() {
   const m = G.mission || {}; const mi = MISSIONS.indexOf(m);
-  $('intelTitle').textContent = `${m.num || ''} · ${m.title || ''}`;
+  $('intelTitle').textContent = '작전 정보';
   const me = m.who || ''; const meName = (m.whoShort || '서한준');
   const seen = new Set([meName]); const people = [];
   const add = (full) => { const key = Object.keys(BIOS).find((k) => full.startsWith(k)); if (!key || seen.has(key)) return; seen.add(key); people.push([full, BIOS[key]]); };
@@ -71,5 +71,5 @@ function renderIntel() {
   if (foes.length) html += `<div><h3>적</h3><div class="in-people">${foes.join('')}</div></div>`;
   $('intelBody').innerHTML = html;
 }
-function pauseGame() { if (G.loading || G.mode !== 'play' || G.paused || G.inCredits || G.inVideo) return; /* never under a film: the pause screen would sit hidden beneath it and the game would hang on black */ G.paused = true; audioHold(true); showScreen('pause'); $('pauseTitle').textContent = G.mission ? G.mission.title : ''; MS.l = MS.r = false; }
+function pauseGame() { if (G.loading || G.mode !== 'play' || G.paused || G.inCredits || G.inVideo) return; /* never under a film: the pause screen would sit hidden beneath it and the game would hang on black */ G.paused = true; if (document.pointerLockElement) document.exitPointerLock(); audioHold(true); menuStack = []; MENU.back = {}; showScreen('pause'); MS.l = MS.r = false; }
 function resume() { lockPointer(); hideScreens(); G.paused = false; audioHold(false); }

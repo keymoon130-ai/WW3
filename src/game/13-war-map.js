@@ -112,5 +112,6 @@ function loop(now) {
   }
   else if (G.mode === 'menu' || G.mode === 'done') { if (G.mode === 'menu') menuTick(rdt); else { G.time += rdt; updateParticles(rdt); updateEmitters(rdt); updateSnow(rdt); } sky.position.copy(camera.position); stars.position.copy(camera.position); }
   if (G.ffwd) return; // nothing to see behind the black while a skipped cutscene runs out
-  renderFrame(G.mode === 'play' && (VM.root.visible || HANDS.g.visible));
+  if (G.mode === 'play' && !G.paused) aqFrame(raw); /* before the draw: a new size clears the picture */
+  renderFrame(G.mode === 'play' && (VM.root.visible || HANDS.g.visible)); menuPreview(now); if (fpsEl.t === 0) fpsBoxTick();
 }

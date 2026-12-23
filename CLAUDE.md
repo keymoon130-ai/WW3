@@ -211,6 +211,7 @@ python build.py                  # (Windows) / python3 build.py
 ### 끊김 방지 (2026-12-23)
 - **게임 중에 조명 수를 바꾸지 않는다**(`new PointLight`를 도중에 넣거나 빼면 모든 재질을 다시 만들어 1~2초 멈춤). 미션 시작 때 `reserveLamps(n)`(미션별 수 `LAMPS`)로 잡아 두고 `hostLamp(...)`로 빌려 쓴다. 어둡게 할 때는 `userData.I = 0`.
 - 텍스처·셰이더는 로딩 화면에서 미리 준비한다. 도중에 처음 나오는 모델은 09-squad-director.js의 견본 목록에 넣는다. 확인은 `tools/hitch.cjs`.
+- **화질**: 플레이어가 고른 값은 `SET.gfx`(기본 `auto`), 게임이 읽는 실제 값은 `SET.quality`. 바꿀 때는 `gfxSet`/`gfxApply`(11b-auto-quality.js). 테스트 도구는 `QUALITY=`로 고정됨. 설정 항목은 11-menus.js의 `OPTS` 표에 추가하고, 메뉴 크기는 `rem`만 쓴다.
 - 움직이는 탈것 안 컷신 카메라는 `G.cut.follow`(매 프레임 객실 좌표로 계산).
 
 ### 모델

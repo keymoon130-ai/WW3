@@ -11,7 +11,7 @@ async function open({ width = 1280, height = 720, headless = process.env.SHOW ? 
   const page = await browser.newPage({ viewport: { width, height } });
   // the page imports three from a CDN: serve the local copy so tests run offline
   await page.route('**/*', (r) => { const u = r.request().url(); if (u.includes('three.module.js')) return r.fulfill({ body: three, contentType: 'application/javascript' }); if (u.startsWith('file:')) return r.continue(); return r.abort(); });
-  await page.addInitScript(([q, fast]) => { try { localStorage.setItem('tumen_set', JSON.stringify({ quality: q })); } catch (e) {} window.__skipNews = true; window.__shaderCheck = fast ? false : true; }, [process.env.QUALITY || 'low', !!process.env.NOLOG]); /* NOLOG=1: as players run it, without the shader log (stall measurements) */
+  await page.addInitScript(([q, fast]) => { try { localStorage.setItem('tumen_set', JSON.stringify({ quality: q, gfx: q })); } catch (e) {} window.__skipNews = true; window.__shaderCheck = fast ? false : true; }, [process.env.QUALITY || 'low', !!process.env.NOLOG]); /* NOLOG=1: as players run it, without the shader log (stall measurements) */
   if (process.env.SEED) await page.addInitScript((sd) => { let a = sd >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }, +process.env.SEED); /* SEED=n: the same random map and the same run every time (before/after shots) */
   await page.goto('file://' + path.join(ROOT, 'dist', process.env.FILE || 'WW3.html'));
   await page.waitForFunction(() => window.__T, null, { timeout: 60000 });
