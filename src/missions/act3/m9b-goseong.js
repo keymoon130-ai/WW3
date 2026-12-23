@@ -169,6 +169,11 @@ function gsZones(S, from) {
 function gsHoverK2(h) { for (const t of h.userData.tanks) { const k = makeK2Mesh(); k.root.position.copy(t.root.position); h.add(k.root); h.remove(t.root); t.root = k.root; } }
 /* a craft's deck, then its ramp, then the sand: the height under a tank driving off */
 function gsDeckOff(h) { return (x, z) => { const l = h.worldToLocal(v3(x, 0, z)), gy = G.groundAt(x, z); if (Math.abs(l.x) > 6.6 || l.z > 12.5) return gy; if (l.z > -12.6) return Math.max(gy, h.position.y + 1.98); if (l.z > -15.8) return Math.max(gy, h.position.y + lerp(1.98, 0.45, (-12.6 - l.z) / 3.2)); return gy; }; }
+/* a tank reversing down the main street, its front armour still towards them (the vehicles only know forwards: sent to a point behind it,
+   it used to turn round in the street and put its nose into a house). Waits for anyone standing behind it */
+function gsBackOff(v, zTo) { const tok = G.token; let s = 0, t = -0.7; v.path = null; v.stopped = true; G.updaters.push((dt) => { if (G.token !== tok || !v.alive || v.path) return true; if ((t += dt) < 0) return; /* the driver finds reverse */
+  const left = zTo - v.pos.z, fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), in2 = (q) => { const x = q.x - v.pos.x, z = q.z - v.pos.z, b = -(x * fx + z * fz); return b > 0 && b < 8 && Math.abs(x * -fz + z * fx) < 2.5; };
+  const want = left < 0.1 || in2(P.pos) || G.actors.some((a) => a.alive && in2(a.pos)) ? 0 : Math.min(2.8, Math.sqrt(2 * 0.9 * left)); s += clamp(want - s, -3 * dt, 1.1 * dt); v.yaw += clamp(angDiff(v.yaw, 0), -0.12 * dt, 0.12 * dt) * Math.min(1, s); v.pos.x -= fx * s * dt; v.pos.z -= fz * s * dt; return left < 0.1 && s < 0.02; }); }
 function gsK2(x, z, path, o = {}) { return new Vehicle('tank', x, z, Object.assign({ k2: true, team: 'ally', armed: true, invuln: true, speed: 3.4, path, reload: 5, range: 160, accurate: true, yieldPeople: false, noDetour: true, yaw: 0 }, o)); }
 /* the two K2s, wherever they should be on a restart */
 function gsTanks(S, a, b) {
@@ -315,8 +320,8 @@ defMission({
           for (const h of hov) S.tween(1.2, (k) => { h.userData.ramp.rotation.x = -2.05 * k; }); await S.wait(1.4); h_off(); });
         const h_off = () => { const [hA, hB] = hov; const tanks = [];
           const off = (h, lx, path, short) => { const t = h.userData.tanks.find((m) => Math.abs(m.root.position.x - lx) < 0.5); if (t) t.root.visible = false; const s = h.localToWorld(v3(lx, 0, 0.4)), o = h.localToWorld(v3(lx, 0, short ? -13 : -24)); return gsK2(s.x, s.z, [[o.x, o.z], ...path], { yFn: gsDeckOff(h), yaw: h.rotation.y, speed: short ? 2 : 5 }); };
-          tanks.push(off(hA, -3, [[-32, -18], [-30, -30], [-14, -40], [-1.0, -50], [-1.0, -58]]));
-          tanks.push(off(hB, 3, [[42, -18], [42, -30], [16, -40], [1.0, -46]]));
+          tanks.push(off(hA, -3, [[-32, -18], [-30, -31], [-14, -35.5], [-4, -36.5], [-1.0, -44], [-1.0, -50], [-1.0, -58]]));
+          tanks.push(off(hB, 3, [[42, -18], [42, -31], [16, -35.5], [5, -36], [1.0, -43], [1.0, -47]])); /* up the middle of the coast road, then the turn: they used to cut the corner through the end houses */
           S.later(5, () => { const bt = [off(hA, 3, [], true), off(hB, -3, [], true)]; for (const v of bt) v.o.anchor = true; for (const v of tanks) v.o.pass = bt; }); // rolls just off the ramp and stops: never into the lane the first pair took // the second pair stays on the beach, firing up into the town
           for (const v of tanks) S.every(0.5, () => { if (v.pos.z < -40) { v.o.yFn = null; return true; } });
           G.gsT = { tok: G.token, list: tanks }; S.radio('한국 해병 전차', '흑표 1, 2호차 상륙. 큰길 입구로 올라간다.', { dur: 2.8 }); };
@@ -378,7 +383,7 @@ defMission({
         await S.wait(0.9);
         gsRocket(at2.eye(v3()), t1.pos.clone().add(v3(0.4, 1.2, -0.5)), () => gsTankKill(S, t1));
         await S.wait(1.4);
-        push.length = 0; t2.path = [v3(1.0, 0, -150)]; t2.pi = 0; t2.stopped = false; t2.speed = 2; // the second tank backs off and keeps firing from there
+        push.length = 0; gsBackOff(t2, -150); // the second tank backs off and keeps firing from there
         S.radio('한국 해병 전차', '1호차 피격! 1호차 피격! 2호차 후진한다!', { dur: 2.6 });
         await S.say('로페즈 중위', '전차 피격! 골목으로! 골목으로!', { dur: 2 });
         for (const a of [at1, at2]) if (a.alive) { a.o.noShoot = false; a.noShoot = false; }

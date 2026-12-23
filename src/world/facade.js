@@ -22,6 +22,7 @@ const FACADE = (() => {
   S.fins = { px: [128, 128], win: [], frame: 0, depth: 0.5, fins: { step: 16, w: 9 }, reveal: 0xd8d8d4 };           /* the fins stand proud, the glass behind */
   S.old = { px: [128, 128], win: bays(2, 2, 64, 64, 12, 18, 40, 32), frame: 3, depth: 0.3, reveal: 0x77736c, room: [2, 2, 5], tileM: [7, 7] }; /* building() in props.js: every other town (step 8) */
   S.gs = { px: [256, 256], win: [[70, 70, 116, 96]], frame: 6, depth: 0.24, reveal: 0xa8a59c, room: [1, 1, 3.6], tileM: [3, 3], vary: true }; /* the houses of 거진 (m9b-world.js): one window to a 3 m bay, no two alike */
+  S.gsfront = { px: [1536, 256], win: [[12, 16, 112, 186], [132, 16, 112, 186], [268, 16, 232, 30], [268, 54, 34, 150], [466, 54, 34, 150], [314, 58, 62, 146], [392, 58, 62, 146], [780, 16, 112, 186], [900, 16, 112, 186], [1292, 16, 232, 186]], frame: 3, depth: 0.2, reveal: 0x6a6e70, room: [6, 1, 5], tileM: [15.6, 2.5], shop: true }; /* its shopfronts (m9b-dress.js) */
   S.core = { px: [128, 128], win: [], frame: 0, depth: 0 };
   S.mall = { px: [256, 256], win: bays(1, 2, 256, 128, 0, 30, 256, 70), frame: 2, depth: 0.3, glass: true, reveal: 0xa8a49c, room: [2, 2, 8] };
   for (const k in S) S[k].tile = S[k].tileM || HGTILE[k];
@@ -54,7 +55,7 @@ function facadeShopMat() { const m = hgMat('fac_shop', { rough: 0.7 }); m.map = 
 function facadeDepth(m) {
   const F = m.userData.facade; if (!F || F.depthOn || !(F.spec.depth > 0)) return; F.depthOn = true;
   const depth = F.spec.depth;
-  m.userData.facDepth = { value: depth }; if (F.spec.vary) m.defines = { ...m.defines, FAC_VARY: 1 };
+  m.userData.facDepth = { value: depth }; if (F.spec.vary) m.defines = { ...m.defines, FAC_VARY: 1 }; if (F.spec.shop) m.defines = { ...m.defines, FAC_SHOP: 1 };
   shaderPatch(m, (s) => {
     s.uniforms.facMask = { value: F.mask }; s.uniforms.facDepth = m.userData.facDepth; s.uniforms.facReveal = { value: new THREE.Color(F.spec.reveal || 0xb0aca4) }; const rm = F.spec.room || [0, 0, 0]; s.uniforms.facRoom = { value: new THREE.Vector3(rm[0], rm[1], rm[2]) };
     s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
@@ -101,6 +102,11 @@ vec3 facEmit = vec3(0.0);
         if (br > 0.5) { float sh = facShard(fw, fc); refl = sh * 0.5; facEmit *= 0.0; room *= 0.16; cl.rgb *= 0.5; cl.a *= step(0.5, facHash(fc + 2.2)) * step(0.12, fw.y); }
         room = mix(room, cl.rgb * 0.62, cl.a); facEmit = mix(facEmit, facEmit * cl.rgb, cl.a); if (sash > 0.5) { refl = 1.0; facEmit *= 0.0; }
 #endif
+#ifdef FAC_SHOP
+        if (th == tt.z && lum > 0.008) { float sh = floor(hp.y * 6.0), bx = floor(hp.x * (9.0 + 4.0 * facHash(vec2(sh, cell.x)))), k = facHash(vec2(bx, sh) + cell), hy = fract(hp.y * 6.0); /* shelves along the back wall, what is left on them */
+          vec3 it = mix(vec3(0.5, 0.42, 0.3), k < 0.3 ? vec3(0.5, 0.13, 0.1) : k < 0.55 ? vec3(0.13, 0.26, 0.42) : vec3(0.42, 0.42, 0.36), 0.8); if (hp.y < 0.84) room = (hy < 0.1 ? vec3(0.3, 0.26, 0.2) : hy < 0.35 + 0.5 * facHash(vec2(k, 4.0)) && k > 0.22 ? it : vec3(0.09, 0.085, 0.08)) * (dark > 0.5 ? 0.2 : 0.75); }
+        refl = lum < 0.008 ? 0.0 : lum > 0.16 ? 1.0 : 0.34; facEmit *= 1.4 * step(lum, 0.16); if (lum < 0.008) { room *= 0.3; facEmit *= 0.0; } /* writing on the glass is solid */
+#endif
         sampledDiffuseColor0 = vec4(mix(room, gl.rgb, refl), 1.0); useRoom = 1.0; facEmit *= (1.0 - refl * 0.6) * (1.0 - facFar); sampledDiffuseColor0.rgb = mix(sampledDiffuseColor0.rgb, gl.rgb, facFar);
       }
     } else { reveal = 1.0; }
@@ -117,13 +123,13 @@ vec3 facEmit = vec3(0.0);
 #endif
   sampledDiffuseColor.rgb *= ao; /* step 5 */
   diffuseColor *= sampledDiffuseColor; }`);
-  }, 'facDepth4' + (F.spec.vary ? 'v' : ''));
+  }, 'facDepth4' + (F.spec.vary ? 'v' : F.spec.shop ? 's' : ''));
 }
 
 /* ---- step 4 (2026-12-21): what really stands out of the wall, as geometry (static; see facadeFlush for how they are drawn).
    On the slab line of every floor (where the picture draws it) a band round the building; under some windows an air-con unit
    on its bracket; over a shopfront a ledge under the signs. lx / lz are the building's own width and depth (before yaw). */
-const FACDET = { apt: { band: 0.25, th: 0.22, ac: 0.14 }, mid: { band: 0.15, th: 0.3, ac: 0.1 }, old: { band: 0.12, th: 0.25, ac: 0.08 }, glass: { band: 0.1, th: 0.18 }, mall: { band: 0.12, th: 0.25 } };
+const FACDET = { apt: { band: 0.25, th: 0.22, ac: 0.14 }, mid: { band: 0.15, th: 0.3, ac: 0.1 }, old: { band: 0.12, th: 0.25, ac: 0.08 }, gs: { band: 0.07, th: 0.17, one: true }, glass: { band: 0.1, th: 0.18 }, mall: { band: 0.12, th: 0.25 } };
 let FACTRIS = 0;
 function facadeDetail(x, z, lx, lz, y0, y1, kind, yaw = 0, shops = false, all = false) {
   const D = FACDET[kind], F = FACADE[kind]; if (SET.quality === 'low') return;
@@ -148,7 +154,7 @@ function facadeDetail(x, z, lx, lz, y0, y1, kind, yaw = 0, shops = false, all = 
 function facadeShade(g, w, h, F, kind) {
   const I = g.getImageData(0, 0, w, h), D = I.data, B = new Float32Array(w * h).fill(1), pm = h / F.tile[1], px = w / F.tile[0], band = FACDET[kind];
   const mul = (x, y, k) => { x = (x + w) % w; y = (y + h) % h; B[y * w + x] *= k; };
-  if (band || kind === 'shop') { const rows = kind === 'shop' ? [Math.round(h * (1 - 4.12 / 6))] : [0, h / 2], L = Math.round(0.7 * pm); /* under each slab line (the shop's ledge) */
+  if (band || kind === 'shop') { const rows = kind === 'shop' ? [Math.round(h * (1 - 4.12 / 6))]  : band.one ? [0] : [0, h / 2], L = Math.round(0.7 * pm); /* under each slab line (the shop's ledge) */
     for (const y0 of rows) for (let j = 0; j < L; j++) { const k = 1 - 0.42 * Math.pow(1 - j / L, 2); for (let x = 0; x < w; x++) mul(x, Math.round(y0) + j, k); } }
   for (const [x0, y0, ww, hh] of F.win) { const r = Math.max(2, Math.round(0.22 * px)), T = Math.max(3, 0.55 * pm), Q = Math.max(2, 0.3 * px);
     for (let y = -r; y < hh + r; y++) for (let x = -r; x < ww + r; x++) { const inX = x >= 0 && x < ww, inY = y >= 0 && y < hh;
@@ -163,13 +169,16 @@ function facadeGs(m, brick) { if (!m.userData.facade) { m.userData.facade = { ki
 function facadeBays(g, w, d, tile, id) { const uv = g.attributes.uv, X = Math.max(1, Math.round(w / tile)) * tile / w, Z = Math.max(1, Math.round(d / tile)) * tile / d; for (let i = 0; i < uv.count; i++) { const f = i >> 2; if (f === 2 || f === 3) continue; uv.setXY(i, uv.getX(i) * (f < 2 ? Z : X) + id % 61 + f * 7, uv.getY(i) + (id * 7) % 53); } return g; }
 /* step 6: the standing-out pieces are boxes of one material, instanced by 120 m cell of the map: a cell out of view is not drawn (in
    the shadow pass too), nor one past 300 m, where a band is under a pixel and the shade baked under it carries the line on */
-let FACQ = null, FACBOX = null;
+/* kinds: 'box' (casts a shadow, seen to 300 m), 'fine' (sills, brackets: no shadow of its own, 170 m), 'pipe' (a round one, 170 m), 'ac'
+   (the air-con unit, 180 m). An entry: [x, y, z, yaw, w, h, d, colour, kind, tilt]; facadeDrop takes some away again */
+let FACQ = null; const FACGEO = {}, FACRANGE = { box: 300, fine: 170, pipe: 170, ac: 180 };
 function facadeQueue() { if (!FACQ || FACQ.world !== G.world) { FACQ = []; FACQ.world = G.world; } return FACQ; }
+const facGeo = (k) => { const n = k === 'fine' ? 'box' : k; if (!FACGEO[n]) { FACGEO[n] = n === 'ac' ? facAcGeo() : n === 'pipe' ? new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true) : new THREE.BoxGeometry(1, 1, 1); FACGEO[n].userData.keep = true; } return FACGEO[n]; };
 function facadeFlush() {
-  if (!FACQ || FACQ.world !== G.world || !FACQ.length) return; const cells = new Map(); for (const p of FACQ) { const k = Math.floor(p[0] / 120) + ',' + Math.floor(p[2] / 120); (cells.get(k) || cells.set(k, []).get(k)).push(p); } FACQ = null;
-  if (!FACBOX) { FACBOX = new THREE.BoxGeometry(1, 1, 1); FACBOX.userData.keep = true; }
-  const m = mat('fac_piece', { color: 0xffffff, rough: 0.85 }), d = new THREE.Object3D(), c = new THREE.Color(), parts = [], world = G.world;
-  for (const L of cells.values()) { const im = new THREE.InstancedMesh(FACBOX, m, L.length); L.forEach((p, i) => { d.position.set(p[0], p[1], p[2]); d.rotation.y = p[3]; d.scale.set(p[4], p[5], p[6]); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, c.set(p[7])); });
-    im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); world.add(im); parts.push(im); }
-  G.updaters.push(() => { for (const im of parts) { const b = im.boundingSphere; im.visible = b.center.distanceTo(camera.position) < 300 + b.radius; } });
+  if (!FACQ || FACQ.world !== G.world || !FACQ.length) return; const cells = new Map(); for (const p of FACQ) { if (!p[4]) continue; const k = Math.floor(p[0] / 120) + ',' + Math.floor(p[2] / 120) + ',' + (p[8] || 'box'); (cells.get(k) || cells.set(k, []).get(k)).push(p); } FACQ = null;
+  const m = mat('fac_piece', { color: 0xffffff, rough: 0.85 }), d = new THREE.Object3D(), c = new THREE.Color(), parts = [], world = G.world; d.rotation.order = 'YXZ';
+  for (const L of cells.values()) { const kind = L[0][8] || 'box', mt = kind === 'ac' ? (MATS.fac_ac || (MATS.fac_ac = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }))) : m, im = new THREE.InstancedMesh(facGeo(kind), mt, L.length); L.forEach((p, i) => { d.position.set(p[0], p[1], p[2]); d.rotation.set(p[9] || 0, p[3], 0); d.scale.set(p[4], p[5], p[6]); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, c.set(p[7])); p.at = [im, i]; });
+    im.castShadow = kind === 'box' || kind === 'ac'; im.receiveShadow = true; im.computeBoundingSphere(); im.userData.far = FACRANGE[kind]; world.add(im); parts.push(im); }
+  G.updaters.push(() => { for (const im of parts) { const b = im.boundingSphere; im.visible = b.center.distanceTo(camera.position) < im.userData.far + b.radius; } });
 }
+function facadeDrop(L) { const M = new THREE.Matrix4().makeScale(0, 0, 0); for (const p of L) if (!p.at) p[4] = 0; /* not drawn yet: never will be */ else { p.at[0].setMatrixAt(p.at[1], M); p.at[0].instanceMatrix.needsUpdate = true; } }

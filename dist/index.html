@@ -7107,7 +7107,7 @@ class Vehicle {
     if (!moving) this.cs = Math.max(0, (this.cs || 0) - (this.air ? 3.5 : 3) * dt);
     if (!this.air && this.size && this.type !== 'drone') { this.unoverlap(); if (G.vehWalls && !this.o.ghost) this.unwall(); } // per mission: some maps drive armour up rubble over a wall on purpose
     if (!this.air) { const gy = this.o.yFn ? this.o.yFn(this.pos.x, this.pos.z) : (this.o.y ?? G.groundAt(this.pos.x, this.pos.z)); this.pos.y = gy; }
-    if (m.wheels && this.lastP) { const dd = Math.hypot(this.pos.x - this.lastP.x, this.pos.z - this.lastP.z); if (dd > 0.0001) for (const w of m.wheels) w.rotation.x -= dd / w.userData.r; }
+    if (m.wheels && this.lastP) { const mx = this.pos.x - this.lastP.x, mz = this.pos.z - this.lastP.z, dd = Math.hypot(mx, mz) * (!this.air && mx * Math.sin(this.yaw) + mz * Math.cos(this.yaw) > 0 ? -1 : 1) /* reversing: they turn back */; if (Math.abs(dd) > 0.0001) for (const w of m.wheels) w.rotation.x -= dd / w.userData.r; }
     this.lastP = this.lastP || v3(); this.lastP.copy(this.pos);
     if (m.details) { const near = this.pos.distanceToSquared(camera.position) < 120 * 120; for (const d of m.details) d.visible = near; }
     if (!this.pose || this.falling || !this.alive) { m.root.position.copy(this.pos); m.root.rotation.y = this.yaw; } /* a hand-flown helicopter (flyAuto: this.pose) was put in place by its pose this frame, wobble and lift and all: copying the bare position back dropped the lift, so the model and the seat camera parted */
@@ -17892,8 +17892,6 @@ function gsHouse(x0, z0, x1, z1, o = {}) {
     info.flat = false;
   }
   if (o.far) return info;
-  // outdoor units, gas cylinders and a basin at the foot of the walls
-  if (Math.random() < 0.6) { const fx = Math.random() < 0.5 ? x0 - 0.18 : x1 + 0.18; addBox(fx, y + rand(2.2, 2.8), z + rand(-d / 3, d / 3), 0.35, 0.6, 0.8, mat('gsac', { color: 0xd8d8d2, rough: 0.6 }), { collide: false }); }
   if (fl >= 2 && Math.random() < 0.3 && gsRouteD(x, z) < 30) info.balc = true;
   (G.gsB ||= []).push(info); return info;
 }
@@ -17914,10 +17912,7 @@ function gsShopfront(b, side) {
   const ry = side === 's' ? 0 : side === 'n' ? Math.PI : side === 'e' ? Math.PI / 2 : -Math.PI / 2;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(L, sh), sm); sign.position.copy(pos); sign.rotation.y = ry; G.world.add(sign);
   const box = addMesh(boxGeo(along ? L : 0.5, sh + 0.12, along ? 0.5 : L), mat('gssignbox', { color: 0xe8e6e0, rough: 0.6 }), pos.x - (side === 'e' ? 0.27 : side === 'w' ? -0.27 : 0), sy, pos.z - (side === 's' ? 0.27 : side === 'n' ? -0.27 : 0), { cast: false });
-  // the ground floor behind: half shutter, half dark glass
-  const gy = b.y + 0.15 + 1.25, gL = L - 0.4; const shut = Math.random() < 0.5;
-  const front = side === 's' ? v3(b.x, gy, b.z1 + 0.03) : side === 'n' ? v3(b.x, gy, b.z0 - 0.03) : side === 'e' ? v3(b.x1 + 0.03, gy, b.z) : v3(b.x0 - 0.03, gy, b.z);
-  const pm = new THREE.Mesh(new THREE.PlaneGeometry(gL, 2.5), shut ? GS_M.shutter() : mat('gsshopgl', { color: 0x1e2428, rough: 0.15, metal: 0.4 })); pm.position.copy(front); pm.rotation.y = ry; G.world.add(pm);
+  gsShopBays(b, side, Math.random() < 0.4); // the ground floor behind: bays of glass, doors, shutters (m9b-dress.js)
   if (Math.random() < 0.35) { const vs = gsSign(name.slice(0, 4), col, 0.6, 2.4); const v = new THREE.Mesh(boxGeo(0.12, 2.4, 0.7), vs); v.position.set(pos.x + (along ? (Math.random() < 0.5 ? -1 : 1) * (L / 2 - 0.3) : 0) + (side === 'e' ? 0.4 : side === 'w' ? -0.4 : 0), sy + 2.2, pos.z + (along ? (side === 's' ? 0.4 : -0.4) : (Math.random() < 0.5 ? -1 : 1) * (L / 2 - 0.3))); v.rotation.y = along ? Math.PI / 2 : 0; G.world.add(v); }
 }
 /* rectangle minus rectangle: the parts of r outside k */
@@ -17944,9 +17939,10 @@ function gsTown() {
         if (!b || !isNear) continue;
         // which faces look onto a street (shops) or an alley (balconies)
         const faces = { s: [cx, r[3] + 1.6], n: [cx, r[1] - 1.6], e: [r[2] + 1.6, cz], w: [r[0] - 1.6, cz] };
-        let shop = false; for (const s in faces) { const [fx, fz] = faces[s]; if (!shop && gsNearRoad(fx, fz, 0) && Math.random() < 0.8) { gsShopfront(b, s); shop = true; } else if (b.balc && gsNearKeep(fx, fz, 0) && !b.bal) b.bal = gsBalcony(b, s); } }
+        let shop = false; for (const s in faces) { const [fx, fz] = faces[s]; if (!shop && gsNearRoad(fx, fz, 0) && Math.random() < 0.8) { gsShopfront(b, s); shop = true; } else if (b.balc && gsNearKeep(fx, fz, 0) && !b.bal) { b.bal = gsBalcony(b, s); b.balS = s; } } }
       x += dx; }
     z = zb; }
+  gsDressTown();
 }
 /* a walled yard: brick fence round it, a single-storey house with a blue tin roof, the jar terrace */
 function gsYard(r) {
@@ -18161,15 +18157,79 @@ function gsStairHouse() {
   const xA = lx0 + 0.2, xB = x0, n2 = Math.max(4, Math.round((H - h1) / rise)), r2 = (H - h1) / n2, zS = lz1;
   for (let k = 1; k <= n2; k++) { const h = h1 + k * r2, cz = zS + (k - 0.5) * run; addBox((xA + xB) / 2, h - 0.06, cz, xB - xA, 0.06, run + 0.02, tread, { collide: false, cast: false }); addCollider(xA, h - 0.25, cz - run / 2, xB, h, cz + run / 2); }
   const zT = zS + n2 * run;
-  { const len = Math.hypot(zT - zS, H - h1), ang = Math.atan2(H - h1, zT - zS), m = addMesh(boxGeo(0.06, 0.22, len), steel, xA - 0.05, (h1 + H) / 2 - 0.15, (zS + zT) / 2); m.rotation.x = ang; const r = addMesh(boxGeo(0.05, 0.05, len), steel, xA - 0.05, (h1 + H) / 2 + 0.95, (zS + zT) / 2); r.rotation.x = ang; }
+  { const len = Math.hypot(zT - zS, H - h1), ang = Math.atan2(H - h1, zT - zS), m = addMesh(boxGeo(0.06, 0.22, len), steel, xA - 0.05, (h1 + H) / 2 - 0.15, (zS + zT) / 2); m.rotation.x = -ang; const r = addMesh(boxGeo(0.05, 0.05, len), steel, xA - 0.05, (h1 + H) / 2 + 0.95, (zS + zT) / 2); r.rotation.x = -ang; }
+  { const rail = (x, y, z, w, d) => addBox(x, y + 0.925, z, w || 0.05, 0.05, d || 0.05, steel, { collide: false }); /* and level ones round the two landings */
+    rail((lx0 + x0) / 2, h1, zA - 0.05, x0 - lx0, 0); rail(lx0 - 0.03, h1, (zA + zS) / 2, 0, zS - zA); rail(lx0 - 0.03, H, zT + 0.7, 0, 1.4); rail((lx0 + x0 + 0.2) / 2, H, zT + 1.44, x0 + 0.2 - lx0, 0); }
   // the top landing and the walkway over the parapet, the step down onto the roof
   addBox((lx0 + x0 + 1.0) / 2, H - 0.12, zT + 0.7, x0 + 1.0 - lx0, 0.12, 1.4, tread, { collide: false, cast: false }); addCollider(lx0, H - 0.3, zT, x0 + 0.2, H, zT + 1.4);
   addBox(x0 + 0.6, top, zT + 0.7, 0.8, 0.5, 1.4, tread, { collide: false, cast: false }); addCollider(x0 + 0.2, top, zT, x0 + 1.0, top + 0.5, zT + 1.4);
   // rails you can't step off: the outer side of flight 1 and the landing, the outer side of flight 2, the far end of the top landing
   addCollider(lx0, g + 0.7, zA - 0.12, xS, H + 1.1, zA); addCollider(lx0 - 0.12, h1, zA, lx0, H + 1.1, zT + 1.4); addCollider(lx0, H, zT + 1.4, x0 + 0.2, H + 1.1, zT + 1.52);
-  for (const [px, pz] of [[lx0, zA], [x0 - 0.1, zA], [lx0, zT + 1.4], [lx0, (zS + zT) / 2], [(x0 + xS) / 2, zA]]) addBox(px, g, pz, 0.12, Math.max(1, (px < x0 ? H : (g + h1) / 2 + 0.5) - g), 0.12, steel, { collide: false });
+  for (const [px, pz, py] of [[lx0, zA, h1], [x0 - 0.1, zA, h1], [lx0, zS, h1], [lx0, zT, H], [lx0, zT + 1.4, H], [lx0, (zS + zT) / 2, (h1 + H) / 2], [(x0 + xS) / 2, zA, (g + h1) / 2]]) addBox(px, g, pz, 0.12, py + 0.96 - g, 0.12, steel, { collide: false });
   G.gsStair = { top, g, h1, H, roof: [x0 + 3, zT + 0.7], path: [[xS + 0.8, -430.9], [x0 + 0.4, -430.9], [lx0 + 0.9, -430.4], [lx0 + 0.9, zT - 0.3], [lx0 + 0.9, zT + 0.7], [x0 + 0.6, zT + 0.7], [x0 + 3, zT + 0.7]] };
 }
+
+/* ---------------- what stands out of 거진's walls (facade depth, 고성 step 2) ----------------
+   Every house near the route once the town is up: a slab line round each floor, the eaves, a sill under every window, air-con units on
+   their brackets, downpipes, the yellow gas pipe that climbs every old house in the country, meters; and on the streets real shop
+   fronts: bays of display glass, doors and shutters set back between pillars, a striped awning over the open ones. All of it goes through the
+   facade queue (world/facade.js): instanced by 120 m of map, a handful of draws. Laid out by the house's own fixed dice. */
+const GSD = { n: { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 } };
+const gsFace = (b, s) => { const ry = GSD.n[s], c = Math.cos(ry), q = Math.sin(ry), L = s === 's' || s === 'n' ? b.w : b.d, D = (s === 's' || s === 'n' ? b.d : b.w) / 2; return { ry, L, at: (u, out) => [b.x + c * u + q * (D + out), b.z - q * u + c * (D + out)] }; }; /* u: along the wall to the right as one faces it from outside the wall's own frame; out: metres off it */
+function gsPut(b, s, f, sz, col, u, y, out, kind = 'fine', tilt = 0) { const [x, z] = f.at(u, out), p = [x, y, z, f.ry, sz[0], sz[1], sz[2], col, kind, tilt]; facadeQueue().push(p); if (s === 's') (b.front ||= []).push(p); }
+/* the air-con unit: casing, the round fan behind its guard, the two brackets, the pipe into the wall (0.82 x 0.58 x 0.3, its back at z 0) */
+function facAcGeo() {
+  const L = [], add = (g, c, x, y, z, rx = 0) => { if (g.index) g = g.toNonIndexed(); g.rotateX(rx); g.translate(x, y, z); const n = g.attributes.position.count, a = new Float32Array(n * 3), k = new THREE.Color(c); for (let i = 0; i < n; i++) a.set([k.r, k.g, k.b], i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); L.push(g); }, B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+  add(B(0.82, 0.56, 0.28), 0xffffff, 0, 0.02, 0.24); add(B(0.85, 0.03, 0.31), 0xe2e2dc, 0, 0.31, 0.24); add(new THREE.CylinderGeometry(0.225, 0.225, 0.02, 14), 0x15171a, -0.13, 0.02, 0.376, Math.PI / 2);
+  for (const r of [0.225, 0.13]) add(new THREE.TorusGeometry(r, r > 0.2 ? 0.013 : 0.006, 3, 14), r > 0.2 ? 0xd0d0ca : 0x9a9c9a, -0.13, 0.02, 0.392); for (const [w, h] of [[0.44, 0.009], [0.009, 0.44]]) add(B(w, h, 0.008), 0x9a9c9a, -0.13, 0.02, 0.392); add(new THREE.CylinderGeometry(0.04, 0.04, 0.02, 7), 0xc8c8c2, -0.13, 0.02, 0.394, Math.PI / 2);
+  for (let i = 0; i < 4; i++) add(B(0.18, 0.014, 0.006), 0x8c8e8a, 0.27, 0.18 - i * 0.07, 0.383); for (const x of [-0.3, 0.3]) { add(B(0.04, 0.04, 0.42), 0x6a6258, x, -0.28, 0.21); add(B(0.035, 0.035, 0.44), 0x6a6258, x, -0.42, 0.18, 0.75); add(B(0.04, 0.34, 0.03), 0x6a6258, x, -0.42, 0.015); }
+  add(new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), 0xd8d4c4, 0.45, 0.16, 0.1); let n = 0; for (const g of L) n += g.attributes.position.count; const G2 = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const A = new Float32Array(n * 3); let o = 0; for (const g of L) { A.set(g.attributes[k].array, o); o += g.attributes[k].array.length; } G2.setAttribute(k, new THREE.BufferAttribute(A, 3)); } return G2;
+}
+/* the shopfronts' picture: six bays side by side, 2.6 x 2.5 m each: display window, doors, shutter down, window blown in, a shutter to let, one wide pane */
+function gsFrontTex() {
+  return canvasTex(1536, 256, (c, W, H) => {
+    const alu = '#b4b8ba', dk = '#3a3e42'; c.fillStyle = '#4c4a46'; c.fillRect(0, 0, W, H);
+    const pane = (x, y, w, h, col = '#2c3a40') => { c.fillStyle = col; c.fillRect(x, y, w, h); }, bar = (x, y, w, h, col = alu) => { c.fillStyle = col; c.fillRect(x, y, w, h); c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(x, y + h - 1, w, 1); c.fillRect(x + w - 1, y, 1, h); };
+    const riser = (x) => { for (let i = 0; i < 9; i++) for (let j = 0; j < 2; j++) { const v = rand(-10, 10); c.fillStyle = `rgb(${118 + v},${104 + v},${92 + v})`; c.fillRect(x + 1 + i * 28.6, 210 + j * 23, 27, 21); } }, st = (t, x, y, col, px, bg) => { c.font = signFont(px); c.textAlign = 'center'; c.textBaseline = 'middle'; if (bg) { const w = c.measureText(t).width + 12; c.fillStyle = bg; c.fillRect(x - w / 2, y - px * 0.7, w, px * 1.4); } c.fillStyle = col; c.fillText(t, x, y); };
+    /* 0: display window */ riser(0); bar(6, 10, 244, 198); pane(12, 16, 112, 186); pane(132, 16, 112, 186); st('영업중', 68, 60, '#ffffff', 22, '#c8281e'); st('배달 됩니다', 188, 172, '#ffd24a', 17); c.fillStyle = '#e8e2cc'; c.fillRect(206, 60, 28, 40); c.fillStyle = '#5a5650'; for (let i = 0; i < 6; i++) c.fillRect(210, 66 + i * 5, 20, 2);
+    /* 1: a pair of doors, a light over them, a narrow pane each side */ riser(256); bar(262, 10, 244, 246); pane(268, 16, 232, 30); pane(268, 54, 34, 150); pane(466, 54, 34, 150); bar(306, 50, 156, 206, dk); pane(314, 58, 62, 146); pane(392, 58, 62, 146); bar(314, 212, 62, 34, '#8a8e90'); bar(392, 212, 62, 34, '#8a8e90'); c.fillStyle = '#d8dadc'; c.fillRect(368, 118, 5, 46); c.fillRect(395, 118, 5, 46); st('당기세요', 346, 104, '#ffffff', 11, '#1e62a8'); st('어서오세요', 424, 82, '#ffe9a0', 11);
+    /* 2, 4: shutter: slats, rust from the bottom; 4 with a phone number stencilled on and a poster */ for (const x of [512, 1024]) { bar(x + 6, 6, 244, 22, '#8e9294'); for (let y = 28; y < 250; y += 7) { const v = 132 + rand(-7, 7); c.fillStyle = `rgb(${v},${v + 4},${v + 6})`; c.fillRect(x + 12, y, 232, 5); c.fillStyle = 'rgb(66,70,72)'; c.fillRect(x + 12, y + 5, 232, 2); } bar(x + 6, 28, 7, 228, '#6c7072'); bar(x + 243, 28, 7, 228, '#6c7072'); bar(x + 12, 246, 232, 8, '#5c5e60');
+      for (let i = 0; i < 26; i++) { const q = c.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, 'rgba(96,52,26,.4)'); q.addColorStop(1, 'rgba(96,52,26,0)'); c.save(); c.translate(x + rand(16, 240), 256 - Math.pow(rnd(), 2) * 120); c.scale(rand(4, 14), rand(8, 26)); c.fillStyle = q; c.fillRect(-1, -1, 2, 2); c.restore(); }
+      if (x < 1000) { c.fillStyle = 'rgba(40,44,46,.5)'; c.fillRect(x + 112, 232, 32, 7); continue; } st('임대문의', x + 128, 96, 'rgba(150,34,26,.85)', 26); st('033-682-0000', x + 128, 124, 'rgba(150,34,26,.85)', 17); c.fillStyle = '#ddd6c2'; c.fillRect(x + 28, 142, 34, 46); c.fillStyle = '#a83028'; c.fillRect(x + 31, 146, 28, 10); c.fillStyle = '#6a655c'; for (let i = 0; i < 5; i++) c.fillRect(x + 32, 161 + i * 5, 26, 2); }
+    /* 3: blown in: nothing behind the frame but the dark, teeth of glass round its edge */ riser(768); bar(774, 10, 244, 198); for (const x of [780, 900]) { pane(x, 16, 112, 186, '#000000'); c.fillStyle = '#5c6c74'; for (const [y0, s] of [[16, 1], [202, -1]]) { c.beginPath(); c.moveTo(x, y0); for (let i = 0; i <= 9; i++) c.lineTo(x + i * 112 / 9, y0 + s * (i % 2 ? rand(8, 40) : rand(1, 9))); c.lineTo(x + 112, y0); c.fill(); } }
+    /* 5: one wide pane, lettered low down */ riser(1280); bar(1286, 10, 244, 198); pane(1292, 16, 232, 186); c.fillStyle = 'rgb(196,198,190)'; c.fillRect(1292, 178, 232, 3); st('정성을 다하겠습니다', 1408, 160, '#f4f0e4', 16);
+    const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(0,0,0,.18)'); g.addColorStop(0.25, 'rgba(0,0,0,0)'); g.addColorStop(0.82, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(30,22,14,.4)'); c.fillStyle = g; c.globalCompositeOperation = 'multiply'; c.fillRect(0, 0, W, H); c.globalCompositeOperation = 'source-over';
+  });
+}
+const gsFrontMat = () => { if (GS_WM.front) return GS_WM.front; const m = GS_WM.front = new THREE.MeshStandardMaterial({ map: gsFrontTex(), roughness: 0.6, metalness: 0.05 }); m.userData.facade = { kind: 'gsfront', spec: FACADE.gsfront, mask: facadeMask('gsfront') }; facadeDepth(m); return m; };
+/* the ground floor on a street: called by gsShopfront once it knows the wall */
+function gsShopBays(b, side, shut) { fixedDice('gsfr' + b.x.toFixed(1) + b.z.toFixed(1), () => {
+  const f = gsFace(b, side), L = f.L - 0.6, n = Math.max(1, Math.round(L / 2.7)), w = L / n, y0 = b.y + 0.15, H = 2.5, door = randi(0, n - 1), pc = pick([0x8c8478, 0x6e6a66, 0xa89c8a, 0x7a4a3c, 0xb8b4ac]), let1 = randi(0, n - 1), lets = rnd() < 0.4, pos = [], nor = [], uv = [], idx = [], c = Math.cos(f.ry), q = Math.sin(f.ry); b.shop = side;
+  for (let i = 0; i < n; i++) { const k = shut ? (n > 2 && i === door ? 1 : lets && i === let1 ? 4 : 2) : i === door ? 1 : rnd() < 0.16 ? 3 : rnd() < 0.12 ? 2 : rnd() < 0.4 ? 5 : 0, u0 = -L / 2 + i * w, j = pos.length / 3, off = randi(0, 60); for (const [a, v] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { const [x, z] = f.at(u0 + a * w, 0.035); pos.push(x, y0 + v * H, z); nor.push(q, 0, c); uv.push((k + a) / 6 + off, v); } idx.push(j, j + 1, j + 2, j, j + 2, j + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); const me = new THREE.Mesh(g, gsFrontMat()); me.receiveShadow = true; G.staticRoot.add(me);
+  if (SET.quality === 'low') return; for (let i = 0; i <= n; i++) gsPut(b, side, f, [i % n ? 0.16 : 0.24, H, 0.2], pc, -L / 2 + i * w, y0 + H / 2, 0.1, 'box'); gsPut(b, side, f, [L + 0.2, 0.13, 0.26], 0x8a8780, 0, y0 + 0.03, 0.13);
+  if (!shut && rnd() < 0.7) { const cols = pick([[0x2c6a4a, 0xe4e0d4], [0xa8322a, 0xe6e2d6], [0x2a568c, 0xe4e2da], [0xb87a2a, 0xe6dfcc], [0x6a5a4a, 0x6a5a4a]]), out = 0.95, t = rand(0.24, 0.34), m = Math.max(4, Math.round(L / 0.42)), sw = L / m, y = b.y + 2.42; /* the awning: striped cloth on a frame, its scalloped edge hanging */
+    for (let i = 0; i < m; i++) { const u = -L / 2 + (i + 0.5) * sw, cl = cols[i % 2]; gsPut(b, side, f, [sw * 1.004, 0.025, out / Math.cos(t)], cl, u, y - Math.tan(t) * out / 2, 0.1 + out / 2, 'box', t); gsPut(b, side, f, [sw * 0.96, 0.17 + 0.03 * (i % 2), 0.018], cl, u, y - Math.tan(t) * out - 0.085, 0.1 + out, 'fine'); }
+    for (const s of [-1, 1]) gsPut(b, side, f, [0.03, 0.03, out], 0x9a9c9a, s * (L / 2 - 0.1), y - Math.tan(t) * out - 0.02, 0.1 + out / 2, 'fine'); }
+}); }
+/* the walls of every house near the route: only the faces somebody can see (another house right against one hides it) */
+function gsDressTown() {
+  if (SET.quality === 'low') return; const all = G.gsB;
+  for (const b of all) fixedDice('gsdr' + b.x.toFixed(1) + b.z.toFixed(1), () => {
+    const pale = !b.wk.startsWith('brick'), trim = pale ? pick([0xc9c5bb, 0xb4b0a8, 0xd2cec4]) : pick([0xb0aaa0, 0x9a948a]), q = facadeQueue(), hood = rnd() < 0.3, gas = rnd() < 0.45;
+    for (let k = 1; k < b.fl; k++) q.push([b.x, b.y + k * 3 - 0.02, b.z, 0, b.w + 0.14, 0.17, b.d + 0.14, trim, 'box', 0]);
+    if (b.flat) q.push([b.x, b.top - 0.13, b.z, 0, b.w + 0.34, 0.15, b.d + 0.34, trim, 'box', 0]);
+    const open = Object.keys(GSD.n).filter((s) => { const f = gsFace(b, s), [x, z] = f.at(0, 1.1); return !all.some((o) => o !== b && x > o.x0 && x < o.x1 && z > o.z0 && z < o.z1 && o.top > b.y + 3); }); let gasOn = gas;
+    for (const s of open) { const f = gsFace(b, s), n = Math.max(1, Math.round(f.L / 3)), w = f.L / n, street = s === b.shop;
+      for (let k = street ? 1 : 0; k < b.fl; k++) for (let i = 0; i < n; i++) { const u = -f.L / 2 + (i + 0.5) * w, y = b.y + k * 3; gsPut(b, s, f, [w * 0.53, 0.075, 0.17], trim, u, y + 1.0, 0.085); if (hood) gsPut(b, s, f, [w * 0.58, 0.08, 0.36], trim, u, y + 2.32, 0.18, 'box');
+        if (k && !(street && k === 1) && !(b.balS === s && k === 1) && rnd() < 0.11) gsPut(b, s, f, [1, 1, 1], pick([0xd6d6d0, 0xc8c6bc, 0xdcdcd8, 0xbcb8ac]), u + rand(-0.15, 0.15) * w, y + 0.56, 0, 'ac'); }
+      if (b.flat && rnd() < 0.8) { const u = (rnd() < 0.5 ? -1 : 1) * (f.L / 2 - 0.13), h = b.top - b.y - 0.35, c = pick([0x9a9c98, 0x8c7c6a, 0xb8b6ae]); gsPut(b, s, f, [0.09, h, 0.09], c, u, b.y + 0.3 + h / 2, 0.075, 'pipe'); gsPut(b, s, f, [0.17, 0.16, 0.14], c, u, b.top - 0.02, 0.09); for (let y = 1.6; y < h; y += 2.4) gsPut(b, s, f, [0.14, 0.03, 0.13], 0x6a6a66, u, b.y + y, 0.065); }
+      if (street || !gasOn) continue; gasOn = false; const h = (b.fl - 1) * 3 + 1.9, u = -f.L / 2 + 0.42, c = 0xc79a22; /* gas: up from the ground, a branch to the kitchen on each floor, the meter at the foot */
+      gsPut(b, s, f, [0.05, h, 0.05], c, u, b.y + 0.2 + h / 2, 0.06, 'pipe'); for (let k = 0; k < b.fl; k++) gsPut(b, s, f, [Math.min(1, w * 0.3), 0.04, 0.04], c, u + Math.min(1, w * 0.3) / 2, b.y + k * 3 + 2.1, 0.06); gsPut(b, s, f, [0.26, 0.3, 0.17], 0xb9b7ae, u + 0.02, b.y + 1.5, 0.12, 'box'); gsPut(b, s, f, [0.13, 0.07, 0.02], 0x22262a, u + 0.02, b.y + 1.56, 0.21); }
+  });
+}
+/* what is fixed to a house's sea front above y goes: hidden behind the pieces it will break into (m9h), or down with them */
+function gsFrontGone(b, y) { const L = (b.front || []).filter((p) => p[1] > y); facadeDrop(L); b.front = (b.front || []).filter((p) => !L.includes(p)); }
 
 /* ========== MISSION 10 「작전명 쌍룡-고성」: 고성 거진 해안 상륙 → 해안 마을 → 큰길 전차 진격 → 골목·큰길 돌파 → 7번 국도 교량 폭파 ==========
    The same morning as Incheon, the east wing: US Marines (we are 에단 콜) land at 거진, fight up through the old town with
@@ -18342,6 +18402,11 @@ function gsZones(S, from) {
 function gsHoverK2(h) { for (const t of h.userData.tanks) { const k = makeK2Mesh(); k.root.position.copy(t.root.position); h.add(k.root); h.remove(t.root); t.root = k.root; } }
 /* a craft's deck, then its ramp, then the sand: the height under a tank driving off */
 function gsDeckOff(h) { return (x, z) => { const l = h.worldToLocal(v3(x, 0, z)), gy = G.groundAt(x, z); if (Math.abs(l.x) > 6.6 || l.z > 12.5) return gy; if (l.z > -12.6) return Math.max(gy, h.position.y + 1.98); if (l.z > -15.8) return Math.max(gy, h.position.y + lerp(1.98, 0.45, (-12.6 - l.z) / 3.2)); return gy; }; }
+/* a tank reversing down the main street, its front armour still towards them (the vehicles only know forwards: sent to a point behind it,
+   it used to turn round in the street and put its nose into a house). Waits for anyone standing behind it */
+function gsBackOff(v, zTo) { const tok = G.token; let s = 0, t = -0.7; v.path = null; v.stopped = true; G.updaters.push((dt) => { if (G.token !== tok || !v.alive || v.path) return true; if ((t += dt) < 0) return; /* the driver finds reverse */
+  const left = zTo - v.pos.z, fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), in2 = (q) => { const x = q.x - v.pos.x, z = q.z - v.pos.z, b = -(x * fx + z * fz); return b > 0 && b < 8 && Math.abs(x * -fz + z * fx) < 2.5; };
+  const want = left < 0.1 || in2(P.pos) || G.actors.some((a) => a.alive && in2(a.pos)) ? 0 : Math.min(2.8, Math.sqrt(2 * 0.9 * left)); s += clamp(want - s, -3 * dt, 1.1 * dt); v.yaw += clamp(angDiff(v.yaw, 0), -0.12 * dt, 0.12 * dt) * Math.min(1, s); v.pos.x -= fx * s * dt; v.pos.z -= fz * s * dt; return left < 0.1 && s < 0.02; }); }
 function gsK2(x, z, path, o = {}) { return new Vehicle('tank', x, z, Object.assign({ k2: true, team: 'ally', armed: true, invuln: true, speed: 3.4, path, reload: 5, range: 160, accurate: true, yieldPeople: false, noDetour: true, yaw: 0 }, o)); }
 /* the two K2s, wherever they should be on a restart */
 function gsTanks(S, a, b) {
@@ -18488,8 +18553,8 @@ defMission({
           for (const h of hov) S.tween(1.2, (k) => { h.userData.ramp.rotation.x = -2.05 * k; }); await S.wait(1.4); h_off(); });
         const h_off = () => { const [hA, hB] = hov; const tanks = [];
           const off = (h, lx, path, short) => { const t = h.userData.tanks.find((m) => Math.abs(m.root.position.x - lx) < 0.5); if (t) t.root.visible = false; const s = h.localToWorld(v3(lx, 0, 0.4)), o = h.localToWorld(v3(lx, 0, short ? -13 : -24)); return gsK2(s.x, s.z, [[o.x, o.z], ...path], { yFn: gsDeckOff(h), yaw: h.rotation.y, speed: short ? 2 : 5 }); };
-          tanks.push(off(hA, -3, [[-32, -18], [-30, -30], [-14, -40], [-1.0, -50], [-1.0, -58]]));
-          tanks.push(off(hB, 3, [[42, -18], [42, -30], [16, -40], [1.0, -46]]));
+          tanks.push(off(hA, -3, [[-32, -18], [-30, -31], [-14, -35.5], [-4, -36.5], [-1.0, -44], [-1.0, -50], [-1.0, -58]]));
+          tanks.push(off(hB, 3, [[42, -18], [42, -31], [16, -35.5], [5, -36], [1.0, -43], [1.0, -47]])); /* up the middle of the coast road, then the turn: they used to cut the corner through the end houses */
           S.later(5, () => { const bt = [off(hA, 3, [], true), off(hB, -3, [], true)]; for (const v of bt) v.o.anchor = true; for (const v of tanks) v.o.pass = bt; }); // rolls just off the ramp and stops: never into the lane the first pair took // the second pair stays on the beach, firing up into the town
           for (const v of tanks) S.every(0.5, () => { if (v.pos.z < -40) { v.o.yFn = null; return true; } });
           G.gsT = { tok: G.token, list: tanks }; S.radio('한국 해병 전차', '흑표 1, 2호차 상륙. 큰길 입구로 올라간다.', { dur: 2.8 }); };
@@ -18551,7 +18616,7 @@ defMission({
         await S.wait(0.9);
         gsRocket(at2.eye(v3()), t1.pos.clone().add(v3(0.4, 1.2, -0.5)), () => gsTankKill(S, t1));
         await S.wait(1.4);
-        push.length = 0; t2.path = [v3(1.0, 0, -150)]; t2.pi = 0; t2.stopped = false; t2.speed = 2; // the second tank backs off and keeps firing from there
+        push.length = 0; gsBackOff(t2, -150); // the second tank backs off and keeps firing from there
         S.radio('한국 해병 전차', '1호차 피격! 1호차 피격! 2호차 후진한다!', { dur: 2.6 });
         await S.say('로페즈 중위', '전차 피격! 골목으로! 골목으로!', { dur: 2 });
         for (const a of [at1, at2]) if (a.alive) { a.o.noShoot = false; a.noShoot = false; }
@@ -22137,6 +22202,7 @@ const FACADE = (() => {
   S.fins = { px: [128, 128], win: [], frame: 0, depth: 0.5, fins: { step: 16, w: 9 }, reveal: 0xd8d8d4 };           /* the fins stand proud, the glass behind */
   S.old = { px: [128, 128], win: bays(2, 2, 64, 64, 12, 18, 40, 32), frame: 3, depth: 0.3, reveal: 0x77736c, room: [2, 2, 5], tileM: [7, 7] }; /* building() in props.js: every other town (step 8) */
   S.gs = { px: [256, 256], win: [[70, 70, 116, 96]], frame: 6, depth: 0.24, reveal: 0xa8a59c, room: [1, 1, 3.6], tileM: [3, 3], vary: true }; /* the houses of 거진 (m9b-world.js): one window to a 3 m bay, no two alike */
+  S.gsfront = { px: [1536, 256], win: [[12, 16, 112, 186], [132, 16, 112, 186], [268, 16, 232, 30], [268, 54, 34, 150], [466, 54, 34, 150], [314, 58, 62, 146], [392, 58, 62, 146], [780, 16, 112, 186], [900, 16, 112, 186], [1292, 16, 232, 186]], frame: 3, depth: 0.2, reveal: 0x6a6e70, room: [6, 1, 5], tileM: [15.6, 2.5], shop: true }; /* its shopfronts (m9b-dress.js) */
   S.core = { px: [128, 128], win: [], frame: 0, depth: 0 };
   S.mall = { px: [256, 256], win: bays(1, 2, 256, 128, 0, 30, 256, 70), frame: 2, depth: 0.3, glass: true, reveal: 0xa8a49c, room: [2, 2, 8] };
   for (const k in S) S[k].tile = S[k].tileM || HGTILE[k];
@@ -22169,7 +22235,7 @@ function facadeShopMat() { const m = hgMat('fac_shop', { rough: 0.7 }); m.map = 
 function facadeDepth(m) {
   const F = m.userData.facade; if (!F || F.depthOn || !(F.spec.depth > 0)) return; F.depthOn = true;
   const depth = F.spec.depth;
-  m.userData.facDepth = { value: depth }; if (F.spec.vary) m.defines = { ...m.defines, FAC_VARY: 1 };
+  m.userData.facDepth = { value: depth }; if (F.spec.vary) m.defines = { ...m.defines, FAC_VARY: 1 }; if (F.spec.shop) m.defines = { ...m.defines, FAC_SHOP: 1 };
   shaderPatch(m, (s) => {
     s.uniforms.facMask = { value: F.mask }; s.uniforms.facDepth = m.userData.facDepth; s.uniforms.facReveal = { value: new THREE.Color(F.spec.reveal || 0xb0aca4) }; const rm = F.spec.room || [0, 0, 0]; s.uniforms.facRoom = { value: new THREE.Vector3(rm[0], rm[1], rm[2]) };
     s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
@@ -22216,6 +22282,11 @@ vec3 facEmit = vec3(0.0);
         if (br > 0.5) { float sh = facShard(fw, fc); refl = sh * 0.5; facEmit *= 0.0; room *= 0.16; cl.rgb *= 0.5; cl.a *= step(0.5, facHash(fc + 2.2)) * step(0.12, fw.y); }
         room = mix(room, cl.rgb * 0.62, cl.a); facEmit = mix(facEmit, facEmit * cl.rgb, cl.a); if (sash > 0.5) { refl = 1.0; facEmit *= 0.0; }
 #endif
+#ifdef FAC_SHOP
+        if (th == tt.z && lum > 0.008) { float sh = floor(hp.y * 6.0), bx = floor(hp.x * (9.0 + 4.0 * facHash(vec2(sh, cell.x)))), k = facHash(vec2(bx, sh) + cell), hy = fract(hp.y * 6.0); /* shelves along the back wall, what is left on them */
+          vec3 it = mix(vec3(0.5, 0.42, 0.3), k < 0.3 ? vec3(0.5, 0.13, 0.1) : k < 0.55 ? vec3(0.13, 0.26, 0.42) : vec3(0.42, 0.42, 0.36), 0.8); if (hp.y < 0.84) room = (hy < 0.1 ? vec3(0.3, 0.26, 0.2) : hy < 0.35 + 0.5 * facHash(vec2(k, 4.0)) && k > 0.22 ? it : vec3(0.09, 0.085, 0.08)) * (dark > 0.5 ? 0.2 : 0.75); }
+        refl = lum < 0.008 ? 0.0 : lum > 0.16 ? 1.0 : 0.34; facEmit *= 1.4 * step(lum, 0.16); if (lum < 0.008) { room *= 0.3; facEmit *= 0.0; } /* writing on the glass is solid */
+#endif
         sampledDiffuseColor0 = vec4(mix(room, gl.rgb, refl), 1.0); useRoom = 1.0; facEmit *= (1.0 - refl * 0.6) * (1.0 - facFar); sampledDiffuseColor0.rgb = mix(sampledDiffuseColor0.rgb, gl.rgb, facFar);
       }
     } else { reveal = 1.0; }
@@ -22232,13 +22303,13 @@ vec3 facEmit = vec3(0.0);
 #endif
   sampledDiffuseColor.rgb *= ao; /* step 5 */
   diffuseColor *= sampledDiffuseColor; }`);
-  }, 'facDepth4' + (F.spec.vary ? 'v' : ''));
+  }, 'facDepth4' + (F.spec.vary ? 'v' : F.spec.shop ? 's' : ''));
 }
 
 /* ---- step 4 (2026-12-21): what really stands out of the wall, as geometry (static; see facadeFlush for how they are drawn).
    On the slab line of every floor (where the picture draws it) a band round the building; under some windows an air-con unit
    on its bracket; over a shopfront a ledge under the signs. lx / lz are the building's own width and depth (before yaw). */
-const FACDET = { apt: { band: 0.25, th: 0.22, ac: 0.14 }, mid: { band: 0.15, th: 0.3, ac: 0.1 }, old: { band: 0.12, th: 0.25, ac: 0.08 }, glass: { band: 0.1, th: 0.18 }, mall: { band: 0.12, th: 0.25 } };
+const FACDET = { apt: { band: 0.25, th: 0.22, ac: 0.14 }, mid: { band: 0.15, th: 0.3, ac: 0.1 }, old: { band: 0.12, th: 0.25, ac: 0.08 }, gs: { band: 0.07, th: 0.17, one: true }, glass: { band: 0.1, th: 0.18 }, mall: { band: 0.12, th: 0.25 } };
 let FACTRIS = 0;
 function facadeDetail(x, z, lx, lz, y0, y1, kind, yaw = 0, shops = false, all = false) {
   const D = FACDET[kind], F = FACADE[kind]; if (SET.quality === 'low') return;
@@ -22263,7 +22334,7 @@ function facadeDetail(x, z, lx, lz, y0, y1, kind, yaw = 0, shops = false, all = 
 function facadeShade(g, w, h, F, kind) {
   const I = g.getImageData(0, 0, w, h), D = I.data, B = new Float32Array(w * h).fill(1), pm = h / F.tile[1], px = w / F.tile[0], band = FACDET[kind];
   const mul = (x, y, k) => { x = (x + w) % w; y = (y + h) % h; B[y * w + x] *= k; };
-  if (band || kind === 'shop') { const rows = kind === 'shop' ? [Math.round(h * (1 - 4.12 / 6))] : [0, h / 2], L = Math.round(0.7 * pm); /* under each slab line (the shop's ledge) */
+  if (band || kind === 'shop') { const rows = kind === 'shop' ? [Math.round(h * (1 - 4.12 / 6))]  : band.one ? [0] : [0, h / 2], L = Math.round(0.7 * pm); /* under each slab line (the shop's ledge) */
     for (const y0 of rows) for (let j = 0; j < L; j++) { const k = 1 - 0.42 * Math.pow(1 - j / L, 2); for (let x = 0; x < w; x++) mul(x, Math.round(y0) + j, k); } }
   for (const [x0, y0, ww, hh] of F.win) { const r = Math.max(2, Math.round(0.22 * px)), T = Math.max(3, 0.55 * pm), Q = Math.max(2, 0.3 * px);
     for (let y = -r; y < hh + r; y++) for (let x = -r; x < ww + r; x++) { const inX = x >= 0 && x < ww, inY = y >= 0 && y < hh;
@@ -22278,16 +22349,19 @@ function facadeGs(m, brick) { if (!m.userData.facade) { m.userData.facade = { ki
 function facadeBays(g, w, d, tile, id) { const uv = g.attributes.uv, X = Math.max(1, Math.round(w / tile)) * tile / w, Z = Math.max(1, Math.round(d / tile)) * tile / d; for (let i = 0; i < uv.count; i++) { const f = i >> 2; if (f === 2 || f === 3) continue; uv.setXY(i, uv.getX(i) * (f < 2 ? Z : X) + id % 61 + f * 7, uv.getY(i) + (id * 7) % 53); } return g; }
 /* step 6: the standing-out pieces are boxes of one material, instanced by 120 m cell of the map: a cell out of view is not drawn (in
    the shadow pass too), nor one past 300 m, where a band is under a pixel and the shade baked under it carries the line on */
-let FACQ = null, FACBOX = null;
+/* kinds: 'box' (casts a shadow, seen to 300 m), 'fine' (sills, brackets: no shadow of its own, 170 m), 'pipe' (a round one, 170 m), 'ac'
+   (the air-con unit, 180 m). An entry: [x, y, z, yaw, w, h, d, colour, kind, tilt]; facadeDrop takes some away again */
+let FACQ = null; const FACGEO = {}, FACRANGE = { box: 300, fine: 170, pipe: 170, ac: 180 };
 function facadeQueue() { if (!FACQ || FACQ.world !== G.world) { FACQ = []; FACQ.world = G.world; } return FACQ; }
+const facGeo = (k) => { const n = k === 'fine' ? 'box' : k; if (!FACGEO[n]) { FACGEO[n] = n === 'ac' ? facAcGeo() : n === 'pipe' ? new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true) : new THREE.BoxGeometry(1, 1, 1); FACGEO[n].userData.keep = true; } return FACGEO[n]; };
 function facadeFlush() {
-  if (!FACQ || FACQ.world !== G.world || !FACQ.length) return; const cells = new Map(); for (const p of FACQ) { const k = Math.floor(p[0] / 120) + ',' + Math.floor(p[2] / 120); (cells.get(k) || cells.set(k, []).get(k)).push(p); } FACQ = null;
-  if (!FACBOX) { FACBOX = new THREE.BoxGeometry(1, 1, 1); FACBOX.userData.keep = true; }
-  const m = mat('fac_piece', { color: 0xffffff, rough: 0.85 }), d = new THREE.Object3D(), c = new THREE.Color(), parts = [], world = G.world;
-  for (const L of cells.values()) { const im = new THREE.InstancedMesh(FACBOX, m, L.length); L.forEach((p, i) => { d.position.set(p[0], p[1], p[2]); d.rotation.y = p[3]; d.scale.set(p[4], p[5], p[6]); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, c.set(p[7])); });
-    im.castShadow = im.receiveShadow = true; im.computeBoundingSphere(); world.add(im); parts.push(im); }
-  G.updaters.push(() => { for (const im of parts) { const b = im.boundingSphere; im.visible = b.center.distanceTo(camera.position) < 300 + b.radius; } });
+  if (!FACQ || FACQ.world !== G.world || !FACQ.length) return; const cells = new Map(); for (const p of FACQ) { if (!p[4]) continue; const k = Math.floor(p[0] / 120) + ',' + Math.floor(p[2] / 120) + ',' + (p[8] || 'box'); (cells.get(k) || cells.set(k, []).get(k)).push(p); } FACQ = null;
+  const m = mat('fac_piece', { color: 0xffffff, rough: 0.85 }), d = new THREE.Object3D(), c = new THREE.Color(), parts = [], world = G.world; d.rotation.order = 'YXZ';
+  for (const L of cells.values()) { const kind = L[0][8] || 'box', mt = kind === 'ac' ? (MATS.fac_ac || (MATS.fac_ac = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }))) : m, im = new THREE.InstancedMesh(facGeo(kind), mt, L.length); L.forEach((p, i) => { d.position.set(p[0], p[1], p[2]); d.rotation.set(p[9] || 0, p[3], 0); d.scale.set(p[4], p[5], p[6]); d.updateMatrix(); im.setMatrixAt(i, d.matrix); im.setColorAt(i, c.set(p[7])); p.at = [im, i]; });
+    im.castShadow = kind === 'box' || kind === 'ac'; im.receiveShadow = true; im.computeBoundingSphere(); im.userData.far = FACRANGE[kind]; world.add(im); parts.push(im); }
+  G.updaters.push(() => { for (const im of parts) { const b = im.boundingSphere; im.visible = b.center.distanceTo(camera.position) < im.userData.far + b.radius; } });
 }
+function facadeDrop(L) { const M = new THREE.Matrix4().makeScale(0, 0, 0); for (const p of L) if (!p.at) p[4] = 0; /* not drawn yet: never will be */ else { p.at[0].setMatrixAt(p.at[1], M); p.at[0].instanceMatrix.needsUpdate = true; } }
 
 /* ================= the beach (2026-12-22): real-looking sand, and a wash that runs up it and leaves it wet =================
    sandMaps()   one tile of sand worked out as a height field (wind ripples that wander and break up, trodden hollows, grain), its colour
@@ -25959,7 +26033,7 @@ function gbFront() {
   if (L.length) F.cope = gbBits(new THREE.BoxGeometry(1, 0.34, 0.3), mat('gbCope', { map: 'concrete', color: 0xffffff, rough: 0.95 }), L, { r: 0.13 });
   const nm = [['해오름 다방', '#fff4d8', '#7a2430'], ['거진 건어물', '#ffffff', '#1e4a7a'], ['동해 민박', '#fff2b0', '#22583a'], ['금강 회센타', '#ffffff', '#8a2a1c'], ['명태 직판장', '#ffe9a8', '#2a3c66']]; let k = 0;
   for (const b of R) { if (!b.flat || b === cor || b.w < 6 || k >= nm.length || Math.abs(b.x) > 48 || b.x < -9) continue; const [t, c, bgc] = nm[k++], pv = new THREE.Group(), w = Math.min(4.2, b.w * 0.6); pv.position.set(b.x - w / 2, b.top + 0.86, b.z1 + 0.1); const q = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, 0.12), mat('gbSg' + k, { color: new THREE.Color(bgc).getHex(), rough: 0.6 })); q.position.set(w / 2, -0.4, 0); q.castShadow = true; pv.add(q); const f = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.86, 0.62), surText('gbSt' + k, t, 512, 80, 'bold 66px Arial, sans-serif', c)); f.position.set(w / 2, -0.4, 0.065); pv.add(f); G.world.add(pv); F.signs.push({ x: b.x, z: b.z1, y: b.top + 0.5, pv, w }); }
-  if (cor) { const b = cor, y0 = b.y + (b.top - b.y > 8 ? 3.75 : 3.4), H = b.top - y0, nx = Math.max(5, Math.round(b.w / 0.95)), ny = Math.max(3, Math.round(H / 0.8)), cw = b.w / nx, ch = H / ny, C = [], z = b.z1 + 0.2;
+  if (cor) { const b = cor, y0 = b.y + (b.top - b.y > 8 ? 3.75 : 3.4), H = b.top - y0, nx = Math.max(5, (gsFrontGone(b, y0 - 0.2), Math.round(b.w / 0.95))), ny = Math.max(3, Math.round(H / 0.8)), cw = b.w / nx, ch = H / ny, C = [], z = b.z1 + 0.2;
     const win = (i, j) => i % 3 === 1 && (j % 4 === 1 || j % 4 === 2) && j < ny - 1; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if (!win(i, j)) C.push({ p: v3(b.x0 + (i + 0.5) * cw, y0 + (j + 0.5) * ch, z), i, j });
     F.wall = gbBits(boxGeo(cw * 1.002, ch * 1.002, 0.36, 3), gsWallPlain(b.wk), C.map((c) => (c.c = 0xffffff, c)), { r: 0.2, dirty: [0.4, 0.37, 0.33].map((v) => v * rand(0.95, 1.05)) }); Object.assign(F, { nx, ny, y0, H, z });
     const T = canvasTex(256, 256, (c, W, Q) => { c.fillStyle = '#12100e'; c.fillRect(0, 0, W, Q); for (let i = 0; i < 500; i++) { c.fillStyle = `rgba(${randi(30, 90)},${randi(26, 74)},${randi(20, 60)},.3)`; c.fillRect(rand(0, W), rand(0, Q), rand(2, 26), rand(1, 9)); } c.fillStyle = '#6d675c'; for (const y of [84, 170]) { c.fillRect(0, y, W, 11); c.fillStyle = '#3a342c'; for (let i = 0; i < 30; i++) c.fillRect(rand(0, W), y + 8, 1.5, rand(8, 28)); c.fillStyle = '#6d675c'; } c.fillStyle = '#4a4238'; for (const x of [60, 176]) c.fillRect(x, 0, 9, Q); });
@@ -25967,7 +26041,7 @@ function gbFront() {
     const gl = new THREE.InstancedMesh(new THREE.PlaneGeometry(cw, ch), mat('gbGlass', { color: 0x1c262c, rough: 0.15, metal: 0.4 }), nx * ny), M = new THREE.Matrix4(); let n = 0; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if (win(i, j)) gl.setMatrixAt(n++, M.makeTranslation(b.x0 + (i + 0.5) * cw, y0 + (j + 0.5) * ch, z + 0.05)); gl.count = n; gl.frustumCulled = false; G.world.add(gl); F.glass = gl; }
   /* a round lands on the row at p */
   F.hit = (p, big = 1) => { if (F.cope) F.cope.L.forEach((b, i) => { if (!b.v && Math.abs(b.p.x - p.x) < 0.75 * big && Math.abs(b.p.z - p.z) < 2 && p.y > b.p.y - 1.6) F.cope.hit(i, v3(rand(-2.5, 1), rand(1.5, 5), rand(-1.5, 4.5))); }); for (const s of F.signs) if (!s.hit && Math.abs(s.x - p.x) < s.w * 0.4 && Math.abs(s.z - p.z) < 3) { s.hit = true; gbSign(s); } };
-  F.fall = () => { if (!F.wall || F.down) return; F.down = true; const b = cor, mx = F.nx / 2; F.glass.visible = false; const gy = G.groundAt(b.x, b.z1 + 2); F.wall.L.forEach((c, i) => { const u = Math.abs(c.i + 0.5 - mx) / mx; if (u > 0.86 && Math.random() < 0.7) return; if (c.j === 0 && Math.random() < 0.5) return; c.heap = rand(0, 0.5); setGameTimeout(() => F.wall.hit(i, v3(rand(-1.4, 1.4), rand(-1, 1.2), rand(0.5, 3.4))), 0.05 + (F.ny - c.j) * 0.045 + u * 0.35 + rand(0, 0.12)); }); addCollider(b.x0 + 0.8, gy - 1, b.z1 + 0.5, b.x1 - 0.8, gy + 0.42, b.z1 + 3); };
+  F.fall = () => { if (!F.wall || F.down) return; F.down = true; const b = cor; gsFrontGone(b, b.y + 2); const mx = F.nx / 2; F.glass.visible = false; const gy = G.groundAt(b.x, b.z1 + 2); F.wall.L.forEach((c, i) => { const u = Math.abs(c.i + 0.5 - mx) / mx; if (u > 0.86 && Math.random() < 0.7) return; if (c.j === 0 && Math.random() < 0.5) return; c.heap = rand(0, 0.5); setGameTimeout(() => F.wall.hit(i, v3(rand(-1.4, 1.4), rand(-1, 1.2), rand(0.5, 3.4))), 0.05 + (F.ny - c.j) * 0.045 + u * 0.35 + rand(0, 0.12)); }); addCollider(b.x0 + 0.8, gy - 1, b.z1 + 0.5, b.x1 - 0.8, gy + 0.42, b.z1 + 3); };
   return F;
 }
 /* a sign hit: one end lets go, it swings down on the other, tears off and drops */
@@ -26082,7 +26156,7 @@ async function gbBeach(S) {
   const K = { list: [] }, hov = flew ? G.gsBoats.hov : [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); gsHoverK2(h); h.position.set(x, G.groundAt(x, [11, 13][i]) + 0.3, [11, 13][i]); h.userData.stopZ = [11, 13][i]; G.world.add(h); return h; });
   S.later(2, async () => { await S.until(() => hov.every((h) => h.position.z <= h.userData.stopZ + 0.4)); for (const h of hov) S.tween(1.2, (k) => { h.userData.ramp.rotation.x = -2.05 * k; }); await S.wait(1.4);
     const off = (h, lx, stop, on, short) => { const t = h.userData.tanks.find((m) => Math.abs(m.root.position.x - lx) < 0.5); if (t) t.root.visible = false; const s = h.localToWorld(v3(lx, 0, 0.4)), o = h.localToWorld(v3(lx, 0, short ? -13 : -20)), v = gsK2(s.x, s.z, [[o.x, o.z], ...stop], { yFn: gsDeckOff(h), yaw: h.rotation.y, speed: short ? 2 : 4 }); v._go = on; return v; };
-    const [a, b] = hov; K.list = [off(a, -3, [[-32.5, -21]], [[-30, -31], [-12, -37], [-1, -47], [-1, -58]]), off(b, 3, [[42.5, -21]], [[41, -31], [16, -38], [1, -46]])]; for (const v of K.list) S.every(0.5, () => { if (v.pos.z < -24) { v.o.yFn = null; return true; } }); G.gsT = { tok, list: K.list };
+    const [a, b] = hov; K.list = [off(a, -3, [[-32.5, -21]], [[-30, -31], [-12, -36], [-4, -36.5], [-1, -44], [-1, -58]]), off(b, 3, [[42.5, -21]], [[41, -31], [16, -35.5], [5, -36], [1, -43], [1, -47]])]; for (const v of K.list) S.every(0.5, () => { if (v.pos.z < -24) { v.o.yFn = null; return true; } }); G.gsT = { tok, list: K.list };
     S.later(6, () => { const bt = [off(a, 3, [], null, true), off(b, -3, [], null, true)]; for (const v of bt) v.o.anchor = true; for (const v of K.list) v.o.pass = bt; }); S.radio('한국 해병 전차', '흑표 1, 2호차 상륙. 방파제까지 올라간다. 옥상 기관총부터 치워 달라.', { dur: 3 }); });
 
   G.gb = { tok, B, F, guns }; gbWallKeep(S); G.enemyNades = false; /* a grenade over the wall would make our cover a trap */
@@ -26184,8 +26258,8 @@ async function gbBeach(S) {
 
   /* ==== 7. go ==== */
   /* the lead tank goes in ahead of us and stays ahead, the second in its tracks; they hold when they get too far from us */
-  K.go = true; for (const v of K.list) v.o.yieldPeople = true; if (K.list.length > 1) { const [k1, k2] = K.list; S.armorPush([{ v: k1, path: [...(k1.pos.x < -24 ? [[-30, -31]] : []), [-12, -37], [-1, -47], [-1, -62], [-0.6, -94]], speed: 7 }], { lead: 17 });
-    S.later(6.5, () => { if (k2.alive && G.phaseI === 1) S.armorPush([{ v: k2, path: [...(k2.pos.x > 34 ? [[41, -31]] : []), [16, -38], [1, -47], [1, -78]], speed: 6 }], { lead: 17 }); }); } /* the second cuts across the corner where we first take cover: once the men are down there it waits for those in its way */
+  K.go = true; for (const v of K.list) v.o.yieldPeople = true; if (K.list.length > 1) { const [k1, k2] = K.list; S.armorPush([{ v: k1, path: [...(k1.pos.x < -24 ? [[-30, -31]] : []), [-12, -36], [-4, -36.5], [-1, -44], [-1, -62], [-0.6, -94]], speed: 7 }], { lead: 17 });
+    S.later(6.5, () => { if (k2.alive && G.phaseI === 1) S.armorPush([{ v: k2, path: [...(k2.pos.x > 34 ? [[41, -31]] : []), [16, -35.5], [5, -36], [1, -43], [1, -78]], speed: 6 }], { lead: 17 }); }); } /* the second cuts across the corner where we first take cover: once the men are down there it waits for those in its way */
   SFX.cheer(P.pos.clone().add(v3(9, 0, -9)), 4); gbFree(lo); for (const a of G.actors) if (a.alive && a.team === 'ally' && a.pos.z < -18 && (a.mate && a.mate.w2 || a.noShoot && a._wt)) { if (a.mate) gbFree(a); a.hold = false; a.noShoot = false; a.goTo = null; a.wantCrouch = false; } for (const k of GS_FOL) { const a = S.sq[k]; if (a && a.alive) { a.hold = false; a.route = null; } } for (const a of G.actors) if (a.alive && a.team === 'ally' && !a.hero && a.pos.z > -30 && a.pos.z < 12) S.later(rand(0, 1.8), () => { if (a.alive) S.route(a, [[clamp(a.pos.x, -7, 7) + rand(-1.5, 1.5), -29, { run: true }], [a.pos.x * 0.7, -43.6, { run: true, crouch: true }]]); });
   const air = gsLandAir(S); S.obj('');
   await S.lead('lopez', [[7.0, -24.2, { run: true, say: ['로페즈 중위', '지금이다, 가! 전차랑 같이 들어간다!'], bg: true }], [2.5, -30, { run: true }], [4.6, -44, { run: true, crouch: true, fight: 'sea', leave: 5, fightMax: 7 }], [5, -68, { run: true, fight: 'v1', leave: 4, fightMax: 15 }], [5, -88, { crouch: true, fight: 'v1', leave: 1, fightMax: 15 }]], { follow: GS_FOL, label: '로페즈 중위를 따라 큰길로 돌격', waitDist: 18 });

@@ -289,7 +289,7 @@ class Vehicle {
     if (!moving) this.cs = Math.max(0, (this.cs || 0) - (this.air ? 3.5 : 3) * dt);
     if (!this.air && this.size && this.type !== 'drone') { this.unoverlap(); if (G.vehWalls && !this.o.ghost) this.unwall(); } // per mission: some maps drive armour up rubble over a wall on purpose
     if (!this.air) { const gy = this.o.yFn ? this.o.yFn(this.pos.x, this.pos.z) : (this.o.y ?? G.groundAt(this.pos.x, this.pos.z)); this.pos.y = gy; }
-    if (m.wheels && this.lastP) { const dd = Math.hypot(this.pos.x - this.lastP.x, this.pos.z - this.lastP.z); if (dd > 0.0001) for (const w of m.wheels) w.rotation.x -= dd / w.userData.r; }
+    if (m.wheels && this.lastP) { const mx = this.pos.x - this.lastP.x, mz = this.pos.z - this.lastP.z, dd = Math.hypot(mx, mz) * (!this.air && mx * Math.sin(this.yaw) + mz * Math.cos(this.yaw) > 0 ? -1 : 1) /* reversing: they turn back */; if (Math.abs(dd) > 0.0001) for (const w of m.wheels) w.rotation.x -= dd / w.userData.r; }
     this.lastP = this.lastP || v3(); this.lastP.copy(this.pos);
     if (m.details) { const near = this.pos.distanceToSquared(camera.position) < 120 * 120; for (const d of m.details) d.visible = near; }
     if (!this.pose || this.falling || !this.alive) { m.root.position.copy(this.pos); m.root.rotation.y = this.yaw; } /* a hand-flown helicopter (flyAuto: this.pose) was put in place by its pose this frame, wobble and lift and all: copying the bare position back dropped the lift, so the model and the seat camera parted */

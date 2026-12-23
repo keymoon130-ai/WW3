@@ -129,8 +129,6 @@ function gsHouse(x0, z0, x1, z1, o = {}) {
     info.flat = false;
   }
   if (o.far) return info;
-  // outdoor units, gas cylinders and a basin at the foot of the walls
-  if (Math.random() < 0.6) { const fx = Math.random() < 0.5 ? x0 - 0.18 : x1 + 0.18; addBox(fx, y + rand(2.2, 2.8), z + rand(-d / 3, d / 3), 0.35, 0.6, 0.8, mat('gsac', { color: 0xd8d8d2, rough: 0.6 }), { collide: false }); }
   if (fl >= 2 && Math.random() < 0.3 && gsRouteD(x, z) < 30) info.balc = true;
   (G.gsB ||= []).push(info); return info;
 }
@@ -151,10 +149,7 @@ function gsShopfront(b, side) {
   const ry = side === 's' ? 0 : side === 'n' ? Math.PI : side === 'e' ? Math.PI / 2 : -Math.PI / 2;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(L, sh), sm); sign.position.copy(pos); sign.rotation.y = ry; G.world.add(sign);
   const box = addMesh(boxGeo(along ? L : 0.5, sh + 0.12, along ? 0.5 : L), mat('gssignbox', { color: 0xe8e6e0, rough: 0.6 }), pos.x - (side === 'e' ? 0.27 : side === 'w' ? -0.27 : 0), sy, pos.z - (side === 's' ? 0.27 : side === 'n' ? -0.27 : 0), { cast: false });
-  // the ground floor behind: half shutter, half dark glass
-  const gy = b.y + 0.15 + 1.25, gL = L - 0.4; const shut = Math.random() < 0.5;
-  const front = side === 's' ? v3(b.x, gy, b.z1 + 0.03) : side === 'n' ? v3(b.x, gy, b.z0 - 0.03) : side === 'e' ? v3(b.x1 + 0.03, gy, b.z) : v3(b.x0 - 0.03, gy, b.z);
-  const pm = new THREE.Mesh(new THREE.PlaneGeometry(gL, 2.5), shut ? GS_M.shutter() : mat('gsshopgl', { color: 0x1e2428, rough: 0.15, metal: 0.4 })); pm.position.copy(front); pm.rotation.y = ry; G.world.add(pm);
+  gsShopBays(b, side, Math.random() < 0.4); // the ground floor behind: bays of glass, doors, shutters (m9b-dress.js)
   if (Math.random() < 0.35) { const vs = gsSign(name.slice(0, 4), col, 0.6, 2.4); const v = new THREE.Mesh(boxGeo(0.12, 2.4, 0.7), vs); v.position.set(pos.x + (along ? (Math.random() < 0.5 ? -1 : 1) * (L / 2 - 0.3) : 0) + (side === 'e' ? 0.4 : side === 'w' ? -0.4 : 0), sy + 2.2, pos.z + (along ? (side === 's' ? 0.4 : -0.4) : (Math.random() < 0.5 ? -1 : 1) * (L / 2 - 0.3))); v.rotation.y = along ? Math.PI / 2 : 0; G.world.add(v); }
 }
 /* rectangle minus rectangle: the parts of r outside k */
@@ -181,9 +176,10 @@ function gsTown() {
         if (!b || !isNear) continue;
         // which faces look onto a street (shops) or an alley (balconies)
         const faces = { s: [cx, r[3] + 1.6], n: [cx, r[1] - 1.6], e: [r[2] + 1.6, cz], w: [r[0] - 1.6, cz] };
-        let shop = false; for (const s in faces) { const [fx, fz] = faces[s]; if (!shop && gsNearRoad(fx, fz, 0) && Math.random() < 0.8) { gsShopfront(b, s); shop = true; } else if (b.balc && gsNearKeep(fx, fz, 0) && !b.bal) b.bal = gsBalcony(b, s); } }
+        let shop = false; for (const s in faces) { const [fx, fz] = faces[s]; if (!shop && gsNearRoad(fx, fz, 0) && Math.random() < 0.8) { gsShopfront(b, s); shop = true; } else if (b.balc && gsNearKeep(fx, fz, 0) && !b.bal) { b.bal = gsBalcony(b, s); b.balS = s; } } }
       x += dx; }
     z = zb; }
+  gsDressTown();
 }
 /* a walled yard: brick fence round it, a single-storey house with a blue tin roof, the jar terrace */
 function gsYard(r) {
@@ -398,12 +394,14 @@ function gsStairHouse() {
   const xA = lx0 + 0.2, xB = x0, n2 = Math.max(4, Math.round((H - h1) / rise)), r2 = (H - h1) / n2, zS = lz1;
   for (let k = 1; k <= n2; k++) { const h = h1 + k * r2, cz = zS + (k - 0.5) * run; addBox((xA + xB) / 2, h - 0.06, cz, xB - xA, 0.06, run + 0.02, tread, { collide: false, cast: false }); addCollider(xA, h - 0.25, cz - run / 2, xB, h, cz + run / 2); }
   const zT = zS + n2 * run;
-  { const len = Math.hypot(zT - zS, H - h1), ang = Math.atan2(H - h1, zT - zS), m = addMesh(boxGeo(0.06, 0.22, len), steel, xA - 0.05, (h1 + H) / 2 - 0.15, (zS + zT) / 2); m.rotation.x = ang; const r = addMesh(boxGeo(0.05, 0.05, len), steel, xA - 0.05, (h1 + H) / 2 + 0.95, (zS + zT) / 2); r.rotation.x = ang; }
+  { const len = Math.hypot(zT - zS, H - h1), ang = Math.atan2(H - h1, zT - zS), m = addMesh(boxGeo(0.06, 0.22, len), steel, xA - 0.05, (h1 + H) / 2 - 0.15, (zS + zT) / 2); m.rotation.x = -ang; const r = addMesh(boxGeo(0.05, 0.05, len), steel, xA - 0.05, (h1 + H) / 2 + 0.95, (zS + zT) / 2); r.rotation.x = -ang; }
+  { const rail = (x, y, z, w, d) => addBox(x, y + 0.925, z, w || 0.05, 0.05, d || 0.05, steel, { collide: false }); /* and level ones round the two landings */
+    rail((lx0 + x0) / 2, h1, zA - 0.05, x0 - lx0, 0); rail(lx0 - 0.03, h1, (zA + zS) / 2, 0, zS - zA); rail(lx0 - 0.03, H, zT + 0.7, 0, 1.4); rail((lx0 + x0 + 0.2) / 2, H, zT + 1.44, x0 + 0.2 - lx0, 0); }
   // the top landing and the walkway over the parapet, the step down onto the roof
   addBox((lx0 + x0 + 1.0) / 2, H - 0.12, zT + 0.7, x0 + 1.0 - lx0, 0.12, 1.4, tread, { collide: false, cast: false }); addCollider(lx0, H - 0.3, zT, x0 + 0.2, H, zT + 1.4);
   addBox(x0 + 0.6, top, zT + 0.7, 0.8, 0.5, 1.4, tread, { collide: false, cast: false }); addCollider(x0 + 0.2, top, zT, x0 + 1.0, top + 0.5, zT + 1.4);
   // rails you can't step off: the outer side of flight 1 and the landing, the outer side of flight 2, the far end of the top landing
   addCollider(lx0, g + 0.7, zA - 0.12, xS, H + 1.1, zA); addCollider(lx0 - 0.12, h1, zA, lx0, H + 1.1, zT + 1.4); addCollider(lx0, H, zT + 1.4, x0 + 0.2, H + 1.1, zT + 1.52);
-  for (const [px, pz] of [[lx0, zA], [x0 - 0.1, zA], [lx0, zT + 1.4], [lx0, (zS + zT) / 2], [(x0 + xS) / 2, zA]]) addBox(px, g, pz, 0.12, Math.max(1, (px < x0 ? H : (g + h1) / 2 + 0.5) - g), 0.12, steel, { collide: false });
+  for (const [px, pz, py] of [[lx0, zA, h1], [x0 - 0.1, zA, h1], [lx0, zS, h1], [lx0, zT, H], [lx0, zT + 1.4, H], [lx0, (zS + zT) / 2, (h1 + H) / 2], [(x0 + xS) / 2, zA, (g + h1) / 2]]) addBox(px, g, pz, 0.12, py + 0.96 - g, 0.12, steel, { collide: false });
   G.gsStair = { top, g, h1, H, roof: [x0 + 3, zT + 0.7], path: [[xS + 0.8, -430.9], [x0 + 0.4, -430.9], [lx0 + 0.9, -430.4], [lx0 + 0.9, zT - 0.3], [lx0 + 0.9, zT + 0.7], [x0 + 0.6, zT + 0.7], [x0 + 3, zT + 0.7]] };
 }
