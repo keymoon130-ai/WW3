@@ -266,11 +266,14 @@ function ghUnload(S, h) {
 }
 { const B = MISSIONS.find((m) => m.id === 'm9b');
   defMission(Object.assign({}, B, {
-    id: 'm9h', act: '시안 · 고성 헬기 상륙 (테스트)', num: '시안', title: '쌍룡-고성 · 헬기 상륙', foe: 'ru', foeText: '러시아 태평양함대 해군보병', desc: '블랙호크를 타고 불타는 고성 해안으로 들어갑니다. (기존 고성은 그대로 있어요)', cardAt: null,
+    id: 'm9h', foe: 'ru', foeText: '러시아 태평양함대 해군보병', desc: '블랙호크를 타고 불타는 고성 해안으로 들어갑니다.', cardAt: null,
     landed: ghWreck, /* a restart on the beach finds the helicopter where the boat stands in m9b */
     build(S) { G.gbTall = GS_WALLS.find((w) => !w.startsWith('brick')) || GS_WALLS[0]; G.gbWide = 8; try { B.build(S); } finally { G.gbTall = null; G.gbWide = 0; } G.ghAir = null; G.ghFar = null;
       /* the landing spots and ours swept of tetrapods, hedgehogs and wire */
       for (const it of G.crush || []) if ([[GH.x, GH.z], ...GH.slots, [-4, 8], [-5, -4], [2, -14], [12, -20], [13, -6], [-13, -40]].some(([x, z]) => Math.abs(it.x - x) < (it.kind === 'wire' ? 19 : 12) && it.z > z - 14 && it.z < z + 14)) { it.alive = false; it.g.visible = false; if (it.col) removeCollider(it.col); }
       if (G.phaseI === 0) ghCoast(); },
     phases: [{ setup(S) { S.player(0, 300, 0); }, async run(S) { await ghFlight(S); } }, { setup(S) { S.player(6.8, 5.6, 0); }, async run(S) { await gbBeach(S); } }, ...B.phases.slice(2)],
-  })); }
+  }));
+  /* the helicopter landing is the campaign's 고성 (2026-12-24, the user); the landing-craft version it is built on goes to the drafts */
+  const i = MISSIONS.indexOf(B), H = MISSIONS.pop(); MISSIONS[i] = H; MISSIONS.push(B); if (progress.m9b && !progress.m9h) progress.m9h = true; /* whoever had finished 고성 goes on from there */
+  Object.assign(B, { act: '시안 · 고성 상륙정 상륙 (테스트)', num: '시안', title: '쌍룡-고성 · 상륙정 상륙', desc: '상륙장갑차를 타고 해안으로 들어가는 이전 고성이에요.' }); }

@@ -57,7 +57,7 @@ function renderIntel() {
   const add = (full) => { const key = Object.keys(BIOS).find((k) => full.startsWith(k)); if (!key || seen.has(key)) return; seen.add(key); people.push([full, BIOS[key]]); };
   for (const a of Object.values((G.S && G.S.sq) || {})) if (a && a.alive && a.name) add(a.name);
   // people who matter to the story even when they are not on the field this time
-  if (mi >= 2 && mi <= 13 && m.id !== 'm9b') { add('강태현 상사'); add('한지운 하사'); }
+  if (mi >= 2 && mi <= 13 && m.id !== 'm9b' && m.id !== 'm9h') { add('강태현 상사'); add('한지운 하사'); }
   if (mi <= 1) add('강태현 상사');
   const card = (n, rank, bio, cls = '') => `<div class="in-p ${cls}"><b>${n}</b><span>${rank}</span><p>${bio}</p></div>`;
   const myBio = BIOS[Object.keys(BIOS).find((k) => meName.startsWith(k))] || '';
