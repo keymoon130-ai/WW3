@@ -30,7 +30,8 @@ const GS_KEEP = [
 const GS_ROADS = [[-6.5, -470, 6.5, -40], [-400, -269, 400, -255], [-400, -379, 400, -365], [-400, -46, 400, -26]];
 function gsGround(x, z) {
   let y;
-  if (z > -10) y = 0.6 - (z + 10) * 0.0455; // the sand down into the sea
+  const sh = G.gsSh || 0; /* m9h's beach is that much wider (its waterline at 10 + sh) */
+  if (z > -10) y = z < 10 + sh ? 0.6 - (z + 10) * 0.91 / (20 + sh) : -0.31 - (z - 10 - sh) * 0.0455; // the sand down into the sea
   else if (z > -30) y = lerp(0.6, 2.0, smooth((-10 - z) / 20));
   else y = 2.0 + (-30 - z) * 0.01; // the town, rising gently inland
   // the hills behind the town; the 46번 valley (x 30..95) stays low and rises slowly to meet the ramp
@@ -114,12 +115,12 @@ function gsHouse(x0, z0, x1, z1, o = {}) {
     addCollider(x0, top, z0, x1, top + ph, z0 + pt, { move: false }); addCollider(x0, top, z1 - pt, x1, top + ph, z1, { move: false });
     addCollider(x0, top, z0, x0 + pt, top + ph, z1, { move: false }); addCollider(x1 - pt, top, z0, x1, top + ph, z1, { move: false }); }
     // water tanks, the jar terrace, a stair hut, a dish, washing lines
-    const nT = Math.random() < 0.75 ? randi(1, 2) : 0;
-    for (let i = 0; i < nT; i++) { const r = rand(0.55, 0.8), tx = x + rand(-w / 2 + 1, w / 2 - 1), tz = z + rand(-d / 2 + 1, d / 2 - 1); addMesh(new THREE.CylinderGeometry(r, r, r * 2.2, 12), mat('gstank' + (i + nT) % 5, { color: GS_TANKC[(i + nT + randi(0, 4)) % 5], rough: 0.55 }), tx, top + 0.15 + r * 1.1, tz); addMesh(boxGeo(r * 2.2, 0.3, r * 2.2), MT.metal(), tx, top + 0.15, tz, { cast: false }); }
-    if (Math.random() < 0.45) { const jx = x + rand(-w / 4, w / 4), jz = z + rand(-d / 4, d / 4); for (let i = 0; i < randi(3, 7); i++) { const s = rand(0.28, 0.45); const jm = addMesh(new THREE.SphereGeometry(s, 8, 6), GS_M.jar(), jx + (i % 3) * 0.8, top + 0.1 + s * 0.9, jz + Math.floor(i / 3) * 0.8, { cast: true }); jm.scale.y = 1.25; } }
-    if (fl >= 2 && Math.random() < 0.55) { const sx = x0 + 1.4, sz = z0 + 1.4; addBox(sx, top, sz, 2.4, 2.4, 2.4, wm, { tile: 3, collide: false }); addBox(sx, top + 2.4, sz, 2.7, 0.12, 2.7, GS_M.para(), { collide: false }); addCollider(sx - 1.2, top, sz - 1.2, sx + 1.2, top + 2.4, sz + 1.2); }
+    const clut = info.clut = [], nT = Math.random() < 0.75 ? randi(1, 2) : 0;
+    for (let i = 0; i < nT; i++) { const r = rand(0.55, 0.8), tx = x + rand(-w / 2 + 1, w / 2 - 1), tz = z + rand(-d / 2 + 1, d / 2 - 1); clut.push([tx, tz, r + 0.2]); addMesh(new THREE.CylinderGeometry(r, r, r * 2.2, 12), mat('gstank' + (i + nT) % 5, { color: GS_TANKC[(i + nT + randi(0, 4)) % 5], rough: 0.55 }), tx, top + 0.15 + r * 1.1, tz); addMesh(boxGeo(r * 2.2, 0.3, r * 2.2), MT.metal(), tx, top + 0.15, tz, { cast: false }); }
+    if (Math.random() < 0.45) { const jx = x + rand(-w / 4, w / 4), jz = z + rand(-d / 4, d / 4); clut.push([jx + 0.8, jz + 0.8, 1.5]); for (let i = 0; i < randi(3, 7); i++) { const s = rand(0.28, 0.45); const jm = addMesh(new THREE.SphereGeometry(s, 8, 6), GS_M.jar(), jx + (i % 3) * 0.8, top + 0.1 + s * 0.9, jz + Math.floor(i / 3) * 0.8, { cast: true }); jm.scale.y = 1.25; } }
+    if (fl >= 2 && Math.random() < 0.55) { const sx = x0 + 1.4, sz = z0 + 1.4; clut.push([sx, sz, 1.7]); addBox(sx, top, sz, 2.4, 2.4, 2.4, wm, { tile: 3, collide: false }); addBox(sx, top + 2.4, sz, 2.7, 0.12, 2.7, GS_M.para(), { collide: false }); addCollider(sx - 1.2, top, sz - 1.2, sx + 1.2, top + 2.4, sz + 1.2); }
     if (Math.random() < 0.25) addMesh(new THREE.CylinderGeometry(0.45, 0.1, 0.18, 10), mat('gsdish', { color: 0xdcdcd8, rough: 0.5 }), x1 - 1, top + 1.2, z1 - 1, { rot: [0.9, rand(0, 3), 0] });
-    if (Math.random() < 0.3) { for (const s of [-1, 1]) addBox(x + s * 1.6, top, z1 - 1.2, 0.06, 1.7, 0.06, MT.metal(), { collide: false }); addMesh(boxGeo(3.2, 0.02, 0.02), GS_M.wire(), x, top + 1.65, z1 - 1.2, { cast: false }); for (let i = 0; i < 3; i++) addMesh(boxGeo(0.5, 0.6, 0.02), mat('gscloth' + i, { color: [0xd8d8e0, 0x6a7ab8, 0xc86a5a][i], rough: 1, side: THREE.DoubleSide }), x - 1 + i * 0.9, top + 1.3, z1 - 1.2, { cast: false }); }
+    if (Math.random() < 0.3) { clut.push([x - 1, z1 - 1.2, 1], [x + 1, z1 - 1.2, 1]); for (const s of [-1, 1]) addBox(x + s * 1.6, top, z1 - 1.2, 0.06, 1.7, 0.06, MT.metal(), { collide: false }); addMesh(boxGeo(3.2, 0.02, 0.02), GS_M.wire(), x, top + 1.65, z1 - 1.2, { cast: false }); for (let i = 0; i < 3; i++) addMesh(boxGeo(0.5, 0.6, 0.02), mat('gscloth' + i, { color: [0xd8d8e0, 0x6a7ab8, 0xc86a5a][i], rough: 1, side: THREE.DoubleSide }), x - 1 + i * 0.9, top + 1.3, z1 - 1.2, { cast: false }); }
     info.flat = true;
   } else {
     // a low-pitched corrugated tin roof over a parapet-less house: the blue (or rusty red) roofs that dot the town
@@ -340,9 +341,9 @@ function gsHills() {
 }
 /* ---------------- the whole map ---------------- */
 function buildGoseongTown() {
-  G.groundAt = gsGround; G.gsB = []; G.gsCut = false; G.gsShopI = -1;
-  { const t = buildTerrain(1800, 280, 'sand', 6, 0xc4bca4, 0, -150); t.material = t.material.clone(); beachWet(t.material, { y: -0.3, a: 0.55, sea: 0x2c566a, z: [-20, 60], join: true }); }
-  G.gsWater = waterPlane(0, 420, 2400, 820, -0.3, 0x24485a, true, 10); Object.assign(G.gsWater.material, { transparent: false, opacity: 1 }); /* opaque: see-through, it was darker over the ground's sheet than past its edge (x ±900), a line across the sea */ seaJoin(G.gsWater.material, 0x2c566a, 10, 46); G.waterY = -0.3; G.noWade = true;
+  G.gsSh = G.gbWide || 0; const sh = G.gsSh; G.groundAt = gsGround; G.gsB = []; G.gsCut = false; G.gsShopI = -1;
+  { const t = buildTerrain(1800, 280, 'sand', 6, 0xc4bca4, 0, -150); t.material = t.material.clone(); beachWet(t.material, { y: -0.3, a: 0.55, sea: 0x2c566a, z: [-20, 60 + sh], join: true }); }
+  G.gsWater = waterPlane(0, 420 + sh, 2400, 820, -0.3, 0x24485a, true, 10 + sh); Object.assign(G.gsWater.material, { transparent: false, opacity: 1 }); /* opaque: see-through, it was darker over the ground's sheet than past its edge (x ±900), a line across the sea */ seaJoin(G.gsWater.material, 0x2c566a, 10 + sh, 46 + sh); G.waterY = -0.3; G.noWade = true;
   gsFlat(-400, -480, 400, -46, mat('gstownground', { map: 'concrete', color: 0x8a8882 }), 0.01, 6); // pavement and packed earth under the whole town
   gsSeafront();
   gsStreet(-6.5, -470, 6.5, -46, false); gsStreet(-400, -269, 400, -255, true); gsStreet(-400, -379, 400, -365, true);
