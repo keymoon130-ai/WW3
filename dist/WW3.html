@@ -21599,6 +21599,55 @@ function shoreStop(x0, z0) {
   if (!deeper(P.pos.x, z0)) { P.pos.z = z0; P.vel.z = 0; } else if (!deeper(x0, P.pos.z)) { P.pos.x = x0; P.vel.x = 0; } else { P.pos.x = x0; P.pos.z = z0; P.vel.x = P.vel.z = 0; }
 }
 
+/* ========== WAKES ========== the water a ship or a boat leaves behind it, worked out per pixel in metres:
+   the churned lane astern (boiling at the stern, then foam torn into streaks and lace that lies on the water and drops back at the ship's
+   speed, over a paler lane of beaten water), the bow's V opening at its fixed angle as short stepped crests that break only here and there,
+   and the long waves across between them. It lies on the swell of the sea sheet and follows its boat in plan only: the boat rocks, the water does not.
+   shipWake(root, { b: half beam, L: length, zs: stern (local +z), len: how far astern, v: speed, arms, foam, flip: model's stern is at -z }) → { m, set(k), run(dt, v) } */
+function shipWake(root, o = {}) {
+  const { b = 10, L = 150, zs = 70, len = 500, v = 8, arms = 1, foam = 1 } = o, S0 = L * 0.96, W1 = Math.max(b * 2.2, (len + S0) * 0.34 + b), U = { uD: { value: rand(0, 900) }, uK: { value: o.k ?? 1 }, uT: { value: 0 }, uP: { value: new THREE.Vector4(b, L, v, len) }, uQ: { value: new THREE.Vector3(arms, foam, W1) }, uSea: { value: new THREE.Vector4(0, 420, 2400, 820) } };
+  const nx = 20, nz = 44, p = [], ix = []; for (let j = 0; j <= nz; j++) { const s = -S0 + (len + S0) * Math.pow(j / nz, 1.25), w = Math.max(b * 2, (s + S0) * 0.34 + b * 1.3); for (let i = 0; i <= nx; i++) p.push((i / nx * 2 - 1) * w, 0, s); }
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { const a = j * (nx + 1) + i; ix.push(a, a + nx + 1, a + 1, a + 1, a + nx + 1, a + nx + 2); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(p.map((q, i) => (i % 3 === 1 ? 1 : 0)), 3)); g.setIndex(ix);
+  const m = new THREE.Mesh(g, shaderPatch(new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, depthWrite: false, roughness: 0.6, metalness: 0 }), (s) => { Object.assign(s.uniforms, U);
+    s.vertexShader = `varying vec2 vWk; uniform float uT; uniform vec4 uSea;
+float wkSwell(vec2 w) { float k = clamp((uSea.z * 0.5 - abs(w.x - uSea.x)) / 90.0, 0.0, 1.0) * clamp((uSea.w * 0.5 - (w.y - uSea.y)) / 60.0, 0.0, 1.0) * (0.1 + 0.9 * clamp((w.y - uSea.y + uSea.w * 0.5 - 12.0) / 70.0, 0.0, 1.0));
+  return k * (sin(w.x * 0.08 + uT * 1.1) * 0.35 + sin(w.y * 0.11 + uT * 0.8) * 0.3); }
+` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+vWk = position.xz; transformed.y += wkSwell((modelMatrix * vec4(position, 1.0)).xz);`);
+    s.fragmentShader = `varying vec2 vWk; uniform float uD, uK, uT; uniform vec4 uP; uniform vec3 uQ;
+float wkH(vec2 p) { p = fract(p * vec2(0.1031, 0.1137) + 0.07); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x * 7.31 + p.y); }
+float wkN(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(wkH(i), wkH(i + vec2(1, 0)), f.x), mix(wkH(i + vec2(0, 1)), wkH(i + vec2(1, 1)), f.x), f.y); }
+float wkF(vec2 p) { return wkN(p) * 0.5 + wkN(p * 2.07 + 7.3) * 0.3 + wkN(p * 4.31 + 3.1) * 0.2; }
+float wkFoam = 0.0, wkH0 = 0.0;
+` + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+{ float b = uP.x, L = uP.y, s = vWk.y, S = s + L * 0.96, z = pow(10.0 / b, 0.65); vec2 q = vec2(vWk.x, s - uD); /* q: fixed in the water */
+  float lod = clamp(max(fwidth(q.x), fwidth(q.y)) * z * 0.5, 0.0, 1.0);
+  float x = vWk.x + (wkN(vec2(q.y * 0.035 * z, 3.7)) - 0.5) * b * 1.1 * smoothstep(0.0, b * 9.0, s), ax = abs(x);
+  /* the lane astern */
+  float wc = b * 0.82 + 0.045 * max(s, 0.0), e = ax / wc + (wkF(q * vec2(0.2, 0.085) * z) - 0.5) * 1.15, on = smoothstep(-b * 0.4, b * 0.1, s), core = (1.0 - smoothstep(0.62, 1.12, e)) * on;
+  float age = exp(-max(s, 0.0) / (b * 13.0)), st = wkF(q * vec2(0.62, 0.15) * z), fi = wkF(q * vec2(1.7, 1.15) * z + st * 2.0), F = st * 0.52 + fi * 0.48;
+  float lace = 1.0 - abs(wkN(q * vec2(0.8, 0.5) * z + fi) * 2.0 - 1.0), thr = mix(0.6, 0.36, age) - smoothstep(0.4, 0.8, e) * 0.06 + (wkF(q * 0.045 * z + 5.0) - 0.5) * 0.3; /* whole patches thin out before others */
+  float fm = core * smoothstep(thr - 0.05 - lod * 0.2, thr + 0.13 + lod * 0.2, F + lace * lace * lace * 0.1) * (0.24 + 0.76 * pow(age, 0.55));
+  float boil = core * (1.0 - smoothstep(b * 0.3, b * 3.6, s)); fm = max(fm, boil * smoothstep(0.2, 0.55, F + 0.12 * sin(uT * 3.0 + s)));
+  float slick = (1.0 - smoothstep(0.35, 1.25, e)) * on * (0.16 + 0.6 * age) * (0.75 + 0.5 * st);
+  /* the V from the bow: stepped crests, each at its own slant to the way we go, breaking only in places */
+  float xa = 0.285 * S + b * 0.25, wa = b * 0.16 + 0.05 * S, d = (ax - xa) / wa, band = exp(-d * d) * smoothstep(0.0, b, S), lam = b * 0.8 + 1.2, ph = (S * 0.72 - ax) * 6.2832 / lam + (wkN(q * 0.05 * z) - 0.5) * 3.0, cr = 0.5 + 0.5 * sin(ph), far = exp(-S / (L * 2.6 + 60.0));
+  float br = band * smoothstep(0.62, 0.98, cr * (0.5 + 1.0 * wkF(q * 0.3 * z))) * smoothstep(0.35, 0.62, wkF(q * vec2(0.9, 0.7) * z) + 0.1) * exp(-S / (L * 1.1 + 30.0)) * uQ.x;
+  float in_ = (1.0 - smoothstep(xa * 0.75, xa, ax)) * smoothstep(0.0, L, S), lt = uP.z * uP.z * 0.64, tr = sin(S * 6.2832 / lt) * in_ * far;
+  wkH0 = (band * (cr * cr - 0.3) * b * 0.09 * uQ.x + tr * b * 0.018) * far * (1.0 - lod) + (fm * F * 0.35 + slick * (st - 0.5) * 0.5) * min(1.0, b * 0.15) * (1.0 - lod);
+  fm = clamp(max(fm, br) * uQ.y, 0.0, 1.0); wkFoam = fm;
+  float edge = (1.0 - smoothstep(uP.w * 0.55, uP.w * 0.98, s)), rl = band * 0.42 * far * uQ.x * cr;
+  vec3 c = mix(vec3(0.07, 0.085, 0.078), vec3(0.24, 0.29, 0.26), clamp(slick * 1.2, 0.0, 1.0)); c = mix(c, vec3(0.82, 0.83, 0.79) * (0.45 + 0.8 * fi), fm);
+  diffuseColor.rgb = c; diffuseColor.a = clamp(max(max(fm * 0.96, slick * 0.62), rl), 0.0, 1.0) * edge * uK; if (diffuseColor.a < 0.004) discard; }`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(0.34, 0.95, wkFoam);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec3 X = dFdx(-vViewPosition), Y = dFdy(-vViewPosition), R1 = cross(Y, normal), R2 = cross(normal, X); float dt_ = dot(X, R1); vec3 g_ = sign(dt_) * (dFdx(wkH0) * R1 + dFdy(wkH0) * R2); normal = normalize(abs(dt_) * normal - g_ * 0.8); }`); }, 'shipWake'));
+  g.computeBoundingSphere(); g.boundingSphere.radius += 2; m.renderOrder = 1; m.receiveShadow = false; m.castShadow = false; (G.noAO ||= []).push(m); G.world.add(m); if (G.gsWater) U.uSea.value.set(G.gsWater.position.x, G.gsWater.position.z, G.gsWater.geometry.parameters.width, G.gsWater.geometry.parameters.height);
+  const tok = G.token, D = { m, U, v, k: o.k ?? 1, set(k) { D.k = k; } }, at = v3(), place = () => { root.updateWorldMatrix(true, false); at.setFromMatrixPosition(root.matrixWorld); const e = root.matrixWorld.elements, yaw = Math.atan2(e[8], e[10]) + (o.flip ? Math.PI : 0); m.rotation.y = yaw; m.position.set(at.x + Math.sin(yaw) * zs, -0.3 + (o.y ?? 0.42), at.z + Math.cos(yaw) * zs); };
+  place(); G.updaters.push((dt) => { if (G.token !== tok || !root.parent) { G.world.remove(m); return true; } place(); U.uD.value += D.v * dt; U.uT.value = G.time; U.uK.value = damp(U.uK.value, D.k, 2.2, dt); m.visible = U.uK.value > 0.01; }); return D;
+}
+
 /* ---------- the route north of 신용산: straight legs joined by easy curves (real bearings, 한강대로 → 세종대로) ----------
    game yaw: 0 runs up -z like the avenue so far; + turns left (west). Real bearing b → yaw = 34° - b. */
 const RT = { z0: -2160, R: 140, legs: [[320, 1.5, '삼각지'], [1100, 39, '숙대입구'], [955, 30, '서울역'], [896, 19, '숭례문'], [430, 17, '시청'], [1280, 34, '광화문']] };
@@ -25141,9 +25190,10 @@ async function gbBeach(S) {
   /* the clock that keeps it going whatever we do: at 62 s after we are on our feet the gunships come anyway */
   let t1 = 1e12; const late = () => G.time - t1 > 62, WAY = { reyes: [[12.8, -2], [13.4, -15], [17.2, -25.7]], miller: [[14, 0], [16.5, -13], [20, -25.7]], brooks: [[-4, 1], [-13, -12], [-12, -25.7]] };
   /* one run: he waits for the guns to look away, shouts, goes; we have the gap or the next one */
-  const hop = async (label, way, spot, r, first) => { const off = objAt(() => ({ x: spot[0], y: G.groundAt(spot[0], spot[1]), z: spot[1] })); S.obj(label); const here = () => near(spot[0], spot[1], 1.1) || (near(spot[0], spot[1], r) && !seen); /* there means out of the guns' sight, not merely close: the mark stays until then */ let n = 0;
-    while (!here() && !late()) { if (n) { S.sayBg('로페즈 중위', pick(['기다려! 다음에 뛴다!', '머리 박고 있어! 총구 돌아갈 때까지!']), { dur: 1.8 }); await within(() => here() || late(), rand(3, 4)); if (here() || late()) break; } X.ext = 0; if (!first || n) gap = 3.9; S.sayBg('로페즈 중위', n || !first ? '지금이다, 뛰어!' : first, { dur: 1.5 }); if (!n) S.later(first ? 0.1 : 0.35, () => loGo(way)); n++; await S.wait(0.3); await within(() => here() || late() || (gap <= 0 && !ease), 9); }
-    off(); return here(); };
+  let hid = 0; const hidden = () => { if (seen) hid = G.time; return G.time - hid > 0.35; }, byWall = () => P.pos.z < -23.6 && P.pos.z > -27.4 && P.pos.x > -30 && P.pos.x < 46, atWall = () => wall() && P.pos.z < -25.05; /* anywhere along it, not only at the mark */
+  const hop = async (label, way, spot, r, first) => { const off = objAt(() => ({ x: spot[0], y: G.groundAt(spot[0], spot[1]), z: spot[1] })); S.obj(label); const here = () => { const h = hidden(); return atWall() || (spot !== W1 && (near(spot[0], spot[1], 1.1) || (near(spot[0], spot[1], r) && h))); }; /* there means out of the guns' sight, not merely close: the mark stays until then */ let n = 0;
+    while (!here() && !late()) { if (byWall()) { if (n < 5) gap = Math.max(gap, 1.6); if (!(n++ % 3)) S.sayBg('로페즈 중위', P.pos.z < -24.9 && !wall() ? '거긴 뚫렸어! 옆으로, 벽 뒤로!' : pick(['벽에 바짝 붙어!', '더 붙어! 벽에 붙어서 앉아!']), { dur: 1.4 }); await within(() => here() || late() || !byWall(), 1.4); continue; } if (n) { S.sayBg('로페즈 중위', pick(['기다려! 다음에 뛴다!', '머리 박고 있어! 총구 돌아갈 때까지!']), { dur: 1.8 }); await within(() => here() || late() || byWall(), rand(3, 4)); if (here() || late()) break; if (byWall()) continue; } X.ext = 0; if (!first || n) gap = 3.9; S.sayBg('로페즈 중위', n || !first ? '지금이다, 뛰어!' : first, { dur: 1.5 }); if (!n) S.later(first ? 0.1 : 0.35, () => loGo(way)); n++; await S.wait(0.3); await within(() => here() || late() || byWall() || (gap <= 0 && !ease), 9); }
+    off(); if (atWall()) { ease = Math.max(ease, 1.8); const t = G.time; G.updaters.push(() => { if (G.token !== tok || G.time - t > 1.5) return true; P.crouchOn = true; }); } return here(); }; /* a held sprint key would stand us straight back up */
 
   /* a restart: straight to where he last got to */
   const A1 = gbSide(HA, 1.0), A2 = gbSide(HA, 2.7), B1 = gbSide(HB, 0.2), B2 = gbSide(HB, 2.0), W1 = [14.6, -26.15], W2 = [12.6, -26.0];
@@ -25166,7 +25216,7 @@ async function gbBeach(S) {
   /* ==== 2. behind the burning ACV ==== two Marines are there already */
   const pals = st < 2 ? [-0.9, -2.6].map((s, i) => { const q = gbSide(HA, s, 2.0), a = ally(q[0], q[1], { style: 'usmc', hp: 100, yaw: 0 }); gbMate(a, () => ({ x: q[0], z: q[1], yaw: i ? -0.4 : 0.3 })); return a; }) : [];
   B.speed = 5.5; B.path = [v3(-8.5, 0, 24)]; B.pi = 0; B.stopped = false; const free = (a) => { if (a.alive && a.mate) { gbFree(a); beachRun(a, -22); } };
-  if (st < 1) await hop('불타는 장갑차 뒤로 엄폐', rnA, A1, 3.0, '저 불타는 장갑차 뒤로! 뛰어!');
+  if (st < 1) await hop('불타는 장갑차 뒤로 엄폐', rnA, A1, 4.2, '저 불타는 장갑차 뒤로! 뛰어!');
   /* the ACV that goes up ahead */
   const killB = (quick) => { const v = B; if (!v.alive) return; v.alive = false; v.cs = 0; v.path = null; v.diedAt = G.time; if (v.snd) { v.snd.stop(); v.snd = null; } v.sndKind = null; if (v.col) { removeCollider(v.col); v.col = null; } const y = G.groundAt(HB.x, HB.z), r = v.m.root; r.rotation.order = 'YXZ'; const f = v.pos.clone(), w0 = v.yaw; gbHulkCols(HB);
     const set = (k) => { v.pos.set(lerp(f.x, HB.x, k), y, lerp(f.z, HB.z, k)); v.yaw = w0 + angDiff(w0, HB.yaw) * k; r.position.set(v.pos.x, y - 0.14 * k + Math.sin(Math.min(1, k * 1.7) * Math.PI) * 0.4, v.pos.z); r.rotation.set(-0.04 * k, v.yaw, 0.07 * k + Math.sin(k * 16) * 0.05 * (1 - k)); }; if (quick) { set(1); G.gb.sm = gbBurn(v.m, HB); v.m.turret.visible = false; return; }
@@ -25175,17 +25225,17 @@ async function gbBeach(S) {
     if (v.m.turret) { const w = v.m.turret; G.world.attach(w); w.traverse((q) => { if (q.isMesh) q.material = q.geometry.attributes.color ? MATS.gbBurn : MT.burnt(); }); gbToss(w, v3(-3.4, 10, -2), 0.34, 1.9); } S.later(0.12, () => { G.gb.sm = gbBurn(v.m, HB); }); for (let i = 0; i < 4; i++) S.later(1.4 + i * rand(0.6, 1.1), () => { const q = v3(HB.x + rand(-1, 1), y + 2.6, HB.z + rand(-1, 1)); FX.explosion(q, 0.6); SFX.explosion(q, 0.5); }); };
   if (st < 2) { S.cp(1); S.obj('장갑차 뒤에 숨어서 틈 기다리기'); B.path = [v3(-8.5, 0, -2), v3(-5.2, 0, -10.5), v3(1.4, 0, -15.4)]; B.pi = 0; B.speed = 6.2; ease = Math.min(ease, 0.6);
     /* one of the two cannot stand it any longer */
-    await S.wait(0.9); if (pals[1].alive) { const a = pals[1], s = a.mate; S.sayBg('해병', '여기 있다간 다 죽어! 난 간다!', { dur: 1.5 }); await S.wait(0.7); const e = [HA.x + 8.4, HA.z - 3.4]; s.up = true; s.slot = () => ({ x: e[0], z: a.pos.x < HA.x + 5.6 ? HA.z + 4.2 : e[1], yaw: 0 }); s.max = 5.6; await within(() => a.pos.z < HA.z + 0.6, 2.6); for (let i = 0; i < 9; i++) S.later(i * 0.05, () => { const g = armed()[i % 3 % Math.max(1, armed().length)]; if (g) tracer(g.muz(), a.chest(v3()).add(v3(rand(-0.4, 0.4), rand(-0.4, 0.4), 0)), [1, 0.5, 0.28], 620); }); await S.wait(0.12); if (a.alive) { FX.blood(a.chest(v3())); FX.blood(a.chest(v3())); SFX.crack(0.4); a.puppet = null; a.die(); } }
-    S.sayBg('로페즈 중위', '봤지! 나가면 바로 죽는다! 총구가 딴 데로 돌아갈 때만 뛴다!', { dur: 2.8 });
+    await S.wait(0.9); if (pals[1].alive) { const a = pals[1], s = a.mate; S.sayBg('로페즈 중위', '야, 나가지 마!', { dur: 1.5 }); await S.wait(0.15); const e = [HA.x + 8.4, HA.z - 3.4]; s.up = true; s.slot = () => ({ x: e[0], z: a.pos.x < HA.x + 5.6 ? HA.z + 4.2 : e[1], yaw: 0 }); s.max = 5.6; await within(() => a.pos.z < HA.z + 0.6, 2.6); for (let i = 0; i < 9; i++) S.later(i * 0.05, () => { const g = armed()[i % 3 % Math.max(1, armed().length)]; if (g) tracer(g.muz(), a.chest(v3()).add(v3(rand(-0.4, 0.4), rand(-0.4, 0.4), 0)), [1, 0.5, 0.28], 620); }); await S.wait(0.12); if (a.alive) { FX.blood(a.chest(v3())); FX.blood(a.chest(v3())); SFX.crack(0.4); a.puppet = null; a.die(); } }
+    S.sayBg('로페즈 중위', '절대 나가지 마! 총구 돌아갈 때만 뛴다!', { dur: 2.8 });
     await within(() => B.pi >= B.path.length || B.pos.z < -13.6, 9); { const rp = v3(12.4, G.groundAt(12.4, -44.4) + 1.6, -44.4); S.sayBg('로페즈 중위', '알피지!!', { dur: 0.9 }); await new Promise((r) => { gsRocket(rp, v3(B.pos.x, B.pos.y + 1.5, B.pos.z), r, 62); within(() => false, 2.5).then(r); }); if (G.token !== tok) return; } killB(); await S.wait(2.1);
-    S.sayBg('로페즈 중위', '젠장… 저 잔해로 간다! 총구 돌 때까지 기다려!', { dur: 2 }); await S.wait(1.7);
-    await hop('부서진 장갑차 뒤로', rnB, B1, 3.0); if (pals[0].alive) { const a = pals[0], w = [[-2.2, -5.6], [-4.4, -10]]; let i = 0; a.mate.max = 5.2; a.mate.slot = () => { if (!i && Math.hypot(a.pos.x - w[0][0], a.pos.z - w[0][1]) < 1.2) { i = 1; S.later(1.2, () => free(a)); } return { x: w[i][0], z: w[i][1], yaw: 0 }; }; } } else killB(true);
+    if (!atWall()) S.sayBg('로페즈 중위', '젠장… 저 잔해로 간다! 총구 돌 때까지 기다려!', { dur: 2 }); await S.wait(1.7);
+    await hop('부서진 장갑차 뒤로', rnB, B1, 4.2); if (pals[0].alive) { const a = pals[0], w = [[-2.2, -5.6], [-4.4, -10]]; let i = 0; a.mate.max = 5.2; a.mate.slot = () => { if (!i && Math.hypot(a.pos.x - w[0][0], a.pos.z - w[0][1]) < 1.2) { i = 1; S.later(1.2, () => free(a)); } return { x: w[i][0], z: w[i][1], yaw: 0 }; }; } } else killB(true);
 
   /* ==== 3. behind the one that was alive a moment ago ==== */
-  if (st < 3) { if (near(B1[0], B1[1], 4)) S.cp(2); S.obj('잔해 뒤에 숨어서 틈 기다리기'); await S.wait(0.8); S.sayBg('로페즈 중위', '마지막이다! 다음은 방파제! 도착하면 바로 앉아!', { dur: 2.4 }); await within(late, 3.4); await hop('방파제에 붙기', rnW, W1, 1.7); }
+  if (st < 3) { if (near(B1[0], B1[1], 4)) S.cp(2); S.obj('잔해 뒤에 숨어서 틈 기다리기'); await S.wait(0.8); if (!atWall()) S.sayBg('로페즈 중위', '마지막이다! 다음은 방파제! 도착하면 바로 앉아!', { dur: 2.4 }); await within(late, 3.4); await hop('방파제에 붙기', rnW, W1, 0); }
 
   /* ==== 4. the wall ==== down behind it, and he calls them */
-  const at = near(W1[0], W1[1], 2.4); if (at) { S.cp(3); P.crouchOn = true; } loGo([W2]); lo.mate.low = true; S.obj(at ? '방파제 뒤에 앉아서 버티기' : '엄폐하고 버티기'); if (at && S.hint) S.hint('C — 앉기. 일어서면 바로 맞아요', 4); await S.wait(0.7); soldierAct(lo, 'radio'); await S.say('로페즈 중위', '바이퍼! 여기 블루 투! 해변에 묶였다! 옥상마다 기관총이다! 다 쓸어 버려!', { dur: 3.2 });
+  const at = atWall(); if (at) { S.cp(3); P.crouchOn = true; } loGo([W2]); lo.mate.low = true; S.obj(at ? '방파제 뒤에 앉아서 버티기' : '엄폐하고 버티기'); if (at && S.hint) S.hint('C — 앉기. 일어서면 바로 맞아요', 4); await S.wait(0.7); soldierAct(lo, 'radio'); await S.say('로페즈 중위', '바이퍼! 여기 블루 투! 해변에 묶였다! 옥상마다 기관총이다! 다 쓸어 버려!', { dur: 3.2 });
 
   /* ==== 5. the gunships ==== nobody marks anything for them: they can see where it comes from */
   const V1 = gbShip([[0, 70, 17, 480], [3, 58, 12, 312], [5.5, 42, 13, 176], [7.6, 25, 19, 92], [9.6, 2, 20, 26], [10.9, -13, 18.5, -9], [12.2, -38, 23, -21], [14.3, -90, 33, -14], [17, -142, 37, 24], [19.6, -134, 32, 74], [22, -92, 25, 40], [24, -54, 19, -10], [25.6, -29, 16, -26], [27.4, -5, 15.5, -29], [29.2, 15, 16.5, -27], [31, 38, 22, -8], [34.5, 104, 34, 66], [39, 200, 55, 240]], { hold: [22.4, 30], face: F.cor ? v3(F.cor.x, 0, F.cor.z) : v3(12, 0, -52) });
@@ -25255,12 +25305,6 @@ function ghEnv(a, b, k) {
   const f = c(a.fog, b.fog), d = Math.exp(lerp(Math.log(a.fogD), Math.log(b.fogD), k)); scene.fog.color.copy(f); scene.fog.density = d; for (const s of [PS.add, PS.norm]) { s.mat.uniforms.fogColor.value.copy(f); s.mat.uniforms.fogDensity.value = d; }
   hemi.color.copy(c(a.hemi[0], b.hemi[0])); hemi.groundColor.copy(c(a.hemi[1], b.hemi[1])); hemi.intensity = lerp(a.hemi[2], b.hemi[2], k) * 1.35; sun.color.copy(c(a.sun[0], b.sun[0])); sun.intensity = lerp(a.sun[1], b.sun[1], k); renderer.toneMappingExposure = lerp(a.exposure, b.exposure, k) * 1.12;
 }
-/* the white water a boat leaves, seen from above: churned foam at the stern opening into a V */
-function ghWake(root, w, len, z0, y = 0.75) {
-  const tx = ghWake.t || (ghWake.t = canvasTex(256, 512, (c, W, H) => { c.clearRect(0, 0, W, H);
-    for (let i = 0; i < 2600; i++) { const v = Math.random(), side = Math.random() < 0.55 ? (Math.random() < 0.5 ? -1 : 1) : 0, sp = 0.1 + v * 0.38, x = side ? 0.5 + side * sp * (0.86 + Math.random() * 0.2) : 0.5 + (Math.random() - 0.5) * (0.2 + v * 0.12), a = (1 - v) * (side ? 0.34 : 0.5) * Math.min(1, v * 12), r = 2 + Math.random() * 6 * (0.5 + v); c.fillStyle = `rgba(255,255,255,${a})`; c.beginPath(); c.ellipse(x * W, v * H, r * 0.8, r * 1.5, 0, 0, TAU); c.fill(); } }));
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, len).rotateX(-Math.PI / 2), ghWake.m || (ghWake.m = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false, opacity: 0.85, color: 0xe8e2d2 }))); m.position.set(0, y, z0 + len / 2); m.renderOrder = 1; root.add(m); return m;
-}
 /* a man getting out of a cabin door: up off his seat to the sill, drops, takes it in his knees, runs clear, and is a soldier from there */
 function ghExit(H, m, seat, side, run, delay, then) {
   const r = H.root, tok = G.token; let t = -delay, walk = rand(0, 6), init = false; const p0 = v3(), p1 = v3(), p2 = v3(), p3 = v3(); let y0 = 0, y1 = 0; const T1 = rand(0.5, 0.75), T2 = T1 + 0.36, v = rand(4.3, 5.2);
@@ -25324,28 +25368,28 @@ async function ghFlight(S) {
   { const fg = MUSIC.fileGain; MUSIC.fileGain = 0.05; S.music('m9b-landing.mp3'); MUSIC.fileGain = fg; }
   /* ---- ships: the big deck and a destroyer we fly up past, the rest of the line off the beach ---- */
   const lhd = makeMakinIsland(); lhd.position.set(-1610, 0, 455); lhd.rotation.y = Math.PI / 2; { const L = []; lhd.traverse((o) => { if (o.isLight) L.push(o); }); for (const l of L) l.parent.remove(l); } G.world.add(lhd); /* her well-deck lamps are out of sight here, and taking them away later would make every material compile again (a 3 s stop) */
-  const near = makeBurke('125'); near.position.set(-1300, 0, 428); near.rotation.y = -Math.PI / 2 + 0.06; G.world.add(near); for (const q of [near, lhd]) q.traverse((o) => { o.castShadow = false; }); /* their long shadow on the water, cut straight by the shadow box, read as a second colour of sea */ ghWake(near, 44, 190, 60, 0.6);
+  const near = makeBurke('125'); near.position.set(-1300, 0, 428); near.rotation.y = -Math.PI / 2 + 0.06; G.world.add(near); for (const q of [near, lhd]) q.traverse((o) => { o.castShadow = false; }); /* their long shadow on the water, cut straight by the shadow box, read as a second colour of sea */ shipWake(near, { b: 9, L: 150, zs: 74, len: 560, v: 9 }); shipWake(lhd, { b: 15, L: 250, zs: 124, len: 420, v: 7, flip: true });
   const dds = []; for (const [x, z, r] of [[-330, 700, 1.4], [-60, 780, 1.7], [260, 660, 1.3], [470, 820, 1.9]]) { const d = makeBurke(['83', '85', '86', '88'][dds.length], { speed: 2 }); d.position.set(x, 0, z); d.rotation.y = r; G.world.add(d); dds.push(d); }
   const fleet = S.every(1.3, () => { const d = pick(dds), from = d.position.clone().add(v3(rand(-40, 40), 12, 0)), tgt = G.gsAshore ? gsShipAim() : v3(rand(-150, 180), 0, rand(-130, -60)); tgt.y = G.groundAt(tgt.x, tgt.z) + 1; gsShipShot(from, tgt, rand(5, 7)); });
   G.gsFleet = { h: fleet, tok }; G.gsAshore = false;
   /* ---- boats: the landing wave on its lanes, timed to touch the sand as we come over; a company further down the coast on its way up ---- */
   const acvs = []; G.crushers = [];
-  GH.lanes.forEach((lx, i) => { const a = makeACV(0x6a6448, `B-${21 + i}`, { us: 1, gun30: i === 1 || i === 7 }), v = rand(7.8, 9.6), arr = rand(58, 69), x = lx + rand(-1.4, 1.4), stop = rand(5, 12); a.root.position.set(x, -0.35, stop + v * arr); a.root.rotation.y = rand(-0.08, 0.08); G.world.add(a.root); a.wake = ghWake(a.root, 9, 46, 3); Object.assign(a, { lane: x, stopZ: stop, vmax: v, sp: v, state: 'sea', moving: true, yawT: rand(-0.12, 0.12) }); acvs.push(a); G.crushers.push(a); });
-  const hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); gsHoverK2(h); h.position.set(x + rand(-1, 1), 0.2, 590 + i * 42); h.userData.stopZ = [11, 13][i]; G.world.add(h); h.wake = ghWake(h, 26, 80, 8, 0.5); return h; });
+  GH.lanes.forEach((lx, i) => { const a = makeACV(0x6a6448, `B-${21 + i}`, { us: 1, gun30: i === 1 || i === 7 }), v = rand(7.8, 9.6), arr = rand(58, 69), x = lx + rand(-1.4, 1.4), stop = rand(5, 12); a.root.position.set(x, -0.35, stop + v * arr); a.root.rotation.y = rand(-0.08, 0.08); G.world.add(a.root); a.wake = shipWake(a.root, { b: 1.7, L: 9, zs: 4.2, len: 78, v }); Object.assign(a, { lane: x, stopZ: stop, vmax: v, sp: v, state: 'sea', moving: true, yawT: rand(-0.12, 0.12) }); acvs.push(a); G.crushers.push(a); });
+  const hov = [-32, 42].map((x, i) => { const h = makeHover({ us: 1 }); gsHoverK2(h); h.position.set(x + rand(-1, 1), 0.2, 590 + i * 42); h.userData.stopZ = [11, 13][i]; G.world.add(h); h.wake = shipWake(h, { b: 6.5, L: 26, zs: 13, len: 150, v: 8.4 }); return h; });
   G.gsBoats = { acvs, hov, tok };
-  const conv = []; [[-1010, 372], [-968, 338], [-930, 384], [-884, 346], [-838, 372], [-780, 322]].forEach(([x, z], i) => { const h = i === 5, a = h ? makeHover({ us: 1 }) : makeACV(0x6a6448, `C-${11 + i}`, { us: 1, gun30: i === 1 || i === 7 }), r = h ? a : a.root, sp = h ? 13 : rand(7.4, 9), ry = Math.atan2(-0.9, 0.42) + rand(-0.06, 0.06); if (h) gsHoverK2(a); r.rotation.y = ry; r.position.set(x + Math.sin(ry) * sp * 24, h ? 0.2 : -0.35, z + Math.cos(ry) * sp * 24); G.world.add(r); if (h) ghWake(r, 26, 80, 8, 0.5); else ghWake(r, 9, 46, 3); conv.push({ a, r, sp, h, ph: rand(0, 6) }); });
+  const conv = []; [[-1010, 372], [-968, 338], [-930, 384], [-884, 346], [-838, 372], [-780, 322]].forEach(([x, z], i) => { const h = i === 5, a = h ? makeHover({ us: 1 }) : makeACV(0x6a6448, `C-${11 + i}`, { us: 1, gun30: i === 1 || i === 7 }), r = h ? a : a.root, sp = h ? 13 : rand(7.4, 9), ry = Math.atan2(-0.9, 0.42) + rand(-0.06, 0.06); if (h) gsHoverK2(a); r.rotation.y = ry; r.position.set(x + Math.sin(ry) * sp * 24, h ? 0.2 : -0.35, z + Math.cos(ry) * sp * 24); G.world.add(r); const wk = shipWake(r, h ? { b: 6.5, L: 26, zs: 13, len: 170, v: sp } : { b: 1.7, L: 9, zs: 4.2, len: 78, v: sp }); conv.push({ a, r, sp, h, wk, ph: rand(0, 6) }); });
   const spray = (p, w, z0, ry, n) => { if (p.distanceToSquared(camera.position) > 260 * 260) return; for (let k = 0; k < n; k++) { const sx = pick([-1, 1]) * rand(w * 0.7, w), c = Math.cos(ry), s = Math.sin(ry); particle({ x: p.x + sx * c + z0 * s, y: 0.4, z: p.z - sx * s + z0 * c, vx: sx * c * 0.9 + rand(-1, 1), vy: rand(1.5, 4.5), vz: -sx * s * 0.9 + rand(-1, 1), life: rand(0.8, 1.4), size: w * 0.24, size1: w * 0.75, alpha: 0.5, color: [0.93, 0.9, 0.84], grav: 5 }); } };
   G.updaters.push((dt) => { if (!live()) return true;
-    for (const c of conv) { if (c.gone) continue; const p = c.r.position; if (T > 52) { c.gone = true; G.world.remove(c.r); continue; } if (c.sunk) continue; p.x -= Math.sin(c.r.rotation.y) * c.sp * dt; p.z -= Math.cos(c.r.rotation.y) * c.sp * dt; if (c.h) { p.y = 0.25 + Math.sin(T * 2 + c.ph) * 0.12; c.a.userData.fan0.rotation.z += dt * 30; c.a.userData.fan1.rotation.z += dt * 30; } else { p.y = -0.35 + Math.sin(T * 1.5 + c.ph) * 0.14; c.r.rotation.x = Math.sin(T * 1.2 + c.ph) * 0.035; c.r.rotation.z = Math.sin(T * 0.9 + c.ph) * 0.035; } if (Math.random() < 0.7) spray(p, c.h ? 8 : 2, c.h ? -8 : -4, c.r.rotation.y, c.h ? 4 : 2); }
+    for (const c of conv) { if (c.gone) continue; const p = c.r.position; if (T > 52) { c.gone = true; G.world.remove(c.r); continue; } if (c.sunk) { c.wk.v = 0; c.wk.set(0); continue; } p.x -= Math.sin(c.r.rotation.y) * c.sp * dt; p.z -= Math.cos(c.r.rotation.y) * c.sp * dt; if (c.h) { p.y = 0.25 + Math.sin(T * 2 + c.ph) * 0.12; c.a.userData.fan0.rotation.z += dt * 30; c.a.userData.fan1.rotation.z += dt * 30; } else { p.y = -0.35 + Math.sin(T * 1.5 + c.ph) * 0.14; c.r.rotation.x = Math.sin(T * 1.2 + c.ph) * 0.035; c.r.rotation.z = Math.sin(T * 0.9 + c.ph) * 0.035; } if (Math.random() < 0.7) spray(p, c.h ? 8 : 2, c.h ? -8 : -4, c.r.rotation.y, c.h ? 4 : 2); }
     for (const a of acvs) { if (a.sunk) continue; const r = a.root, p = r.position;
       if (a.state === 'beached') { if (a.bump > 0) { a.rx0 ??= r.rotation.x; a.bump = Math.max(0, a.bump - dt * 0.9); r.rotation.x = a.rx0 + a.bump * Math.sin((1 - a.bump) * 14) * 0.06; } continue; }
-      const ground = G.groundAt(p.x, p.z), onLand = ground > -0.25, rem = p.z - a.stopZ, want = a.vmax * (onLand ? clamp(rem / 12, 0.12, 0.7) : 1); a.sp = lerp(a.sp, want, dt * (want < a.sp ? 1.6 : 0.8)); a.wake.visible = ground < -1.2;
+      const ground = G.groundAt(p.x, p.z), onLand = ground > -0.25, rem = p.z - a.stopZ, want = a.vmax * (onLand ? clamp(rem / 12, 0.12, 0.7) : 1); a.sp = lerp(a.sp, want, dt * (want < a.sp ? 1.6 : 0.8)); a.wake.v = a.sp; a.wake.set(clamp((-0.5 - ground) / 1.6, 0, 1) * clamp(a.sp / 5, 0, 1));
       if (onLand && !a.landed) { a.landed = true; a.bump = 1; FX.dust(p.clone().add(v3(0, 0.5, -4)), 4, [0.72, 0.68, 0.6], 0.6); }
       if (rem > 0.3) p.z -= a.sp * dt; else { a.state = 'beached'; a.moving = false; a.bump = Math.max(a.bump || 0, 0.8); a.downT = T; }
       r.rotation.y = lerp(r.rotation.y, a.yawT, Math.min(1, dt * 0.4)); a.bump = Math.max(0, (a.bump || 0) - dt * 0.9); const rock = a.bump * Math.sin((1 - a.bump) * 14) * 0.06;
       p.y = onLand ? ground : -0.35 + Math.sin(T * 1.5 + a.lane) * 0.14; r.rotation.x = (onLand ? -Math.atan2(G.groundAt(p.x, p.z - 3) - G.groundAt(p.x, p.z + 3), 6) : Math.sin(T * 1.2 + a.lane) * 0.035) + rock; r.rotation.z = onLand ? 0 : Math.sin(T * 0.9 + a.lane) * 0.035;
       for (const w of a.wheels) w.rotation.x -= a.sp * dt / 0.62; if (!onLand && Math.random() < 0.5) spray(p, 2, -4, 0, 1); }
-    for (const h of hov) { const hp = h.position, sz = h.userData.stopZ; h.cs = lerp(h.cs ?? 8.4, hp.z > sz ? Math.min(8.4, (hp.z - sz) * 0.6 + 0.3) : 0, Math.min(1, dt * 0.6)); if (hp.z > sz) hp.z = Math.max(sz, hp.z - h.cs * dt); hp.y = Math.max(0.2, G.groundAt(hp.x, hp.z) + 0.3) + (hp.z > 20 ? Math.sin(T * 2 + hp.x) * 0.1 : 0); h.wake.visible = hp.z > 40; h.userData.fan0.rotation.z += dt * 30; h.userData.fan1.rotation.z += dt * 30; if (h.cs > 1) spray(hp, 8, rand(-10, 10), 0, 2); } });
+    for (const h of hov) { const hp = h.position, sz = h.userData.stopZ; h.cs = lerp(h.cs ?? 8.4, hp.z > sz ? Math.min(8.4, (hp.z - sz) * 0.6 + 0.3) : 0, Math.min(1, dt * 0.6)); if (hp.z > sz) hp.z = Math.max(sz, hp.z - h.cs * dt); hp.y = Math.max(0.2, G.groundAt(hp.x, hp.z) + 0.3) + (hp.z > 20 ? Math.sin(T * 2 + hp.x) * 0.1 : 0); h.wake.v = h.cs; h.wake.set(clamp((hp.z - 34) / 30, 0, 1) * clamp(h.cs / 6, 0, 1)); h.userData.fan0.rotation.z += dt * 30; h.userData.fan1.rotation.z += dt * 30; if (h.cs > 1) spray(hp, 8, rand(-10, 10), 0, 2); } });
   /* each boat opens up a moment after it grounds and its men run for the wall */
   acvs.forEach((a) => S.until(() => a.sunk || a.state === 'beached').then(() => { if (a.sunk) return; S.later(rand(0.8, 2.4), () => { S.tween(1.0, (k) => { a.ramp.rotation.x = k * 1.32; }, (k) => k * k); const ap = a.root.position, men = []; for (let k = 0; k < (Math.abs(a.lane - GH.x) > 75 ? 2 : 3); k++) S.later(0.7 + k * rand(0.3, 0.55), () => { const m = ally(ap.x + rand(-0.9, 0.9), ap.z + 6.6, { style: 'usmc', hp: 100, yaw: Math.PI }); men.push(m); beachRun(m, -22); if (Math.random() < 0.18) S.later(rand(0.6, 2), () => { if (m.alive) { FX.blood(m.chest(v3())); m.die(); } }); }); }); }));
 
