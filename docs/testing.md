@@ -22,6 +22,7 @@ QUALITY=high ...  # 고품질 설정
   - 게임 안에서 `console.log('PROBE ...')`로 찍은 줄은 로그에 남는다 → 숫자 검증(위치, 겹침, 명중 지점 등)에 쓴다.
 - 테스트 범위: 작업 중엔 해당 미션만. **공용 코드(engine·entities·game) 수정 시 관련 미션 여러 개 회귀 테스트.** (예: 차량 코드 → m7, m9, m10a, m10b / AI 이동 → 계단·지하가 있는 m7, m10)
 - **비행 기체 뚫림 검사 (2026-12-16 사용자 규칙)**: 헬기·전투기·수송기·비행 경로·건물 높이 지도(`SKY`)·`hgTop`을 건드리는 수정은 매번 `PRE=tools/examples/flyclip-pre.js`로 비행 있는 미션(m7·m9·m9b·m10a·m10·m10b·m5·m2·p·m8)을 자동 플레이해 **`PROBE FLYCLIP` 0건**을 확인하고, `FLYEMERG`(긴급 회피) 건수·위치를 보고한다.
+- 마우스 잠금: `open()`이 `fakePointerLock`으로 가짜 잠금을 넣음(`document.pointerLockElement`·`pointerlockchange`는 진짜처럼 동작, 실제 커서는 안 잡음). 다른 방법으로 브라우저를 띄우지 말 것.
 - 함정: `page.evaluate` 안에서 Node의 `process` 사용 금지(인자로 넘길 것). `startMission`을 evaluate 안에서 await 하면 멈춘다(도구가 처리함).
 - 사용자에게 보내는 스크린샷은 2~3장. 여러 장이면 PIL 등으로 격자 한 장으로 합쳐도 좋다.
 - **스크린샷 규칙 (2026-12-16 사용자)**: ① 사용자에게 보내는 스크린샷은 항상 `QUALITY=high`로 찍고 캡션에 화질을 적는다. ② 화면이 바뀌는 수정이면 같은 위치에서 수정 전·후를 나란히 보여 준다(`SEED=7 NOBOT=1`로 같은 지도·같은 진행, 이전 빌드는 `git archive <커밋>`을 임시 폴더에 풀어 빌드해 `dist/WW3_xx.html`로 두고 `FILE=`로 지정 — `tools/examples/cmp-shots.js`). ③ 원본과 다르게 보이는 부분이 있으면 그게 수정 때문인지 테스트 환경 때문인지(난수 소비가 달라져 진행이 갈림, 봇, 시간 등) 먼저 밝힌다.
