@@ -38,7 +38,7 @@ async function hgSeg(S, stopZ, tag, label, cap, travel) {
   let next = G.colFront - 60, n = 0; const tok = G.token;
   const spawner = () => { if (G.token !== tok || G.colStop !== stopZ) return true; if (G.colFront > next) return; const q = -G.colFront + rand(230, 290); if (-q < stopZ + 420) return true;
     next -= rand(130, 190); n++; const side = pick([-1, 1]);
-    for (let i = 0, nn = Math.round(randi(5, 8) * (G.menMul || 1)); i < nn; i++) { const p = hgPath(q + rand(-25, 25), (Math.random() < 0.7 ? side : -side) * rand(14, 32)); enemy(p.x, p.z, { tag: 'roll', view: 170, kind: Math.random() < 0.35 ? 'heavy' : 'rifle', crouch: Math.random() < 0.5, hold: true }); }
+    for (let i = 0, nn = Math.round(randi(5, 8) * (G.menMul || 1)); i < nn; i++) { const p = hgPath(q + rand(-25, 25), (rnd() < 0.7 ? side : -side) * rand(14, 32)); enemy(p.x, p.z, { tag: 'roll', view: 170, kind: rnd() < 0.35 ? 'heavy' : 'rifle', crouch: rnd() < 0.5, hold: true }); }
     if (n % 3 === 0) { const p = hgPath(q + 30, side * 9), r = hgPath(q + 10, side * 9); new Vehicle('bmp', p.x, p.z, { team: 'enemy', path: [[r.x, r.z]], speed: 3, armed: true, range: 160, scale: 1.05 }); }
     if (n % 2 === 1) S.radio(pick(['윤하린 중사', '한지운 하사', '박도현 중위']), pick(['우측 건물 앞, 적 보병!', '좌측 상가에 적!', '전방 길가, 적 매복!', '골목에서 튀어나온다!']), { dur: 2 }); };
   G.updaters.push(() => spawner());
@@ -47,9 +47,9 @@ async function hgSeg(S, stopZ, tag, label, cap, travel) {
 /* put a column vehicle at q (after a skip), picking up its waypoints from there */
 function hgColPlace(v, q) { const p = hgPath(q, v.lane); v.pos.set(p.x, 0, p.z); v.yaw = p.yaw; v.m.root.position.copy(v.pos); v.m.root.rotation.y = p.yaw; v.q = q; v.pi = Math.max(0, v.pathQ.findIndex((qq) => qq > q + 2)); }
 /* infantry and vehicles placed along the ride: q range, d either side (or a fixed band) */
-function hgMenQ(tag, n, s0, s1, o = {}) { n = Math.round(n * (G.menMul || 1)); for (let i = 0; i < n; i++) { const p = rtAt(rand(s0, s1), (o.d0 !== undefined) ? rand(o.d0, o.d1) : pick([-1, 1]) * rand(o.w0 ?? 2, o.w ?? 15)); enemy(p.x, p.z, { tag, view: 170, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', crouch: Math.random() < 0.4, hold: true, y: o.y }); } }
+function hgMenQ(tag, n, s0, s1, o = {}) { n = Math.round(n * (G.menMul || 1)); for (let i = 0; i < n; i++) { const p = rtAt(rand(s0, s1), (o.d0 !== undefined) ? rand(o.d0, o.d1) : pick([-1, 1]) * rand(o.w0 ?? 2, o.w ?? 15)); enemy(p.x, p.z, { tag, view: 170, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.4, hold: true, y: o.y }); } }
 function hgArmorQ(kind, s, d, o = {}) { const p = rtAt(s, d), q = rtAt(s - 20, d); return new Vehicle(kind, p.x, p.z, Object.assign({ team: 'enemy', path: [[q.x, q.z]], speed: 2.5, armed: true, range: 180, scale: 1.05 }, o)); }
-function hgMen(tag, n, z0, z1, o = {}) { n = Math.round(n * (G.menMul || 1)); for (let i = 0; i < n; i++) { const z = rand(z1, z0), x = (o.x ?? 0) + pick([-1, 1]) * rand(o.w0 ?? 2, o.w ?? 15); enemy(x, z, { tag, view: 160, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', crouch: Math.random() < 0.4, hold: true, y: o.y }); } }
+function hgMen(tag, n, z0, z1, o = {}) { n = Math.round(n * (G.menMul || 1)); for (let i = 0; i < n; i++) { const z = rand(z1, z0), x = (o.x ?? 0) + pick([-1, 1]) * rand(o.w0 ?? 2, o.w ?? 15); enemy(x, z, { tag, view: 160, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.4, hold: true, y: o.y }); } }
 
 /* ---------- set pieces: a near miss, and someone on our side gets there first ----------
    each one: the threat shows itself → lock tone and red edge, the view is drawn to it → a beat of slow motion → an ally kills it.
@@ -161,7 +161,7 @@ function hgBeatD(S) {
     const A = v3(R.x - 6, 0, H.pos.z + 520), B = v3(R.x - 6, 0, R.z - 900); A.y = B.y = Math.max(75, hgTopLine(A, B, 30) + 20);
     const sp = 240, j = jetPass([A.x, A.y, A.z], [B.x, B.y, B.z], { speed: sp }); const tHit = (A.z - R.z) / sp;
     let gun = 0; G.updaters.push((dt) => { if (!j.root.parent || G.mode !== 'play') return true; const d = j.root.position.distanceTo(R); const dh = Math.hypot(j.root.position.x - R.x, j.root.position.z - R.z); if (dh > 330 || j.root.position.z < R.z + 15) return j.root.position.z < R.z + 15;
-      gun -= dt; if (gun <= 0) { gun = 0.045; const f = j.root.position.clone(); const t = R.clone().add(v3(rand(-6, 6), rand(0, 1), rand(-6, 6))); tracer(f, t, [1, 0.7, 0.35], 900); if (Math.random() < 0.35) { FX.dust(t, 3, [0.5, 0.48, 0.45], 0.5); SFX.impact ? SFX.impact(t) : 0; } } });
+      gun -= dt; if (gun <= 0) { gun = 0.045; const f = j.root.position.clone(); const t = R.clone().add(v3(rand(-6, 6), rand(0, 1), rand(-6, 6))); tracer(f, t, [1, 0.7, 0.35], 900); if (rnd() < 0.35) { FX.dust(t, 3, [0.5, 0.48, 0.45], 0.5); SFX.impact ? SFX.impact(t) : 0; } } });
     S.later(Math.max(0.1, tHit - 0.9), () => { SFX.shot('mg', R); });
     S.later(Math.max(0.1, tHit - 0.35), () => hgSlow(800, 0.3));
     await S.wait(tHit);
@@ -180,7 +180,7 @@ function hgStrafe(S, R, o = {}) {
     const a = hgPath(fromQ - back, (o.d ?? 0) + off), b = hgPath(toQ - back, (o.d ?? 0) + off);
     const j = jetPass([a.x, hy, a.z], [b.x, hy + 30, b.z], { speed: sp }); if (!lead) lead = j;
     let gun = 0; G.updaters.push((dt) => { if (!j.root.parent || G.mode !== 'play') return true; const jp = j.root.position; const dh = Math.hypot(jp.x - R.x, jp.z - R.z), ahead = hgQ(jp, q) < q - 20;
-      if (!ahead || dh > 360) return !ahead; gun -= dt; if (gun <= 0) { gun = 0.05; const t = R.clone().add(v3(rand(-7, 7), rand(0, 1), rand(-7, 7))); tracer(jp.clone(), t, [1, 0.7, 0.35], 900); if (Math.random() < 0.3) FX.dust(t, 3, [0.5, 0.48, 0.45], 0.5); } }); }
+      if (!ahead || dh > 360) return !ahead; gun -= dt; if (gun <= 0) { gun = 0.05; const t = R.clone().add(v3(rand(-7, 7), rand(0, 1), rand(-7, 7))); tracer(jp.clone(), t, [1, 0.7, 0.35], 900); if (rnd() < 0.3) FX.dust(t, 3, [0.5, 0.48, 0.45], 0.5); } }); }
   S.later(Math.max(0.2, 650 / sp - 1.2), () => SFX.shot('mg', R));
   return 650 / sp;
 }
@@ -190,7 +190,7 @@ function hgWarSky(S) {
   const H = G.m11H;
   // rooftop fires and smoke columns all over the city (only the ones within 400 m make particles)
   { const tall = G.colliders.filter((c) => c.max.y > 22 && (c.max.x - c.min.x) > 12 && (c.max.z - c.min.z) > 12); for (let i = 0; i < 60 && tall.length; i++) { const c = pick(tall);
-      const p = v3((c.min.x + c.max.x) / 2 + rand(-4, 4), c.max.y, (c.min.z + c.max.z) / 2 + rand(-4, 4)); if (Math.random() < 0.5) addEmitter(p, 'fire', rand(0.8, 1.6), 10); addEmitter(p.clone().add(v3(0, 2, 0)), 'smoke', rand(1.6, 3), 2); } }
+      const p = v3((c.min.x + c.max.x) / 2 + rand(-4, 4), c.max.y, (c.min.z + c.max.z) / 2 + rand(-4, 4)); if (rnd() < 0.5) addEmitter(p, 'fire', rand(0.8, 1.6), 10); addEmitter(p.clone().add(v3(0, 2, 0)), 'smoke', rand(1.6, 3), 2); } }
   // two gunships riding with us, ahead and to either side, shooting into the blocks
   for (const [dq, dd, h] of [[70, -12, 32], [-50, 12, 36]]) { // over the carriageway, above and ahead / behind us
     const W = new Vehicle('aheli', H.pos.x + dd, H.pos.z - dq, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false }); let q = H.q + dq, gun = rand(2, 5), burst = 0, tgt = null, y = h;
@@ -198,12 +198,12 @@ function hgWarSky(S) {
       q = lerp(q, H.q + dq + Math.sin(G.time * 0.21 + dd) * 25, Math.min(1, dt * 0.6)); const p = hgPath(q, dd + Math.sin(G.time * 0.13 + dq) * 3);
       const want = Math.max(h, hgTop(p.x, p.z, 14) + 10); y = lerp(y, want, Math.min(1, dt * 0.5)); W.pos.set(p.x, y, p.z); W.vel.set(0, 0, 0); W.yaw = p.yaw; W.m.root.position.copy(W.pos); W.m.root.rotation.set(-0.08, p.yaw, Math.sin(G.time * 0.7 + dd) * 0.05);
       gun -= dt; if (gun <= 0 && burst <= 0) { const es = G.actors.filter((a) => a.alive && a.team === 'enemy' && !a.beat && a.pos.distanceTo(W.pos) < 220); tgt = es.length ? pick(es) : null; burst = tgt ? 1.2 : 0; gun = rand(3, 6); }
-      if (burst > 0) { burst -= dt; if (tgt && Math.random() < dt * 14) { const f = W.pos.clone().add(v3(0, -1.2, 0)); const t = tgt.pos.clone().add(v3(rand(-1.5, 1.5), 1, rand(-1.5, 1.5))); tracer(f, t, [1, 0.75, 0.4], 700); if (Math.random() < 0.3) { SFX.shot('mg', f); FX.dust(t, 2, [0.5, 0.48, 0.45], 0.4); } if (tgt.alive && Math.random() < 0.04) tgt.hurt(9999, null); } } });
+      if (burst > 0) { burst -= dt; if (tgt && rnd() < dt * 14) { const f = W.pos.clone().add(v3(0, -1.2, 0)); const t = tgt.pos.clone().add(v3(rand(-1.5, 1.5), 1, rand(-1.5, 1.5))); tracer(f, t, [1, 0.75, 0.4], 700); if (rnd() < 0.3) { SFX.shot('mg', f); FX.dust(t, 2, [0.5, 0.48, 0.45], 0.4); } if (tgt.alive && rnd() < 0.04) tgt.hurt(9999, null); } } });
   }
   // flights of 2–4 jets crossing the city every few seconds, sometimes bombing something a few hundred metres off
   let nextJet = 4; const fly = () => { const hp = H.pos, ang = rand(0, TAU), L = 1600, n = randi(2, 4), c = v3(hp.x + rand(-400, 400), 0, hp.z - rand(100, 600));
     const a = v3(c.x - Math.sin(ang) * L, 0, c.z - Math.cos(ang) * L), b = v3(c.x + Math.sin(ang) * L, 0, c.z + Math.cos(ang) * L); const alt = Math.max(110, hgTopLine(a, b, 40) + 40);
-    const bomb = Math.random() < 0.5; for (let k = 0; k < n; k++) { const side = v3(Math.cos(ang), 0, -Math.sin(ang)).multiplyScalar((k % 2 ? 1 : -1) * Math.ceil(k / 2) * 30), back = v3(Math.sin(ang), 0, Math.cos(ang)).multiplyScalar(-k * 60);
+    const bomb = rnd() < 0.5; for (let k = 0; k < n; k++) { const side = v3(Math.cos(ang), 0, -Math.sin(ang)).multiplyScalar((k % 2 ? 1 : -1) * Math.ceil(k / 2) * 30), back = v3(Math.sin(ang), 0, Math.cos(ang)).multiplyScalar(-k * 60);
       const A = a.clone().add(side).add(back), B = b.clone().add(side).add(back); const bombs = []; if (bomb) { const t = c.clone().add(side); if (Math.hypot(t.x - hp.x, t.z - hp.z) > 220) bombs.push([t.x, t.z]); }
       jetPass([A.x, alt + k * 8, A.z], [B.x, alt + k * 8 + 20, B.z], { speed: rand(200, 240), bombs, noPlayer: true, dmg: 0, vdmg: 0 }); } };
   // enemy AA on the skyline: streams of tracers climbing into the sky; distant blasts and their flashes
@@ -248,7 +248,7 @@ function hgBeatH(S) {
   for (const k of [-1, 1]) sandbags(p.x + k * 4, p.z, 4, p.yaw, 1.2);
   hgWhen(S, zq(s - 230), async () => { if (!v.alive) return; const H = G.m11H; hgQuiet(true); let fire = true, t = 0, cd = 0;
     G.updaters.push((dt) => { if (!v.alive || !fire || G.mode !== 'play') return true; t += dt; cd -= dt; if (cd <= 0 && (t % 1.4) < 0.9) { cd = 0.07; const from = v.pos.clone().add(v3(0, 2.4, 0)); const side = Math.sin(t * 1.7) > 0 ? 1 : -1;
-        const to = H.pos.clone().add(v3(side * rand(5, 10), rand(-2, 5), rand(-4, 4))); to.addScaledVector(v3().subVectors(to, from).normalize(), 120); tracer(from, to, [1, 0.5, 0.3], 700); hgMuzzle(from, 1); SFX.shot('mg', from); if (Math.random() < 0.3) SFX.whiz(side * 0.6); } });
+        const to = H.pos.clone().add(v3(side * rand(5, 10), rand(-2, 5), rand(-4, 4))); to.addScaledVector(v3().subVectors(to, from).normalize(), 120); tracer(from, to, [1, 0.5, 0.3], 700); hgMuzzle(from, 1); SFX.shot('mg', from); if (rnd() < 0.3) SFX.whiz(side * 0.6); } });
     S.radio('독수리 2-1', '서울광장 대공포! 사수, 잡아!', { dur: 2.4 }); hgWarn('대공포 사격', () => v.alive ? v.pos.clone().add(v3(0, 1.5, 0)) : null); hgLook(v.pos.clone().add(v3(0, 2, 0)), 0.85); G.beatFov = 38; S.obj('서울광장 대공포 제압');
     const t0 = G.time; await S.until(() => !v.alive || G.time - t0 > 8);
     if (!v.alive) { fire = false; hgSlow(500); hgEnd(); S.radio('독수리 2-1', '대공포 격파! 좋은 사격이다!', { dur: 2.4 }); return; }
@@ -274,7 +274,7 @@ function hgBeatE(S) {
       if (m.turret) { const wp = m.turret.getWorldPosition(v3()); m.turret.rotation.y += clamp(angDiff(m.turret.rotation.y, Math.atan2(-(H.pos.x - wp.x), -(H.pos.z - wp.z)) - v.yaw), -1.5 * dt, 1.5 * dt); if (m.barrel) m.barrel.rotation.x = damp(m.barrel.rotation.x, 0.25, 2, dt); }
       if (cd <= 0 && (t % 1.4) < 0.9) { cd = 0.07; const from = (m.turret ? m.turret.getWorldPosition(v3()) : v.pos.clone()).add(v3(0, 1.6, 0)); const side = Math.sin(t * 1.7) > 0 ? 1 : -1;
         const to = H.pos.clone().add(v3(side * rand(5, 10), rand(-2, 5), rand(-4, 4))); to.addScaledVector(v3().subVectors(to, from).normalize(), 120);
-        tracer(from, to, [1, 0.5, 0.3], 700); hgMuzzle(from, 1); SFX.shot('mg', from); if (Math.random() < 0.3) SFX.whiz(side * 0.6); } });
+        tracer(from, to, [1, 0.5, 0.3], 700); hgMuzzle(from, 1); SFX.shot('mg', from); if (rnd() < 0.3) SFX.whiz(side * 0.6); } });
     S.radio('독수리 2-1', '대공포! 12시 정면! 사수, 저놈 잡아!', { dur: 2.4 }); hgWarn('대공포 사격', () => v.alive ? v.pos.clone().add(v3(0, 1.5, 0)) : null); hgLook(v.pos.clone().add(v3(0, 2, 0)), 0.85); G.beatFov = 38; S.obj('대공포 제압');
     const t0 = G.time; await S.until(() => !v.alive || G.time - t0 > 8);
     if (!v.alive) { fire = false; hgSlow(500); hgEnd(); S.radio('독수리 2-1', '대공포 격파! 좋은 사격이다!', { dur: 2.4 }); return; }
@@ -309,7 +309,7 @@ async function hgFlight(S, o = {}) {
     hgMen('h1', 10, -200, -260, { w: 15 }); hgMen('h1', 4, -170, -230, { w0: 16, w: 24 }); const b1 = new Vehicle('bmp', 8, -280, { team: 'enemy', path: [[8, -250]], speed: 3, armed: true, range: 160, scale: 1.05 });
     await m11Seg(S, -150, 'h1', '한강대교 아치 구간 바리케이드 제압');
     // 노들섬: men on the island and on the deck, a tank on the bridge
-    hgMen('h2', 7, -470, -540, { w: 15 }); for (let i = 0; i < 6; i++) enemy(rand(25, 110), rand(-460, -525), { tag: 'h2', view: 160, hold: true, kind: Math.random() < 0.4 ? 'heavy' : 'rifle' });
+    hgMen('h2', 7, -470, -540, { w: 15 }); for (let i = 0; i < 6; i++) enemy(rand(25, 110), rand(-460, -525), { tag: 'h2', view: 160, hold: true, kind: rnd() < 0.4 ? 'heavy' : 'rifle' });
     const t2 = new Vehicle('tank', 7, -560, { team: 'enemy', path: [[7, -540]], speed: 2.5, armed: true, range: 180, scale: 1.05 });
     S.radio('윤하린 중사', '노들섬에 적 보병, 교량 위에 전차 한 대!', { dur: 2.6 });
     await m11Seg(S, -420, 'h2', '노들섬 적 진지 제압', 30);

@@ -84,8 +84,8 @@ const TUFT = (() => { const g = new THREE.PlaneGeometry(0.5, 0.55); g.translate(
 function grassTuft(x, z, s = 1) { const y = G.groundAt(x, z); const me = new THREE.Mesh(TUFT, mat('tuft', { color: 0x8a7a50, rough: 1, side: THREE.DoubleSide })); me.position.set(x, y - 0.05, z); me.scale.setScalar(s); me.rotation.y = rand(0, TAU); G.staticRoot.add(me); }
 function scatterVeg(x0, z0, x1, z1, n, avoid = [], o = {}) {
   const free = (x, z) => !avoid.some(([ax0, az0, ax1, az1]) => x > ax0 && x < ax1 && z > az0 && z < az1);
-  for (let i = 0; i < n; i++) { const x = rand(x0, x1), z = rand(z0, z1); if (!free(x, z)) continue; const r = Math.random();
-    if (r < (o.tree ?? 0.12)) (Math.random() < 0.5 ? pine(x, z, rand(0.8, 1.3)) : bareTree(x, z, rand(0.8, 1.2)));
+  for (let i = 0; i < n; i++) { const x = rand(x0, x1), z = rand(z0, z1); if (!free(x, z)) continue; const r = rnd();
+    if (r < (o.tree ?? 0.12)) (rnd() < 0.5 ? pine(x, z, rand(0.8, 1.3)) : bareTree(x, z, rand(0.8, 1.2)));
     else if (r < 0.45) shrub(x, z, rand(0.7, 1.3)); else for (let k = 0; k < 4; k++) grassTuft(x + rand(-1.2, 1.2), z + rand(-1.2, 1.2), rand(0.7, 1.4)); }
 }
 function rubble(x, z, s = 1) {
@@ -267,7 +267,7 @@ function smashProp(kind, x, z, rot = 0, o = {}) {
 function smashIt(s, v) {
   s.hit = true; removeCollider(s.col);
   if (s.g.userData.fire) for (const e of s.g.userData.fire) e.life = 0;
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), side = Math.sign((s.x - v.pos.x) * fz - (s.z - v.pos.z) * fx) || (Math.random() < 0.5 ? 1 : -1), rx = fz * side, rz = -fx * side;
+  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), side = Math.sign((s.x - v.pos.x) * fz - (s.z - v.pos.z) * fx) || (rnd() < 0.5 ? 1 : -1), rx = fz * side, rz = -fx * side;
   const sp = v.cs || 8, heavy = s.kind === 'car', light = s.kind === 'bags';
   const vel = v3(fx * sp * (heavy ? 0.75 : 0.9) + rx * rand(2, heavy ? 3 : 5), heavy ? rand(1, 2.2) : rand(2.5, light ? 4 : 5.5), fz * sp * (heavy ? 0.75 : 0.9) + rz * rand(2, heavy ? 3 : 5));
   const spin = v3(rand(-1, 1), rand(-1.5, 1.5), rand(-1, 1)).multiplyScalar(heavy ? 1.2 : 3);

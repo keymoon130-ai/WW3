@@ -112,7 +112,7 @@ function hgSejongHall(state = 'intact') {
     for (let k = 0; k < 6; k++) { const a = k / 6 * 10.5 - 0.2, lx = -0.4 + a * Math.cos(fy), lz = z1 + 0.6 - a * Math.sin(fy); solidR(lx - 0.9, lx + 0.9, lz - 0.9, lz + 0.9, 0, CW); }
     /* rubble: under the break, round the stubs, a spill of slab and glass out onto the apron */
     for (const [lx, lz, s] of [[1.2, colZ[4] + 0.4, 1.2], [3.6, colZ[5] - 1.2, 1.0], [0.4, colZ[1] - 1.6, 0.7], [-5.5, 1.5, 1.1], [5.6, 2.4, 0.6]]) { const [x, z] = W(lx, lz); rubble(x, z, s); }
-    for (let k = 0; k < 26; k++) { const lx = rand(-6, 8), lz = rand(-8, 10), s = rand(0.2, 0.7); add(new THREE.BoxGeometry(s * rand(1, 2), s * 0.6, s * rand(1, 2)), Math.random() < 0.7 ? stoneB : stone, lx, 0.1 + s * 0.25, lz, { ry: rand(0, 3), rx: rand(-0.3, 0.3), cast: false }); }
+    for (let k = 0; k < 26; k++) { const lx = rand(-6, 8), lz = rand(-8, 10), s = rand(0.2, 0.7); add(new THREE.BoxGeometry(s * rand(1, 2), s * 0.6, s * rand(1, 2)), rnd() < 0.7 ? stoneB : stone, lx, 0.1 + s * 0.25, lz, { ry: rand(0, 3), rx: rand(-0.3, 0.3), cast: false }); }
     /* soot: up over the burning bays, the slits, the underside and front of the eave, the stubs */
     for (const [a, b] of bays) quadX(soot, -8.7, a - 0.5, b + 0.5, 12, 18.4, [0, 0, (b - a) / 7, 1]);
     quadX(soot, -9.85, -14, 10, 26.5, 30.4, [0, 0, 3, 1]);

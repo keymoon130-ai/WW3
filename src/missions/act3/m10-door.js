@@ -84,7 +84,7 @@ function doorAGL(root) {
     const on = riding() && curId() === 'doorgl' && !G.cut && P.alive; GUN.g.visible = on; if (!on) return;
     const k = G.aglKick || 0; GUN.rec.position.z = 0.055 * k * k; GUN.rec.rotation.x = 0.04 * k; G.aglKick = Math.max(0, k - dt * 9); GUN.flash.visible = k > 0.72; if (GUN.flash.visible) { GUN.flash.rotation.z = rand(0, TAU); const q = rand(0.8, 1.3); GUN.flash.scale.set(q, q, q); }
     G.extMuzzle = () => GUN.muz.getWorldPosition(v3());
-    const sinceShot = G.time - (G.pShotT ?? -9); if (sinceShot > 0.3 && sinceShot < 2 && Math.random() < 0.12) { const m = GUN.muz.getWorldPosition(v3()), v = P.ride.vel || v3(); particle({ x: m.x, y: m.y, z: m.z, vx: v.x, vy: 0.4, vz: v.z, life: 1.2, size: 0.15, size1: 0.7, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } });
+    const sinceShot = G.time - (G.pShotT ?? -9); if (sinceShot > 0.3 && sinceShot < 2 && rnd() < 0.12) { const m = GUN.muz.getWorldPosition(v3()), v = P.ride.vel || v3(); particle({ x: m.x, y: m.y, z: m.z, vx: v.x, vy: 0.4, vz: v.z, life: 1.2, size: 0.15, size1: 0.7, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } });
   G.camHook = () => { if (G.token !== tok) { G.camHook = null; if (GUN.g.parent) camera.remove(GUN.g); return; } if (!riding() || curId() !== 'doorgl') { GUN.g.visible = false; return; } if (!GUN.g.visible) return;
     camera.updateMatrixWorld(); root.updateMatrixWorld();
     if (!mount) { const sc = root.scale.x, eh = camera.position.distanceTo(P.pos) / sc, S0 = P.ride.off; mount = v3(S0[0] - 0.56 / sc, S0[1] + eh - 0.47 / sc, S0[2] - 0.1 / sc); } /* from the seat facing the left door (local -x): half a metre out, below the eye */
@@ -177,7 +177,7 @@ function m10DoorCabin(H) {
    swings the open door onto a point. The gunner's view turns, pitches and rolls with the cabin */
 function m10Air(S, z0) {
   const H = new Vehicle('heli', 28, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false, manual: true, men: 'crew' }); /* flown and posed here, not by Vehicle */ bhRide(H.m); H.m.root.rotation.order = 'YXZ';
-  H.pos.y = 30; H.yaw = 0; H.q = -(z0 + 50); H.m.root.position.copy(H.pos);
+  H.pos.y = Math.max(30, hgTop(H.pos.x, H.pos.z, 24) + 9); /* clear of the block beside it: at 30 m it could begin in its wall and be shoved up out of it */ H.yaw = 0; H.q = -(z0 + 50); H.m.root.position.copy(H.pos);
   const C = m10DoorCabin(H); let GUN = null;
   const F = G.m10Fly = { mode: 'follow', side: 28, alt: 30, /* 2026-12-17: 16 m / 26 m was too close over the column to see anything (user); the old place, only nearer the bridge over the river (below) */ tgt: H.pos.clone().setY(0), face: null, yaw: null, vmax: 24, acc: 6, turn: 0.9, land: false };
   /* flown by the shared autopilot (07d-flight flyAuto, 9-4 step 7-2): this script only says where to be, how high, how fast and what the door looks at */
@@ -231,7 +231,7 @@ function m10RailTown() {
   for (let z = R.a + 40; z > R.st + 60; z -= rand(30, 42)) for (const side of [-1, 1]) {
     const off = side * rand(44, 64), x = m10RX(z) + off, w = rand(20, 30), d = rand(18, 26), h = rand(14, 34);
     if (Math.abs(x - rtXatZ(z)) < 62 || !free(x, z, w, d)) continue;
-    const kind = Math.random() < 0.35 ? 'apt' : 'mid'; hgBuilding(x, z, w, d, h, kind, kind === 'apt' ? { num: String(101 + (n % 9)) } : { shops: Math.random() < 0.6, v: randi(0, 3), smoke: Math.random() < 0.15 });
+    const kind = rnd() < 0.35 ? 'apt' : 'mid'; hgBuilding(x, z, w, d, h, kind, kind === 'apt' ? { num: String(101 + (n % 9)) } : { shops: rnd() < 0.6, v: randi(0, 3), smoke: rnd() < 0.15 });
     out.push({ x, z, w, d, h, side }); n++;
   }
   G.m10Town = out;
@@ -263,16 +263,16 @@ function m10ZUFire(S, U) {
     const d = H.pos.distanceTo(U.pos); const wp = U.tur.getWorldPosition(v3()); const want = Math.atan2(-(H.pos.x - wp.x), -(H.pos.z - wp.z)) - U.g.rotation.y;
     U.tur.rotation.y += clamp(angDiff(U.tur.rotation.y, want), -1.6 * dt, 1.6 * dt); U.cr.rotation.x = damp(U.cr.rotation.x, clamp(Math.atan2(H.pos.y - wp.y, Math.hypot(H.pos.x - wp.x, H.pos.z - wp.z)), 0.05, 1.3), 3, dt);
     if (d > 650) return; cd -= dt; if (cd <= 0 && burst <= 0) { burst = rand(0.8, 1.4); cd = rand(1.4, 2.6); }
-    if (burst > 0) { burst -= dt; if (Math.random() < dt * 22) { const from = U.cr.localToWorld(v3(rand(-0.2, 0.2), 0, -2.7)); const side = Math.sin(t * 1.9) > 0 ? 1 : -1;
+    if (burst > 0) { burst -= dt; if (rnd() < dt * 22) { const from = U.cr.localToWorld(v3(rand(-0.2, 0.2), 0, -2.7)); const side = Math.sin(t * 1.9) > 0 ? 1 : -1;
       const to = H.pos.clone().add(v3(side * rand(4, 9), rand(-3, 5), rand(-5, 5))); to.addScaledVector(v3().subVectors(to, from).normalize(), 160);
-      tracer(from, to, [1, 0.5, 0.3], 640); hgMuzzle(from, 0.9); SFX.shot('flak', from); if (d < 220 && Math.random() < 0.25) SFX.whiz(side * 0.6);
-      if (Math.random() < 0.05 && P.ride && d < 280) damagePlayer(4, from); } } });
+      tracer(from, to, [1, 0.5, 0.3], 640); hgMuzzle(from, 0.9); SFX.shot('flak', from); if (d < 220 && rnd() < 0.25) SFX.whiz(side * 0.6);
+      if (rnd() < 0.05 && P.ride && d < 280) damagePlayer(4, from); } } });
 }
 /* a sandbagged MG nest on a roof, three men behind it */
 function m10Nest(tag, x, y, z, face) {
   const sb = mat('m10Sand', { color: 0x8a7d5e, rough: 1 }); const yaw = Math.atan2(-(face.x - x), -(face.z - z));
   for (const [dx, dz, r] of [[0, -1.6, 0], [-1.6, -0.6, 1.2], [1.6, -0.6, -1.2]]) { const me = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.75, 0.8), sb); const c = Math.cos(yaw), s = Math.sin(yaw); me.position.set(x + dx * c + dz * s, y + 0.38, z - dx * s + dz * c); me.rotation.y = yaw + r; me.castShadow = true; G.world.add(me); }
-  const men = []; for (let i = 0; i < 5; i++) { const a = enemy(x + rand(-1.8, 1.8), z + rand(-1.8, 1.8), { tag, y, hold: true, view: 400, acc: 1.25, kind: i === 0 ? 'heavy' : 'rifle', crouch: i > 0 && Math.random() < 0.5 }); a.yaw = yaw; men.push(a); }
+  const men = []; for (let i = 0; i < 5; i++) { const a = enemy(x + rand(-1.8, 1.8), z + rand(-1.8, 1.8), { tag, y, hold: true, view: 400, acc: 1.25, kind: i === 0 ? 'heavy' : 'rifle', crouch: i > 0 && rnd() < 0.5 }); a.yaw = yaw; men.push(a); }
   return men;
 }
 
@@ -331,7 +331,7 @@ async function m10RailRun(S) {
   G.m10Sync = true; F.noRoute = false;
 }
 /* riflemen in the street below a nest's block, between it and the line: a few behind cars and doorways */
-function m10Street(tag, z0) { const out = []; for (let i = 0; i < Math.round(4 * (G.menMul || 1) / 2.4); i++) { const z = z0 + rand(-25, 25), x = m10RX(z) - rand(14, 40); if (G.colliders.some((c) => c.max.y > 1.2 && x > c.min.x - 0.6 && x < c.max.x + 0.6 && z > c.min.z - 0.6 && z < c.max.z + 0.6)) continue; out.push(enemy(x, z, { tag, view: 300, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', crouch: Math.random() < 0.4 })); } return out; }
+function m10Street(tag, z0) { const out = []; for (let i = 0; i < Math.round(4 * (G.menMul || 1) / 2.4); i++) { const z = z0 + rand(-25, 25), x = m10RX(z) - rand(14, 40); if (G.colliders.some((c) => c.max.y > 1.2 && x > c.min.x - 0.6 && x < c.max.x + 0.6 && z > c.min.z - 0.6 && z < c.max.z + 0.6)) continue; out.push(enemy(x, z, { tag, view: 300, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.4 })); } return out; }
 /* where a point lies along the avenue: the nearest q and the offset from the middle (+: right of the northbound way) */
 function m10QLat(x, z, q0, q1) { let bq = q0, bd = 1e18, bl = 0; for (let q = q0; q <= q1; q += 4) { const p = rtAt(q), d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; bq = q; bl = (x - p.x) * Math.cos(p.yaw) - (z - p.z) * Math.sin(p.yaw); } } return { q: bq, lat: bl }; }
 /* the sweep up the avenue (2026-12-17 user "대로 따라 가면 될 걸 돌아간다", "다 쓸어버리는 통쾌함"): straight up it, a little right of
@@ -360,7 +360,7 @@ function m10StationArmor() { const SS = RT.sSta, out = [];
     const p = rtAt(SS + k, d), v = m10Armor('sst', ty === 'spg' ? 'tank' : ty, p.x, p.z, { avoid: (px, pz) => Math.abs(m10QLat(px, pz, SS + k - 40, SS + k + 40).lat) < 20, armed: ty !== 'spg' });
     if (v && ty === 'spg') { m7Spg(v); if (v.m.turret) v.m.turret.rotation.y = Math.PI + rand(-0.3, 0.3); } if (v) out.push(v); }
   const tok = G.token; let n = 0; /* the howitzers fire in turn: flash, a gout of smoke, the round gone south out of sight */
-  G.updaters.push(() => { if (G.token !== tok) return true; const al = out.filter((v) => v.alive && v.spg); if (!al.length) return true; if (Math.random() > 0.012 * al.length) return;
+  G.updaters.push(() => { if (G.token !== tok) return true; const al = out.filter((v) => v.alive && v.spg); if (!al.length) return true; if (rnd() > 0.012 * al.length) return;
     const v = pick(al), b = v.m.barrel; if (!b) return; const mz = v.m.muzzle ? v.m.muzzle.getWorldPosition(v3()) : b.localToWorld(v3(0, 0, -4)), d = b.getWorldDirection(v3()).negate(); d.y = Math.max(d.y, 0.45); d.normalize();
     FX.muzzle && FX.muzzle(mz, d, 3.6); flashLight(mz.clone(), 0xffc070, 10); addEmitter(mz.clone(), 'smoke', 1.2, 10, 24); if (mz.distanceTo(camera.position) < 450 || ++n % 3 === 0) SFX.shot('cannon', mz); });
   return out; }
@@ -397,9 +397,9 @@ async function m10Gate(S) {
   const V3 = RT.V[3], c = rtAt(V3 - 115, 71), FY = 34 * Math.PI / 180, cs = Math.cos(FY), sn = Math.sin(FY);
   const W = (x, z) => v3(c.x + x * cs + z * sn, 0, c.z - x * sn + z * cs);
   const men = [];
-  for (const [x, z] of [[-11, -7], [-6, -8], [6, -8], [11, -7], [-12, 7], [12, 7]]) { const p = W(x, z); men.push(enemy(p.x, p.z, { tag: 'gate', y: 9.1, hold: true, view: 400, acc: 1.2, kind: Math.random() < 0.4 ? 'heavy' : 'rifle' })); }
+  for (const [x, z] of [[-11, -7], [-6, -8], [6, -8], [11, -7], [-12, 7], [12, 7]]) { const p = W(x, z); men.push(enemy(p.x, p.z, { tag: 'gate', y: 9.1, hold: true, view: 400, acc: 1.2, kind: rnd() < 0.4 ? 'heavy' : 'rifle' })); }
   const wall = (pts, h0, h1, n) => { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, k = Math.min(pts.length - 2, Math.floor(t * (pts.length - 1))), u = t * (pts.length - 1) - k; const x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * u, z = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * u, h = h0 + (h1 - h0) * t, p = W(x, z);
-    addCollider(p.x - 1.6, 0, p.z - 1.6, p.x + 1.6, h + 0.4, p.z + 1.6, {}); men.push(enemy(p.x, p.z, { tag: 'gate', y: h + 0.4, hold: true, view: 400, acc: 1.1, kind: 'rifle', crouch: Math.random() < 0.4 })); } };
+    addCollider(p.x - 1.6, 0, p.z - 1.6, p.x + 1.6, h + 0.4, p.z + 1.6, {}); men.push(enemy(p.x, p.z, { tag: 'gate', y: h + 0.4, hold: true, view: 400, acc: 1.1, kind: 'rifle', crouch: rnd() < 0.4 })); } };
   wall([[15, -2], [27, -2], [31, 8], [31, 46]], 6.5, 2.4, 6); wall([[-15, -2], [-28, 0], [-40, 12]], 6.5, 3.2, 4);
   const gp = RT.gatePos || W(0, 0), g = m10QLat(gp.x, gp.z, RT.sSta, RT.V[4] + 200);
   hgMenQ('gate', 6, g.q - 120, g.q + 60, { d0: g.lat - 60, d1: g.lat - 15 }); /* and in the street on the gate's far side */
@@ -484,7 +484,7 @@ async function m10Flight(S) {
   hgMen('h1', 10, -200, -260, { w: 15 }); hgMen('h1', 4, -170, -230, { w0: 16, w: 24 }); new Vehicle('bmp', 8, -280, { team: 'enemy', path: [[8, -250]], speed: 3, armed: true, range: 160, scale: 1.05 });
   m10Armor('h1', 'tank', -27, -300, { avoid: (px) => Math.abs(px) < 22 }); m10Armor('h1', 'truck', 26, -250, { avoid: (px) => Math.abs(px) < 22 });
   await m11Seg(S, -150, 'h1', '한강대교 아치 구간 바리케이드 제압', 12);
-  hgMen('h2', 7, -470, -540, { w: 15 }); for (let i = 0; i < 6; i++) enemy(rand(25, 110), rand(-460, -525), { tag: 'h2', view: 160, hold: true, kind: Math.random() < 0.4 ? 'heavy' : 'rifle' });
+  hgMen('h2', 7, -470, -540, { w: 15 }); for (let i = 0; i < 6; i++) enemy(rand(25, 110), rand(-460, -525), { tag: 'h2', view: 160, hold: true, kind: rnd() < 0.4 ? 'heavy' : 'rifle' });
   new Vehicle('tank', 7, -560, { team: 'enemy', path: [[7, -540]], speed: 2.5, armed: true, range: 180, scale: 1.05 });
   m10Armor('h2', 'bmp', 45, -505, { avoid: (px) => Math.abs(px) < 28 });
   S.radio('윤하린 중사', '노들섬에 적 보병, 교량 위에 전차 한 대!', { dur: 2.6 });
@@ -537,7 +537,7 @@ function m10Wave(tag, c, r, n) { let k = 0; for (let i = 0; i < 40 && k < n; i++
     if (G.colliders.some((q) => q.move && x > q.min.x - 0.5 && x < q.max.x + 0.5 && z > q.min.z - 0.5 && z < q.max.z + 0.5 && q.max.y > p.y - 0.5 && q.min.y < p.y + 1)) continue; /* not inside a block */
     const v = p.clone().project(camera), dd = p.distanceTo(camera.position), dir = v3().subVectors(p, camera.position).normalize();
     if (!(v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) && rayWorld(camera.position, dir, dd).t > dd - 1.5) continue; /* in view and in the open: no */
-    enemy(x, z, { tag, view: 300, kind: Math.random() < 0.35 ? 'heavy' : 'rifle', goal: c.clone().add(v3(rand(-15, 15), 0, rand(-15, 15))) }); k++; } }
+    enemy(x, z, { tag, view: 300, kind: rnd() < 0.35 ? 'heavy' : 'rifle', goal: c.clone().add(v3(rand(-15, 15), 0, rand(-15, 15))) }); k++; } }
 /* hold over a place, the door on it, fighting, until the column is near enough (eta <= need) or long enough has passed; fresh men
    come out while it lasts so the gun is never idle */
 /* where to sit while working a point: off to the right of the way we came in, so the point is on the left, at the door, and the nose
@@ -568,6 +568,8 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of �
   rtInit(); const route = []; for (let q = -800; q < HQ0 + RT.total + 200; q += 20) { const p = hgPath(q); route.push(p.x, p.z); }
   const V = RT.V, T = RT.total, ex = [];
   for (const [p, r] of o.ex || [[rtAt(T - 300, -45), 170], [RT.gatePos, 150], [rtAt(V[4] + 150, 70), 130], [rtAt(RT.sSta, -60), 120], [v3(-112, 0, -1655), 90], [rtAt(T - 40, 0), 170], [rtAt(V[3] - 115, 71), 140], [v3(-110, 0, 357), 110]]) if (p) ex.push(p.x, p.z, r);
+  /* the open squares are only paving, which the outline below cannot see: 서울광장, 숭례문, 광화문광장 and the palace gate, in every mission (a block stood on 서울광장 in 남쪽으로) */
+  for (const [p, r] of [[rtAt(V[4] + 150, 70), 130], [rtAt(V[3] - 115, 71), 140], [rtAt(T - 300, -45), 170], [rtAt(T - 40, 0), 170]]) ex.push(p.x, p.z, r);
   const rz = m10RailZ(), holds = o.holds || [rtAt(T - 300, -45), RT.gatePos || rtAt(V[3] - 115, 71), v3(m10RX(rz.st + 300), 0, rz.st + 300)];
   const grid = G.m10FillGrid = new Map(), mark = (x, z, w, d, h) => { for (let i = Math.floor((x - w / 2) / M10FG); i <= Math.floor((x + w / 2) / M10FG); i++) for (let j = Math.floor((z - d / 2) / M10FG); j <= Math.floor((z + d / 2) / M10FG); j++) { const k = i + ',' + j; if (!(grid.get(k) >= h)) grid.set(k, h); } };
   /* existing solids bucketed so the overlap test is quick */
@@ -592,7 +594,7 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of �
   /* the whole ride's bounding box out to 520 m (a fixed box missed 세종대로 and 광화문, which lie far to the north-west) */
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < route.length; i += 2) { x0 = Math.min(x0, route[i]); x1 = Math.max(x1, route[i]); z0 = Math.min(z0, route[i + 1]); z1 = Math.max(z1, route[i + 1]); }
   for (let x = Math.floor((x0 - 520) / S) * S; x <= x1 + 520; x += S) for (let z = Math.ceil((z1 + 520) / S) * S; z >= z0 - 520; z -= S) {
-    const cx = x + rand(-5, 5), cz = z + rand(-5, 5);
+    reDice('fill' + Math.round(x) + ',' + Math.round(z)); const cx = x + rand(-5, 5), cz = z + rand(-5, 5);
     let dr = 1e9, ri = 0; for (let i = 0; i < route.length; i += 2) { const dx = route[i] - cx, dz = route[i + 1] - cz; const d2 = dx * dx + dz * dz; if (d2 < dr) { dr = d2; ri = i; } } dr = Math.sqrt(dr);
     if (dr < 46 || dr > 520) continue;
     { const j = Math.min(route.length - 2, ri + 2), k = Math.max(0, ri - 2), side = (route[j] - route[k]) * (cz - route[ri + 1]) - (route[j + 1] - route[k + 1]) * (cx - route[ri]) > 0 ? 0 : 1; /* which side of the route; same sense as the normal above */
@@ -600,10 +602,10 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of �
     const dRail = cz < HR.south && cz > HR.north ? Math.abs(cx - m10RX(cz)) : 1e9; if (dRail < 46) continue;
     let bad = false; for (let i = 0; i < ex.length; i += 3) if (Math.hypot(ex[i] - cx, ex[i + 1] - cz) < ex[i + 2]) { bad = true; break; } if (bad) continue;
     if (G.groundAt(cx, cz) < -0.2) continue;
-    const r = Math.random(); let kind, w, d, h, shops = false;
-    if (dr < 130) { if (r < 0.15) { kind = 'glass'; w = rand(22, 28); d = rand(20, 26); h = rand(45, 85); } else { kind = 'mid'; w = rand(18, 27); d = rand(16, 24); h = rand(12, 32); shops = Math.random() < 0.7; } }
-    else if (r < 0.55) { kind = 'apt'; const L = rand(27, 31); if (Math.random() < 0.5) { w = L; d = 13; } else { w = 13; d = L; } h = rand(34, 62); }
-    else if (r < 0.92) { kind = 'mid'; w = rand(15, 24); d = rand(14, 22); h = rand(9, 22); shops = Math.random() < 0.3; }
+    const r = rnd(); let kind, w, d, h, shops = false;
+    if (dr < 130) { if (r < 0.15) { kind = 'glass'; w = rand(22, 28); d = rand(20, 26); h = rand(45, 85); } else { kind = 'mid'; w = rand(18, 27); d = rand(16, 24); h = rand(12, 32); shops = rnd() < 0.7; } }
+    else if (r < 0.55) { kind = 'apt'; const L = rand(27, 31); if (rnd() < 0.5) { w = L; d = 13; } else { w = 13; d = L; } h = rand(34, 62); }
+    else if (r < 0.92) { kind = 'mid'; w = rand(15, 24); d = rand(14, 22); h = rand(9, 22); shops = rnd() < 0.3; }
     else { kind = 'core'; w = rand(20, 26); d = rand(20, 26); h = rand(40, 70); }
     /* low where the aircraft works close: along the line and round the places it circles */
     if (dRail < 160 || holds.some((p) => p && Math.hypot(p.x - cx, p.z - cz) < 230)) h = Math.min(h, rand(12, 22));
@@ -612,7 +614,7 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of �
     if (shops) hgMesh(hgBoxUV(w, base, d, 16, 6), shopM, cx, base / 2, cz, { cast: !far });
     hgMesh(hgBoxUV(w, h - base, d, tu, tv), fac(kind, randi(0, 3)), cx, base + (h - base) / 2, cz, { cast: !far });
     hgMesh(new THREE.BoxGeometry(w + 0.4, 0.45, d + 0.4), roofM, cx, h + 0.2, cz, { cast: false });
-    if (!far && Math.random() < 0.5) hgMesh(new THREE.BoxGeometry(rand(3, 6), rand(2, 3.5), rand(3, 5)), roofM, cx + rand(-w / 4, w / 4), h + 1.5, cz + rand(-d / 4, d / 4), { cast: false });
+    if (!far && rnd() < 0.5) hgMesh(new THREE.BoxGeometry(rand(3, 6), rand(2, 3.5), rand(3, 5)), roofM, cx + rand(-w / 4, w / 4), h + 1.5, cz + rand(-d / 4, d / 4), { cast: false });
     mark(cx, cz, w, d, h + 3); (G.m10FillBoxes ||= []).push([cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2, h + 3]); n++;
   }
   console.log('PROBE fill ' + n + ' blocks');
@@ -644,7 +646,7 @@ function m10Escorts(z0) {
    None of it gates the column (tag 'rv') */
 function m10RiverFight(S) {
   const ok = (x, z) => m10FillTop(x, z, 4) <= 0 && G.groundAt(x, z) > -0.2 && !G.colliders.some((c) => c.max.y > 1.5 && x > c.min.x - 1 && x < c.max.x + 1 && z > c.min.z - 1 && z < c.max.z + 1);
-  const man = (x, z, o = {}) => ok(x, z) ? enemy(x, z, Object.assign({ tag: 'rv', view: 170, hold: Math.random() < 0.6, kind: Math.random() < 0.35 ? 'heavy' : 'rifle', crouch: Math.random() < 0.4 }, o)) : null;
+  const man = (x, z, o = {}) => ok(x, z) ? enemy(x, z, Object.assign({ tag: 'rv', view: 170, hold: rnd() < 0.6, kind: rnd() < 0.35 ? 'heavy' : 'rifle', crouch: rnd() < 0.4 }, o)) : null;
   /* riverbanks and the island, east of the bridge where our door looks */
   for (let i = 0; i < 16; i++) man(rand(30, 190), rand(-20, 25));
   for (let i = 0; i < 18; i++) man(rand(25, 170), rand(-450, -560));
@@ -690,10 +692,10 @@ function m10ColGuard(S) {
     /* every enemy rifleman within reach of the column with nothing better to do puts rounds into it: tracers you can see from the door */
     let near = 0;
     for (const a of G.actors) { if (!a.alive || a.team !== 'enemy' || a.o.passive) continue; let best = null, bd = 190; for (const v of col) { const d = a.pos.distanceTo(v.pos); if (d < bd) { bd = d; best = v; } } if (!best) continue; near++;
-      if (Math.random() > 0.4) continue; const from = a.chest ? a.chest(v3()) : a.pos.clone().add(v3(0, 1.4, 0)), to = best.pos.clone().add(v3(rand(-1.5, 1.5), rand(1, 2.4), rand(-2, 2)));
+      if (rnd() > 0.4) continue; const from = a.chest ? a.chest(v3()) : a.pos.clone().add(v3(0, 1.4, 0)), to = best.pos.clone().add(v3(rand(-1.5, 1.5), rand(1, 2.4), rand(-2, 2)));
       a.yaw = Math.atan2(-(to.x - from.x), -(to.z - from.z)); tracer(from, to, [1, 0.75, 0.4], 420); SFX.shot('enemy', from); setGameTimeout(() => FX.sparks && FX.sparks(to, 3), 0.15);
       if (a.kind === 'heavy' || a.o.kind === 'heavy') hurt(1.4); else hurt(0.6);
-      if (Math.random() < 0.025 && bd > 35) { hurt(22); const mid = from.clone(); m10ColRocket(from, best.pos.clone().add(v3(0, 1.6, 0))); } }
+      if (rnd() < 0.025 && bd > 35) { hurt(22); const mid = from.clone(); m10ColRocket(from, best.pos.clone().add(v3(0, 1.6, 0))); } }
     /* enemy armour near it turns its guns on the column */
     for (const v of G.vehicles) if (v.alive && v.team === 'enemy' && !v.air && v.armed && v.o.target !== 'veh') { const d = Math.min(...col.map((c) => c.pos.distanceTo(v.pos))); if (d < 220) v.o.target = 'veh'; }
     if (!near) G.colHP = Math.min(MAX, G.colHP + 3); /* the crews put out fires and patch up when nothing is shooting */

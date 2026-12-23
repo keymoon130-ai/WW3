@@ -39,7 +39,7 @@ function m10Shelter() {
   B(X(-3), X(3), D.FL - 0.5, D.FL, c1, c0, floorM, { cast: false }); B(X(-3.2), X(3.2), D.CL, D.CL + 0.4, c1, c0 + 0.2, ceilM, { col: false, cast: false });
   B(X(-3.4), X(-3), D.FL, D.CL, c1, c0, wallM); B(X(3), X(3.4), D.FL, D.CL, c0 - 4, c0, wallM); B(X(3), X(3.4), D.FL, D.CL, c1, c0 - 7.5, wallM);
   B(X(-3.4), X(-1.9), D.FL, D.CL, c0 - 0.2, c0 + 0.2, wallM); B(X(1.9), X(3.4), D.FL, D.CL, c0 - 0.2, c0 + 0.2, wallM); // the head of the passage either side of the stair foot
-  for (let z = c0 - 2; z > c1; z -= 4) B(X(-0.25), X(0.25), D.CL - 0.05, D.CL, z - 1.4, z, Math.random() < 0.3 ? lampDim : lamp, { col: false, cast: false });
+  for (let z = c0 - 2; z > c1; z -= 4) B(X(-0.25), X(0.25), D.CL - 0.05, D.CL, z - 1.4, z, rnd() < 0.3 ? lampDim : lamp, { col: false, cast: false });
   B(X(-3), X(-2.98), D.FL + 1.8, D.FL + 2.6, c0 - 9, c0 - 5, new THREE.MeshStandardMaterial({ map: canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#e8e6e0'; c.fillRect(0, 0, w, h); c.fillStyle = '#8a3fa8'; c.fillRect(0, 0, 10, h); c.fillStyle = '#222'; c.font = 'bold 26px sans-serif'; c.fillText('5호선 광화문역 · 대피소 →', 22, 42); }) }), { col: false });
   // the memorial room: plaques, photos, and the case
   { const m0 = c0 - 4, m1 = c0 - 7.5, r0 = X(3.4), r1 = X(10);
@@ -62,14 +62,14 @@ function m10Shelter() {
   B(X(-12.4), X(-12), D.FL, D.CL, h1, h0, wallM); B(X(12), X(12.4), D.FL, D.CL, h1, h0, wallM); B(X(-12.4), X(12.4), D.FL, D.CL, h1 - 0.4, h1, wallM);
   B(X(-12.4), X(-3), D.FL, D.CL, h0 - 0.1, h0 + 0.3, wallM); B(X(3), X(12.4), D.FL, D.CL, h0 - 0.1, h0 + 0.3, wallM);
   for (const x of [-5, 5]) for (let z = h0 - 5; z > h1 + 2; z -= 6) B(X(x) - 0.4, X(x) + 0.4, D.FL, D.CL, z - 0.4, z + 0.4, mat('shCol', { color: 0xb4ae9e, rough: 0.8 }));
-  for (const x of [-8.5, 0, 8.5]) for (let z = h0 - 3; z > h1 + 1; z -= 5) B(X(x) - 0.2, X(x) + 0.2, D.CL - 0.05, D.CL, z - 1.4, z, Math.random() < 0.4 ? lampDim : lamp, { col: false, cast: false });
+  for (const x of [-8.5, 0, 8.5]) for (let z = h0 - 3; z > h1 + 1; z -= 5) B(X(x) - 0.2, X(x) + 0.2, D.CL - 0.05, D.CL, z - 1.4, z, rnd() < 0.4 ? lampDim : lamp, { col: false, cast: false });
   for (const [x, z] of [[-11.8, h0 - 1], [11.8, h1 + 1]]) B(X(x) - 0.1, X(x) + 0.1, D.CL - 0.6, D.CL - 0.3, Z(0) + z - ez - 0.3, Z(0) + z - ez + 0.3, red, { col: false, cast: false });
   // six weeks of living down here: blankets and mats, water, boxes, bags along the walls
   const blanket = [0x6a3a3a, 0x3a4a6a, 0x5a5a3a, 0x7a6a50, 0x4a3a5a, 0x3a5a4a], spots = [];
   for (let i = 0; i < 46; i++) { let x, z, k = 0; do { x = rand(-11, 11); z = rand(h1 + 1.5, h0 - 2.5); k++; } while (k < 20 && (Math.abs(x) < 1.6 || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 1.6) || ([-5, 5].some((cx) => Math.abs(x - cx) < 1.1)))); spots.push([x, z]); }
   D.spots = spots.map(([x, z]) => v3(X(x), D.FL, z));
   for (const [x, z] of spots) { const b = new THREE.Mesh(new THREE.BoxGeometry(rand(1.0, 1.4), 0.04, rand(1.8, 2.2)), mat('shBl' + (Math.abs(Math.round(x * 7 + z)) % 6), { color: pick(blanket), rough: 1 })); b.position.set(X(x), D.FL + 0.03, z); b.rotation.y = rand(-0.4, 0.4); G.world.add(b); }
-  for (let i = 0; i < 30; i++) { const w = Math.random() < 0.5, x = pick([-1, 1]) * rand(10.6, 11.6), z = rand(h1 + 1, h0 - 1); B(X(x) - 0.3, X(x) + 0.3, D.FL, D.FL + (w ? 0.35 : 0.5), z - 0.25, z + 0.25, w ? mat('shWater', { color: 0x8ab8d8, rough: 0.2, transparent: true, opacity: 0.8 }) : mat('shBox', { color: 0x9a8058, rough: 0.9 }), { col: false }); }
+  for (let i = 0; i < 30; i++) { const w = rnd() < 0.5, x = pick([-1, 1]) * rand(10.6, 11.6), z = rand(h1 + 1, h0 - 1); B(X(x) - 0.3, X(x) + 0.3, D.FL, D.FL + (w ? 0.35 : 0.5), z - 0.25, z + 0.25, w ? mat('shWater', { color: 0x8ab8d8, rough: 0.2, transparent: true, opacity: 0.8 }) : mat('shBox', { color: 0x9a8058, rough: 0.9 }), { col: false }); }
   // ---- the people, posed: each a soldier-rig in civilian clothes, held in one of five postures ----
   D.people = [];
   for (const p of D.spots) { const kind = pick(['lie', 'lie', 'sit', 'sit', 'curl', 'cry', 'cry', 'kneel']); const m = makeSoldierMesh('rok', { civ: pick([0x6b3b33, 0x2f4a6b, 0x7a6a50, 0x3d5a45, 0x5a4a6a, 0x4a4a4a, 0x8a6a5a]), unarmed: true });

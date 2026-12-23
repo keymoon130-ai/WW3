@@ -14,7 +14,7 @@ function fontsReady() { if (FONTS_P) return FONTS_P; if (!document.fonts || !doc
 fontsReady();
 function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'); draw(g, w, h);
+  const g = c.getContext('2d'), dice = DICE.fn; DICE.fn = null; try { draw(g, w, h); } finally { DICE.fn = dice; }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4; return t;

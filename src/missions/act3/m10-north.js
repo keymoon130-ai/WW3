@@ -5,7 +5,7 @@ function gunship(S) {
     const want = v3(Math.sin(t * 0.25) * 18, 32 + Math.sin(t * 0.4) * 3, L.pos.z - 55); h.pos.lerp(want, Math.min(1, dt * 0.6)); h.yaw = Math.PI * 0 + Math.sin(t * 0.3) * 0.2; h.m.root.position.copy(h.pos); h.m.root.rotation.y = h.yaw;
     cd -= dt; if (cd > 0) return; cd = rand(2.2, 3.5);
     const tg = G.actors.filter((a) => a.alive && a.team === 'enemy' && a.pos.distanceTo(h.pos) < 90 && a.pos.z < L.pos.z - 10); if (!tg.length) return; const a = pick(tg);
-    for (let i = 0; i < 12; i++) setGameTimeout(() => { const to = a.pos.clone().add(v3(rand(-2.5, 2.5), rand(0, 1), rand(-2.5, 2.5))); tracer(h.pos.clone().add(v3(0, -1.5, -2)), to, [1, 0.6, 0.3], 300); FX.dust(to, 4, [0.6, 0.58, 0.55], 0.4); SFX.shot('mg', h.pos); if (i === 11 && a.alive && Math.random() < 0.6) a.hurt(999, null); }, i * 0.07);
+    for (let i = 0; i < 12; i++) setGameTimeout(() => { const to = a.pos.clone().add(v3(rand(-2.5, 2.5), rand(0, 1), rand(-2.5, 2.5))); tracer(h.pos.clone().add(v3(0, -1.5, -2)), to, [1, 0.6, 0.3], 300); FX.dust(to, 4, [0.6, 0.58, 0.55], 0.4); SFX.shot('mg', h.pos); if (i === 11 && a.alive && rnd() < 0.6) a.hurt(999, null); }, i * 0.07);
   });
   S.later(4, () => S.radio('바이퍼 1-1', '여기는 바이퍼 1-1, 상공 엄호 들어간다. 앞길 터준다.', { dur: 3 }));
   return h;
@@ -120,7 +120,7 @@ async function m11Seg(S, stopZ, tag, label, cap = 24) {
   for (const v of armor()) S.later(rand(0.3, 1.5), () => v.alive && v.hurt(1e6, 'explosive', null)); /* what is left, the column's guns take */
   for (const a of aliveEnemies(tag)) S.later(rand(0.2, 1.6), () => { if (!a.alive) return; const sh = (G.colV || []).find((v) => v.alive); if (sh) { const from = sh.pos.clone().add(v3(0, 3, 0)); for (let q = 0; q < 5; q++) tracer(from, a.chest(v3()), [1, 0.6, 0.3], 420); SFX.shot('mg', a.pos); } a.hurt(999, null); });
 }
-function m11Men(tag, n, z0, z1, o = {}) { for (let i = 0; i < n; i++) { const z = rand(z1, z0); enemy(RX(pick([-1, 1]) * rand(3, o.w ?? 16), z), z, { tag, view: 140, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', crouch: Math.random() < 0.4, hold: Math.random() < 0.5 }); } }
+function m11Men(tag, n, z0, z1, o = {}) { for (let i = 0; i < n; i++) { const z = rand(z1, z0); enemy(RX(pick([-1, 1]) * rand(3, o.w ?? 16), z), z, { tag, view: 140, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.4, hold: rnd() < 0.5 }); } }
 function m11Roof(tag, pts, marked) { for (const [x0, z] of pts) { const x = RX(x0, z), y = roofAt(x, z); if (!y) continue; const a = enemy(x, z, { tag, hold: true, view: 200, acc: 1.3, y, kind: 'heavy' }); if (marked) a.marked = true; } }
 
 /* ========== MISSION 11 「북쪽으로」 ========== */
@@ -130,7 +130,7 @@ defMission({
   env: { sky: [0x7b8ea4, 0xc0bcb0, 0xd0c4b0], glow: 0xffd2a0, glowDir: [0.7, 0.12, 0.3], fog: 0xbcbab4, fogD: 0.0011, hemi: [0xd4dae2, 0x5a5650, 0.95], sun: [0xfff0dc, 1.35], sunDir: [0.75, 0.55, 0.35], exposure: 1.0, viewDist: 900, battle: 0.5, flashes: 0.08, windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
   bounds: [-3600, -7400, 1400, 600],
-  build(S) { k2Ready(); hgCity({ stationDown: true, gate: 'charred', nyDown: true, sejong: 'charred' }); m10RailTown(); m10WestRoofs(); m10Fill(); G.m10F = m10Gwanghwamun(); G.m10Sh = m10Shelter(); },
+  build(S) { k2Ready(); hgCity({ stationDown: true, gate: 'charred', nyDown: true, sejong: 'charred' }); fixedDice('railtown', m10RailTown); fixedDice('westroofs', m10WestRoofs); fixedDice('fill', () => m10Fill()); G.m10F = fixedDice('gwfront', m10Gwanghwamun); G.m10Sh = fixedDice('shelter', m10Shelter); },
   phases: [
     /* the ride: 노량진역 → 한강대교 → 한강대로 → 서울역 → 숭례문 → 시청 → 광화문, then down onto the plaza */
     { name: '노량진 → 한강대교 (처음부터)',
@@ -193,7 +193,7 @@ defMission({
         for (const k of ['park', 'han', 'lee', 'yoon']) { const a = S.sq[k]; if (a) { a.follow = null; a.goal = F.poleBase.clone().add(v3(rand(-5, 5), 0, rand(3, 6))); } }
         // hold F: hand over hand, the flag climbs
         S.obj('F를 누르고 있으면 태극기가 올라갑니다'); S.hint('<kbd>F</kbd> 를 누르고 있으세요 — 태극기 게양', 8);
-        { const top = 0.6 + F.poleH - 1.0; await S.until(() => { if (K.KeyF || G.testMode) { F.flag.position.y = Math.min(top, F.flag.position.y + 1.25 / 30); if (Math.random() < 0.08) SFX.click(); } return F.flag.position.y >= top; }); }
+        { const top = 0.6 + F.poleH - 1.0; await S.until(() => { if (K.KeyF || G.testMode) { F.flag.position.y = Math.min(top, F.flag.position.y + 1.25 / 30); if (rnd() < 0.08) SFX.click(); } return F.flag.position.y >= top; }); }
         S.obj('');
         await S.cut(async () => {
           const f = F.poleBase, cA = rtAt(T - 140, -40); await S.cam(v3(cA.x, 1.8, cA.z), v3(f.x, 9, f.z), 0); S.camFov(52);

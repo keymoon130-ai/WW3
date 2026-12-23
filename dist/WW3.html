@@ -3921,13 +3921,22 @@ return { RoundedBoxGeometry };
    WW3 — core: utils, renderer, audio, particles, world
    ========================================================= */
 const TAU = Math.PI * 2;
-const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
+const DICE = { fn: null }, rnd = () => (DICE.fn ? DICE.fn() : Math.random());
+const rand = (a = 0, b = 1) => a + rnd() * (b - a);
 const randi = (a, b) => Math.floor(rand(a, b + 1));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const pick = (a) => a[Math.floor(rnd() * a.length)];
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+/* the same dice every time: what fn lays out comes out alike on every load, on every machine and in every mission that uses the same key.
+   Only rnd / rand / randi / pick follow it. Math.random itself is left alone: three.js numbers its materials with it, and pictures drawn on
+   the way (canvasTex) use the ordinary dice too, being made on the first load only: they must not move the row along */
+function diceOf(key) { let a = 2166136261; for (const c of 'ww3:' + key) a = Math.imul(a ^ c.charCodeAt(0), 16777619); a >>>= 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function fixedDice(key, fn) { const was = DICE.fn; DICE.fn = diceOf(key); try { return fn(); } finally { DICE.fn = was; } }
+/* a fresh row for one plot, so that what became of the plots before it does not matter (only while a fixed row is running) */
+function reDice(key) { if (DICE.fn) DICE.fn = diceOf(key); }
 const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 const smooth = (t) => t * t * (3 - 2 * t);
 const $ = (id) => document.getElementById(id);
@@ -4101,7 +4110,7 @@ function fontsReady() { if (FONTS_P) return FONTS_P; if (!document.fonts || !doc
 fontsReady();
 function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
-  const g = c.getContext('2d'); draw(g, w, h);
+  const g = c.getContext('2d'), dice = DICE.fn; DICE.fn = null; try { draw(g, w, h); } finally { DICE.fn = dice; }
   const t = new THREE.CanvasTexture(c);
   t.wrapS = t.wrapT = THREE.RepeatWrapping; if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4; return t;
@@ -9198,8 +9207,8 @@ const TUFT = (() => { const g = new THREE.PlaneGeometry(0.5, 0.55); g.translate(
 function grassTuft(x, z, s = 1) { const y = G.groundAt(x, z); const me = new THREE.Mesh(TUFT, mat('tuft', { color: 0x8a7a50, rough: 1, side: THREE.DoubleSide })); me.position.set(x, y - 0.05, z); me.scale.setScalar(s); me.rotation.y = rand(0, TAU); G.staticRoot.add(me); }
 function scatterVeg(x0, z0, x1, z1, n, avoid = [], o = {}) {
   const free = (x, z) => !avoid.some(([ax0, az0, ax1, az1]) => x > ax0 && x < ax1 && z > az0 && z < az1);
-  for (let i = 0; i < n; i++) { const x = rand(x0, x1), z = rand(z0, z1); if (!free(x, z)) continue; const r = Math.random();
-    if (r < (o.tree ?? 0.12)) (Math.random() < 0.5 ? pine(x, z, rand(0.8, 1.3)) : bareTree(x, z, rand(0.8, 1.2)));
+  for (let i = 0; i < n; i++) { const x = rand(x0, x1), z = rand(z0, z1); if (!free(x, z)) continue; const r = rnd();
+    if (r < (o.tree ?? 0.12)) (rnd() < 0.5 ? pine(x, z, rand(0.8, 1.3)) : bareTree(x, z, rand(0.8, 1.2)));
     else if (r < 0.45) shrub(x, z, rand(0.7, 1.3)); else for (let k = 0; k < 4; k++) grassTuft(x + rand(-1.2, 1.2), z + rand(-1.2, 1.2), rand(0.7, 1.4)); }
 }
 function rubble(x, z, s = 1) {
@@ -9381,7 +9390,7 @@ function smashProp(kind, x, z, rot = 0, o = {}) {
 function smashIt(s, v) {
   s.hit = true; removeCollider(s.col);
   if (s.g.userData.fire) for (const e of s.g.userData.fire) e.life = 0;
-  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), side = Math.sign((s.x - v.pos.x) * fz - (s.z - v.pos.z) * fx) || (Math.random() < 0.5 ? 1 : -1), rx = fz * side, rz = -fx * side;
+  const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw), side = Math.sign((s.x - v.pos.x) * fz - (s.z - v.pos.z) * fx) || (rnd() < 0.5 ? 1 : -1), rx = fz * side, rz = -fx * side;
   const sp = v.cs || 8, heavy = s.kind === 'car', light = s.kind === 'bags';
   const vel = v3(fx * sp * (heavy ? 0.75 : 0.9) + rx * rand(2, heavy ? 3 : 5), heavy ? rand(1, 2.2) : rand(2.5, light ? 4 : 5.5), fz * sp * (heavy ? 0.75 : 0.9) + rz * rand(2, heavy ? 3 : 5));
   const spin = v3(rand(-1, 1), rand(-1.5, 1.5), rand(-1, 1)).multiplyScalar(heavy ? 1.2 : 3);
@@ -13848,7 +13857,7 @@ defMission({
     m7Roof(); /* the station roof solid from the start: we are put down on it from the helicopter (before, it was only made solid after we were already standing there) */
     /* the city behind the avenue, filled out to ~520 m (it read as an empty plain past the first row): kept clear round the 서울역 LZ,
        the 용산역 square we fight over and 노량진; kept low where the helicopter flies the line and comes in to the roof */
-    { const lz = rtAt(RT.sSta + 95, -50); m10Fill({ ex: [[lz, 75], [RT.gatePos, 150], [v3(-112, 0, -1655), 95], [v3(-97, 0, -1705), 50], [v3(-45, 0, -1752), 50], [v3(-110, 0, 357), 110]], holds: [lz, v3(-200, 0, -1760)] }); }
+    { const lz = rtAt(RT.sSta + 95, -50); fixedDice('fill', () => m10Fill({ ex: [[lz, 75], [RT.gatePos, 150], [v3(-112, 0, -1655), 95], [v3(-97, 0, -1705), 50], [v3(-45, 0, -1752), 50], [v3(-110, 0, 357), 110]], holds: [lz, v3(-200, 0, -1760)] })); }
     G.camTilt = null; G.m7hit = false; G.m7wreck = null; G.m7heli = null; G.m7ch = null; M7.k3 = null; M7.chasers = null;
     // a local frame at the 세종대로 barricade by 광화문역: x across the avenue (east +), z along it (south +)
     const q0 = M7.q0 = HQ0 + RT.V[4] + 760, L = M7.L = (x, z) => hgPath(q0 - z, x), Ls = M7.Ls = (x, z) => { const p = L(x, z); return [p.x, p.z]; };
@@ -19133,7 +19142,7 @@ function m10RoofFlag(p) {
 /* our squads take a building back: a handful of theirs at its door, a squad of ours coming up the pavement at them; when it is over the flag goes up on the roof */
 function m10Retake(S, at, door, o) {
   const tag = 'rt' + o.key, n = 6;
-  for (let i = 0; i < n; i++) enemy(door.x + rand(-6, 6), door.z + rand(-6, 6), { tag, view: 90, hold: true, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', crouch: Math.random() < 0.5 });
+  for (let i = 0; i < n; i++) enemy(door.x + rand(-6, 6), door.z + rand(-6, 6), { tag, view: 90, hold: true, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.5 });
   const sq = []; for (let i = 0; i < 7; i++) { const a = ally(at.x + rand(-3, 3), at.z + rand(-3, 3), { hp: 400 }); a.goTo = door.clone().add(v3(rand(-3, 3), 0, rand(-3, 3))); a.speed = 4.6; sq.push(a); }
   S.later(o.late ?? 2, () => { if (o.call) S.radio(o.call[0], o.call[1], { dur: 3.2 }); });
   S.later(16, () => { for (const a of aliveEnemies(tag)) a.hurt(9999, sq[0] || PT); });
@@ -19231,7 +19240,7 @@ function m10Shelter() {
   B(X(-3), X(3), D.FL - 0.5, D.FL, c1, c0, floorM, { cast: false }); B(X(-3.2), X(3.2), D.CL, D.CL + 0.4, c1, c0 + 0.2, ceilM, { col: false, cast: false });
   B(X(-3.4), X(-3), D.FL, D.CL, c1, c0, wallM); B(X(3), X(3.4), D.FL, D.CL, c0 - 4, c0, wallM); B(X(3), X(3.4), D.FL, D.CL, c1, c0 - 7.5, wallM);
   B(X(-3.4), X(-1.9), D.FL, D.CL, c0 - 0.2, c0 + 0.2, wallM); B(X(1.9), X(3.4), D.FL, D.CL, c0 - 0.2, c0 + 0.2, wallM); // the head of the passage either side of the stair foot
-  for (let z = c0 - 2; z > c1; z -= 4) B(X(-0.25), X(0.25), D.CL - 0.05, D.CL, z - 1.4, z, Math.random() < 0.3 ? lampDim : lamp, { col: false, cast: false });
+  for (let z = c0 - 2; z > c1; z -= 4) B(X(-0.25), X(0.25), D.CL - 0.05, D.CL, z - 1.4, z, rnd() < 0.3 ? lampDim : lamp, { col: false, cast: false });
   B(X(-3), X(-2.98), D.FL + 1.8, D.FL + 2.6, c0 - 9, c0 - 5, new THREE.MeshStandardMaterial({ map: canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#e8e6e0'; c.fillRect(0, 0, w, h); c.fillStyle = '#8a3fa8'; c.fillRect(0, 0, 10, h); c.fillStyle = '#222'; c.font = 'bold 26px sans-serif'; c.fillText('5호선 광화문역 · 대피소 →', 22, 42); }) }), { col: false });
   // the memorial room: plaques, photos, and the case
   { const m0 = c0 - 4, m1 = c0 - 7.5, r0 = X(3.4), r1 = X(10);
@@ -19254,14 +19263,14 @@ function m10Shelter() {
   B(X(-12.4), X(-12), D.FL, D.CL, h1, h0, wallM); B(X(12), X(12.4), D.FL, D.CL, h1, h0, wallM); B(X(-12.4), X(12.4), D.FL, D.CL, h1 - 0.4, h1, wallM);
   B(X(-12.4), X(-3), D.FL, D.CL, h0 - 0.1, h0 + 0.3, wallM); B(X(3), X(12.4), D.FL, D.CL, h0 - 0.1, h0 + 0.3, wallM);
   for (const x of [-5, 5]) for (let z = h0 - 5; z > h1 + 2; z -= 6) B(X(x) - 0.4, X(x) + 0.4, D.FL, D.CL, z - 0.4, z + 0.4, mat('shCol', { color: 0xb4ae9e, rough: 0.8 }));
-  for (const x of [-8.5, 0, 8.5]) for (let z = h0 - 3; z > h1 + 1; z -= 5) B(X(x) - 0.2, X(x) + 0.2, D.CL - 0.05, D.CL, z - 1.4, z, Math.random() < 0.4 ? lampDim : lamp, { col: false, cast: false });
+  for (const x of [-8.5, 0, 8.5]) for (let z = h0 - 3; z > h1 + 1; z -= 5) B(X(x) - 0.2, X(x) + 0.2, D.CL - 0.05, D.CL, z - 1.4, z, rnd() < 0.4 ? lampDim : lamp, { col: false, cast: false });
   for (const [x, z] of [[-11.8, h0 - 1], [11.8, h1 + 1]]) B(X(x) - 0.1, X(x) + 0.1, D.CL - 0.6, D.CL - 0.3, Z(0) + z - ez - 0.3, Z(0) + z - ez + 0.3, red, { col: false, cast: false });
   // six weeks of living down here: blankets and mats, water, boxes, bags along the walls
   const blanket = [0x6a3a3a, 0x3a4a6a, 0x5a5a3a, 0x7a6a50, 0x4a3a5a, 0x3a5a4a], spots = [];
   for (let i = 0; i < 46; i++) { let x, z, k = 0; do { x = rand(-11, 11); z = rand(h1 + 1.5, h0 - 2.5); k++; } while (k < 20 && (Math.abs(x) < 1.6 || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 1.6) || ([-5, 5].some((cx) => Math.abs(x - cx) < 1.1)))); spots.push([x, z]); }
   D.spots = spots.map(([x, z]) => v3(X(x), D.FL, z));
   for (const [x, z] of spots) { const b = new THREE.Mesh(new THREE.BoxGeometry(rand(1.0, 1.4), 0.04, rand(1.8, 2.2)), mat('shBl' + (Math.abs(Math.round(x * 7 + z)) % 6), { color: pick(blanket), rough: 1 })); b.position.set(X(x), D.FL + 0.03, z); b.rotation.y = rand(-0.4, 0.4); G.world.add(b); }
-  for (let i = 0; i < 30; i++) { const w = Math.random() < 0.5, x = pick([-1, 1]) * rand(10.6, 11.6), z = rand(h1 + 1, h0 - 1); B(X(x) - 0.3, X(x) + 0.3, D.FL, D.FL + (w ? 0.35 : 0.5), z - 0.25, z + 0.25, w ? mat('shWater', { color: 0x8ab8d8, rough: 0.2, transparent: true, opacity: 0.8 }) : mat('shBox', { color: 0x9a8058, rough: 0.9 }), { col: false }); }
+  for (let i = 0; i < 30; i++) { const w = rnd() < 0.5, x = pick([-1, 1]) * rand(10.6, 11.6), z = rand(h1 + 1, h0 - 1); B(X(x) - 0.3, X(x) + 0.3, D.FL, D.FL + (w ? 0.35 : 0.5), z - 0.25, z + 0.25, w ? mat('shWater', { color: 0x8ab8d8, rough: 0.2, transparent: true, opacity: 0.8 }) : mat('shBox', { color: 0x9a8058, rough: 0.9 }), { col: false }); }
   // ---- the people, posed: each a soldier-rig in civilian clothes, held in one of five postures ----
   D.people = [];
   for (const p of D.spots) { const kind = pick(['lie', 'lie', 'sit', 'sit', 'curl', 'cry', 'cry', 'kneel']); const m = makeSoldierMesh('rok', { civ: pick([0x6b3b33, 0x2f4a6b, 0x7a6a50, 0x3d5a45, 0x5a4a6a, 0x4a4a4a, 0x8a6a5a]), unarmed: true });
@@ -19322,7 +19331,7 @@ function gunship(S) {
     const want = v3(Math.sin(t * 0.25) * 18, 32 + Math.sin(t * 0.4) * 3, L.pos.z - 55); h.pos.lerp(want, Math.min(1, dt * 0.6)); h.yaw = Math.PI * 0 + Math.sin(t * 0.3) * 0.2; h.m.root.position.copy(h.pos); h.m.root.rotation.y = h.yaw;
     cd -= dt; if (cd > 0) return; cd = rand(2.2, 3.5);
     const tg = G.actors.filter((a) => a.alive && a.team === 'enemy' && a.pos.distanceTo(h.pos) < 90 && a.pos.z < L.pos.z - 10); if (!tg.length) return; const a = pick(tg);
-    for (let i = 0; i < 12; i++) setGameTimeout(() => { const to = a.pos.clone().add(v3(rand(-2.5, 2.5), rand(0, 1), rand(-2.5, 2.5))); tracer(h.pos.clone().add(v3(0, -1.5, -2)), to, [1, 0.6, 0.3], 300); FX.dust(to, 4, [0.6, 0.58, 0.55], 0.4); SFX.shot('mg', h.pos); if (i === 11 && a.alive && Math.random() < 0.6) a.hurt(999, null); }, i * 0.07);
+    for (let i = 0; i < 12; i++) setGameTimeout(() => { const to = a.pos.clone().add(v3(rand(-2.5, 2.5), rand(0, 1), rand(-2.5, 2.5))); tracer(h.pos.clone().add(v3(0, -1.5, -2)), to, [1, 0.6, 0.3], 300); FX.dust(to, 4, [0.6, 0.58, 0.55], 0.4); SFX.shot('mg', h.pos); if (i === 11 && a.alive && rnd() < 0.6) a.hurt(999, null); }, i * 0.07);
   });
   S.later(4, () => S.radio('바이퍼 1-1', '여기는 바이퍼 1-1, 상공 엄호 들어간다. 앞길 터준다.', { dur: 3 }));
   return h;
@@ -19437,7 +19446,7 @@ async function m11Seg(S, stopZ, tag, label, cap = 24) {
   for (const v of armor()) S.later(rand(0.3, 1.5), () => v.alive && v.hurt(1e6, 'explosive', null)); /* what is left, the column's guns take */
   for (const a of aliveEnemies(tag)) S.later(rand(0.2, 1.6), () => { if (!a.alive) return; const sh = (G.colV || []).find((v) => v.alive); if (sh) { const from = sh.pos.clone().add(v3(0, 3, 0)); for (let q = 0; q < 5; q++) tracer(from, a.chest(v3()), [1, 0.6, 0.3], 420); SFX.shot('mg', a.pos); } a.hurt(999, null); });
 }
-function m11Men(tag, n, z0, z1, o = {}) { for (let i = 0; i < n; i++) { const z = rand(z1, z0); enemy(RX(pick([-1, 1]) * rand(3, o.w ?? 16), z), z, { tag, view: 140, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', crouch: Math.random() < 0.4, hold: Math.random() < 0.5 }); } }
+function m11Men(tag, n, z0, z1, o = {}) { for (let i = 0; i < n; i++) { const z = rand(z1, z0); enemy(RX(pick([-1, 1]) * rand(3, o.w ?? 16), z), z, { tag, view: 140, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.4, hold: rnd() < 0.5 }); } }
 function m11Roof(tag, pts, marked) { for (const [x0, z] of pts) { const x = RX(x0, z), y = roofAt(x, z); if (!y) continue; const a = enemy(x, z, { tag, hold: true, view: 200, acc: 1.3, y, kind: 'heavy' }); if (marked) a.marked = true; } }
 
 /* ========== MISSION 11 「북쪽으로」 ========== */
@@ -19447,7 +19456,7 @@ defMission({
   env: { sky: [0x7b8ea4, 0xc0bcb0, 0xd0c4b0], glow: 0xffd2a0, glowDir: [0.7, 0.12, 0.3], fog: 0xbcbab4, fogD: 0.0011, hemi: [0xd4dae2, 0x5a5650, 0.95], sun: [0xfff0dc, 1.35], sunDir: [0.75, 0.55, 0.35], exposure: 1.0, viewDist: 900, battle: 0.5, flashes: 0.08, windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
   bounds: [-3600, -7400, 1400, 600],
-  build(S) { k2Ready(); hgCity({ stationDown: true, gate: 'charred', nyDown: true, sejong: 'charred' }); m10RailTown(); m10WestRoofs(); m10Fill(); G.m10F = m10Gwanghwamun(); G.m10Sh = m10Shelter(); },
+  build(S) { k2Ready(); hgCity({ stationDown: true, gate: 'charred', nyDown: true, sejong: 'charred' }); fixedDice('railtown', m10RailTown); fixedDice('westroofs', m10WestRoofs); fixedDice('fill', () => m10Fill()); G.m10F = fixedDice('gwfront', m10Gwanghwamun); G.m10Sh = fixedDice('shelter', m10Shelter); },
   phases: [
     /* the ride: 노량진역 → 한강대교 → 한강대로 → 서울역 → 숭례문 → 시청 → 광화문, then down onto the plaza */
     { name: '노량진 → 한강대교 (처음부터)',
@@ -19510,7 +19519,7 @@ defMission({
         for (const k of ['park', 'han', 'lee', 'yoon']) { const a = S.sq[k]; if (a) { a.follow = null; a.goal = F.poleBase.clone().add(v3(rand(-5, 5), 0, rand(3, 6))); } }
         // hold F: hand over hand, the flag climbs
         S.obj('F를 누르고 있으면 태극기가 올라갑니다'); S.hint('<kbd>F</kbd> 를 누르고 있으세요 — 태극기 게양', 8);
-        { const top = 0.6 + F.poleH - 1.0; await S.until(() => { if (K.KeyF || G.testMode) { F.flag.position.y = Math.min(top, F.flag.position.y + 1.25 / 30); if (Math.random() < 0.08) SFX.click(); } return F.flag.position.y >= top; }); }
+        { const top = 0.6 + F.poleH - 1.0; await S.until(() => { if (K.KeyF || G.testMode) { F.flag.position.y = Math.min(top, F.flag.position.y + 1.25 / 30); if (rnd() < 0.08) SFX.click(); } return F.flag.position.y >= top; }); }
         S.obj('');
         await S.cut(async () => {
           const f = F.poleBase, cA = rtAt(T - 140, -40); await S.cam(v3(cA.x, 1.8, cA.z), v3(f.x, 9, f.z), 0); S.camFov(52);
@@ -19617,7 +19626,7 @@ function doorAGL(root) {
     const on = riding() && curId() === 'doorgl' && !G.cut && P.alive; GUN.g.visible = on; if (!on) return;
     const k = G.aglKick || 0; GUN.rec.position.z = 0.055 * k * k; GUN.rec.rotation.x = 0.04 * k; G.aglKick = Math.max(0, k - dt * 9); GUN.flash.visible = k > 0.72; if (GUN.flash.visible) { GUN.flash.rotation.z = rand(0, TAU); const q = rand(0.8, 1.3); GUN.flash.scale.set(q, q, q); }
     G.extMuzzle = () => GUN.muz.getWorldPosition(v3());
-    const sinceShot = G.time - (G.pShotT ?? -9); if (sinceShot > 0.3 && sinceShot < 2 && Math.random() < 0.12) { const m = GUN.muz.getWorldPosition(v3()), v = P.ride.vel || v3(); particle({ x: m.x, y: m.y, z: m.z, vx: v.x, vy: 0.4, vz: v.z, life: 1.2, size: 0.15, size1: 0.7, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } });
+    const sinceShot = G.time - (G.pShotT ?? -9); if (sinceShot > 0.3 && sinceShot < 2 && rnd() < 0.12) { const m = GUN.muz.getWorldPosition(v3()), v = P.ride.vel || v3(); particle({ x: m.x, y: m.y, z: m.z, vx: v.x, vy: 0.4, vz: v.z, life: 1.2, size: 0.15, size1: 0.7, alpha: 0.25, color: [0.7, 0.7, 0.7], drag: 1 }); } });
   G.camHook = () => { if (G.token !== tok) { G.camHook = null; if (GUN.g.parent) camera.remove(GUN.g); return; } if (!riding() || curId() !== 'doorgl') { GUN.g.visible = false; return; } if (!GUN.g.visible) return;
     camera.updateMatrixWorld(); root.updateMatrixWorld();
     if (!mount) { const sc = root.scale.x, eh = camera.position.distanceTo(P.pos) / sc, S0 = P.ride.off; mount = v3(S0[0] - 0.56 / sc, S0[1] + eh - 0.47 / sc, S0[2] - 0.1 / sc); } /* from the seat facing the left door (local -x): half a metre out, below the eye */
@@ -19710,7 +19719,7 @@ function m10DoorCabin(H) {
    swings the open door onto a point. The gunner's view turns, pitches and rolls with the cabin */
 function m10Air(S, z0) {
   const H = new Vehicle('heli', 28, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false, manual: true, men: 'crew' }); /* flown and posed here, not by Vehicle */ bhRide(H.m); H.m.root.rotation.order = 'YXZ';
-  H.pos.y = 30; H.yaw = 0; H.q = -(z0 + 50); H.m.root.position.copy(H.pos);
+  H.pos.y = Math.max(30, hgTop(H.pos.x, H.pos.z, 24) + 9); /* clear of the block beside it: at 30 m it could begin in its wall and be shoved up out of it */ H.yaw = 0; H.q = -(z0 + 50); H.m.root.position.copy(H.pos);
   const C = m10DoorCabin(H); let GUN = null;
   const F = G.m10Fly = { mode: 'follow', side: 28, alt: 30, /* 2026-12-17: 16 m / 26 m was too close over the column to see anything (user); the old place, only nearer the bridge over the river (below) */ tgt: H.pos.clone().setY(0), face: null, yaw: null, vmax: 24, acc: 6, turn: 0.9, land: false };
   /* flown by the shared autopilot (07d-flight flyAuto, 9-4 step 7-2): this script only says where to be, how high, how fast and what the door looks at */
@@ -19764,7 +19773,7 @@ function m10RailTown() {
   for (let z = R.a + 40; z > R.st + 60; z -= rand(30, 42)) for (const side of [-1, 1]) {
     const off = side * rand(44, 64), x = m10RX(z) + off, w = rand(20, 30), d = rand(18, 26), h = rand(14, 34);
     if (Math.abs(x - rtXatZ(z)) < 62 || !free(x, z, w, d)) continue;
-    const kind = Math.random() < 0.35 ? 'apt' : 'mid'; hgBuilding(x, z, w, d, h, kind, kind === 'apt' ? { num: String(101 + (n % 9)) } : { shops: Math.random() < 0.6, v: randi(0, 3), smoke: Math.random() < 0.15 });
+    const kind = rnd() < 0.35 ? 'apt' : 'mid'; hgBuilding(x, z, w, d, h, kind, kind === 'apt' ? { num: String(101 + (n % 9)) } : { shops: rnd() < 0.6, v: randi(0, 3), smoke: rnd() < 0.15 });
     out.push({ x, z, w, d, h, side }); n++;
   }
   G.m10Town = out;
@@ -19796,16 +19805,16 @@ function m10ZUFire(S, U) {
     const d = H.pos.distanceTo(U.pos); const wp = U.tur.getWorldPosition(v3()); const want = Math.atan2(-(H.pos.x - wp.x), -(H.pos.z - wp.z)) - U.g.rotation.y;
     U.tur.rotation.y += clamp(angDiff(U.tur.rotation.y, want), -1.6 * dt, 1.6 * dt); U.cr.rotation.x = damp(U.cr.rotation.x, clamp(Math.atan2(H.pos.y - wp.y, Math.hypot(H.pos.x - wp.x, H.pos.z - wp.z)), 0.05, 1.3), 3, dt);
     if (d > 650) return; cd -= dt; if (cd <= 0 && burst <= 0) { burst = rand(0.8, 1.4); cd = rand(1.4, 2.6); }
-    if (burst > 0) { burst -= dt; if (Math.random() < dt * 22) { const from = U.cr.localToWorld(v3(rand(-0.2, 0.2), 0, -2.7)); const side = Math.sin(t * 1.9) > 0 ? 1 : -1;
+    if (burst > 0) { burst -= dt; if (rnd() < dt * 22) { const from = U.cr.localToWorld(v3(rand(-0.2, 0.2), 0, -2.7)); const side = Math.sin(t * 1.9) > 0 ? 1 : -1;
       const to = H.pos.clone().add(v3(side * rand(4, 9), rand(-3, 5), rand(-5, 5))); to.addScaledVector(v3().subVectors(to, from).normalize(), 160);
-      tracer(from, to, [1, 0.5, 0.3], 640); hgMuzzle(from, 0.9); SFX.shot('flak', from); if (d < 220 && Math.random() < 0.25) SFX.whiz(side * 0.6);
-      if (Math.random() < 0.05 && P.ride && d < 280) damagePlayer(4, from); } } });
+      tracer(from, to, [1, 0.5, 0.3], 640); hgMuzzle(from, 0.9); SFX.shot('flak', from); if (d < 220 && rnd() < 0.25) SFX.whiz(side * 0.6);
+      if (rnd() < 0.05 && P.ride && d < 280) damagePlayer(4, from); } } });
 }
 /* a sandbagged MG nest on a roof, three men behind it */
 function m10Nest(tag, x, y, z, face) {
   const sb = mat('m10Sand', { color: 0x8a7d5e, rough: 1 }); const yaw = Math.atan2(-(face.x - x), -(face.z - z));
   for (const [dx, dz, r] of [[0, -1.6, 0], [-1.6, -0.6, 1.2], [1.6, -0.6, -1.2]]) { const me = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.75, 0.8), sb); const c = Math.cos(yaw), s = Math.sin(yaw); me.position.set(x + dx * c + dz * s, y + 0.38, z - dx * s + dz * c); me.rotation.y = yaw + r; me.castShadow = true; G.world.add(me); }
-  const men = []; for (let i = 0; i < 5; i++) { const a = enemy(x + rand(-1.8, 1.8), z + rand(-1.8, 1.8), { tag, y, hold: true, view: 400, acc: 1.25, kind: i === 0 ? 'heavy' : 'rifle', crouch: i > 0 && Math.random() < 0.5 }); a.yaw = yaw; men.push(a); }
+  const men = []; for (let i = 0; i < 5; i++) { const a = enemy(x + rand(-1.8, 1.8), z + rand(-1.8, 1.8), { tag, y, hold: true, view: 400, acc: 1.25, kind: i === 0 ? 'heavy' : 'rifle', crouch: i > 0 && rnd() < 0.5 }); a.yaw = yaw; men.push(a); }
   return men;
 }
 
@@ -19864,7 +19873,7 @@ async function m10RailRun(S) {
   G.m10Sync = true; F.noRoute = false;
 }
 /* riflemen in the street below a nest's block, between it and the line: a few behind cars and doorways */
-function m10Street(tag, z0) { const out = []; for (let i = 0; i < Math.round(4 * (G.menMul || 1) / 2.4); i++) { const z = z0 + rand(-25, 25), x = m10RX(z) - rand(14, 40); if (G.colliders.some((c) => c.max.y > 1.2 && x > c.min.x - 0.6 && x < c.max.x + 0.6 && z > c.min.z - 0.6 && z < c.max.z + 0.6)) continue; out.push(enemy(x, z, { tag, view: 300, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', crouch: Math.random() < 0.4 })); } return out; }
+function m10Street(tag, z0) { const out = []; for (let i = 0; i < Math.round(4 * (G.menMul || 1) / 2.4); i++) { const z = z0 + rand(-25, 25), x = m10RX(z) - rand(14, 40); if (G.colliders.some((c) => c.max.y > 1.2 && x > c.min.x - 0.6 && x < c.max.x + 0.6 && z > c.min.z - 0.6 && z < c.max.z + 0.6)) continue; out.push(enemy(x, z, { tag, view: 300, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.4 })); } return out; }
 /* where a point lies along the avenue: the nearest q and the offset from the middle (+: right of the northbound way) */
 function m10QLat(x, z, q0, q1) { let bq = q0, bd = 1e18, bl = 0; for (let q = q0; q <= q1; q += 4) { const p = rtAt(q), d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; bq = q; bl = (x - p.x) * Math.cos(p.yaw) - (z - p.z) * Math.sin(p.yaw); } } return { q: bq, lat: bl }; }
 /* the sweep up the avenue (2026-12-17 user "대로 따라 가면 될 걸 돌아간다", "다 쓸어버리는 통쾌함"): straight up it, a little right of
@@ -19893,7 +19902,7 @@ function m10StationArmor() { const SS = RT.sSta, out = [];
     const p = rtAt(SS + k, d), v = m10Armor('sst', ty === 'spg' ? 'tank' : ty, p.x, p.z, { avoid: (px, pz) => Math.abs(m10QLat(px, pz, SS + k - 40, SS + k + 40).lat) < 20, armed: ty !== 'spg' });
     if (v && ty === 'spg') { m7Spg(v); if (v.m.turret) v.m.turret.rotation.y = Math.PI + rand(-0.3, 0.3); } if (v) out.push(v); }
   const tok = G.token; let n = 0; /* the howitzers fire in turn: flash, a gout of smoke, the round gone south out of sight */
-  G.updaters.push(() => { if (G.token !== tok) return true; const al = out.filter((v) => v.alive && v.spg); if (!al.length) return true; if (Math.random() > 0.012 * al.length) return;
+  G.updaters.push(() => { if (G.token !== tok) return true; const al = out.filter((v) => v.alive && v.spg); if (!al.length) return true; if (rnd() > 0.012 * al.length) return;
     const v = pick(al), b = v.m.barrel; if (!b) return; const mz = v.m.muzzle ? v.m.muzzle.getWorldPosition(v3()) : b.localToWorld(v3(0, 0, -4)), d = b.getWorldDirection(v3()).negate(); d.y = Math.max(d.y, 0.45); d.normalize();
     FX.muzzle && FX.muzzle(mz, d, 3.6); flashLight(mz.clone(), 0xffc070, 10); addEmitter(mz.clone(), 'smoke', 1.2, 10, 24); if (mz.distanceTo(camera.position) < 450 || ++n % 3 === 0) SFX.shot('cannon', mz); });
   return out; }
@@ -19930,9 +19939,9 @@ async function m10Gate(S) {
   const V3 = RT.V[3], c = rtAt(V3 - 115, 71), FY = 34 * Math.PI / 180, cs = Math.cos(FY), sn = Math.sin(FY);
   const W = (x, z) => v3(c.x + x * cs + z * sn, 0, c.z - x * sn + z * cs);
   const men = [];
-  for (const [x, z] of [[-11, -7], [-6, -8], [6, -8], [11, -7], [-12, 7], [12, 7]]) { const p = W(x, z); men.push(enemy(p.x, p.z, { tag: 'gate', y: 9.1, hold: true, view: 400, acc: 1.2, kind: Math.random() < 0.4 ? 'heavy' : 'rifle' })); }
+  for (const [x, z] of [[-11, -7], [-6, -8], [6, -8], [11, -7], [-12, 7], [12, 7]]) { const p = W(x, z); men.push(enemy(p.x, p.z, { tag: 'gate', y: 9.1, hold: true, view: 400, acc: 1.2, kind: rnd() < 0.4 ? 'heavy' : 'rifle' })); }
   const wall = (pts, h0, h1, n) => { for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, k = Math.min(pts.length - 2, Math.floor(t * (pts.length - 1))), u = t * (pts.length - 1) - k; const x = pts[k][0] + (pts[k + 1][0] - pts[k][0]) * u, z = pts[k][1] + (pts[k + 1][1] - pts[k][1]) * u, h = h0 + (h1 - h0) * t, p = W(x, z);
-    addCollider(p.x - 1.6, 0, p.z - 1.6, p.x + 1.6, h + 0.4, p.z + 1.6, {}); men.push(enemy(p.x, p.z, { tag: 'gate', y: h + 0.4, hold: true, view: 400, acc: 1.1, kind: 'rifle', crouch: Math.random() < 0.4 })); } };
+    addCollider(p.x - 1.6, 0, p.z - 1.6, p.x + 1.6, h + 0.4, p.z + 1.6, {}); men.push(enemy(p.x, p.z, { tag: 'gate', y: h + 0.4, hold: true, view: 400, acc: 1.1, kind: 'rifle', crouch: rnd() < 0.4 })); } };
   wall([[15, -2], [27, -2], [31, 8], [31, 46]], 6.5, 2.4, 6); wall([[-15, -2], [-28, 0], [-40, 12]], 6.5, 3.2, 4);
   const gp = RT.gatePos || W(0, 0), g = m10QLat(gp.x, gp.z, RT.sSta, RT.V[4] + 200);
   hgMenQ('gate', 6, g.q - 120, g.q + 60, { d0: g.lat - 60, d1: g.lat - 15 }); /* and in the street on the gate's far side */
@@ -20017,7 +20026,7 @@ async function m10Flight(S) {
   hgMen('h1', 10, -200, -260, { w: 15 }); hgMen('h1', 4, -170, -230, { w0: 16, w: 24 }); new Vehicle('bmp', 8, -280, { team: 'enemy', path: [[8, -250]], speed: 3, armed: true, range: 160, scale: 1.05 });
   m10Armor('h1', 'tank', -27, -300, { avoid: (px) => Math.abs(px) < 22 }); m10Armor('h1', 'truck', 26, -250, { avoid: (px) => Math.abs(px) < 22 });
   await m11Seg(S, -150, 'h1', '한강대교 아치 구간 바리케이드 제압', 12);
-  hgMen('h2', 7, -470, -540, { w: 15 }); for (let i = 0; i < 6; i++) enemy(rand(25, 110), rand(-460, -525), { tag: 'h2', view: 160, hold: true, kind: Math.random() < 0.4 ? 'heavy' : 'rifle' });
+  hgMen('h2', 7, -470, -540, { w: 15 }); for (let i = 0; i < 6; i++) enemy(rand(25, 110), rand(-460, -525), { tag: 'h2', view: 160, hold: true, kind: rnd() < 0.4 ? 'heavy' : 'rifle' });
   new Vehicle('tank', 7, -560, { team: 'enemy', path: [[7, -540]], speed: 2.5, armed: true, range: 180, scale: 1.05 });
   m10Armor('h2', 'bmp', 45, -505, { avoid: (px) => Math.abs(px) < 28 });
   S.radio('윤하린 중사', '노들섬에 적 보병, 교량 위에 전차 한 대!', { dur: 2.6 });
@@ -20070,7 +20079,7 @@ function m10Wave(tag, c, r, n) { let k = 0; for (let i = 0; i < 40 && k < n; i++
     if (G.colliders.some((q) => q.move && x > q.min.x - 0.5 && x < q.max.x + 0.5 && z > q.min.z - 0.5 && z < q.max.z + 0.5 && q.max.y > p.y - 0.5 && q.min.y < p.y + 1)) continue; /* not inside a block */
     const v = p.clone().project(camera), dd = p.distanceTo(camera.position), dir = v3().subVectors(p, camera.position).normalize();
     if (!(v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1) && rayWorld(camera.position, dir, dd).t > dd - 1.5) continue; /* in view and in the open: no */
-    enemy(x, z, { tag, view: 300, kind: Math.random() < 0.35 ? 'heavy' : 'rifle', goal: c.clone().add(v3(rand(-15, 15), 0, rand(-15, 15))) }); k++; } }
+    enemy(x, z, { tag, view: 300, kind: rnd() < 0.35 ? 'heavy' : 'rifle', goal: c.clone().add(v3(rand(-15, 15), 0, rand(-15, 15))) }); k++; } }
 /* hold over a place, the door on it, fighting, until the column is near enough (eta <= need) or long enough has passed; fresh men
    come out while it lasts so the gun is never idle */
 /* where to sit while working a point: off to the right of the way we came in, so the point is on the left, at the door, and the nose
@@ -20101,6 +20110,8 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of �
   rtInit(); const route = []; for (let q = -800; q < HQ0 + RT.total + 200; q += 20) { const p = hgPath(q); route.push(p.x, p.z); }
   const V = RT.V, T = RT.total, ex = [];
   for (const [p, r] of o.ex || [[rtAt(T - 300, -45), 170], [RT.gatePos, 150], [rtAt(V[4] + 150, 70), 130], [rtAt(RT.sSta, -60), 120], [v3(-112, 0, -1655), 90], [rtAt(T - 40, 0), 170], [rtAt(V[3] - 115, 71), 140], [v3(-110, 0, 357), 110]]) if (p) ex.push(p.x, p.z, r);
+  /* the open squares are only paving, which the outline below cannot see: 서울광장, 숭례문, 광화문광장 and the palace gate, in every mission (a block stood on 서울광장 in 남쪽으로) */
+  for (const [p, r] of [[rtAt(V[4] + 150, 70), 130], [rtAt(V[3] - 115, 71), 140], [rtAt(T - 300, -45), 170], [rtAt(T - 40, 0), 170]]) ex.push(p.x, p.z, r);
   const rz = m10RailZ(), holds = o.holds || [rtAt(T - 300, -45), RT.gatePos || rtAt(V[3] - 115, 71), v3(m10RX(rz.st + 300), 0, rz.st + 300)];
   const grid = G.m10FillGrid = new Map(), mark = (x, z, w, d, h) => { for (let i = Math.floor((x - w / 2) / M10FG); i <= Math.floor((x + w / 2) / M10FG); i++) for (let j = Math.floor((z - d / 2) / M10FG); j <= Math.floor((z + d / 2) / M10FG); j++) { const k = i + ',' + j; if (!(grid.get(k) >= h)) grid.set(k, h); } };
   /* existing solids bucketed so the overlap test is quick */
@@ -20125,7 +20136,7 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of �
   /* the whole ride's bounding box out to 520 m (a fixed box missed 세종대로 and 광화문, which lie far to the north-west) */
   let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < route.length; i += 2) { x0 = Math.min(x0, route[i]); x1 = Math.max(x1, route[i]); z0 = Math.min(z0, route[i + 1]); z1 = Math.max(z1, route[i + 1]); }
   for (let x = Math.floor((x0 - 520) / S) * S; x <= x1 + 520; x += S) for (let z = Math.ceil((z1 + 520) / S) * S; z >= z0 - 520; z -= S) {
-    const cx = x + rand(-5, 5), cz = z + rand(-5, 5);
+    reDice('fill' + Math.round(x) + ',' + Math.round(z)); const cx = x + rand(-5, 5), cz = z + rand(-5, 5);
     let dr = 1e9, ri = 0; for (let i = 0; i < route.length; i += 2) { const dx = route[i] - cx, dz = route[i + 1] - cz; const d2 = dx * dx + dz * dz; if (d2 < dr) { dr = d2; ri = i; } } dr = Math.sqrt(dr);
     if (dr < 46 || dr > 520) continue;
     { const j = Math.min(route.length - 2, ri + 2), k = Math.max(0, ri - 2), side = (route[j] - route[k]) * (cz - route[ri + 1]) - (route[j + 1] - route[k + 1]) * (cx - route[ri]) > 0 ? 0 : 1; /* which side of the route; same sense as the normal above */
@@ -20133,10 +20144,10 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of �
     const dRail = cz < HR.south && cz > HR.north ? Math.abs(cx - m10RX(cz)) : 1e9; if (dRail < 46) continue;
     let bad = false; for (let i = 0; i < ex.length; i += 3) if (Math.hypot(ex[i] - cx, ex[i + 1] - cz) < ex[i + 2]) { bad = true; break; } if (bad) continue;
     if (G.groundAt(cx, cz) < -0.2) continue;
-    const r = Math.random(); let kind, w, d, h, shops = false;
-    if (dr < 130) { if (r < 0.15) { kind = 'glass'; w = rand(22, 28); d = rand(20, 26); h = rand(45, 85); } else { kind = 'mid'; w = rand(18, 27); d = rand(16, 24); h = rand(12, 32); shops = Math.random() < 0.7; } }
-    else if (r < 0.55) { kind = 'apt'; const L = rand(27, 31); if (Math.random() < 0.5) { w = L; d = 13; } else { w = 13; d = L; } h = rand(34, 62); }
-    else if (r < 0.92) { kind = 'mid'; w = rand(15, 24); d = rand(14, 22); h = rand(9, 22); shops = Math.random() < 0.3; }
+    const r = rnd(); let kind, w, d, h, shops = false;
+    if (dr < 130) { if (r < 0.15) { kind = 'glass'; w = rand(22, 28); d = rand(20, 26); h = rand(45, 85); } else { kind = 'mid'; w = rand(18, 27); d = rand(16, 24); h = rand(12, 32); shops = rnd() < 0.7; } }
+    else if (r < 0.55) { kind = 'apt'; const L = rand(27, 31); if (rnd() < 0.5) { w = L; d = 13; } else { w = 13; d = L; } h = rand(34, 62); }
+    else if (r < 0.92) { kind = 'mid'; w = rand(15, 24); d = rand(14, 22); h = rand(9, 22); shops = rnd() < 0.3; }
     else { kind = 'core'; w = rand(20, 26); d = rand(20, 26); h = rand(40, 70); }
     /* low where the aircraft works close: along the line and round the places it circles */
     if (dRail < 160 || holds.some((p) => p && Math.hypot(p.x - cx, p.z - cz) < 230)) h = Math.min(h, rand(12, 22));
@@ -20145,7 +20156,7 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of �
     if (shops) hgMesh(hgBoxUV(w, base, d, 16, 6), shopM, cx, base / 2, cz, { cast: !far });
     hgMesh(hgBoxUV(w, h - base, d, tu, tv), fac(kind, randi(0, 3)), cx, base + (h - base) / 2, cz, { cast: !far });
     hgMesh(new THREE.BoxGeometry(w + 0.4, 0.45, d + 0.4), roofM, cx, h + 0.2, cz, { cast: false });
-    if (!far && Math.random() < 0.5) hgMesh(new THREE.BoxGeometry(rand(3, 6), rand(2, 3.5), rand(3, 5)), roofM, cx + rand(-w / 4, w / 4), h + 1.5, cz + rand(-d / 4, d / 4), { cast: false });
+    if (!far && rnd() < 0.5) hgMesh(new THREE.BoxGeometry(rand(3, 6), rand(2, 3.5), rand(3, 5)), roofM, cx + rand(-w / 4, w / 4), h + 1.5, cz + rand(-d / 4, d / 4), { cast: false });
     mark(cx, cz, w, d, h + 3); (G.m10FillBoxes ||= []).push([cx - w / 2, cx + w / 2, cz - d / 2, cz + d / 2, h + 3]); n++;
   }
   console.log('PROBE fill ' + n + ' blocks');
@@ -20177,7 +20188,7 @@ function m10Escorts(z0) {
    None of it gates the column (tag 'rv') */
 function m10RiverFight(S) {
   const ok = (x, z) => m10FillTop(x, z, 4) <= 0 && G.groundAt(x, z) > -0.2 && !G.colliders.some((c) => c.max.y > 1.5 && x > c.min.x - 1 && x < c.max.x + 1 && z > c.min.z - 1 && z < c.max.z + 1);
-  const man = (x, z, o = {}) => ok(x, z) ? enemy(x, z, Object.assign({ tag: 'rv', view: 170, hold: Math.random() < 0.6, kind: Math.random() < 0.35 ? 'heavy' : 'rifle', crouch: Math.random() < 0.4 }, o)) : null;
+  const man = (x, z, o = {}) => ok(x, z) ? enemy(x, z, Object.assign({ tag: 'rv', view: 170, hold: rnd() < 0.6, kind: rnd() < 0.35 ? 'heavy' : 'rifle', crouch: rnd() < 0.4 }, o)) : null;
   /* riverbanks and the island, east of the bridge where our door looks */
   for (let i = 0; i < 16; i++) man(rand(30, 190), rand(-20, 25));
   for (let i = 0; i < 18; i++) man(rand(25, 170), rand(-450, -560));
@@ -20223,10 +20234,10 @@ function m10ColGuard(S) {
     /* every enemy rifleman within reach of the column with nothing better to do puts rounds into it: tracers you can see from the door */
     let near = 0;
     for (const a of G.actors) { if (!a.alive || a.team !== 'enemy' || a.o.passive) continue; let best = null, bd = 190; for (const v of col) { const d = a.pos.distanceTo(v.pos); if (d < bd) { bd = d; best = v; } } if (!best) continue; near++;
-      if (Math.random() > 0.4) continue; const from = a.chest ? a.chest(v3()) : a.pos.clone().add(v3(0, 1.4, 0)), to = best.pos.clone().add(v3(rand(-1.5, 1.5), rand(1, 2.4), rand(-2, 2)));
+      if (rnd() > 0.4) continue; const from = a.chest ? a.chest(v3()) : a.pos.clone().add(v3(0, 1.4, 0)), to = best.pos.clone().add(v3(rand(-1.5, 1.5), rand(1, 2.4), rand(-2, 2)));
       a.yaw = Math.atan2(-(to.x - from.x), -(to.z - from.z)); tracer(from, to, [1, 0.75, 0.4], 420); SFX.shot('enemy', from); setGameTimeout(() => FX.sparks && FX.sparks(to, 3), 0.15);
       if (a.kind === 'heavy' || a.o.kind === 'heavy') hurt(1.4); else hurt(0.6);
-      if (Math.random() < 0.025 && bd > 35) { hurt(22); const mid = from.clone(); m10ColRocket(from, best.pos.clone().add(v3(0, 1.6, 0))); } }
+      if (rnd() < 0.025 && bd > 35) { hurt(22); const mid = from.clone(); m10ColRocket(from, best.pos.clone().add(v3(0, 1.6, 0))); } }
     /* enemy armour near it turns its guns on the column */
     for (const v of G.vehicles) if (v.alive && v.team === 'enemy' && !v.air && v.armed && v.o.target !== 'veh') { const d = Math.min(...col.map((c) => c.pos.distanceTo(v.pos))); if (d < 220) v.o.target = 'veh'; }
     if (!near) G.colHP = Math.min(MAX, G.colHP + 3); /* the crews put out fires and patch up when nothing is shooting */
@@ -21093,9 +21104,9 @@ function hgFacade(kind) {
       noiseFill(g, w, h, '#ddd8cc', 0.05, 900, 2);
       for (let f = 0; f < 2; f++) { const y0 = f * 112;
         g.fillStyle = '#c9c3b6'; g.fillRect(0, y0 + 100, w, 12);
-        for (let b = 0; b < 2; b++) { const x0 = b * 132; const r = Math.random();
+        for (let b = 0; b < 2; b++) { const x0 = b * 132; const r = rnd();
           g.fillStyle = r < 0.12 ? '#0b0c0d' : `hsl(${rand(195, 215)},${rand(8, 18)}%,${rand(30, 44)}%)`; g.fillRect(x0 + 8, y0 + 14, 116, 70);
-          if (r >= 0.12) { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x0 + 8, y0 + 14, 40, 70); g.fillStyle = 'rgba(230,220,200,.35)'; if (Math.random() < 0.4) g.fillRect(x0 + rand(10, 70), y0 + 16, rand(20, 40), 66); }
+          if (r >= 0.12) { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x0 + 8, y0 + 14, 40, 70); g.fillStyle = 'rgba(230,220,200,.35)'; if (rnd() < 0.4) g.fillRect(x0 + rand(10, 70), y0 + 16, rand(20, 40), 66); }
           g.fillStyle = '#e9e5dc'; for (let k = 0; k < 4; k++) g.fillRect(x0 + 8 + k * 38.6, y0 + 14, 3, 70);
           g.fillStyle = '#b8b2a6'; g.fillRect(x0 + 6, y0 + 70, 120, 3); g.fillRect(x0 + 6, y0 + 84, 120, 6);
           if (r < 0.12) { g.fillStyle = 'rgba(20,16,12,.55)'; g.beginPath(); g.ellipse(x0 + 66, y0 + 10, 70, 40, 0, 0, TAU); g.fill(); }
@@ -21103,7 +21114,7 @@ function hgFacade(kind) {
     }],
     // glass curtain wall: 1.5 m mullions, a spandrel at each 4 m floor
     glass: [192, 256, (g, w, h) => {
-      for (let f = 0; f < 2; f++) for (let b = 0; b < 4; b++) { const r = Math.random();
+      for (let f = 0; f < 2; f++) for (let b = 0; b < 4; b++) { const r = rnd();
         const x0 = b * 48, y0 = f * 128; const grd = g.createLinearGradient(x0, y0, x0 + 48, y0 + 128);
         const L = rand(26, 38); grd.addColorStop(0, `hsl(205,22%,${L + 14}%)`); grd.addColorStop(1, `hsl(210,25%,${L}%)`);
         g.fillStyle = r < 0.08 ? '#08090a' : grd; g.fillRect(x0, y0, 48, 128);
@@ -21113,10 +21124,10 @@ function hgFacade(kind) {
     // mid-rise commercial: tiled wall, window bands, a vertical sign now and then
     mid: [264, 264, (g, w, h) => {
       const hue = pick([30, 35, 200, 20, 0]); noiseFill(g, w, h, `hsl(${hue},${rand(4, 12)}%,${rand(52, 66)}%)`, 0.05, 900, 2);
-      for (let f = 0; f < 2; f++) for (let b = 0; b < 2; b++) { const x0 = b * 132, y0 = f * 132, r = Math.random();
+      for (let f = 0; f < 2; f++) for (let b = 0; b < 2; b++) { const x0 = b * 132, y0 = f * 132, r = rnd();
         g.fillStyle = '#3c4044'; g.fillRect(x0 + 10, y0 + 22, 112, 70); g.fillStyle = r < 0.15 ? '#070809' : `hsl(205,15%,${rand(28, 40)}%)`; g.fillRect(x0 + 13, y0 + 25, 106, 64);
         g.fillStyle = '#5a5e62'; g.fillRect(x0 + 64, y0 + 25, 3, 64); }
-      if (Math.random() < 0.5) { g.fillStyle = pick(['#c8302a', '#2a5aa8', '#e0a020', '#2a8a5a']); g.fillRect(w - 34, 10, 26, h - 20); g.fillStyle = '#fff'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; const t = pick(['병원', '학원', '치과', '약국', '모텔', '노래방']); [...t].forEach((c, i) => g.fillText(c, w - 21, 46 + i * 34)); }
+      if (rnd() < 0.5) { g.fillStyle = pick(['#c8302a', '#2a5aa8', '#e0a020', '#2a8a5a']); g.fillRect(w - 34, 10, 26, h - 20); g.fillStyle = '#fff'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; const t = pick(['병원', '학원', '치과', '약국', '모텔', '노래방']); [...t].forEach((c, i) => g.fillText(c, w - 21, 46 + i * 34)); }
     }],
     // street-level shopfronts with Korean signboards
     shop: [512, 192, (g, w, h) => {
@@ -21124,7 +21135,7 @@ function hgFacade(kind) {
       for (let i = 0; i < 4; i++) { const x0 = i * 128; const col = pick(['#1f4f9a', '#b8282a', '#e8a018', '#1d7a4a', '#2a2a2a', '#7a2a8a', '#e05a1a']);
         g.fillStyle = col; g.fillRect(x0 + 4, 14, 120, 44); g.fillStyle = '#fff'; g.font = 'bold 28px sans-serif'; g.textAlign = 'center';
         g.fillText(pick(['편의점', '부동산', '치킨', '안경', '분식', '약국', '카페', '휴대폰', '은행', '전자', '김밥', '빵집']), x0 + 64, 46);
-        const r = Math.random(); g.fillStyle = r < 0.3 ? '#050505' : '#2a3a44'; g.fillRect(x0 + 8, 70, 112, 110); if (r >= 0.3) { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x0 + 8, 70, 36, 110); }
+        const r = rnd(); g.fillStyle = r < 0.3 ? '#050505' : '#2a3a44'; g.fillRect(x0 + 8, 70, 112, 110); if (r >= 0.3) { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x0 + 8, 70, 36, 110); }
         g.fillStyle = '#6a6e70'; g.fillRect(x0 + 62, 70, 4, 110); }
     }],
     // the white cube: vertical aluminium fins
@@ -21148,7 +21159,7 @@ function hgMesh(geo, m, x, y, z, o = {}) {
   if (m.map && geo.type === 'BoxGeometry' && !geo.userData.uvm) { const p = geo.parameters; geo = hgBoxUV(p.width, p.height, p.depth, 6, 6); }
   const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); if (o.ry) me.rotation.y = o.ry; me.castShadow = o.cast ?? true; me.receiveShadow = true; (o.dyn ? G.world : (HGR || G.staticRoot)).add(me); return me; }
 /* a city building: real storeys, roof slab, parapet, plant on the roof; a shopfront base on shopping streets */
-function hgBuilding(x, z, w, d, h, kind = 'mid', o = {}) {
+function hgBuilding(x, z, w, d, h, kind = 'mid', o = {}) { if (DICE.fn && !o.own) return fixedDice('b' + x.toFixed(1) + ',' + z.toFixed(1), () => hgBuilding(x, z, w, d, h, kind, { ...o, own: true })); /* its trimmings, which differ with the graphics quality, must not move its neighbours */
   const y = o.y ?? 0, [tu, tv] = HGTILE[kind];
   const fm = facadeMat(kind, o);
   let base = 0;
@@ -21182,8 +21193,8 @@ function hgTwigMat() {
       const n = d < 2 ? 3 : 2; for (let k = 0; k < n; k++) br(x2, y2, a + rand(-0.75, 0.75) + (k - (n - 1) / 2) * 0.35, len * rand(0.62, 0.8), wd * 0.66, d + 1); };
     for (let k = 0; k < 4; k++) br(w / 2 + rand(-10, 10), h * 0.98, rand(-0.35, 0.35), h * 0.26, 11, 0);
     // a haze of fine twigs and the first buds
-    for (let i = 0; i < 900; i++) { const a2 = rand(0, TAU), r = Math.sqrt(Math.random()) * w * 0.44; const x = w / 2 + Math.cos(a2) * r, y = h * 0.42 + Math.sin(a2) * r * 0.85; c.strokeStyle = `rgba(80,70,58,${rand(0.25, 0.6)})`; c.lineWidth = rand(0.6, 1.2); c.beginPath(); c.moveTo(x, y); c.lineTo(x + rand(-7, 7), y + rand(-9, 3)); c.stroke(); }
-    for (let i = 0; i < 260; i++) { const a2 = rand(0, TAU), r = Math.sqrt(Math.random()) * w * 0.42; c.fillStyle = `rgba(${randi(110, 140)},${randi(120, 140)},${randi(70, 90)},.55)`; c.fillRect(w / 2 + Math.cos(a2) * r, h * 0.42 + Math.sin(a2) * r * 0.85, 2, 2); } });
+    for (let i = 0; i < 900; i++) { const a2 = rand(0, TAU), r = Math.sqrt(rnd()) * w * 0.44; const x = w / 2 + Math.cos(a2) * r, y = h * 0.42 + Math.sin(a2) * r * 0.85; c.strokeStyle = `rgba(80,70,58,${rand(0.25, 0.6)})`; c.lineWidth = rand(0.6, 1.2); c.beginPath(); c.moveTo(x, y); c.lineTo(x + rand(-7, 7), y + rand(-9, 3)); c.stroke(); }
+    for (let i = 0; i < 260; i++) { const a2 = rand(0, TAU), r = Math.sqrt(rnd()) * w * 0.42; c.fillStyle = `rgba(${randi(110, 140)},${randi(120, 140)},${randi(70, 90)},.55)`; c.fillRect(w / 2 + Math.cos(a2) * r, h * 0.42 + Math.sin(a2) * r * 0.85, 2, 2); } });
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   HGTW = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.95, color: 0xffffff });
   HGTW.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.35 }); return HGTW;
@@ -21260,8 +21271,8 @@ function hgRoadWear() {
   const crackM = mk('crack', 256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(14,14,16,.5)'; for (let i = 0; i < 4; i++) { c.lineWidth = rand(1, 2.5); c.beginPath(); let x = rand(40, 216), y = rand(40, 216); c.moveTo(x, y); for (let k = 0; k < 12; k++) { x += rand(-16, 16); y += rand(-16, 16); c.lineTo(x, y); } c.stroke(); } });
   const oilM = mk('oil', 128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); const g = c.createRadialGradient(64, 64, 4, 64, 64, 60); g.addColorStop(0, 'rgba(18,18,20,.28)'); g.addColorStop(1, 'rgba(18,18,20,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
   const man = [], patch = [], crack = [], oil = [];
-  const put = (x, z, yaw) => { const r = Math.random(); const y = hgGround(x, z) + 0.075;
-    if (r < 0.18) man.push([x, y, z, yaw, -Math.PI / 2, 0, 1, 1, 1]); else if (r < 0.42) patch.push([x, y, z, yaw + (Math.random() < 0.5 ? 0 : Math.PI / 2), -Math.PI / 2, 0, rand(2.5, 6), rand(1.2, 2.5), 1]);
+  const put = (x, z, yaw) => { const r = rnd(); const y = hgGround(x, z) + 0.075;
+    if (r < 0.18) man.push([x, y, z, yaw, -Math.PI / 2, 0, 1, 1, 1]); else if (r < 0.42) patch.push([x, y, z, yaw + (rnd() < 0.5 ? 0 : Math.PI / 2), -Math.PI / 2, 0, rand(2.5, 6), rand(1.2, 2.5), 1]);
     else if (r < 0.75) crack.push([x, y, z, rand(0, TAU), -Math.PI / 2, 0, rand(2, 5), rand(2, 5), 1]); else oil.push([x, y, z, rand(0, TAU), -Math.PI / 2, 0, rand(1, 2.4), rand(1.4, 3), 1]); };
   for (let z = HG.N - 10; z > HG.end; z -= rand(9, 18)) put(pick([-1, 1]) * rand(3.5, 16), z, 0);
   for (let z = HG.S - 10; z > HG.N + 10; z -= rand(8, 16)) put(pick([-1, 1]) * rand(4, 17), z, 0);
@@ -21278,12 +21289,12 @@ function hgCars() {
   const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.45 }), glassM = new THREE.MeshStandardMaterial({ color: 0x1a2228, roughness: 0.05, metalness: 0.7 }), tyre = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.85 }), burnt = MT.burnt();
   const light = new THREE.MeshStandardMaterial({ color: 0xe8e8e0, roughness: 0.2, emissive: 0x222222 }), tail = new THREE.MeshStandardMaterial({ color: 0x8a1810, roughness: 0.3 });
   const cols = [0xe8e8e6, 0x111214, 0x8a8e92, 0x3a3e44, 0xd8d8d2, 0x1c2a44, 0x5a1414, 0xb8bcc0, 0xf2f2ee, 0x26323a];
-  const spots = []; const add = (x, z, yaw) => { if (hgGround(x, z) < -1) return; spots.push([x, z, yaw + (Math.random() < 0.15 ? rand(-0.12, 0.12) : rand(-0.04, 0.04)) + (Math.random() < 0.5 ? 0 : Math.PI)]); };
-  for (let z = HG.N - 40; z > HG.end + 10; z -= rand(9, 30)) if (Math.random() < 0.55 && !HG.junc.some(([jz, jw]) => Math.abs(z - jz) < jw / 2 + 6)) add(pick([-1, 1]) * 15.6, z, 0);
-  rtInit(); for (let s = 20; s < RT.total - 60; s += rand(9, 30)) { if (Math.random() > 0.5 || (RT.junc || []).some(([js, jw]) => Math.abs(s - js) < jw / 2 + 6)) continue; const k = pick([-1, 1]); const p = rtAt(s, k * 15.6); add(p.x, p.z, p.yaw); }
+  const spots = []; const add = (x, z, yaw) => { if (hgGround(x, z) < -1) return; spots.push([x, z, yaw + (rnd() < 0.15 ? rand(-0.12, 0.12) : rand(-0.04, 0.04)) + (rnd() < 0.5 ? 0 : Math.PI)]); };
+  for (let z = HG.N - 40; z > HG.end + 10; z -= rand(9, 30)) if (rnd() < 0.55 && !HG.junc.some(([jz, jw]) => Math.abs(z - jz) < jw / 2 + 6)) add(pick([-1, 1]) * 15.6, z, 0);
+  rtInit(); for (let s = 20; s < RT.total - 60; s += rand(9, 30)) { if (rnd() > 0.5 || (RT.junc || []).some(([js, jw]) => Math.abs(s - js) < jw / 2 + 6)) continue; const k = pick([-1, 1]); const p = rtAt(s, k * 15.6); add(p.x, p.z, p.yaw); }
   const kinds = [[sedan, glassS, 0.0], [suv, glassU, 0.1]];
-  for (const [bodyG, glassG, ly] of kinds) { const mine = spots.filter(() => Math.random() < (bodyG === sedan ? 0.6 : 0.4)); if (!mine.length) continue;
-    const isB = mine.map(() => Math.random() < 0.12); const n = mine.length;
+  for (const [bodyG, glassG, ly] of kinds) { const mine = spots.filter(() => rnd() < (bodyG === sedan ? 0.6 : 0.4)); if (!mine.length) continue;
+    const isB = mine.map(() => rnd() < 0.12); const n = mine.length;
     const body = new THREE.InstancedMesh(bodyG, paint, n), bodyB = new THREE.InstancedMesh(bodyG, burnt, n), gl = new THREE.InstancedMesh(glassG, glassM, n), wh = new THREE.InstancedMesh(wheel, tyre, n * 4), hl = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.14, 0.05), light, n), tl = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.14, 0.05), tail, n);
     const d = new THREE.Object3D(), c = new THREE.Color(), hide = new THREE.Matrix4().makeScale(0, 0, 0);
     mine.forEach(([x, z, yaw], i) => { const y = hgGround(x, z); d.position.set(x, y, z); d.rotation.set(0, yaw, 0); d.scale.set(1, 1, 1); d.updateMatrix();
@@ -21292,7 +21303,7 @@ function hgCars() {
       for (let k = 0; k < 4; k++) { const o = new THREE.Vector3(k < 2 ? -0.82 : 0.82, 0.33, k % 2 ? 1.4 : -1.45).applyEuler(d.rotation); const w = new THREE.Object3D(); w.position.set(x + o.x, y + o.y, z + o.z); w.rotation.set(0, yaw, 0); w.updateMatrix(); wh.setMatrixAt(i * 4 + k, isB[i] && k === 1 ? hide : w.matrix); }
       for (const [im, zz] of [[hl, -2.31], [tl, 2.31]]) { const o = new THREE.Vector3(0, 0.82 + ly, zz).applyEuler(d.rotation); const w = new THREE.Object3D(); w.position.set(x + o.x, y + o.y, z + o.z); w.rotation.set(0, yaw, 0); w.updateMatrix(); im.setMatrixAt(i, isB[i] ? hide : w.matrix); }
       const cc = Math.abs(Math.cos(yaw)), ss = Math.abs(Math.sin(yaw)); const hx = 0.95 * cc + 2.3 * ss, hz = 0.95 * ss + 2.3 * cc; addCollider(x - hx, y, z - hz, x + hx, y + 1.5, z + hz, {});
-      if (isB[i] && Math.random() < 0.35) addEmitter(v3(x, y + 1.2, z), 'smoke', 0.6, 2); });
+      if (isB[i] && rnd() < 0.35) addEmitter(v3(x, y + 1.2, z), 'smoke', 0.6, 2); });
     for (const im of [body, bodyB, gl, wh, hl, tl]) { im.castShadow = im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; G.world.add(im); } if (body.instanceColor) body.instanceColor.needsUpdate = true; }
 }
 function hgRealism() {
@@ -21548,7 +21559,7 @@ function facadeDetail(x, z, lx, lz, y0, y1, kind, yaw = 0, shops = false, all = 
   for (let y = y0 + fh; y < y1 - 0.6; y += fh) put(gs, bm, 0, y, 0);
   if (D.ac) { const am = 0xc9c9c2, ag = [0.85, 0.6, 0.32], bw = F.tile[0] / 2;
     for (const [len, sideAx, sgn] of [[lx, 'z', 1], [lx, 'z', -1], [lz, 'x', 1], [lz, 'x', -1]]) {
-      const n = Math.floor(len / bw); for (let i = 0; i < n; i++) for (let y = shops ? y0 : y0 + fh; y < y1 - fh; y += fh) { if (Math.random() > D.ac) continue;
+      const n = Math.floor(len / bw); for (let i = 0; i < n; i++) for (let y = shops ? y0 : y0 + fh; y < y1 - fh; y += fh) { if (rnd() > D.ac) continue;
         const u = -len / 2 + (i + 0.5) * bw + rand(-0.6, 0.6), yy = y + 0.45;
         if (sideAx === 'z') put(ag, am, u, yy, sgn * (lz / 2 + 0.18)); else put(ag, am, sgn * (lx / 2 + 0.18), yy, u); } } }
 }
@@ -21984,7 +21995,7 @@ function hgMugunghwa() {
       for (const dz of [-6, 0, 6]) { cyl(g, 0.22, 0.6, dark, 0, 4.15, dz); } box(g, 2.0, 0.3, 4, grey, 0, 4.0, 3); }
     else for (const sx of [-1, 1]) {
       for (let i = 0; i < 14; i++) box(g, 0.035, 0.85, 1.05, wreck ? hole : glassM, sx * 1.61, 2.75, -8.6 + i * 1.32);
-      for (const dz of [-CL / 2 + 1.0, CL / 2 - 1.0]) { const open = !wreck && Math.random() < 0.6; box(g, 0.05, 1.95, 0.85, open ? hole : (wreck ? burnt : hgMat('mgDoor', { color: 0xb8bcbc, rough: 0.5, metal: 0.3 })), sx * 1.61, 2.2, dz); }
+      for (const dz of [-CL / 2 + 1.0, CL / 2 - 1.0]) { const open = !wreck && rnd() < 0.6; box(g, 0.05, 1.95, 0.85, open ? hole : (wreck ? burnt : hgMat('mgDoor', { color: 0xb8bcbc, rough: 0.5, metal: 0.3 })), sx * 1.61, 2.2, dz); }
     }
     box(g, 2.6, 0.5, CL - 5, dark, 0, 0.95, 0); // underframe
     truck(g, CL / 2 - 3, 2); truck(g, -CL / 2 + 3, 2);
@@ -22055,14 +22066,14 @@ function hgBlocks() {
   hgBuilding(-260, -1180, 52, 52, 186, 'glass', { v: 1, bare: true }); hgBuilding(-340, -1330, 48, 48, 152, 'glass', { v: 2, tint: 0xd8e0e8, bare: true });
   for (const [x, z, h] of [[-90, -1460, 96], [-310, -1500, 64]]) { hgBuilding(x, z, 24, 24, h, 'core', { bare: true });
     const crane = hgMat('crane', { color: 0xd8b020, rough: 0.6, metal: 0.3 }); hgMesh(new THREE.BoxGeometry(2, h + 40, 2), crane, x + 16, (h + 40) / 2, z); hgMesh(new THREE.BoxGeometry(70, 2.2, 2), crane, x + 16 - 18, h + 40, z); hgMesh(new THREE.BoxGeometry(6, 4, 3), crane, x + 16 + 10, h + 38, z); }
-  for (let z = -1800; z > -2140; z -= rand(26, 40)) hgBuilding(-36 - rand(0, 6), z, rand(20, 28), rand(22, 32), rand(16, 34), 'mid', { shops: true, v: randi(0, 3), smoke: Math.random() < 0.25 });
+  for (let z = -1800; z > -2140; z -= rand(26, 40)) hgBuilding(-36 - rand(0, 6), z, rand(20, 28), rand(22, 32), rand(16, 34), 'mid', { shops: true, v: randi(0, 3), smoke: rnd() < 0.25 });
   for (let z = -2195; z > HG.end + 20; z -= 34) hgBuilding(-50, z, 46, 30, rand(60, 110), 'glass', { v: 3, shops: true });
   // east: 이촌 apartment slabs by the bridge, 용산 센트럴파크, officetels, 래미안 용산 더센트럴, the white cube at 신용산
-  for (let z = -1060; z > -1360; z -= 46) { hgBuilding(42, z, 34, 16, 42, 'apt', { num: String(100 + Math.round((-1060 - z) / 46) + 1), fire: Math.random() < 0.2, fireSide: -1 }); hgBuilding(90, z - 12, 40, 16, 45, 'apt', { num: String(110 + Math.round((-1060 - z) / 46)) }); }
+  for (let z = -1060; z > -1360; z -= 46) { hgBuilding(42, z, 34, 16, 42, 'apt', { num: String(100 + Math.round((-1060 - z) / 46) + 1), fire: rnd() < 0.2, fireSide: -1 }); hgBuilding(90, z - 12, 40, 16, 45, 'apt', { num: String(110 + Math.round((-1060 - z) / 46)) }); }
   hgBuilding(36, -1405, 22, 26, 14, 'mid', { shops: true }); hgBuilding(36, -1440, 22, 30, 18, 'mid', { shops: true, v: 1 });
   hgBuilding(90, -1430, 40, 40, 128, 'glass', { v: 4, tint: 0xe0e4e8 }); hgBuilding(150, -1510, 40, 40, 124, 'glass', { v: 4, tint: 0xe0e4e8 });
-  for (let z = -1500; z > -1640; z -= 34) hgBuilding(38, z, 26, 28, rand(22, 40), 'mid', { shops: true, v: randi(0, 3), smoke: Math.random() < 0.3 });
-  for (let z = -1690; z > -1930; z -= 40) hgBuilding(38, z, 30, 32, rand(45, 75), Math.random() < 0.5 ? 'glass' : 'mid', { shops: true, v: randi(0, 3) });
+  for (let z = -1500; z > -1640; z -= 34) hgBuilding(38, z, 26, 28, rand(22, 40), 'mid', { shops: true, v: randi(0, 3), smoke: rnd() < 0.3 });
+  for (let z = -1690; z > -1930; z -= 40) hgBuilding(38, z, 30, 32, rand(45, 75), rnd() < 0.5 ? 'glass' : 'mid', { shops: true, v: randi(0, 3) });
   hgBuilding(52, -1985, 34, 36, 96, 'glass', { v: 6, tint: 0xdde2e6 }); hgBuilding(60, -2060, 40, 44, 70, 'mid', { shops: true, v: 1 });
   for (let z = -2090; z > -2140; z -= 30) hgBuilding(36, z, 22, 24, 20, 'mid', { shops: true });
   // the white cube: a 100 m box of fins with three big open terraces cut into it
@@ -22071,8 +22082,8 @@ function hgBlocks() {
     const core = hgMat('cubecore', { color: 0x5a6064, rough: 0.6 }); for (const [y0, y1] of [[36, 50], [72, 86]]) hgMesh(new THREE.BoxGeometry(s * 0.72, y1 - y0, s * 0.72), core, x, (y0 + y1) / 2, z);
     addCollider(x - s / 2, 0, z - s / 2, x + s / 2, h, z + s / 2, {}); }
   // farther out: the city carries on (filler towers, in the fog), 남산 and its tower to the north-east
-  for (let i = 0; i < 70; i++) { const z = rand(HG.end - 300, HG.N - 60), side = pick([-1, 1]), x = side * rand(240, 900); if (Math.abs(x) < 300 && z > -1700 && side < 0) continue; if (rtDist(x, z) < 90) continue; if (Math.abs(x + 143.5 - hrOff(z)) < 80 || (z < -1500 && z > -1820 && x > -360 && x < 0)) continue; hgBuilding(x, z, rand(24, 44), rand(20, 40), rand(30, 120), pick(['apt', 'glass', 'mid']), { v: randi(0, 3), bare: true }); }
-  for (let i = 0; i < 40; i++) { const z = rand(60, 700), x = rand(-1200, 1200); if (Math.abs(x) < 60 || Math.abs(x + 143.5) < 75 || Math.hypot(x - Y63.x, z + 40 - Y63.z) < 140 || (x > -130 && x < 75 && z + 40 < 480)) continue; hgBuilding(x, z + 40, rand(22, 40), rand(20, 36), rand(18, 70), pick(['apt', 'mid', 'glass']), { v: randi(0, 3), bare: true }); }
+  for (let i = 0; i < 70; i++) { reDice('far' + i); const z = rand(HG.end - 300, HG.N - 60), side = pick([-1, 1]), x = side * rand(240, 900); if (Math.abs(x) < 300 && z > -1700 && side < 0) continue; if (rtDist(x, z) < 90) continue; if (Math.abs(x + 143.5 - hrOff(z)) < 80 || (z < -1500 && z > -1820 && x > -360 && x < 0)) continue; hgBuilding(x, z, rand(24, 44), rand(20, 40), rand(30, 120), pick(['apt', 'glass', 'mid']), { v: randi(0, 3), bare: true }); }
+  for (let i = 0; i < 40; i++) { reDice('south' + i); const z = rand(60, 700), x = rand(-1200, 1200); if (Math.abs(x) < 60 || Math.abs(x + 143.5) < 75 || Math.hypot(x - Y63.x, z + 40 - Y63.z) < 140 || (x > -130 && x < 75 && z + 40 < 480)) continue; hgBuilding(x, z + 40, rand(22, 40), rand(20, 36), rand(18, 70), pick(['apt', 'mid', 'glass']), { v: randi(0, 3), bare: true }); }
   { const st = rtAt(RT.sSta), nx = st.x + 1495, nz = st.z - 538; // 남산 and its tower, 1.6 km east of 서울역
     const hill = new THREE.Mesh(new THREE.ConeGeometry(700, 240, 14, 1), hgMat('namsan', { color: 0x4e5a44, rough: 1 })); hill.position.set(nx, 100, nz); hill.scale.z = 0.6; G.world.add(hill);
     const tw = hgMat('tower', { color: 0xdcdcd4, rough: 0.6 }); hgMesh(new THREE.CylinderGeometry(4, 9, 150, 12), tw, nx, 290, nz); hgMesh(new THREE.CylinderGeometry(14, 12, 18, 16), tw, nx, 330, nz); hgMesh(new THREE.CylinderGeometry(1.5, 2, 90, 8), tw, nx, 385, nz); }
@@ -22209,7 +22220,7 @@ function hgYongsan() {
 /* distance from (x, z) to the route's centreline (coarse) */
 function rtDist(x, z) { rtInit(); let m = 1e9; for (let i = 0; i < RT.X.length; i += 6) { const d = Math.hypot(RT.X[i] - x, RT.Z[i] - z); if (d < m) m = d; } if (z < -1005 && z > RT.z0) m = Math.min(m, Math.abs(x)); return m; }
 /* a building set at an angle: w along the street, d deep, faces the street on yaw */
-function hgBuildingR(x, z, w, d, h, kind, o = {}, yaw = 0) {
+function hgBuildingR(x, z, w, d, h, kind, o = {}, yaw = 0) { if (DICE.fn && !o.own) return fixedDice('b' + x.toFixed(1) + ',' + z.toFixed(1), () => hgBuildingR(x, z, w, d, h, kind, { ...o, own: true }, yaw)); /* its trimmings, which differ with the graphics quality, must not move its neighbours */
   const [tu, tv] = HGTILE[kind]; const fm = facadeMat(kind, o);
   let base = 0; if (o.shops) { base = 5.2; const sm = facadeShopMat(); hgMesh(hgBoxUV(d, base, w, 16, 6), sm, x, base / 2, z, { ry: yaw }); }
   hgMesh(hgBoxUV(d, h - base, w, tu, tv), fm, x, base + (h - base) / 2, z, { ry: yaw }); facadeDetail(x, z, d, w, base, h, kind, yaw, !!o.shops);
@@ -22252,15 +22263,15 @@ function hgRoute() {
   const keep = RT.keep = [[S - 380, S + 260, -1], [S - 270, S + 240, 1], [V3 - 40, V3 + 60, -1], [V3 - 340, V3 + 70, 1], [V4 + 5, V4 + 225, -1], [V4 + 25, V4 + 305, 1], [V4 + 650, T + 50, -1], [T - 120, T + 50, 1]];
   const kept = (s, k) => keep.some(([a, b, kk]) => kk === k && s > a && s < b);
   const railNear = (x, z, r) => { const rx = hrX(-143.5, z); return Math.abs(x - rx) < 40 + r; };
-  for (const k of [-1, 1]) for (const row of [0, 1]) { let s = 12 + rand(0, 10);
-    while (s < T - 30) { const w = rand(22, 40), d = rand(18, 30), sc = s + w / 2; s += w + rand(2, 8);
-      if (inJ(sc, w / 2 + 3) || kept(sc, k)) continue; if (row === 1 && Math.random() < 0.35) continue;
+  for (const k of [-1, 1]) for (const row of [0, 1]) { let s = 12 + rand(0, 10), nb = 0;
+    while (s < T - 30) { reDice('row' + k + row + (nb++)); const w = rand(22, 40), d = rand(18, 30), sc = s + w / 2; s += w + rand(2, 8);
+      if (inJ(sc, w / 2 + 3) || kept(sc, k)) continue; if (row === 1 && rnd() < 0.35) continue;
       const city = sc > S - 200; // north of 남영: the old centre, taller
       /* the old centre's frontage stands back 30 m from the middle (2026-12-17: at 24.5 the street was too tight to fly down — 세종대로 is near 100 m kerb to kerb), its pavement widened to meet it */
       const f0 = city ? 30 : 24.5, off = row === 0 ? f0 + d / 2 : f0 + 34 + rand(4, 12) + d / 2; const p = rtAt(sc, k * off);
       if (rtDist(p.x, p.z) < off - 2 || railNear(p.x, p.z, Math.max(w, d) / 2)) continue;
-      const h = row === 0 ? (city ? rand(28, 90) : rand(14, 40)) : (city ? rand(60, 130) : rand(30, 80)); const kind = h > 55 ? (Math.random() < 0.7 ? 'glass' : 'mid') : pick(['mid', 'mid', 'apt']);
-      hgBuildingR(p.x, p.z, w, d, h, kind, { shops: row === 0 && kind !== 'apt', v: randi(0, 4), smoke: Math.random() < 0.12 }, p.yaw); } }
+      const h = row === 0 ? (city ? rand(28, 90) : rand(14, 40)) : (city ? rand(60, 130) : rand(30, 80)); const kind = h > 55 ? (rnd() < 0.7 ? 'glass' : 'mid') : pick(['mid', 'mid', 'apt']);
+      hgBuildingR(p.x, p.z, w, d, h, kind, { shops: row === 0 && kind !== 'apt', v: randi(0, 4), smoke: rnd() < 0.12 }, p.yaw); } }
 }
 /* ---------- 서울역: the 1925 station (brick, copper dome) on its forecourt, the new station and mall over the tracks behind,
    the KTX concourse under its sweeping roof, 서울로7017 overhead to the north, 서울스퀘어 across the avenue ---------- */
@@ -22488,9 +22499,9 @@ function hgGwanghwamun() {
 function hgWar() {
   const cars = [[-6, -120, 0.3], [11, -210, -0.2, true], [-12, -330, 0.6, true], [5, -620, -0.4], [-8, -760, 0.2, true], [13, -880, 0.5],
     [-5, -1100, 0.4, true], [9, -1210, -0.6], [-14, -1450, 0.1, true], [12, -1600, 0.9], [-3, -1820, -0.3, true], [15, -1990, 0.2], [-10, -2080, 0.7, true]];
-  for (const [x, z, r, b] of cars) smashProp('car', x, z, r, { color: pick([0x8a8e92, 0x2a2c30, 0xd8d8d4, 0x5a1a1a]), burnt: !!b, fire: !!b && Math.random() < 0.5 });
+  for (const [x, z, r, b] of cars) smashProp('car', x, z, r, { color: pick([0x8a8e92, 0x2a2c30, 0xd8d8d4, 0x5a1a1a]), burnt: !!b, fire: !!b && rnd() < 0.5 });
   // checkpoint lines across the road: jersey units with gaps, the odd unit skewed
-  for (const [z, x0, x1] of [[-230, -15, 15], [-520, -15, 15], [-1040, -16, 16], [-1700, -15, 15]]) for (let x = x0; x <= x1; x += 2.05) { if (Math.abs(x) < 1.2 || Math.random() < 0.18) continue; smashProp('jersey', x + rand(-0.15, 0.15), z + rand(-0.6, 0.6), rand(-0.12, 0.12)); }
+  for (const [z, x0, x1] of [[-230, -15, 15], [-520, -15, 15], [-1040, -16, 16], [-1700, -15, 15]]) for (let x = x0; x <= x1; x += 2.05) { if (Math.abs(x) < 1.2 || rnd() < 0.18) continue; smashProp('jersey', x + rand(-0.15, 0.15), z + rand(-0.6, 0.6), rand(-0.12, 0.12)); }
   for (const [x, z] of [[-8, -515], [9, -1045], [-12, -1695], [14, -1705]]) for (let k = -2; k <= 2; k++) smashProp('bags', x + k * 2.1, z, 0);
   const crater = hgMat('crater', { color: 0x1c1a18, rough: 1, transparent: true, opacity: 0.75 });
   for (const [x, z, r] of [[-9, -160, 2.4], [6, -400, 3], [-3, -1150, 3.4], [10, -1500, 2.6], [-12, -1950, 3]]) { const c = new THREE.Mesh(new THREE.CircleGeometry(r, 18), crater); c.rotation.x = -Math.PI / 2; c.position.set(x, hgGround(x, z) + 0.08, z); G.world.add(c); }
@@ -22500,12 +22511,14 @@ function hgWar() {
 /* ---------- the whole city as one build, shared by the sample and the two Seoul missions ---------- */
 function hgCity(o = {}) {
   G.groundAt = hgGround; G.waterY = HG.water;
-  hgRiver(); hgYeouido(); hgBridge(); hgAvenue(); hgBlocks(); hgYongsan(); hgRoute(); hgNoryangjin(); hgSeoulStation(); hgSungnyemun(); hgCityHall(); hgGwanghwamun(); hgSejongHall(o.sejong || 'intact'); hg63(o.tower63 || 'charred');
-  if (o.war !== false) hgWar();
-  if (o.stationDown) hgStationFall(true);
-  if (o.nyDown) hgNoryangjinRuin();
-  if (o.gate) hgGateFire(o.gate);
-  hgRealism();
+  /* 2026-12-23 (user): one Seoul, not a new one each time. Each part has its own dice, so leaving a part out does not shift the others */
+  const f = fixedDice; f('river', hgRiver); f('yeouido', hgYeouido); f('bridge', hgBridge); f('avenue', hgAvenue); f('blocks', hgBlocks); f('yongsan', hgYongsan); f('route', hgRoute); f('noryangjin', hgNoryangjin); f('station', hgSeoulStation); f('gate', hgSungnyemun); f('cityhall', hgCityHall); f('gwanghwamun', hgGwanghwamun);
+  f('sejong', () => hgSejongHall(o.sejong || 'intact')); f('63', () => hg63(o.tower63 || 'charred'));
+  if (o.war !== false) f('war', hgWar);
+  if (o.stationDown) f('stationfall', () => hgStationFall(true));
+  if (o.nyDown) f('nyruin', hgNoryangjinRuin);
+  if (o.gate) f('gatefire', () => hgGateFire(o.gate));
+  f('realism', hgRealism);
 }
 /* 숭례문 on fire ('burn') or a month later, black and still smoking ('charred') */
 function hgGateFire(level) {
@@ -22571,7 +22584,7 @@ async function hgSeg(S, stopZ, tag, label, cap, travel) {
   let next = G.colFront - 60, n = 0; const tok = G.token;
   const spawner = () => { if (G.token !== tok || G.colStop !== stopZ) return true; if (G.colFront > next) return; const q = -G.colFront + rand(230, 290); if (-q < stopZ + 420) return true;
     next -= rand(130, 190); n++; const side = pick([-1, 1]);
-    for (let i = 0, nn = Math.round(randi(5, 8) * (G.menMul || 1)); i < nn; i++) { const p = hgPath(q + rand(-25, 25), (Math.random() < 0.7 ? side : -side) * rand(14, 32)); enemy(p.x, p.z, { tag: 'roll', view: 170, kind: Math.random() < 0.35 ? 'heavy' : 'rifle', crouch: Math.random() < 0.5, hold: true }); }
+    for (let i = 0, nn = Math.round(randi(5, 8) * (G.menMul || 1)); i < nn; i++) { const p = hgPath(q + rand(-25, 25), (rnd() < 0.7 ? side : -side) * rand(14, 32)); enemy(p.x, p.z, { tag: 'roll', view: 170, kind: rnd() < 0.35 ? 'heavy' : 'rifle', crouch: rnd() < 0.5, hold: true }); }
     if (n % 3 === 0) { const p = hgPath(q + 30, side * 9), r = hgPath(q + 10, side * 9); new Vehicle('bmp', p.x, p.z, { team: 'enemy', path: [[r.x, r.z]], speed: 3, armed: true, range: 160, scale: 1.05 }); }
     if (n % 2 === 1) S.radio(pick(['윤하린 중사', '한지운 하사', '박도현 중위']), pick(['우측 건물 앞, 적 보병!', '좌측 상가에 적!', '전방 길가, 적 매복!', '골목에서 튀어나온다!']), { dur: 2 }); };
   G.updaters.push(() => spawner());
@@ -22580,9 +22593,9 @@ async function hgSeg(S, stopZ, tag, label, cap, travel) {
 /* put a column vehicle at q (after a skip), picking up its waypoints from there */
 function hgColPlace(v, q) { const p = hgPath(q, v.lane); v.pos.set(p.x, 0, p.z); v.yaw = p.yaw; v.m.root.position.copy(v.pos); v.m.root.rotation.y = p.yaw; v.q = q; v.pi = Math.max(0, v.pathQ.findIndex((qq) => qq > q + 2)); }
 /* infantry and vehicles placed along the ride: q range, d either side (or a fixed band) */
-function hgMenQ(tag, n, s0, s1, o = {}) { n = Math.round(n * (G.menMul || 1)); for (let i = 0; i < n; i++) { const p = rtAt(rand(s0, s1), (o.d0 !== undefined) ? rand(o.d0, o.d1) : pick([-1, 1]) * rand(o.w0 ?? 2, o.w ?? 15)); enemy(p.x, p.z, { tag, view: 170, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', crouch: Math.random() < 0.4, hold: true, y: o.y }); } }
+function hgMenQ(tag, n, s0, s1, o = {}) { n = Math.round(n * (G.menMul || 1)); for (let i = 0; i < n; i++) { const p = rtAt(rand(s0, s1), (o.d0 !== undefined) ? rand(o.d0, o.d1) : pick([-1, 1]) * rand(o.w0 ?? 2, o.w ?? 15)); enemy(p.x, p.z, { tag, view: 170, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.4, hold: true, y: o.y }); } }
 function hgArmorQ(kind, s, d, o = {}) { const p = rtAt(s, d), q = rtAt(s - 20, d); return new Vehicle(kind, p.x, p.z, Object.assign({ team: 'enemy', path: [[q.x, q.z]], speed: 2.5, armed: true, range: 180, scale: 1.05 }, o)); }
-function hgMen(tag, n, z0, z1, o = {}) { n = Math.round(n * (G.menMul || 1)); for (let i = 0; i < n; i++) { const z = rand(z1, z0), x = (o.x ?? 0) + pick([-1, 1]) * rand(o.w0 ?? 2, o.w ?? 15); enemy(x, z, { tag, view: 160, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', crouch: Math.random() < 0.4, hold: true, y: o.y }); } }
+function hgMen(tag, n, z0, z1, o = {}) { n = Math.round(n * (G.menMul || 1)); for (let i = 0; i < n; i++) { const z = rand(z1, z0), x = (o.x ?? 0) + pick([-1, 1]) * rand(o.w0 ?? 2, o.w ?? 15); enemy(x, z, { tag, view: 160, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.4, hold: true, y: o.y }); } }
 
 /* ---------- set pieces: a near miss, and someone on our side gets there first ----------
    each one: the threat shows itself → lock tone and red edge, the view is drawn to it → a beat of slow motion → an ally kills it.
@@ -22694,7 +22707,7 @@ function hgBeatD(S) {
     const A = v3(R.x - 6, 0, H.pos.z + 520), B = v3(R.x - 6, 0, R.z - 900); A.y = B.y = Math.max(75, hgTopLine(A, B, 30) + 20);
     const sp = 240, j = jetPass([A.x, A.y, A.z], [B.x, B.y, B.z], { speed: sp }); const tHit = (A.z - R.z) / sp;
     let gun = 0; G.updaters.push((dt) => { if (!j.root.parent || G.mode !== 'play') return true; const d = j.root.position.distanceTo(R); const dh = Math.hypot(j.root.position.x - R.x, j.root.position.z - R.z); if (dh > 330 || j.root.position.z < R.z + 15) return j.root.position.z < R.z + 15;
-      gun -= dt; if (gun <= 0) { gun = 0.045; const f = j.root.position.clone(); const t = R.clone().add(v3(rand(-6, 6), rand(0, 1), rand(-6, 6))); tracer(f, t, [1, 0.7, 0.35], 900); if (Math.random() < 0.35) { FX.dust(t, 3, [0.5, 0.48, 0.45], 0.5); SFX.impact ? SFX.impact(t) : 0; } } });
+      gun -= dt; if (gun <= 0) { gun = 0.045; const f = j.root.position.clone(); const t = R.clone().add(v3(rand(-6, 6), rand(0, 1), rand(-6, 6))); tracer(f, t, [1, 0.7, 0.35], 900); if (rnd() < 0.35) { FX.dust(t, 3, [0.5, 0.48, 0.45], 0.5); SFX.impact ? SFX.impact(t) : 0; } } });
     S.later(Math.max(0.1, tHit - 0.9), () => { SFX.shot('mg', R); });
     S.later(Math.max(0.1, tHit - 0.35), () => hgSlow(800, 0.3));
     await S.wait(tHit);
@@ -22713,7 +22726,7 @@ function hgStrafe(S, R, o = {}) {
     const a = hgPath(fromQ - back, (o.d ?? 0) + off), b = hgPath(toQ - back, (o.d ?? 0) + off);
     const j = jetPass([a.x, hy, a.z], [b.x, hy + 30, b.z], { speed: sp }); if (!lead) lead = j;
     let gun = 0; G.updaters.push((dt) => { if (!j.root.parent || G.mode !== 'play') return true; const jp = j.root.position; const dh = Math.hypot(jp.x - R.x, jp.z - R.z), ahead = hgQ(jp, q) < q - 20;
-      if (!ahead || dh > 360) return !ahead; gun -= dt; if (gun <= 0) { gun = 0.05; const t = R.clone().add(v3(rand(-7, 7), rand(0, 1), rand(-7, 7))); tracer(jp.clone(), t, [1, 0.7, 0.35], 900); if (Math.random() < 0.3) FX.dust(t, 3, [0.5, 0.48, 0.45], 0.5); } }); }
+      if (!ahead || dh > 360) return !ahead; gun -= dt; if (gun <= 0) { gun = 0.05; const t = R.clone().add(v3(rand(-7, 7), rand(0, 1), rand(-7, 7))); tracer(jp.clone(), t, [1, 0.7, 0.35], 900); if (rnd() < 0.3) FX.dust(t, 3, [0.5, 0.48, 0.45], 0.5); } }); }
   S.later(Math.max(0.2, 650 / sp - 1.2), () => SFX.shot('mg', R));
   return 650 / sp;
 }
@@ -22723,7 +22736,7 @@ function hgWarSky(S) {
   const H = G.m11H;
   // rooftop fires and smoke columns all over the city (only the ones within 400 m make particles)
   { const tall = G.colliders.filter((c) => c.max.y > 22 && (c.max.x - c.min.x) > 12 && (c.max.z - c.min.z) > 12); for (let i = 0; i < 60 && tall.length; i++) { const c = pick(tall);
-      const p = v3((c.min.x + c.max.x) / 2 + rand(-4, 4), c.max.y, (c.min.z + c.max.z) / 2 + rand(-4, 4)); if (Math.random() < 0.5) addEmitter(p, 'fire', rand(0.8, 1.6), 10); addEmitter(p.clone().add(v3(0, 2, 0)), 'smoke', rand(1.6, 3), 2); } }
+      const p = v3((c.min.x + c.max.x) / 2 + rand(-4, 4), c.max.y, (c.min.z + c.max.z) / 2 + rand(-4, 4)); if (rnd() < 0.5) addEmitter(p, 'fire', rand(0.8, 1.6), 10); addEmitter(p.clone().add(v3(0, 2, 0)), 'smoke', rand(1.6, 3), 2); } }
   // two gunships riding with us, ahead and to either side, shooting into the blocks
   for (const [dq, dd, h] of [[70, -12, 32], [-50, 12, 36]]) { // over the carriageway, above and ahead / behind us
     const W = new Vehicle('aheli', H.pos.x + dd, H.pos.z - dq, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false }); let q = H.q + dq, gun = rand(2, 5), burst = 0, tgt = null, y = h;
@@ -22731,12 +22744,12 @@ function hgWarSky(S) {
       q = lerp(q, H.q + dq + Math.sin(G.time * 0.21 + dd) * 25, Math.min(1, dt * 0.6)); const p = hgPath(q, dd + Math.sin(G.time * 0.13 + dq) * 3);
       const want = Math.max(h, hgTop(p.x, p.z, 14) + 10); y = lerp(y, want, Math.min(1, dt * 0.5)); W.pos.set(p.x, y, p.z); W.vel.set(0, 0, 0); W.yaw = p.yaw; W.m.root.position.copy(W.pos); W.m.root.rotation.set(-0.08, p.yaw, Math.sin(G.time * 0.7 + dd) * 0.05);
       gun -= dt; if (gun <= 0 && burst <= 0) { const es = G.actors.filter((a) => a.alive && a.team === 'enemy' && !a.beat && a.pos.distanceTo(W.pos) < 220); tgt = es.length ? pick(es) : null; burst = tgt ? 1.2 : 0; gun = rand(3, 6); }
-      if (burst > 0) { burst -= dt; if (tgt && Math.random() < dt * 14) { const f = W.pos.clone().add(v3(0, -1.2, 0)); const t = tgt.pos.clone().add(v3(rand(-1.5, 1.5), 1, rand(-1.5, 1.5))); tracer(f, t, [1, 0.75, 0.4], 700); if (Math.random() < 0.3) { SFX.shot('mg', f); FX.dust(t, 2, [0.5, 0.48, 0.45], 0.4); } if (tgt.alive && Math.random() < 0.04) tgt.hurt(9999, null); } } });
+      if (burst > 0) { burst -= dt; if (tgt && rnd() < dt * 14) { const f = W.pos.clone().add(v3(0, -1.2, 0)); const t = tgt.pos.clone().add(v3(rand(-1.5, 1.5), 1, rand(-1.5, 1.5))); tracer(f, t, [1, 0.75, 0.4], 700); if (rnd() < 0.3) { SFX.shot('mg', f); FX.dust(t, 2, [0.5, 0.48, 0.45], 0.4); } if (tgt.alive && rnd() < 0.04) tgt.hurt(9999, null); } } });
   }
   // flights of 2–4 jets crossing the city every few seconds, sometimes bombing something a few hundred metres off
   let nextJet = 4; const fly = () => { const hp = H.pos, ang = rand(0, TAU), L = 1600, n = randi(2, 4), c = v3(hp.x + rand(-400, 400), 0, hp.z - rand(100, 600));
     const a = v3(c.x - Math.sin(ang) * L, 0, c.z - Math.cos(ang) * L), b = v3(c.x + Math.sin(ang) * L, 0, c.z + Math.cos(ang) * L); const alt = Math.max(110, hgTopLine(a, b, 40) + 40);
-    const bomb = Math.random() < 0.5; for (let k = 0; k < n; k++) { const side = v3(Math.cos(ang), 0, -Math.sin(ang)).multiplyScalar((k % 2 ? 1 : -1) * Math.ceil(k / 2) * 30), back = v3(Math.sin(ang), 0, Math.cos(ang)).multiplyScalar(-k * 60);
+    const bomb = rnd() < 0.5; for (let k = 0; k < n; k++) { const side = v3(Math.cos(ang), 0, -Math.sin(ang)).multiplyScalar((k % 2 ? 1 : -1) * Math.ceil(k / 2) * 30), back = v3(Math.sin(ang), 0, Math.cos(ang)).multiplyScalar(-k * 60);
       const A = a.clone().add(side).add(back), B = b.clone().add(side).add(back); const bombs = []; if (bomb) { const t = c.clone().add(side); if (Math.hypot(t.x - hp.x, t.z - hp.z) > 220) bombs.push([t.x, t.z]); }
       jetPass([A.x, alt + k * 8, A.z], [B.x, alt + k * 8 + 20, B.z], { speed: rand(200, 240), bombs, noPlayer: true, dmg: 0, vdmg: 0 }); } };
   // enemy AA on the skyline: streams of tracers climbing into the sky; distant blasts and their flashes
@@ -22781,7 +22794,7 @@ function hgBeatH(S) {
   for (const k of [-1, 1]) sandbags(p.x + k * 4, p.z, 4, p.yaw, 1.2);
   hgWhen(S, zq(s - 230), async () => { if (!v.alive) return; const H = G.m11H; hgQuiet(true); let fire = true, t = 0, cd = 0;
     G.updaters.push((dt) => { if (!v.alive || !fire || G.mode !== 'play') return true; t += dt; cd -= dt; if (cd <= 0 && (t % 1.4) < 0.9) { cd = 0.07; const from = v.pos.clone().add(v3(0, 2.4, 0)); const side = Math.sin(t * 1.7) > 0 ? 1 : -1;
-        const to = H.pos.clone().add(v3(side * rand(5, 10), rand(-2, 5), rand(-4, 4))); to.addScaledVector(v3().subVectors(to, from).normalize(), 120); tracer(from, to, [1, 0.5, 0.3], 700); hgMuzzle(from, 1); SFX.shot('mg', from); if (Math.random() < 0.3) SFX.whiz(side * 0.6); } });
+        const to = H.pos.clone().add(v3(side * rand(5, 10), rand(-2, 5), rand(-4, 4))); to.addScaledVector(v3().subVectors(to, from).normalize(), 120); tracer(from, to, [1, 0.5, 0.3], 700); hgMuzzle(from, 1); SFX.shot('mg', from); if (rnd() < 0.3) SFX.whiz(side * 0.6); } });
     S.radio('독수리 2-1', '서울광장 대공포! 사수, 잡아!', { dur: 2.4 }); hgWarn('대공포 사격', () => v.alive ? v.pos.clone().add(v3(0, 1.5, 0)) : null); hgLook(v.pos.clone().add(v3(0, 2, 0)), 0.85); G.beatFov = 38; S.obj('서울광장 대공포 제압');
     const t0 = G.time; await S.until(() => !v.alive || G.time - t0 > 8);
     if (!v.alive) { fire = false; hgSlow(500); hgEnd(); S.radio('독수리 2-1', '대공포 격파! 좋은 사격이다!', { dur: 2.4 }); return; }
@@ -22807,7 +22820,7 @@ function hgBeatE(S) {
       if (m.turret) { const wp = m.turret.getWorldPosition(v3()); m.turret.rotation.y += clamp(angDiff(m.turret.rotation.y, Math.atan2(-(H.pos.x - wp.x), -(H.pos.z - wp.z)) - v.yaw), -1.5 * dt, 1.5 * dt); if (m.barrel) m.barrel.rotation.x = damp(m.barrel.rotation.x, 0.25, 2, dt); }
       if (cd <= 0 && (t % 1.4) < 0.9) { cd = 0.07; const from = (m.turret ? m.turret.getWorldPosition(v3()) : v.pos.clone()).add(v3(0, 1.6, 0)); const side = Math.sin(t * 1.7) > 0 ? 1 : -1;
         const to = H.pos.clone().add(v3(side * rand(5, 10), rand(-2, 5), rand(-4, 4))); to.addScaledVector(v3().subVectors(to, from).normalize(), 120);
-        tracer(from, to, [1, 0.5, 0.3], 700); hgMuzzle(from, 1); SFX.shot('mg', from); if (Math.random() < 0.3) SFX.whiz(side * 0.6); } });
+        tracer(from, to, [1, 0.5, 0.3], 700); hgMuzzle(from, 1); SFX.shot('mg', from); if (rnd() < 0.3) SFX.whiz(side * 0.6); } });
     S.radio('독수리 2-1', '대공포! 12시 정면! 사수, 저놈 잡아!', { dur: 2.4 }); hgWarn('대공포 사격', () => v.alive ? v.pos.clone().add(v3(0, 1.5, 0)) : null); hgLook(v.pos.clone().add(v3(0, 2, 0)), 0.85); G.beatFov = 38; S.obj('대공포 제압');
     const t0 = G.time; await S.until(() => !v.alive || G.time - t0 > 8);
     if (!v.alive) { fire = false; hgSlow(500); hgEnd(); S.radio('독수리 2-1', '대공포 격파! 좋은 사격이다!', { dur: 2.4 }); return; }
@@ -22842,7 +22855,7 @@ async function hgFlight(S, o = {}) {
     hgMen('h1', 10, -200, -260, { w: 15 }); hgMen('h1', 4, -170, -230, { w0: 16, w: 24 }); const b1 = new Vehicle('bmp', 8, -280, { team: 'enemy', path: [[8, -250]], speed: 3, armed: true, range: 160, scale: 1.05 });
     await m11Seg(S, -150, 'h1', '한강대교 아치 구간 바리케이드 제압');
     // 노들섬: men on the island and on the deck, a tank on the bridge
-    hgMen('h2', 7, -470, -540, { w: 15 }); for (let i = 0; i < 6; i++) enemy(rand(25, 110), rand(-460, -525), { tag: 'h2', view: 160, hold: true, kind: Math.random() < 0.4 ? 'heavy' : 'rifle' });
+    hgMen('h2', 7, -470, -540, { w: 15 }); for (let i = 0; i < 6; i++) enemy(rand(25, 110), rand(-460, -525), { tag: 'h2', view: 160, hold: true, kind: rnd() < 0.4 ? 'heavy' : 'rifle' });
     const t2 = new Vehicle('tank', 7, -560, { team: 'enemy', path: [[7, -540]], speed: 2.5, armed: true, range: 180, scale: 1.05 });
     S.radio('윤하린 중사', '노들섬에 적 보병, 교량 위에 전차 한 대!', { dur: 2.6 });
     await m11Seg(S, -420, 'h2', '노들섬 적 진지 제압', 30);
@@ -23028,7 +23041,7 @@ function ssTex() {
   // red brick, 7.5 cm courses, Flemish-ish bond, mortar joints, the odd overburnt brick (2.4 m tile)
   T.brick = C(512, 512, (c, w, h) => { c.fillStyle = '#c4baa8'; c.fillRect(0, 0, w, h); const rows = 32, rh = h / rows, bl = w / 10;
     for (let r = 0; r < rows; r++) { const hd = r % 2 === 1, L = hd ? bl / 2 : bl, off = [0, bl / 4, bl / 2, -bl / 4][r % 4];
-      for (let x = off - bl; x < w + bl; x += L) { const burnt = Math.random() < 0.07, l = burnt ? rand(23, 30) : rand(34, 46);
+      for (let x = off - bl; x < w + bl; x += L) { const burnt = rnd() < 0.07, l = burnt ? rand(23, 30) : rand(34, 46);
         c.fillStyle = `hsl(${rand(7, 17)},${rand(40, 58)}%,${l}%)`; c.fillRect(x + 1.5, r * rh + 1.5, L - 3, rh - 3);
         c.fillStyle = 'rgba(255,235,215,.08)'; c.fillRect(x + 1.5, r * rh + 1.5, L - 3, 2); c.fillStyle = 'rgba(30,10,5,.2)'; c.fillRect(x + 1.5, r * rh + rh - 3.5, L - 3, 2); } }
     speck(c, w, h, 14000, 0.09, 2); streaks(c, w, h, 5, '40,25,20', 0.04, 0.09); });
@@ -23077,7 +23090,7 @@ function ssTex() {
     c.strokeStyle = 'rgba(110,60,40,.7)'; c.lineWidth = 1.5; for (let i = 0; i < 60; i++) { const x = rand(0, w), y = rand(0, h); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + rand(-20, 20), y + rand(-20, 20), x + rand(-30, 30), y + rand(-30, 30)); c.stroke(); }
     speck(c, w, h, 6000, 0.08, 2); });
   T.dust = C(512, 512, (c, w, h) => { c.clearRect(0, 0, w, h); const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(150,144,134,.85)'); g.addColorStop(0.6, 'rgba(150,144,134,.45)'); g.addColorStop(1, 'rgba(150,144,134,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2500; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * w * 0.48; c.fillStyle = `rgba(${randi(90, 170)},${randi(86, 160)},${randi(80, 150)},${rand(0.2, 0.7) * (1 - r / (w * 0.5))})`; c.fillRect(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, rand(1, 5), rand(1, 4)); } });
+    for (let i = 0; i < 2500; i++) { const a = rand(0, TAU), r = Math.sqrt(rnd()) * w * 0.48; c.fillStyle = `rgba(${randi(90, 170)},${randi(86, 160)},${randi(80, 150)},${rand(0.2, 0.7) * (1 - r / (w * 0.5))})`; c.fillRect(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, rand(1, 5), rand(1, 4)); } });
   T.crack = C(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); const cx = rand(80, 176), cy = rand(80, 176); c.strokeStyle = 'rgba(235,245,250,.75)';
     for (let i = 0; i < 16; i++) { c.lineWidth = rand(0.8, 2); c.beginPath(); let x = cx, y = cy; const a = i / 16 * TAU + rand(-0.2, 0.2); c.moveTo(x, y); for (let k = 0; k < 6; k++) { x += Math.cos(a + rand(-0.4, 0.4)) * rand(10, 30); y += Math.sin(a + rand(-0.4, 0.4)) * rand(10, 30); c.lineTo(x, y); } c.stroke(); }
     for (let r = 12; r < 120; r += rand(14, 30)) { c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke(); } c.fillStyle = 'rgba(10,12,14,.8)'; c.beginPath(); c.arc(cx, cy, rand(6, 18), 0, TAU); c.fill(); });
@@ -23143,7 +23156,7 @@ function ssFaceRY(face) { return face === 'e' ? Math.PI / 2 : face === 'w' ? -Ma
 function ssFaceBox(grp, m, face, f, u, y, w, du, dv, dw) { const [x, yy, z] = ssFacePt(face, f, u, y, w), ew = face === 'e' || face === 'w'; ssGeo(grp, m, SSBOX, x, yy, z, 0, 0, 0, ew ? dw : du, dv, ew ? du : dw); }
 function ssFaceGeo(grp, m, geo, face, f, u, y, w, sx, sy, sz = 1) { const [x, yy, z] = ssFacePt(face, f, u, y, w); ssGeo(grp, m, geo, x, yy, z, ssFaceRY(face), 0, 0, sx, sy, sz); }
 function ssWindow(grp, M, face, f, u, y0, W, H, o = {}) {
-  const r = W / 2, broken = Math.random() < (o.broken ?? 0.12), gm = o.door ? M.door : broken ? M.hole : M.oglass;
+  const r = W / 2, broken = rnd() < (o.broken ?? 0.12), gm = o.door ? M.door : broken ? M.hole : M.oglass;
   ssFaceBox(grp, gm, face, f, u, y0 + H / 2, 0.03, W, H, 0.04);
   if (o.arch) ssFaceGeo(grp, gm, SSHALF, face, f, u, y0 + H, 0.05, r, r);
   ssFaceBox(grp, M.stone, face, f, u - r - 0.15, y0 + H / 2, 0.08, 0.3, H, 0.17); ssFaceBox(grp, M.stone, face, f, u + r + 0.15, y0 + H / 2, 0.08, 0.3, H, 0.17);
@@ -23152,7 +23165,7 @@ function ssWindow(grp, M, face, f, u, y0, W, H, o = {}) {
   else { ssFaceBox(grp, M.stone, face, f, u, y0 + H + 0.2, 0.1, W + 0.6, 0.42, 0.2); ssFaceBox(grp, M.stone, face, f, u, y0 + H + 0.26, 0.15, 0.44, 0.66, 0.28); }
   if (!broken && !o.door) { ssFaceBox(grp, M.sash, face, f, u, y0 + H / 2, 0.07, 0.08, H, 0.05); ssFaceBox(grp, M.sash, face, f, u, y0 + H * 0.64, 0.07, W, 0.08, 0.05); ssFaceBox(grp, M.sash, face, f, u, y0 + 0.05, 0.07, W, 0.1, 0.05);
     if (o.arch) ssFaceGeo(grp, M.sash, SSARCHT, face, f, u, y0 + H, 0.07, r * 0.98, r * 0.98, 1); }
-  if (broken && Math.random() < 0.6) ssFaceGeo(grp, M.soot, SSDISC, face, f, u, y0 + H + 0.9, 0.2, W * 1.1, H * 0.9);
+  if (broken && rnd() < 0.6) ssFaceGeo(grp, M.soot, SSDISC, face, f, u, y0 + H + 0.9, 0.2, W * 1.1, H * 0.9);
 }
 function ssOldStation(g, M, cols) {
   const blk = (d0, d1, s0, s1, h, o = {}) => {
@@ -23210,7 +23223,7 @@ function ssOldStation(g, M, cols) {
   mans(-96, 138, 156, 12.1, 9); mans(-96, 180, 198, 12.1, 9);
   for (const bays of wingBays) for (const u of bays) for (const e of [1, -1]) { const f = e > 0 ? -87.25 : -104.75, d1 = f - e * 1.7;
     ssBox(g, M.stone, f, d1, 12.6, 14.8, u - 0.85, u + 0.85); ssBox(g, M.slate, f + e * 0.15, d1, 14.8, 15.05, u - 1.05, u + 1.05); ssBox(g, M.slate, f + e * 0.05, d1, 15.05, 15.3, u - 0.75, u + 0.75);
-    ssFaceBox(g, Math.random() < 0.15 ? M.hole : M.oglass, e > 0 ? 'e' : 'w', f, u, 13.75, 0.02, 0.9, 1.5, 0.04); ssFaceGeo(g, M.stone, SSARCH, e > 0 ? 'e' : 'w', f, u, 14.5, 0.08, 0.55, 0.55, 1.2); }
+    ssFaceBox(g, rnd() < 0.15 ? M.hole : M.oglass, e > 0 ? 'e' : 'w', f, u, 13.75, 0.02, 0.9, 1.5, 0.04); ssFaceGeo(g, M.stone, SSARCH, e > 0 ? 'e' : 'w', f, u, 14.5, 0.08, 0.55, 0.55, 1.2); }
   for (const u of [141, 153, 183, 195]) { ssBox(g, M.brick, -97, -95.6, 15.5, 18.6, u - 0.6, u + 0.6); ssBox(g, M.stone, -97.25, -95.35, 18.6, 18.95, u - 0.85, u + 0.85); for (const k of [-0.3, 0.3]) ssBeam(g, M.concD, [-96.3, 18.9, -(u + k)], [-96.3, 19.4, -(u + k)], 0.14); }
   for (const s of [134, 202]) { ssGeo(g, M.slate, hgFrustum(21.4, 9.0, 12.4, 1.4, 5.6), -95.75, 13.7 + 2.8, -s); ssBox(g, M.zinc, -102, -89.5, 19.5, 19.85, s - 0.2, s + 0.2);
     for (const e of [-1, 1]) { ssBeam(g, M.zinc, [-95.75 + e * 6.2, 19.85, -s], [-95.75 + e * 6.2, 21.4, -s], 0.07); ssGeo(g, M.zinc, new THREE.SphereGeometry(0.2, 8, 6), -95.75 + e * 6.2, 21.4, -s); } }
@@ -23265,7 +23278,7 @@ function ssRoof(K, M) {
       const out = ni < 0 || nj < 0 || ni >= NU || nj >= NV, nc = out ? -1 : cls[ni * NV + nj];
       const mx = (D[ka] + D[kb]) / 2, mz = -(S[ka] + S[kb]) / 2, cx = (D[k00] + D[k11]) / 2, cz = -sc, want = [mx - cx, 0, mz - cz];
       if (out) { ssQuad(g, M.fascia, top(ka), top(kb), bot(kb), bot(ka), want); if (c === 2) ssQuad(K.ruin, M.fascia, top(ka), top(kb), bot(kb), bot(ka), want, flapX); continue; }
-      if (c === 0 && nc !== 0) { ssQuad(K.ruin, M.torn, top(ka), top(kb), bot(kb), bot(ka), want); if (Math.random() < 0.7) stub.push([mx, mz, want, (ssYT(S[ka], D[ka]) - TH / 2)]); }
+      if (c === 0 && nc !== 0) { ssQuad(K.ruin, M.torn, top(ka), top(kb), bot(kb), bot(ka), want); if (rnd() < 0.7) stub.push([mx, mz, want, (ssYT(S[ka], D[ka]) - TH / 2)]); }
       if (c === 2 && nc !== 2) ssQuad(K.ruin, M.torn, top(ka), top(kb), bot(kb), bot(ka), want, flapX);
     }
   }
@@ -23297,8 +23310,8 @@ function ssHall(K, M) {
     const s1 = s0 + 2, sc = s0 + 1, top0 = yb(s0), top1 = yb(s1);
     const rows = []; if (sc < -40) rows.push(0, 3.2); for (let y = 6.4; y < Math.max(top0, top1) - 0.2; y += 3.2) rows.push(y);
     for (const y0 of rows) { const fall = sc < cut(y0 + 1.6), g = fall ? K.fall : K.keep, ya = Math.min(y0 + 3.2, top0), yb2 = Math.min(y0 + 3.2, top1); if (ya <= y0 + 0.05) continue;
-      if (Math.random() < 0.05) { if (Math.random() < 0.5) ssTri(g, M.cw, [-80, y0, -s0], [-80, y0, -s1], [-80, y0 + rand(0.4, 1.6), -s0 + rand(-1.6, -0.2)], [1, 0, 0]); }
-      else { ssQuad(g, M.cw, [-80, y0, -s0], [-80, y0, -s1], [-80, yb2, -s1], [-80, ya, -s0], [1, 0, 0]); if (!fall && sc < CUT + 14 && Math.random() < 0.55) ssQuad(K.ruin, M.crack, [-79.95, y0, -s0], [-79.95, y0, -s1], [-79.95, yb2, -s1], [-79.95, ya, -s0], [1, 0, 0]); }
+      if (rnd() < 0.05) { if (rnd() < 0.5) ssTri(g, M.cw, [-80, y0, -s0], [-80, y0, -s1], [-80, y0 + rand(0.4, 1.6), -s0 + rand(-1.6, -0.2)], [1, 0, 0]); }
+      else { ssQuad(g, M.cw, [-80, y0, -s0], [-80, y0, -s1], [-80, yb2, -s1], [-80, ya, -s0], [1, 0, 0]); if (!fall && sc < CUT + 14 && rnd() < 0.55) ssQuad(K.ruin, M.crack, [-79.95, y0, -s0], [-79.95, y0, -s1], [-79.95, yb2, -s1], [-79.95, ya, -s0], [1, 0, 0]); }
       if (y0 + 3.2 < Math.min(top0, top1)) ssBox(g, M.mull, -80.4, -79.9, y0 + 3.13, y0 + 3.27, s0, s1);
       if (Math.abs(y0 - 6.4) < 0.01) ssBox(g, M.white, -80.55, -79.75, 6.12, 7.08, s0, s1);
     }
@@ -23367,7 +23380,7 @@ function ssBlocks(K, M) {
     ssBox(g, M.deck, d0, d1 - 1.4, h, h + 0.12, s0, s1);
     for (const [a, b, c, e] of [[d0, d1 - 1.4, s0, s0 + 0.3], [d0, d1 - 1.4, s1 - 0.3, s1], [d0, d0 + 0.3, s0, s1], [d1 - 1.7, d1 - 1.2, s0, s1]]) ssBox(g, M.panel, a, b, h, h + 1.1, c, e);
     const lp = []; for (let s = s0 + 8; s < s1 - 4; s += 16) for (let d = d0 + 10; d < d1 - 8; d += 22) { lp.push([d, s]); ssBeam(g, M.mullD, [d, h, -s], [d, h + 7, -s], 0.09, SSCYL6); ssBox(g, M.mullD, d - 0.9, d + 0.9, h + 6.9, h + 7.1, s - 0.25, s + 0.25); }
-    if (o.cars) { const cc = [0x111214, 0xe8e8e6, 0x8a8e92, 0x2a3a5a, 0x5a1414]; for (let i = 0; i < o.cars; i++) { const d = rand(d0 + 4, d1 - 6), s = rand(s0 + 3, s1 - 3), ry = Math.random() < 0.5 ? 0 : Math.PI / 2, m = Math.random() < 0.18 ? MT.burnt() : hgMat('ss_car' + (i % 5), { color: cc[i % 5], rough: 0.35, metal: 0.4 });
+    if (o.cars) { const cc = [0x111214, 0xe8e8e6, 0x8a8e92, 0x2a3a5a, 0x5a1414]; for (let i = 0; i < o.cars; i++) { const d = rand(d0 + 4, d1 - 6), s = rand(s0 + 3, s1 - 3), ry = rnd() < 0.5 ? 0 : Math.PI / 2, m = rnd() < 0.18 ? MT.burnt() : hgMat('ss_car' + (i % 5), { color: cc[i % 5], rough: 0.35, metal: 0.4 });
       ssGeo(g, m, SSBOX, d, h + 0.75, -s, ry, 0, 0, 1.8, 0.8, 4.4); ssGeo(g, M.oglass, SSBOX, d, h + 1.4, -s, ry, 0, 0, 1.6, 0.55, 2.4); } }
     ssCol(d0, d1, s0, s1, 0, h + 1, null);
   };
@@ -23566,13 +23579,13 @@ function hg63(state = 'charred', at = Y63) { /* at: where it stands ({x, z, yaw}
   if (!SS.T63) { SS.T63 = {};
     // gold reflective glass: fine floor lines only (3.9 m floors), each floor its own tint, a broad sky sheen (12 m × 31.2 m tile)
     SS.T63.gold = canvasTex(512, 512, (c, w, h) => { const sh = c.createLinearGradient(0, 0, w, 0); sh.addColorStop(0, 'hsl(44,88%,46%)'); sh.addColorStop(0.5, 'hsl(40,90%,34%)'); sh.addColorStop(1, 'hsl(43,88%,43%)'); c.fillStyle = sh; c.fillRect(0, 0, w, h);
-      for (let f = 0; f < 8; f++) { const y0 = f * 64; c.fillStyle = `rgba(${Math.random() < 0.5 ? '255,240,200' : '90,60,20'},${rand(0.03, 0.09)})`; c.fillRect(0, y0, w, 64); c.fillStyle = 'rgba(80,52,16,.55)'; c.fillRect(0, y0 + 54, w, 3); c.fillStyle = 'rgba(255,236,190,.18)'; c.fillRect(0, y0 + 57, w, 1); }
+      for (let f = 0; f < 8; f++) { const y0 = f * 64; c.fillStyle = `rgba(${rnd() < 0.5 ? '255,240,200' : '90,60,20'},${rand(0.03, 0.09)})`; c.fillRect(0, y0, w, 64); c.fillStyle = 'rgba(80,52,16,.55)'; c.fillRect(0, y0 + 54, w, 3); c.fillStyle = 'rgba(255,236,190,.18)'; c.fillRect(0, y0 + 57, w, 1); }
       for (let f = 0; f < 8; f++) { c.fillStyle = 'rgba(80,52,16,.35)'; c.fillRect(0, f * 64 + 26, w, 2); }
       for (let x = 0; x < w; x += 64) { c.fillStyle = 'rgba(70,46,14,.5)'; c.fillRect(x, 0, 2, h); c.fillStyle = 'rgba(255,236,190,.12)'; c.fillRect(x + 2, 0, 1, h); } });
     SS.T63.gold.anisotropy = 8;
     SS.T63.burn = canvasTex(256, 64, (c, w, h) => { c.clearRect(0, 0, w, h); for (let x = 0; x < w; x += 2) { const t = 6 + Math.abs(Math.sin(x * 0.07) * 10 + Math.sin(x * 0.31) * 6); c.fillStyle = 'rgba(10,8,6,.92)'; c.fillRect(x, t, 2, h - t - 4 - Math.abs(Math.sin(x * 0.11)) * 6); } });
     SS.T63.glow = canvasTex(256, 64, (c, w, h) => { c.clearRect(0, 0, w, h); for (let x = 0; x < w; x += 2) { const t = 8 + Math.abs(Math.sin(x * 0.09) * 10 + Math.sin(x * 0.37) * 5), g = c.createLinearGradient(0, t, 0, h); g.addColorStop(0, 'rgba(255,200,90,.95)'); g.addColorStop(0.6, 'rgba(255,110,30,.9)'); g.addColorStop(1, 'rgba(120,30,10,.6)'); c.fillStyle = g; c.fillRect(x, t, 2, h - t - 6); } });
-    SS.T63.soot = canvasTex(128, 256, (c, w, h) => { c.clearRect(0, 0, w, h); for (let i = 0; i < 70; i++) { const v = Math.pow(Math.random(), 1.6), y = h * (1 - v * 0.95), x = w / 2 + rand(-1, 1) * w * (0.22 + 0.2 * v), r = rand(10, 26) * (1 - v * 0.4), a = 0.32 * (1 - v);
+    SS.T63.soot = canvasTex(128, 256, (c, w, h) => { c.clearRect(0, 0, w, h); for (let i = 0; i < 70; i++) { const v = Math.pow(rnd(), 1.6), y = h * (1 - v * 0.95), x = w / 2 + rand(-1, 1) * w * (0.22 + 0.2 * v), r = rand(10, 26) * (1 - v * 0.4), a = 0.32 * (1 - v);
       const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(10,8,6,${a})`); g.addColorStop(1, 'rgba(10,8,6,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); } });
     SS.T63.flame = canvasTex(128, 256, (c, w, h) => { c.clearRect(0, 0, w, h); for (let i = 0; i < 3; i++) { const g = c.createRadialGradient(w / 2, h * 0.78, 4, w / 2, h * 0.6, h * 0.55); g.addColorStop(0, 'rgba(255,240,180,1)'); g.addColorStop(0.35, 'rgba(255,150,40,.9)'); g.addColorStop(0.75, 'rgba(200,50,10,.45)'); g.addColorStop(1, 'rgba(120,20,0,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(w * 0.15, h); c.quadraticCurveTo(w * (0.1 + i * 0.1), h * 0.4, w / 2 + rand(-20, 20), 0); c.quadraticCurveTo(w * (0.9 - i * 0.1), h * 0.4, w * 0.85, h); c.fill(); } }); }
   const T = SS.T63, gm = at.metal ?? 0.75; /* a map without the Seoul sky reflections asks for less metal, or the glass reads grey */
@@ -23862,7 +23875,7 @@ function hgSejongHall(state = 'intact') {
     for (let k = 0; k < 6; k++) { const a = k / 6 * 10.5 - 0.2, lx = -0.4 + a * Math.cos(fy), lz = z1 + 0.6 - a * Math.sin(fy); solidR(lx - 0.9, lx + 0.9, lz - 0.9, lz + 0.9, 0, CW); }
     /* rubble: under the break, round the stubs, a spill of slab and glass out onto the apron */
     for (const [lx, lz, s] of [[1.2, colZ[4] + 0.4, 1.2], [3.6, colZ[5] - 1.2, 1.0], [0.4, colZ[1] - 1.6, 0.7], [-5.5, 1.5, 1.1], [5.6, 2.4, 0.6]]) { const [x, z] = W(lx, lz); rubble(x, z, s); }
-    for (let k = 0; k < 26; k++) { const lx = rand(-6, 8), lz = rand(-8, 10), s = rand(0.2, 0.7); add(new THREE.BoxGeometry(s * rand(1, 2), s * 0.6, s * rand(1, 2)), Math.random() < 0.7 ? stoneB : stone, lx, 0.1 + s * 0.25, lz, { ry: rand(0, 3), rx: rand(-0.3, 0.3), cast: false }); }
+    for (let k = 0; k < 26; k++) { const lx = rand(-6, 8), lz = rand(-8, 10), s = rand(0.2, 0.7); add(new THREE.BoxGeometry(s * rand(1, 2), s * 0.6, s * rand(1, 2)), rnd() < 0.7 ? stoneB : stone, lx, 0.1 + s * 0.25, lz, { ry: rand(0, 3), rx: rand(-0.3, 0.3), cast: false }); }
     /* soot: up over the burning bays, the slits, the underside and front of the eave, the stubs */
     for (const [a, b] of bays) quadX(soot, -8.7, a - 0.5, b + 0.5, 12, 18.4, [0, 0, (b - a) / 7, 1]);
     quadX(soot, -9.85, -14, 10, 26.5, 30.4, [0, 0, 3, 1]);

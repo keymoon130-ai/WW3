@@ -42,7 +42,7 @@ function m10RoofFlag(p) {
 /* our squads take a building back: a handful of theirs at its door, a squad of ours coming up the pavement at them; when it is over the flag goes up on the roof */
 function m10Retake(S, at, door, o) {
   const tag = 'rt' + o.key, n = 6;
-  for (let i = 0; i < n; i++) enemy(door.x + rand(-6, 6), door.z + rand(-6, 6), { tag, view: 90, hold: true, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', crouch: Math.random() < 0.5 });
+  for (let i = 0; i < n; i++) enemy(door.x + rand(-6, 6), door.z + rand(-6, 6), { tag, view: 90, hold: true, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.5 });
   const sq = []; for (let i = 0; i < 7; i++) { const a = ally(at.x + rand(-3, 3), at.z + rand(-3, 3), { hp: 400 }); a.goTo = door.clone().add(v3(rand(-3, 3), 0, rand(-3, 3))); a.speed = 4.6; sq.push(a); }
   S.later(o.late ?? 2, () => { if (o.call) S.radio(o.call[0], o.call[1], { dur: 3.2 }); });
   S.later(16, () => { for (const a of aliveEnemies(tag)) a.hurt(9999, sq[0] || PT); });

@@ -4,13 +4,22 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
    WW3 — core: utils, renderer, audio, particles, world
    ========================================================= */
 const TAU = Math.PI * 2;
-const rand = (a = 0, b = 1) => a + Math.random() * (b - a);
+const DICE = { fn: null }, rnd = () => (DICE.fn ? DICE.fn() : Math.random());
+const rand = (a = 0, b = 1) => a + rnd() * (b - a);
 const randi = (a, b) => Math.floor(rand(a, b + 1));
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
 const damp = (a, b, k, dt) => lerp(a, b, 1 - Math.exp(-k * dt));
-const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const pick = (a) => a[Math.floor(rnd() * a.length)];
 const v3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+/* the same dice every time: what fn lays out comes out alike on every load, on every machine and in every mission that uses the same key.
+   Only rnd / rand / randi / pick follow it. Math.random itself is left alone: three.js numbers its materials with it, and pictures drawn on
+   the way (canvasTex) use the ordinary dice too, being made on the first load only: they must not move the row along */
+function diceOf(key) { let a = 2166136261; for (const c of 'ww3:' + key) a = Math.imul(a ^ c.charCodeAt(0), 16777619); a >>>= 0;
+  return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function fixedDice(key, fn) { const was = DICE.fn; DICE.fn = diceOf(key); try { return fn(); } finally { DICE.fn = was; } }
+/* a fresh row for one plot, so that what became of the plots before it does not matter (only while a fixed row is running) */
+function reDice(key) { if (DICE.fn) DICE.fn = diceOf(key); }
 const angDiff = (a, b) => { let d = (b - a) % TAU; if (d > Math.PI) d -= TAU; if (d < -Math.PI) d += TAU; return d; };
 const smooth = (t) => t * t * (3 - 2 * t);
 const $ = (id) => document.getElementById(id);

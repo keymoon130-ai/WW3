@@ -193,7 +193,7 @@ function hgMugunghwa() {
       for (const dz of [-6, 0, 6]) { cyl(g, 0.22, 0.6, dark, 0, 4.15, dz); } box(g, 2.0, 0.3, 4, grey, 0, 4.0, 3); }
     else for (const sx of [-1, 1]) {
       for (let i = 0; i < 14; i++) box(g, 0.035, 0.85, 1.05, wreck ? hole : glassM, sx * 1.61, 2.75, -8.6 + i * 1.32);
-      for (const dz of [-CL / 2 + 1.0, CL / 2 - 1.0]) { const open = !wreck && Math.random() < 0.6; box(g, 0.05, 1.95, 0.85, open ? hole : (wreck ? burnt : hgMat('mgDoor', { color: 0xb8bcbc, rough: 0.5, metal: 0.3 })), sx * 1.61, 2.2, dz); }
+      for (const dz of [-CL / 2 + 1.0, CL / 2 - 1.0]) { const open = !wreck && rnd() < 0.6; box(g, 0.05, 1.95, 0.85, open ? hole : (wreck ? burnt : hgMat('mgDoor', { color: 0xb8bcbc, rough: 0.5, metal: 0.3 })), sx * 1.61, 2.2, dz); }
     }
     box(g, 2.6, 0.5, CL - 5, dark, 0, 0.95, 0); // underframe
     truck(g, CL / 2 - 3, 2); truck(g, -CL / 2 + 3, 2);

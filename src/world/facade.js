@@ -117,7 +117,7 @@ function facadeDetail(x, z, lx, lz, y0, y1, kind, yaw = 0, shops = false, all = 
   for (let y = y0 + fh; y < y1 - 0.6; y += fh) put(gs, bm, 0, y, 0);
   if (D.ac) { const am = 0xc9c9c2, ag = [0.85, 0.6, 0.32], bw = F.tile[0] / 2;
     for (const [len, sideAx, sgn] of [[lx, 'z', 1], [lx, 'z', -1], [lz, 'x', 1], [lz, 'x', -1]]) {
-      const n = Math.floor(len / bw); for (let i = 0; i < n; i++) for (let y = shops ? y0 : y0 + fh; y < y1 - fh; y += fh) { if (Math.random() > D.ac) continue;
+      const n = Math.floor(len / bw); for (let i = 0; i < n; i++) for (let y = shops ? y0 : y0 + fh; y < y1 - fh; y += fh) { if (rnd() > D.ac) continue;
         const u = -len / 2 + (i + 0.5) * bw + rand(-0.6, 0.6), yy = y + 0.45;
         if (sideAx === 'z') put(ag, am, u, yy, sgn * (lz / 2 + 0.18)); else put(ag, am, sgn * (lx / 2 + 0.18), yy, u); } } }
 }

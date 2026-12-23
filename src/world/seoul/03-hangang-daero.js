@@ -47,14 +47,14 @@ function hgBlocks() {
   hgBuilding(-260, -1180, 52, 52, 186, 'glass', { v: 1, bare: true }); hgBuilding(-340, -1330, 48, 48, 152, 'glass', { v: 2, tint: 0xd8e0e8, bare: true });
   for (const [x, z, h] of [[-90, -1460, 96], [-310, -1500, 64]]) { hgBuilding(x, z, 24, 24, h, 'core', { bare: true });
     const crane = hgMat('crane', { color: 0xd8b020, rough: 0.6, metal: 0.3 }); hgMesh(new THREE.BoxGeometry(2, h + 40, 2), crane, x + 16, (h + 40) / 2, z); hgMesh(new THREE.BoxGeometry(70, 2.2, 2), crane, x + 16 - 18, h + 40, z); hgMesh(new THREE.BoxGeometry(6, 4, 3), crane, x + 16 + 10, h + 38, z); }
-  for (let z = -1800; z > -2140; z -= rand(26, 40)) hgBuilding(-36 - rand(0, 6), z, rand(20, 28), rand(22, 32), rand(16, 34), 'mid', { shops: true, v: randi(0, 3), smoke: Math.random() < 0.25 });
+  for (let z = -1800; z > -2140; z -= rand(26, 40)) hgBuilding(-36 - rand(0, 6), z, rand(20, 28), rand(22, 32), rand(16, 34), 'mid', { shops: true, v: randi(0, 3), smoke: rnd() < 0.25 });
   for (let z = -2195; z > HG.end + 20; z -= 34) hgBuilding(-50, z, 46, 30, rand(60, 110), 'glass', { v: 3, shops: true });
   // east: 이촌 apartment slabs by the bridge, 용산 센트럴파크, officetels, 래미안 용산 더센트럴, the white cube at 신용산
-  for (let z = -1060; z > -1360; z -= 46) { hgBuilding(42, z, 34, 16, 42, 'apt', { num: String(100 + Math.round((-1060 - z) / 46) + 1), fire: Math.random() < 0.2, fireSide: -1 }); hgBuilding(90, z - 12, 40, 16, 45, 'apt', { num: String(110 + Math.round((-1060 - z) / 46)) }); }
+  for (let z = -1060; z > -1360; z -= 46) { hgBuilding(42, z, 34, 16, 42, 'apt', { num: String(100 + Math.round((-1060 - z) / 46) + 1), fire: rnd() < 0.2, fireSide: -1 }); hgBuilding(90, z - 12, 40, 16, 45, 'apt', { num: String(110 + Math.round((-1060 - z) / 46)) }); }
   hgBuilding(36, -1405, 22, 26, 14, 'mid', { shops: true }); hgBuilding(36, -1440, 22, 30, 18, 'mid', { shops: true, v: 1 });
   hgBuilding(90, -1430, 40, 40, 128, 'glass', { v: 4, tint: 0xe0e4e8 }); hgBuilding(150, -1510, 40, 40, 124, 'glass', { v: 4, tint: 0xe0e4e8 });
-  for (let z = -1500; z > -1640; z -= 34) hgBuilding(38, z, 26, 28, rand(22, 40), 'mid', { shops: true, v: randi(0, 3), smoke: Math.random() < 0.3 });
-  for (let z = -1690; z > -1930; z -= 40) hgBuilding(38, z, 30, 32, rand(45, 75), Math.random() < 0.5 ? 'glass' : 'mid', { shops: true, v: randi(0, 3) });
+  for (let z = -1500; z > -1640; z -= 34) hgBuilding(38, z, 26, 28, rand(22, 40), 'mid', { shops: true, v: randi(0, 3), smoke: rnd() < 0.3 });
+  for (let z = -1690; z > -1930; z -= 40) hgBuilding(38, z, 30, 32, rand(45, 75), rnd() < 0.5 ? 'glass' : 'mid', { shops: true, v: randi(0, 3) });
   hgBuilding(52, -1985, 34, 36, 96, 'glass', { v: 6, tint: 0xdde2e6 }); hgBuilding(60, -2060, 40, 44, 70, 'mid', { shops: true, v: 1 });
   for (let z = -2090; z > -2140; z -= 30) hgBuilding(36, z, 22, 24, 20, 'mid', { shops: true });
   // the white cube: a 100 m box of fins with three big open terraces cut into it
@@ -63,8 +63,8 @@ function hgBlocks() {
     const core = hgMat('cubecore', { color: 0x5a6064, rough: 0.6 }); for (const [y0, y1] of [[36, 50], [72, 86]]) hgMesh(new THREE.BoxGeometry(s * 0.72, y1 - y0, s * 0.72), core, x, (y0 + y1) / 2, z);
     addCollider(x - s / 2, 0, z - s / 2, x + s / 2, h, z + s / 2, {}); }
   // farther out: the city carries on (filler towers, in the fog), 남산 and its tower to the north-east
-  for (let i = 0; i < 70; i++) { const z = rand(HG.end - 300, HG.N - 60), side = pick([-1, 1]), x = side * rand(240, 900); if (Math.abs(x) < 300 && z > -1700 && side < 0) continue; if (rtDist(x, z) < 90) continue; if (Math.abs(x + 143.5 - hrOff(z)) < 80 || (z < -1500 && z > -1820 && x > -360 && x < 0)) continue; hgBuilding(x, z, rand(24, 44), rand(20, 40), rand(30, 120), pick(['apt', 'glass', 'mid']), { v: randi(0, 3), bare: true }); }
-  for (let i = 0; i < 40; i++) { const z = rand(60, 700), x = rand(-1200, 1200); if (Math.abs(x) < 60 || Math.abs(x + 143.5) < 75 || Math.hypot(x - Y63.x, z + 40 - Y63.z) < 140 || (x > -130 && x < 75 && z + 40 < 480)) continue; hgBuilding(x, z + 40, rand(22, 40), rand(20, 36), rand(18, 70), pick(['apt', 'mid', 'glass']), { v: randi(0, 3), bare: true }); }
+  for (let i = 0; i < 70; i++) { reDice('far' + i); const z = rand(HG.end - 300, HG.N - 60), side = pick([-1, 1]), x = side * rand(240, 900); if (Math.abs(x) < 300 && z > -1700 && side < 0) continue; if (rtDist(x, z) < 90) continue; if (Math.abs(x + 143.5 - hrOff(z)) < 80 || (z < -1500 && z > -1820 && x > -360 && x < 0)) continue; hgBuilding(x, z, rand(24, 44), rand(20, 40), rand(30, 120), pick(['apt', 'glass', 'mid']), { v: randi(0, 3), bare: true }); }
+  for (let i = 0; i < 40; i++) { reDice('south' + i); const z = rand(60, 700), x = rand(-1200, 1200); if (Math.abs(x) < 60 || Math.abs(x + 143.5) < 75 || Math.hypot(x - Y63.x, z + 40 - Y63.z) < 140 || (x > -130 && x < 75 && z + 40 < 480)) continue; hgBuilding(x, z + 40, rand(22, 40), rand(20, 36), rand(18, 70), pick(['apt', 'mid', 'glass']), { v: randi(0, 3), bare: true }); }
   { const st = rtAt(RT.sSta), nx = st.x + 1495, nz = st.z - 538; // 남산 and its tower, 1.6 km east of 서울역
     const hill = new THREE.Mesh(new THREE.ConeGeometry(700, 240, 14, 1), hgMat('namsan', { color: 0x4e5a44, rough: 1 })); hill.position.set(nx, 100, nz); hill.scale.z = 0.6; G.world.add(hill);
     const tw = hgMat('tower', { color: 0xdcdcd4, rough: 0.6 }); hgMesh(new THREE.CylinderGeometry(4, 9, 150, 12), tw, nx, 290, nz); hgMesh(new THREE.CylinderGeometry(14, 12, 18, 16), tw, nx, 330, nz); hgMesh(new THREE.CylinderGeometry(1.5, 2, 90, 8), tw, nx, 385, nz); }
@@ -201,7 +201,7 @@ function hgYongsan() {
 /* distance from (x, z) to the route's centreline (coarse) */
 function rtDist(x, z) { rtInit(); let m = 1e9; for (let i = 0; i < RT.X.length; i += 6) { const d = Math.hypot(RT.X[i] - x, RT.Z[i] - z); if (d < m) m = d; } if (z < -1005 && z > RT.z0) m = Math.min(m, Math.abs(x)); return m; }
 /* a building set at an angle: w along the street, d deep, faces the street on yaw */
-function hgBuildingR(x, z, w, d, h, kind, o = {}, yaw = 0) {
+function hgBuildingR(x, z, w, d, h, kind, o = {}, yaw = 0) { if (DICE.fn && !o.own) return fixedDice('b' + x.toFixed(1) + ',' + z.toFixed(1), () => hgBuildingR(x, z, w, d, h, kind, { ...o, own: true }, yaw)); /* its trimmings, which differ with the graphics quality, must not move its neighbours */
   const [tu, tv] = HGTILE[kind]; const fm = facadeMat(kind, o);
   let base = 0; if (o.shops) { base = 5.2; const sm = facadeShopMat(); hgMesh(hgBoxUV(d, base, w, 16, 6), sm, x, base / 2, z, { ry: yaw }); }
   hgMesh(hgBoxUV(d, h - base, w, tu, tv), fm, x, base + (h - base) / 2, z, { ry: yaw }); facadeDetail(x, z, d, w, base, h, kind, yaw, !!o.shops);

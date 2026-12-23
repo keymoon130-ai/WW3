@@ -41,9 +41,9 @@ function hgFacade(kind) {
       noiseFill(g, w, h, '#ddd8cc', 0.05, 900, 2);
       for (let f = 0; f < 2; f++) { const y0 = f * 112;
         g.fillStyle = '#c9c3b6'; g.fillRect(0, y0 + 100, w, 12);
-        for (let b = 0; b < 2; b++) { const x0 = b * 132; const r = Math.random();
+        for (let b = 0; b < 2; b++) { const x0 = b * 132; const r = rnd();
           g.fillStyle = r < 0.12 ? '#0b0c0d' : `hsl(${rand(195, 215)},${rand(8, 18)}%,${rand(30, 44)}%)`; g.fillRect(x0 + 8, y0 + 14, 116, 70);
-          if (r >= 0.12) { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x0 + 8, y0 + 14, 40, 70); g.fillStyle = 'rgba(230,220,200,.35)'; if (Math.random() < 0.4) g.fillRect(x0 + rand(10, 70), y0 + 16, rand(20, 40), 66); }
+          if (r >= 0.12) { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(x0 + 8, y0 + 14, 40, 70); g.fillStyle = 'rgba(230,220,200,.35)'; if (rnd() < 0.4) g.fillRect(x0 + rand(10, 70), y0 + 16, rand(20, 40), 66); }
           g.fillStyle = '#e9e5dc'; for (let k = 0; k < 4; k++) g.fillRect(x0 + 8 + k * 38.6, y0 + 14, 3, 70);
           g.fillStyle = '#b8b2a6'; g.fillRect(x0 + 6, y0 + 70, 120, 3); g.fillRect(x0 + 6, y0 + 84, 120, 6);
           if (r < 0.12) { g.fillStyle = 'rgba(20,16,12,.55)'; g.beginPath(); g.ellipse(x0 + 66, y0 + 10, 70, 40, 0, 0, TAU); g.fill(); }
@@ -51,7 +51,7 @@ function hgFacade(kind) {
     }],
     // glass curtain wall: 1.5 m mullions, a spandrel at each 4 m floor
     glass: [192, 256, (g, w, h) => {
-      for (let f = 0; f < 2; f++) for (let b = 0; b < 4; b++) { const r = Math.random();
+      for (let f = 0; f < 2; f++) for (let b = 0; b < 4; b++) { const r = rnd();
         const x0 = b * 48, y0 = f * 128; const grd = g.createLinearGradient(x0, y0, x0 + 48, y0 + 128);
         const L = rand(26, 38); grd.addColorStop(0, `hsl(205,22%,${L + 14}%)`); grd.addColorStop(1, `hsl(210,25%,${L}%)`);
         g.fillStyle = r < 0.08 ? '#08090a' : grd; g.fillRect(x0, y0, 48, 128);
@@ -61,10 +61,10 @@ function hgFacade(kind) {
     // mid-rise commercial: tiled wall, window bands, a vertical sign now and then
     mid: [264, 264, (g, w, h) => {
       const hue = pick([30, 35, 200, 20, 0]); noiseFill(g, w, h, `hsl(${hue},${rand(4, 12)}%,${rand(52, 66)}%)`, 0.05, 900, 2);
-      for (let f = 0; f < 2; f++) for (let b = 0; b < 2; b++) { const x0 = b * 132, y0 = f * 132, r = Math.random();
+      for (let f = 0; f < 2; f++) for (let b = 0; b < 2; b++) { const x0 = b * 132, y0 = f * 132, r = rnd();
         g.fillStyle = '#3c4044'; g.fillRect(x0 + 10, y0 + 22, 112, 70); g.fillStyle = r < 0.15 ? '#070809' : `hsl(205,15%,${rand(28, 40)}%)`; g.fillRect(x0 + 13, y0 + 25, 106, 64);
         g.fillStyle = '#5a5e62'; g.fillRect(x0 + 64, y0 + 25, 3, 64); }
-      if (Math.random() < 0.5) { g.fillStyle = pick(['#c8302a', '#2a5aa8', '#e0a020', '#2a8a5a']); g.fillRect(w - 34, 10, 26, h - 20); g.fillStyle = '#fff'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; const t = pick(['병원', '학원', '치과', '약국', '모텔', '노래방']); [...t].forEach((c, i) => g.fillText(c, w - 21, 46 + i * 34)); }
+      if (rnd() < 0.5) { g.fillStyle = pick(['#c8302a', '#2a5aa8', '#e0a020', '#2a8a5a']); g.fillRect(w - 34, 10, 26, h - 20); g.fillStyle = '#fff'; g.font = 'bold 20px sans-serif'; g.textAlign = 'center'; const t = pick(['병원', '학원', '치과', '약국', '모텔', '노래방']); [...t].forEach((c, i) => g.fillText(c, w - 21, 46 + i * 34)); }
     }],
     // street-level shopfronts with Korean signboards
     shop: [512, 192, (g, w, h) => {
@@ -72,7 +72,7 @@ function hgFacade(kind) {
       for (let i = 0; i < 4; i++) { const x0 = i * 128; const col = pick(['#1f4f9a', '#b8282a', '#e8a018', '#1d7a4a', '#2a2a2a', '#7a2a8a', '#e05a1a']);
         g.fillStyle = col; g.fillRect(x0 + 4, 14, 120, 44); g.fillStyle = '#fff'; g.font = 'bold 28px sans-serif'; g.textAlign = 'center';
         g.fillText(pick(['편의점', '부동산', '치킨', '안경', '분식', '약국', '카페', '휴대폰', '은행', '전자', '김밥', '빵집']), x0 + 64, 46);
-        const r = Math.random(); g.fillStyle = r < 0.3 ? '#050505' : '#2a3a44'; g.fillRect(x0 + 8, 70, 112, 110); if (r >= 0.3) { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x0 + 8, 70, 36, 110); }
+        const r = rnd(); g.fillStyle = r < 0.3 ? '#050505' : '#2a3a44'; g.fillRect(x0 + 8, 70, 112, 110); if (r >= 0.3) { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(x0 + 8, 70, 36, 110); }
         g.fillStyle = '#6a6e70'; g.fillRect(x0 + 62, 70, 4, 110); }
     }],
     // the white cube: vertical aluminium fins
@@ -96,7 +96,7 @@ function hgMesh(geo, m, x, y, z, o = {}) {
   if (m.map && geo.type === 'BoxGeometry' && !geo.userData.uvm) { const p = geo.parameters; geo = hgBoxUV(p.width, p.height, p.depth, 6, 6); }
   const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); if (o.ry) me.rotation.y = o.ry; me.castShadow = o.cast ?? true; me.receiveShadow = true; (o.dyn ? G.world : (HGR || G.staticRoot)).add(me); return me; }
 /* a city building: real storeys, roof slab, parapet, plant on the roof; a shopfront base on shopping streets */
-function hgBuilding(x, z, w, d, h, kind = 'mid', o = {}) {
+function hgBuilding(x, z, w, d, h, kind = 'mid', o = {}) { if (DICE.fn && !o.own) return fixedDice('b' + x.toFixed(1) + ',' + z.toFixed(1), () => hgBuilding(x, z, w, d, h, kind, { ...o, own: true })); /* its trimmings, which differ with the graphics quality, must not move its neighbours */
   const y = o.y ?? 0, [tu, tv] = HGTILE[kind];
   const fm = facadeMat(kind, o);
   let base = 0;
@@ -130,8 +130,8 @@ function hgTwigMat() {
       const n = d < 2 ? 3 : 2; for (let k = 0; k < n; k++) br(x2, y2, a + rand(-0.75, 0.75) + (k - (n - 1) / 2) * 0.35, len * rand(0.62, 0.8), wd * 0.66, d + 1); };
     for (let k = 0; k < 4; k++) br(w / 2 + rand(-10, 10), h * 0.98, rand(-0.35, 0.35), h * 0.26, 11, 0);
     // a haze of fine twigs and the first buds
-    for (let i = 0; i < 900; i++) { const a2 = rand(0, TAU), r = Math.sqrt(Math.random()) * w * 0.44; const x = w / 2 + Math.cos(a2) * r, y = h * 0.42 + Math.sin(a2) * r * 0.85; c.strokeStyle = `rgba(80,70,58,${rand(0.25, 0.6)})`; c.lineWidth = rand(0.6, 1.2); c.beginPath(); c.moveTo(x, y); c.lineTo(x + rand(-7, 7), y + rand(-9, 3)); c.stroke(); }
-    for (let i = 0; i < 260; i++) { const a2 = rand(0, TAU), r = Math.sqrt(Math.random()) * w * 0.42; c.fillStyle = `rgba(${randi(110, 140)},${randi(120, 140)},${randi(70, 90)},.55)`; c.fillRect(w / 2 + Math.cos(a2) * r, h * 0.42 + Math.sin(a2) * r * 0.85, 2, 2); } });
+    for (let i = 0; i < 900; i++) { const a2 = rand(0, TAU), r = Math.sqrt(rnd()) * w * 0.44; const x = w / 2 + Math.cos(a2) * r, y = h * 0.42 + Math.sin(a2) * r * 0.85; c.strokeStyle = `rgba(80,70,58,${rand(0.25, 0.6)})`; c.lineWidth = rand(0.6, 1.2); c.beginPath(); c.moveTo(x, y); c.lineTo(x + rand(-7, 7), y + rand(-9, 3)); c.stroke(); }
+    for (let i = 0; i < 260; i++) { const a2 = rand(0, TAU), r = Math.sqrt(rnd()) * w * 0.42; c.fillStyle = `rgba(${randi(110, 140)},${randi(120, 140)},${randi(70, 90)},.55)`; c.fillRect(w / 2 + Math.cos(a2) * r, h * 0.42 + Math.sin(a2) * r * 0.85, 2, 2); } });
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
   HGTW = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.95, color: 0xffffff });
   HGTW.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: t, alphaTest: 0.35 }); return HGTW;
@@ -208,8 +208,8 @@ function hgRoadWear() {
   const crackM = mk('crack', 256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); c.strokeStyle = 'rgba(14,14,16,.5)'; for (let i = 0; i < 4; i++) { c.lineWidth = rand(1, 2.5); c.beginPath(); let x = rand(40, 216), y = rand(40, 216); c.moveTo(x, y); for (let k = 0; k < 12; k++) { x += rand(-16, 16); y += rand(-16, 16); c.lineTo(x, y); } c.stroke(); } });
   const oilM = mk('oil', 128, 128, (c, w, h) => { c.clearRect(0, 0, w, h); const g = c.createRadialGradient(64, 64, 4, 64, 64, 60); g.addColorStop(0, 'rgba(18,18,20,.28)'); g.addColorStop(1, 'rgba(18,18,20,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
   const man = [], patch = [], crack = [], oil = [];
-  const put = (x, z, yaw) => { const r = Math.random(); const y = hgGround(x, z) + 0.075;
-    if (r < 0.18) man.push([x, y, z, yaw, -Math.PI / 2, 0, 1, 1, 1]); else if (r < 0.42) patch.push([x, y, z, yaw + (Math.random() < 0.5 ? 0 : Math.PI / 2), -Math.PI / 2, 0, rand(2.5, 6), rand(1.2, 2.5), 1]);
+  const put = (x, z, yaw) => { const r = rnd(); const y = hgGround(x, z) + 0.075;
+    if (r < 0.18) man.push([x, y, z, yaw, -Math.PI / 2, 0, 1, 1, 1]); else if (r < 0.42) patch.push([x, y, z, yaw + (rnd() < 0.5 ? 0 : Math.PI / 2), -Math.PI / 2, 0, rand(2.5, 6), rand(1.2, 2.5), 1]);
     else if (r < 0.75) crack.push([x, y, z, rand(0, TAU), -Math.PI / 2, 0, rand(2, 5), rand(2, 5), 1]); else oil.push([x, y, z, rand(0, TAU), -Math.PI / 2, 0, rand(1, 2.4), rand(1.4, 3), 1]); };
   for (let z = HG.N - 10; z > HG.end; z -= rand(9, 18)) put(pick([-1, 1]) * rand(3.5, 16), z, 0);
   for (let z = HG.S - 10; z > HG.N + 10; z -= rand(8, 16)) put(pick([-1, 1]) * rand(4, 17), z, 0);
@@ -226,12 +226,12 @@ function hgCars() {
   const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.45 }), glassM = new THREE.MeshStandardMaterial({ color: 0x1a2228, roughness: 0.05, metalness: 0.7 }), tyre = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.85 }), burnt = MT.burnt();
   const light = new THREE.MeshStandardMaterial({ color: 0xe8e8e0, roughness: 0.2, emissive: 0x222222 }), tail = new THREE.MeshStandardMaterial({ color: 0x8a1810, roughness: 0.3 });
   const cols = [0xe8e8e6, 0x111214, 0x8a8e92, 0x3a3e44, 0xd8d8d2, 0x1c2a44, 0x5a1414, 0xb8bcc0, 0xf2f2ee, 0x26323a];
-  const spots = []; const add = (x, z, yaw) => { if (hgGround(x, z) < -1) return; spots.push([x, z, yaw + (Math.random() < 0.15 ? rand(-0.12, 0.12) : rand(-0.04, 0.04)) + (Math.random() < 0.5 ? 0 : Math.PI)]); };
-  for (let z = HG.N - 40; z > HG.end + 10; z -= rand(9, 30)) if (Math.random() < 0.55 && !HG.junc.some(([jz, jw]) => Math.abs(z - jz) < jw / 2 + 6)) add(pick([-1, 1]) * 15.6, z, 0);
-  rtInit(); for (let s = 20; s < RT.total - 60; s += rand(9, 30)) { if (Math.random() > 0.5 || (RT.junc || []).some(([js, jw]) => Math.abs(s - js) < jw / 2 + 6)) continue; const k = pick([-1, 1]); const p = rtAt(s, k * 15.6); add(p.x, p.z, p.yaw); }
+  const spots = []; const add = (x, z, yaw) => { if (hgGround(x, z) < -1) return; spots.push([x, z, yaw + (rnd() < 0.15 ? rand(-0.12, 0.12) : rand(-0.04, 0.04)) + (rnd() < 0.5 ? 0 : Math.PI)]); };
+  for (let z = HG.N - 40; z > HG.end + 10; z -= rand(9, 30)) if (rnd() < 0.55 && !HG.junc.some(([jz, jw]) => Math.abs(z - jz) < jw / 2 + 6)) add(pick([-1, 1]) * 15.6, z, 0);
+  rtInit(); for (let s = 20; s < RT.total - 60; s += rand(9, 30)) { if (rnd() > 0.5 || (RT.junc || []).some(([js, jw]) => Math.abs(s - js) < jw / 2 + 6)) continue; const k = pick([-1, 1]); const p = rtAt(s, k * 15.6); add(p.x, p.z, p.yaw); }
   const kinds = [[sedan, glassS, 0.0], [suv, glassU, 0.1]];
-  for (const [bodyG, glassG, ly] of kinds) { const mine = spots.filter(() => Math.random() < (bodyG === sedan ? 0.6 : 0.4)); if (!mine.length) continue;
-    const isB = mine.map(() => Math.random() < 0.12); const n = mine.length;
+  for (const [bodyG, glassG, ly] of kinds) { const mine = spots.filter(() => rnd() < (bodyG === sedan ? 0.6 : 0.4)); if (!mine.length) continue;
+    const isB = mine.map(() => rnd() < 0.12); const n = mine.length;
     const body = new THREE.InstancedMesh(bodyG, paint, n), bodyB = new THREE.InstancedMesh(bodyG, burnt, n), gl = new THREE.InstancedMesh(glassG, glassM, n), wh = new THREE.InstancedMesh(wheel, tyre, n * 4), hl = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.14, 0.05), light, n), tl = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.14, 0.05), tail, n);
     const d = new THREE.Object3D(), c = new THREE.Color(), hide = new THREE.Matrix4().makeScale(0, 0, 0);
     mine.forEach(([x, z, yaw], i) => { const y = hgGround(x, z); d.position.set(x, y, z); d.rotation.set(0, yaw, 0); d.scale.set(1, 1, 1); d.updateMatrix();
@@ -240,7 +240,7 @@ function hgCars() {
       for (let k = 0; k < 4; k++) { const o = new THREE.Vector3(k < 2 ? -0.82 : 0.82, 0.33, k % 2 ? 1.4 : -1.45).applyEuler(d.rotation); const w = new THREE.Object3D(); w.position.set(x + o.x, y + o.y, z + o.z); w.rotation.set(0, yaw, 0); w.updateMatrix(); wh.setMatrixAt(i * 4 + k, isB[i] && k === 1 ? hide : w.matrix); }
       for (const [im, zz] of [[hl, -2.31], [tl, 2.31]]) { const o = new THREE.Vector3(0, 0.82 + ly, zz).applyEuler(d.rotation); const w = new THREE.Object3D(); w.position.set(x + o.x, y + o.y, z + o.z); w.rotation.set(0, yaw, 0); w.updateMatrix(); im.setMatrixAt(i, isB[i] ? hide : w.matrix); }
       const cc = Math.abs(Math.cos(yaw)), ss = Math.abs(Math.sin(yaw)); const hx = 0.95 * cc + 2.3 * ss, hz = 0.95 * ss + 2.3 * cc; addCollider(x - hx, y, z - hz, x + hx, y + 1.5, z + hz, {});
-      if (isB[i] && Math.random() < 0.35) addEmitter(v3(x, y + 1.2, z), 'smoke', 0.6, 2); });
+      if (isB[i] && rnd() < 0.35) addEmitter(v3(x, y + 1.2, z), 'smoke', 0.6, 2); });
     for (const im of [body, bodyB, gl, wh, hl, tl]) { im.castShadow = im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; G.world.add(im); } if (body.instanceColor) body.instanceColor.needsUpdate = true; }
 }
 function hgRealism() {

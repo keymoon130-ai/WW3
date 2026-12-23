@@ -79,7 +79,7 @@ function ssTex() {
   // red brick, 7.5 cm courses, Flemish-ish bond, mortar joints, the odd overburnt brick (2.4 m tile)
   T.brick = C(512, 512, (c, w, h) => { c.fillStyle = '#c4baa8'; c.fillRect(0, 0, w, h); const rows = 32, rh = h / rows, bl = w / 10;
     for (let r = 0; r < rows; r++) { const hd = r % 2 === 1, L = hd ? bl / 2 : bl, off = [0, bl / 4, bl / 2, -bl / 4][r % 4];
-      for (let x = off - bl; x < w + bl; x += L) { const burnt = Math.random() < 0.07, l = burnt ? rand(23, 30) : rand(34, 46);
+      for (let x = off - bl; x < w + bl; x += L) { const burnt = rnd() < 0.07, l = burnt ? rand(23, 30) : rand(34, 46);
         c.fillStyle = `hsl(${rand(7, 17)},${rand(40, 58)}%,${l}%)`; c.fillRect(x + 1.5, r * rh + 1.5, L - 3, rh - 3);
         c.fillStyle = 'rgba(255,235,215,.08)'; c.fillRect(x + 1.5, r * rh + 1.5, L - 3, 2); c.fillStyle = 'rgba(30,10,5,.2)'; c.fillRect(x + 1.5, r * rh + rh - 3.5, L - 3, 2); } }
     speck(c, w, h, 14000, 0.09, 2); streaks(c, w, h, 5, '40,25,20', 0.04, 0.09); });
@@ -128,7 +128,7 @@ function ssTex() {
     c.strokeStyle = 'rgba(110,60,40,.7)'; c.lineWidth = 1.5; for (let i = 0; i < 60; i++) { const x = rand(0, w), y = rand(0, h); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + rand(-20, 20), y + rand(-20, 20), x + rand(-30, 30), y + rand(-30, 30)); c.stroke(); }
     speck(c, w, h, 6000, 0.08, 2); });
   T.dust = C(512, 512, (c, w, h) => { c.clearRect(0, 0, w, h); const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2); g.addColorStop(0, 'rgba(150,144,134,.85)'); g.addColorStop(0.6, 'rgba(150,144,134,.45)'); g.addColorStop(1, 'rgba(150,144,134,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2500; i++) { const a = rand(0, TAU), r = Math.sqrt(Math.random()) * w * 0.48; c.fillStyle = `rgba(${randi(90, 170)},${randi(86, 160)},${randi(80, 150)},${rand(0.2, 0.7) * (1 - r / (w * 0.5))})`; c.fillRect(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, rand(1, 5), rand(1, 4)); } });
+    for (let i = 0; i < 2500; i++) { const a = rand(0, TAU), r = Math.sqrt(rnd()) * w * 0.48; c.fillStyle = `rgba(${randi(90, 170)},${randi(86, 160)},${randi(80, 150)},${rand(0.2, 0.7) * (1 - r / (w * 0.5))})`; c.fillRect(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r, rand(1, 5), rand(1, 4)); } });
   T.crack = C(256, 256, (c, w, h) => { c.clearRect(0, 0, w, h); const cx = rand(80, 176), cy = rand(80, 176); c.strokeStyle = 'rgba(235,245,250,.75)';
     for (let i = 0; i < 16; i++) { c.lineWidth = rand(0.8, 2); c.beginPath(); let x = cx, y = cy; const a = i / 16 * TAU + rand(-0.2, 0.2); c.moveTo(x, y); for (let k = 0; k < 6; k++) { x += Math.cos(a + rand(-0.4, 0.4)) * rand(10, 30); y += Math.sin(a + rand(-0.4, 0.4)) * rand(10, 30); c.lineTo(x, y); } c.stroke(); }
     for (let r = 12; r < 120; r += rand(14, 30)) { c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke(); } c.fillStyle = 'rgba(10,12,14,.8)'; c.beginPath(); c.arc(cx, cy, rand(6, 18), 0, TAU); c.fill(); });
@@ -194,7 +194,7 @@ function ssFaceRY(face) { return face === 'e' ? Math.PI / 2 : face === 'w' ? -Ma
 function ssFaceBox(grp, m, face, f, u, y, w, du, dv, dw) { const [x, yy, z] = ssFacePt(face, f, u, y, w), ew = face === 'e' || face === 'w'; ssGeo(grp, m, SSBOX, x, yy, z, 0, 0, 0, ew ? dw : du, dv, ew ? du : dw); }
 function ssFaceGeo(grp, m, geo, face, f, u, y, w, sx, sy, sz = 1) { const [x, yy, z] = ssFacePt(face, f, u, y, w); ssGeo(grp, m, geo, x, yy, z, ssFaceRY(face), 0, 0, sx, sy, sz); }
 function ssWindow(grp, M, face, f, u, y0, W, H, o = {}) {
-  const r = W / 2, broken = Math.random() < (o.broken ?? 0.12), gm = o.door ? M.door : broken ? M.hole : M.oglass;
+  const r = W / 2, broken = rnd() < (o.broken ?? 0.12), gm = o.door ? M.door : broken ? M.hole : M.oglass;
   ssFaceBox(grp, gm, face, f, u, y0 + H / 2, 0.03, W, H, 0.04);
   if (o.arch) ssFaceGeo(grp, gm, SSHALF, face, f, u, y0 + H, 0.05, r, r);
   ssFaceBox(grp, M.stone, face, f, u - r - 0.15, y0 + H / 2, 0.08, 0.3, H, 0.17); ssFaceBox(grp, M.stone, face, f, u + r + 0.15, y0 + H / 2, 0.08, 0.3, H, 0.17);
@@ -203,7 +203,7 @@ function ssWindow(grp, M, face, f, u, y0, W, H, o = {}) {
   else { ssFaceBox(grp, M.stone, face, f, u, y0 + H + 0.2, 0.1, W + 0.6, 0.42, 0.2); ssFaceBox(grp, M.stone, face, f, u, y0 + H + 0.26, 0.15, 0.44, 0.66, 0.28); }
   if (!broken && !o.door) { ssFaceBox(grp, M.sash, face, f, u, y0 + H / 2, 0.07, 0.08, H, 0.05); ssFaceBox(grp, M.sash, face, f, u, y0 + H * 0.64, 0.07, W, 0.08, 0.05); ssFaceBox(grp, M.sash, face, f, u, y0 + 0.05, 0.07, W, 0.1, 0.05);
     if (o.arch) ssFaceGeo(grp, M.sash, SSARCHT, face, f, u, y0 + H, 0.07, r * 0.98, r * 0.98, 1); }
-  if (broken && Math.random() < 0.6) ssFaceGeo(grp, M.soot, SSDISC, face, f, u, y0 + H + 0.9, 0.2, W * 1.1, H * 0.9);
+  if (broken && rnd() < 0.6) ssFaceGeo(grp, M.soot, SSDISC, face, f, u, y0 + H + 0.9, 0.2, W * 1.1, H * 0.9);
 }
 function ssOldStation(g, M, cols) {
   const blk = (d0, d1, s0, s1, h, o = {}) => {
@@ -261,7 +261,7 @@ function ssOldStation(g, M, cols) {
   mans(-96, 138, 156, 12.1, 9); mans(-96, 180, 198, 12.1, 9);
   for (const bays of wingBays) for (const u of bays) for (const e of [1, -1]) { const f = e > 0 ? -87.25 : -104.75, d1 = f - e * 1.7;
     ssBox(g, M.stone, f, d1, 12.6, 14.8, u - 0.85, u + 0.85); ssBox(g, M.slate, f + e * 0.15, d1, 14.8, 15.05, u - 1.05, u + 1.05); ssBox(g, M.slate, f + e * 0.05, d1, 15.05, 15.3, u - 0.75, u + 0.75);
-    ssFaceBox(g, Math.random() < 0.15 ? M.hole : M.oglass, e > 0 ? 'e' : 'w', f, u, 13.75, 0.02, 0.9, 1.5, 0.04); ssFaceGeo(g, M.stone, SSARCH, e > 0 ? 'e' : 'w', f, u, 14.5, 0.08, 0.55, 0.55, 1.2); }
+    ssFaceBox(g, rnd() < 0.15 ? M.hole : M.oglass, e > 0 ? 'e' : 'w', f, u, 13.75, 0.02, 0.9, 1.5, 0.04); ssFaceGeo(g, M.stone, SSARCH, e > 0 ? 'e' : 'w', f, u, 14.5, 0.08, 0.55, 0.55, 1.2); }
   for (const u of [141, 153, 183, 195]) { ssBox(g, M.brick, -97, -95.6, 15.5, 18.6, u - 0.6, u + 0.6); ssBox(g, M.stone, -97.25, -95.35, 18.6, 18.95, u - 0.85, u + 0.85); for (const k of [-0.3, 0.3]) ssBeam(g, M.concD, [-96.3, 18.9, -(u + k)], [-96.3, 19.4, -(u + k)], 0.14); }
   for (const s of [134, 202]) { ssGeo(g, M.slate, hgFrustum(21.4, 9.0, 12.4, 1.4, 5.6), -95.75, 13.7 + 2.8, -s); ssBox(g, M.zinc, -102, -89.5, 19.5, 19.85, s - 0.2, s + 0.2);
     for (const e of [-1, 1]) { ssBeam(g, M.zinc, [-95.75 + e * 6.2, 19.85, -s], [-95.75 + e * 6.2, 21.4, -s], 0.07); ssGeo(g, M.zinc, new THREE.SphereGeometry(0.2, 8, 6), -95.75 + e * 6.2, 21.4, -s); } }
@@ -316,7 +316,7 @@ function ssRoof(K, M) {
       const out = ni < 0 || nj < 0 || ni >= NU || nj >= NV, nc = out ? -1 : cls[ni * NV + nj];
       const mx = (D[ka] + D[kb]) / 2, mz = -(S[ka] + S[kb]) / 2, cx = (D[k00] + D[k11]) / 2, cz = -sc, want = [mx - cx, 0, mz - cz];
       if (out) { ssQuad(g, M.fascia, top(ka), top(kb), bot(kb), bot(ka), want); if (c === 2) ssQuad(K.ruin, M.fascia, top(ka), top(kb), bot(kb), bot(ka), want, flapX); continue; }
-      if (c === 0 && nc !== 0) { ssQuad(K.ruin, M.torn, top(ka), top(kb), bot(kb), bot(ka), want); if (Math.random() < 0.7) stub.push([mx, mz, want, (ssYT(S[ka], D[ka]) - TH / 2)]); }
+      if (c === 0 && nc !== 0) { ssQuad(K.ruin, M.torn, top(ka), top(kb), bot(kb), bot(ka), want); if (rnd() < 0.7) stub.push([mx, mz, want, (ssYT(S[ka], D[ka]) - TH / 2)]); }
       if (c === 2 && nc !== 2) ssQuad(K.ruin, M.torn, top(ka), top(kb), bot(kb), bot(ka), want, flapX);
     }
   }
@@ -348,8 +348,8 @@ function ssHall(K, M) {
     const s1 = s0 + 2, sc = s0 + 1, top0 = yb(s0), top1 = yb(s1);
     const rows = []; if (sc < -40) rows.push(0, 3.2); for (let y = 6.4; y < Math.max(top0, top1) - 0.2; y += 3.2) rows.push(y);
     for (const y0 of rows) { const fall = sc < cut(y0 + 1.6), g = fall ? K.fall : K.keep, ya = Math.min(y0 + 3.2, top0), yb2 = Math.min(y0 + 3.2, top1); if (ya <= y0 + 0.05) continue;
-      if (Math.random() < 0.05) { if (Math.random() < 0.5) ssTri(g, M.cw, [-80, y0, -s0], [-80, y0, -s1], [-80, y0 + rand(0.4, 1.6), -s0 + rand(-1.6, -0.2)], [1, 0, 0]); }
-      else { ssQuad(g, M.cw, [-80, y0, -s0], [-80, y0, -s1], [-80, yb2, -s1], [-80, ya, -s0], [1, 0, 0]); if (!fall && sc < CUT + 14 && Math.random() < 0.55) ssQuad(K.ruin, M.crack, [-79.95, y0, -s0], [-79.95, y0, -s1], [-79.95, yb2, -s1], [-79.95, ya, -s0], [1, 0, 0]); }
+      if (rnd() < 0.05) { if (rnd() < 0.5) ssTri(g, M.cw, [-80, y0, -s0], [-80, y0, -s1], [-80, y0 + rand(0.4, 1.6), -s0 + rand(-1.6, -0.2)], [1, 0, 0]); }
+      else { ssQuad(g, M.cw, [-80, y0, -s0], [-80, y0, -s1], [-80, yb2, -s1], [-80, ya, -s0], [1, 0, 0]); if (!fall && sc < CUT + 14 && rnd() < 0.55) ssQuad(K.ruin, M.crack, [-79.95, y0, -s0], [-79.95, y0, -s1], [-79.95, yb2, -s1], [-79.95, ya, -s0], [1, 0, 0]); }
       if (y0 + 3.2 < Math.min(top0, top1)) ssBox(g, M.mull, -80.4, -79.9, y0 + 3.13, y0 + 3.27, s0, s1);
       if (Math.abs(y0 - 6.4) < 0.01) ssBox(g, M.white, -80.55, -79.75, 6.12, 7.08, s0, s1);
     }
@@ -418,7 +418,7 @@ function ssBlocks(K, M) {
     ssBox(g, M.deck, d0, d1 - 1.4, h, h + 0.12, s0, s1);
     for (const [a, b, c, e] of [[d0, d1 - 1.4, s0, s0 + 0.3], [d0, d1 - 1.4, s1 - 0.3, s1], [d0, d0 + 0.3, s0, s1], [d1 - 1.7, d1 - 1.2, s0, s1]]) ssBox(g, M.panel, a, b, h, h + 1.1, c, e);
     const lp = []; for (let s = s0 + 8; s < s1 - 4; s += 16) for (let d = d0 + 10; d < d1 - 8; d += 22) { lp.push([d, s]); ssBeam(g, M.mullD, [d, h, -s], [d, h + 7, -s], 0.09, SSCYL6); ssBox(g, M.mullD, d - 0.9, d + 0.9, h + 6.9, h + 7.1, s - 0.25, s + 0.25); }
-    if (o.cars) { const cc = [0x111214, 0xe8e8e6, 0x8a8e92, 0x2a3a5a, 0x5a1414]; for (let i = 0; i < o.cars; i++) { const d = rand(d0 + 4, d1 - 6), s = rand(s0 + 3, s1 - 3), ry = Math.random() < 0.5 ? 0 : Math.PI / 2, m = Math.random() < 0.18 ? MT.burnt() : hgMat('ss_car' + (i % 5), { color: cc[i % 5], rough: 0.35, metal: 0.4 });
+    if (o.cars) { const cc = [0x111214, 0xe8e8e6, 0x8a8e92, 0x2a3a5a, 0x5a1414]; for (let i = 0; i < o.cars; i++) { const d = rand(d0 + 4, d1 - 6), s = rand(s0 + 3, s1 - 3), ry = rnd() < 0.5 ? 0 : Math.PI / 2, m = rnd() < 0.18 ? MT.burnt() : hgMat('ss_car' + (i % 5), { color: cc[i % 5], rough: 0.35, metal: 0.4 });
       ssGeo(g, m, SSBOX, d, h + 0.75, -s, ry, 0, 0, 1.8, 0.8, 4.4); ssGeo(g, M.oglass, SSBOX, d, h + 1.4, -s, ry, 0, 0, 1.6, 0.55, 2.4); } }
     ssCol(d0, d1, s0, s1, 0, h + 1, null);
   };

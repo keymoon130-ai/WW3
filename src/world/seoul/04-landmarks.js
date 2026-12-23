@@ -32,15 +32,15 @@ function hgRoute() {
   const keep = RT.keep = [[S - 380, S + 260, -1], [S - 270, S + 240, 1], [V3 - 40, V3 + 60, -1], [V3 - 340, V3 + 70, 1], [V4 + 5, V4 + 225, -1], [V4 + 25, V4 + 305, 1], [V4 + 650, T + 50, -1], [T - 120, T + 50, 1]];
   const kept = (s, k) => keep.some(([a, b, kk]) => kk === k && s > a && s < b);
   const railNear = (x, z, r) => { const rx = hrX(-143.5, z); return Math.abs(x - rx) < 40 + r; };
-  for (const k of [-1, 1]) for (const row of [0, 1]) { let s = 12 + rand(0, 10);
-    while (s < T - 30) { const w = rand(22, 40), d = rand(18, 30), sc = s + w / 2; s += w + rand(2, 8);
-      if (inJ(sc, w / 2 + 3) || kept(sc, k)) continue; if (row === 1 && Math.random() < 0.35) continue;
+  for (const k of [-1, 1]) for (const row of [0, 1]) { let s = 12 + rand(0, 10), nb = 0;
+    while (s < T - 30) { reDice('row' + k + row + (nb++)); const w = rand(22, 40), d = rand(18, 30), sc = s + w / 2; s += w + rand(2, 8);
+      if (inJ(sc, w / 2 + 3) || kept(sc, k)) continue; if (row === 1 && rnd() < 0.35) continue;
       const city = sc > S - 200; // north of 남영: the old centre, taller
       /* the old centre's frontage stands back 30 m from the middle (2026-12-17: at 24.5 the street was too tight to fly down — 세종대로 is near 100 m kerb to kerb), its pavement widened to meet it */
       const f0 = city ? 30 : 24.5, off = row === 0 ? f0 + d / 2 : f0 + 34 + rand(4, 12) + d / 2; const p = rtAt(sc, k * off);
       if (rtDist(p.x, p.z) < off - 2 || railNear(p.x, p.z, Math.max(w, d) / 2)) continue;
-      const h = row === 0 ? (city ? rand(28, 90) : rand(14, 40)) : (city ? rand(60, 130) : rand(30, 80)); const kind = h > 55 ? (Math.random() < 0.7 ? 'glass' : 'mid') : pick(['mid', 'mid', 'apt']);
-      hgBuildingR(p.x, p.z, w, d, h, kind, { shops: row === 0 && kind !== 'apt', v: randi(0, 4), smoke: Math.random() < 0.12 }, p.yaw); } }
+      const h = row === 0 ? (city ? rand(28, 90) : rand(14, 40)) : (city ? rand(60, 130) : rand(30, 80)); const kind = h > 55 ? (rnd() < 0.7 ? 'glass' : 'mid') : pick(['mid', 'mid', 'apt']);
+      hgBuildingR(p.x, p.z, w, d, h, kind, { shops: row === 0 && kind !== 'apt', v: randi(0, 4), smoke: rnd() < 0.12 }, p.yaw); } }
 }
 /* ---------- 서울역: the 1925 station (brick, copper dome) on its forecourt, the new station and mall over the tracks behind,
    the KTX concourse under its sweeping roof, 서울로7017 overhead to the north, 서울스퀘어 across the avenue ---------- */
@@ -268,9 +268,9 @@ function hgGwanghwamun() {
 function hgWar() {
   const cars = [[-6, -120, 0.3], [11, -210, -0.2, true], [-12, -330, 0.6, true], [5, -620, -0.4], [-8, -760, 0.2, true], [13, -880, 0.5],
     [-5, -1100, 0.4, true], [9, -1210, -0.6], [-14, -1450, 0.1, true], [12, -1600, 0.9], [-3, -1820, -0.3, true], [15, -1990, 0.2], [-10, -2080, 0.7, true]];
-  for (const [x, z, r, b] of cars) smashProp('car', x, z, r, { color: pick([0x8a8e92, 0x2a2c30, 0xd8d8d4, 0x5a1a1a]), burnt: !!b, fire: !!b && Math.random() < 0.5 });
+  for (const [x, z, r, b] of cars) smashProp('car', x, z, r, { color: pick([0x8a8e92, 0x2a2c30, 0xd8d8d4, 0x5a1a1a]), burnt: !!b, fire: !!b && rnd() < 0.5 });
   // checkpoint lines across the road: jersey units with gaps, the odd unit skewed
-  for (const [z, x0, x1] of [[-230, -15, 15], [-520, -15, 15], [-1040, -16, 16], [-1700, -15, 15]]) for (let x = x0; x <= x1; x += 2.05) { if (Math.abs(x) < 1.2 || Math.random() < 0.18) continue; smashProp('jersey', x + rand(-0.15, 0.15), z + rand(-0.6, 0.6), rand(-0.12, 0.12)); }
+  for (const [z, x0, x1] of [[-230, -15, 15], [-520, -15, 15], [-1040, -16, 16], [-1700, -15, 15]]) for (let x = x0; x <= x1; x += 2.05) { if (Math.abs(x) < 1.2 || rnd() < 0.18) continue; smashProp('jersey', x + rand(-0.15, 0.15), z + rand(-0.6, 0.6), rand(-0.12, 0.12)); }
   for (const [x, z] of [[-8, -515], [9, -1045], [-12, -1695], [14, -1705]]) for (let k = -2; k <= 2; k++) smashProp('bags', x + k * 2.1, z, 0);
   const crater = hgMat('crater', { color: 0x1c1a18, rough: 1, transparent: true, opacity: 0.75 });
   for (const [x, z, r] of [[-9, -160, 2.4], [6, -400, 3], [-3, -1150, 3.4], [10, -1500, 2.6], [-12, -1950, 3]]) { const c = new THREE.Mesh(new THREE.CircleGeometry(r, 18), crater); c.rotation.x = -Math.PI / 2; c.position.set(x, hgGround(x, z) + 0.08, z); G.world.add(c); }
