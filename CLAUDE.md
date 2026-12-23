@@ -160,7 +160,8 @@ python build.py                  # (Windows) / python3 build.py
 | `src/engine/05-state-collision.js` | 게임 상태 `G`, 충돌체 `addCollider`, `moveCircle`, `floorAt`, `probeFree`, `rayWorld` |
 | `src/engine/06b-smoke-ribbon.js` | 연기 꼬리·비행운: 이어진 띠 `ribbon(키, 위치, 옵션)`, `ribbonAB(a, b, 옵션)`. 날아가는 것의 연기는 덩어리 말고 이걸로 |
 | `src/engine/06~08` | 파티클·FX, 지형(`buildTerrain`, `buildMountains`), 오디오(`SFX`, `AU`) |
-| `src/entities/02-soldier-mesh.js` | 병사 메시 `makeSoldierMesh(style, o)`. 관절별 메시는 `solSkin`이 몇 덩어리로 합침: 몸 색을 바꿀 땐 메시별 재질 말고 `solChar`처럼 전용 재질 |
+| `src/entities/02a-body.js` | 사람 만드는 도구: 고리를 이어 옷·몸을 빚는 `lfRings`/`lfGeo`, 둥근 장비 `sboxG`, 군복 천 `clothMat`, 얼굴 `headGeo`·`faceCell`(한 장짜리 얼굴 그림), 철모 `helmGeo` |
+| `src/entities/02-soldier-mesh.js` | 병사 메시 `makeSoldierMesh(style, o)`. 관절별 메시는 `solSkin`이 몇 덩어리로 합침: 몸 색을 바꿀 땐 메시별 재질 말고 `solChar`처럼 전용 재질. 민간인 옷은 `o.look`(puffer·coat·jacket·suit). 새 종류를 미션 도중 처음 쓰면 09-squad-director.js의 로딩 목록(`kinds`)에 추가 |
 | `src/entities/03-actor.js` | 병사 AI `Actor` (아군·적·민간인) |
 | `src/entities/04-vehicle.js` | 차량 `Vehicle` (지상·항공, 경로 주행, 우회, 사격). 아군 `tank`는 기본이 K2(다른 차는 `k2: false`) |
 | `src/entities/05-projectiles.js` | 투사체 `Proj`, 폭발 `explode` |
