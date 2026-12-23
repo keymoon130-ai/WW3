@@ -126,7 +126,7 @@ async function ghFlight(S) {
 
   /* ---- aircraft ---- */
   const myAir = ghCurve(GH_PATH), v64 = (() => { const a = myAir(63.6, v3()), b = myAir(64, v3()); return [(b.x - a.x) / 0.4, (b.y - a.y) / 0.4, (b.z - a.z) / 0.4]; })(), myFall = ghCurve(GH_FALL, { v0: v64 }), pv = v3();
-  const me = makeBlackHawkMesh('usmc', 'crew'), H = { root: me.root, m: me, spin: 1 }; me.root.userData.role = 'ride'; G.world.add(me.root); myAir(0, me.root.position);
+  const me = makeBlackHawkMesh('usmc', 'crew'), H = { root: me.root, m: me, spin: 1 }; me.root.userData.role = 'ride'; bhSeats(me.root); G.world.add(me.root); myAir(0, me.root.position);
   /* from inside, the skin is seen from its back too: the hull is its own wall, its windows and door frame where they are */
   { const DS = new Map(); me.root.traverse((o) => { if (!o.isMesh || o.material.transparent) return; if (!DS.has(o.material)) { const m = o.material.clone(); m.side = THREE.DoubleSide; DS.set(o.material, m); } o.material = DS.get(o.material); }); }
   me.disc.material = me.disc.material.clone(); me.disc.material.opacity = 0.05; me.root.traverse((o) => { if (o.isMesh && o.material.color && o.material.color.getHex() === 0x3c4434) o.material.color.set(0x55584c); }); /* our own copies: a softer rotor blur, seat cloth that does not go black in the shade */

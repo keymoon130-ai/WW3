@@ -158,7 +158,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
       tmp.push(...warmZoo());
       S.later(3, () => { for (const r of tmp) if (r && r.parent) { r.parent.remove(r); r.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); } });
       /* and their far bodies (soldier LOD level 3, port arms and aiming): baked now, not when the first man walks past the line */
-      try { bgReset(); for (const [st, o] of kinds) for (const aim of [false, true]) for (const lite of [true, false]) bgBatch(st, st === 'kpa', 0, { armband: st.startsWith('enemy'), heavy: !!o.heavy, lite, aim }); if (m.act > 1 || /^m(7|8|9|1)/.test(m.id)) skyTrInit(); /* the smoke lines in the sky */ } catch (e) { /* a look the far body cannot bake: built when first needed */ } }
+      try { bgReset(); for (const [st, o] of kinds) for (const aim of [false, true]) for (const lite of [true, false]) bgBatch(st, st === 'kpa', 0, { armband: st.startsWith('enemy'), heavy: !!o.heavy, lite, aim }); if (m.act > 1 || /^m(7|8|9|1)/.test(m.id)) skyTrInit(); ribInit(); /* the smoke lines in the sky */ } catch (e) { /* a look the far body cannot bake: built when first needed */ } }
     await preloadScene(tok); if (tok !== G.token) return;
     $('loading').hidden = true; $('hud').hidden = false; G.loading = false; lockPointer();
     S.later(0.25, warmShaders); S.later(2.5, warmShaders); /* what the first scenes add */

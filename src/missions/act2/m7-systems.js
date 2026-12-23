@@ -225,8 +225,8 @@ function m7BridgeHelis(S, mine) {
   /* over the bridge: it comes apart in the air, burning pieces thrown out and down (they bounce off the steel, never through it) */
   const breakUp = (v) => { v.falling = false; v.m.root.visible = false; explode(v.pos.clone(), { noPlayer: true, size: 4.2, dmg: 0, vdmg: 0, radius: 1 }); FX.explosion(v.pos.clone().add(v3(0, 1.5, 0)), 3);
     flashLight(v.pos.clone(), 0xffa050, 160, 110, 0.5); G.shake += 0.5;
-    const geo = new THREE.BoxGeometry(1, 1, 1), m = mat('burnt', { color: 0x1d1b19, rough: 1 });
-    for (let i = 0; i < 7; i++) { const sz = i === 0 ? [1.6, 1.1, 3.2] : [rand(0.4, 1.1), rand(0.2, 0.6), rand(0.6, 1.6)], me = new THREE.Mesh(geo, m); me.scale.set(...sz); me.position.copy(v.pos); me.castShadow = true; G.world.add(me);
+    const m = mat('skyDeb2', { map: 'rust', color: 0x8f867c, rough: 0.85, metal: 0.15 });
+    for (let i = 0; i < 7; i++) { const sz = i === 0 ? [1.9, 1.6, 3.2] : [rand(0.5, 1.2), rand(0.5, 0.9), rand(0.7, 1.7)], me = new THREE.Mesh(debGeo('plate'), m); me.scale.set(...sz); me.position.copy(v.pos); me.castShadow = true; G.world.add(me);
       const vel = v.vel.clone().multiplyScalar(0.5).add(v3(rand(-1, 1) * 14 + Math.sign(v.pos.x || 1) * 6, rand(2, 9), rand(-1, 1) * 10));
       B.chunks.push({ me, vel, spin: v3(rand(-4, 4), rand(-4, 4), rand(-4, 4)), r: Math.max(...sz) * 0.5, fire: i < 3 ? addEmitter(me.position.clone(), 'fire', 0.9, 20, 6) : null, t: 0 }); }
     v.remove(); };

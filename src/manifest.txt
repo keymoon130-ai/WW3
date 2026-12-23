@@ -7,6 +7,7 @@ engine/04b-art.js
 engine/05-state-collision.js
 engine/05b-sky.js
 engine/06-particles.js
+engine/06b-smoke-ribbon.js
 engine/07-environment.js
 engine/07b-view.js
 engine/08-audio.js
@@ -32,6 +33,7 @@ models/05f-blackhawk.js
 models/05g-supercobra.js
 models/05h-chinook.js
 models/05i-blackhawk-ride.js
+models/05k-cabin-seats.js
 models/05j-apache.js
 models/05d-airkit.js
 models/05d-osprey.js

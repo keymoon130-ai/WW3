@@ -158,6 +158,7 @@ python build.py                  # (Windows) / python3 build.py
 | `src/engine/04-materials.js` | 절차적 텍스처 `tex(name)`(캔버스로 그림), 재질 `mat(key, o)`, `MATS`, `TX`, `undither` |
 | `src/engine/04b-art.js` | **아트 오버라이드**(작업실 값 적용): `ART_BAKED`, `ART`, 모델 부품 번호 매기기 |
 | `src/engine/05-state-collision.js` | 게임 상태 `G`, 충돌체 `addCollider`, `moveCircle`, `floorAt`, `probeFree`, `rayWorld` |
+| `src/engine/06b-smoke-ribbon.js` | 연기 꼬리·비행운: 이어진 띠 `ribbon(키, 위치, 옵션)`, `ribbonAB(a, b, 옵션)`. 날아가는 것의 연기는 덩어리 말고 이걸로 |
 | `src/engine/06~08` | 파티클·FX, 지형(`buildTerrain`, `buildMountains`), 오디오(`SFX`, `AU`) |
 | `src/entities/02-soldier-mesh.js` | 병사 메시 `makeSoldierMesh(style, o)` |
 | `src/entities/03-actor.js` | 병사 AI `Actor` (아군·적·민간인) |

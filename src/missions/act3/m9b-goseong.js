@@ -28,7 +28,7 @@ function gsShipAim() { const z = rand(-760, -560); let x = rand(-420, 420); if (
 function gsRocket(from, to, onHit, sp = 70) {
   const m = new THREE.Mesh(PROJ_MESH.rocket, mat('gunM', { color: 0x1a1b1c })); m.position.copy(from); G.world.add(m); const L = from.distanceTo(to); let t = 0;
   SFX.shot('rpg', from); FX.muzzle(from, to.clone().sub(from).normalize(), 2); for (let i = 0; i < 10; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-1.5, 1.5), vy: rand(0, 1.5), vz: rand(-1.5, 1.5), life: 1.6, size: 0.6, size1: 2.4, alpha: 0.5, color: [0.78, 0.77, 0.74] });
-  G.updaters.push((dt) => { t += dt; const k = Math.min(1, t * sp / L); const p = from.clone().lerp(to, k); p.y += Math.sin(k * Math.PI) * 0.6; m.position.copy(p); m.lookAt(to); FX.smokeTrail(p, 1.2); particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.06, size: 0.7, color: [1, 0.7, 0.3] });
+  G.updaters.push((dt) => { t += dt; const k = Math.min(1, t * sp / L); const p = from.clone().lerp(to, k); p.y += Math.sin(k * Math.PI) * 0.6; m.position.copy(p); m.lookAt(to); FX.smokeTrail(p, 1.2, m); particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.06, size: 0.7, color: [1, 0.7, 0.3] });
     if (k >= 1 || G.mode !== 'play') { G.world.remove(m); if (k >= 1) onHit(to); return true; } });
 }
 /* the lead tank killed in the street: the hit, the turret thrown off, the ammunition cooking off, the fire and the black smoke */
@@ -616,7 +616,7 @@ async function gsBlow(S, onSpan) {
     // a little bounce and settle
     S.tween(0.5, (k) => { pv.rotation.z = dir * drop * (1 - Math.sin(k * Math.PI) * 0.05); }); });
   // burning debris thrown out far, each with its smoke, some landing in the town
-  for (let i = 0; i < 34; i++) { const m = new THREE.Mesh(boxGeo(rand(0.6, 2.2), rand(0.4, 1.2), rand(0.6, 2.4)), i % 3 ? MT.concreteD() : MT.burnt()); m.position.set(GS.pier0 + rand(-6, 6), rand(base.y + 2, GS.deck), GS.VZ + rand(-6, 6)); m.castShadow = true; G.world.add(m);
+  for (let i = 0; i < 34; i++) { const m = new THREE.Mesh(debGeo(i % 3 ? 'lump' : 'plate'), i % 3 ? MT.concreteD() : mat('skyDeb2', { map: 'rust', color: 0x8f867c, rough: 0.85, metal: 0.15 })); m.scale.set(rand(0.7, 2.3), rand(0.5, 1.3), rand(0.7, 2.4)); m.position.set(GS.pier0 + rand(-6, 6), rand(base.y + 2, GS.deck), GS.VZ + rand(-6, 6)); m.castShadow = true; G.world.add(m);
     const vel = v3(rand(-28, 28), rand(10, 34), rand(-10, 30)), sp = v3(rand(-4, 4), rand(-4, 4), rand(-4, 4)), fire = Math.random() < 0.5;
     G.updaters.push((dt) => { vel.y -= 16 * dt; m.position.addScaledVector(vel, dt); m.rotation.x += sp.x * dt; m.rotation.y += sp.y * dt; m.rotation.z += sp.z * dt; if (fire) { FX.smokeTrail(m.position, 2.2); particle({ add: true, x: m.position.x, y: m.position.y, z: m.position.z, life: 0.15, size: 1.2, color: [1, 0.6, 0.25] }); }
       const gy = G.groundAt(m.position.x, m.position.z); if (m.position.y < gy + 0.3 && vel.y < 0) { m.position.y = gy + 0.3; FX.dust(m.position, 8, [0.5, 0.47, 0.43], 0.8); if (fire) addEmitter(m.position.clone(), 'fire', 0.5, 10, 20); return true; } if (G.mode !== 'play') return true; }); }

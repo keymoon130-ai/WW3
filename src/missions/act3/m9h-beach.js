@@ -106,16 +106,61 @@ function gbFront() {
 function gbSign(s) { const o = s.pv, tok = G.token; let t = 0, w = 0; SFX.metal(o.position); G.updaters.push((dt) => { if (G.token !== tok) return true; t += dt; w += (-9 * Math.cos(o.rotation.z) - w * 1.6) * dt; o.rotation.z += w * dt; if (t > 1.5) { gbToss(o, v3(0.4, 0.4, 1.4), 0.1, -Math.PI / 2); return true; } }); }
 
 /* a man the scene walks itself: to a place that may be moving (behind the ACV), stooped, his feet at the speed he goes; or down on his back */
+/* room round the player: a man of ours nearer than `room` eases away. Against the sea wall he slides along it (never into the concrete), stopping
+   short of the next man; elsewhere he steps back unless something solid is behind him */
+function gbRoom(a, room, dt) {
+  const p = a.pos, x = p.x - P.pos.x, z = p.z - P.pos.z, d = Math.hypot(x, z); if (d >= room || d < 0.01) return; const q = (room - d) * Math.min(1, dt * 3.5) + (d < 0.7 ? (0.7 - d) * Math.min(1, dt * 9) : 0);
+  if (p.z < -25.2 && p.z > -27 && gbWallAt(p.x)) { const g = x < 0 ? -1 : 1, n = p.x + g * q; if (gbWallAt(n + g * 0.4) && !G.actors.some((b) => b !== a && b.alive && Math.abs(b.pos.z - p.z) < 1 && (b.pos.x - p.x) * g > 0 && Math.abs(b.pos.x - n) < 0.75)) p.x = n; return; }
+  const t = p.clone(); moveCircle(t, x / d * q, z / d * q, 0.3, p.y, 1.6); if (Math.hypot(t.x - p.x, t.z - p.z) < q * 1.5 + 0.01) { p.x = t.x; p.z = t.z; }
+}
 function gbMate(a, slot) {
   const s = { slot, mode: 'go', q: 0, v: 0, w: 0, cr: 0.6, aim: 0, dx: 0, dz: -1 }; a.follow = null; a.route = null; a.goal = null; a.goTo = null; a.leading = false; a.hold = true; a.noShoot = true; a.act = null; a.mate = s;
   a.puppet = (a, dt) => { const m = a.m, p = a.pos;
-    if (s.mode === 'go') { const T = s.slot(), dx = T.x - p.x, dz = T.z - p.z, d = Math.hypot(dx, dz), want = d < 0.18 ? 0 : Math.min(s.max || 4.9, d * 2.4); s.v = damp(s.v, want, want > s.v ? 4 : 7, dt); if (d > 0.05) { const st = Math.min(d, s.v * dt); s.dx = damp(s.dx, dx / d, 9, dt); s.dz = damp(s.dz, dz / d, 9, dt); p.x += dx / d * st; p.z += dz / d * st; }
-      const px = p.x - P.pos.x, pz = p.z - P.pos.z, pd = Math.hypot(px, pz); if (pd < 0.7 && pd > 0.01) { p.x += px / pd * (0.7 - pd); p.z += pz / pd * (0.7 - pd); }
-      const wy = s.v > 1.3 ? Math.atan2(-s.dx, -s.dz) : T.yaw ?? a.yaw; a.yaw += angDiff(a.yaw, wy) * Math.min(1, dt * 7); s.w += dt * (s.v > 0.15 ? 3.4 + s.v * 1.7 : 0); s.cr = damp(s.cr, s.up ? 0.12 : d < 1.6 ? (s.low ? 1 : 0.85) : 0.25, 5, dt); }
-    p.y = G.groundAt(p.x, p.z); const q = smooth(s.q); m.root.position.set(p.x, p.y + q * 0.16, p.z); m.root.rotation.set(q * 1.42, a.yaw, q * 0.12); a.lastPos.copy(p); a.walk = s.w;
+    if (a.reloadT > 0) a.reloadT -= dt; if (a.talkT > 0) a.talkT -= dt; a.fireCd = 1; const room = s.near ?? 1.35;
+    if (s.mode === 'go') { const T = s.slot(); { const x = T.x - P.pos.x, z = T.z - P.pos.z, q = Math.hypot(x, z); if (q < room && T.z < -25.2 && gbWallAt(T.x)) T.x = P.pos.x + (p.x < P.pos.x ? -1 : 1) * Math.sqrt(room * room - z * z); else if (q < room) { const b = q > 0.05 ? [x / q, z / q] : [1, 0]; T.x = P.pos.x + b[0] * room; T.z = P.pos.z + b[1] * room; } } /* his place is never on top of ours */
+      const dx = T.x - p.x, dz = T.z - p.z, d = Math.hypot(dx, dz), want = d < 0.18 ? 0 : Math.min(s.max || 4.9, d * 2.4); s.v = damp(s.v, want, want > s.v ? 4 : 7, dt); if (d > 0.05) { const st = Math.min(d, s.v * dt); s.dx = damp(s.dx, dx / d, 9, dt); s.dz = damp(s.dz, dz / d, 9, dt); p.x += dx / d * st; p.z += dz / d * st; }
+      gbRoom(a, room, dt);
+      const wy = s.v > 1.3 ? Math.atan2(-s.dx, -s.dz) : T.yaw ?? a.yaw; a.yaw += angDiff(a.yaw, wy) * Math.min(1, dt * 7); s.w += dt * (s.v > 0.15 ? 3.4 + s.v * 1.7 : 0); s.d = d; if (s.w2 && d < 0.6) gbWallTick(a, s, dt); else s.cr = damp(s.cr, s.up ? 0.12 : d < 1.6 ? (s.low ? 1 : 0.85) : 0.25, 5, dt); }
+    p.y = G.groundAt(p.x, p.z); const q = smooth(s.q); m.root.position.set(p.x, p.y + q * 0.16 - (s.w2 ? s.w2.sink : 0), p.z); m.root.rotation.set(q * 1.42, a.yaw, q * 0.12); a.lastPos.copy(p); a.walk = s.w; a.crouch = s.cr;
     poseSoldier(m, { moving: s.mode === 'go' && s.v > 0.25, speed: s.v, walk: s.w, crouch: s.mode === 'go' ? s.cr : s.dcr ?? 0.7, aim: s.mode === 'go' ? s.aim : 0, recoil: s.rec || 0, pitch: s.pitch || 0 }, dt); s.rec = damp(s.rec || 0, 0, 14, dt);
-    if (s.mode === 'down') { m.torso.rotation.x = -0.34 * q + Math.sin(G.time * 5.2) * 0.03; if (m.head) m.head.rotation.x = -0.3 * q; } else if (m.head) m.head.rotation.x = damp(m.head.rotation.x, 0, 6, dt); };
+    if (s.mode === 'down') { m.torso.rotation.x = -0.34 * q + Math.sin(G.time * 5.2) * 0.03; if (m.head) m.head.rotation.x = -0.3 * q; } else if (s.w2) { const e = s.w2.deep; if (e > 0.01) { /* right down: sat on his heel, the other knee up */ const L = (o, u, v) => { o.rotation.x = lerp(u, v, e); }; const c = s.cr; m.hips.position.y = lerp(m.hips.position.y, 0.41, e); L(m.legL, 1.45 * c, 1.92); L(m.kneeL, -1.5 * c, -1.95); L(m.legR, 0.12 * c, 0.74); L(m.kneeR, -1.7 * c, -2.2); }
+      m.torso.rotation.x = s.w2.lean; if (m.head) { m.head.rotation.x = s.w2.nod; m.head.rotation.y = s.w2.look; } } else if (m.head) m.head.rotation.x = damp(m.head.rotation.x, 0, 6, dt);
+    if (a.act || a.reloadT > 0 || a.talkT > 0) actPose(a, dt); };
   return s;
+}
+/* where the sea wall stands (gsSeafront's own pieces) */
+const gbWallAt = (x) => { const c = Math.floor((x + 260) / 6) * 6 - 257; return ![[-44, -20], [-9, 9], [30, 54]].some(([a, b]) => c > a && c < b); };
+/* a man at the wall: down behind it with his shoulder or his back to the concrete; gathers himself, comes up over the top, a burst or two at
+   the roofs, down again. His neighbour stays down while he is up */
+function gbWallMan(a, x) {
+  const s = gbMate(a, () => ({ x, z: -26.08 + s.w2.dz, yaw: s.w2.yaw })), back = Math.random() < 0.3; s.max = 4.6; s.low = true;
+  s.w2 = { x, st: 'low', t: rand(0.3, 2.6), sp: rand(0.8, 1.25), cy: rand(-0.4, 0.4), back, yaw: 0, dz: rand(0, 0.12), lean: -0.05, nod: 0, look: 0, sink: 0, deep: 0, n: 0, cd: 0, tg: null, ph: rand(0, TAU) }; if (back) s.w2.yaw = Math.PI + s.w2.cy; else s.w2.yaw = s.w2.cy; return s;
+}
+function gbWallTick(a, s, dt) {
+  const w = s.w2, near = G.shake > 0.55; w.t -= dt * w.sp; let cr = 1, lean = w.back ? 0.16 : -0.4, nod = w.back ? -0.12 : 0.1, sink = 0.05, deep = 1, aim = 0, k = 7;
+  const peers = () => G.actors.some((b) => b !== a && b.alive && b.mate && b.mate.w2 && (b.mate.w2.st === 'up' || b.mate.w2.st === 'ready') && Math.abs(b.pos.x - a.pos.x) < 3.4);
+  if (w.st === 'low') { w.look = damp(w.look, 0.5 * Math.sin(G.time * 0.7 * w.sp + w.ph) * (w.back ? 1 : 0.6), 3, dt); lean += 0.03 * Math.sin(G.time * 2.6 * w.sp + w.ph); /* breathing hard, looking along the wall */ if (near) { lean = -0.62; nod = -0.25; w.t = Math.max(w.t, 0.4); }
+    if (w.t <= 0) { if (a.reloadT > 0 || peers()) w.t = rand(0.3, 0.9); else if (w.back) { w.back = false; w.yaw = w.cy; w.t = 0.7; } else { w.st = 'ready'; w.t = 0.42; w.tg = gbWallFoe(a); } } }
+  else if (w.st === 'ready') { cr = 0.86; lean = -0.3; nod = 0.22; sink = 0.02; deep = 0.35; aim = 0.35; w.look = damp(w.look, 0, 8, dt); if (w.tg) w.yaw = clamp(angDiff(0, Math.atan2(-(w.tg.pos.x - a.pos.x), -(w.tg.pos.z - a.pos.z))), -0.8, 0.8); if (w.t <= 0) { w.st = 'up'; w.t = G.gb && !G.gb.done ? rand(0.9, 1.6) : rand(1.6, 2.8); w.cd = 0.34; w.n = randi(3, 5); } }
+  else { cr = 0.46; deep = 0; lean = clamp(s.pitch || 0, -0.2, 0.5) * 0.8 - 0.1; nod = 0; sink = 0; aim = 1; k = 9; w.look = damp(w.look, 0, 9, dt); const T = w.tg; if (T && T.alive === false) w.tg = gbWallFoe(a);
+    if (T) { const c = T.chest(v3()); s.pitch = Math.atan2(c.y - a.pos.y - 1.35, Math.hypot(c.x - a.pos.x, c.z - a.pos.z)); if ((w.cd -= dt) <= 0 && s.cr < 0.5 && w.t > 0.1) { a.shoot(T); s.rec = 1; w.cd = --w.n > 0 ? 0.11 : (w.n = randi(3, 5), rand(0.35, 0.6)); } }
+    if (w.t <= 0 || near || a.reloadT > 0 || !T) { w.st = 'low'; w.t = rand(1.3, 3.4); w.cy = rand(-0.45, 0.45); w.yaw = w.cy; w.back = Math.random() < 0.25; if (w.back) w.yaw = Math.PI + w.cy; s.pitch = 0; } }
+  s.cr = damp(s.cr, cr, k, dt); s.aim = damp(s.aim, aim, 8, dt); w.lean = damp(w.lean, lean, w.st === 'up' ? 8 : 6, dt); w.nod = damp(w.nod, nod, 5, dt); w.sink = damp(w.sink, sink, 7, dt); w.deep = damp(w.deep, deep, w.st === 'low' ? 6 : 8, dt);
+}
+/* what he comes up to shoot at: a man he can see from up there, else the guns on the roofs */
+function gbWallFoe(a) {
+  const e = v3(a.pos.x, a.pos.y + 1.45, a.pos.z), L = aliveEnemies().filter((q) => q.pos.z < -30 && q.pos.z > -90 && Math.abs(q.pos.x - a.pos.x) < 45), n = L.length; for (let i = 0; i < Math.min(5, n); i++) { const q = L.splice(randi(0, L.length - 1), 1)[0]; if (q && hasLOS(e, q.chest(v3()))) return q; }
+  const g = ((G.gb && G.gb.guns) || []).filter((q) => !q.dead), p = g.length ? pick(g).p.clone() : v3(a.pos.x + rand(-14, 14), 7, -47); return { alive: true, pos: p, chest: (o) => o.copy(p) };
+}
+/* every man of ours who has got up the sand takes a place of his own along the wall, clear of ours and Lopez' */
+function gbWallKeep(S) {
+  const tok = G.token, SP = new Map(), taken = (x, a) => [...SP].some(([b, q]) => b !== a && b.alive && Math.abs(q - x) < 1.7);
+  const place = (a) => { let best = null, bd = 1e9; for (let i = -14; i <= 14; i++) { const x = a.pos.x + i * 0.9; if (!gbWallAt(x - 0.7) || !gbWallAt(x + 0.7) || (x > 11.2 && x < 16.2) || taken(x, a)) continue; const d = Math.abs(i); if (d < bd) { bd = d; best = x; } } return best; };
+  G.updaters.push((dt) => { if (G.token !== tok || (G.gb && G.gb.done)) return true; for (const a of G.actors) if (a.alive && a.team === 'ally' && !a.mate) gbRoom(a, 1.35, dt); });
+  S.every(0.35, () => { if (G.token !== tok || (G.gb && G.gb.done)) return true;
+    for (const a of G.actors) { if (!a.alive || a.team !== 'ally' || a.mate || a.route || a === S.sq.lopez || a.pos.z > -18.5 || a.pos.z < -26.9 || a.o.passive) continue;
+      if (!SP.has(a)) { const x = place(a); if (x == null) continue; SP.set(a, x); a._wt = G.time; } const x = SP.get(a), d = Math.hypot(a.pos.x - x, a.pos.z + 26.1), far = a.pos.distanceTo(P.pos) > 48;
+      a.hold = true; a.goal = null; a.follow = null; if (d > 1.6 && G.time - a._wt < 9) { a.goTo = v3(x, 0, -25.9); a.wantCrouch = false; } else { a.goTo = null; if (far) { a.wantCrouch = true; a.noShoot = true; if (a.state === 'combat') a.state = 'idle'; } else if (d < 3) gbWallMan(a, x); } } });
 }
 function gbFree(a) { a.puppet = null; a.mate = null; a.m.root.rotation.x = a.m.root.rotation.z = 0; a.home = a.pos.clone(); a.lastPos.copy(a.pos); a.hold = false; a.noShoot = false; a.goal = null; a.state = 'idle'; }
 
@@ -156,13 +201,13 @@ async function gbBeach(S) {
   /* the two gunships built and drawn once now, deep under the sand while the eyes are still swimming: their first pass came with a 50 ms stop */
   for (let i = 0; i < 2; i++) S.later(0.15 + i * 0.2, () => { const m = makeSuperCobra(), C = [], L = []; m.root.userData.noGuard = true; m.root.position.set(P.pos.x, -70, P.pos.z - 30); m.root.traverse((o) => { if (o.isLOD) { L.push(o); o.autoUpdate = false; for (const q of o.levels) q.object.visible = true; } if (o.frustumCulled) { C.push(o); o.frustumCulled = false; } }); G.world.add(m.root); S.later(0.12, () => { G.world.remove(m.root); for (const o of C) o.frustumCulled = true; for (const o of L) o.autoUpdate = true; m.root.userData.noGuard = false; airPool('cobraus').push(m); }); });
   /* ---- the front ---- */
-  const { F, guns, B, sm } = gbPrep();
+  const { F, guns, B, sm } = gbPrep();  clodInit();
   for (const [x, L] of [[-30, 6], [18, 6], [44, 5], [-58, 5]]) sandbags(x, -45.2, L, 0);
   for (let i = 0; i < (flew ? 7 : 14); i++) { const x = rand(-70, 80); if (Math.abs(x) < 8) continue; enemy(x, -45 - rand(0, 1.5), { tag: 'sea', hold: Math.random() < 0.6, view: 140, crouch: Math.random() < 0.6, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' }); }
   const roof = gsRoofMen('sea', -60, -47, 66, -47, 13, { r: 14 }); gsRoofMen('v1', 0, -60, 0, -120, 8, { r: 18 }); for (let i = 0; i < 8; i++) enemy(pick([-1, 1]) * rand(4.5, 6), rand(-62, -118), { tag: 'v1', hold: Math.random() < 0.5, view: 110, crouch: true });
   const pr = S.pressure({ from: [[-30, -112], [26, -110], [-60, -96], [60, -100], [0, -140], [-45, -150], [45, -150]], to: () => [rand(-50, 50), rand(-60, -48)], tag: 'sea', max: 12, every: 1.6, heavy: 0.2, style: 'enemy2' });
   if (!flew) for (let i = 0; i < 12; i++) { let x = rand(-110, 120); if (Math.abs(x - 4) < 17) x += 38; beachRun(ally(x, rand(-4, 10), { style: 'usmc', hp: 110 }), -22); }
-  const mortars = S.every(2.4, () => { if (P.pos.z < -30) return; for (let k = 0; k < 8; k++) { const q = v3(P.pos.x + rand(-46, 46), 0, rand(-22, 20)); if (Math.hypot(q.x - P.pos.x, q.z - P.pos.z) < 14 || [lo, ...GS_FOL.map((n) => S.sq[n])].some((a) => a && Math.hypot(a.pos.x - q.x, a.pos.z - q.z) < 7)) continue; q.y = G.groundAt(q.x, q.z); explode(q.clone().add(v3(0, 0.4, 0)), { radius: 5, dmg: 40, size: 1.4, noPlayer: true }); flashLight(q.clone().add(v3(0, 2, 0)), 0xffa050, 55, 90, 0.25); return; } });
+  const mortars = S.every(2.4, () => { if (P.pos.z < -30) return; for (let k = 0; k < 8; k++) { const q = v3(P.pos.x + rand(-46, 46), 0, rand(-22, 20)); if (Math.hypot(q.x - P.pos.x, q.z - P.pos.z) < 14 || [lo, ...GS_FOL.map((n) => S.sq[n])].some((a) => a && Math.hypot(a.pos.x - q.x, a.pos.z - q.z) < 7)) continue; q.y = G.groundAt(q.x, q.z); explode(q.clone().add(v3(0, 0.4, 0)), { radius: 5, dmg: 40, size: 1.4, noPlayer: true }); sandClods(q, 9, 1.1); flashLight(q.clone().add(v3(0, 2, 0)), 0xffa050, 55, 90, 0.25); return; } });
   const ospr = S.every(11, () => { const x = rand(-150, 170), y = rand(60, 90); for (let k = 0; k < 2; k++) S.later(k * rand(0.7, 1.4), () => airPass('osprey', [x + k * 34, y + k * 8, 640], [x + rand(-120, 120), y + 24, -1200], { speed: rand(40, 46), tilt: 0.9 })); });
 
   /* ---- the hovercraft put the K2s ashore; the first pair comes up to the gaps in the wall, shelling the town, and waits there for the charge ---- */
@@ -172,7 +217,7 @@ async function gbBeach(S) {
     const [a, b] = hov; K.list = [off(a, -3, [[-32.5, -21]], [[-30, -31], [-12, -37], [-1, -47], [-1, -58]]), off(b, 3, [[42.5, -21]], [[41, -31], [16, -38], [1, -46]])]; for (const v of K.list) S.every(0.5, () => { if (v.pos.z < -24) { v.o.yFn = null; return true; } }); G.gsT = { tok, list: K.list };
     S.later(6, () => { const bt = [off(a, 3, [], null, true), off(b, -3, [], null, true)]; for (const v of bt) v.o.anchor = true; for (const v of K.list) v.o.pass = bt; }); S.radio('한국 해병 전차', '흑표 1, 2호차 상륙. 방파제까지 올라간다. 옥상 기관총부터 치워 달라.', { dur: 3 }); });
 
-  G.gb = { tok, B, F, guns }; G.enemyNades = false; /* a grenade over the wall would make our cover a trap */
+  G.gb = { tok, B, F, guns }; gbWallKeep(S); G.enemyNades = false; /* a grenade over the wall would make our cover a trap */
 
   /* ---- the three guns ---- every round is a real line from its muzzle: into the hulk we are behind, the sand beside it, or us.
      Out of cover: about half our blood within 0.3 s, dead inside a second. ease: they have not found us yet (smoke); gap: they are on somebody else */
@@ -213,10 +258,10 @@ async function gbBeach(S) {
   /* the others: as each is out of the door and on his feet, off to his own place along the wall */
   { const at = WAY; for (const k of GS_FOL) { const a = S.sq[k]; S.later(k === 'reyes' ? 0.1 : 0.2, async () => { await within(() => a._out, 5); if (!a.alive) return; a._out = true; a.m.root.visible = true; await S.route(a, at[k].map(([x, z], i) => [x, z, { run: true, crouch: i === 1 }])); }); } }
   await within(() => lo._out, 3.5); lo._out = true; lo.m.root.visible = true;
-  { const f = [-Math.sin(P.yaw), -Math.cos(P.yaw)], sx = P.pos.x + f[0] * 1.25, sz = P.pos.z + f[1] * 1.25, m = gbMate(lo, () => ({ x: sx, z: sz, yaw: Math.atan2(-(P.pos.x - lo.pos.x), -(P.pos.z - lo.pos.z)) })); m.max = 5.4; await within(() => Math.hypot(lo.pos.x - sx, lo.pos.z - sz) < 0.4, 3); }
+  { const f = [-Math.sin(P.yaw), -Math.cos(P.yaw)], sx = P.pos.x + f[0] * 1.25, sz = P.pos.z + f[1] * 1.25, m = gbMate(lo, () => ({ x: sx, z: sz, yaw: Math.atan2(-(P.pos.x - lo.pos.x), -(P.pos.z - lo.pos.z)) })); m.max = 5.4; m.near = 0.7; await within(() => Math.hypot(lo.pos.x - sx, lo.pos.z - sz) < 0.4, 3); }
   S.sayBg('로페즈 중위', '콜! 일어나라! 엄폐해!', { dur: 2.2 }); { const y0 = P.yaw, p0 = P.pitch; S.tween(0.5, (k) => { P.yaw = y0 + angDiff(y0, Math.atan2(-(lo.pos.x - P.pos.x), -(lo.pos.z - P.pos.z))) * smooth(k); P.pitch = lerp(p0, 0.24, smooth(k)); }); }
   await S.wait(0.35); handsSet('reach'); await S.tween(0.45, (k) => { HANDS.k = smooth(k); }); G.shake += 0.15; SFX.melee && SFX.step(false); await S.tween(0.75, (k) => { const e = smooth(k); P.prone = 0.7 * (1 - e); P.pitch = lerp(0.24, 0.02, e); HANDS.k = 1 - e * 0.6; }); P.prone = 0; handsSet(null); P.locked = false; P.noFire = false; P.switchT = 0.4;
-  t1 = G.time; ease = 6.6;
+  t1 = G.time; ease = 6.6; if (lo.mate) lo.mate.near = 1.35;
   /* Reyes' smoke between us and the town: the one free run */
   S.sayBg('레예스 상병', '연막! 연막 친다!', { dur: 1.4 }); { let n = 0, t = 0; G.updaters.push((dt) => { t += dt; if (G.token !== tok || t > 4.6) return true; if ((n -= dt) > 0) return; n = 0.05; skyPuff(v3(rand(-3, 17), rand(0.6, 3), rand(-13, -9)), { v: v3(rand(0.4, 1.6), rand(0.2, 0.9), rand(-0.3, 0.5)), life: rand(4.5, 7), s0: 1.8, s1: 7, c: [0.5, 0.49, 0.46], a: 0.5 }); }); }
   } else { t1 = G.time; ease = 1.5; const q = [null, A1, B1, W1][st]; S.player(q[0], q[1], 0); P.crouchOn = st > 2; const w = [null, A2, B2, W2][st]; lo.pos.set(w[0], G.groundAt(w[0], w[1]), w[1]); gbMate(lo, () => ({ x: w[0], z: w[1], yaw: 0 })); for (const k of GS_FOL) { const a = S.sq[k], e = WAY[k][2]; a.pos.set(e[0], G.groundAt(e[0], e[1]), e[1]); a.lastPos.copy(a.pos); a.wantCrouch = true; } }
@@ -229,7 +274,7 @@ async function gbBeach(S) {
   /* the ACV that goes up ahead */
   const killB = (quick) => { const v = B; if (!v.alive) return; v.alive = false; v.cs = 0; v.path = null; v.diedAt = G.time; if (v.snd) { v.snd.stop(); v.snd = null; } v.sndKind = null; if (v.col) { removeCollider(v.col); v.col = null; } const y = G.groundAt(HB.x, HB.z), r = v.m.root; r.rotation.order = 'YXZ'; const f = v.pos.clone(), w0 = v.yaw; gbHulkCols(HB);
     const set = (k) => { v.pos.set(lerp(f.x, HB.x, k), y, lerp(f.z, HB.z, k)); v.yaw = w0 + angDiff(w0, HB.yaw) * k; r.position.set(v.pos.x, y - 0.14 * k + Math.sin(Math.min(1, k * 1.7) * Math.PI) * 0.4, v.pos.z); r.rotation.set(-0.04 * k, v.yaw, 0.07 * k + Math.sin(k * 16) * 0.05 * (1 - k)); }; if (quick) { set(1); G.gb.sm = gbBurn(v.m, HB); v.m.turret.visible = false; return; }
-    const c = v3(f.x, y + 1.8, f.z); S.tween(1.0, (k) => set(1 - (1 - k) * (1 - k)), (k) => k); FX.explosion(c, 3.6); SFX.explosion(c, 3.6, false); flashLight(c.clone().add(v3(0, 3, 0)), 0xffa850, 240, 90, 0.7); S.white(0.3); G.shake += 1.9; skyDebris(c, v3(0, 9, 5), 12, { size: 0.8 }); SFX.ring(3.5); G.ringT = 0; S.blur(2.2, 0.1); S.later(0.25, () => S.blur(0, 1.6));
+    const c = v3(f.x, y + 1.8, f.z); S.tween(1.0, (k) => set(1 - (1 - k) * (1 - k)), (k) => k); FX.explosion(c, 3.6); SFX.explosion(c, 3.6, false); flashLight(c.clone().add(v3(0, 3, 0)), 0xffa850, 240, 90, 0.7); S.white(0.3); G.shake += 1.9; skyDebris(c, v3(0, 9, 5), 12, { size: 0.8 }); sandClods(c.clone().setY(y), 22, 1.5); SFX.ring(3.5); G.ringT = 0; S.blur(2.2, 0.1); S.later(0.25, () => S.blur(0, 1.6));
     for (let i = 0; i < 46; i++) particle({ add: i < 20, x: c.x, y: c.y, z: c.z, vx: rand(-11, 11), vy: rand(3, 17), vz: rand(-9, 11), life: rand(0.7, 2), size: rand(0.8, 2.6), size1: rand(2, 6), alpha: 0.9, color: i < 20 ? [1, 0.6, 0.25] : [0.16, 0.14, 0.12], grav: 8, drag: 0.7 });
     if (v.m.turret) { const w = v.m.turret; G.world.attach(w); w.traverse((q) => { if (q.isMesh) q.material = q.geometry.attributes.color ? MATS.gbBurn : MT.burnt(); }); gbToss(w, v3(-3.4, 10, -2), 0.34, 1.9); } S.later(0.12, () => { G.gb.sm = gbBurn(v.m, HB); }); for (let i = 0; i < 4; i++) S.later(1.4 + i * rand(0.6, 1.1), () => { const q = v3(HB.x + rand(-1, 1), y + 2.6, HB.z + rand(-1, 1)); FX.explosion(q, 0.6); SFX.explosion(q, 0.5); }); };
   if (st < 2) { S.cp(1); S.obj('장갑차 뒤에 숨어서 틈 기다리기'); B.path = [v3(-8.5, 0, -2), v3(-5.2, 0, -10.5), v3(1.4, 0, -15.4)]; B.pi = 0; B.speed = 6.2; ease = Math.min(ease, 0.6);
@@ -273,7 +318,7 @@ async function gbBeach(S) {
   /* the lead tank goes in ahead of us and stays ahead, the second in its tracks; they hold when they get too far from us */
   K.go = true; for (const v of K.list) v.o.yieldPeople = true; if (K.list.length > 1) { const [k1, k2] = K.list; S.armorPush([{ v: k1, path: [...(k1.pos.x < -24 ? [[-30, -31]] : []), [-12, -37], [-1, -47], [-1, -62], [-0.6, -94]], speed: 7 }], { lead: 17 });
     S.later(6.5, () => { if (k2.alive && G.phaseI === 1) S.armorPush([{ v: k2, path: [...(k2.pos.x > 34 ? [[41, -31]] : []), [16, -38], [1, -47], [1, -78]], speed: 6 }], { lead: 17 }); }); } /* the second cuts across the corner where we first take cover: once the men are down there it waits for those in its way */
-  SFX.cheer(P.pos.clone().add(v3(9, 0, -9)), 4); gbFree(lo); for (const k of GS_FOL) { const a = S.sq[k]; if (a && a.alive) { a.hold = false; a.route = null; } } for (const a of G.actors) if (a.alive && a.team === 'ally' && !a.hero && a.pos.z > -30 && a.pos.z < 12) S.later(rand(0, 1.8), () => { if (a.alive) S.route(a, [[clamp(a.pos.x, -7, 7) + rand(-1.5, 1.5), -29, { run: true }], [a.pos.x * 0.7, -43.6, { run: true, crouch: true }]]); });
+  SFX.cheer(P.pos.clone().add(v3(9, 0, -9)), 4); gbFree(lo); for (const a of G.actors) if (a.alive && a.team === 'ally' && a.pos.z < -18 && (a.mate && a.mate.w2 || a.noShoot && a._wt)) { if (a.mate) gbFree(a); a.hold = false; a.noShoot = false; a.goTo = null; a.wantCrouch = false; } for (const k of GS_FOL) { const a = S.sq[k]; if (a && a.alive) { a.hold = false; a.route = null; } } for (const a of G.actors) if (a.alive && a.team === 'ally' && !a.hero && a.pos.z > -30 && a.pos.z < 12) S.later(rand(0, 1.8), () => { if (a.alive) S.route(a, [[clamp(a.pos.x, -7, 7) + rand(-1.5, 1.5), -29, { run: true }], [a.pos.x * 0.7, -43.6, { run: true, crouch: true }]]); });
   const air = gsLandAir(S); S.obj('');
   await S.lead('lopez', [[7.0, -24.2, { run: true, say: ['로페즈 중위', '지금이다, 가! 전차랑 같이 들어간다!'], bg: true }], [2.5, -30, { run: true }], [4.6, -44, { run: true, crouch: true, fight: 'sea', leave: 5, fightMax: 7 }], [5, -68, { run: true, fight: 'v1', leave: 4, fightMax: 15 }], [5, -88, { crouch: true, fight: 'v1', leave: 1, fightMax: 15 }]], { follow: GS_FOL, label: '로페즈 중위를 따라 큰길로 돌격', waitDist: 18 });
   pr.stop(); S.stop(air.h); G.gsAir = null; G.hitMul = 0.75; for (const a of aliveEnemies()) if (hiddenFromView(a.pos)) a.remove();

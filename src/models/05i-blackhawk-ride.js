@@ -8,7 +8,7 @@ function bhInside(m) {
   const B = (w, h, d, q, x, y, z, rx = 0, rz = 0) => { const e = new THREE.Mesh(boxGeo(w, h, d), q); e.position.set(x, y, z); e.rotation.set(rx, 0, rz); cab.add(e); };
   for (const s of [-1, 1]) { B(0.09, 1.72, 0.09, fr, s * 1.09, 0.02, -0.76); B(0.09, 1.72, 0.09, fr, s * 1.09, 0.02, 1.02); B(0.1, 0.09, 1.86, fr, s * 1.08, 0.87, 0.13); B(0.16, 0.035, 1.8, pd, s * 1.08, -0.825, 0.13); for (const z of [1.4, 1.9, 2.4]) B(0.05, 1.7, 0.06, fr, s * 1.1, 0.02, z); }
   for (const x of [-0.6, 0, 0.6]) B(0.07, 0.05, 3.6, fr, x, 0.89, 0.6); for (const z of [0.3, 0.75]) B(0.025, 0.3, 0.025, st, 0.35, 0.72, z, 0.1, 0.05);
-  mergeLocal(cab); return cab;
+  mergeLocal(cab); bhSeats(m.root); return cab;
 }
 /* the K4 really bolted to her (2026-12-23 user: not a weapon in our hands). A swing arm hinged on the front post of the left door carries
    the pintle: folded forward along the hull it leaves the door clear to climb through; swung in, the gun stands in the middle of the

@@ -41,10 +41,11 @@ function skyPuff(p, o = {}) {
   T.aT[i * 4] = G.time; T.aT[i * 4 + 1] = o.life ?? rand(30, 90); T.aT[i * 4 + 2] = o.s0 ?? 2; T.aT[i * 4 + 3] = o.s1 ?? 14;
   const c = o.c || [0.85, 0.85, 0.86]; T.aC[i * 4] = c[0]; T.aC[i * 4 + 1] = c[1]; T.aC[i * 4 + 2] = c[2]; T.aC[i * 4 + 3] = o.a ?? 0.4; T.dirty = true;
 }
-/* a line of puffs from a to b, one every step metres (a missile trail, a contrail) */
-function skyTrail(a, b, o = {}) { const L = a.distanceTo(b), step = o.step ?? 6, n = Math.floor(L / step); if (n < 1) return false; for (let k = 1; k <= n; k++) skyPuff(_skA.lerpVectors(a, b, (k * step) / L), o); return true; }
+/* the trail from a to b: light smoke (a missile, a contrail) as one ribbon (06b), the black smoke of something falling as puffs, one every step metres */
+function skyTrail(a, b, o = {}) { if (o.c !== SMOKE_C) { ribbonAB(a, b, { id: 2, s0: (o.s0 ?? 2) * 0.55, s1: (o.s1 ?? 14) * 0.9, life: o.life, a: Math.min(0.8, (o.a ?? 0.4) * 1.9), c: o.c }); return true; } const L = a.distanceTo(b), step = o.step ?? 6, n = Math.floor(L / step); if (n < 1) return false; for (let k = 1; k <= n; k++) skyPuff(_skA.lerpVectors(a, b, (k * step) / L), o); return true; }
 const _skA = new THREE.Vector3(), _skB = new THREE.Vector3();
 function skyTrTick() {
+  ribTick();
   { const on = skyFogLive(); for (const s of [PS.add, PS.norm]) { const U = s.mat.uniforms; U.uSkyY.value = camera.position.y + 30; U.uSkyK.value = on ? SKYFOG.air : 1; } } /* sparks high up take the sky's fog (o.see) */
   const T = SKYTR; if (T.tok !== G.token || !T.pts) return; const u = T.pts.material.uniforms; u.uTime.value = G.time; u.uFogB.value = SKYFOG.puffB;
   u.uPx.value = innerHeight / (2 * Math.tan((camera.fov * Math.PI) / 360)); if (scene.fog) { u.uFogC.value.copy(scene.fog.color); u.uFogD.value = (scene.fog.density || 0) * SKYFOG.puffK; } /* thinner than the ground haze: trails high up read from afar */
@@ -52,13 +53,35 @@ function skyTrTick() {
 }
 const SMOKE_C = [0.13, 0.12, 0.11], TRAIL_C = [0.82, 0.82, 0.83], CON_C = [0.93, 0.93, 0.95], FLAK_C = [0.2, 0.19, 0.18], CON_W = [1.0, 0.98, 0.96]; /* CON_W: o.see, white against an evening sky */
 
+/* what things break into, unit sized: 'plate' torn, buckled sheet metal (now and then a bent spar), 'lump' broken concrete or a clod of
+   earth. A handful of shapes of each, made once and shared */
+const DEBG = {};
+function debGeo(kind) {
+  const L = DEBG[kind] || (DEBG[kind] = [0, 1, 2, 3, 4, 5].map((n) => {
+    const h = (x, y, z) => { const s = Math.sin(x * 12.99 + y * 78.23 + z * 37.72 + n * 9.17) * 43758.55; return s - Math.floor(s); }, q = (v) => Math.round(v * 50) / 50, spar = n > 3;
+    let g = kind === 'lump' ? new THREE.IcosahedronGeometry(0.56, 1) : spar ? new THREE.BoxGeometry(1.2, 0.2, 0.16, 5, 1, 1) : new THREE.BoxGeometry(1, 0.05, 1, 5, 1, 5); if (g.index) g = g.toNonIndexed(); const p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) { let x = p.getX(i), y = p.getY(i), z = p.getZ(i); const a = q(x), b = q(z);
+      if (kind === 'lump') { const k = 0.68 + 0.5 * h(a, q(y), b); x *= k * (1 + n * 0.07); y *= k * 0.8; z *= k; }
+      else if (spar) { y += 0.55 * x * x * (n - 3.4) + 0.1 * h(a, 0, 0); z += 0.22 * Math.sin(x * 4 + n); }
+      else { const rim = Math.max(Math.abs(x), Math.abs(z)) > 0.45, u = h(a, 1, b), w = h(a, 2, b); y += (u - 0.5) * 0.2 + 0.7 * x * z * (n % 2 ? 1 : -1) + 0.5 * Math.max(0, x + z * 0.5 - 0.15) ** 2 * (1 + n * 0.4); if (rim) { x *= 0.62 + 0.42 * w; z *= 0.62 + 0.42 * u; } else { x += (w - 0.5) * 0.1; z += (u - 0.5) * 0.1; } }
+      p.setXYZ(i, x, y, z); }
+    g.computeVertexNormals(); g.userData.keep = true; return g; })); return pick(L);
+}
+/* clods of sand and earth thrown up where a round goes in: one instanced mesh, the oldest used again; they burst into dust where they land */
+const CLOD = { N: 72, tok: -1, L: [], i: 0, m: null };
+function clodInit() { if (CLOD.tok === G.token) return; CLOD.tok = G.token; CLOD.L = []; CLOD.i = 0; const m = CLOD.m = new THREE.InstancedMesh(debGeo('lump'), mat('sandclod', { map: 'sand', color: 0xb7a78a, rough: 1 }), CLOD.N), M = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < CLOD.N; i++) m.setMatrixAt(i, M); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; G.world.add(m); }
+function sandClods(p, n = 10, s = 1) { clodInit(); const tok = G.token;
+  if (!CLOD.on || CLOD.on !== tok) { CLOD.on = tok; const M = new THREE.Matrix4(), S = v3(), C = CLOD; G.updaters.push((dt) => { if (G.token !== tok) return true; let live = 0; for (let i = 0; i < C.N; i++) { const c = C.L[i]; if (!c || c.off) continue; live++; c.v.y -= 9.8 * dt; c.p.addScaledVector(c.v, dt); c.q.multiply(c.w); if (c.p.y < G.groundAt(c.p.x, c.p.z) + c.s * 0.2 && c.v.y < 0) { c.off = true; C.m.setMatrixAt(i, M.makeScale(0, 0, 0)); FX.dust(c.p, 3, [0.6, 0.53, 0.42], 0.3 + c.s * 0.5); } else C.m.setMatrixAt(i, M.compose(c.p, c.q, S.set(c.s * c.f, c.s, c.s))); } C.m.instanceMatrix.needsUpdate = true; if (!live) { C.on = null; return true; } }); }
+  for (let k = 0; k < n; k++) { const a = rand(0, TAU), r = rand(1.5, 6.5) * s; CLOD.L[CLOD.i] = { p: p.clone().add(v3(rand(-0.6, 0.6), 0.3, rand(-0.6, 0.6))), v: v3(Math.cos(a) * r, rand(6, 13) * Math.sqrt(s), Math.sin(a) * r), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(0, 6), rand(0, 6), 0)), w: new THREE.Quaternion().setFromEuler(new THREE.Euler(rand(-0.12, 0.12), 0, rand(-0.12, 0.12))), s: rand(0.14, 0.5) * s, f: rand(0.8, 1.5) }; CLOD.i = (CLOD.i + 1) % CLOD.N; }
+}
+
 /* ---- falling wreckage: pieces of what was shot down, burning, smoking, bursting where they land (never hurting the player) ---- */
 const SKYDEB = { list: [], tok: -1, geo: null };
 function skyDebris(p, vel, n = 8, o = {}) {
   if (SKYDEB.tok !== G.token) { SKYDEB.tok = G.token; SKYDEB.list = []; }
-  SKYDEB.geo = SKYDEB.geo || new THREE.BoxGeometry(1, 1, 1); const m0 = mat('skyDeb', { color: 0x2b2926, rough: 0.8, metal: 0.3 });
+  const m0 = mat('skyDeb2', { map: 'rust', color: 0x8f867c, rough: 0.85, metal: 0.15 });
   for (let k = 0; k < n && SKYDEB.list.length < 60; k++) {
-    const sz = (o.size ?? 1) * rand(0.4, 1.6), mesh = new THREE.Mesh(SKYDEB.geo, m0); mesh.scale.set(sz * rand(0.6, 2.2), sz * rand(0.15, 0.5), sz * rand(0.6, 1.8)); mesh.position.copy(p); G.world.add(mesh);
+    const sz = (o.size ?? 1) * rand(0.4, 1.6), mesh = new THREE.Mesh(debGeo('plate'), m0); mesh.scale.set(sz * rand(0.7, 2.1), sz * rand(0.5, 1), sz * rand(0.7, 1.7)); mesh.position.copy(p); G.world.add(mesh);
     const v = vel.clone().multiplyScalar(rand(0.3, 0.9)).add(v3(rand(-14, 14), rand(-4, 12), rand(-14, 14)));
     SKYDEB.list.push({ mesh, v, w: v3(rand(-6, 6), rand(-6, 6), rand(-6, 6)), t: 0, fire: Math.random() < (o.fire ?? 0.7), lp: p.clone(), big: k === 0 && o.big });
   }
@@ -190,7 +213,7 @@ function skyJet(a, b, sp, color) {
     skyDebris(p, vel, 9, { size: 1.6, big: true, fire: 0.85 }); if (p.distanceTo(camera.position) < 2500) setGameTimeout(() => SFX.boomFar(p), p.distanceTo(camera.position) / 340);
     G.world.remove(r); if (voice) { voice.stop(); JETV.n--; voice = null; } };
   G.updaters.push((dt) => { if (!J.alive) return true; t += dt; const k = Math.min(1, (t * sp) / L); r.position.lerpVectors(a, b, k);
-    if (r.position.distanceTo(lp) > (SKYFOG.on ? 4 : 9)) { skyPuff(r.position, SKYFOG.on ? { life: rand(18, 30), s0: 6, s1: 15, c: CON_W, a: 0.3 } : { life: rand(14, 26), s0: 6, s1: 14, c: CON_C, a: 0.12 }); lp.copy(r.position); }
+    if (r.position.distanceTo(lp) > (SKYFOG.on ? 4 : 9)) { ribbon(J, r.position, SKYFOG.on ? { life: 24, s0: 3.4, s1: 13, c: CON_W, a: 0.55 } : { life: 20, s0: 3.4, s1: 12, c: CON_C, a: 0.26 }); lp.copy(r.position); }
     if (!voice && JETV.n < 2 && r.position.distanceTo(P.pos) < 1300) { voice = jetVoice(); if (voice) JETV.n++; } if (voice) voice.update(r.position, dt);
     if (k >= 1 || G.mode !== 'play') { J.alive = false; G.world.remove(r); if (voice) { voice.stop(); JETV.n--; } if (G.mode === 'play') pool.push(j); return true; } });
   return J;
