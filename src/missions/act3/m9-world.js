@@ -71,20 +71,21 @@ function ygAirliner(x, z, yaw, o = {}) {
    behind it the 교통센터, the silver stingray shell. Burning: fires along the roof, black columns of smoke */
 function ygTerminal() {
   const cx = YG.tx, cz = YG.tz, Rp = 520, arc = 1.05, N = 28; // centre of the plan circle is on the landside (−x); the building faces the runways (+x)
-  const glass = mat('ygglass', { map: 'ygGlass', color: 0xb8cad8, rough: 0.15, metal: 0.4 }), roof = mat('ygroof', { map: 'ygRoof', color: 0xffffff, rough: 0.5, metal: 0.35, side: THREE.DoubleSide }), white = mat('ygwhite', { color: 0xdfe1e2, rough: 0.6 });
+  const glass = mat('ygglass', { map: 'ygGlass', color: 0xb8cad8, rough: 0.15, metal: 0.4 }), roof = mat('ygroof', { map: 'ygRoof', color: 0xffffff, rough: 0.5, metal: 0.35, side: THREE.DoubleSide }), white = mat('ygwhite', { color: 0xdfe1e2, rough: 0.6 }), tm = ygTermMat();
   const ox = cx - Rp; // plan-circle centre
   const vault = (len, rad, m) => { const g = new THREE.CylinderGeometry(rad, rad, len, 16, 1, true, -Math.PI / 2, Math.PI); g.rotateZ(Math.PI / 2); g.scale(1, 0.32, 1); return new THREE.Mesh(g, m); }; // a half-cylinder lying along x, flattened
   for (let i = 0; i < N; i++) { const a0 = -arc / 2 + (i / N) * arc, a1 = a0 + arc / N, am = (a0 + a1) / 2, seg = Rp * (arc / N) + 0.6;
     const px = ox + Math.cos(am) * Rp, pz = cz + Math.sin(am) * Rp, rot = -am; const grp = new THREE.Group(); grp.position.set(px, YG.land, pz); grp.rotation.y = rot; G.staticRoot.add(grp);
-    const box = new THREE.Mesh(boxGeo(76, 20, seg, 12), glass); box.position.y = 10; grp.add(box); box.rotation.y = Math.PI / 2;
-    const v = vault(seg + 0.4, 46, roof); v.position.y = 20; v.rotation.y = Math.PI / 2; grp.add(v);
-    const eave = new THREE.Mesh(boxGeo(4, 0.8, seg), white); eave.position.set(42, 19.6, 0); grp.add(eave);
+    const so = (Rp + 38) * (arc / N) + 0.05, box = new THREE.Mesh(ygTermGeo(76, 20, so, 4, i * 2), tm); box.position.y = 10; grp.add(box); ygTermFrame(grp, 38, 1, so, 20, 4, white); /* its face out under the eave: it used to stand crossways, hidden in under the roof */
+    const v = vault((Rp + 46) * (arc / N) + 0.3, 46, roof); v.position.y = 20; v.rotation.y = Math.PI / 2; grp.add(v);
+    const eave = new THREE.Mesh(boxGeo(4, 0.8, (Rp + 44) * (arc / N) + 0.2), white); eave.position.set(42, 19.6, 0); grp.add(eave);
     if (i % 5 === 2) ygSmoke(px + rand(-10, 10), YG.land + 22, pz, { w: rand(30, 40), h: rand(360, 440), flames: 9 }); // the terminal ablaze along its length, black columns into the clouds
     if (i % 3 === 1) { addEmitter(v3(px + rand(-20, 20), YG.land + 26, pz), 'fire', rand(2, 3), 18); if (i % 6 === 1) addEmitter(v3(px, YG.land + 34, pz), 'smoke', rand(7, 10), 2.4); } }
   // two finger piers reaching out towards the runway, each with a vault and jet bridges along both sides
   for (const off of [-0.3, 0.3]) { const am = off, px = ox + Math.cos(am) * Rp, pz = cz + Math.sin(am) * Rp, len = 300, rot = -am;
     const grp = new THREE.Group(); grp.position.set(px, YG.land, pz); grp.rotation.y = rot; G.staticRoot.add(grp);
-    const b = new THREE.Mesh(boxGeo(len, 12, 34, 10), glass); b.position.set(len / 2 + 30, 6, 0); grp.add(b);
+    const b = new THREE.Mesh(ygTermGeo(len, 12, 34, 2, off > 0 ? 3 : 0), tm); b.position.set(len / 2 + 30, 6, 0); grp.add(b);
+    for (const s of [-1, 1]) { const f = new THREE.Group(); f.position.set(len / 2 + 30, 0, 0); f.rotation.y = -s * Math.PI / 2; grp.add(f); ygTermFrame(f, 17, 1, len, 12, 2, white); }
     const v = vault(len, 22, roof); v.position.set(len / 2 + 30, 12, 0); grp.add(v);
     for (let k = 0; k < 6; k++) for (const s of [-1, 1]) { const jb = new THREE.Mesh(boxGeo(3.4, 3.2, 22), white); jb.position.set(70 + k * 42, 5, s * 28); jb.rotation.y = s * 0.2; grp.add(jb); } }
   // the 교통센터 behind: a long silver shell like a stingray, glass under its lip
@@ -346,20 +347,6 @@ function ygUniq(types, pre = YG_PRE, sep = ' ') { const used = (G.ygNames ||= ne
 const YG_SEA = [['횟집', '활어회 · 매운탕'], ['조개구이', '조개구이 · 조개찜'], ['칼국수', '바지락 칼국수 · 해물파전'], ['회센타', '자연산 활어 · 단체석'], ['조개찜', '조개찜 · 가리비'], ['수산', '회 · 대게 · 킹크랩'], ['물회', '물회 · 회덮밥'], ['장어구이', '장어구이 · 조개구이'], ['해물탕', '해물탕 · 해물찜']];
 const YG_TRADES = ['약국', '내과', '치과', '부동산', '편의점', '치킨', '카페', '마트', '세탁소', '꽃집', '김밥', '분식', '안경원', '미용실', '헬스', '노래방', 'PC방', '정육점', '반찬가게', '베이커리', '태권도', '수학학원', '영어학원', '한의원', '소아과', '문구', '철물점', '떡집', '정형외과', '피자'];
 let ygShopN = 0;
-function ygShopTex(name, sub, col, fl) {
-  return canvasTex(512, 160 * fl, (c, w, h) => {
-    const wall = pick(['#ece6da', '#f2efe8', '#e4dccb', '#dfe4e6']); c.fillStyle = wall; c.fillRect(0, 0, w, h);
-    const gH = 160; // the ground floor: dark glass, the lit fish tanks behind it, the door
-    c.fillStyle = '#1d2428'; c.fillRect(0, h - gH + 50, w, gH - 50);
-    for (let k = 0; k < 3; k++) { const x = 20 + k * 120; c.fillStyle = '#4fb7c9'; c.fillRect(x, h - 70, 100, 52); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x, h - 70, 100, 6); c.fillStyle = '#2d7f92'; for (let f = 0; f < 6; f++) c.fillRect(x + rand(6, 86), h - rand(26, 62), rand(10, 18), 4); }
-    c.fillStyle = '#9aa2a6'; c.fillRect(392, h - gH + 54, 4, gH - 54); c.fillStyle = '#2a3236'; c.fillRect(400, h - gH + 58, 90, gH - 58); c.fillStyle = 'rgba(255,255,255,.12)'; c.fillRect(404, h - gH + 62, 40, gH - 66);
-    for (let x = 0; x < w; x += 128) { c.fillStyle = '#9aa2a6'; c.fillRect(x, h - gH + 50, 4, gH - 50); }
-    // the floors above: windows with frames, a balcony rail on some, the odd one blown in; a second sign on the first floor up
-    for (let f = 1; f < fl; f++) { const y0 = h - gH - f * 160; c.fillStyle = 'rgba(0,0,0,.06)'; c.fillRect(0, y0 + 150, w, 10);
-      for (let k = 0; k < 3; k++) { const x = 30 + k * 160; const broke = Math.random() < 0.22; c.fillStyle = '#c8ccce'; c.fillRect(x - 5, y0 + 30, 130, 90); c.fillStyle = broke ? '#0e0c0b' : `rgb(${randi(60, 90)},${randi(80, 104)},${randi(100, 124)})`; c.fillRect(x, y0 + 35, 120, 80); if (!broke) { c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(x, y0 + 35, 120, 5); c.fillStyle = '#c8ccce'; c.fillRect(x + 58, y0 + 35, 4, 80); } else { c.fillStyle = 'rgba(20,18,16,.5)'; c.fillRect(x - 10, y0 + 10, 140, 26); } }
-      if (f === 1 && Math.random() < 0.6) { c.fillStyle = pick(['#fff3c4', '#ffffff', '#ffe0e0']); c.fillRect(20, y0 + 122, 300, 26); c.fillStyle = '#c21818'; c.font = signFont(24, 1); c.fillText(pick(['2층 단체석 완비', '주차 가능 · 단체 환영', '오션뷰 2층 홀', '포장 · 택배 가능']), 30, y0 + 143); } }
-  });
-}
 function ygSignTex(name, sub, col, fi = randi(0, 2)) {
   return canvasTex(1024, 192, (c, w, h) => { c.fillStyle = col; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.9)'; c.fillRect(0, 0, w, 8); c.fillRect(0, h - 8, w, 8);
     const light = col === '#f0c020' || col === '#e8a21a'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = signFont(118, fi);
@@ -372,10 +359,8 @@ function ygVertTex(name, col, fi = 0) {
 }
 function ygShop(x, z, o = {}) {
   const kind = pick(YG_SEA), name = ygUniq([kind[0]]) || ygUniq(YG_SEA.map((k) => k[0])) || '횟집', sub = kind[1], col = pick(YG_SIGNC); ygShopN++;
-  const w = o.w ?? rand(11, 15), d = o.d ?? rand(9, 11.5), fl = o.fl ?? (Math.random() < 0.6 ? 3 : 2), h = fl * 3.3, y = G.groundAt(x, z), fz = z + d / 2, id = 'ygshop' + ygShopN;
-  const sideM = mat('ygshopside' + (ygShopN % 3), { color: pick([0xe8e2d4, 0xdcd6c8, 0xe6e8e6]), rough: 0.9, map: 'concrete' });
-  addBox(x, y, z, w, h, d, sideM, { tile: 3 }); (G.ygShopPos ||= []).push({ x, z, y: y + h, w, d });
-  const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: ygShopTex(name, sub, col, fl), roughness: 0.75 })); front.position.set(x, y + h / 2, fz + 0.03); front.receiveShadow = true; G.world.add(front);
+  const w = o.w ?? rand(11, 15), d = o.d ?? rand(9, 11.5), fl = o.fl ?? (Math.random() < 0.6 ? 3 : 2), h = fl * 3.3, y = G.groundAt(x, z), fz = z + d / 2;
+  ygShopWalls({ x, z, y, w, d, fl, h }, ygShopN); (G.ygShopPos ||= []).push({ x, z, y: y + h, w, d }); /* walls, windows, the ground floor (m9-dress.js) */
   // roof: a parapet and the water tank, maybe a rooftop billboard
   addBox(x, y + h, z, w + 0.3, 0.7, d + 0.3, MT.concreteD(), { collide: false, tile: 2 });
   addBox(x - w / 4, y + h + 0.7, z - d / 5, 1.6, 1.3, 1.6, mat('ygtank', { color: 0x3b7fb0, rough: 0.6 }), { collide: false });
@@ -387,7 +372,8 @@ function ygShop(x, z, o = {}) {
   const face = new THREE.Mesh(new THREE.PlaneGeometry(sw - 0.1, sh - 0.1), signM); face.position.z = 0.235; sign.add(face);
   if (Math.random() < 0.25) { sign.rotation.z = pick([-1, 1]) * rand(0.12, 0.3); sign.position.y -= 0.5; }
   // a striped awning under it
-  const awT = canvasTex(256, 64, (c, aw, ah) => { const a = pick([col, '#d42a2a', '#1f5fb8']); for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#ffffff' : a; c.fillRect(i * 16, 0, 16, ah); } c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, ah - 10, aw, 10); });
+  const awC = pick([col, '#d42a2a', '#1f5fb8']); ygAwningEdge(x, y, fz, sw, awC);
+  const awT = canvasTex(256, 64, (c, aw, ah) => { const a = awC; for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#ffffff' : a; c.fillRect(i * 16, 0, 16, ah); } c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, ah - 10, aw, 10); });
   const aw = new THREE.Mesh(boxGeo(sw, 0.06, 2.2), new THREE.MeshStandardMaterial({ map: awT, roughness: 0.8 })); aw.position.set(x, y + 2.65, fz + 1.15); aw.rotation.x = 0.32; aw.castShadow = true; G.world.add(aw);
   // the tall vertical sign on the corner
   const vT = ygVertTex(name, col, fi), vM = new THREE.MeshStandardMaterial({ map: vT, emissive: 0xffffff, emissiveMap: vT, emissiveIntensity: 0.35, roughness: 0.5 });

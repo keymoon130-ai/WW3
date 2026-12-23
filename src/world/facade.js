@@ -57,9 +57,9 @@ function facadeDepth(m) {
   const depth = F.spec.depth;
   m.userData.facDepth = { value: depth }; if (F.spec.vary) m.defines = { ...m.defines, FAC_VARY: 1 }; if (F.spec.shop) m.defines = { ...m.defines, FAC_SHOP: 1 }; if (F.spec.apt) m.defines = { ...m.defines, FAC_APT: 1 };
   shaderPatch(m, (s) => {
-    s.uniforms.facMask = { value: F.mask }; s.uniforms.facDepth = m.userData.facDepth; s.uniforms.facReveal = { value: new THREE.Color(F.spec.reveal || 0xb0aca4) }; const rm = F.spec.room || [0, 0, 0]; s.uniforms.facRoom = { value: new THREE.Vector3(rm[0], rm[1], rm[2]) }; if (F.spec.apt) { const a = F.spec.apt; s.uniforms.facWin = { value: new THREE.Vector4(...a.win) }; s.uniforms.facApt = { value: new THREE.Vector3(...a.dim) }; s.uniforms.facBar = { value: new THREE.Color(a.bar) }; }
+    s.uniforms.facMask = { value: F.mask }; s.uniforms.facDepth = m.userData.facDepth; s.uniforms.facRange = { value: new THREE.Vector2(...(F.spec.far || [110, 190])) }; s.uniforms.facReveal = { value: new THREE.Color(F.spec.reveal || 0xb0aca4) }; const rm = F.spec.room || [0, 0, 0]; s.uniforms.facRoom = { value: new THREE.Vector3(rm[0], rm[1], rm[2]) }; if (F.spec.apt) { const a = F.spec.apt; s.uniforms.facWin = { value: new THREE.Vector4(...a.win) }; s.uniforms.facApt = { value: new THREE.Vector3(...a.dim) }; s.uniforms.facBar = { value: new THREE.Color(a.bar) }; }
     s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
-uniform sampler2D facMask; uniform float facDepth; uniform vec3 facReveal; uniform vec3 facRoom;
+uniform sampler2D facMask; uniform float facDepth; uniform vec2 facRange; uniform vec3 facReveal; uniform vec3 facRoom;
 float facHash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
 #ifdef FAC_APT
 uniform vec4 facWin; uniform vec3 facApt; uniform vec3 facBar; /* the opening in a flat's bay; bay width, floor height, railing (0 parapet, 1 bars, 2 glass) */
@@ -79,7 +79,7 @@ vec3 facEmit = vec3(0.0);
 { vec3 p = -vViewPosition, dp1 = dFdx(p), dp2 = dFdy(p); vec2 du1 = dFdx(vMapUv), du2 = dFdy(vMapUv);
   vec3 n = normalize(cross(dp1, dp2)); if (dot(n, p) > 0.0) n = -n;
   vec3 r = normalize(p); float rn = dot(r, n);
-  vec4 mk = texture2D(facMask, vMapUv); float dist = length(p), fD = facDepth, facFar = smoothstep(110.0, 190.0, dist), ao = mk.b; vec2 uvS = vMapUv; float reveal = 0.0, useRoom = 0.0; vec4 sampledDiffuseColor0 = vec4(1.0); bool aSame = true;
+  vec4 mk = texture2D(facMask, vMapUv); float dist = length(p), fD = facDepth, facFar = smoothstep(facRange.x, facRange.y, dist), ao = mk.b; vec2 uvS = vMapUv; float reveal = 0.0, useRoom = 0.0; vec4 sampledDiffuseColor0 = vec4(1.0); bool aSame = true;
 #ifdef FAC_APT
   bool aGab = vMapUv.x > 590.0, aNear = vMapUv.x > 290.0 && !aGab; vec2 aC = floor(vMapUv * facRoom.xy), aW = (fract(vMapUv * facRoom.xy) - facWin.xy) / facWin.zw;
   float aPx = max(length(du1), length(du2)) * facRoom.x, aDet = 1.0 - smoothstep(0.25, 0.8, aPx), aBr = step(facHash(aC + 41.7), 0.06), aIn = step(facHash(aC + 61.3), 0.4), aS = 0.6; /* aIn: this balcony has been glazed in, as half of them are */
@@ -87,7 +87,7 @@ vec3 facEmit = vec3(0.0);
   if (aIn > 0.5) fD = 0.13;
 #endif
   if (mk.r > 0.5 && rn < -0.05 && facFar < 1.0) {
-    float t = min(fD / -rn, fD * 4.0) * (1.0 - facFar); /* step 6: past 110 m the recess and the room fade into the flat picture, all of it gone by 190 m */
+    float t = min(fD / -rn, fD * 4.0) * (1.0 - facFar); /* step 6: past 110 m (facRange) the recess and the room fade into the flat picture, all of it gone by 190 m */
     vec3 d = r * t; mat3 A = mat3(dp1, dp2, n); mat3 Ai = inverse(A); vec3 c = Ai * d;
     vec2 duv = du1 * c.x + du2 * c.y;
     vec2 uvG = vMapUv + duv; vec4 mg = textureGrad(facMask, uvG, du1, du2);

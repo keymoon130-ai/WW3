@@ -25,10 +25,10 @@ function ygShipAim(z0, z1, xr) { if (!G.ygShipIn) return v3(rand(-xr, xr), YG.la
 /* a beach-front pension that the attack helicopters bring down: kept whole until then, it lurches, sags and drops in a cloud of dust */
 function ygFallingPension(x, z) {
   const grp = new THREE.Group(); grp.position.set(x, G.groundAt(x, z), z); G.world.add(grp); const w = 14, d = 11, h = 9.3;
-  const wallM = mat('ygpwall', { color: 0xd8cfbf, rough: 0.9 }), roofM = mat('ygproof', { color: 0x3d6e8c, rough: 0.7 }), winM = mat('ygpwin', { color: 0x202830, rough: 0.2, metal: 0.4 });
+  const wallM = mat('ygpwall', { color: 0xd8cfbf, rough: 0.9 }), roofM = mat('ygproof', { color: 0x3d6e8c, rough: 0.7 });
   const add = (geo, m, px, py, pz) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.castShadow = true; grp.add(me); return me; };
-  add(boxGeo(w, h, d, 3), wallM, 0, h / 2, 0); add(boxGeo(w + 0.8, 0.5, d + 0.8), roofM, 0, h + 0.25, 0);
-  for (let f = 0; f < 3; f++) for (let k = -1; k <= 1; k++) add(boxGeo(2.2, 1.4, 0.1), winM, k * 4, 1.6 + f * 3.1, d / 2 + 0.05);
+  const wg = facadeBays(boxGeo(w, h, d, 3), w, d, 3, 7); { const uv = wg.attributes.uv; for (let i = 0; i < uv.count; i++) { const f = i >> 2; if (f !== 2 && f !== 3) uv.setY(i, i % 4 < 2 ? 3 : 0); } } add(wg, gsWallMat('cream'), 0, h / 2, 0); /* the same windowed walls as the restaurants */ add(boxGeo(w + 0.8, 0.5, d + 0.8), roofM, 0, h + 0.25, 0);
+  for (let f = 1; f < 3; f++) add(boxGeo(w + 0.14, 0.17, d + 0.14), wallM, 0, f * 3.1, 0); for (let f = 0; f < 3; f++) for (let k = -2; k <= 2; k++) add(boxGeo(1.5, 0.08, 0.17), wallM, k * w / 5, 1.05 + f * 3.1, d / 2 + 0.085);
   const col = addCollider(x - w / 2, grp.position.y, z - d / 2, x + w / 2, grp.position.y + h, z + d / 2);
   signBoard(x, grp.position.y + 2.4, z + d / 2 + 0.1, '노을펜션', { w: 6, bg: '#1e5aa0', size: 60 });
   return { grp, col, fall: () => { const y0 = grp.position.y; G.shake += 0.8; SFX.explosion(grp.position.clone().add(v3(0, 4, 0)), 1.6);
