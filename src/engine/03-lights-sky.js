@@ -32,8 +32,8 @@ const skyMat = new THREE.ShaderMaterial({
   uniforms: { top: { value: new THREE.Color(0x101820) }, mid: { value: new THREE.Color(0x303840) }, bot: { value: new THREE.Color(0x404850) }, glowDir: { value: v3(0, 0.1, -1).normalize() }, glowCol: { value: new THREE.Color(0x000000) } },
   vertexShader: `varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader: `uniform vec3 top,mid,bot,glowDir,glowCol; varying vec3 vP;
-    void main(){ float h=vP.y; vec3 c = h>0.0 ? mix(mid,top,smoothstep(0.0,0.55,h)) : mix(mid,bot,smoothstep(0.0,-0.2,h));
-      float g=max(dot(vP,glowDir),0.0); c+=glowCol*pow(g,6.0)*1.2 + glowCol*pow(g,40.0);
+    void main(){ vec3 V=normalize(vP); float h=V.y; vec3 c = h>0.0 ? mix(mid,top,smoothstep(0.0,0.55,h)) : mix(mid,bot,smoothstep(0.0,-0.2,h));
+      float g=max(dot(V,glowDir),0.0); c+=glowCol*pow(g,6.0)*1.2 + glowCol*pow(g,40.0);
       gl_FragColor=vec4(c,1.); }`,
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), skyMat);

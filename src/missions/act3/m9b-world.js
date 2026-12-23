@@ -333,16 +333,19 @@ function gsSmoke(x, y, z, o = {}) {
   G.gsSmokes.push(col); col.update(0); return col;
 }
 function gsHills() {
-  buildMountains(900, 30, 0x4a5644, 110, 260, false, 0, -200, (x, z) => z > -60);
+  /* hills from the shore plain south and north of the map, from behind the town inside it; the 46번 valley stays open between them */
+  { const far = (x) => smooth(clamp((Math.abs(x) - 460) / 260, 0, 1)), val = (x, a, b) => smooth(clamp((Math.abs(x - 98) - a) / b, 0, 1)); /* val: 0 on the ramp's own road, which nothing may cover */
+    coastRidges({ left: G.gbWide ? 226 : 470, /* seen from the air (m9h) the town's bare slab ran on past its last house */ start: (x) => lerp(lerp(-760, -500, val(x, 34, 50)), -215 - 60 * Math.sin(x * 0.004 + 1), far(x)),
+      gain: (x, z) => lerp(clamp((-540 - z) / 300, 0.12, 1), 1, far(x)) * lerp(lerp(0.12, 0.75, clamp((-900 - z) / 700, 0, 1)), 1, val(x, 45, 190)) }); }
   for (let i = 0; i < 260; i++) { const x = rand(-420, 420), z = rand(-700, -485); const cor = Math.abs(x - 98) < 28; if (cor && Math.random() < 0.8) continue; pine(x, z, rand(1.2, 2.0), false); }
   for (let i = 0; i < 40; i++) { const x = rand(-420, 420), z = rand(-480, -440); if (Math.abs(z - GS.VZ) < 14 || Math.random() < 0.5) continue; pine(x, z, rand(0.9, 1.4), false); }
   // the war beyond the ridge: smoke from the 간성 side, burning in the hills
-  gsSmoke(-380, 30, -820, { h: 380, w: 34, flames: 2 }); gsSmoke(240, 40, -760, { h: 320, w: 26 }); gsSmoke(-160, 20, -620, { h: 220, w: 18, flames: 2 }); gsSmoke(420, 10, -300, { h: 260, w: 22 });
+  gsSmoke(-380, G.groundAt(-380, -820) - 4, -820, { h: 380, w: 34, flames: 2 }); gsSmoke(240, G.groundAt(240, -760) - 4, -760, { h: 320, w: 26 }); gsSmoke(-160, G.groundAt(-160, -620) - 3, -620, { h: 220, w: 18, flames: 2 }); gsSmoke(420, 10, -300, { h: 260, w: 22 });
 }
 /* ---------------- the whole map ---------------- */
 function buildGoseongTown() {
   G.gsSh = G.gbWide || 0; const sh = G.gsSh; G.groundAt = gsGround; G.gsB = []; G.gsCut = false; G.gsShopI = -1;
-  { const t = buildTerrain(1800, 280, 'sand', 6, 0xc4bca4, 0, -150); t.material = t.material.clone(); beachWet(t.material, { y: -0.3, a: 0.55, sea: 0x2c566a, z: [-20, 60 + sh], join: true }); }
+  { const t = buildTerrain(1800, 280, 'sand', 6, 0xc4bca4, 0, -150); t.material = t.material.clone(); beachWet(t.material, { y: -0.3, a: 0.55, sea: 0x2c566a, z: [-20, 60 + sh], join: true }); ridgeGround(t.material, -474); }
   G.gsWater = waterPlane(0, 420 + sh, 2400, 820, -0.3, 0x24485a, true, 10 + sh); Object.assign(G.gsWater.material, { transparent: false, opacity: 1 }); /* opaque: see-through, it was darker over the ground's sheet than past its edge (x ±900), a line across the sea */ seaJoin(G.gsWater.material, 0x2c566a, 10 + sh, 46 + sh); G.waterY = -0.3; G.noWade = true;
   gsFlat(-400, -480, 400, -46, mat('gstownground', { map: 'concrete', color: 0x8a8882 }), 0.01, 6); // pavement and packed earth under the whole town
   gsSeafront();

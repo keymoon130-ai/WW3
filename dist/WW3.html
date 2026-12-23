@@ -4073,8 +4073,8 @@ const skyMat = new THREE.ShaderMaterial({
   uniforms: { top: { value: new THREE.Color(0x101820) }, mid: { value: new THREE.Color(0x303840) }, bot: { value: new THREE.Color(0x404850) }, glowDir: { value: v3(0, 0.1, -1).normalize() }, glowCol: { value: new THREE.Color(0x000000) } },
   vertexShader: `varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
   fragmentShader: `uniform vec3 top,mid,bot,glowDir,glowCol; varying vec3 vP;
-    void main(){ float h=vP.y; vec3 c = h>0.0 ? mix(mid,top,smoothstep(0.0,0.55,h)) : mix(mid,bot,smoothstep(0.0,-0.2,h));
-      float g=max(dot(vP,glowDir),0.0); c+=glowCol*pow(g,6.0)*1.2 + glowCol*pow(g,40.0);
+    void main(){ vec3 V=normalize(vP); float h=V.y; vec3 c = h>0.0 ? mix(mid,top,smoothstep(0.0,0.55,h)) : mix(mid,bot,smoothstep(0.0,-0.2,h));
+      float g=max(dot(V,glowDir),0.0); c+=glowCol*pow(g,6.0)*1.2 + glowCol*pow(g,40.0);
       gl_FragColor=vec4(c,1.); }`,
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), skyMat);
@@ -17336,16 +17336,19 @@ function gsSmoke(x, y, z, o = {}) {
   G.gsSmokes.push(col); col.update(0); return col;
 }
 function gsHills() {
-  buildMountains(900, 30, 0x4a5644, 110, 260, false, 0, -200, (x, z) => z > -60);
+  /* hills from the shore plain south and north of the map, from behind the town inside it; the 46번 valley stays open between them */
+  { const far = (x) => smooth(clamp((Math.abs(x) - 460) / 260, 0, 1)), val = (x, a, b) => smooth(clamp((Math.abs(x - 98) - a) / b, 0, 1)); /* val: 0 on the ramp's own road, which nothing may cover */
+    coastRidges({ left: G.gbWide ? 226 : 470, /* seen from the air (m9h) the town's bare slab ran on past its last house */ start: (x) => lerp(lerp(-760, -500, val(x, 34, 50)), -215 - 60 * Math.sin(x * 0.004 + 1), far(x)),
+      gain: (x, z) => lerp(clamp((-540 - z) / 300, 0.12, 1), 1, far(x)) * lerp(lerp(0.12, 0.75, clamp((-900 - z) / 700, 0, 1)), 1, val(x, 45, 190)) }); }
   for (let i = 0; i < 260; i++) { const x = rand(-420, 420), z = rand(-700, -485); const cor = Math.abs(x - 98) < 28; if (cor && Math.random() < 0.8) continue; pine(x, z, rand(1.2, 2.0), false); }
   for (let i = 0; i < 40; i++) { const x = rand(-420, 420), z = rand(-480, -440); if (Math.abs(z - GS.VZ) < 14 || Math.random() < 0.5) continue; pine(x, z, rand(0.9, 1.4), false); }
   // the war beyond the ridge: smoke from the 간성 side, burning in the hills
-  gsSmoke(-380, 30, -820, { h: 380, w: 34, flames: 2 }); gsSmoke(240, 40, -760, { h: 320, w: 26 }); gsSmoke(-160, 20, -620, { h: 220, w: 18, flames: 2 }); gsSmoke(420, 10, -300, { h: 260, w: 22 });
+  gsSmoke(-380, G.groundAt(-380, -820) - 4, -820, { h: 380, w: 34, flames: 2 }); gsSmoke(240, G.groundAt(240, -760) - 4, -760, { h: 320, w: 26 }); gsSmoke(-160, G.groundAt(-160, -620) - 3, -620, { h: 220, w: 18, flames: 2 }); gsSmoke(420, 10, -300, { h: 260, w: 22 });
 }
 /* ---------------- the whole map ---------------- */
 function buildGoseongTown() {
   G.gsSh = G.gbWide || 0; const sh = G.gsSh; G.groundAt = gsGround; G.gsB = []; G.gsCut = false; G.gsShopI = -1;
-  { const t = buildTerrain(1800, 280, 'sand', 6, 0xc4bca4, 0, -150); t.material = t.material.clone(); beachWet(t.material, { y: -0.3, a: 0.55, sea: 0x2c566a, z: [-20, 60 + sh], join: true }); }
+  { const t = buildTerrain(1800, 280, 'sand', 6, 0xc4bca4, 0, -150); t.material = t.material.clone(); beachWet(t.material, { y: -0.3, a: 0.55, sea: 0x2c566a, z: [-20, 60 + sh], join: true }); ridgeGround(t.material, -474); }
   G.gsWater = waterPlane(0, 420 + sh, 2400, 820, -0.3, 0x24485a, true, 10 + sh); Object.assign(G.gsWater.material, { transparent: false, opacity: 1 }); /* opaque: see-through, it was darker over the ground's sheet than past its edge (x ±900), a line across the sea */ seaJoin(G.gsWater.material, 0x2c566a, 10 + sh, 46 + sh); G.waterY = -0.3; G.noWade = true;
   gsFlat(-400, -480, 400, -46, mat('gstownground', { map: 'concrete', color: 0x8a8882 }), 0.01, 6); // pavement and packed earth under the whole town
   gsSeafront();
@@ -21648,6 +21651,68 @@ float wkFoam = 0.0, wkH0 = 0.0;
   place(); G.updaters.push((dt) => { if (G.token !== tok || !root.parent) { G.world.remove(m); return true; } place(); U.uD.value += D.v * dt; U.uT.value = G.time; U.uK.value = damp(U.uK.value, D.k, 2.2, dt); m.visible = U.uK.value > 0.01; }); return D;
 }
 
+/* ========== THE HILLS BEHIND A COAST ========== (고성) land running along x with the sea on +z: one height field of pine hills whose spurs and
+   valleys run on into each other, rising inland, and behind it the main range on the horizon, folded ridge behind ridge with the last snow on
+   its tops. The range stands at a fixed bearing (it is far enough not to shift as we fly by), drawn right after the sky, behind everything.
+   Air: low ground sinks into the mission's own fog, high ground keeps more of its colour, both going over to the sky's colour with distance. */
+const rgHash = (x, y) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+function rgN(x, y) { const a = Math.floor(x), b = Math.floor(y), u = x - a, v = y - b, s = u * u * u * (u * (u * 6 - 15) + 10), t = v * v * v * (v * (v * 6 - 15) + 10); return lerp(lerp(rgHash(a, b), rgHash(a + 1, b), s), lerp(rgHash(a, b + 1), rgHash(a + 1, b + 1), s), t); }
+const rgR = (x, y) => 1 - Math.abs(rgN(x, y) * 2 - 1); /* a crest line where the noise crosses its middle */
+/* 0..1: main ridges, spurs falling off their sides (weaker down in the valleys), gullies */
+function rgShape(x, z) {
+  const wx = x + (rgN(x / 310 + 4, z / 310) - 0.5) * 190, wz = z + (rgN(x / 310, z / 310 + 9) - 0.5) * 190, a = rgR(wx / 560 + 3.3, wz / 470 + 1.7), b = rgR(wx / 235 + 8.1, wz / 205 + 5.2), c = rgR(wx / 96 + 2.2, wz / 92), d = rgN(wx / 41, wz / 41);
+  const m = Math.pow(a, 1.35); return clamp(m * 0.62 + b * (0.14 + 0.2 * m) + (c - 0.5) * (0.05 + 0.1 * m) + (d - 0.5) * 0.045, 0, 1.1);
+}
+const RG_GLSL = `varying vec3 vRg; varying float vRgU; uniform vec3 uRgSky, uRgGlow, uRgDir; uniform float uRgFar;
+float rh(vec2 p) { p = fract(p * vec2(0.1031, 0.1137) + 0.07); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x * 7.31 + p.y); }
+float rn(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(rh(i), rh(i + vec2(1, 0)), f.x), mix(rh(i + vec2(0, 1)), rh(i + vec2(1, 1)), f.x), f.y); }
+float rgCan = 0.0;
+`;
+const RG_COL = `float big = rn(p * 0.0062) * 0.6 + rn(p * 0.019 + 4.0) * 0.4, cr = mix(0.5, rn(p * 0.17) * 0.55 + rn(p * 0.38 + 2.0) * 0.45, l1), md = mix(0.5, rn(p * 0.05), l2);
+  vec3 pine = vec3(0.046, 0.066, 0.036), oak = vec3(0.150, 0.118, 0.080), c = mix(pine, oak, smoothstep(0.42, 0.66, big + (md - 0.5) * 0.35) * 0.8); /* evergreen pine; the oaks still bare in March */
+  c *= 0.55 + 0.6 * cr + 0.3 * md; rgCan = cr * 3.0 * l1 + md * 5.0 * l2;
+`;
+/* the map's own ground beyond z (its hills) in the same woods: the sand it is made of stopped at a line against the new hills */
+function ridgeGround(m, z) { return shaderPatch(m, (s) => { s.vertexShader = 'varying vec3 vRg;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRg = position;');
+  s.fragmentShader = RG_GLSL.split('\n').slice(1).join('\n').replace(/^/, 'varying vec3 vRg;\n') + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+{ vec2 p = vRg.xz; float w_ = smoothstep(${z.toFixed(1)}, ${(z - 24).toFixed(1)}, vRg.z + (rn(p * 0.09) - 0.5) * 16.0); if (w_ > 0.0) { float fw = max(fwidth(p.x), fwidth(p.y)), l1 = 1.0 - smoothstep(3.0, 11.0, fw), l2 = 1.0 - smoothstep(12.0, 40.0, fw);
+  ${RG_COL}  float g_ = dot(diffuseColor.rgb, vec3(0.333)); diffuseColor.rgb = mix(diffuseColor.rgb, c * 1.25 * (0.6 + g_ * 0.9), w_); } }`); }, 'ridgeGround'); }
+function rgMat(far) {
+  const S = skyMat.uniforms; return shaderPatch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, metalness: 0, ...(far ? { depthWrite: false, depthTest: false } : null) }), (s) => {
+    Object.assign(s.uniforms, { uRgSky: S.mid, uRgGlow: S.glowCol, uRgDir: S.glowDir, uRgFar: { value: far ? 1 : 0 } });
+    s.vertexShader = 'varying vec3 vRg; varying float vRgU;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvRg = position; vRgU = normal.y;' + (far ? ' transformed.xz += cameraPosition.xz;' : ''));
+    s.fragmentShader = RG_GLSL + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+{ vec2 p = vRg.xz; float fw = max(fwidth(p.x), fwidth(p.y)), l1 = 1.0 - smoothstep(3.0, 11.0, fw), l2 = 1.0 - smoothstep(12.0, 40.0, fw);
+  ${RG_COL}  float steep = 1.0 - smoothstep(0.66, 0.8, vRgU + (md - 0.5) * 0.16); c = mix(c, vec3(0.20, 0.185, 0.165) * (0.7 + 0.6 * cr), steep * 0.75);
+  float hi = smoothstep(uRgFar > 0.5 ? 205.0 : 190.0, uRgFar > 0.5 ? 300.0 : 290.0, vRg.y + (md - 0.5) * 70.0 + (big - 0.5) * 60.0); c = mix(c, vec3(0.62, 0.65, 0.70), hi * (1.0 - steep * 0.6) * smoothstep(0.35, 0.6, cr * 0.4 + md * 0.6 + hi * 0.25));
+  if (uRgFar < 0.5) { float fl = (1.0 - smoothstep(5.0, 11.0, vRg.y)) * smoothstep(0.985, 0.998, vRgU); /* paddies and vegetable plots on the coastal plain */
+    vec2 g = vec2(p.x + sin(p.y * 0.012) * 14.0, p.y) / vec2(46.0, 27.0), i = floor(g), f = abs(fract(g) - 0.5); float h = rh(i), k = smoothstep(0.44, 0.48, max(f.x, f.y)) * l2; vec3 q = h < 0.4 ? vec3(0.27, 0.225, 0.15) : h < 0.7 ? vec3(0.19, 0.15, 0.105) : h < 0.88 ? vec3(0.13, 0.15, 0.075) : vec3(0.32, 0.29, 0.22);
+    c = mix(c, mix(q * (0.85 + 0.3 * md), vec3(0.33, 0.30, 0.25), k * 0.7), fl); rgCan *= 1.0 - fl; }
+  diffuseColor.rgb = c; }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+{ vec3 X = dFdx(-vViewPosition), Y = dFdy(-vViewPosition), R1 = cross(Y, normal), R2 = cross(normal, X); float d_ = dot(X, R1); vec3 g_ = sign(d_) * (dFdx(rgCan) * R1 + dFdy(rgCan) * R2); normal = normalize(abs(d_) * normal - g_ * 0.55); }`)
+      .replace('#include <fog_fragment>', `{ float d = length(vViewPosition), full = 1.0 - exp(-fogDensity * fogDensity * d * d), up = uRgFar > 0.5 ? smoothstep(20.0, 190.0, vRg.y) : smoothstep(4.0, 110.0, vRg.y);
+  float thin = 1.0 - exp(-fogDensity * d * 0.2); vec3 V = normalize((vec4(-vViewPosition, 0.0) * viewMatrix).xyz); float g = max(dot(V, uRgDir), 0.0); vec3 air = mix(fogColor, uRgSky + uRgGlow * pow(g, 6.0) * 1.2, 0.35 + 0.65 * up);
+  gl_FragColor.rgb = mix(gl_FragColor.rgb, air, mix(max(full, thin), thin, up)); }`); }, far ? 'ridgeFar' : 'ridge');
+}
+/* coastRidges({ x0, x1, z1, z0, hole: |x| of the map's own ground (left: nearer on -x, behind the coast road), start(x): where the hills begin (z), gain(x, z) }) */
+function coastRidges(o) {
+  const { x0 = -3000, x1 = 1850, z1 = -30, z0 = -1750, hole = 470, left = hole, start, gain = () => 1 } = o, NX = 220, NZ = 78, dx = (x1 - x0) / NX, H = new Float32Array((NX + 1) * (NZ + 1)), P = [], ix = [], zr = (j) => z1 + (z0 - z1) * Math.pow(j / NZ, 1.12), base = G.groundAt;
+  for (let j = 0; j <= NZ; j++) for (let i = 0; i <= NX; i++) { const x = x0 + i * dx, z = zr(j), D = start(x) - z, out = Math.abs(x) > hole || (x < -left && z < -54); let y = out ? base(x, z) + 0.3 : -14; /* sunk under the town's own ground */
+    if (D > 0) { const k = smooth(clamp(D / 130, 0, 1)), A = 46 + 50 * smooth(clamp(D / 330, 0, 1)) + 165 * smooth(clamp((D - 260) / 1050, 0, 1)), s = rgShape(x, z); y = lerp(y, base(x, z) + 1.2 + A * s * gain(x, z), out ? k : smooth(clamp(D / 60, 0, 1))); }
+    H[j * (NX + 1) + i] = y; P.push(x, y, z); }
+  for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) { const a = j * (NX + 1) + i, b = a + NX + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(ix); g.computeVertexNormals(); g.userData.keep = true;
+  const m = new THREE.Mesh(g, MATS.ridge || (MATS.ridge = rgMat(false))); m.castShadow = m.receiveShadow = false; m.userData.noMerge = true; G.world.add(m); (G.noAO ||= []).push(m);
+  /* the main range: rings from far to near, painted in that order over the sky without depth */
+  const N = 340, R = 15, q = [], jx = []; for (let j = 0; j <= R; j++) for (let i = 0; i <= N; i++) { const a = (i / N * 2 - 1) * 1.72, r = lerp(2880, 1980, j / R), X = Math.sin(a) * r, Z = -Math.cos(a) * r, e = 1 - smooth(clamp((Math.abs(a) - 1.15) / 0.5, 0, 1)), f = j / R, up = Math.pow(1 - f, 0.8); q.push(X, e * (up * (150 + 130 * rgN(a * 2.3 + 7, 3.1)) * (0.45 + 0.75 * rgShape(X * 0.8 + 4000, Z * 0.8)) + (1 - up) * 95 * rgShape(X + 900, Z - 700)) * (j === R ? 0 : 1) - 6, Z); }
+  for (let j = 0; j < R; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; jx.push(a, b, a + 1, a + 1, b, b + 1); }
+  const G2 = new THREE.BufferGeometry(); G2.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); G2.setIndex(jx); G2.computeVertexNormals(); G2.userData.keep = true; const F = new THREE.Mesh(G2, MATS.ridgeFar || (MATS.ridgeFar = rgMat(true))); F.frustumCulled = false; F.renderOrder = -9; F.castShadow = F.receiveShadow = false; F.userData.noMerge = true; G.world.add(F); G.noAO.push(F);
+  const at = (x, z) => { if (x < x0 || x >= x1 || z > z1 || z <= z0) return -99; const u = (x - x0) / dx, i = Math.floor(u), v = Math.pow((z - z1) / (z0 - z1), 1 / 1.12) * NZ, j = Math.min(NZ - 1, Math.floor(v)), w = (z - zr(j)) / (zr(j + 1) - zr(j)), k = j * (NX + 1) + i, f = u - i; return lerp(lerp(H[k], H[k + 1], f), lerp(H[k + NX + 1], H[k + NX + 2], f), w); };
+  G.groundAt = (x, z) => { if (z > z1) return base(x, z); if (x > -left && x < hole && z > start(x)) return base(x, z); const y = at(x, z); return y < -90 ? base(x, z) : Math.abs(x) > hole + 25 ? y : Math.max(y, base(x, z)); };
+  G.ridgeAt = at; return { m, F, at };
+}
+
 /* ---------- the route north of 신용산: straight legs joined by easy curves (real bearings, 한강대로 → 세종대로) ----------
    game yaw: 0 runs up -z like the avenue so far; + turns left (west). Real bearing b → yaw = 34° - b. */
 const RT = { z0: -2160, R: 140, legs: [[320, 1.5, '삼각지'], [1100, 39, '숙대입구'], [955, 30, '서울역'], [896, 19, '숭례문'], [430, 17, '시청'], [1280, 34, '광화문']] };
@@ -25271,7 +25336,8 @@ async function gbBeach(S) {
    fleet, the boats and the Ospreys below and beside us, the town burning ahead; hit over the beach, a spin, a hard landing on the sand.
    Everything after the beach is m9b's own phases. m9b itself is unchanged.
    Axes: sea +z, inland -z, north +x. We fly +x, so the left door looks over the water at the town. T = seconds since take-up. */
-const GH_AIR = { sky: [0xa9a596, 0xdccfb0, 0xe0d2ae], glow: 0x86683c, glowDir: [0.12, 0.2, -1], fog: 0xb4a585, fogD: 0.00135, hemi: [0xd2c7ae, 0x5a5448, 0.85], sun: [0xffd49a, 1.7], sunDir: [0.12, 0.24, -1], exposure: 1.08, snow: 0, viewDist: 170, battle: 0.5, windSnd: 0.6, flashes: 0.4, flashDir: [0, -1] };
+/* morning: the sun has just come up out of the sea (+z is east here), behind us as we look at the coast */
+const GH_AIR = { sky: [0x8fa9c4, 0xd6c2a2, 0xcdb996], glow: 0xb07a3a, glowDir: [0.42, 0.1, 1], fog: 0xb5a996, fogD: 0.00135, hemi: [0xc3cad2, 0x5a5448, 0.8], sun: [0xffc688, 2.7], sunDir: [0.42, 0.24, 1], exposure: 1.08, snow: 0, viewDist: 170, battle: 0.5, windSnd: 0.6, flashes: 0.4, flashDir: [0, -1] };
 const GH = { x: 8, z: 9, tx: 13.2, tz: 10.4, yaw: -Math.PI / 2 + 0.3, hit: 64, down: 73.5, lanes: [-112, -84, -56, 30, 66, 93, 122], slots: [[79.5, 5], [107.5, 4], [142, 3], [-71, 4], [-16, 6]] };
 /* where we fly: [T, x, y, z] */
 const GH_PATH = [[0, -1750, 38, 620], [10, -1440, 36, 555], [20, -1125, 33, 475], [30, -805, 31, 395], [40, -490, 33, 318], [48, -245, 35, 252], [55, -30, 37, 190], [60, 85, 33, 140], [64, 118, 27, 92]];
@@ -25300,7 +25366,6 @@ function ghPose(H, p, dt, o = {}) {
 function ghEnv(a, b, k) {
   const c = (p, q) => new THREE.Color(p).lerp(new THREE.Color(q), k), U = skyMat.uniforms;
   U.top.value.copy(c(a.sky[0], b.sky[0])); U.mid.value.copy(c(a.sky[1], b.sky[1])); U.bot.value.copy(c(a.sky[2], b.sky[2])); U.glowCol.value.copy(c(a.glow, b.glow));
-  /* the light goes round by the north, the way we are turning, not straight through the ground */
   const az = (d) => Math.atan2(d[0], d[2]), a0 = az(a.sunDir), a1 = az(b.sunDir), an = lerp(a0, a1, k), el = lerp(a.sunDir[1] / Math.hypot(a.sunDir[0], a.sunDir[2]), b.sunDir[1] / Math.hypot(b.sunDir[0], b.sunDir[2]), k); G.env.sunDir = [Math.sin(an), el, Math.cos(an)]; U.glowDir.value.set(Math.sin(an), lerp(a.glowDir[1], b.glowDir[1], k), Math.cos(an)).normalize();
   const f = c(a.fog, b.fog), d = Math.exp(lerp(Math.log(a.fogD), Math.log(b.fogD), k)); scene.fog.color.copy(f); scene.fog.density = d; for (const s of [PS.add, PS.norm]) { s.mat.uniforms.fogColor.value.copy(f); s.mat.uniforms.fogDensity.value = d; }
   hemi.color.copy(c(a.hemi[0], b.hemi[0])); hemi.groundColor.copy(c(a.hemi[1], b.hemi[1])); hemi.intensity = lerp(a.hemi[2], b.hemi[2], k) * 1.35; sun.color.copy(c(a.sun[0], b.sun[0])); sun.intensity = lerp(a.sun[1], b.sun[1], k); renderer.toneMappingExposure = lerp(a.exposure, b.exposure, k) * 1.12;
@@ -25327,12 +25392,11 @@ function ghCall(m, p, y, dur, then) {
 }
 /* the town's far coast: the shore south of the map's edge, villages along it burning */
 function ghCoast() {
-  const g = new THREE.Group(), sand = mat('ghsand', { color: 0xb3a887, rough: 1 }), land = mat('ghland', { color: 0x4c5440, rough: 1 }); G.world.add(g); G.ghFar = { g, sm: [] };
-  for (const s of [-1, 1]) { const w = 2600, x = s * (900 + w / 2), a = new THREE.Mesh(new THREE.PlaneGeometry(w, 54).rotateX(-Math.PI / 2 + 0.05), sand), b = new THREE.Mesh(new THREE.PlaneGeometry(w, 1400).rotateX(-Math.PI / 2), land); a.position.set(x, 0.3, 2); b.position.set(x, 2.1, -724); g.add(a, b); }
-  const hg = new THREE.ConeGeometry(1, 1, 18, 6), hp = hg.attributes.position; /* ridges and gullies, a blunt top: no clean cones */ for (let i = 0; i < hp.count; i++) { const y = hp.getY(i) + 0.5, a = Math.atan2(hp.getZ(i), hp.getX(i)), k = 1 + (Math.sin(a * 3 + 0.7) * 0.2 + Math.sin(a * 7 + y * 5) * 0.13) * (1 - y * 0.4); hp.setX(i, hp.getX(i) * k + 0.05 * Math.sin(y * 7)); hp.setZ(i, hp.getZ(i) * k); hp.setY(i, Math.pow(y, 1.25) * 0.92 - 0.5 + Math.sin(a * 5) * 0.03 * y); } hg.computeVertexNormals(); const  hills = new THREE.InstancedMesh(hg, land, 60), hs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mat('ghhouse', { color: 0xffffff, rough: 0.95 }), 260), rf = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.001, 0.72, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0), mat('ghroof', { color: 0xffffff, rough: 0.9 }), 260), O = new THREE.Object3D(), C = new THREE.Color();
-  for (let i = 0; i < 60; i++) { const h = rand(50, 150), w = rand(110, 210); O.position.set(-2700 + i * 34 + rand(-30, 30), h / 2 - 12, -rand(240, 560) - w * 0.4); O.scale.set(w, h, w * rand(0.8, 1.2)); O.rotation.y = rand(0, TAU); O.updateMatrix(); hills.setMatrixAt(i, O.matrix); }
-  const vil = [-1880, -1560, -1290, -1010, -800, -560]; for (let i = 0; i < 260; i++) { const x = vil[i % 6] + rand(-1, 1) * rand(10, 105), z = -rand(34, 120), w = rand(7, 13), d = rand(7, 12), h = Math.random() < 0.12 ? rand(9, 15) : rand(3, 6), y = (x > -900 ? G.groundAt(x, z) : 2.1) - 0.2; O.position.set(x, y, z); O.rotation.y = rand(-0.2, 0.2); O.scale.set(w, h, d); O.updateMatrix(); hs.setMatrixAt(i, O.matrix); hs.setColorAt(i, C.set(pick([0xa39b8c, 0x8d8679, 0xb0aa9c, 0x5a544c, 0x3a3632]))); O.position.y = y + h; O.scale.set(w * 1.06, h > 8 ? 0.4 : rand(1.4, 2.2), d * 1.06); O.updateMatrix(); rf.setMatrixAt(i, O.matrix); rf.setColorAt(i, C.set(pick([0x4a5a78, 0x7a4636, 0x46603e, 0x4c4a48, 0x2c2a28]))); }
-  for (const m of [hills, hs, rf]) { m.frustumCulled = false; g.add(m); }
+  const g = new THREE.Group(), sand = mat('ghsand', { color: 0xb3a887, rough: 1 }); G.world.add(g); G.ghFar = { g, sm: [] };
+  for (const s of [-1, 1]) { const w = 2600, x = s * (900 + w / 2), a = new THREE.Mesh(new THREE.PlaneGeometry(w, 54).rotateX(-Math.PI / 2 + 0.05), sand); a.position.set(x, 0.3, 2); g.add(a); }
+  const hs = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0), mat('ghhouse', { color: 0xffffff, rough: 0.95 }), 260), rf = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.001, 0.72, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0), mat('ghroof', { color: 0xffffff, rough: 0.9 }), 260), O = new THREE.Object3D(), C = new THREE.Color();
+  const vil = [-1880, -1560, -1290, -1010, -800, -560]; for (let i = 0; i < 260; i++) { const x = vil[i % 6] + rand(-1, 1) * rand(10, 105), z = -rand(34, 120), w = rand(7, 13), d = rand(7, 12), h = Math.random() < 0.12 ? rand(9, 15) : rand(3, 6), y = G.groundAt(x, z) - 0.2; O.position.set(x, y, z); O.rotation.y = rand(-0.2, 0.2); O.scale.set(w, h, d); O.updateMatrix(); hs.setMatrixAt(i, O.matrix); hs.setColorAt(i, C.set(pick([0xa39b8c, 0x8d8679, 0xb0aa9c, 0x5a544c, 0x3a3632]))); O.position.y = y + h; O.scale.set(w * 1.06, h > 8 ? 0.4 : rand(1.4, 2.2), d * 1.06); O.updateMatrix(); rf.setMatrixAt(i, O.matrix); rf.setColorAt(i, C.set(pick([0x4a5a78, 0x7a4636, 0x46603e, 0x4c4a48, 0x2c2a28]))); }
+  for (const m of [hs, rf]) { m.frustumCulled = false; g.add(m); }
   for (const [x, z, h, w] of [[-1900, -70, 300, 26], [-1540, -90, 240, 18], [-1270, -60, 340, 30], [-1020, -110, 260, 20], [-770, -80, 300, 26], [-540, -60, 240, 20], [-240, -90, 320, 26], [-96, -120, 260, 20], [120, -95, 300, 24]]) G.ghFar.sm.push(gsSmoke(x, 3, z, { h, w, flames: 3, n: 14 }));
   /* the sea past the map's own sheet of it */
   const wm = G.gsWater.material; /* the very same paint: an opaque copy beside the see-through sheet showed as two seas with a line between */

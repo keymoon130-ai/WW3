@@ -90,6 +90,7 @@ world/seoul/01-hangang.js
 world/facade.js
 world/beach.js
 world/wake.js
+world/ridges.js
 world/seoul/02-route.js
 world/seoul/03-hangang-daero.js
 world/seoul/04-landmarks.js

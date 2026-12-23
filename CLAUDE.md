@@ -157,6 +157,7 @@ python build.py                  # (Windows) / python3 build.py
 | `src/entities/05-projectiles.js` | 투사체 `Proj`, 폭발 `explode` |
 | `src/models/` | 모델 빌더(`makeTankMesh`, `makeK2Mesh`, `makeHeliMesh`, `makeJetMesh` …), `mk()`·`mergeLocal()` |
 | `src/world/props.js` | 공용 소품: `building`, `roadStrip`, `addBox`, `carProp`, `tankWreck`, `signBoard`, `waterPlane`, `MT.*` 재질 |
+| `src/world/wake.js`, `ridges.js` | 배 물살 `shipWake`, 해안 뒤 산 `coastRidges`(고성) |
 | `src/world/seoul/01~09` | 서울 맵: 한강, 노선, 한강대로 1:1(`RT`, `rtAt`), 랜드마크, 도시 조립 `hgCity`, 헬기 탑승, 서울역, 63빌딩, 노량진역(`NY`) |
 | `src/game/01` | 무기 정의 `WEAPONS`, 플레이어 `P` |
 | `src/game/04` | 입력·플레이어 이동 |
