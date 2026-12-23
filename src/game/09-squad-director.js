@@ -156,6 +156,11 @@ async function startMission(idx, phase = 0, keepSub = false) {
       if (m.id === 'm9h' && phase === 0) for (const h of [makeBlackHawkMesh('usmc', 'crew'), makeJetMesh(), makeSuperCobra()]) { h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); }
       if (['m2', 'm7', 'm9', 'm9b', 'm9h', 'm10a', 'm10', 'm10b', 'm11'].includes(m.id)) for (const mk of [() => makeK2Mesh(), () => makeK808Mesh(undefined, true)]) { const h = mk(); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* our armour rolls in during these */
       if (['m9', 'm9b', 'm9h'].includes(m.id)) for (const r of [makeACV(0x5b6150, '3-01').root, makeHover()]) { r.position.set(P.pos.x, -80, P.pos.z); r.userData.noGuard = true; G.world.add(r); tmp.push(r); } /* the landing craft, and the tanks on the hovercraft */
+      { /* the driving vehicles and ships that come on later, their far bodies with them */
+        const id = m.id, W = []; if (hindFoe() && ['m1', 'm2', 'm5', 'm7', 'm10a', 'm10', 'm10b', 'm11'].includes(id)) W.push([() => makeT90Mesh({}), 't900']); if (id === 'm5' || id === 'm11') W.push([() => makeT90Mesh({ dark: true }), 't901']);
+        if (['m2', 'm4', 'm7', 'm9b', 'm9h', 'm11'].includes(id)) W.push([() => makeKiaTruck({}), 'kia1']); if (id === 'm7') W.push([() => makeElecCity(0xc8b030), 'bus' + 0xc8b030]); if (id === 'm9') W.push([() => makeK9Mesh({ scale: 1 }), 'k9'], [() => ({ root: makeSejong('991', { speed: 9 }) })], [() => ({ root: makeDaegu('818') })], [() => ({ root: makePKMR('211') })]);
+        if (['m2', 'm7', 'm9', 'm9b', 'm9h', 'm10a', 'm10', 'm10b', 'm11'].includes(id)) W.push([() => makeK2Mesh(), 'k2']);
+        for (const [mk, far] of W) { const h = mk(); if (far) vehFar(h, far); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } }
       tmp.push(...warmZoo());
       S.later(3, () => { for (const r of tmp) if (r && r.parent) { r.parent.remove(r); r.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); } });
       /* and their far bodies (soldier LOD level 3, port arms and aiming): baked now, not when the first man walks past the line */
@@ -187,6 +192,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
      textures sent a few at a time (the bar moves), programs compiled together, then one frame drawn with nothing culled.
    - warmShaders: the same for what a phase adds in the middle of play, a little each frame. */
 function warmCollect() {
+  carSkyDim();
   const keys = warmShaders.keys || (warmShaders.keys = new Set()), seen = warmShaders.seen || (warmShaders.seen = new WeakSet()), tmp = new THREE.Scene(), tex = [];
   /* one stand-in per material and kind of object not compiled before (a plain or instanced mesh, points, lines, sprites; with or
      without shadows received, vertex or instance colours), in a scene of its own lit by the real one: the same programs as walking
@@ -221,6 +227,7 @@ function warmZoo() {
   const a = new THREE.Group(), b = new THREE.Group(); a.position.set(P.pos.x, -80, P.pos.z); a.userData.noGuard = true; a.add(...ZOO.L); G.world.add(a); b.position.set(0, -80, 0); b.add(...ZOO.V); vmScene.add(b); return [a, b];
 }
 async function preloadScene(tok) {
+  pfTick(true); /* the parked cars and wrecks, both their bodies: no tick has run yet to put them there */
   const bar = $('loadBar'), say = (k) => { if (bar) bar.style.width = (k * 100).toFixed(0) + '%'; }, rest = () => new Promise((r) => setTimeout(r, 0)); say(0.05); await rest();
   const { tmp, tex } = warmCollect(); let t0 = performance.now();
   const comp = warmCompile(tmp); /* the driver compiles on its own threads while the textures go over */
@@ -231,7 +238,7 @@ async function preloadScene(tok) {
 /* one frame with nothing left out (the loading screen is over it): every hidden part, every level of detail, behind us as well.
    Lights keep the state they have: one more lit light would mean other programs */
 function drawEverything() {
-  const undo = [], set = (o, k, v) => { undo.push([o, k, o[k]]); o[k] = v; };
+  pfTick(true); const undo = [], set = (o, k, v) => { undo.push([o, k, o[k]]); o[k] = v; };
   try { for (const sc of [scene, vmScene]) sc.traverse((o) => { if (o.isLight) return; if (o.isLOD && o.autoUpdate) set(o, 'autoUpdate', false);
       if (!o.visible) { o.traverse((c) => { if (c.isLight && c.visible) set(c, 'visible', false); }); set(o, 'visible', true); } if (o.frustumCulled) set(o, 'frustumCulled', false); });
     camera.updateMatrixWorld(true); renderFrame(true); const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); /* wait for the card */ }

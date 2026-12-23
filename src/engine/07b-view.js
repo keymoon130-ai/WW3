@@ -76,7 +76,7 @@ function viewTick(dt) {
   const sc = sun.shadow.camera;
   if (sc.right !== VIEW.box || sc.far !== VIEW.dist + 280) { sc.left = sc.bottom = -VIEW.box; sc.right = sc.top = VIEW.box; sc.far = VIEW.dist + 280; sc.updateProjectionMatrix(); }
   sun.target.position.copy(c); sun.position.copy(c).addScaledVector(L, VIEW.dist);
-  shadowLOD(air, c);
+  shadowLOD(air, c); pfTick();
   lateMerge();
 }
 

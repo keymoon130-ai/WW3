@@ -213,10 +213,10 @@ defMission({
           if (G.plazaFlag) G.plazaFlag.visible = false;
           const tk = new Vehicle('truck', -1.5, 24, { team: 'ally', armed: false, invuln: true, speed: 3, path: [[-1.5, 160]], yieldPeople: false, collide: false });
           const look = v3(-18, 5.5, -4);
-          await S.cam(tk.pos.clone().add(v3(0.6, 2.3, -3.9)), look, 0);
+          await S.cam(tk.pos.clone().add(v3(0.1, 3.95, -4.3)), look, 0);
           S.music('sad');
           const t0 = G.time;
-          G.updaters.push(() => { if (!G.cut) return true; const k = G.time - t0; G.cut.pos.copy(tk.pos).add(v3(0.6, 2.3 + Math.sin(k * 9) * 0.03, -3.9)); G.cut.look.copy(look); });
+          G.updaters.push(() => { if (!G.cut) return true; const k = G.time - t0; G.cut.pos.copy(tk.pos).add(v3(0.1, 3.95 + Math.sin(k * 9) * 0.03, -4.3)); G.cut.look.copy(look); });
           await S.tween(6, (k) => { fp.position.y = lerp(G.groundAt(-20, -4) + 1.5, yTop, k); });
           await S.say('리선우 병장', '…회령이 넘어갔슴다.', { dur: 3.2 });
           await S.say('강태현 상사', '…', { dur: 1.6 });

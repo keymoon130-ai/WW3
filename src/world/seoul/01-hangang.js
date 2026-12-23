@@ -217,31 +217,15 @@ function hgRoadWear() {
   const pl = new THREE.PlaneGeometry(1, 1);
   for (const [list, m] of [[man, manM], [patch, patchM], [crack, crackM], [oil, oilM]]) { const geo = m === manM ? new THREE.PlaneGeometry(0.9, 0.9) : pl; const im = hgInst(geo, m, list, { cast: false }); if (im) { im.receiveShadow = true; im.renderOrder = 1; } }
 }
-/* parked and abandoned cars at the kerbs: a modelled sedan / SUV / van, instanced, with paint, glass, wheels and lights */
+/* parked and abandoned cars at the kerbs (world/propfield.js), about a quarter of them burnt out or blown up. The dice are thrown
+   as they always were, so everything placed after them stays where it was */
 function hgCars() {
-  const sedan = sideExtrude([[2.3, 0.35], [2.32, 0.78], [1.6, 0.98], [0.75, 1.02], [0.25, 1.42], [-1.0, 1.44], [-1.75, 1.05], [-2.28, 0.96], [-2.3, 0.4], [-1.9, 0.28], [1.9, 0.28]], 1.8, 0.08);
-  const suv = sideExtrude([[2.3, 0.45], [2.32, 0.95], [1.55, 1.12], [0.9, 1.18], [0.45, 1.74], [-2.05, 1.76], [-2.3, 1.62], [-2.32, 0.5], [-1.9, 0.38], [1.9, 0.38]], 1.88, 0.08);
-  const glassS = sideExtrude([[0.72, 1.04], [0.26, 1.4], [-0.98, 1.42], [-1.7, 1.07]], 1.62, 0.02), glassU = sideExtrude([[0.88, 1.2], [0.47, 1.7], [-2.0, 1.72], [-2.24, 1.6], [-2.24, 1.2]], 1.72, 0.02);
-  const wheel = new THREE.CylinderGeometry(0.33, 0.33, 0.24, 14); wheel.rotateZ(Math.PI / 2);
-  const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.45 }), glassM = new THREE.MeshStandardMaterial({ color: 0x1a2228, roughness: 0.05, metalness: 0.7 }), tyre = new THREE.MeshStandardMaterial({ color: 0x1a1a1a, roughness: 0.85 }), burnt = MT.burnt();
-  const light = new THREE.MeshStandardMaterial({ color: 0xe8e8e0, roughness: 0.2, emissive: 0x222222 }), tail = new THREE.MeshStandardMaterial({ color: 0x8a1810, roughness: 0.3 });
-  const cols = [0xe8e8e6, 0x111214, 0x8a8e92, 0x3a3e44, 0xd8d8d2, 0x1c2a44, 0x5a1414, 0xb8bcc0, 0xf2f2ee, 0x26323a];
   const spots = []; const add = (x, z, yaw) => { if (hgGround(x, z) < -1) return; spots.push([x, z, yaw + (rnd() < 0.15 ? rand(-0.12, 0.12) : rand(-0.04, 0.04)) + (rnd() < 0.5 ? 0 : Math.PI)]); };
   for (let z = HG.N - 40; z > HG.end + 10; z -= rand(9, 30)) if (rnd() < 0.55 && !HG.junc.some(([jz, jw]) => Math.abs(z - jz) < jw / 2 + 6)) add(pick([-1, 1]) * 15.6, z, 0);
   rtInit(); for (let s = 20; s < RT.total - 60; s += rand(9, 30)) { if (rnd() > 0.5 || (RT.junc || []).some(([js, jw]) => Math.abs(s - js) < jw / 2 + 6)) continue; const k = pick([-1, 1]); const p = rtAt(s, k * 15.6); add(p.x, p.z, p.yaw); }
-  const kinds = [[sedan, glassS, 0.0], [suv, glassU, 0.1]];
-  for (const [bodyG, glassG, ly] of kinds) { const mine = spots.filter(() => rnd() < (bodyG === sedan ? 0.6 : 0.4)); if (!mine.length) continue;
-    const isB = mine.map(() => rnd() < 0.12); const n = mine.length;
-    const body = new THREE.InstancedMesh(bodyG, paint, n), bodyB = new THREE.InstancedMesh(bodyG, burnt, n), gl = new THREE.InstancedMesh(glassG, glassM, n), wh = new THREE.InstancedMesh(wheel, tyre, n * 4), hl = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.14, 0.05), light, n), tl = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 0.14, 0.05), tail, n);
-    const d = new THREE.Object3D(), c = new THREE.Color(), hide = new THREE.Matrix4().makeScale(0, 0, 0);
-    mine.forEach(([x, z, yaw], i) => { const y = hgGround(x, z); d.position.set(x, y, z); d.rotation.set(0, yaw, 0); d.scale.set(1, 1, 1); d.updateMatrix();
-      if (isB[i]) { bodyB.setMatrixAt(i, d.matrix); body.setMatrixAt(i, hide); gl.setMatrixAt(i, hide); } else { body.setMatrixAt(i, d.matrix); bodyB.setMatrixAt(i, hide); gl.setMatrixAt(i, d.matrix); }
-      body.setColorAt(i, c.set(pick(cols)));
-      for (let k = 0; k < 4; k++) { const o = new THREE.Vector3(k < 2 ? -0.82 : 0.82, 0.33, k % 2 ? 1.4 : -1.45).applyEuler(d.rotation); const w = new THREE.Object3D(); w.position.set(x + o.x, y + o.y, z + o.z); w.rotation.set(0, yaw, 0); w.updateMatrix(); wh.setMatrixAt(i * 4 + k, isB[i] && k === 1 ? hide : w.matrix); }
-      for (const [im, zz] of [[hl, -2.31], [tl, 2.31]]) { const o = new THREE.Vector3(0, 0.82 + ly, zz).applyEuler(d.rotation); const w = new THREE.Object3D(); w.position.set(x + o.x, y + o.y, z + o.z); w.rotation.set(0, yaw, 0); w.updateMatrix(); im.setMatrixAt(i, isB[i] ? hide : w.matrix); }
-      const cc = Math.abs(Math.cos(yaw)), ss = Math.abs(Math.sin(yaw)); const hx = 0.95 * cc + 2.3 * ss, hz = 0.95 * ss + 2.3 * cc; addCollider(x - hx, y, z - hz, x + hx, y + 1.5, z + hz, {});
-      if (isB[i] && rnd() < 0.35) addEmitter(v3(x, y + 1.2, z), 'smoke', 0.6, 2); });
-    for (const im of [body, bodyB, gl, wh, hl, tl]) { im.castShadow = im.receiveShadow = true; im.instanceMatrix.needsUpdate = true; G.world.add(im); } if (body.instanceColor) body.instanceColor.needsUpdate = true; }
+  const used = new Set(); for (const share of [0.6, 0.4]) { const mine = spots.filter(() => rnd() < share); if (!mine.length) continue; const isB = mine.map(() => rnd() < 0.12);
+    mine.forEach((p, i) => { const [x, z, yaw] = p, y = hgGround(x, z); rnd(); const smoke = isB[i] && rnd() < 0.35; if (used.has(p)) return; used.add(p);
+      const h = pfDice(x, z, 7), wreck = isB[i] || h < 0.14, it = carStand(x, y, z, yaw, wreck ? (h < 0.1 || smoke ? 3 : pfDice(x, z, 5) < 0.6 ? 3 : 2) : h > 0.75 ? 1 : 0); if (smoke && it) { addEmitter(v3(x, y + 1.2, z), 'smoke', 0.6, 2); addEmitter(v3(x, y + 0.9, z), 'fire', 0.5, 12); } }); }
 }
 function hgRealism() {
   const oldA = HGA; const { asph, conc } = hgUpgradeTextures(); HGA = asph;

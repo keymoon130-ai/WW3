@@ -285,7 +285,7 @@ function m10Armor(tag, type, x, z, o = {}) {
   const free = (px, pz) => !G.colliders.some((c) => c.max.y > 1.2 && px > c.min.x - 4 && px < c.max.x + 4 && pz > c.min.z - 4 && pz < c.max.z + 4) && m10FillTop(px, pz, 4) <= 0 && Math.abs(G.groundAt(px, pz) - G.groundAt(x, z)) < 2;
   let at = null; for (let r = 0; r <= 24 && !at; r += 3) for (let k = 0; k < 8 && !at; k++) { const a = k * TAU / 8, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if ((o.avoid ? !o.avoid(px, pz) : true) && free(px, pz)) at = [px, pz]; }
   if (!at) return null;
-  const v = new Vehicle(type, at[0], at[1], { team: 'enemy', path: [[at[0], at[1] - 1]], speed: 0.6, armed: o.armed ?? (type !== 'truck'), range: o.range ?? 200, reload: 4, scale: 1.05, noDetour: true });
+  const v = new Vehicle(type, at[0], at[1], { team: 'enemy', path: [[at[0], at[1] - 1]], speed: 0.6, armed: o.armed ?? (type !== 'truck'), range: o.range ?? 200, reload: 4, scale: 1.05, noDetour: true, spg: o.spg });
   v.m10tag = tag; return v;
 }
 function m10ArmorLeft(tag) { return G.vehicles.filter((v) => v.alive && v.m10tag === tag); }
@@ -357,7 +357,7 @@ async function m10Avenue(S, q1, o = {}) {
    BMP among them, men across the plaza — on the left of the avenue, the station side, in the door as we come up */
 function m10StationArmor() { const SS = RT.sSta, out = [];
   for (const [k, d, ty] of [[-70, -42, 'spg'], [-30, -55, 'spg'], [10, -40, 'spg'], [50, -52, 'spg'], [-50, -30, 'tank'], [30, -28, 'bmp'], [80, -35, 'tank']]) {
-    const p = rtAt(SS + k, d), v = m10Armor('sst', ty === 'spg' ? 'tank' : ty, p.x, p.z, { avoid: (px, pz) => Math.abs(m10QLat(px, pz, SS + k - 40, SS + k + 40).lat) < 20, armed: ty !== 'spg' });
+    const p = rtAt(SS + k, d), v = m10Armor('sst', ty === 'spg' ? 'tank' : ty, p.x, p.z, { avoid: (px, pz) => Math.abs(m10QLat(px, pz, SS + k - 40, SS + k + 40).lat) < 20, armed: ty !== 'spg', spg: ty === 'spg' });
     if (v && ty === 'spg') { m7Spg(v); if (v.m.turret) v.m.turret.rotation.y = Math.PI + rand(-0.3, 0.3); } if (v) out.push(v); }
   const tok = G.token; let n = 0; /* the howitzers fire in turn: flash, a gout of smoke, the round gone south out of sight */
   G.updaters.push(() => { if (G.token !== tok) return true; const al = out.filter((v) => v.alive && v.spg); if (!al.length) return true; if (rnd() > 0.012 * al.length) return;

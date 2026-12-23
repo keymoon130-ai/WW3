@@ -38,29 +38,26 @@ function sandbagRing(x, z, r = 2.4, gapAt = 0) {
 function jersey(x, z, len, rot = 0) { const y = G.groundAt(x, z); addBox(x, y, z, len, 0.85, 0.6, MT.concrete(), { rotY: rot, tile: 2 }); coverAlong(x, z, len, rot, 0.8); }
 function crate(x, z, s = 1.1, rot = 0, y) { addBox(x, y ?? G.groundAt(x, z), z, s, s, s, MT.wood(), { rotY: rot, tile: 1, cover: false }); G.covers.push(v3(x + s, 0, z), v3(x - s, 0, z)); }
 function barrel(x, z) { addMesh(new THREE.CylinderGeometry(0.32, 0.32, 0.9, 10), mat('barrel', { color: 0x3c4a3a, rough: 0.6 }), x, G.groundAt(x, z) + 0.45, z); addCollider(x - 0.3, G.groundAt(x, z), z - 0.3, x + 0.3, G.groundAt(x, z) + 0.9, z + 0.3); }
-function carProp(x, z, rot = 0, col = 0x4a5560, burnt = false, fire = false) {
-  const y = G.groundAt(x, z); const m = burnt ? MT.burnt() : mat('car' + col, { color: col, rough: 0.5, metal: 0.3 });
-  const grp = new THREE.Group(); grp.position.set(x, y, z); grp.rotation.y = rot; G.staticRoot.add(grp);
-  addBox(0, 0.3, 0, 1.8, 0.75, 4.3, m, { parent: grp, collide: false });
-  addBox(0, 1.05, 0.2, 1.6, 0.6, 2.2, burnt ? MT.burnt() : MT.glass(), { parent: grp, collide: false });
-  for (const sx of [-0.8, 0.8]) for (const sz of [-1.35, 1.35]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.33, 0.25, 8), MT.dark()); w.rotation.z = Math.PI / 2; w.position.set(sx, burnt ? 0.2 : 0.33, sz); grp.add(w); }
-  const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); const hx = 0.9 * c + 2.15 * s, hz = 0.9 * s + 2.15 * c;
-  addCollider(x - hx, y, z - hz, x + hx, y + 1.4, z + hz); coverAlong(x, z, 4, rot + Math.PI / 2, 1.4, 2.2);
-  if (fire) { addEmitter(v3(x, y + 1, z), 'fire', 0.8, 18); addEmitter(v3(x, y + 1.8, z), 'smoke', 0.5, 2); }
+/* a car standing about (world/propfield.js): whole, left with a door open, burnt out or blown up. col is kept for old callers: each make has its own colours */
+function carProp(x, z, rot = 0, col = 0x4a5560, burnt = false, fire = false, curb = 0) { /* curb: +-1, that side (local x) up on the pavement */
+  let y = G.groundAt(x, z); const h = pfDice(x, z, 5); const it = carStand(x, y, z, rot, burnt || fire ? (fire || h < 0.62 ? 3 : 2) : h < 0.3 ? 1 : 0, curb ? { rz: curb * 0.042, dy: 0.055 } : {}); if (!it) return;
+  if (fire) { ({ x, y, z } = it); addEmitter(v3(x, y + 1, z), 'fire', 0.8, 18); addEmitter(v3(x, y + 1.8, z), 'smoke', 0.5, 2); }
 }
 function busProp(x, z, rot = 0, col = 0x2f6a46, burnt = false) {
-  const y = G.groundAt(x, z); const b = makeBusMesh(burnt ? 0x1d1b19 : col); b.root.position.set(x, y, z); b.root.rotation.y = rot; if (burnt) b.root.traverse((c) => { if (c.isMesh) c.material = MT.burnt(); }); G.staticRoot.add(b.root);
-  const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); const hx = (1.3 * c + 5.5 * s) * VSCALE, hz = (1.3 * s + 5.5 * c) * VSCALE; addCollider(x - hx, y, z - hz, x + hx, y + 3 * VSCALE, z + hz); coverAlong(x, z, 10, rot + Math.PI / 2, 1.8, 3);
+  const y = G.groundAt(x, z), c = new THREE.Color(col), k = c.g > c.b ? 0x3f9a45 : 0x2f63b8, open = pfDice(x, z) < 0.5 ? 1 : 0;
+  const it = pfModel('bus' + (burnt ? 'B' : k + ':' + open), () => { const b = makeElecCity(k, { burnt }); if (burnt || open) b.doors.forEach((d, i) => d.set(burnt && i ? 0.5 : 1)); return b; }, x, y, z, rot, { cell: 0.24, scorch: burnt ? 2.1 : 0 }); if (it) it.col = pfSolid(it.def, it.x, it.y, it.z, rot);
 }
+/* ours are the new Kia; theirs (0x5c6156) the Ural */
 function truckProp(x, z, rot = 0, col = 0x4d5340, burnt = false) {
-  const y = G.groundAt(x, z); const t = makeTruckMesh(burnt ? 0x1d1b19 : col); t.root.position.set(x, y, z); t.root.rotation.y = rot; if (burnt) t.root.traverse((c) => { if (c.isMesh) c.material = MT.burnt(); }); G.staticRoot.add(t.root);
-  const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); const hx = (1.2 * c + 3.2 * s) * VSCALE, hz = (1.2 * s + 3.2 * c) * VSCALE; addCollider(x - hx, y, z - hz, x + hx, y + 2.8 * VSCALE, z + hz); coverAlong(x, z, 6, rot + Math.PI / 2, 1.6, 2.5);
+  const y = G.groundAt(x, z), foe = col === 0x5c6156; const it = pfModel((foe ? 'ural' : 'kia') + (burnt ? 'B' : ''), () => (foe ? makeTruckMesh(col) : makeKiaTruck({ canvas: !burnt })), x, y, z, rot, { cell: 0.2, burnt, scorch: burnt ? 1.6 : 0 }); if (it) it.col = pfSolid(it.def, it.x, it.y, it.z, rot);
 }
-function tankWreck(x, z, rot = 0, fire = true) {
-  const t = makeTankMesh(0x1d1b19); t.root.position.set(x, G.groundAt(x, z), z); t.root.rotation.y = rot; t.turret.rotation.y = rand(-1, 1); t.root.traverse((c) => { if (c.isMesh) c.material = MT.burnt(); }); G.staticRoot.add(t.root);
-  addCollider(x - 3.2, G.groundAt(x, z), z - 3.2, x + 3.2, G.groundAt(x, z) + 3.4, z + 3.2); G.covers.push(v3(x + 4.2, 0, z), v3(x - 4.2, 0, z), v3(x, 0, z + 5.2), v3(x, 0, z - 5.2));
-  if (fire) { addEmitter(v3(x, G.groundAt(x, z) + 2, z), 'smoke', 0.8, 2.5); addEmitter(v3(x, G.groundAt(x, z) + 1.5, z), 'fire', 0.6, 12); }
+/* a dead tank: turret knocked askew (three ways), the ground black round it. ours: a K2 */
+function tankWreck(x, z, rot = 0, fire = true, ours = false) {
+  let y = G.groundAt(x, z); const v = Math.floor(pfDice(x, z) * 3), key = 'tw' + v + (ours ? 'k' : ''); const it = pfModel(key, () => { const t = ours ? makeK2Mesh() : makeT90Mesh(); t.turret.rotation.y = [0.7, -0.9, 0.25][v]; t.turret.rotation.z = [0.06, -0.09, 0.04][v]; t.turret.position.y += [0.05, 0.16, 0.02][v]; t.barrel.rotation.x = -0.07; return t; }, x, y, z, rot, { cell: 0.24, burnt: true, scorch: 1.9, tank: ours ? 3.75 : 4.9 }); if (!it) return; ({ x, y, z } = it); it.col = pfHull(it, x, y, z, rot);
+  G.covers.push(v3(x + 4.2, 0, z), v3(x - 4.2, 0, z), v3(x, 0, z + 5.2), v3(x, 0, z - 5.2)); if (fire) { addEmitter(v3(x, y + 2, z), 'smoke', 0.8, 2.5); addEmitter(v3(x, y + 1.5, z), 'fire', 0.6, 12); }
 }
+/* a tank's box: the hull, not the gun */
+function pfHull(it, x, y, z, rot, hx0 = 2.3, hz0 = 4.7, h = 3.1) { const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)), hx = hx0 * c + hz0 * s, hz = hx0 * s + hz0 * c; return addCollider(x - hx, y, z - hz, x + hx, y + h, z + hz); }
 function lampPost(x, z, broken = false) { const y = G.groundAt(x, z); addBox(x, y, z, 0.15, broken ? 3 : 7, 0.15, MT.metal(), { collide: true }); if (!broken) addBox(x, y + 6.9, z - 0.6, 0.2, 0.15, 1.4, MT.metal(), { collide: false }); }
 function pine(x, z, s = 1, snowy = true) {
   const y = G.groundAt(x, z);

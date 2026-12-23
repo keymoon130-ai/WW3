@@ -516,7 +516,7 @@ function ygCheongnaFill() {
   for (const zc of [YG.end - 140, YG.end - 520, YG.end - 900]) { roadStrip(0, zc, 22, 1200, Math.PI / 2, undefined, {}); for (const s of [-1, 1]) for (let x = 60; x < 600; x += rand(70, 95)) ygApt(s * x, zc - 40 - rand(0, 20), rand(50, 120), 0, { d: 14 }); }
   for (let z = z0 - 10; z > z1; z -= 18) for (const s of [-1, 1]) bareTree(s * 18.5, z + rand(-2, 2), rand(1.1, 1.4));
   for (let z = z0 - 30; z > z1 + 20; z -= rand(44, 58)) for (const s of [-1, 1]) { if ([YG.end - 140, YG.end - 520, YG.end - 900].some((zc) => Math.abs(z - zc) < 30)) continue; if (Math.random() < 0.8) ygStoreBlock(s * 33, z, s, rand(18, 26), 12); } // (not across the cross streets)
-  for (let i = 0; i < 16; i++) { const z = rand(z1, z0), s = Math.random() < 0.5 ? -1 : 1; carProp(s * rand(14.5, 15.5), z, rand(-0.15, 0.15), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94]), Math.random() < 0.5, Math.random() < 0.15); }
+  for (let i = 0; i < 16; i++) { const z = rand(z1, z0 - 14), s = Math.random() < 0.5 ? -1 : 1; carProp(s * rand(14.5, 15.5), z, rand(-0.15, 0.15), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94]), Math.random() < 0.5, Math.random() < 0.15); }
   for (const [x, z] of [[-140, -3560], [190, -3640], [-60, -3800], [260, -3520]]) ygSmoke(x, YG.land + 50, z, { w: 22, h: 260 });
 }
 

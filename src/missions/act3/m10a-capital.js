@@ -151,6 +151,7 @@ function buildGyeongin() {
   // (there used to be a collapsed overpass here that made us get out and walk; the column now drives on to the ramps)
   // the enemy line at the 신월IC ramps: jersey barriers across the carriageways, a burnt car slewed across each shoulder; the two lanes the armour needs stay open
   for (const [a, b] of [[-17, -11.8], [-4.2, -0.5], [0.5, 4.2], [11.8, 17]]) jersey((a + b) / 2, GI.ramp + 2, b - a, 0);
+  { const lat = (x, z) => (z > GI.bank ? Math.abs(x) : giRoadDist(x, z)); G.pfKeep = { w: G.world, f: (x0, z0, x, z) => lat(x, z) > Math.min(lat(x0, z0), 17) - 0.4 }; } /* a wreck with no room is moved along the shoulder, never into the lanes */
   carProp(-14.4, GI.ramp + 6, Math.PI / 2 + 0.2, 0x4a5560, true, true); carProp(14.4, GI.ramp + 7, Math.PI / 2 - 0.15, 0x777777, true);
   // signs along the way (after the time skip we are past 부천IC, closing on 신월IC)
   hwSign(0, '신월 IC 13km', '부평 · 부천 · 서울'); hwSign(-480, '신월 IC 2km', '남부순환로 · 김포공항'); hwSign(-780, '신월 IC 1km', '남부순환로 · 김포공항');
@@ -820,7 +821,7 @@ defMission({
           addMesh(wheel, tr, k2b.pos.x + 3.0, 0.42, k2b.pos.z + 5.2, { rot: [0.3, 0.6, Math.PI / 2 - 0.4], dynamic: true }); addMesh(wheel, tr, k2b.pos.x + 1.4, 0.17, k2b.pos.z + 8.6, { rot: [Math.PI / 2, 0, 0.2], dynamic: true });
           addEmitter(k2b.pos.clone().add(v3(0.3, 2.0, 1.6)), 'smoke', 1.4, 3); addEmitter(k2b.pos.clone().add(v3(0.6, 1.65, 1.8)), 'fire', 0.7, 10); }
         const foes = [[-16.1, -1846, 0.04], [16.1, -1880, -0.03], [-16.0, -1897, -0.02], [16.1, -1830, 0.05]] /* tight on the shoulders (any further in and their wrecks stop the column after us), staggered, barely slewed so the hulls clear the noise walls */.map(([x, z, a]) => /* staggered up both shoulders, each slewed its own way; never in the lanes (their wrecks would block the column after us) */ new Vehicle('tank', x, z, { yaw: Math.PI + a, path: [[x, z + 3]], speed: 1.0, reload: rand(6, 9), hp: 4000, invuln: true, armed: true, range: 320, target: 'veh' }));
-        for (const [x, z, r] of [[-11.8, -1870, 0.4], [10.6, -1882, -0.3], [-12.2, -1906, 2.6], [12.8, -1920, 2.9]]) carProp(x, z, r, 0x4a5560, true, Math.random() < 0.5);
+        for (const [x, z, r] of [[-13.6, -1870, 0.2], [13.6, -1890, -0.2], [-13.6, -1910, 2.95], [13.6, -1920, 2.95]] /* on the shoulders: a car is life-size, and its box must stay out of the way of the column after us */) carProp(x, z, r, 0x4a5560, true, Math.random() < 0.5);
         for (const [x, z] of [[-13.8, -1884], [13.9, -1858], [-14.2, -1918]]) sandbags(x, z, 3.4, Math.PI / 2);
         for (let i = 0; i < 14; i++) { const s = i % 2 ? 1 : -1, z = rand(-1855, -1935); enemy(i % 5 === 4 ? s * rand(0.8, 1.6) : s * rand(11.6, 15.2), z, { tag: 'tz', view: 150, crouch: Math.random() < 0.6, hold: true, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' }); }
         const heli = new Vehicle('aheli', 60, -1990, { y: 40, armed: true, target: 'veh', hp: 99999 }); heli.invuln = true; heli.stopped = true;

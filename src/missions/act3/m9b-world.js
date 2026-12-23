@@ -360,8 +360,8 @@ function buildGoseongTown() {
   signBoard(7.2, G.groundAt(7, GS.C + 9) + 4.2, GS.C + 9, '7번국도 · 속초 · 대진', { w: 5, bg: '#1d6a3a', size: 48, ry: -Math.PI / 2 });
   gsViaduct(); gsHills(); gsStairHouse();
   // parked and burnt cars along the streets (clear of the lanes the armour uses)
-  for (let z = -70; z > -440; z -= rand(14, 26)) { const s = Math.random() < 0.5 ? -1 : 1; if (Math.abs(z - GS.B) < 12 || Math.abs(z - GS.C) < 12) continue; carProp(s * 5.0, z, rand(-0.05, 0.05), pick([0xd8d8d4, 0x2a2a2a, 0x8a8e92, 0x6a1a1a, 0x1a3a6a]), Math.random() < 0.3, Math.random() < 0.12); }
-  for (const zc of [GS.B, GS.C]) for (let x = -170; x < 200; x += rand(13, 24)) { if (Math.abs(x) < 14 || Math.abs(x - 44) < 8 || Math.abs(x - 96) < 8 || Math.abs(x - 110) < 8) continue; carProp(x, zc + pick([-5, 5]), Math.PI / 2 + rand(-0.06, 0.06), pick([0xd8d8d4, 0x2a2a2a, 0x8a8e92, 0x6a1a1a, 0x1a3a6a]), Math.random() < 0.35, Math.random() < 0.1); }
+  for (let z = -70; z > -440; z -= rand(14, 26)) { const s = Math.random() < 0.5 ? -1 : 1; if (Math.abs(z - GS.B) < 12 || Math.abs(z - GS.C) < 12) continue; carProp(s * 4.75, z, rand(-0.05, 0.05), pick([0xd8d8d4, 0x2a2a2a, 0x8a8e92, 0x6a1a1a, 0x1a3a6a]), Math.random() < 0.3, Math.random() < 0.12, s); }
+  for (const zc of [GS.B, GS.C]) for (let x = -170; x < 200; x += rand(13, 24)) { if (Math.abs(x) < 14 || Math.abs(x - 44) < 8 || Math.abs(x - 96) < 8 || Math.abs(x - 110) < 8) continue; const sd = pick([-1, 1]); carProp(x, zc + sd * 5, Math.PI / 2 + rand(-0.06, 0.06), pick([0xd8d8d4, 0x2a2a2a, 0x8a8e92, 0x6a1a1a, 0x1a3a6a]), Math.random() < 0.35, Math.random() < 0.1, -sd); }
   busProp(-28, GS.C - 3.5, Math.PI / 2 + 0.2, 0x2f6a46, true); truckProp(64, GS.B + 3.6, Math.PI / 2 - 0.1, 0x5c6156, true);
   // the checkpoint in the lot under the viaduct: sandbags, a truck, crates of shells, and the containers they use for cover
   for (const [x, z, L, r] of [[122, -414, 6, 0], [150, -420, 6, 0.3], [170, -404, 5, Math.PI / 2], [132, -392, 5, 0.1]]) sandbags(x, z, L, r);

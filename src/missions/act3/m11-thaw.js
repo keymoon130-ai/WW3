@@ -21,8 +21,8 @@ defMission({
     room(132, -10, 10, 8, 3.4, [{ side: 'w', at: 0, w: 1.2 }, { side: 'n', at: 0, w: 1.4 }], { floor: true, mat: mat('hq', {}) });
     room(130, -26, 10, 8, 3.4, [{ side: 'w', at: 1, w: 1.2 }, { side: 's', at: 0, w: 1.4 }], { floor: true, mat: mat('hq', {}) });
     addBox(130, 0, -27, 3, 0.8, 1.4, MT.wood(), { dynamic: true }); for (let i = 0; i < 3; i++) addBox(129 + i, 0.8, -27, 0.2, 0.25, 0.3, mat('radio', { color: 0x3a3a34 }), { dynamic: true, collide: false });
-    for (const x of [100, 145, 170]) sandbagRing(x, -6, 2.6, Math.PI);
-    sandbags(60, -5, 8, 0.2); sandbags(80, 10, 6, -0.3); sandbags(40, 8, 6, 0); rubble(70, -12, 1.2); rubble(90, 18, 1); tankWreck(55, 20, 2, true); truckProp(160, 0, 0.3, 0x5c6156); truckProp(176, -12, -0.4, 0x5c6156, true);
+    for (const [x, z] of [[100, -6], [145, -6], [168, -34]]) sandbagRing(x, z, 2.6, Math.PI); /* (clear of where the command tank waits and drives out) */
+    sandbags(60, -5, 8, 0.2); sandbags(80, 10, 6, -0.3); sandbags(40, 8, 6, 0); rubble(70, -12, 1.2); rubble(90, 18, 1); tankWreck(55, 20, 2, true); truckProp(160, 0, 0.3, 0x5c6156); truckProp(187, -15, -0.4, 0x5c6156, true);
     for (let i = 0; i < 20; i++) bareTree(rand(-70, 220), rand(10, 60), rand(0.8, 1.3));
     squad(S, [
       { key: 'park', name: '박도현 중위', x: -58, z: 4 },
@@ -87,7 +87,7 @@ defMission({
       setup(S) { S.player(130, -22, -Math.PI / 2); },
       async run(S) {
         const yFn = (x, z) => Math.max(G.groundAt(x, z), (Math.abs(x - 150) < 4 && z < -40 && z > -106) ? -5.05 : -99);
-        const vt = new Vehicle('tank', 172, -6, { command: true, path: [[156, -14], [150, -26], [150, -44], [150, -104], [150, -122], [150, -170]], speed: 3.2, hp: 640, reload: 7, yFn, color: 0x4a4e48, onArrive: () => S.fail('볼코프가 국경을 넘어 탈출했어요.'), onHurt: (v) => { if (v.hp <= 200 && !v.disabled) { v.hp = 200; v.disabled = true; v.invuln = true; v.stopped = true; v.armed = false; if (v.snd) v.snd.stop(); addEmitter(v.pos.clone().add(v3(0, 3.4, 2.2)), 'smoke', 1.2, 4); addEmitter(v.pos.clone().add(v3(0, 2.3, 3.4)), 'fire', 0.6, 10, 40); } } });
+        const vt = new Vehicle('tank', 172, -6, { command: true, yaw: 1.1, path: [[156, -14], [150, -26], [150, -44], [150, -104], [150, -122], [150, -170]], speed: 3.2, hp: 640, reload: 7, yFn, color: 0x4a4e48, onArrive: () => S.fail('볼코프가 국경을 넘어 탈출했어요.'), onHurt: (v) => { if (v.hp <= 200 && !v.disabled) { v.hp = 200; v.disabled = true; v.invuln = true; v.stopped = true; v.armed = false; if (v.snd) v.snd.stop(); addEmitter(v.pos.clone().add(v3(0, 3.4, 2.2)), 'smoke', 1.2, 4); addEmitter(v.pos.clone().add(v3(0, 2.3, 3.4)), 'fire', 0.6, 10, 40); } } });
         followMode(S, ['park', 'lee', 'yoon', 'han']);
         await S.say('박도현 중위', '놓치면 끝이다! 전원 부교 쪽으로!', { dur: 2.2 });
         await S.say('한지운 하사', '서한준! 이거 받아라!');

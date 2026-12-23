@@ -482,7 +482,7 @@ function m7RetreatTargets(S, H, z0, z1) {
     const tag = 'rt' + list.indexOf(T), face = v3(T.at.x, T.at.y, T.at.z - 100);
     if (T.kind === 'nest') T.men = m10Nest(tag, T.at.x, T.at.y, T.at.z, v3(hrX(-143.5, T.at.z), T.at.y, T.at.z - 40));
     else if (T.kind === 'mortar') { T.mort = m7Mortar(T.at.x, T.at.y, T.at.z); T.men = []; for (let i = 0; i < 3; i++) { const a = enemy(T.at.x + rand(-1.6, 1.6), T.at.z + rand(0.6, 2.2), { tag, y: T.at.y, hold: true, view: 300, noShoot: i < 2, crouch: i === 0 }); a.yaw = Math.atan2(-(face.x - a.pos.x), -(face.z - a.pos.z)); T.men.push(a); } }
-    else { const v = new Vehicle('tank', T.at.x, T.at.z, { team: 'enemy', speed: 0, armed: false, hp: 600, noDetour: true, color: 0x666b62 }); v.yaw = rand(-0.2, 0.2); v.m.root.rotation.y = v.yaw; v.stopped = true; v.path = null; m7Spg(v); if (v.m.turret) v.m.turret.rotation.y = rand(-0.25, 0.25); T.v = v; } }
+    else { const v = new Vehicle('tank', T.at.x, T.at.z, { team: 'enemy', speed: 0, armed: false, hp: 600, noDetour: true, spg: true, color: 0x666b62 }); v.yaw = rand(-0.2, 0.2); v.m.root.rotation.y = v.yaw; v.stopped = true; v.path = null; m7Spg(v); if (v.m.turret) v.m.turret.rotation.y = rand(-0.25, 0.25); T.v = v; } }
   /* each one: fires north while we are near; called out once as we come up on it; a mortar's crew gone, its ammunition goes up */
   const lines = { mortar: [['윤하린 중사', '왼쪽 옥상! 박격포입니다!'], ['리선우 병장', '저 옥상, 박격포 사수입네다!']], nest: [['한지운 하사', '왼쪽 건물 옥상, 기관총 진지!'], ['윤하린 중사', '옥상 진지! 쓸어버려!']], spg: [['한지운 하사', '철길 위에 자주포! 쏴, 한준아!'], ['리선우 병장', '선로에 자주포입네다! 박살 내십시오!']] };
   const used = { mortar: 0, nest: 0, spg: 0 };

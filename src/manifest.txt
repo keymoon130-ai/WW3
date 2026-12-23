@@ -59,6 +59,7 @@ models/13b-sejong.js
 models/13c-daegu.js
 models/13d-dokdo.js
 models/13e-pkmr.js
+world/propfield.js
 world/props.js
 game/01-weapons-player.js
 game/02-tutorial.js

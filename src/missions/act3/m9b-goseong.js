@@ -525,7 +525,7 @@ defMission({
         let x = -150;
         kinds.forEach((k, i) => { x -= rand(26, 44); const lane = GS.VZ - 5 + rand(-0.6, 0.6);
           const o = { team: 'ally', armed: false, invuln: true, yaw: -Math.PI / 2, speed: rand(8.5, 10.5), yFn: gsDeckY, noDetour: true, yieldPeople: false, path: [[20, lane], ...rpts.map(([px, pz]) => [px + rand(-0.4, 0.4), pz])] };
-          const v = k === 'tank' ? new Vehicle('tank', x, lane, Object.assign({ k2: true }, o)) : k === 'acv' ? new Vehicle('acv', x, lane, Object.assign({ color: 0x6a6448, num: `B-${30 + i}` }, o)) : new Vehicle('truck', x, lane, Object.assign({ color: 0x4d5340 }, o));
+          const v = k === 'tank' ? new Vehicle('tank', x, lane, Object.assign({ k2: true }, o)) : k === 'acv' ? new Vehicle('acv', x, lane, Object.assign({ color: 0x6a6448, num: `B-${30 + i}` }, o)) : new Vehicle('truck', x, lane, Object.assign({ scale: 1.1 }, o));
           v.pos.y = GS.deck; v.m.root.position.copy(v.pos); v.m.root.rotation.y = v.yaw; col.push(v); S.later(140, () => { if (v.alive) v.remove(); }); });
         // and the sky: jets low over the town, Cobras, Ospreys, the big lifts — no two on the same line or at the same time
         S.later(2, () => { for (let k = 0; k < 2; k++) S.later(k * 0.7, () => jetPass([-900, 60 + k * 10, -330 - k * 25], [1200, 90, -560 + k * 40], { speed: 240, noPlayer: true, dmg: 0 })); });

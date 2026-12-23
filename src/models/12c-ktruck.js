@@ -45,4 +45,5 @@ function ktTop(cover) { const g = new THREE.Group(), K = airKit(g), { gn, cv, st
   return shipBake(g); }
 function makeKiaTruck(o = {}) { const two = o.axles === 2, T = (KT[two ? 'b2' : 'b3'] ||= ktBody(two)), W = k8Parts(), root = new THREE.Group(), wheels = []; root.add(shipCopy(T[0])); const det = shipCopy(T[1]); root.add(det); const top = shipCopy(KT[o.canvas === false ? 't0' : 't1'] ||= ktTop(o.canvas !== false)); root.add(top);
   const wm = MATS.ktWheel || (MATS.ktWheel = Object.assign(W.wm.clone(), { color: new THREE.Color(0x9a9c9a) })); for (const s of [-1, 1]) for (const z of two ? [-3.12, 1.55] : [-3.12, 0.62, 1.98]) { const w = new THREE.Mesh(W.wheel[s > 0 ? 1 : 0], wm); w.scale.setScalar(1.17); w.position.set(s * 1.02, 0.607, z); w.rotation.x = rand(0, TAU); w.castShadow = w.receiveShadow = true; w.userData.r = 0.607 * VSCALE; root.add(w); wheels.push(w); }
+  for (const c of root.children) c.position.z += 0.7; /* the middle of its length over the origin */
   root.scale.setScalar(o.scale ?? VSCALE); return { root, wheels, details: [det], top }; }
