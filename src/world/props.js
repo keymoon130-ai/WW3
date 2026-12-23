@@ -227,7 +227,7 @@ function waterPlane(x, z, w, d, y, col = 0x2a3a44, waves = false, shore = null) 
   const geo = new THREE.PlaneGeometry(w, d, waves ? 80 : 1, waves ? 80 : 1); geo.rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(col).multiplyScalar(1.45), roughness: 0.3, metalness: 0.15, transparent: true, opacity: 0.93, side: THREE.DoubleSide }));
   m.position.set(x, y, z); m.receiveShadow = true; G.world.add(m);
-  if (waves) { const base = geo.attributes.position.array.slice(); G.updaters.push(() => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const bx = base[i * 3] + x, bz = base[i * 3 + 2] + z; p.setY(i, (shore === null ? 1 : 0.1 + 0.9 * clamp((bz - shore - 12) / 70, 0, 1)) * (Math.sin(bx * 0.08 + G.time * 1.1) * 0.35 + Math.sin(bz * 0.11 + G.time * 0.8) * 0.3 + Math.sin((bx + bz) * 0.3 + G.time * 2) * 0.08)); } p.needsUpdate = true; geo.computeVertexNormals(); }); }
+  if (waves) { const base = geo.attributes.position.array.slice(); G.updaters.push(() => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const bx = base[i * 3] + x, bz = base[i * 3 + 2] + z; p.setY(i, (shore === null ? 1 : (0.1 + 0.9 * clamp((bz - shore - 12) / 70, 0, 1)) * clamp((w / 2 - Math.abs(base[i * 3])) / 90, 0, 1) * clamp((d / 2 - base[i * 3 + 2]) / 60, 0, 1)) /* and to nothing at the sheet's outer edges, where a flat sea may carry on */ * (Math.sin(bx * 0.08 + G.time * 1.1) * 0.35 + Math.sin(bz * 0.11 + G.time * 0.8) * 0.3 + Math.sin((bx + bz) * 0.3 + G.time * 2) * 0.08)); } p.needsUpdate = true; geo.computeVertexNormals(); }); }
   return m;
 }
 /* distant city silhouettes (cheap) */

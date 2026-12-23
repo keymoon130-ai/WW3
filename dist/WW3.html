@@ -9265,7 +9265,7 @@ function waterPlane(x, z, w, d, y, col = 0x2a3a44, waves = false, shore = null) 
   const geo = new THREE.PlaneGeometry(w, d, waves ? 80 : 1, waves ? 80 : 1); geo.rotateX(-Math.PI / 2);
   const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: new THREE.Color(col).multiplyScalar(1.45), roughness: 0.3, metalness: 0.15, transparent: true, opacity: 0.93, side: THREE.DoubleSide }));
   m.position.set(x, y, z); m.receiveShadow = true; G.world.add(m);
-  if (waves) { const base = geo.attributes.position.array.slice(); G.updaters.push(() => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const bx = base[i * 3] + x, bz = base[i * 3 + 2] + z; p.setY(i, (shore === null ? 1 : 0.1 + 0.9 * clamp((bz - shore - 12) / 70, 0, 1)) * (Math.sin(bx * 0.08 + G.time * 1.1) * 0.35 + Math.sin(bz * 0.11 + G.time * 0.8) * 0.3 + Math.sin((bx + bz) * 0.3 + G.time * 2) * 0.08)); } p.needsUpdate = true; geo.computeVertexNormals(); }); }
+  if (waves) { const base = geo.attributes.position.array.slice(); G.updaters.push(() => { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) { const bx = base[i * 3] + x, bz = base[i * 3 + 2] + z; p.setY(i, (shore === null ? 1 : (0.1 + 0.9 * clamp((bz - shore - 12) / 70, 0, 1)) * clamp((w / 2 - Math.abs(base[i * 3])) / 90, 0, 1) * clamp((d / 2 - base[i * 3 + 2]) / 60, 0, 1)) /* and to nothing at the sheet's outer edges, where a flat sea may carry on */ * (Math.sin(bx * 0.08 + G.time * 1.1) * 0.35 + Math.sin(bz * 0.11 + G.time * 0.8) * 0.3 + Math.sin((bx + bz) * 0.3 + G.time * 2) * 0.08)); } p.needsUpdate = true; geo.computeVertexNormals(); }); }
   return m;
 }
 /* distant city silhouettes (cheap) */
@@ -17344,8 +17344,8 @@ function gsHills() {
 /* ---------------- the whole map ---------------- */
 function buildGoseongTown() {
   G.groundAt = gsGround; G.gsB = []; G.gsCut = false; G.gsShopI = -1;
-  { const t = buildTerrain(1800, 280, 'sand', 6, 0xc4bca4, 0, -150); t.material = t.material.clone(); beachWet(t.material, { y: -0.3, a: 0.55, sea: 0x2c566a, z: [-20, 60] }); }
-  waterPlane(0, 420, 2400, 820, -0.3, 0x24485a, true, 10); G.waterY = -0.3; G.noWade = true;
+  { const t = buildTerrain(1800, 280, 'sand', 6, 0xc4bca4, 0, -150); t.material = t.material.clone(); beachWet(t.material, { y: -0.3, a: 0.55, sea: 0x2c566a, z: [-20, 60], join: true }); }
+  G.gsWater = waterPlane(0, 420, 2400, 820, -0.3, 0x24485a, true, 10); Object.assign(G.gsWater.material, { transparent: false, opacity: 1 }); /* opaque: see-through, it was darker over the ground's sheet than past its edge (x ±900), a line across the sea */ seaJoin(G.gsWater.material, 0x2c566a, 10, 46); G.waterY = -0.3; G.noWade = true;
   gsFlat(-400, -480, 400, -46, mat('gstownground', { map: 'concrete', color: 0x8a8882 }), 0.01, 6); // pavement and packed earth under the whole town
   gsSeafront();
   gsStreet(-6.5, -470, 6.5, -46, false); gsStreet(-400, -269, 400, -255, true); gsStreet(-400, -379, 400, -365, true);
@@ -21554,7 +21554,7 @@ float bSheen = 0.0, bDamp = 0.0, bFilm = 0.0, bFoam = 0.0;
       if (k == 0 && up * A > e) { float d = (up * A - e) / bW.y; bFilm = 1.0; float lip = 1.0 - smoothstep(0.0, f < 0.26 ? 0.13 : 0.05, d); /* the lip is thick going up, a thin line drawing back */
         vec2 lq = q + (vec2(bN(q * 1.9), bN(q * 1.9 + 31.0)) - 0.5) * 0.9 + (vec2(bN(q * 6.0), bN(q * 6.0 + 11.0)) - 0.5) * 0.22; lq.y += f * 1.1; /* torn, uneven lace: a coarse web and a fine one inside it */
         float web = 1.0 - smoothstep(0.0, 0.1, bCell(lq * vec2(1.7, 2.6))); web = max(web, 0.55 * (1.0 - smoothstep(0.0, 0.16, bCell(lq * vec2(5.0, 7.0) + 3.0))));
-        float lace = web * (1.0 - smoothstep(0.05, 0.6, d)) * smoothstep(0.38, 0.72, bN(q * 0.5 + f) * 0.7 + bN(q * 2.1) * 0.3) * (f < 0.26 ? 0.8 : 0.65 * (1.0 - f)) * (1.0 - far);
+        float lace = web * (1.0 - smoothstep(0.05, 0.6, d)) ${o.join ? '* smoothstep(0.0, bW.y * 0.3, e) /* gone before the open sea begins */' : ''} * smoothstep(0.38, 0.72, bN(q * 0.5 + f) * 0.7 + bN(q * 2.1) * 0.3) * (f < 0.26 ? 0.8 : 0.65 * (1.0 - f)) * (1.0 - far);
         bFoam = clamp(lip * (0.35 + 0.7 * bN(q * 4.0 + f * 3.0)) + lace, 0.0, 1.0); since = 0.0; }
       else if (f > out0) since = min(since, (f - out0) * P); }
     bDamp = max(hi, bFilm); bDamp *= bFilm > 0.5 ? 1.0 : 1.0 - 0.45 * smoothstep(3.0, 26.0, since);
@@ -21574,8 +21574,21 @@ normal = normalize(mix(normal, bFlat, max(bSheen * 0.86, bDamp * 0.45)));`)
 #ifdef USE_FOG
 { vec3 vd = normalize(vViewPosition); float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(vd, normal), 0.0, 1.0), 4.0); totalEmissiveRadiance += fogColor * fr * bSheen * (1.0 - bFoam) * (bFilm > 0.5 ? 0.1 : 0.3); } /* the environment map gives most of the sky in it; this lifts the grazing view a little */
 #endif`);
-  }, 'beach');
+  }, o.join ? 'beachJ' : 'beach');
   G.updaters.push(() => { T.value = G.time; });
+}
+/* the open sea's sheet takes on the look of the water over the sand (beachWet's film) along its shore edge, z0, and its own by z1: no line where they meet */
+function seaJoin(m, sea, z0, z1) {
+  return shaderPatch(m, (s) => { s.uniforms.sjC = { value: new THREE.Color(sea) }; s.uniforms.sjZ = { value: new THREE.Vector2(z0, z1) };
+    s.vertexShader = 'varying float vSjZ;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvSjZ = ( modelMatrix * vec4( transformed, 1.0 ) ).z;');
+    s.fragmentShader = 'uniform vec3 sjC; uniform vec2 sjZ; varying float vSjZ;\n' + s.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat sjK = 1.0 - smoothstep(sjZ.x, sjZ.y, vSjZ); diffuseColor.rgb = mix(diffuseColor.rgb, sjC, sjK);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.13, sjK);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - sjK;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+#ifdef USE_FOG
+{ float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 4.0); totalEmissiveRadiance += fogColor * fr * sjK * 0.1; }
+#endif`); }, 'seaJoin');
 }
 /* the landing beaches (G.noWade): the edge of the sea is as far as he goes. One way only: from the shallows he can always come ashore, and
    along the water's edge he slides instead of sticking */
@@ -25234,8 +25247,8 @@ function ghCoast() {
   for (const m of [hills, hs, rf]) { m.frustumCulled = false; g.add(m); }
   for (const [x, z, h, w] of [[-1900, -70, 300, 26], [-1540, -90, 240, 18], [-1270, -60, 340, 30], [-1020, -110, 260, 20], [-770, -80, 300, 26], [-540, -60, 240, 20], [-240, -90, 320, 26], [-96, -120, 260, 20], [120, -95, 300, 24]]) G.ghFar.sm.push(gsSmoke(x, 3, z, { h, w, flames: 3, n: 14 }));
   /* the sea past the map's own sheet of it */
-  const wm = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x24485a).multiplyScalar(1.45), roughness: 0.3, metalness: 0.15 });
-  for (const [x0, x1, z0, z1] of [[-3600, -1200, 10, 2600], [1200, 3600, 10, 2600], [-1200, 1200, 830, 2600]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), wm); m.position.set((x0 + x1) / 2, -0.32, (z0 + z1) / 2); g.add(m); }
+  const wm = G.gsWater.material; /* the very same paint: an opaque copy beside the see-through sheet showed as two seas with a line between */
+  for (const [x0, x1, z0, z1] of [[-3600, -1200, 10, 2600], [1200, 3600, 10, 2600], [-1200, 1200, 830, 2600]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), wm); m.position.set((x0 + x1) / 2, -0.3, (z0 + z1) / 2); m.receiveShadow = true; g.add(m); }
 }
 /* low sun on the water: a moving chop as a normal map, so the light breaks into a glittering road */
 function ghGlitter() {
@@ -25267,7 +25280,7 @@ async function ghFlight(S) {
   { const fg = MUSIC.fileGain; MUSIC.fileGain = 0.05; S.music('m9b-landing.mp3'); MUSIC.fileGain = fg; }
   /* ---- ships: the big deck and a destroyer we fly up past, the rest of the line off the beach ---- */
   const lhd = makeMakinIsland(); lhd.position.set(-1610, 0, 455); lhd.rotation.y = Math.PI / 2; { const L = []; lhd.traverse((o) => { if (o.isLight) L.push(o); }); for (const l of L) l.parent.remove(l); } G.world.add(lhd); /* her well-deck lamps are out of sight here, and taking them away later would make every material compile again (a 3 s stop) */
-  const near = makeBurke('125'); near.position.set(-1300, 0, 428); near.rotation.y = -Math.PI / 2 + 0.06; G.world.add(near); ghWake(near, 44, 190, 60, 0.6);
+  const near = makeBurke('125'); near.position.set(-1300, 0, 428); near.rotation.y = -Math.PI / 2 + 0.06; G.world.add(near); for (const q of [near, lhd]) q.traverse((o) => { o.castShadow = false; }); /* their long shadow on the water, cut straight by the shadow box, read as a second colour of sea */ ghWake(near, 44, 190, 60, 0.6);
   const dds = []; for (const [x, z, r] of [[-330, 700, 1.4], [-60, 780, 1.7], [260, 660, 1.3], [470, 820, 1.9]]) { const d = makeBurke(['83', '85', '86', '88'][dds.length], { speed: 2 }); d.position.set(x, 0, z); d.rotation.y = r; G.world.add(d); dds.push(d); }
   const fleet = S.every(1.3, () => { const d = pick(dds), from = d.position.clone().add(v3(rand(-40, 40), 12, 0)), tgt = G.gsAshore ? gsShipAim() : v3(rand(-150, 180), 0, rand(-130, -60)); tgt.y = G.groundAt(tgt.x, tgt.z) + 1; gsShipShot(from, tgt, rand(5, 7)); });
   G.gsFleet = { h: fleet, tok }; G.gsAshore = false;

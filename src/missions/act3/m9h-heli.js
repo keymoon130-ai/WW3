@@ -73,8 +73,8 @@ function ghCoast() {
   for (const m of [hills, hs, rf]) { m.frustumCulled = false; g.add(m); }
   for (const [x, z, h, w] of [[-1900, -70, 300, 26], [-1540, -90, 240, 18], [-1270, -60, 340, 30], [-1020, -110, 260, 20], [-770, -80, 300, 26], [-540, -60, 240, 20], [-240, -90, 320, 26], [-96, -120, 260, 20], [120, -95, 300, 24]]) G.ghFar.sm.push(gsSmoke(x, 3, z, { h, w, flames: 3, n: 14 }));
   /* the sea past the map's own sheet of it */
-  const wm = new THREE.MeshStandardMaterial({ color: new THREE.Color(0x24485a).multiplyScalar(1.45), roughness: 0.3, metalness: 0.15 });
-  for (const [x0, x1, z0, z1] of [[-3600, -1200, 10, 2600], [1200, 3600, 10, 2600], [-1200, 1200, 830, 2600]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), wm); m.position.set((x0 + x1) / 2, -0.32, (z0 + z1) / 2); g.add(m); }
+  const wm = G.gsWater.material; /* the very same paint: an opaque copy beside the see-through sheet showed as two seas with a line between */
+  for (const [x0, x1, z0, z1] of [[-3600, -1200, 10, 2600], [1200, 3600, 10, 2600], [-1200, 1200, 830, 2600]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0).rotateX(-Math.PI / 2), wm); m.position.set((x0 + x1) / 2, -0.3, (z0 + z1) / 2); m.receiveShadow = true; g.add(m); }
 }
 /* low sun on the water: a moving chop as a normal map, so the light breaks into a glittering road */
 function ghGlitter() {
@@ -106,7 +106,7 @@ async function ghFlight(S) {
   { const fg = MUSIC.fileGain; MUSIC.fileGain = 0.05; S.music('m9b-landing.mp3'); MUSIC.fileGain = fg; }
   /* ---- ships: the big deck and a destroyer we fly up past, the rest of the line off the beach ---- */
   const lhd = makeMakinIsland(); lhd.position.set(-1610, 0, 455); lhd.rotation.y = Math.PI / 2; { const L = []; lhd.traverse((o) => { if (o.isLight) L.push(o); }); for (const l of L) l.parent.remove(l); } G.world.add(lhd); /* her well-deck lamps are out of sight here, and taking them away later would make every material compile again (a 3 s stop) */
-  const near = makeBurke('125'); near.position.set(-1300, 0, 428); near.rotation.y = -Math.PI / 2 + 0.06; G.world.add(near); ghWake(near, 44, 190, 60, 0.6);
+  const near = makeBurke('125'); near.position.set(-1300, 0, 428); near.rotation.y = -Math.PI / 2 + 0.06; G.world.add(near); for (const q of [near, lhd]) q.traverse((o) => { o.castShadow = false; }); /* their long shadow on the water, cut straight by the shadow box, read as a second colour of sea */ ghWake(near, 44, 190, 60, 0.6);
   const dds = []; for (const [x, z, r] of [[-330, 700, 1.4], [-60, 780, 1.7], [260, 660, 1.3], [470, 820, 1.9]]) { const d = makeBurke(['83', '85', '86', '88'][dds.length], { speed: 2 }); d.position.set(x, 0, z); d.rotation.y = r; G.world.add(d); dds.push(d); }
   const fleet = S.every(1.3, () => { const d = pick(dds), from = d.position.clone().add(v3(rand(-40, 40), 12, 0)), tgt = G.gsAshore ? gsShipAim() : v3(rand(-150, 180), 0, rand(-130, -60)); tgt.y = G.groundAt(tgt.x, tgt.z) + 1; gsShipShot(from, tgt, rand(5, 7)); });
   G.gsFleet = { h: fleet, tok }; G.gsAshore = false;

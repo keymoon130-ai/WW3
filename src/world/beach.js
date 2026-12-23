@@ -52,7 +52,7 @@ float bSheen = 0.0, bDamp = 0.0, bFilm = 0.0, bFoam = 0.0;
       if (k == 0 && up * A > e) { float d = (up * A - e) / bW.y; bFilm = 1.0; float lip = 1.0 - smoothstep(0.0, f < 0.26 ? 0.13 : 0.05, d); /* the lip is thick going up, a thin line drawing back */
         vec2 lq = q + (vec2(bN(q * 1.9), bN(q * 1.9 + 31.0)) - 0.5) * 0.9 + (vec2(bN(q * 6.0), bN(q * 6.0 + 11.0)) - 0.5) * 0.22; lq.y += f * 1.1; /* torn, uneven lace: a coarse web and a fine one inside it */
         float web = 1.0 - smoothstep(0.0, 0.1, bCell(lq * vec2(1.7, 2.6))); web = max(web, 0.55 * (1.0 - smoothstep(0.0, 0.16, bCell(lq * vec2(5.0, 7.0) + 3.0))));
-        float lace = web * (1.0 - smoothstep(0.05, 0.6, d)) * smoothstep(0.38, 0.72, bN(q * 0.5 + f) * 0.7 + bN(q * 2.1) * 0.3) * (f < 0.26 ? 0.8 : 0.65 * (1.0 - f)) * (1.0 - far);
+        float lace = web * (1.0 - smoothstep(0.05, 0.6, d)) ${o.join ? '* smoothstep(0.0, bW.y * 0.3, e) /* gone before the open sea begins */' : ''} * smoothstep(0.38, 0.72, bN(q * 0.5 + f) * 0.7 + bN(q * 2.1) * 0.3) * (f < 0.26 ? 0.8 : 0.65 * (1.0 - f)) * (1.0 - far);
         bFoam = clamp(lip * (0.35 + 0.7 * bN(q * 4.0 + f * 3.0)) + lace, 0.0, 1.0); since = 0.0; }
       else if (f > out0) since = min(since, (f - out0) * P); }
     bDamp = max(hi, bFilm); bDamp *= bFilm > 0.5 ? 1.0 : 1.0 - 0.45 * smoothstep(3.0, 26.0, since);
@@ -72,8 +72,21 @@ normal = normalize(mix(normal, bFlat, max(bSheen * 0.86, bDamp * 0.45)));`)
 #ifdef USE_FOG
 { vec3 vd = normalize(vViewPosition); float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(vd, normal), 0.0, 1.0), 4.0); totalEmissiveRadiance += fogColor * fr * bSheen * (1.0 - bFoam) * (bFilm > 0.5 ? 0.1 : 0.3); } /* the environment map gives most of the sky in it; this lifts the grazing view a little */
 #endif`);
-  }, 'beach');
+  }, o.join ? 'beachJ' : 'beach');
   G.updaters.push(() => { T.value = G.time; });
+}
+/* the open sea's sheet takes on the look of the water over the sand (beachWet's film) along its shore edge, z0, and its own by z1: no line where they meet */
+function seaJoin(m, sea, z0, z1) {
+  return shaderPatch(m, (s) => { s.uniforms.sjC = { value: new THREE.Color(sea) }; s.uniforms.sjZ = { value: new THREE.Vector2(z0, z1) };
+    s.vertexShader = 'varying float vSjZ;\n' + s.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\nvSjZ = ( modelMatrix * vec4( transformed, 1.0 ) ).z;');
+    s.fragmentShader = 'uniform vec3 sjC; uniform vec2 sjZ; varying float vSjZ;\n' + s.fragmentShader
+      .replace('#include <color_fragment>', '#include <color_fragment>\nfloat sjK = 1.0 - smoothstep(sjZ.x, sjZ.y, vSjZ); diffuseColor.rgb = mix(diffuseColor.rgb, sjC, sjK);')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.13, sjK);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor *= 1.0 - sjK;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+#ifdef USE_FOG
+{ float fr = 0.03 + 0.97 * pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 4.0); totalEmissiveRadiance += fogColor * fr * sjK * 0.1; }
+#endif`); }, 'seaJoin');
 }
 /* the landing beaches (G.noWade): the edge of the sea is as far as he goes. One way only: from the shallows he can always come ashore, and
    along the water's edge he slides instead of sticking */
