@@ -160,9 +160,9 @@ python build.py                  # (Windows) / python3 build.py
 | `src/engine/05-state-collision.js` | 게임 상태 `G`, 충돌체 `addCollider`, `moveCircle`, `floorAt`, `probeFree`, `rayWorld` |
 | `src/engine/06b-smoke-ribbon.js` | 연기 꼬리·비행운: 이어진 띠 `ribbon(키, 위치, 옵션)`, `ribbonAB(a, b, 옵션)`. 날아가는 것의 연기는 덩어리 말고 이걸로 |
 | `src/engine/06~08` | 파티클·FX, 지형(`buildTerrain`, `buildMountains`), 오디오(`SFX`, `AU`) |
-| `src/entities/02-soldier-mesh.js` | 병사 메시 `makeSoldierMesh(style, o)` |
+| `src/entities/02-soldier-mesh.js` | 병사 메시 `makeSoldierMesh(style, o)`. 관절별 메시는 `solSkin`이 몇 덩어리로 합침: 몸 색을 바꿀 땐 메시별 재질 말고 `solChar`처럼 전용 재질 |
 | `src/entities/03-actor.js` | 병사 AI `Actor` (아군·적·민간인) |
-| `src/entities/04-vehicle.js` | 차량 `Vehicle` (지상·항공, 경로 주행, 우회, 사격) |
+| `src/entities/04-vehicle.js` | 차량 `Vehicle` (지상·항공, 경로 주행, 우회, 사격). 아군 `tank`는 기본이 K2(다른 차는 `k2: false`) |
 | `src/entities/05-projectiles.js` | 투사체 `Proj`, 폭발 `explode` |
 | `src/models/` | 모델 빌더(`makeTankMesh`, `makeK2Mesh`, `makeHeliMesh`, `makeJetMesh` …), `mk()`·`mergeLocal()` |
 | `src/world/props.js` | 공용 소품: `building`, `roadStrip`, `addBox`, `carProp`, `tankWreck`, `signBoard`, `waterPlane`, `MT.*` 재질 |
