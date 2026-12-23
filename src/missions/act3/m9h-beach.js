@@ -259,6 +259,8 @@ async function gbBeach(S) {
   await h(9.5); RT.forEach((g, j) => { for (let i = 0; i < 8; i++) S.later(j * 0.75 + i * 0.12, () => { const k = i / 7, to = v3(g.x + rand(-1, 1) * (3.8 - k * 3), g.y + (i < 3 ? -rand(0.6, 3) : 0.5), i < 3 ? g.b.z1 + 0.1 : g.p.z + rand(-1.5, 0.6)); gbRocket(V2, i % 2 ? 1 : -1, to, (p) => { FX.explosion(p, 1.9); SFX.explosion(p, 1.7); flashLight(p.clone().add(v3(0, 2, 0)), 0xffa850, 120, 70, 0.3); FX.dust(p, 12, [0.42, 0.38, 0.33], 1.6); G.shake = Math.max(G.shake, 0.5); for (const a of G.actors) if (a.alive && a.team === 'enemy' && !a.o.nest && a.pos.distanceTo(p) < 6) gbThrow(a, v3(rand(-3, 3), rand(4, 8), rand(2, 7))); F.hit(p.clone().setY(g.b.top + 1), 2.4); if (i === 4) g.blow(1.4); }); }); });
   for (let i = 0; i < 12; i++) S.later(1.1 + i * 0.12, () => { if (V1.m.root.position.distanceTo(P.pos) < 60) { tone({ t: rand(0, 0.2), dur: 0.07, f: rand(3400, 5200), type: 'triangle', gain: 0.05, wet: 0.1 }); } });
   S.until(() => V2.t > 13.8).then(() => { for (const g of guns) g.blow(); }); await h(12.6); S.sayBg('레예스 상병', '맞았다! 옥상 기관총 다 날아갔습니다!', { dur: 2.2 }); SFX.cheer(P.pos.clone().add(v3(12, 0, -12)), 3); ease = 1e9; S.obj('공격헬기가 정리할 때까지 대기');
+  /* nothing left up there to stop them: the K2s do not sit out the second pass, they climb through the gaps onto the coast road and shell the street mouth from either side */
+  K.up = true; S.later(0.6, () => { const w = [[[-30, -31], [-15, -36.4]], [[41, -31], [21, -36.6]]]; K.list.forEach((v, i) => S.later(i * 0.9, () => { if (v.alive && !K.go) go(v, w[i], 5); })); }); S.later(6.2, () => { if (!K.go) S.radio('한국 해병 전차', '옥상 조용해졌다. 흑표 1, 2호차 해안도로로 올라간다.', { dur: 2.6 }); });
   await h(16); S.radio('바이퍼 2-1', '한 바퀴 돌아서 큰길 입구 정리한다.', { dur: 2.4 }); 
   /* back again, sliding sideways along the wall with her nose on the corner house */
   await h(23.2); S.sayBg('로페즈 중위', '아직이다! 왼쪽에서 한 번 더 온다!', { dur: 2 }); await h(24.6);
@@ -268,9 +270,12 @@ async function gbBeach(S) {
   await h(28.4); S.stop(mortars); S.stop(ospr); sm.k = 0.35; if (G.gb.sm) G.gb.sm.k = 0.35; G.gb.done = true; G.enemyNades = true; G.hitMul = 0.35; P.crouchOn = false;
 
   /* ==== 7. go ==== */
-  for (const v of K.list) if (v._go) go(v, v._go, 5); SFX.cheer(P.pos.clone().add(v3(9, 0, -9)), 4); gbFree(lo); for (const k of GS_FOL) { const a = S.sq[k]; if (a && a.alive) { a.hold = false; a.route = null; } } for (const a of G.actors) if (a.alive && a.team === 'ally' && !a.hero && a.pos.z > -30 && a.pos.z < 12) S.later(rand(0, 1.8), () => { if (a.alive) S.route(a, [[clamp(a.pos.x, -7, 7) + rand(-1.5, 1.5), -29, { run: true }], [a.pos.x * 0.7, -43.6, { run: true, crouch: true }]]); });
+  /* the lead tank goes in ahead of us and stays ahead, the second in its tracks; they hold when they get too far from us */
+  K.go = true; for (const v of K.list) v.o.yieldPeople = true; if (K.list.length > 1) { const [k1, k2] = K.list; S.armorPush([{ v: k1, path: [...(k1.pos.x < -24 ? [[-30, -31]] : []), [-12, -37], [-1, -47], [-1, -62], [-0.6, -94]], speed: 7 }], { lead: 17 });
+    S.later(6.5, () => { if (k2.alive && G.phaseI === 1) S.armorPush([{ v: k2, path: [...(k2.pos.x > 34 ? [[41, -31]] : []), [16, -38], [1, -47], [1, -78]], speed: 6 }], { lead: 17 }); }); } /* the second cuts across the corner where we first take cover: once the men are down there it waits for those in its way */
+  SFX.cheer(P.pos.clone().add(v3(9, 0, -9)), 4); gbFree(lo); for (const k of GS_FOL) { const a = S.sq[k]; if (a && a.alive) { a.hold = false; a.route = null; } } for (const a of G.actors) if (a.alive && a.team === 'ally' && !a.hero && a.pos.z > -30 && a.pos.z < 12) S.later(rand(0, 1.8), () => { if (a.alive) S.route(a, [[clamp(a.pos.x, -7, 7) + rand(-1.5, 1.5), -29, { run: true }], [a.pos.x * 0.7, -43.6, { run: true, crouch: true }]]); });
   const air = gsLandAir(S); S.obj('');
   await S.lead('lopez', [[7.0, -24.2, { run: true, say: ['로페즈 중위', '지금이다, 가! 전차랑 같이 들어간다!'], bg: true }], [2.5, -30, { run: true }], [4.6, -44, { run: true, crouch: true, fight: 'sea', leave: 5, fightMax: 7 }], [5, -68, { run: true, fight: 'v1', leave: 4, fightMax: 15 }], [5, -88, { crouch: true, fight: 'v1', leave: 1, fightMax: 15 }]], { follow: GS_FOL, label: '로페즈 중위를 따라 큰길로 돌격', waitDist: 18 });
   pr.stop(); S.stop(air.h); G.gsAir = null; G.hitMul = 0.75; for (const a of aliveEnemies()) if (hiddenFromView(a.pos)) a.remove();
-  await within(() => K.list.some((v) => v.pos.z < -40), 8); await S.say('로페즈 중위', '해안 확보. 전차 붙었다. 전차 뒤에 붙어서 큰길로 올라간다.', { dur: 3.2 });
+  await within(() => K.list.some((v) => v.pos.z < -40), 8); await S.say('로페즈 중위', '해안 확보. 전차 붙었다. 전차 뒤에 붙어서 큰길로 올라간다.', { dur: 3.2 }); for (const v of K.list) v.o.yieldPeople = false; /* as m9b's own street push has them */
 }
