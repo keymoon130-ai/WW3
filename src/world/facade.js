@@ -55,15 +55,20 @@ function facadeShopMat() { const m = hgMat('fac_shop', { rough: 0.7 }); m.map = 
 function facadeDepth(m) {
   const F = m.userData.facade; if (!F || F.depthOn || !(F.spec.depth > 0)) return; F.depthOn = true;
   const depth = F.spec.depth;
-  m.userData.facDepth = { value: depth }; if (F.spec.vary) m.defines = { ...m.defines, FAC_VARY: 1 }; if (F.spec.shop) m.defines = { ...m.defines, FAC_SHOP: 1 };
+  m.userData.facDepth = { value: depth }; if (F.spec.vary) m.defines = { ...m.defines, FAC_VARY: 1 }; if (F.spec.shop) m.defines = { ...m.defines, FAC_SHOP: 1 }; if (F.spec.apt) m.defines = { ...m.defines, FAC_APT: 1 };
   shaderPatch(m, (s) => {
-    s.uniforms.facMask = { value: F.mask }; s.uniforms.facDepth = m.userData.facDepth; s.uniforms.facReveal = { value: new THREE.Color(F.spec.reveal || 0xb0aca4) }; const rm = F.spec.room || [0, 0, 0]; s.uniforms.facRoom = { value: new THREE.Vector3(rm[0], rm[1], rm[2]) };
+    s.uniforms.facMask = { value: F.mask }; s.uniforms.facDepth = m.userData.facDepth; s.uniforms.facReveal = { value: new THREE.Color(F.spec.reveal || 0xb0aca4) }; const rm = F.spec.room || [0, 0, 0]; s.uniforms.facRoom = { value: new THREE.Vector3(rm[0], rm[1], rm[2]) }; if (F.spec.apt) { const a = F.spec.apt; s.uniforms.facWin = { value: new THREE.Vector4(...a.win) }; s.uniforms.facApt = { value: new THREE.Vector3(...a.dim) }; s.uniforms.facBar = { value: new THREE.Color(a.bar) }; }
     s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
 uniform sampler2D facMask; uniform float facDepth; uniform vec3 facReveal; uniform vec3 facRoom;
 float facHash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
-#ifdef FAC_VARY
+#ifdef FAC_APT
+uniform vec4 facWin; uniform vec3 facApt; uniform vec3 facBar; /* the opening in a flat's bay; bay width, floor height, railing (0 parapet, 1 bars, 2 glass) */
+#endif
+#if defined(FAC_VARY) || defined(FAC_APT)
 /* each window its own: blown out (jagged glass left round the frame), a curtain half drawn, a grille bolted over it. w: 0..1 across the opening */
+#ifdef FAC_VARY
 const vec4 FW = vec4(70.0, 90.0, 116.0, 96.0) / 256.0; /* the opening in the tile, from its lower left */
+#endif
 float facBroke(vec2 c) { return step(facHash(c + 41.7), 0.2); }
 float facShard(vec2 w, vec2 c) { vec2 e = min(w, 1.0 - w); float s = w.x * 7.0 + c.x * 3.1, u = w.y * 6.0 + c.y * 1.7, z = 0.05 + 0.2 * abs(fract(s) - 0.5) * (0.4 + facHash(vec2(floor(s), c.y))), y = 0.04 + 0.2 * abs(fract(u) - 0.5) * (0.4 + facHash(vec2(floor(u), c.x))); return 1.0 - step(z, e.y) * step(y, e.x); }
 vec4 facCloth(vec2 w, vec2 c) { float h = facHash(c + 5.3), k = facHash(c + 17.9); if (h > 0.72) return vec4(0.0); float a = h < 0.1 ? 1.0 : 0.16 + 0.3 * k, b = h < 0.42 ? 0.0 : 0.14 + 0.2 * h, f = 0.012 * sin(w.y * 9.0 + k * 9.0);
@@ -74,13 +79,23 @@ vec3 facEmit = vec3(0.0);
 { vec3 p = -vViewPosition, dp1 = dFdx(p), dp2 = dFdy(p); vec2 du1 = dFdx(vMapUv), du2 = dFdy(vMapUv);
   vec3 n = normalize(cross(dp1, dp2)); if (dot(n, p) > 0.0) n = -n;
   vec3 r = normalize(p); float rn = dot(r, n);
-  vec4 mk = texture2D(facMask, vMapUv); float dist = length(p), facFar = smoothstep(110.0, 190.0, dist), ao = mk.b; vec2 uvS = vMapUv; float reveal = 0.0, useRoom = 0.0; vec4 sampledDiffuseColor0 = vec4(1.0);
+  vec4 mk = texture2D(facMask, vMapUv); float dist = length(p), fD = facDepth, facFar = smoothstep(110.0, 190.0, dist), ao = mk.b; vec2 uvS = vMapUv; float reveal = 0.0, useRoom = 0.0; vec4 sampledDiffuseColor0 = vec4(1.0); bool aSame = true;
+#ifdef FAC_APT
+  bool aGab = vMapUv.x > 590.0, aNear = vMapUv.x > 290.0 && !aGab; vec2 aC = floor(vMapUv * facRoom.xy), aW = (fract(vMapUv * facRoom.xy) - facWin.xy) / facWin.zw;
+  float aPx = max(length(du1), length(du2)) * facRoom.x, aDet = 1.0 - smoothstep(0.25, 0.8, aPx), aBr = step(facHash(aC + 41.7), 0.06), aIn = step(facHash(aC + 61.3), 0.4), aS = 0.6; /* aIn: this balcony has been glazed in, as half of them are */
+  if (aGab) { du1.x = 0.0; du2.x = 0.0; uvS.x = 0.0; mk = textureGrad(facMask, uvS, du1, du2); mk.r = 0.0; ao = mk.b; }
+  if (aIn > 0.5) fD = 0.13;
+#endif
   if (mk.r > 0.5 && rn < -0.05 && facFar < 1.0) {
-    float t = min(facDepth / -rn, facDepth * 4.0) * (1.0 - facFar); /* step 6: past 110 m the recess and the room fade into the flat picture, all of it gone by 190 m */
+    float t = min(fD / -rn, fD * 4.0) * (1.0 - facFar); /* step 6: past 110 m the recess and the room fade into the flat picture, all of it gone by 190 m */
     vec3 d = r * t; mat3 A = mat3(dp1, dp2, n); mat3 Ai = inverse(A); vec3 c = Ai * d;
     vec2 duv = du1 * c.x + du2 * c.y;
     vec2 uvG = vMapUv + duv; vec4 mg = textureGrad(facMask, uvG, du1, du2);
-    if (mg.r > 0.5) { uvS = uvG; ao = mg.b;
+#ifdef FAC_APT
+    vec2 aG = (uvG * facRoom.xy - aC - facWin.xy) / facWin.zw; aSame = aG.x > 0.0 && aG.x < 1.0 && aG.y > 0.0 && aG.y < 1.0; /* a metre in, the ray can get past the pier into next door's glass: it must not */
+    if (!aSame) { vec2 g = aG - aW, e = vec2(g.x > 0.0 ? 1.0 : 0.0, g.y > 0.0 ? 1.0 : 0.0), s = vec2((e.x - aW.x) / (abs(g.x) < 1e-5 ? 1e-5 : g.x), (e.y - aW.y) / (abs(g.y) < 1e-5 ? 1e-5 : g.y)); aS = (s.x < s.y ? 0.66 : g.y > 0.0 ? 0.4 : 0.5) * (1.0 - 0.45 * clamp(min(s.x, s.y), 0.0, 1.0)); } /* side wall, the slab overhead, the balcony floor; darker further in */
+#endif
+    if (mg.r > 0.5 && aSame) { uvS = uvG; ao = mg.b;
       if (facRoom.z > 0.0) { /* step 3: the room behind the glass, a box cols x rows to the tile, facRoom.z metres deep */
         vec3 c2 = Ai * r; vec2 dU = du1 * c2.x + du2 * c2.y; vec3 rd = vec3(dU * facRoom.xy, -rn / facRoom.z);
         vec2 cell = floor(uvG * facRoom.xy); vec3 f = vec3(fract(uvG * facRoom.xy), 0.0);
@@ -107,12 +122,27 @@ vec3 facEmit = vec3(0.0);
           vec3 it = mix(vec3(0.5, 0.42, 0.3), k < 0.3 ? vec3(0.5, 0.13, 0.1) : k < 0.55 ? vec3(0.13, 0.26, 0.42) : vec3(0.42, 0.42, 0.36), 0.8); if (hp.y < 0.84) room = (hy < 0.1 ? vec3(0.3, 0.26, 0.2) : hy < 0.35 + 0.5 * facHash(vec2(k, 4.0)) && k > 0.22 ? it : vec3(0.09, 0.085, 0.08)) * (dark > 0.5 ? 0.2 : 0.75); }
         refl = lum < 0.008 ? 0.0 : lum > 0.16 ? 1.0 : 0.34; facEmit *= 1.4 * step(lum, 0.16); if (lum < 0.008) { room *= 0.3; facEmit *= 0.0; } /* writing on the glass is solid */
 #endif
+#ifdef FAC_APT
+        vec4 cl = facCloth(aG, aC); refl = 0.32; facEmit *= step(0.965, h) * (1.0 - aBr); if (aBr > 0.5) { refl = 0.5 * facShard(aG, aC); room *= 0.14; cl.a = 0.0; }
+        room = mix(room, cl.rgb * 0.6, cl.a); facEmit = mix(facEmit, facEmit * cl.rgb, cl.a); if (lum > 0.3 || (facBar.r < 0.12 && lum < 0.11 && gl.r > gl.b * 0.9)) { refl = 1.0; facEmit *= 0.0; } if (aIn < 0.5) gl.rgb *= 0.78; /* the frames are solid; further in is darker */
+#endif
         sampledDiffuseColor0 = vec4(mix(room, gl.rgb, refl), 1.0); useRoom = 1.0; facEmit *= (1.0 - refl * 0.6) * (1.0 - facFar); sampledDiffuseColor0.rgb = mix(sampledDiffuseColor0.rgb, gl.rgb, facFar);
       }
     } else { reveal = 1.0; }
   }
   vec4 sampledDiffuseColor = useRoom > 0.5 ? sampledDiffuseColor0 : textureGrad(map, uvS, du1, du2);
   if (reveal > 0.5) sampledDiffuseColor.rgb = facReveal * (0.42 + 0.25 * clamp(1.0 + rn * 2.0, 0.0, 1.0)); /* the recess wall, in its own shade */
+#ifdef FAC_APT
+  if (reveal > 0.5) sampledDiffuseColor.rgb = mix(facReveal * aS, sampledDiffuseColor0.rgb, 0.0);
+  if (!aGab) { float hm = aW.y * facWin.w * facApt.y, xm = aW.x * facWin.z * facApt.x, pm = aPx * facApt.x, top = facWin.w * facApt.y;
+    if (mk.r > 0.5) { vec4 cl = facCloth(aW, aC); vec3 fl = texture2D(map, vMapUv).rgb * (aIn > 0.5 ? 1.0 : 0.62); fl = mix(fl, cl.rgb * 0.45, cl.a * 0.6 * aDet); fl = mix(fl, vec3(0.014), aBr * aDet); sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, fl, facFar); }
+    else { float up = aW.y > 1.0 ? hm - top : hm + facApt.y - top + facWin.y * 0.0, b = aW.y > 1.0 ? aBr : step(facHash(aC - vec2(0.0, 1.0) + 41.7), 0.06); sampledDiffuseColor.rgb *= 1.0 - 0.72 * b * aDet * step(0.0, up) * smoothstep(1.7, 0.0, up) * smoothstep(-0.1, 0.12, aW.x) * smoothstep(1.1, 0.88, aW.x); } /* soot up over a burnt flat */
+    float aR = facApt.z > 1.5 ? 1.0 : aNear && aC.y < 14.0 ? smoothstep(140.0, 160.0, dist) : 1.0;
+    if (facApt.z > 0.5 && aR > 0.0 && hm > -0.02 && hm < 1.06 && aW.x > 0.0 && aW.x < 1.0) { float rl = 1.0 - smoothstep(0.03, 0.03 + pm, abs(hm - 0.99)), g;
+      if (facApt.z > 1.5) { sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, vec3(0.2, 0.27, 0.3), 0.42); facEmit *= 0.6; g = max(rl, 1.0 - smoothstep(0.015, 0.015 + pm, abs(fract(xm / 1.2) - 0.5) * 1.2)); } /* a glass balustrade */
+      else { g = 1.0 - smoothstep(0.01, 0.01 + pm, abs(fract(xm / 0.15) - 0.5) * 0.15); g = mix(g, 0.18, smoothstep(0.03, 0.08, pm)); g = max(g, max(rl, 1.0 - smoothstep(0.02, 0.02 + pm, abs(hm - 0.09)))); }
+      g *= aR; sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, facBar, g); facEmit *= 1.0 - g; } }
+#endif
 #ifdef FAC_VARY
   { vec2 fc = floor(vMapUv), w = (fract(vMapUv) - FW.xy) / FW.zw; float px1 = max(length(du1), length(du2)) / FW.z, br = facBroke(fc);
     if (mk.r > 0.5 && useRoom < 0.5 && reveal < 0.5 || facFar > 0.0 && mk.r > 0.5) { vec4 cl = facCloth(w, fc); vec3 fl = mix(sampledDiffuseColor.rgb, cl.rgb * 0.5, cl.a * 0.75); fl = mix(fl, vec3(0.012), br); sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, fl, facFar > 0.0 ? facFar : 1.0); }
@@ -123,7 +153,7 @@ vec3 facEmit = vec3(0.0);
 #endif
   sampledDiffuseColor.rgb *= ao; /* step 5 */
   diffuseColor *= sampledDiffuseColor; }`);
-  }, 'facDepth4' + (F.spec.vary ? 'v' : F.spec.shop ? 's' : ''));
+  }, 'facDepth5' + (F.spec.vary ? 'v' : F.spec.shop ? 's' : F.spec.apt ? 'a' : ''));
 }
 
 /* ---- step 4 (2026-12-21): what really stands out of the wall, as geometry (static; see facadeFlush for how they are drawn).
@@ -170,10 +200,10 @@ function facadeBays(g, w, d, tile, id) { const uv = g.attributes.uv, X = Math.ma
 /* step 6: the standing-out pieces are boxes of one material, instanced by 120 m cell of the map: a cell out of view is not drawn (in
    the shadow pass too), nor one past 300 m, where a band is under a pixel and the shade baked under it carries the line on */
 /* kinds: 'box' (casts a shadow, seen to 300 m), 'fine' (sills, brackets: no shadow of its own, 170 m), 'pipe' (a round one, 170 m), 'ac'
-   (the air-con unit, 180 m). An entry: [x, y, z, yaw, w, h, d, colour, kind, tilt]; facadeDrop takes some away again */
-let FACQ = null; const FACGEO = {}, FACRANGE = { box: 300, fine: 170, pipe: 170, ac: 180 };
+   (the air-con unit, 180 m), 'rail' (a balcony railing, 165 m). An entry: [x, y, z, yaw, w, h, d, colour, kind, tilt]; facadeDrop takes some away again */
+let FACQ = null; const FACGEO = {}, FACRANGE = { box: 300, fine: 170, pipe: 170, ac: 180, rail: 165 };
 function facadeQueue() { if (!FACQ || FACQ.world !== G.world) { FACQ = []; FACQ.world = G.world; } return FACQ; }
-const facGeo = (k) => { const n = k === 'fine' ? 'box' : k; if (!FACGEO[n]) { FACGEO[n] = n === 'ac' ? facAcGeo() : n === 'pipe' ? new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true) : new THREE.BoxGeometry(1, 1, 1); FACGEO[n].userData.keep = true; } return FACGEO[n]; };
+const facGeo = (k) => { const n = k === 'fine' ? 'box' : k; if (!FACGEO[n]) { FACGEO[n] = n === 'ac' ? facAcGeo() : n === 'rail' ? ygRailGeo() : n === 'pipe' ? new THREE.CylinderGeometry(0.5, 0.5, 1, 6, 1, true) : new THREE.BoxGeometry(1, 1, 1); FACGEO[n].userData.keep = true; } return FACGEO[n]; };
 function facadeFlush() {
   if (!FACQ || FACQ.world !== G.world || !FACQ.length) return; const cells = new Map(); for (const p of FACQ) { if (!p[4]) continue; const k = Math.floor(p[0] / 120) + ',' + Math.floor(p[2] / 120) + ',' + (p[8] || 'box'); (cells.get(k) || cells.set(k, []).get(k)).push(p); } FACQ = null;
   const m = mat('fac_piece', { color: 0xffffff, rough: 0.85 }), d = new THREE.Object3D(), c = new THREE.Color(), parts = [], world = G.world; d.rotation.order = 'YXZ';

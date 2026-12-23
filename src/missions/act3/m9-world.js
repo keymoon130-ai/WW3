@@ -36,20 +36,7 @@ function ygDeckY(z) { if (z > YG.br0 || z < YG.br1) return null; const up = smoo
 
 /* ---------------- textures ---------------- */
 function ygTex() {
-  if (TX.ygApt) return;
-  // apartment tower: white render, a balcony band and a row of windows every 2.9 m floor, the odd window burnt out
-  TX.ygApt = canvasTex(256, 512, (c, w, h) => { c.fillStyle = '#e9e7e1'; c.fillRect(0, 0, w, h);
-    for (let f = 0; f < 16; f++) { const y = f * 32; c.fillStyle = '#d4d2cc'; c.fillRect(0, y + 22, w, 6); c.fillStyle = 'rgba(120,124,128,.5)'; c.fillRect(0, y + 21, w, 1);
-      for (let k = 0; k < 4; k++) { const x = 10 + k * 62; c.fillStyle = Math.random() < 0.08 ? '#141210' : `rgb(${randi(70, 96)},${randi(84, 104)},${randi(98, 118)})`; c.fillRect(x, y + 6, 44, 15); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x, y + 6, 44, 1); } } });
-  /* more apartment facades so the blocks are not all one building: cream with brown frames, pale grey with deep glass balconies,
-     warm white with pale-green glass, a newer tower in grey with full-height glazing */
-  const aptVar = (key, wall, band, glass, cols, broke) => { TX[key] = canvasTex(256, 512, (c, w, h) => { c.fillStyle = wall; c.fillRect(0, 0, w, h);
-    for (let f = 0; f < 16; f++) { const y = f * 32; c.fillStyle = band; c.fillRect(0, y + 22, w, 6);
-      for (let k = 0; k < cols; k++) { const cw = (w - 16) / cols, x = 8 + k * cw + 3; c.fillStyle = Math.random() < broke ? '#141210' : glass(); c.fillRect(x, y + 4, cw - 6, 17); c.fillStyle = 'rgba(255,255,255,.3)'; c.fillRect(x, y + 4, cw - 6, 1); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(x + (cw - 6) / 2, y + 4, 1, 17); } } }); };
-  aptVar('ygApt1', '#ece2cf', '#b89a78', () => `rgb(${randi(64, 84)},${randi(72, 90)},${randi(84, 100)})`, 4, 0.07);
-  aptVar('ygApt2', '#d9dcdf', '#9aa2aa', () => `rgb(${randi(34, 52)},${randi(52, 70)},${randi(78, 98)})`, 3, 0.08);
-  aptVar('ygApt3', '#f3f1ea', '#cfd8cf', () => `rgb(${randi(80, 104)},${randi(108, 128)},${randi(108, 124)})`, 5, 0.06);
-  aptVar('ygApt4', '#b9bec4', '#8c939a', () => `rgb(${randi(46, 66)},${randi(64, 82)},${randi(84, 104)})`, 2, 0.05);
+  if (TX.ygGlass) return;
   // glass curtain wall: blue panes, silver mullions, a sky sheen
   TX.ygGlass = canvasTex(256, 256, (c, w, h) => { const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#6f97b8'); g.addColorStop(0.55, '#3f6a8e'); g.addColorStop(1, '#88abc6'); c.fillStyle = g; c.fillRect(0, 0, w, h);
     for (let x = 0; x < w; x += 32) { c.fillStyle = 'rgba(220,226,232,.75)'; c.fillRect(x, 0, 2, h); } for (let y = 0; y < h; y += 42) { c.fillStyle = 'rgba(210,216,222,.8)'; c.fillRect(0, y, w, 3); }
@@ -158,26 +145,26 @@ const YG_NUMMAT = {}; function ygNumMat(n) { return YG_NUMMAT[n] ||= new THREE.M
 function ygNumTex(n) { return YG_NUMT[n] ||= canvasTex(256, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#4a5a6a'; c.font = signFont(96, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), w / 2, h / 2 + 4); }); }
 let ygAptN = 0;
 function ygApt(x, z, h, rot = 0, o = {}) {
-  const ti = o.tex ?? randi(0, 4), key = ti ? 'ygApt' + ti : 'ygApt', m = mat('ygapt' + ti, { map: key, color: 0xffffff, rough: 0.8 }), w = o.w ?? (rot ? 34 : rand(30, 44)), d = o.d ?? 15;
-  const uvFix = (me) => { const uv = me.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 16, uv.getY(i) / 46.4); }; // spans in metres → 16 m of width and 16 floors (46.4 m) per texture tile
+  const ti = o.tex ?? randi(0, 4), m = ygAptMat(ti), w = o.w ?? (rot ? 34 : rand(30, 44)), d = o.d ?? 15;
+  const fl = Math.max(1, Math.round(h / YGA_FH)), near = !rot && ygAptNear(x, z), id = ygAptN, uvFix = (me, bw = w, bh = h) => ygAptUv(me.geometry, ti, bw, bh, id, near); /* whole flats and whole floors (m9-dress.js) */
   if (rot) { const me = addBox(x, YG.land, z, w, h, d, m, { tile: 1, rotY: rot, collide: false }); uvFix(me); const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)); addCollider(x - (w * c + d * s) / 2, YG.land, z - (w * s + d * c) / 2, x + (w * c + d * s) / 2, YG.land + h, z + (w * s + d * c) / 2);
     addBox(x, YG.land + h, z, w * 0.4, 3, d * 0.6, MT.concreteD(), { collide: false, rotY: rot }); if (o.fire) { addEmitter(v3(x, YG.land + h * rand(0.4, 0.8), z), 'fire', 2, 14); addEmitter(v3(x, YG.land + h + 4, z), 'smoke', 4, 2); } return; }
-  const shape = o.shape ?? (Math.random() < 0.3 ? 'step' : 'slab'), y0 = YG.land; let top = h;
-  if (shape === 'plus') { const a = Math.max(20, Math.min(w, 26)); for (const [bw, bd] of [[a, 13], [13, a]]) uvFix(addBox(x, y0, z, bw, h, bd, m, { tile: 1 })); }
-  else if (shape === 'step') { const h2 = h * rand(0.72, 0.86), side = Math.random() < 0.5 ? -1 : 1; uvFix(addBox(x - side * w * 0.2, y0, z, w * 0.6, h, d, m, { tile: 1 })); uvFix(addBox(x + side * w * 0.3, y0, z, w * 0.4, h2, d, m, { tile: 1 })); }
-  else uvFix(addBox(x, y0, z, w, h, d, m, { tile: 1 }));
-  const n = 101 + (ygAptN++ % 28), hw = shape === 'plus' ? Math.max(20, Math.min(w, 26)) / 2 : w / 2;
+  const shape = o.shape ?? (Math.random() < 0.3 ? 'step' : 'slab'), y0 = YG.land; let top = h; const endH = { '-1': h, 1: h }; /* how high each end wall goes */ let crown = null;
+  if (shape === 'plus') { const a = Math.max(20, Math.min(w, 26)); for (const [bw, bd] of [[a, 13], [13, a]]) uvFix(addBox(x, y0, z, bw, h, bd, m, { tile: 1 }), bw); }
+  else if (shape === 'step') { const h2 = Math.round(rand(0.72, 0.86) * fl) * h / fl, side = Math.random() < 0.5 ? -1 : 1; endH[side] = h2; crown = [x - side * w * 0.2, w * 0.3]; uvFix(addBox(x - side * w * 0.2, y0, z, w * 0.6, h, d, m, { tile: 1 }), w * 0.6); uvFix(addBox(x + side * w * 0.3, y0, z, w * 0.4, h2, d, m, { tile: 1 }), w * 0.4, h2); if (near) ygAptDress(ti, z, [[x - side * w * 0.2, w * 0.6, d, h], [x + side * w * 0.3, w * 0.4, d, h2]]); }
+  else { uvFix(addBox(x, y0, z, w, h, d, m, { tile: 1 })); if (near) ygAptDress(ti, z, [[x, w, d, h]]); }
+  const n = 101 + (ygAptN++ % 28), hw = shape === 'plus' ? Math.max(20, Math.min(w, 26)) / 2 : w / 2; crown ||= [x, hw];
   // the block number on both end walls, and the stripe of colour up the middle of each end
   const stripe = mat('ygstripe' + (n % 4), { color: [0x2f6aa8, 0x3a8a5a, 0xd07a2a, 0xa83a3a][n % 4], rough: 0.7 });
-  for (const s of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.5), ygNumMat(n)); pl.position.set(x + s * (hw + 0.06), y0 + top - 6, z); pl.rotation.y = s * Math.PI / 2; G.staticRoot.add(pl); /* one material per number, merged with the static world */
-    if (shape !== 'plus') addBox(x + s * (hw + 0.05), y0, z, 0.1, top - 9, 2.2, stripe, { collide: false, cast: false }); }
-  // the crown
-  const cr = Math.random(), roofY = y0 + (shape === 'step' ? h : top);
-  if (cr < 0.3) addBox(x, roofY, z, hw * 0.8, 3, d * 0.6, MT.concreteD(), { collide: false });
-  else if (cr < 0.55) { const fm = mat('ygcrown', { color: 0xe8e8e4, rough: 0.6 }); for (const s of [-1, 1]) addBox(x + s * hw * 0.25, roofY, z, hw * 0.62, 0.6, d + 0.6, fm, { collide: false, rotY: 0 }), addMesh(boxGeo(0.6, 6, d + 0.6), fm, x + s * hw * 0.55, roofY + 3, z, { rot: [0, 0, s * 0.5] }); }
-  else if (cr < 0.8) { const fm = mat('ygcrown2', { color: 0xdfe3e6, rough: 0.5, metal: 0.3 }); for (let k = -2; k <= 2; k++) addBox(x + k * hw * 0.35, roofY, z + d / 2 - 0.3, 0.4, 7, 0.4, fm, { collide: false }); addBox(x, roofY + 7, z + d / 2 - 0.3, hw * 1.5, 0.5, 0.4, fm, { collide: false }); }
+  for (const s of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.5), ygNumMat(n)); pl.position.set(x + s * (hw + 0.06), y0 + endH[s] - 6, z); pl.rotation.y = s * Math.PI / 2; G.staticRoot.add(pl); /* one material per number, merged with the static world */
+    if (shape !== 'plus') addBox(x + s * (hw + 0.05), y0, z, 0.1, endH[s] - 9, 2.2, stripe, { collide: false, cast: false }); }
+  // the crown (crown: the middle and half the width of the part it stands on)
+  const cr = Math.random(), cx = crown[0], cw = crown[1], roofY = y0 + (shape === 'step' ? h : top);
+  if (cr < 0.3) addBox(cx, roofY, z, cw * 0.8, 3, d * 0.6, MT.concreteD(), { collide: false });
+  else if (cr < 0.55) { const fm = mat('ygcrown', { color: 0xe8e8e4, rough: 0.6 }); for (const s of [-1, 1]) addBox(cx + s * cw * 0.25, roofY, z, cw * 0.62, 0.6, d + 0.6, fm, { collide: false, rotY: 0 }), addMesh(boxGeo(0.6, 6, d + 0.6), fm, cx + s * cw * 0.55, roofY + 3, z, { rot: [0, 0, s * 0.5] }); }
+  else if (cr < 0.8) { const fm = mat('ygcrown2', { color: 0xdfe3e6, rough: 0.5, metal: 0.3 }); for (let k = -2; k <= 2; k++) addBox(cx + k * cw * 0.35, roofY, z + d / 2 - 0.3, 0.4, 7, 0.4, fm, { collide: false }); addBox(cx, roofY + 7, z + d / 2 - 0.3, cw * 1.5, 0.5, 0.4, fm, { collide: false }); }
   else { const name = ygUniq(['파크', '힐스', '시티', '타운', '리버뷰', '오션뷰', '하임', '마을', '센트럴', '포레'], YG_PRE, ''); if (name) { const t = YG_NUMT['b' + name] ||= canvasTex(512, 128, (c, cw, ch) => { c.clearRect(0, 0, cw, ch); c.fillStyle = '#ffffff'; c.font = signFont(88, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(name, cw / 2, ch / 2 + 4); });
-    const sm = new THREE.Mesh(new THREE.PlaneGeometry(hw * 1.4, hw * 0.35), new THREE.MeshStandardMaterial({ map: t, transparent: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.4 })); sm.position.set(x, roofY + 3, z + d / 2 + 0.2); G.world.add(sm); addBox(x, roofY, z, hw * 1.4, 1.2, 1, MT.concreteD(), { collide: false }); } }
+    const sm = new THREE.Mesh(new THREE.PlaneGeometry(cw * 1.4, cw * 0.35), new THREE.MeshStandardMaterial({ map: t, transparent: true, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.4 })); sm.position.set(cx, roofY + 3, z + d / 2 + 0.2); G.world.add(sm); addBox(cx, roofY, z, cw * 1.4, 1.2, 1, MT.concreteD(), { collide: false }); } }
   // a glass shop podium at the foot of some of them
   if (o.podium ?? Math.random() < 0.3) { addBox(x, y0, z, hw * 2 + 2, 6.4, d + 2, mat('ygpod', { map: 'ygGlass', color: 0xc8d4dc, rough: 0.2, metal: 0.3 }), { tile: 6 }); addBox(x, y0 + 6.4, z, hw * 2 + 2.4, 0.5, d + 2.4, MT.concreteD(), { collide: false }); }
   if (o.fire) { addEmitter(v3(x, y0 + h * rand(0.4, 0.8), z), 'fire', 2, 14); addEmitter(v3(x, y0 + h + 4, z), 'smoke', 4, 2); }
@@ -559,12 +546,11 @@ function ygShoreTown() {
 /* ---------------- 공항신도시: the apartment blocks west of the runway that the burning transport flies into ----------------
    the first tower is built in two parts, split at the floor the aircraft hits, so its top can lean over and slump after the impact */
 function ygAirportTown() {
-  const m = mat('ygapt', { map: 'ygApt', color: 0xffffff, rough: 0.8 });
-  const uvFix = (geo) => { const uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 16, uv.getY(i) / 46.4); return geo; };
+  const m = ygAptMat(0);
   const x = -400, z = -1440, w = 30, d = 14, h = 88, hy = 44;
-  const lo = new THREE.Mesh(uvFix(boxGeo(w, hy, d, 1)), m); lo.position.set(x, YG.land + hy / 2, z); lo.castShadow = lo.receiveShadow = true; G.world.add(lo);
+  const lo = new THREE.Mesh(ygAptUv(boxGeo(w, hy, d, 1), 0, w, hy, 3, false), m); lo.position.set(x, YG.land + hy / 2, z); lo.castShadow = lo.receiveShadow = true; G.world.add(lo);
   const up = new THREE.Group(); up.position.set(x, YG.land + hy, z); G.world.add(up);
-  const um = new THREE.Mesh(uvFix(boxGeo(w, h - hy, d, 1)), m); um.position.y = (h - hy) / 2; um.castShadow = true; up.add(um);
+  const um = new THREE.Mesh(ygAptUv(boxGeo(w, h - hy, d, 1), 0, w, h - hy, 3, false, 15), m); um.position.y = (h - hy) / 2; um.castShadow = true; up.add(um);
   const roof = new THREE.Mesh(boxGeo(w * 0.4, 3, d * 0.6), MT.concreteD()); roof.position.y = h - hy + 1.5; up.add(roof);
   addCollider(x - w / 2, YG.land, z - d / 2, x + w / 2, YG.land + h, z + d / 2);
   G.ygTower = { up, x, z, w, d, h, hitY: YG.land + hy };
@@ -617,7 +603,7 @@ function buildYongyu() {
   for (let x = -150; x < 160; x += rand(17, 22)) { if (Math.abs(x) < 16 || (x > 64 && x < 98)) continue; const d = rand(9, 11.5); ygShop(x, YG.road0 - 15 - d / 2 - rand(0, 2), { d });
     if (Math.random() < 0.55) carProp(x + rand(-4, 4), YG.road0 - 9.8, rand(-0.12, 0.12), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94, 0x6e1e1e, 0xf2f2f2]), Math.random() < 0.25, Math.random() < 0.1); } // nose-in at the kerb
   // behind them a white condo hotel either side of the road, balconies all the way up; the wooded hills round the bay
-  for (const [x, w] of [[-92, 50], [96, 56]]) { ygApt(x, -522, 27, 0, { w, d: 14 }); for (let f = 1; f < 9; f++) addBox(x, YG.land + f * 2.9, -522 + 7.4, w, 0.18, 1.3, mat('ygbalc', { color: 0xf4f4f0, rough: 0.7 }), { collide: false }); }
+  for (const [x, w] of [[-92, 50], [96, 56]]) { ygApt(x, -522, 27, 0, { w, d: 14 }); }
   for (let i = 0; i < 90; i++) { const s = Math.random() < 0.5 ? -1 : 1, x = s * rand(222, 420), z = rand(-380, -740); pine(x, z, rand(1.1, 1.7), false); }
   ygBoat(-154, -380, 0.5, 0.16); ygBoat(170, -376, -0.35, -0.12); ygBoat(-162, -396, 1.3, 0.2); // out at the ends of the beach, clear of every boat's lane
   for (let x = -160; x < 170; x += 40) addBox(x, G.groundAt(x, YG.road0 - 6.5), YG.road0 - 6.5, 0.2, 7, 0.2, MT.metal(), { collide: false }); // lamps on the town side of the coast road, clear of the lanes the armour comes up

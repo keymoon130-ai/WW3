@@ -98,6 +98,7 @@ missions/act3/ep-epilogue.js
 missions/act3/ep-phone.js
 world/seoul/01-hangang.js
 world/facade.js
+missions/act3/m9-dress.js
 world/beach.js
 world/wake.js
 world/ridges.js
