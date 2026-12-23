@@ -339,7 +339,7 @@ class Vehicle {
         new Proj('shell', mz, dir.multiplyScalar(160), { team: this.team, owner: this });
         FX.muzzle(mz, dir.clone().normalize(), 5); flashLight(mz, 0xffb060, 40, 40, 0.15); SFX.shot('cannon', mz);
         for (let i = 0; i < 20; i++) particle({ x: mz.x, y: mz.y, z: mz.z, vx: rand(-4, 4), vy: rand(0, 2), vz: rand(-4, 4), life: rand(1, 2.5), size: 1, size1: 4, alpha: 0.4, color: [0.7, 0.68, 0.64], drag: 2 });
-        m.barrel.position.z = -1.0; this.kick = 0.4;
+        if (!m.tube) m.barrel.position.z = -1.0; this.kick = 0.4;
         if (t.isPlayer) G.shake += 0.15;
       }
       if ((this.type === 'bmp' || this.type === 'acv') && this.fireCd <= 0 && Math.abs(dd) < 0.1) { // 30 mm bursts / .50 cal from the RWS
@@ -351,7 +351,7 @@ class Vehicle {
         FX.muzzle(mz, dir.clone().normalize(), 1.6); flashLight(mz, 0xffb060, 14, 20, 0.06); SFX.shot('mg', mz); tracer(mz, mz.clone().addScaledVector(dir, 6), [1, 0.6, 0.3], 220);
         if (this.type === 'bmp' && !this.o.k808) { m.barrel.position.z = -0.85; this.kick = 0.12; }
       }
-      if (this.kick > 0 && this.type !== 'acv') { this.kick -= dt; m.barrel.position.z = this.type === 'bmp' ? lerp(-0.95, -0.85, this.kick / 0.12) : lerp(-1.4, -1.0, this.kick / 0.4); }
+      if (this.kick > 0 && this.type !== 'acv') { this.kick -= dt; if (m.tube) m.tube.position.z = 0.42 * smooth(clamp(this.kick / 0.36, 0, 1)); else m.barrel.position.z = this.type === 'bmp' ? lerp(-0.95, -0.85, this.kick / 0.12) : lerp(-1.4, -1.0, this.kick / 0.4); }
     }
     // machine gun
     if (this.type !== 'truck' && this.type !== 'drone' && this.o.mg !== false && !this.tgtBlind) {

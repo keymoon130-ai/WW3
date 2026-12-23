@@ -183,7 +183,7 @@ defMission({
   allyStyle: 'usmc', loadout: { weapons: ['usrifle', 'pistol'], nades: 4 },
   cardAt: 'manual', // the title card types itself in three seconds after our head comes up out of the hatch
   bounds: [-78, -505, 208, 330],
-  build(S) { cobraReady(); buildGoseongTown(); G.gsT = null; G.swayMul = 1.6; G.vehSlope = true; },
+  build(S) { cobraReady(); k2Ready(); buildGoseongTown(); G.gsT = null; G.swayMul = 1.6; G.vehSlope = true; },
   phases: [
     /* --- 1. 상륙: 상륙장갑차 안 → 해치 → 해안 → 램프 --- */
     {

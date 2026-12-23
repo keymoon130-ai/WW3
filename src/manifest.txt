@@ -37,6 +37,7 @@ models/06b-shipkit.js
 models/06c-burke.js
 models/06d-lcac.js
 models/07-acv.js
+models/07b-k2.js
 models/08-assault-ship.js
 models/08b-makin-island.js
 models/09-transport.js
