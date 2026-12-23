@@ -93,7 +93,7 @@ function updatePlayer(dt) {
   const acc = P.onGround ? (speeding ? 6.5 : 9.5) : 3;
   P.vel.x = damp(P.vel.x, tvx, acc, dt); P.vel.z = damp(P.vel.z, tvz, acc, dt);
   if (P.ride) {
-    const R = P.ride; const o = R.obj; o.updateMatrixWorld(); const wp = v3(R.off[0], R.off[1], R.off[2]).applyMatrix4(o.matrixWorld);
+    const R = P.ride; const o = R.obj; o.updateMatrixWorld(); if (R.swing) R.swing(); /* a seat that moves with where we look (round a mounted gun) */ const wp = v3(R.off[0], R.off[1], R.off[2]).applyMatrix4(o.matrixWorld);
     if (R.free) { R.lx = clamp((R.lx || 0) + P.vel.x * dt * 0.3, -R.free[0], R.free[0]); R.lz = clamp((R.lz || 0) + P.vel.z * dt * 0.3, -R.free[1], R.free[1]); }
     P.pos.copy(wp); P.onGround = true; P.speed = Math.hypot(P.vel.x, P.vel.z) * 0.3;
   } else {

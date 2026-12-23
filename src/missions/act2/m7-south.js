@@ -183,60 +183,55 @@ function m7Hover(H, at, yaw, o = {}) {
   let on = true; const tok = G.token;
   G.updaters.push((dt) => { if (!on || G.token !== tok || G.mode !== 'play') return true; H.yawRate = damp(H.yawRate, clamp(angDiff(H.yaw, yaw) * 0.8, -0.4, 0.4), 3, dt); H.yaw += H.yawRate * dt; H.pitchBias = damp(H.pitchBias || 0, o.pitch || 0, 2, dt); H.sp = 0; H.acc = 0;
     const p = (H.cp || H.pos).clone(); p.x = damp(p.x, at.x, 1.5, dt); p.z = damp(p.z, at.z, 1.5, dt); p.y = damp(p.y, at.y, 1.2, dt);
-    H.landed = at.y < 4 && Math.abs(p.y - at.y) < 0.12 && Math.hypot(p.x - at.x, p.z - at.z) < 0.3; /* skids down: she sits still, only the rotor turns */
+    H.landed = (at.y < 4 || o.land) && Math.abs(p.y - at.y) < 0.12 && Math.hypot(p.x - at.x, p.z - at.z) < 0.3; /* skids down: she sits still, only the rotor turns */
     m7HeliPose(H, p, dt); });
   return { stop() { on = false; H.landed = false; } };
 }
-/* the cabin of the 수리온 from inside: the shell is hidden while we sit in it and this drawn instead (floor, benches, the bulkhead
-   behind the pilots, the roof, the right-hand wall with its windows, the left door open) */
-function m7UhCabin(H) {
-  const g = new THREE.Group(); H.root.add(g); g.visible = false; const body = H.root.children[0];
-  const M = (c, r = 0.85, mt = 0.1) => mat('m7cab' + c, { color: c, rough: r, metal: mt }), shell = M(0x7a8078), dark = M(0x2c302c), seat = M(0x4a5040, 0.95), frame = M(0x505650, 0.6, 0.3);
-  const B = (w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(boxGeo(w, h, d), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); g.add(me); return me; };
-  B(2.0, 0.06, 4.2, dark, 0, -1.0, 0.3); B(2.0, 0.06, 4.2, shell, 0, 1.15, 0.3); B(0.06, 2.2, 4.2, shell, 1.02, 0.07, 0.3); B(2.1, 2.2, 0.06, shell, 0, 0.07, 2.4);
-  B(0.06, 2.2, 0.34, shell, -1.02, 0.07, -1.62); B(0.06, 2.2, 0.5, shell, -1.02, 0.07, 2.18); /* the side wall fore and aft of the door opening (it was open air either side of it) */
-  /* the bulkhead behind the pilots: whole, with one pass-through over the console (it used to stop at knee height and showed the street under it) */
-  B(2.1, 1.05, 0.06, shell, 0, -0.5, -1.75); B(2.1, 0.25, 0.06, shell, 0, 1.03, -1.75); for (const s of [-1, 1]) B(0.58, 0.9, 0.06, shell, s * 0.76, 0.45, -1.75);
-  /* the cockpit beyond it: floor, roof, side walls with their windows, the instrument panel and the glazing over it */
-  B(2.0, 0.06, 1.7, dark, 0, -1.0, -2.6); B(2.0, 0.06, 1.7, shell, 0, 1.15, -2.6); for (const s of [-1, 1]) { B(0.06, 0.95, 1.7, shell, s * 1.0, -0.5, -2.6); B(0.06, 0.25, 1.7, shell, s * 1.0, 1.03, -2.6); B(0.06, 0.8, 0.25, shell, s * 1.0, 0.45, -1.88); B(0.06, 0.8, 0.2, shell, s * 1.0, 0.45, -3.35); }
-  B(1.9, 0.5, 0.5, dark, 0, -0.35, -3.2, -0.3); for (const [x, y] of [[-0.5, -0.12], [-0.15, -0.12], [0.2, -0.12], [0.55, -0.12], [-0.3, -0.35], [0.35, -0.35]]) B(0.16, 0.12, 0.02, mat('m7cabMfd', { color: 0x203020, emissive: 0x3a8a4a, ei: 0.6 }), x, y, -2.94, -0.3);
-  { const gl = mat('m7cabWs', { color: 0x8aa0a8, rough: 0.05, transparent: true, opacity: 0.1, depthWrite: false }); const w = new THREE.Mesh(new THREE.PlaneGeometry(2.0, 1.2), gl); w.position.set(0, 0.55, -3.45); w.rotation.x = 0.35; g.add(w); B(0.05, 1.2, 0.05, frame, 0, 0.55, -3.45, 0.35); }
-  for (const z of [-0.6, 0.7]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.5), mat('m7cabGl', { color: 0x9ab0b8, rough: 0.05, transparent: true, opacity: 0.12, depthWrite: false })); w.position.set(1.0, 0.45, z); w.rotation.y = -Math.PI / 2; g.add(w); }
-  B(1.9, 0.12, 0.5, seat, 0, -0.55, 2.05); B(1.9, 0.6, 0.1, seat, 0, -0.2, 2.32); B(0.5, 0.12, 2.6, seat, 0.7, -0.55, 0.3); B(0.1, 0.6, 2.6, seat, 0.93, -0.2, 0.3);
-  B(0.05, 2.1, 0.06, frame, -1.03, 0.07, -1.45); B(0.05, 2.1, 0.06, frame, -1.03, 0.07, 1.95); B(0.05, 0.06, 3.4, frame, -1.03, 1.1, 0.25); B(0.05, 0.06, 3.4, frame, -1.03, -0.98, 0.25); /* the door slid right back: a wide opening */
-  B(0.5, 0.1, 1.6, seat, -0.72, -0.62, 0.25); /* a troop seat across the doorway, facing out */
-  for (const z of [-0.2, 0.6, 1.4]) B(0.03, 0.03, 0.03, M(0xd0c040), -0.2, 1.1, z);
-  /* the two pilots' backs and helmets through the gap in the bulkhead */
-  for (const s of [-1, 1]) { const pm = makeSoldierMesh(G.allyStyle || 'rok'); poseSoldier(pm, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1); pm.legL.rotation.x = pm.legR.rotation.x = 1.45; pm.kneeL.rotation.x = pm.kneeR.rotation.x = -1.45; pm.hips.position.y = 0.5; pm.root.scale.setScalar(1 / 1.5); pm.root.position.set(s * 0.45, -0.86, -2.4); pm.root.rotation.y = 0; H.root.add(pm.root); } /* on the airframe itself: seen through the glazing from outside too */
-  const tok = G.token; G.updaters.push(() => { if (G.token !== tok || !H.root.parent) return true; const r = !!(P.ride && P.ride.obj === H.root) && !window.__camOut; g.visible = r; /* __camOut: test shots from outside while aboard */
-    /* sat inside: the shell would hide the cabin, so it goes onto layer 1 (drawn into the shadow only): the ground still gets the whole helicopter's shadow, not a bare rotor cross */
-    if (body && body.userData.shL !== r) { body.userData.shL = r; body.traverse((o) => { if (o.isMesh) o.layers.set(r ? 1 : 0); }); } });
-  H.root.traverse((o) => { if (o.isMesh && o.material && o.material.transparent) o.castShadow = false; }); /* the rotor disc and glazing threw solid shadows */
-  return g;
-}
-function m7Uh(x, y, z, yaw = 0) { const m = makeSurionMesh(0x4a5240); m.root.scale.setScalar(1.5); m.root.position.set(x, y, z); const H = m7HeliObj(m, { yaw }); H.root.userData.m7heli = true; m7HeliPose(H, v3(x, y, z), 0); return H; }
+/* our Black Hawk (2026-12-23 user: not the 수리온), at its real size; mine: the one we ride, seen from inside, with the K4 bolted to her door (05i) */
+const M7UH = { y: 1.87, /* the square's paving is laid 0.22 over the ground */ roof: 35.66, seat: [-0.5, -1.31, 0.13], men: [['han', '한지운 하사', [-0.45, -0.91, 2.0], 0], ['lee', '리선우 병장', [0.42, -0.91, 2.0], 0], ['yoon', '윤하린 중사', [0.62, -0.91, -0.4], Math.PI]] };
+function m7Uh(x, y, z, yaw = 0, mine = false) { const m = makeBlackHawkMesh('rok', 'crew'); m.root.position.set(x, y, z); const H = m7HeliObj(m, { yaw }); H.root.userData.m7heli = true; if (mine) { bhInside(m); H.k4 = bhDoorK4(H.root); m.root.traverse((o) => { if (o.isMesh && o.material.transparent) o.castShadow = false; }); } m7HeliPose(H, v3(x, y, z), 0); return H; }
+/* while she stands on the ground nobody walks through her: boxes along the hull, gone when she lifts */
+function m7UhBlock(H) { H.root.updateMatrixWorld(true); const L = []; for (const [z, r, h] of [[-3.3, 0.95, 2.3], [-1.6, 1.0, 2.6], [0.1, 0.95, 2.6], [1.8, 1.0, 2.6], [3.4, 0.8, 2.6]]) { const p = H.root.localToWorld(v3(0.12, 0, z)); L.push(addCollider(p.x - r, 0, p.z - r, p.x + r, h, p.z + r, {})); } H.unblock = () => { for (const c of L.splice(0)) removeCollider(c); }; }
+/* sat down: k 0..1 from whatever pose he is in */
+function m7Sit(m, k) { m.hips.position.y = lerp(m.hips.position.y, 0.5, k); for (const l of [m.legL, m.legR]) l.rotation.x = lerp(l.rotation.x, 1.45, k); for (const l of [m.kneeL, m.kneeR]) l.rotation.x = lerp(l.rotation.x, -1.45, k); m.torso.rotation.x = lerp(m.torso.rotation.x, 0.1, k);
+  if (m.gun) { m.gun.rotation.x = lerp(m.gun.rotation.x, -1.2, k); m.gun.position.lerp(v3(0.05, 0.2, -0.3), k); } }
 /* men seated in the cabin (built when we climb in): their bodies sway with the airframe */
 function m7Seated(parent, list, sc = 1) {
   const rigs = list.map(([name, x, y, z, ry]) => { const m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(name) }); poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1);
-    m.hips.position.y = 0.5; m.legL.rotation.x = m.legR.rotation.x = 1.45; m.kneeL.rotation.x = m.kneeR.rotation.x = -1.45; m.torso.rotation.x = 0.1; if (m.gun) { m.gun.rotation.x = -1.2; m.gun.position.set(0.05, 0.2, -0.3); }
+    m7Sit(m, 1);
     m.root.scale.setScalar(sc); m.root.position.set(x, y, z); m.root.rotation.y = ry; parent.add(m.root); return m; });
-  let t = rand(0, 4); G.updaters.push((dt) => { if (!rigs[0] || !rigs[0].root.parent) return true; t += dt; rigs.forEach((m, i) => { m.torso.rotation.z = Math.sin(t * 1.6 + i) * 0.035; m.head.rotation.x = 0.08 + Math.sin(t * 0.9 + i * 2) * 0.06; m.head.rotation.y = Math.sin(t * 0.37 + i * 1.7) * 0.25; }); });
+  let t = rand(0, 4); G.updaters.push((dt) => { if (!rigs[0] || !rigs[0].root.parent) return true; t += dt; rigs.forEach((m, i) => { if (m.climb) return; m.torso.rotation.z = Math.sin(t * 1.6 + i) * 0.035; m.head.rotation.x = 0.08 + Math.sin(t * 0.9 + i * 2) * 0.06; m.head.rotation.y = Math.sin(t * 0.37 + i * 1.7) * 0.25; }); });
   return { rigs, remove() { for (const m of rigs) if (m.root.parent) m.root.parent.remove(m.root); } };
 }
-/* climbing in at the open door: up to the sill, a hand on the grab handle, a step up, turn and sit on the bench facing out */
-async function m7HeliBoard(S, H, seat = [-0.25, -0.62, 0.55]) {
+/* climbing in at the open door: up to the sill, a hand on the grab handle, stooped through, turn and sit facing out; then the gun is swung in and taken hold of */
+async function m7HeliBoard(S, H, seat = M7UH.seat) {
   const r = H.root; r.updateMatrixWorld(true); const here = r.worldToLocal(P.pos.clone());
   P.ride = { obj: r, off: [here.x, here.y, here.z] }; P.locked = true; P.noFire = true;
   const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts], y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], smooth(u)); if (look) { P.yaw = y0 + angDiff(y0, H.yaw + look[0]) * smooth(k); P.pitch = lerp(p0, look[1], smooth(k)); } }, (k) => k); };
-  await walk([[-1.9, -1.55, 0.3]], 0.7, [-Math.PI / 2, -0.1]);
-  handsSet('ladder'); HANDS.dir = 1; SFX.metal(P.pos.clone()); await walk([[-1.35, -1.35, 0.3], [-0.9, -1.0, 0.35]], 0.9, [-Math.PI / 2 + 0.6, 0.05]); handsSet(null); SFX.step(false);
-  P.crouchOn = true; await walk([[-0.4, -0.95, 0.6], seat], 1.0, [Math.PI / 2, 0]); /* turn round and drop onto the bench, looking out of the door */
-  P.ride = { obj: r, off: seat, frame: true }; P.locked = false; P.noFire = false; P.crouchOn = false;
+  await walk([[-1.95, -1.65, 0.13]], 0.7, [-Math.PI / 2, -0.1]); P.crouchOn = true;
+  handsSet('ladder'); HANDS.dir = 1; SFX.metal(P.pos.clone()); await walk([[-1.5, -1.3, 0.13], [-0.95, -0.835, 0.13]], 0.9, [-Math.PI / 2 + 0.3, 0.05]); handsSet(null); SFX.step(false);
+  await walk([[-0.25, -0.835, 0.3], [seat[0], seat[1] + 0.62, seat[2]]], 1.0, [Math.PI / 2, 0]); /* turn round and drop onto the seat, looking out of the door */
+  const off = P.ride.off = seat.slice(); P.ride = { obj: r, off, frame: true }; P.crouch = 0; P.crouchOn = false; P.hideVM = true; P.yawLim = [H.yaw + Math.PI / 2, 1.5];
+  await H.k4.swing(1); if (H.unblock) H.unblock(); m7UhGrip(S, H); P.locked = false; P.noFire = false;
 }
-/* out of the door again: up off the bench, a hand on the frame, a step down onto whatever is under the skids */
+/* both hands on the door gun: his rifle is slung, the K4 is what he has */
+function m7UhGrip(S, H) { if (H.k4.held) return; H.k4.k = 1; H.k4.grip(); S.give('doorgl'); P.hideVM = false; }
+/* the squad in, one behind the other: each runs to the door, and where he stood his seated self climbs */
+function m7SquadIn(S, H) {
+  H.seated = m7Seated(H.root, M7UH.men.map(([, name, p, ry]) => [name, ...p, ry])); H.seated.rigs.forEach((m) => { m.root.visible = false; }); const door = () => H.root.localToWorld(v3(-2.1, -1.65, 0.13)); let free = Promise.resolve();
+  return Promise.all(M7UH.men.map(async ([key, , p, ry], i) => { const a = S.sq[key], rig = H.seated.rigs[i]; if (!a) { rig.root.visible = true; return; } await S.wait(i * 0.8); const d = door(), side = H.root.localToWorld(v3(-3.4, -1.65, 0.13 + (i - 1) * 1.1)); a.follow = null;
+    const prev = free; let done; free = new Promise((r) => { done = r; }); S.route(a, [[side.x, side.z, { run: true }]]); await S.until(() => !a.alive || Math.hypot(a.pos.x - side.x, a.pos.z - side.z) < 1.3); await prev;
+    S.route(a, [[d.x, d.z, { run: true }]]); await S.until(() => !a.alive || Math.hypot(a.pos.x - d.x, a.pos.z - d.z) < 0.75); SFX.step(false); a.remove(); S.later(0.95, done); await bhClimb(H, rig, p, ry, m7Sit); }));
+}
+/* and out again behind us, each to his place on the roof */
+async function m7SquadOut(S, H, to) { m7Unsquad(S); /* started from the checkpoint, the ones 세종대로 was built with are still standing there */
+  const all = []; for (const [i, [key, name, p, ry]] of M7UH.men.entries()) { const rig = H.seated.rigs[i]; all.push(bhClimb(H, rig, p, ry, m7Sit, -1).then(() => { rig.root.visible = false; H.root.updateMatrixWorld(true); const d = H.root.localToWorld(v3(-1.95, -1.65, 0.13)), [x, z] = to[i]; squad(S, [{ key, name, x: d.x, z: d.z, yaw: H.yaw + Math.PI / 2, o: { hold: true, y: 34 } }]); const a = S.sq[key]; a.goal = v3(x, 34, z); a.home = v3(x, 34, z); SFX.step(false); })); await S.wait(0.85); }
+  await Promise.all(all); H.seated.remove();
+}
+/* out of the door again: the gun folded away, up off the seat, a hand on the frame, a step down onto whatever is under the wheels */
 async function m7HeliOut(S, H, to) {
-  const r = H.root; r.updateMatrixWorld(true); P.locked = true; P.noFire = true; const loc = r.worldToLocal(to.clone());
-  const a = P.ride.off.slice(), segs = [a, [-0.7, -0.95, 0.4], [-1.25, -1.15, 0.35], [loc.x, loc.y, loc.z]], y0 = P.yaw;
+  const r = H.root; P.locked = true; P.noFire = true; P.hideVM = true; await H.k4.swing(0, 0.7); r.updateMatrixWorld(true); const loc = r.worldToLocal(to.clone());
+  const a = P.ride.off.slice(), segs = [a, [-0.85, -1.05, 0.13], [-1.3, -1.25, 0.13], [loc.x, loc.y, loc.z]], y0 = P.yaw;
   handsSet('brace'); await S.tween(1.6, (k) => { HANDS.k = k; const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = smooth(f - i); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); P.yaw = y0 + angDiff(y0, H.yaw + Math.PI / 2) * smooth(k); }, (k) => k);
   handsSet(null); P.ride = null; G.camTilt = null; P.yawLim = null; /* the door-side limit on the view goes with the seat (it stayed on, and up on the roof we could not turn round) */ setPlayer(to.x, to.z, H.yaw + Math.PI / 2, to.y); P.locked = false; P.noFire = false; SFX.step(false); P.landV = -0.8;
 }
@@ -360,7 +355,7 @@ function m7Dogfight(S, H) {
     for (const q of jets) { q.t += dt; const r = q.j.root; if (q.t < -0.2 && !r.visible) continue;
       const s = (q.t - meet) * sp, wk = clamp(Math.abs(s) / 400, 0.15, 1), w = Math.sin(q.t * 1.7 + q.ph) * wk, wv = Math.cos(q.t * 1.3 + q.ph) * wk; /* the weave settles as they go by us, so they pass close but clear */
       if (!q.dead) { r.position.copy(mp).addScaledVector(fwd, -s).addScaledVector(left, q.lat + w * 9).add(v3(0, q.up + wv * 4, 0)); /* jinking: weaving and bobbing as they fight */
-        { const top = skyTop(r.position.x, r.position.z, 14) + 7, la = skyTop(r.position.x - fwd.x * 120, r.position.z - fwd.z * 120, 14) + 7; q.lift = Math.max(top, la, q.lift > r.position.y ? q.lift - 25 * dt : 0); if (r.position.y < q.lift) r.position.y = q.lift; } /* never through a block: up over the tall ones, from the first frame */
+        { let top = 0; for (let d = 0; d <= 400; d += 50) top = Math.max(top, skyTop(r.position.x - fwd.x * d, r.position.z - fwd.z * d, 18) + 10 - Math.max(0, d - 100) * 0.4); /* pulling up in good time, on a slope, not at the wall */ q.lift = Math.max(top, q.lift > r.position.y ? q.lift - 25 * dt : 0); if (r.position.y < q.lift) r.position.y = q.lift; } /* never through a block: up over the tall ones, from the first frame */
         r.rotation.set(-wv * 0.12, Math.atan2(fwd.x, fwd.z), -Math.cos(q.t * 1.7 + q.ph) * 0.9); /* nose the way it flies (it had them flying tail first) */ }
       else { q.vy -= 9.8 * dt; r.position.addScaledVector(fwd, -sp * 0.8 * dt); r.position.y += q.vy * dt; q.spin += dt * 5; r.rotation.z = q.spin; r.rotation.x = Math.min(0.9, r.rotation.x + dt * 0.4);
         if (Math.random() < 0.9) particle({ x: r.position.x, y: r.position.y, z: r.position.z, life: 2.5, size: 2, size1: 7, alpha: 0.5, color: [0.2, 0.2, 0.2] }); if (Math.random() < 0.7) particle({ add: true, x: r.position.x, y: r.position.y, z: r.position.z, life: 0.4, size: 2, size1: 3, color: [1, 0.6, 0.25] });

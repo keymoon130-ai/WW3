@@ -73,7 +73,7 @@ function m10DoorGun() {
 /* the K4 as we see it on the door pintle: a squat receiver with its feed cover, the short barrel with a slotted flash hider, the ladder
    sight, spade grips with the butterfly trigger in our gloved hands, the belt of 40 mm rounds (gold noses) coming up out of the can
    on the left. The receiver, barrel, grips and hands sit on a recoiling slide (rec) */
-/* the K4 on a helicopter's open left door (북쪽으로's door gun, and 남쪽으로's 수리온 on the way out of 서울역): shown while we sit at the
+/* the K4 on a helicopter's open left door (북쪽으로's door gun; 남쪽으로's is bolted to the airframe itself, bhDoorK4): shown while we sit at the
    door holding 'doorgl'. Its pivot is a fixed point of the airframe (found once, from where it hangs in front of us), so it rides the
    cabin's bank and pitch with the floor instead of floating with the view; it still swings to where we look. Each round kicks the
    receiver back on its cradle; a wisp from the muzzle after a burst. Leaves the camera when the mission ends (missionView) */
@@ -97,10 +97,10 @@ function doorAGL(root) {
     GUN.g.position.set(l.x + (firing ? rand(-0.005, 0.005) : 0), l.y + (firing ? rand(-0.005, 0.005) : 0), l.z + (firing ? 0.012 : 0)); };
   return GUN;
 }
-function m10DoorAGL() {
+function m10DoorAGL(par = null) { /* par: built onto an airframe instead of hung before the camera */
   const M = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m }), gm = M(0x3a3d36, 0.5, 0.55), gd = M(0x1d1e1c, 0.55, 0.5), od = M(0x4d5238, 0.85, 0.1),
     glove = M(0x2a2a26, 0.9, 0), sleeve = M(0x55593f, 0.95, 0), brass = M(0xa9863a, 0.35, 0.75), olive = M(0x5a5f3e, 0.6, 0.2);
-  const g = new THREE.Group(); g.position.set(0.1, -0.4, -0.62); g.rotation.set(0.06, -0.04, 0); g.scale.setScalar(0.78); g.visible = false; g.userData.missionView = true; camera.add(g); /* 0.78: at full size it hid too much of the view (2026-12-17 user) */ /* the K4 is squat: higher and further out than the M134 was, so its receiver, sight and our hands are in view */
+  const g = new THREE.Group(); g.position.set(0.1, -0.4, -0.62); g.rotation.set(0.06, -0.04, 0); g.scale.setScalar(0.78); g.visible = false; if (par) par.add(g); else { g.userData.missionView = true; camera.add(g); } /* 0.78: at full size it hid too much of the view (2026-12-17 user) */ /* the K4 is squat: higher and further out than the M134 was, so its receiver, sight and our hands are in view */
   const rec = new THREE.Group(); g.add(rec);
   const B = (p, w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); p.add(me); return me; };
   const Cy = (p, r0, r1, h, m, x, y, z, rx = 0, ry = 0, rz = 0, n = 14) => { const me = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, n), m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); p.add(me); return me; };

@@ -31,6 +31,7 @@ models/05e-hind.js
 models/05f-blackhawk.js
 models/05g-supercobra.js
 models/05h-chinook.js
+models/05i-blackhawk-ride.js
 models/05d-airkit.js
 models/05d-osprey.js
 models/06-naval.js
