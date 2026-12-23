@@ -52,7 +52,7 @@ function bgPatch(m, U) {
    with the joint it hangs from; everything but the see-through insignia kept, face included */
 function bgTemplate(style, ak, v = 0, o = {}) {
   const arm = o.armband ?? style.startsWith('enemy'), key = style + (ak ? '|ak' : '') + '|' + v + (arm ? '|a' : '') + (o.heavy ? '|h' : '') + (o.lite ? '|l' : '') + (o.aim ? '|aim' : ''); let t = BG.tpl.get(key); if (t && t.tok === G.token) return t;
-  const m = buildSoldierMesh(style, { _tpl: true, armband: arm, ak, heavy: !!o.heavy });
+  const m = buildSoldierMesh(style, { _tpl: true, raw: true, lite: !!o.lite, armband: arm, ak, heavy: !!o.heavy });
   if (!o.lite) soldierFace(m, randomFace(style.startsWith('enemy') ? 'foe' : 'rok'), true); /* (lite: far Actors, no face or small kit) */ /* a real face (nose, brows, eyes, jaw), one per look variant */
   for (let i = 0; i < 6; i++) poseSoldier(m, o.aim ? { moving: false, speed: 0, crouch: 0, aim: 1, walk: 0, pitch: 0 } : { moving: true, speed: 3, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1); /* aim: rifle at the shoulder (far Actors in a fight) */
   for (const g of [m.legL, m.legR, m.kneeL, m.kneeR, m.torso]) g.rotation.set(0, 0, 0); m.hips.position.y = 0.95; m.root.updateMatrixWorld(true);
@@ -62,9 +62,11 @@ function bgTemplate(style, ak, v = 0, o = {}) {
   m.root.traverse((c) => { if (!c.isMesh || det.has(c) || c.material.transparent) return;
     let b = 0; for (let p = c.parent; p; p = p.parent) { if (p === m.kneeL) { b = 3; break; } if (p === m.kneeR) { b = 4; break; } if (p === m.legL) { b = 1; break; } if (p === m.legR) { b = 2; break; } if (p === m.torso) { b = 5; break; } }
     const g = c.geometry.index ? c.geometry.toNonIndexed() : c.geometry.clone(); g.clearGroups(); g.applyMatrix4(c.matrixWorld);
-    const k = c.material.uuid; if (!by.has(k)) by.set(k, { m: c.material, g: [], b: [] }); const e = by.get(k); e.g.push(g); e.b.push(b); });
+    /* everything of one plain colour goes together, its colour (and the shade of its folds) in the vertices: three or four draws a look */
+    const pl = solIsPlain(c.material), mt = pl ? mat('bgPlain', { rough: 0.85 }) : c.material, k = mt.uuid; if (pl) { mt.vertexColors = true; mt.envMapIntensity = 0.55; mt.userData.hgDone = true; } if (!by.has(k)) by.set(k, { m: mt, g: [], b: [], c: [] }); const e = by.get(k); e.g.push(g); e.b.push(b);
+    { const n = g.attributes.position.count, gc = g.attributes.color, q = new Float32Array(n * 3), t = c.material.color; for (let i = 0; i < n; i++) for (let z = 0; z < 3; z++) q[i * 3 + z] = (gc ? gc.array[i * 3 + z] : 1) * (pl ? [t.r, t.g, t.b][z] : 1); e.c.push(q); } });
   const parts = [];
-  for (const { m: mt, g, b } of by.values()) { const geo = concatGeos(g); const n = geo.attributes.position.count, ab = new Float32Array(n); let o = 0; g.forEach((gg, i) => { ab.fill(b[i], o, o + gg.attributes.position.count); o += gg.attributes.position.count; });
+  for (const { m: mt, g, b, c } of by.values()) { const geo = concatGeos(g); { const q = new Float32Array(geo.attributes.position.count * 3); let o = 0; for (const x of c) { q.set(x, o); o += x.length; } geo.setAttribute('color', new THREE.BufferAttribute(q, 3)); } const n = geo.attributes.position.count, ab = new Float32Array(n); let o = 0; g.forEach((gg, i) => { ab.fill(b[i], o, o + gg.attributes.position.count); o += gg.attributes.position.count; });
     geo.setAttribute('aBone', new THREE.BufferAttribute(ab, 1)); const mm = bgPatch(mt.clone(), U); const dm = bgPatch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U); parts.push({ geo, mat: mm, depth: dm }); }
   const mz = m.muzzle ? wp(m.muzzle) : v3(0.06, 1.3, -0.9);
   t = { tok: G.token, parts, muzzle: mz, U }; BG.tpl.set(key, t); return t;

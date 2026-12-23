@@ -15,6 +15,7 @@ engine/08b-gun-sfx.js
 engine/08c-gun-play.js
 engine/08d-hurt-sfx.js
 entities/01-tracers.js
+entities/02a-body.js
 entities/02-soldier-mesh.js
 entities/03-actor.js
 entities/03b-actor-tiers.js

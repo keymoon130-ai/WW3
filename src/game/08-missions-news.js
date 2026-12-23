@@ -57,7 +57,7 @@ function buildStudio() {
   add(new THREE.BoxGeometry(1.1, 0.22, 0.02), basicMat('desklogo', 0x2f7bff), 0, 0.48, -1.59);
   add(new THREE.BoxGeometry(0.3, 0.02, 0.22), mat('paper', { color: 0xf4f4ee }), 0.35, 0.83, -1.15);
   // the anchor: dark suit, white shirt, tie
-  const an = makeSoldierMesh('rok', { civ: 0x2c3850, unarmed: true }); an.root.position.set(0, -0.12, -0.45); W.add(an.root);
+  const an = makeSoldierMesh('rok', { civ: 0x2c3850, unarmed: true, look: 'suit' }); an.root.position.set(0, -0.12, -0.45); W.add(an.root);
   const tie = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.02), mat('tie', { color: 0x9a1c2a })); tie.position.set(0, 0.42, -0.13); an.torso.add(tie);
   const shirt = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.02), mat('shirt', { color: 0xf0f0ea })); shirt.position.set(0, 0.5, -0.125); an.torso.add(shirt);
   an.legL.visible = an.legR.visible = false;

@@ -15,8 +15,10 @@ function part(parent, w, h, d, m, x, y, z) { const me = new THREE.Mesh(bg(w, h, 
 function injure(a, o = {}) {
   const m = a.m, white = mat('bandage', { color: 0xe8e4da, rough: 0.95 }), wood = mat('crutch', { color: 0x6b5a44, rough: 0.8 });
   const bx = (parent, w, h, d, x, y, z, mt = white) => { const b = new THREE.Mesh(boxGeo(w, h, d), mt); b.position.set(x, y, z); b.castShadow = true; parent.add(b); return b; };
-  if (o.head !== false) { bx(m.head, 0.215, 0.04, 0.235, 0, 0.175, 0); bx(m.head, 0.06, 0.05, 0.02, 0.05, 0.18, -0.12); }
-  if (o.leg !== false) { const th = m.legR; bx(th, 0.18, 0.16, 0.2, 0, -0.3, 0); bx(m.kneeR, 0.165, 0.12, 0.18, 0, -0.08, 0); }
+  const wrap = (parent, C) => { const b = new THREE.Mesh(lfGeo(lfRings(C, 2), { seg: 16 }), white); b.castShadow = true; parent.add(b); }; /* gauze wound round: the turns stand out as ridges */
+  const turns = (y0, y1, n, rx, rz, z, k = 0.0035) => { const C = []; for (let i = 0; i <= n * 2; i++) C.push([lerp(y0, y1, i / n / 2), 0, z, rx + (i % 2 ? k : -k), rz + (i % 2 ? k : -k), 2.1, 0.001, i % 2 ? 1 : 0.8]); return C; };
+  if (o.head !== false) wrap(m.head, turns(0.142, 0.196, 3, 0.083, 0.098, 0.007));
+  if (o.leg !== false) { wrap(m.legR, turns(-0.36, -0.2, 5, 0.096, 0.104, 0)); }
   if (o.arm) bx(m.torso, 0.42, 0.06, 0.06, 0, 0.28, -0.14);
   if (o.crutch) {
     const g = new THREE.Group(); g.position.set(-0.36, 0, -0.05); g.rotation.z = -0.08; m.root.add(g);
@@ -35,24 +37,27 @@ const INSIG = { plane: new THREE.PlaneGeometry(1, 1), _m: {},
   starPath(g, cx, cy, R, r) { g.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? r : R; g.lineTo(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr); } g.closePath(); },
   star() { return this.m('star', (g, w, h) => { g.clearRect(0, 0, w, h); this.starPath(g, w / 2, h / 2 + 4, 58, 23); g.fillStyle = '#d42a1e'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#e8c040'; g.stroke(); }); },
   cn() { return this.m('cnflag', (g, w, h) => { g.fillStyle = '#d42a1e'; g.fillRect(0, 0, w, h); g.fillStyle = '#f2cc30'; this.starPath(g, 30, 34, 20, 8); g.fill(); for (const [x, y] of [[62, 14], [72, 30], [72, 50], [62, 64]]) { this.starPath(g, x, y, 7, 3); g.fill(); } }, 128, 88); },
+  kr() { return this.m('krflag', (g, w, h) => { g.fillStyle = '#e9e9e4'; g.fillRect(0, 0, w, h); const x = w / 2, y = h / 2, r = 21; g.save(); g.translate(x, y); g.rotate(0.59); g.fillStyle = '#c23a3c'; g.beginPath(); g.arc(0, 0, r, Math.PI, 0); g.arc(r / 2, 0, r / 2, 0, Math.PI, false); g.arc(-r / 2, 0, r / 2, 0, Math.PI, true); g.fill(); g.fillStyle = '#23407e'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI); g.arc(-r / 2, 0, r / 2, Math.PI, 0, true); g.arc(r / 2, 0, r / 2, 0, Math.PI, false); g.fill(); g.restore(); g.fillStyle = '#1a1a1a'; for (const [dx, dy, a] of [[-42, -26, -0.59], [42, 26, -0.59], [42, -26, 0.59], [-42, 26, 0.59]]) { g.save(); g.translate(x + dx, y + dy); g.rotate(a); for (const q of [-6, -1.5, 3]) g.fillRect(q, -8, 3, 16); g.restore(); } }, 128, 86); },
+  us() { return this.m('usflag', (g, w, h) => { for (let i = 0; i < 13; i++) { g.fillStyle = i % 2 ? '#d8d2c4' : '#8e2c30'; g.fillRect(0, i * h / 13, w, h / 13 + 1); } g.fillStyle = '#2a3354'; g.fillRect(0, 0, w * 0.42, h * 7 / 13); g.fillStyle = '#d8d2c4'; for (let r = 0; r < 5; r++) for (let c = 0; c < 6; c++) g.fillRect(5 + c * 8.5, 5 + r * 8, 2.6, 2.6); }, 128, 78); },
   ru() { return this.m('ruflag', (g, w, h) => { g.fillStyle = '#f2f2f2'; g.fillRect(0, 0, w, h / 3); g.fillStyle = '#1f4fa8'; g.fillRect(0, h / 3, w, h / 3); g.fillStyle = '#d42a1e'; g.fillRect(0, 2 * h / 3, w, h / 3 + 1); }, 128, 84); },
 };
 /* ---- one man, a handful of draws ----
    A soldier used to be a mesh per joint per material: 33 of them, some 65 draws a man with his shadow and the AO pass, so the dozen
    nearest men were a third of a beach. The template's meshes are now joined into a few whose vertices follow the joints on the card
-   (rigid skinning, one joint each): his camouflage, everything of one plain colour (colour, roughness and metal carried per vertex),
+   (sleeves and trousers follow two, so they bend at the elbow and the knee): his camouflage, everything of one plain colour (colour, roughness and metal carried per vertex),
    and the small kit that soldierLod hides. The rifle, the neck (it takes the face's skin) and the insignia stay meshes of their own.
    The joints are the same Object3Ds as ever: posing, hiding a limb or a rifle and hanging things on them all work as before. */
-const SOLB = ['hips', 'legL', 'kneeL', 'legR', 'kneeR', 'torso', 'head', 'armR', 'elR', 'armL', 'elL'], SOLBP = [-1, 0, 1, 0, 3, 0, 5, 5, 7, 5, 9];
+const SOLB = ['hips', 'legL', 'kneeL', 'legR', 'kneeR', 'torso', 'head', 'armR', 'elR', 'armL', 'elL'], SOLBP = [-1, 0, 1, 0, 3, 0, 5, 5, 7, 5, 9],
+  SOLBO = [[0, 0.95, 0], [-0.105, 0.89, 0], [-0.105, 0.43, 0], [0.105, 0.89, 0], [0.105, 0.43, 0], [0, 0.99, 0], [0, 1.61, 0], [0.205, 1.505, 0], [0.205, 1.225, 0], [-0.205, 1.505, 0], [-0.205, 1.225, 0]]; /* where the joints stand with every angle nought: the vertices are in that pose */
 class SolRig {
   constructor(mesh) { this.mesh = mesh; this.j = []; mesh.parent.traverse((c) => { const i = SOLB.indexOf(c.userData.sk); if (i >= 0 && !this.j[i]) this.j[i] = c; });
     this.d = new Float32Array(256); this.v = []; this.inv = new THREE.Matrix4(); this.M = new THREE.Matrix4(); this.boneTexture = null; }
   computeBoneTexture() { this.boneTexture = new THREE.DataTexture(this.d, 8, 8, THREE.RGBAFormat, THREE.FloatType); this.boneTexture.needsUpdate = true; return this; }
   /* each joint in the man's own frame (small numbers: no jitter two kilometres from the origin); a hidden joint folds up to nothing */
   update() { const d = this.d; let ch = false; this.inv.copy(this.mesh.matrixWorld).invert();
-    for (let i = 0; i < SOLB.length; i++) { const j = this.j[i], on = this.v[i] = !!j && j.visible && (SOLBP[i] < 0 || this.v[SOLBP[i]]), o = i * 16;
-      const e = on ? this.M.multiplyMatrices(this.inv, j.matrixWorld).elements : null;
-      for (let k = 0; k < 16; k++) { const x = e ? Math.fround(e[k]) : k === 15 ? 1 : 0; if (d[o + k] !== x) { d[o + k] = x; ch = true; } } }
+    for (let i = 0; i < SOLB.length; i++) { const j = this.j[i], p = SOLBP[i], on = !!j && j.visible && (p < 0 || this.v[p] === p), o = i * 16; this.v[i] = on ? i : p >= 0 && this.v[p] !== p ? this.v[p] : -2 - i; /* (v: itself, or the joint it folded up at) */
+      const e = this.M.multiplyMatrices(this.inv, (on || !j ? j || this.mesh : this.j[-2 - this.v[i]] || j).matrixWorld).elements, B = SOLBO[i]; if (on) { e[12] -= e[0] * B[0] + e[4] * B[1] + e[8] * B[2]; e[13] -= e[1] * B[0] + e[5] * B[1] + e[9] * B[2]; e[14] -= e[2] * B[0] + e[6] * B[1] + e[10] * B[2]; } else for (let k = 0; k < 12; k++) e[k] = 0;
+      for (let k = 0; k < 16; k++) { const x = Math.fround(e[k]); if (d[o + k] !== x) { d[o + k] = x; ch = true; } } }
     if (ch && this.boneTexture) this.boneTexture.needsUpdate = true; }
   dispose() { if (this.boneTexture) { this.boneTexture.dispose(); this.boneTexture = null; } }
 }
@@ -77,18 +82,18 @@ const solIsPlain = (m) => m.isMeshStandardMaterial && !m.map && !m.transparent &
 function solJoin(L, plain, skin) {
   /* vertices that agree to a tenth of a millimetre are shared (skinning reads sixteen texels each): an open hash over whole numbers */
   let tot = 0; for (const [c] of L) tot += c.geometry.index ? c.geometry.index.count : c.geometry.attributes.position.count;
-  const N = plain ? 14 : 8, S = N + 1, V = new Float32Array(tot * S), K = new Int32Array(tot * S), idx = new Uint32Array(tot), v = new THREE.Vector3(), nm = new THREE.Matrix3(); let hs = 1024, n = 0, qi = 0; while (hs < tot * 2) hs *= 2; const H = new Int32Array(hs).fill(-1);
-  for (const [c, b, M] of L) { const g = c.geometry, p = g.attributes.position, nn = g.attributes.normal, u = g.attributes.uv, m = c.material; nm.getNormalMatrix(M);
-    const ex = plain ? [m.color.r, m.color.g, m.color.b, m.roughness, m.metalness, m.metalness >= 0.3 ? 1.15 / 0.55 : 1] : [];
+  const N = 16, S = N + 1, V = new Float32Array(tot * S), K = new Int32Array(tot * S), idx = new Uint32Array(tot), v = new THREE.Vector3(), nm = new THREE.Matrix3(); let hs = 1024, n = 0, qi = 0; while (hs < tot * 2) hs *= 2; const H = new Int32Array(hs).fill(-1);
+  for (const [c, b, M] of L) { const g = c.geometry, p = g.attributes.position, nn = g.attributes.normal, u = g.attributes.uv, gc = g.attributes.color, bw = skin && g.attributes.bw, O = skin ? SOLBO[b] : [0, 0, 0], m = c.material; nm.getNormalMatrix(M);
+    const ex = plain ? [m.color.r, m.color.g, m.color.b, m.roughness, m.metalness, m.metalness >= 0.3 ? 1.15 / 0.55 : 1] : [1, 1, 1, 0, 0, 0];
     for (let q = 0, Q = g.index ? g.index.count : p.count; q < Q; q++) { const i = g.index ? g.index.getX(q) : q, o = n * S; /* written at the end of the list; kept only if it is new */
-      v.fromBufferAttribute(p, i).applyMatrix4(M); V[o] = v.x; V[o + 1] = v.y; V[o + 2] = v.z; v.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize(); V[o + 3] = v.x; V[o + 4] = v.y; V[o + 5] = v.z;
-      if (plain) { V[o + 6] = V[o + 7] = 0; for (let k = 0; k < 6; k++) V[o + 8 + k] = ex[k]; } else { V[o + 6] = u ? u.getX(i) : 0; V[o + 7] = u ? u.getY(i) : 0; } V[o + N] = b;
+      v.fromBufferAttribute(p, i).applyMatrix4(M); V[o] = v.x + O[0]; V[o + 1] = v.y + O[1]; V[o + 2] = v.z + O[2]; v.fromBufferAttribute(nn, i).applyMatrix3(nm).normalize(); V[o + 3] = v.x; V[o + 4] = v.y; V[o + 5] = v.z;
+      V[o + 6] = u && !plain ? u.getX(i) : 0; V[o + 7] = u && !plain ? u.getY(i) : 0; for (let k = 0; k < 6; k++) V[o + 8 + k] = ex[k] * (gc && k < 3 ? gc.array[i * 3 + k] : 1); V[o + 14] = bw ? bw.array[i * 2] : 0; V[o + 15] = bw ? bw.array[i * 2 + 1] : 0; V[o + N] = b;
       let h = 17; for (let k = 0; k < S; k++) { const x = K[o + k] = Math.round(V[o + k] * 1e4); h = Math.imul(h ^ x, 0x9e3779b1); h ^= h >>> 15; }
       let at = h & (hs - 1); for (;; at = (at + 1) & (hs - 1)) { const e = H[at]; if (e < 0) { H[at] = n; idx[qi++] = n++; break; } let same = true; for (let k = 0; k < S; k++) if (K[e * S + k] !== K[o + k]) { same = false; break; } if (same) { idx[qi++] = e; break; } } } }
   const geo = new THREE.BufferGeometry(), at = (name, o, w) => { const a = new Float32Array(n * w); for (let i = 0; i < n; i++) for (let k = 0; k < w; k++) a[i * w + k] = V[i * S + o + k]; geo.setAttribute(name, new THREE.BufferAttribute(a, w)); };
-  at('position', 0, 3); at('normal', 3, 3); if (plain) { at('color', 8, 3); at('aRM', 11, 3); } else at('uv', 6, 2); geo.setIndex(new THREE.BufferAttribute(n < 65535 ? new Uint16Array(idx) : idx, 1));
-  if (skin) { const si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { si[i * 4] = V[i * S + N]; sw[i * 4] = 255; } geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
-    /* the vertices lie in their joints' frames: the bounds are a whole man's */
+  at('position', 0, 3); at('normal', 3, 3); at('color', 8, 3); if (plain) at('aRM', 11, 3); else at('uv', 6, 2); geo.setIndex(new THREE.BufferAttribute(n < 65535 ? new Uint16Array(idx) : idx, 1));
+  if (skin) { const si = new Uint8Array(n * 4), sw = new Uint8Array(n * 4); for (let i = 0; i < n; i++) { const w = Math.round(V[i * S + 15] * 255); si[i * 4] = V[i * S + N]; si[i * 4 + 1] = V[i * S + 14]; sw[i * 4] = 255 - w; sw[i * 4 + 1] = w; } geo.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
+    /* the bounds are a whole man's, whatever he is doing */
     geo.boundingBox = new THREE.Box3(new THREE.Vector3(-0.4, 0, -0.9), new THREE.Vector3(0.4, 1.85, 0.4)); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.8, 0), 2.2); }
   else geo.computeBoundingSphere();
   return geo;
@@ -96,7 +101,7 @@ function solJoin(L, plain, skin) {
 /* the template's joint meshes joined (once a kind) */
 function solSkin(m) {
   const small = new Set(m.det), body = [], kit = [], maps = new Map(), gone = [], I = new THREE.Matrix4();
-  for (const j of SOLB) for (const c of m[j].children) { if (!c.isMesh || c.material.transparent) continue; if (j === 'torso' && c.material.userData.solSkinTone) continue;
+  for (const j of SOLB) for (const c of m[j].children) { if (!c.isMesh || c.material.transparent) continue;
     c.updateMatrix(); const e = [c, SOLB.indexOf(j), c.matrix.clone()]; gone.push(c);
     if (!solIsPlain(c.material)) { if (!maps.has(c.material)) maps.set(c.material, []); maps.get(c.material).push(e); } else (small.has(c) ? kit : body).push(e); }
   for (const c of gone) c.parent.remove(c);
@@ -107,15 +112,13 @@ function solSkin(m) {
 }
 /* burnt black: a material of its own on the joined body (one shared with plain meshes would change programs back and forth) */
 function solChar(root) { const s = mat('burntSkin', { color: 0x1d1b19, rough: 1 }); root.traverse((c) => { if (c.isMesh) c.material = c.isSkinnedMesh ? s : MT.burnt(); }); }
-/* the fine parts of a face, one draw */
-function solFace(g) { const L = g.children.filter((c) => c.isMesh && solIsPlain(c.material)); if (L.length < 2) return; L.forEach((c) => c.updateMatrix()); const me = new THREE.Mesh(solJoin(L.map((c) => [c, 0, c.matrix]), true, false), solPlain(false)); me.receiveShadow = true; L.forEach((c) => { g.remove(c); c.geometry.dispose(); }); g.add(me); }
 /* building a soldier is mostly merging his parts (≈70 ms a man). Every man of one kind comes out the same before his face goes on, so
    the merged body is built once per kind (per mission) and each new man is a copy sharing its geometry and materials (≈3 ms):
    no hitch when a squad or a wave of fifty appears at once. The workshop (wsNoMerge) still builds every one from parts. */
-const SOLT = {}, SOLK = ['hm0', 'hips', 'legL', 'legR', 'kneeL', 'kneeR', 'torso', 'head', 'armR', 'armL', 'elR', 'elL', 'gun', 'muzzle'];
+const SOLT = {}, SOLK = ['hips', 'legL', 'legR', 'kneeL', 'kneeR', 'torso', 'head', 'armR', 'armL', 'elR', 'elL', 'gun', 'muzzle'];
 function makeSoldierMesh(styleName, o = {}) {
   if (G.wsNoMerge) return buildSoldierMesh(styleName, o);
-  const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || '', o.ak ? 1 : 0].join('|'); let t = SOLT[key];
+  const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || '', o.ak ? 1 : 0, o.look || ''].join('|'); let t = SOLT[key];
   if (!t || t.tok !== G.token) { const m0 = buildSoldierMesh(styleName, Object.assign({}, o, { _tpl: true })); for (const k of SOLK) if (m0[k]) m0[k].userData.sk = k;
     solSkin(m0); for (const c of m0.det) c.userData.solDet = true;
     /* the smallest parts (buckles, grip, chin strap: under 7 cm) cast no shadow of their own: it falls inside the body's, a draw each in the shadow pass for nothing */
@@ -127,94 +130,136 @@ function makeSoldierMesh(styleName, o = {}) {
   poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
   return m;
 }
+/* one man from parts: cloth and kit lofted (02a-body.js) onto the joints. Kit marked as detail (det) is hidden at a distance.
+   o.look (civilians): puffer, coat, jacket, suit; else by the colour */
 function buildSoldierMesh(styleName, o = {}) {
-  const st = STYLES[styleName] || STYLES.rok, civ = !!o.civ, foe = styleName.startsWith('enemy');
-  const camo = mat('camo_' + st.camo, { map: st.camo }), pants = civ ? mat('civpants', { color: 0x2e3038 }) : mat('camo_' + st.pants, { map: st.pants });
-  const vest = mat('vest' + st.vest, { color: st.vest, rough: 0.85 }), vest2 = mat('vest2' + st.vest, { color: new THREE.Color(st.vest).multiplyScalar(0.78).getHex(), rough: 0.9 });
-  const helm = mat('helm' + st.helm, { color: st.helm, rough: 0.75 });
-  const skin = mat('skin' + (o.skin || ''), { color: o.skin || 0xc49a7c, rough: 0.7 }), skinD = mat('skinD', { color: 0xa47c60, rough: 0.8 });
-  const boot = mat('boot', { color: 0x1d1c1a, rough: 0.8 }), sole = mat('sole', { color: 0x0e0e0e }), gunM = mat('gunM', { color: 0x1a1b1c, rough: 0.5, metal: 0.4 }), gunM2 = mat('gunM2', { color: 0x2c2d2a, rough: 0.7 });
-  const glove = mat('glove', { color: 0x2a2a26 }), strap = mat('strap', { color: 0x1f2019, rough: 0.9 }), eyeM = mat('eye', { color: 0x141210, rough: 0.3 }), brow = mat('brow', { color: 0x2a2018 }), lip = mat('lip', { color: 0x8a5a4a });
-  const coat = civ ? mat('civ' + o.civ, { color: o.civ, rough: 0.85 }) : camo;
-  const root = new THREE.Group();
-  const hips = new THREE.Group(); hips.position.y = 0.95; root.add(hips);
-  part(hips, 0.33, 0.17, 0.21, pants, 0, -0.02, 0);
-  if (!civ) { part(hips, 0.35, 0.05, 0.23, strap, 0, 0.05, 0); part(hips, 0.07, 0.07, 0.04, gunM2, 0, 0.05, -0.12); part(hips, 0.08, 0.12, 0.09, vest2, 0.19, -0.02, 0.04); }
-  const legs = [];
+  const st = STYLES[styleName] || STYLES.rok, civ = !!o.civ, foe = styleName.startsWith('enemy'), ru = styleName === 'enemy2', pla = styleName === 'enemy', kpa = styleName === 'kpa', us = styleName === 'usmc', rok = styleName === 'rok' && !civ, off = !!st.beret && !civ, rig = ru || kpa, k = o.raw ? 0.62 : 1, sg = (n) => Math.max(6, Math.round(n * k / 2) * 2), sb = k < 1 ? 2 : 3;
+  const look = civ ? o.look || (G.mission && G.mission.act === 0 ? (((o.civ >> 16) & 255) + ((o.civ >> 8) & 255) + (o.civ & 255) < 240 ? 'suit' : 'jacket') /* the assembly hall: party men in dark suits */ : ['puffer', 'coat', 'jacket', 'puffer'][(o.civ ^ (o.civ >> 7)) & 3]) : null;
+  const shoeK = look === 'suit' || look === 'coat' ? 1 : (o.civ >> 5) & 1;
+  const cloth = clothMat(civ ? o.civ : st.camo), pants = civ ? clothMat(look === 'suit' ? o.civ : [0x2b3242, 0x33343a, 0x4a4338, 0x232428][(o.civ >> 3) & 3]) : cloth;
+  const vest = mat('vest' + st.vest, { color: st.vest, rough: 0.88 }), vest2 = mat('vest2' + st.vest, { color: new THREE.Color(st.vest).multiplyScalar(0.74).getHex(), rough: 0.92 }), vest3 = mat('vest3' + st.vest, { color: new THREE.Color(st.vest).multiplyScalar(1.14).getHex(), rough: 0.88 }), helm = mat('helm' + st.helm, { color: st.helm, rough: 0.72 });
+  const skin = mat('skin' + (o.skin || ''), { color: o.skin || 0xc49a7c, rough: 0.7 }), boot = mat('boot' + (us ? 'T' : ''), { color: us ? 0x7a6443 : 0x211f1c, rough: 0.7 }), sole = mat('sole' + (civ ? 'W' : ''), { color: civ ? 0xc9c6bf : 0x0e0e0e, rough: 0.9 }), gunM = mat('gunM', { color: 0x1a1b1c, rough: 0.5, metal: 0.4 }), gunM2 = mat('gunM2', { color: 0x2c2d2a, rough: 0.7 });
+  const glove = mat(us ? 'gloveT' : 'glove', { color: us ? 0x5c4c34 : 0x2a2a26, rough: 0.9 }), strap = mat('strap', { color: 0x23241c, rough: 0.92 }), hand = civ || off ? skin : glove;
+  const root = new THREE.Group(), hips = new THREE.Group(); hips.position.y = 0.95; root.add(hips); const torso = new THREE.Group(); torso.position.y = 0.04; hips.add(torso); const head = new THREE.Group(); head.position.y = 0.62; torso.add(head);
+  const add = (p, g, m, det) => { const me = new THREE.Mesh(g, m); me.castShadow = true; me.userData.det = !!det; p.add(me); return me; };
+  /* a block of kit: x, y, z, then turned */
+  const S = (p, w, h, d, m, x, y, z, det = true, rx = 0, ry = 0, rz = 0) => { const me = add(p, sboxG(w, h, d), m, det); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); return me; };
+  const bar = (p, a, b, w, t, m, det = true) => { const d = v3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(), me = add(p, mbg(w, l, t), m, det); me.position.set((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2); me.quaternion.setFromUnitVectors(_barUp, d.normalize()); return me; };
+  const J = { hips: 0, legL: 1, kneeL: 2, legR: 3, kneeR: 4, torso: 5, head: 6, armR: 7, elR: 8, armL: 9, elL: 10 };
+
+  /* ---- legs: one trouser from the hip to the boot ---- */
+  const legs = []; const loose = civ ? 0.96 : ru ? 1.06 : 1;
   for (const sx of [-1, 1]) {
-    const thigh = new THREE.Group(); thigh.position.set(sx * 0.105, -0.06, 0); hips.add(thigh);
-    capPart(thigh, 0.085, 0.3, pants, 0, -0.23, 0);
-    if (!civ) { part(thigh, 0.03, 0.12, 0.13, pants, sx * 0.085, -0.25, 0); if (sx > 0) part(thigh, 0.07, 0.15, 0.12, vest2, 0.07, -0.2, 0.02); }
-    const knee = new THREE.Group(); knee.position.y = -0.46; thigh.add(knee);
-    capPart(knee, 0.072, 0.28, pants, 0, -0.2, 0.005);
-    if (!civ) part(knee, 0.12, 0.11, 0.05, vest2, 0, -0.03, -0.075);
-    part(knee, 0.14, 0.12, 0.25, boot, 0, -0.38, -0.045); part(knee, 0.15, 0.03, 0.28, sole, 0, -0.445, -0.05); part(knee, 0.13, 0.08, 0.12, boot, 0, -0.3, 0.0);
+    const thigh = new THREE.Group(); thigh.position.set(sx * 0.105, -0.06, 0); hips.add(thigh); const knee = new THREE.Group(); knee.position.y = -0.46; thigh.add(knee); const jt = sx < 0 ? J.legL : J.legR, jk = sx < 0 ? J.kneeL : J.kneeR;
+    const q = (t, z, rx, rz, f = 0.0035, sh = 1, x = 0) => [t, x * sx, z, rx * loose, rz * loose, 2.1, f, sh];
+    const R = lfRings(civ ? [q(-0.835, 0.006, 0.058, 0.068, 0.002, 0.8), q(-0.8, 0.006, 0.062, 0.072, 0.005), q(-0.7, 0.012, 0.062, 0.07, 0.004), q(-0.58, 0.012, 0.064, 0.072, 0.002), q(-0.46, -0.002, 0.066, 0.072, 0.005), q(-0.34, -0.004, 0.075, 0.08, 0.002), q(-0.2, 0, 0.087, 0.096, 0.002), q(-0.08, 0.002, 0.094, 0.108, 0.005, 0.95), q(0.0, 0.004, 0.09, 0.108, 0.004, 0.85), q(0.05, 0.004, 0.07, 0.09, 0, 0.8)]
+      : [q(-0.715, 0.008, 0.05, 0.056, 0, 0.6), q(-0.7, 0.008, 0.066, 0.074, 0.004, 0.8), q(-0.655, 0.01, 0.074, 0.083, 0.005), q(-0.57, 0.014, 0.072, 0.081, 0.004), q(-0.5, 0.004, 0.069, 0.077, 0.006), q(-0.44, -0.003, 0.072, 0.077, 0.006), q(-0.34, -0.003, 0.08, 0.086, 0.004), q(-0.2, 0, 0.092, 0.1, 0.003), q(-0.08, 0.002, 0.097, 0.11, 0.006, 0.95), q(0.0, 0.004, 0.092, 0.11, 0.004, 0.85), q(0.05, 0.004, 0.07, 0.09, 0, 0.8)], sb);
+    let cut = 0; R.forEach((r, i) => { if (Math.abs(r[0] + 0.46) < Math.abs(R[cut][0] + 0.46)) cut = i; }); const kn = (y) => lfS(-0.385, -0.535, y), inn = (a) => 1 - 0.16 * Math.max(0, -Math.cos(a) * sx);
+    const lo = { seg: sg(14), seed: sx * 2 + 3, shade: inn }; add(thigh, lfGeo(R, { ...lo, from: cut, cap1: 1, w: (y) => y > -0.2 ? [J.hips, lfS(-0.09, 0.05, y) * 0.8] : [jk, kn(y)] }), pants); add(knee, lfGeo(R, { ...lo, to: cut, cap0: 1, off: [0, 0.46, 0], w: (y) => [jt, 1 - kn(y)] }), pants);
+    if (!civ) { /* the cargo pocket and its flap; a knee pad on two straps */
+      S(thigh, 0.035, 0.15, 0.135, pants, sx * 0.094, -0.265, 0.008, false, 0, 0, sx * 0.05); S(thigh, 0.04, 0.045, 0.14, pants, sx * 0.0985, -0.2, 0.008, true, 0, 0, sx * 0.05);
+      if (!kpa) { S(knee, 0.105, 0.135, 0.04, vest2, 0, -0.012, -0.072, false, -0.06); S(knee, 0.076, 0.085, 0.03, strap, 0, -0.008, -0.09, true, -0.06); for (const y of [-0.05, 0.03]) { const b = add(knee, lfBand(R, y - 0.46, 0.02, 0.005, 12), strap, true); b.position.y = 0.46; } }
+      if (sx > 0 && !rig) { S(thigh, 0.045, 0.17, 0.085, gunM2, 0.115, -0.17, -0.005, true, 0.1); S(thigh, 0.05, 0.05, 0.05, gunM, 0.12, -0.085, 0.012, true, 0.35); for (const y of [-0.15, -0.23]) add(thigh, lfBand(R, y, 0.022, 0.007, 12), strap, true); }
+      if (sx < 0 && us) S(thigh, 0.05, 0.13, 0.11, vest2, -0.115, -0.13, 0.01);
+    }
+    /* boot: the shaft, the foot along z, the sole */
+    const sh = civ ? 0.9 : 1; add(knee, lfGeo(lfRings([[-0.4, 0, 0.012, 0.036, 0.052], [-0.37, 0, 0.012, 0.038, 0.05, 2, 0.002], [-0.31, 0, 0.012, 0.041, 0.048, 2, 0.002], [-0.22, 0, 0.012, 0.047, 0.054, 2]].filter((r) => !civ || r[0] < -0.3), 2), { seg: sg(12) }), civ ? mat('civshoe' + (shoeK), { color: shoeK ? 0x2a2624 : 0x6d6f73, rough: 0.7 }) : boot);
+    const F = lfRings([[0.078, 0, -0.417, 0.02, 0.024, 2.4], [0.066, 0, -0.41, 0.034, 0.042, 2.5], [0.02, 0, -0.402, 0.037, 0.05, 2.5], [-0.035, 0, -0.403, 0.038, 0.049, 2.4], [-0.085, sx * 0.003, -0.418, 0.044, 0.037, 2.4], [-0.135, sx * 0.004, -0.427, 0.046, 0.031, 2.4], [-0.172, sx * 0.002, -0.431, 0.038, 0.025, 2.3], [-0.19, 0, -0.436, 0.018, 0.014, 2]], 2);
+    add(knee, lfGeo(F, { seg: sg(12), axis: 'z', cap0: 1, cap1: 1, clip: -0.443 }), civ ? MATS['civshoe' + (shoeK)] : boot); const Q = F.map((r) => [r[0] * 1.03, r[1], -0.449, r[3] + 0.0045, 0.0115, 6]); add(knee, lfGeo(Q, { seg: 12, axis: 'z', cap0: 1, cap1: 1 }), sole);
+    if (!civ) for (let i = 0; i < 4; i++) S(knee, 0.042 - i * 0.002, 0.006, 0.01, strap, 0, -0.36 + i * 0.026 - 0.012, -0.045 + i * 0.0035, true, 0.4);
     legs.push({ thigh, knee });
   }
-  const torso = new THREE.Group(); torso.position.y = 0.04; hips.add(torso);
-  part(torso, 0.32, 0.26, 0.2, coat, 0, 0.12, 0);
-  capPart(torso, 0.13, 0.17, coat, 0, 0.42, 0, 0, Math.PI / 2).scale.set(1, 1.0, 0.95);
-  part(torso, 0.38, 0.28, 0.22, coat, 0, 0.38, 0);
-  if (!civ) {
-    if (!foe || styleName === 'enemy') { // plate carrier
-      part(torso, 0.36, 0.31, 0.06, vest, 0, 0.39, -0.125); part(torso, 0.36, 0.32, 0.06, vest, 0, 0.4, 0.125); part(torso, 0.42, 0.13, 0.27, vest2, 0, 0.29, 0);
-      for (const sx of [-1, 1]) part(torso, 0.06, 0.05, 0.26, strap, sx * 0.13, 0.555, 0);
-      for (const px of [-0.12, 0, 0.12]) { part(torso, 0.095, 0.13, 0.06, vest2, px, 0.3, -0.17); part(torso, 0.1, 0.025, 0.065, vest, px, 0.37, -0.17); }
-      part(torso, 0.18, 0.08, 0.05, vest2, 0, 0.47, -0.16); part(torso, 0.07, 0.11, 0.06, vest2, -0.15, 0.48, -0.16);
-    } else { // chest rig + greatcoat bulk
-      part(torso, 0.4, 0.16, 0.08, vest, 0, 0.3, -0.13); for (const px of [-0.13, -0.045, 0.045, 0.13]) part(torso, 0.075, 0.13, 0.05, vest2, px, 0.31, -0.18);
-      for (const sx of [-1, 1]) part(torso, 0.05, 0.05, 0.28, strap, sx * 0.12, 0.5, 0);
-      part(torso, 0.44, 0.2, 0.25, coat, 0, 0.1, 0);
-    }
-    if (!foe) { part(torso, 0.3, 0.34, 0.14, vest2, 0, 0.37, 0.22); part(torso, 0.26, 0.1, 0.12, vest, 0, 0.18, 0.21); const ant = new THREE.Mesh(mbg(0.012, 0.42, 0.012), strap); ant.position.set(-0.11, 0.66, 0.2); torso.add(ant); part(torso, 0.08, 0.14, 0.06, gunM2, -0.11, 0.45, 0.2); }
+
+  /* ---- hips, jacket ---- */
+  add(hips, lfGeo(lfRings([[-0.15, 0, 0.004, 0.05, 0.07, 2, 0, 0.6], [-0.12, 0, 0.004, 0.125, 0.108, 2.2, 0.003, 0.75], [-0.06, 0, 0.002, 0.178, 0.122, 2.2, 0.003, 0.9], [0.02, 0, 0, 0.17, 0.116, 2.2, 0.002], [0.09, 0, 0, 0.155, 0.11, 2.2]], sb), { seg: sg(20), cap0: 1 }), pants);
+  const long = look === 'coat' ? 0.3 : 0, bulk = look === 'puffer' ? 0.026 : ru ? 0.014 : civ ? 0.006 : 0, puff = look === 'puffer';
+  let B = [[-0.125 - long, 0, 0.004, 0.184 + long * 0.15, 0.136 + long * 0.1, 2.3, 0.005, 0.82], [-0.07 - long * 0.4, 0, 0.003, 0.18 + long * 0.12, 0.132 + long * 0.06, 2.3, 0.005], [0.03, 0, 0.002, 0.166, 0.121, 2.3, 0.006], [0.14, 0, 0, 0.177, 0.127, 2.3, 0.005], [0.27, 0, -0.002, 0.192, 0.137, 2.35, 0.003], [0.38, 0, 0, 0.197, 0.133, 2.4, 0.003], [0.46, 0, 0.004, 0.196, 0.114, 2.3, 0.003], [0.505, 0, 0.006, 0.193, 0.096, 2, 0.002], [0.535, 0, 0.007, 0.16, 0.084, 2, 0.001], [0.556, 0, 0.007, 0.105, 0.076, 2, 0.001], [0.572, 0, 0.006, 0.077, 0.072, 2], [0.59, 0, 0.002, 0.07, 0.073, 2], [0.608, 0, -0.004, 0.0725, 0.077, 2, 0, 0.9]];
+  if (rok || us || pla) B = B.map((r) => { r = r.slice(); if (r[0] < 0.12) { r[3] += 0.004; } return r; });
+  B = B.map((r) => { const e = r[0] < 0.5 ? bulk : r[0] > 0.565 ? bulk * 0.5 : bulk * 0.8; r = r.slice(); r[3] += e; r[4] += e; return r; }); if (civ) B.forEach((r) => { if (r[0] > 0.2 && r[0] < 0.54) r[3] -= 0.011; else if (long && r[0] > 0 && r[0] < 0.1) { r[3] += 0.02; r[4] += 0.006; } }); /* no body armour to square the shoulders */ const BR = lfRings(B, puff ? 4 : sb);
+  if (puff) BR.forEach((r) => { const f = Math.abs(Math.sin(r[0] * 44)); if (r[0] < 0.56) { r[3] += 0.011 * f - 0.006; r[4] += 0.011 * f - 0.006; r[7] = 0.72 + 0.28 * Math.min(1, f * 1.7); r[6] = 0.002; } });
+  add(torso, lfGeo(BR, { seg: sg(22), cap1: 1, seed: 1, shade: (a, y) => 1 - 0.3 * Math.pow(Math.abs(Math.cos(a)), 4) * lfS(0.05, 0.35, y) * lfS(0.52, 0.42, y), w: (y) => [J.hips, lfS(0.06, -0.1, y)] }), cloth);
+  if (civ) { /* zip, pockets, a hood or a scarf; the suit: shirt, tie, lapels */
+    const zt = (y) => lfAt(BR, y)[2] - lfAt(BR, y)[4];
+    if (look === 'suit') { const w = mat('shirtW', { color: 0xe4e4e0, rough: 0.8 }), tie = mat('tieR', { color: 0x6a1c22, rough: 0.6 }); const n = 7, Y = (q) => 0.29 + q * 0.265 / n; /* short lengths that follow the chest */
+      for (let q = 0; q < n; q++) { const a = Y(q), b = Y(q + 1.06), sw = 0.012 + (q + 1) * 0.0115; bar(torso, [0, a, zt(a) + 0.001], [0, b, zt(b) + 0.001], sw * 1.5, 0.012, w, false); bar(torso, [0, a, zt(a) - 0.003], [0, b, zt(b) - 0.003], Math.min(sw, q === n - 1 ? 0.034 : 0.03 - q * 0.0018), 0.012, tie, false);
+        for (const s of [-1, 1]) { const x = (t) => s * (0.016 + (t - 0.29) * 0.2), zx = (t) => zt(t) + 0.004 * (t - 0.29) / 0.26; bar(torso, [x(a), a, zx(a) - 0.002], [x(b), b, zx(b) - 0.002], 0.03 + Math.sin((q + 0.5) / n * Math.PI) * 0.016, 0.014, cloth, false); } }
+      for (const y of [0.24, 0.16]) S(torso, 0.012, 0.012, 0.008, strap, 0.012, y, zt(y) - 0.003); S(torso, 0.05, 0.012, 0.008, w, 0.095, 0.4, zt(0.4) * 0.93, true, 0, -0.3); add(torso, lfBand(BR, 0.588, 0.05, 0.004, 14), w, false); }
+    else { for (let i = 0; i < 9; i++) { const a = -0.1 + i * 0.077; bar(torso, [0, a, zt(a) - 0.003], [0, a + 0.078, zt(a + 0.078) - 0.003], 0.011, 0.012, strap); } for (const s of [-1, 1]) S(torso, 0.012, 0.11, 0.012, strap, s * 0.115, 0.03, zt(0.03) * 0.86, true, 0, 0, s * -0.3);
+      if (((o.civ >> 9) & 1) || puff) add(torso, lfGeo(lfRings([[0.44, 0, 0.12, 0.06, 0.05], [0.5, 0, 0.115, 0.115, 0.07, 2.2, 0.004], [0.56, 0, 0.09, 0.125, 0.075, 2.2, 0.004], [0.6, 0, 0.07, 0.1, 0.055, 2, 0.003], [0.605, 0, 0.065, 0.06, 0.03, 2, 0, 0.5]], 2), { seg: sg(14), cap0: 1, cap1: 1 }), cloth);
+      else add(torso, lfGeo(lfRings([[0.545, 0, 0.002, 0.095, 0.09, 2, 0.004, 0.7], [0.57, 0, 0, 0.102, 0.1, 2, 0.007], [0.6, 0, -0.002, 0.092, 0.095, 2, 0.007], [0.63, 0, -0.002, 0.08, 0.086, 2, 0.004], [0.625, 0, 0, 0.06, 0.06, 2, 0, 0.5]], 2), { seg: sg(14) }), clothMat([0x7a3034, 0x4a4f58, 0x8a7f6c, 0x2f4238][(o.civ >> 4) & 3])); }
+  } else {
+    /* the belt with its pouches */
+    const W0 = lfRings(B.map((r) => [r[0] + 0.04, ...r.slice(1)]), 1); add(hips, lfBand(W0, 0.035, 0.045, 0.007, sg(20)), strap); S(hips, 0.055, 0.042, 0.016, gunM2, 0, 0.035, -0.136 - bulk);
+    if (!off) { S(hips, 0.055, 0.12, 0.1, vest2, -0.195 - bulk, -0.005, 0.03); S(hips, 0.12, 0.1, 0.055, vest2, -0.07, 0.0, 0.15 + bulk); if (rig || us) { S(hips, 0.07, 0.16, 0.075, vest, 0.12, -0.02, 0.145 + bulk); S(hips, 0.032, 0.03, 0.032, gunM2, 0.12, 0.07, 0.145 + bulk); } }
+    const z0 = 0.004;
+    if (rig) { /* a chest rig: a panel round the ribs, four pouches, crossed straps; the Russians a fur collar over the smock */
+      const V = lfRings([[0.17, 0, 0, 0.18 + bulk, 0.132 + bulk, 2.4], [0.2, 0, 0, 0.19 + bulk, 0.14 + bulk, 2.4], [0.34, 0, 0, 0.202 + bulk, 0.146 + bulk, 2.4], [0.37, 0, 0, 0.195 + bulk, 0.138 + bulk, 2.4]], 2); add(torso, lfGeo(V, { seg: sg(20) }), vest);
+      for (const px of [-0.135, -0.046, 0.046, 0.135]) { const zz = -0.158 - bulk + Math.abs(px) * 0.16, ry = px * -1.6; S(torso, 0.082, 0.15, 0.045, vest2, px, 0.262, zz, false, 0, ry); S(torso, 0.086, 0.06, 0.05, vest, px, 0.315, zz, true, 0, ry); S(torso, 0.014, 0.03, 0.054, strap, px, 0.28, zz, true, 0, ry); }
+      for (const s of [-1, 1]) { bar(torso, [s * 0.115, 0.35, -0.14 - bulk], [s * 0.098, 0.54, -0.07 - bulk * 0.7], 0.038, 0.012, strap); bar(torso, [s * 0.098, 0.54, -0.07 - bulk * 0.7], [s * 0.09, 0.535, 0.09 + bulk], 0.038, 0.012, strap); bar(torso, [s * 0.09, 0.535, 0.09 + bulk], [s * -0.1, 0.36, 0.142 + bulk], 0.038, 0.012, strap); }
+      if (ru) add(torso, lfGeo(lfRings([[0.54, 0, 0.004, 0.115, 0.1, 2, 0.004, 0.7], [0.565, 0, 0, 0.122, 0.112, 2, 0.006], [0.605, 0, 0, 0.105, 0.102, 2, 0.006], [0.625, 0, 0, 0.088, 0.088, 2, 0.003], [0.615, 0, 0, 0.065, 0.065, 2, 0, 0.5]], 2), { seg: sg(16) }), mat('fur', { color: 0x4a4a42, rough: 1 })); else S(torso, 0.24, 0.2, 0.09, vest2, 0, 0.36, 0.18, false);
+    } else if (!off) { /* the plate carrier: cut away at the arms, webbing across it, magazines in three pouches, an admin pouch, the radio */
+      const V = lfRings([[0.125, 0, z0, 0.17, 0.128, 2.6, 0, 0.7], [0.135, 0, z0, 0.196, 0.15, 2.6, 0, 0.85], [0.2, 0, z0, 0.206, 0.158, 2.7], [0.31, 0, z0, 0.215, 0.165, 2.7], [0.38, 0, z0, 0.208, 0.166, 2.8], [0.43, 0, z0, 0.172, 0.162, 3], [0.5, 0, z0, 0.15, 0.15, 3], [0.53, 0, z0 + 0.002, 0.142, 0.13, 2.8], [0.538, 0, z0 + 0.002, 0.11, 0.1, 2.4, 0, 0.6]], 2); add(torso, lfGeo(V, { seg: sg(24), cap1: 0 }), vest);
+      for (const y of [0.165, 0.2, 0.405, 0.44, 0.475]) add(torso, lfBand(V, y, 0.017, 0.0035, 18), y > 0.4 ? vest3 : vest2, true);
+      for (const s of [-1, 1]) { S(torso, 0.056, 0.03, 0.2, vest, s * 0.112, 0.55, 0.002, false, 0, 0, s * -0.3); S(torso, 0.05, 0.034, 0.1, vest2, s * 0.114, 0.562, 0, true, 0, 0, s * -0.3); }
+      for (const px of [-0.1, 0, 0.1]) { const zz = -0.182 + Math.abs(px) * 0.09, ry = px * -1; S(torso, 0.03 + 0.03, 0.05, 0.022, gunM, px, 0.33, zz, true, 0.06, ry); S(torso, 0.088, 0.125, 0.04, vest2, px, 0.255, zz, false, 0, ry); S(torso, 0.09, 0.03, 0.046, vest3, px, 0.225, zz, true, 0, ry); S(torso, 0.016, 0.1, 0.045, strap, px, 0.285, zz - 0.001, true, 0, ry); }
+      S(torso, 0.17, 0.08, 0.028, vest2, 0.0, 0.42, -0.176); S(torso, 0.175, 0.024, 0.034, vest3, 0, 0.452, -0.175); S(torso, 0.07, 0.028, 0.03, vest3, 0.03, 0.49, -0.155, true, 0.2);
+      S(torso, 0.06, 0.125, 0.042, gunM2, -0.165, 0.33, -0.125, false, 0, 0.6); S(torso, 0.066, 0.09, 0.05, vest2, -0.166, 0.3, -0.126, true, 0, 0.6); bar(torso, [-0.18, 0.39, -0.12], [-0.176, 0.66, -0.07], 0.007, 0.007, strap); S(torso, 0.04, 0.11, 0.09, vest2, 0.222, 0.24, 0.02, true); S(torso, 0.014, 0.075, 0.022, mat('tqR', { color: 0x6e3a24, rough: 0.85 }), 0.118, 0.4, -0.168, true, 0, 0, 0.15);
+      if (!pla) { /* the assault pack: lid, front pocket, side pouches, compression straps, the shoulder straps coming over */
+        add(torso, lfGeo(lfRings([[0.1, 0, 0.235, 0.115, 0.05, 3.4, 0, 0.75], [0.125, 0, 0.24, 0.142, 0.072, 3.6, 0.002], [0.3, 0, 0.245, 0.15, 0.08, 3.6, 0.003], [0.46, 0, 0.238, 0.142, 0.072, 3.4, 0.003], [0.51, 0, 0.225, 0.11, 0.05, 3]], 2), { seg: sg(16), cap0: 1, cap1: 1 }), us ? vest : cloth); S(torso, 0.22, 0.19, 0.055, vest2, 0, 0.24, 0.33, false); S(torso, 0.225, 0.03, 0.06, vest, 0, 0.32, 0.33); S(torso, 0.24, 0.1, 0.03, vest2, 0, 0.44, 0.31, true, -0.25);
+        for (const s of [-1, 1]) { S(torso, 0.045, 0.17, 0.1, vest2, s * 0.165, 0.25, 0.245); bar(torso, [s * 0.08, 0.15, 0.336], [s * 0.075, 0.5, 0.285], 0.022, 0.008, strap); bar(torso, [s * 0.1, 0.5, 0.2], [s * 0.108, 0.572, 0.05], 0.05, 0.016, strap); } }
+      else { S(torso, 0.2, 0.26, 0.05, vest2, 0, 0.33, 0.185, false); S(torso, 0.09, 0.09, 0.05, vest3, -0.05, 0.22, 0.21); S(torso, 0.09, 0.09, 0.05, vest3, 0.05, 0.22, 0.21); } }
+    else { for (const s of [-1, 1]) { S(torso, 0.085, 0.09, 0.012, cloth, s * 0.085, 0.38, -0.137, true, 0, s * -0.25); S(torso, 0.05, 0.012, 0.1, vest2, s * 0.15, 0.545, 0.005, true, 0, 0, s * -0.4); } }
   }
-  if (o.armband) part(torso, 0.1, 0.07, 0.15, mat('armband', { color: 0x9a2a22 }), -0.27, 0.46, 0);
-  skin.userData.solSkinTone = true; capPart(torso, 0.05, 0.05, skin, 0, 0.6, 0.005); /* the neck: soldierFace gives it the face's skin */
-  const head = new THREE.Group(); head.position.y = 0.62; torso.add(head);
-  const hm0 = new THREE.Mesh(sphG(0.105, 0.92, 1.12, 1.0), skin); hm0.position.set(0, 0.12, 0); hm0.castShadow = true; head.add(hm0); hm0.userData.skin = true;
-  if (st.beret && !civ) part(head, 0.24, 0.07, 0.25, helm, 0, 0.25, 0);
-  else if (st.fur && !civ) { const fm = mat('fur', { color: 0x4a4a42, rough: 1 }); part(head, 0.24, 0.12, 0.25, fm, 0, 0.255, 0); part(head, 0.25, 0.06, 0.05, fm, 0, 0.215, -0.12); for (const sx of [-1, 1]) part(head, 0.04, 0.1, 0.16, fm, sx * 0.115, 0.17, 0.02); part(head, 0.03, 0.03, 0.01, mat('badge', { color: 0xb08a30, metal: 0.6 }), 0, 0.24, -0.128); }
-  else if (!civ) {
-    const hm = new THREE.Mesh(HELMG, helm); hm.position.set(0, 0.205, 0.015); hm.castShadow = true; head.add(hm);
-    part(head, 0.3, 0.025, 0.32, helm, 0, 0.195, 0.015); // brim/cover edge
-    part(head, 0.29, 0.03, 0.31, strap, 0, 0.225, 0.015); // band
-    if (!foe) { part(head, 0.06, 0.05, 0.03, gunM2, 0, 0.26, -0.15); part(head, 0.12, 0.04, 0.05, mat('goggle', { color: 0x30302a, rough: 0.4 }), 0, 0.29, 0.1); }
-    for (const sx of [-1, 1]) part(head, 0.012, 0.12, 0.012, strap, sx * 0.09, 0.09, -0.03);
-  } else part(head, 0.21, 0.08, 0.23, mat('hair', { color: 0x1c1a18 }), 0, 0.22, 0.01);
-  // insignia: the PLA red star on the helmet; the Russian star on the fur hat and the tricolour on the sleeve
-  if (styleName === 'enemy') { const b = new THREE.Mesh(INSIG.plane, INSIG.star()); b.position.set(0, 0.235, -0.168); b.rotation.set(-0.2, Math.PI, 0); b.scale.setScalar(0.07); head.add(b); }
-  if (styleName === 'enemy2') { const b = new THREE.Mesh(INSIG.plane, INSIG.star()); b.position.set(0, 0.255, -0.148); b.rotation.y = Math.PI; b.scale.setScalar(0.06); head.add(b); }
+  if (o.armband) add(torso, sboxG(0.001, 0.001, 0.001), mat('armband', { color: 0x9a2a22 }), true).visible = false;
+
+  /* ---- head: the far skull (the sculpted one covers it close up) and what is worn on it ---- */
+  if (!o.raw || o.lite) add(head, farHeadGeo(civ || off), skin); /* (a background man wears his face all the time) */
+  if (off) { add(head, lfGeo(lfRings([[0.172, 0, 0.004, 0.083, 0.096, 2, 0, 0.7], [0.19, 0, 0.004, 0.088, 0.101], [0.2, 0.004, 0.004, 0.103, 0.112, 2, 0.002], [0.222, 0.016, 0.006, 0.112, 0.116, 2, 0.003], [0.243, 0.022, 0.008, 0.088, 0.092, 2, 0.002], [0.25, 0.022, 0.008, 0.03, 0.03]], 2), { seg: sg(20), cap1: 1 }), helm); add(head, lfBand(lfRings([[0.16, 0, 0.004, 0.084, 0.097], [0.2, 0, 0.004, 0.088, 0.101]], 1), 0.178, 0.016, 0.004, 18), strap, true); S(head, 0.03, 0.034, 0.008, mat('badge', { color: 0xb08a30, metal: 0.6 }), -0.03, 0.208, -0.104); }
+  else if (st.fur && !civ) { const fm = mat('fur', { color: 0x4a4a42, rough: 1 }), fc = mat('furT', { color: 0x565a48, rough: 0.95 }); add(head, lfGeo(lfRings([[0.16, 0, 0.006, 0.088, 0.1, 2.1, 0, 0.6], [0.165, 0, 0.006, 0.1, 0.112, 2.2, 0.002], [0.2, 0, 0.006, 0.104, 0.117, 2.3, 0.003], [0.25, 0, 0.006, 0.1, 0.113, 2.3, 0.002], [0.272, 0, 0.006, 0.08, 0.09, 2.2], [0.278, 0, 0.006, 0.02, 0.02]], 2), { seg: sg(18), cap1: 1 }), fc);
+    add(head, lfGeo(lfRings([[0.162, 0, 0.006, 0.1, 0.112, 2.2, 0, 0.7], [0.168, 0, 0.004, 0.116, 0.132, 2.3, 0.003], [0.205, 0, 0.002, 0.121, 0.138, 2.3, 0.004], [0.235, 0, 0.002, 0.115, 0.13, 2.3, 0.004], [0.243, 0, 0.004, 0.098, 0.112, 2.2, 0, 0.6]], 2), { seg: sg(20) }), fm); S(head, 0.05, 0.014, 0.05, strap, 0, 0.286, 0.006); }
+  else if (!civ) { const cover = rok || us; add(head, helmGeo(kpa ? 'pot' : 'ach', 0, 1, 0, k < 1 ? 16 : 26), cover ? cloth : helm);
+    if (kpa) { for (const s of [-1, 1]) bar(head, [s * 0.105, 0.15, -0.01], [s * 0.05, 0.02, -0.055], 0.012, 0.004, strap); }
+    else { add(head, helmGeo('ach', 0.16, 0.27, 0.004), strap, true); S(head, 0.045, 0.045, 0.014, gunM2, 0, 0.222, -0.138, true, 0.42); S(head, 0.026, 0.018, 0.02, gunM2, 0, 0.235, -0.146, true, 0.42); for (const s of [-1, 1]) S(head, 0.012, 0.022, 0.12, gunM2, s * 0.124, 0.158, 0.012); S(head, 0.06, 0.04, 0.026, us ? vest2 : gunM2, 0, 0.19, 0.158, true, -0.3);
+      for (const s of [-1, 1]) { S(head, 0.026, 0.066, 0.052, gunM2, s * 0.1, 0.108, 0.008); bar(head, [s * 0.1, 0.14, -0.028], [s * 0.058, 0.014, -0.05], 0.012, 0.004, strap); bar(head, [s * 0.1, 0.1, 0.05], [s * 0.066, 0.02, -0.032], 0.012, 0.004, strap); } S(head, 0.066, 0.02, 0.026, strap, 0, 0.006, -0.079); bar(head, [-0.102, 0.088, -0.015], [-0.052, 0.05, -0.095], 0.005, 0.005, strap); S(head, 0.016, 0.014, 0.012, strap, -0.047, 0.048, -0.098); } }
+  /* insignia: the star on the helmet or the fur hat; the flag on the sleeve */
+  const plq = (p, m, x, y, z, rx, ry, w, h) => { const b = add(p, INSIG.plane, m, true); b.castShadow = false; b.position.set(x, y, z); b.rotation.set(rx, ry, 0); b.scale.set(w, h, 1); };
+  if (ru && !civ) plq(head, INSIG.star(), 0, 0.206, -0.1405, 0, Math.PI, 0.05, 0.05); if (kpa && !civ) plq(head, INSIG.star(), 0, 0.205, -0.146, -0.2, Math.PI, 0.05, 0.05);
+
+  /* ---- arms: one sleeve from the shoulder to the cuff, a glove closed on the rifle (or a hand at ease) ---- */
   const arms = [];
   for (const sx of [1, -1]) {
-    const sh = new THREE.Group(); sh.position.set(sx * 0.24, 0.53, 0); torso.add(sh);
-    capPart(sh, 0.062, 0.17, coat, 0, -0.14, 0);
-    if (!civ && !foe) part(sh, 0.09, 0.07, 0.11, vest2, 0, -0.04, 0);
-    if (styleName === 'enemy2' && sx < 0) { const f = new THREE.Mesh(INSIG.plane, INSIG.ru()); f.position.set(-0.066, -0.09, 0); f.rotation.y = -Math.PI / 2; f.scale.set(0.07, 0.05, 1); sh.add(f); }
-    if (styleName === 'enemy' && sx < 0) { const f = new THREE.Mesh(INSIG.plane, INSIG.cn()); f.position.set(-0.066, -0.09, 0); f.rotation.y = -Math.PI / 2; f.scale.set(0.07, 0.05, 1); sh.add(f); }
-    const el = new THREE.Group(); el.position.y = -0.28; sh.add(el);
-    capPart(el, 0.054, 0.16, coat, 0, -0.13, 0);
-    part(el, 0.08, 0.09, 0.095, civ ? skin : glove, 0, -0.3, -0.005); part(el, 0.03, 0.06, 0.05, civ ? skin : glove, sx * -0.03, -0.32, -0.04);
+    const sh = new THREE.Group(); sh.position.set(sx * 0.205, 0.515, 0); torso.add(sh); const el = new THREE.Group(); el.position.y = -0.28; sh.add(el); const js = sx > 0 ? J.armR : J.armL, je = sx > 0 ? J.elR : J.elL, e = bulk * 0.62;
+    const q = (t, x, rx, rz, f, c = 1) => [t, x * sx, 0, rx + (t > -0.5 ? e : e * 0.3), rz + (t > -0.5 ? e : e * 0.3), 2, f, c]; const R = lfRings([q(-0.545, 0, 0.03, 0.032, 0, 0.55), q(-0.54, 0, 0.037, 0.039, 0.001, 0.85), q(-0.5, 0, 0.041, 0.043, 0.003), q(-0.4, 0, 0.048, 0.05, 0.004), q(-0.32, 0, 0.0515, 0.054, 0.005), q(-0.26, 0, 0.053, 0.056, 0.005), q(-0.17, 0.002, 0.057, 0.06, 0.003), q(-0.08, 0.001, 0.062, 0.067, 0.003), q(-0.02, -0.008, 0.058, 0.063, 0.002), q(0.018, -0.024, 0.049, 0.053, 0.001), q(0.038, -0.046, 0.034, 0.038, 0), q(0.047, -0.055, 0.015, 0.02, 0)], puff ? 4 : sb);
+    if (civ) R.forEach((r) => { const c = lfS(-0.2, 0, r[0]); r[3] *= 1 - 0.12 * c; r[4] *= 1 - 0.12 * c; r[1] -= sx * 0.01 * c; });
+    if (puff) R.forEach((r) => { const f = Math.abs(Math.sin(r[0] * 46)); if (r[0] > -0.52 && r[0] < 0) { r[3] += 0.008 * f - 0.004; r[4] += 0.008 * f - 0.004; r[7] = 0.72 + 0.28 * Math.min(1, f * 1.7); } });
+    let cut = 0; R.forEach((r, i) => { if (Math.abs(r[0] + 0.28) < Math.abs(R[cut][0] + 0.28)) cut = i; }); const kn = (y) => lfS(-0.215, -0.345, y), lo = { seg: sg(12), seed: sx + 5, shade: (a, y) => 1 - 0.22 * Math.max(0, -Math.cos(a) * sx) };
+    add(sh, lfGeo(R, { ...lo, from: cut, cap1: 1, w: (y) => y > -0.12 ? [J.torso, lfS(-0.05, 0.06, y) * 0.75] : [je, kn(y)] }), cloth); add(el, lfGeo(R, { ...lo, to: cut, cap0: 1, off: [0, 0.28, 0], w: (y) => [js, 1 - kn(y)] }), cloth);
+    if (!civ && !off) { S(sh, 0.02, 0.1, 0.1, cloth, sx * (0.062 + e), -0.12, 0, true); if (!rig) { const b = add(el, lfBand(R, -0.275, 0.09, 0.006, 12), vest2, true); b.position.y = 0.28; } add(el, lfBand(R.map((r) => [r[0] + 0.28, ...r.slice(1)]), -0.245, 0.028, 0.003, 10), sx > 0 ? strap : cloth, true); if (sx < 0) { S(el, 0.02, 0.034, 0.036, gunM, -0.044, -0.215, 0.005, true); } }
+    if (o.armband && sx < 0) add(sh, lfBand(R, -0.15, 0.065, 0.004, 12), mat('armband', { color: 0x9a2a22 }), true);
+    /* the hand: a palm, a cuff, four fingers of two joints, a thumb */
+    const grip = !o.unarmed; const cz = sx * 0.5; const H = new THREE.Group(); H.position.y = -0.262; H.rotation.y = grip ? 0 : sx * 1.3; el.add(H); H.updateMatrix(); const hp = (g2, m, x, y, z, rx, ry, rz, det) => { const me = add(el, g2, m, det); me.position.set(x, y, z).applyMatrix4(H.matrix); me.quaternion.setFromEuler(new THREE.Euler(rx, ry, rz)).premultiply(H.quaternion); return me; };
+    hp(capG2(0.029, 0.018), hand, 0, 0.004, 0, 0, 0, 0, false); hp(sboxG(0.074, 0.072, 0.036, 0.42), hand, 0, -0.038, 0, 0, 0, 0, false); if (hand === glove) hp(sboxG(0.066, 0.026, 0.016, 0.4), strap, 0, -0.052, 0.019, 0, 0, 0, true);
+    for (let i = 0; i < 4; i++) { const x = (i - 1.5) * 0.0178, l = [0.026, 0.03, 0.028, 0.021][i], b = grip ? 1.15 : 0.22 + i * 0.05, c = grip ? 2.3 : 0.5 + i * 0.06; const a0 = [x, -0.07, 0], a1 = [x, a0[1] - Math.cos(b) * l * 1.25, a0[2] - Math.sin(b) * l * 1.25], a2 = [x, a1[1] - Math.cos(c) * l * 1.1, a1[2] - Math.sin(c) * l * 1.1]; hp(capG2(0.0098, l), hand, x, (a0[1] + a1[1]) / 2, (a0[2] + a1[2]) / 2, b, 0, 0, i > 0 && !grip ? false : true); hp(capG2(0.0088, l * 0.85), hand, x, (a1[1] + a2[1]) / 2, (a1[2] + a2[2]) / 2, c, 0, 0, true); }
+    hp(capG2(0.0112, 0.034), hand, sx * -0.036, -0.04, -0.018, grip ? 0.9 : 0.5, 0, sx * -0.45, true);
     arms.push({ sh, el, side: sx });
   }
+  { const f = rok ? INSIG.kr() : us ? INSIG.us() : ru ? INSIG.ru() : pla ? INSIG.cn() : null; if (f) plq(arms[1].sh, f, -0.0745 - bulk * 0.62, -0.115, 0, 0, -Math.PI / 2, 0.07, 0.046); }
+
   let gun = null; const muzzle = new THREE.Object3D();
   if (!o.unarmed) {
-    gun = new THREE.Group(); gun.position.set(0.06, 0.34, -0.22); torso.add(gun);
-    soldierGun(gun, o.ak || styleName === 'kpa' ? 'ak58' : styleName === 'usmc' ? 'm27' : styleName === 'enemy' ? 'qbz' : styleName === 'enemy2' ? 'ak12' : 'k2', gunM, gunM2);
+    gun = new THREE.Group(); gun.position.set(0.06, 0.34, -0.22); torso.add(gun); soldierGun(gun, o.ak || kpa ? 'ak58' : us ? 'm27' : pla ? 'qbz' : ru ? 'ak12' : 'k2', gunM, gunM2); gun.children.forEach((c) => { if (c.material === gunM2) c.userData.det = true; });
     if (o.heavy) { part(gun, 0.1, 0.1, 0.16, gunM, 0, -0.08, -0.22); part(gun, 0.04, 0.04, 0.2, gunM, 0, -0.1, -0.55); for (const sx of [-1, 1]) rot(part(gun, 0.012, 0.16, 0.012, gunM, sx * 0.04, -0.08, -0.5), 0, 0, sx * 0.4); }
     muzzle.position.set(0, 0, -0.72); gun.add(muzzle);
   }
-  for (const g of [hips, legs[0].thigh, legs[1].thigh, legs[0].knee, legs[1].knee, torso, head, arms[0].sh, arms[1].sh, arms[0].el, arms[1].el, gun]) if (g) mergeLocal(g);
-  const m = { hm0, hat: st.beret ? 'beret' : st.fur ? 'fur' : civ ? 'none' : 'helm', root, hips, legL: legs[0].thigh, legR: legs[1].thigh, kneeL: legs[0].knee, kneeR: legs[1].knee, torso, head, armR: arms[0].sh, armL: arms[1].sh, elR: arms[0].el, elL: arms[1].el, gun, muzzle, civ };
-  /* the small stuff (straps, pouches, face, gloves, soles, insignia): a draw call each, and nobody can see it past a few tens of
-     metres, so soldierLod hides it at a distance (a soldier drops from about 55 draw calls to about 17) */
-  const small = new Set([strap, eyeM, brow, lip, skinD, glove, sole, gunM2, vest2, MATS.goggle, MATS.badge, MATS.armband]); m.det = [];
-  root.traverse((c) => { if (c.isMesh && (small.has(c.material) || c.geometry === INSIG.plane)) m.det.push(c); }); m.lod = 0;
+  const m = { hat: off ? 'beret' : st.fur && !civ ? 'fur' : civ ? 'none' : 'helm', root, hips, legL: legs[0].thigh, legR: legs[1].thigh, kneeL: legs[0].knee, kneeR: legs[1].knee, torso, head, armR: arms[0].sh, armL: arms[1].sh, elR: arms[0].el, elL: arms[1].el, gun, muzzle, civ, det: [], lod: 0 };
+  root.traverse((c) => { if (c.isMesh && c.userData.det) m.det.push(c); });
   if (o._tpl) return m;
   soldierFace(m, o.face || randomFace(foe ? 'foe' : civ ? 'civ' : 'rok'));
   poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
   return m;
 }
-const mbg = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const _barUp = v3(0, 1, 0), mbg = (w, h, d) => new THREE.BoxGeometry(w, h, d);
+const capG2 = (r, l) => SOLG['d' + r + '_' + l] || (SOLG['d' + r + '_' + l] = Object.assign(new THREE.CapsuleGeometry(r, l, 2, 6), { userData: { keep: true } }));
 /* the rifle a soldier carries, by army (2026-12-20): ROK K2C1, USMC M27, Chinese QBZ-191, Russian AK-12, North Korean Type 58 (also
    anyone handed an AK). Silhouette parts in gunM (always drawn); sights, rails, handles and the like in gunM2, which soldierLod hides
    with the other small kit at a distance. Muzzle at z -0.72, the grip near z 0, the butt near +0.33 (the arms' IK points stay put) */
@@ -337,7 +382,7 @@ function soldierLod(m, d) { const Q = lodDist(); const l = d > Q[1] ? 2 : d > Q[
   if ((l > 0) !== (was > 0)) for (const c of m.det) c.visible = !l;
   if ((l > 1) !== (was > 1)) { if (!m.all) { m.all = []; m.root.traverse((c) => { if (c.isMesh && c.castShadow) m.all.push(c); }); } for (const c of m.all) c.castShadow = l < 2; } }
 const _lodS = new THREE.Vector3();
-const HELMG = new THREE.SphereGeometry(0.155, 10, 6, 0, TAU, 0, Math.PI * 0.55); HELMG.scale(1, 0.85, 1.08); HELMG.userData.keep = true;
+const HELMG = helmGeo('ach').clone().translate(0, -0.205, -0.015); HELMG.userData.keep = true;
 
 /* ---------------- faces ----------------
    every soldier gets a real face rather than a ball: a jaw and chin, cheekbones, a nose with a bridge and a tip, a brow ridge, eyes
@@ -346,7 +391,7 @@ const HELMG = new THREE.SphereGeometry(0.155, 10, 6, 0, TAU, 0, Math.PI * 0.55);
 const FACES = {
   '박도현': { skin: 0xc99d7d, jaw: 1.0, long: 1.03, brow: 1.1, browA: 0.05, stub: 0.12, cheek: 0.9, nose: 1.0, hairC: 0x1a1714 },
   '한지운': { skin: 0xb48664, jaw: 1.13, long: 0.98, brow: 1.6, browA: 0.2, stub: 0.75, cheek: 1.1, nose: 1.15, scar: true, hairC: 0x141210 },
-  '윤하린': { skin: 0xd8ae8f, jaw: 0.88, long: 0.97, brow: 0.7, browA: 0.0, stub: 0, cheek: 1.0, nose: 0.85, bun: true, lipC: 0x9a5a52, hairC: 0x1c1612 },
+  '윤하린': { fem: true, skin: 0xd8ae8f, jaw: 0.88, long: 0.97, brow: 0.7, browA: 0.0, stub: 0, cheek: 1.0, nose: 0.85, bun: true, lipC: 0x9a5a52, hairC: 0x1c1612 },
   '리선우': { skin: 0xc2946f, jaw: 0.93, long: 1.08, brow: 0.9, browA: 0.1, stub: 0.25, cheek: 1.3, nose: 1.0, hairC: 0x161311 },
   '강태현': { skin: 0xb38767, jaw: 1.09, long: 1.0, brow: 1.4, browA: 0.12, stub: 0.5, stubC: 0x6a645c, mus: true, musC: 0x55504a, cheek: 1.0, nose: 1.2, age: true, hairC: 0x5a5650 },
   '최민석': { skin: 0xc79a78, jaw: 1.05, long: 1.0, brow: 1.2, browA: 0.06, stub: 0.35, cheek: 1.0, nose: 1.05, hairC: 0x1a1714 },
@@ -357,53 +402,32 @@ const FACES = {
   '마이어스': { skin: 0xe2bca4, jaw: 1.05, long: 1.06, brow: 1.0, browA: 0.06, stub: 0.15, cheek: 0.85, nose: 1.2, age: true, hairC: 0x8a8580, browC: 0x6a6560 },
 };
 function faceOf(name) { if (!name) return null; const k = Object.keys(FACES).find((n) => name.startsWith(n)); return k ? FACES[k] : null; }
-/* Two dozen faces of each kind, cut once (behind the loading screen, facesReady) and shared: carving a new one for every man was 6 ms
-   each, a stall whenever a squad appeared, and its odd-sized parts were kept for good. Skin, jaw, length, brow, stubble all still differ. */
-const FACEP = {}, FACEN = 24;
+/* Sixteen faces of each kind, painted and carved once (behind the loading screen, facesReady) and shared: skin, jaw, length, brow, nose,
+   stubble, age and hair all differ */
+const FACEP = {}, FACEN = 16, CIV_COL = [0x6b3b33, 0x2f4a6b, 0x7a6a50, 0x3d5a45, 0x5a4a6a];
 function randomFace(kind) {
   if (G.wsNoMerge) return newFace(kind); const L = FACEP[kind] || (FACEP[kind] = []); if (L.length < FACEN) { const f = newFace(kind); L.push(f); return f; } return pick(L);
 }
+/* every face painted and carved behind the loading screen: the picture they share goes to the card once */
 function facesReady(kinds) {
-  for (const k of kinds) { const m = { head: new THREE.Group(), torso: new THREE.Group(), hat: 'helmet', det: [], lod: 0 }; for (let i = 0; i < FACEN; i++) { const L = FACEP[k] || (FACEP[k] = []); if (!L[i]) L.push(newFace(k)); soldierFace(m, L[i]); } }
+  for (const f of Object.values(FACES)) faceCell(f);
+  for (const k of ['rok', 'foe', 'civ']) { const L = FACEP[k] || (FACEP[k] = []); while (L.length < FACEN) L.push(newFace(k)); for (const f of L) faceCell(f); }
+  for (const k of kinds) { const m = { head: new THREE.Group(), torso: new THREE.Group(), hat: k === 'civ' ? 'none' : 'helmet', det: [], lod: 0 }; for (const f of FACEP[k]) soldierFace(m, f); }
 }
 function newFace(kind) {
-  const skins = kind === 'foe' ? [0xc89b78, 0xbf9270, 0xd2a888, 0xb88a66, 0xcfa585] : [0xc99d7d, 0xbf9271, 0xd4a988, 0xb78866, 0xc49674, 0xcda080];
-  return { skin: pick(skins), jaw: rand(0.92, 1.1), long: rand(0.96, 1.07), brow: rand(0.8, 1.5), browA: rand(-0.02, 0.18), stub: Math.random() < 0.4 ? rand(0.2, 0.7) : 0, cheek: rand(0.85, 1.2), nose: rand(0.9, 1.2), mus: Math.random() < 0.06, hairC: pick([0x141210, 0x1a1714, 0x221d18]) };
+  const skins = kind === 'foe' ? [0xc89b78, 0xbf9270, 0xd2a888, 0xb88a66, 0xcfa585] : [0xc99d7d, 0xbf9271, 0xd4a988, 0xb78866, 0xc49674, 0xcda080], i = (FACEP[kind] || []).length, fem = kind === 'civ' && i % 2 === 1, old = kind === 'civ' && i % 5 === 3;
+  return { skin: pick(skins), jaw: fem ? rand(0.86, 0.95) : rand(0.93, 1.1), long: fem ? rand(0.95, 1.01) : rand(0.96, 1.06), brow: fem ? rand(0.55, 0.8) : rand(0.8, 1.5), browA: rand(-0.02, 0.18), stub: !fem && Math.random() < 0.45 ? rand(0.2, 0.7) : 0, cheek: rand(0.85, 1.25), nose: fem ? rand(0.8, 0.95) : rand(0.9, 1.2), mus: false, fem, age: old || (!fem && Math.random() < 0.15), hairC: old ? pick([0x7c7873, 0x9a968f]) : pick([0x141210, 0x1a1714, 0x221d18, 0x2c1f17]),
+    style: fem ? pick(['bob', 'long', 'long', 'back']) : old ? 'crop' : pick(['part', 'fringe', 'crop', 'part']), bun: fem && i % 4 === 1 };
 }
-const FACEG = new WeakMap(), SKINM = new WeakMap();
-function soldierFace(m, f, raw = false) { /* raw: the fine parts left as a mesh per material (bgTemplate bakes them by material) */
+const FACEG = new WeakMap(), HATH = new WeakMap();
+/* the sculpted head of a face, and (bare-headed or a bun) its hair */
+function soldierFace(m, f, raw = false) {
   if (!f || !m.head) return; if (m.faceG) { for (const g of m.faceG) m.head.remove(g); m.det = m.det.filter((c) => !m.faceG.includes(c)); }
-  const H = m.head, sk = mat('skin' + f.skin.toString(16), { color: f.skin, rough: 0.62 }), skD = mat('skinD' + f.skin.toString(16), { color: new THREE.Color(f.skin).multiplyScalar(0.8).getHex(), rough: 0.75 });
-  const dark = (c, k) => new THREE.Color(f.skin).lerp(new THREE.Color(c), k).getHex(), J = f.jaw || 1, Lg = f.long || 1;
-  const stub = f.beard ? 0.85 : (f.stub || 0), stubM = stub > 0.05 ? mat('stub' + dark(f.stubC || 0x1a1612, stub * 0.42).toString(16), { color: dark(f.stubC || 0x1a1612, stub * 0.42), rough: 0.95 }) : null;
-  const hairM = mat('hair' + (f.hairC || 0x161311).toString(16), { color: f.hairC || 0x161311, rough: 0.9 }), browM = mat('brow' + (f.browC || f.hairC || 0x2a2018).toString(16), { color: f.browC || f.hairC || 0x2a2018, rough: 0.9 });
-  const white = mat('eyeW', { color: 0xcfc7ba, rough: 0.35 }), iris = mat('eye', { color: 0x141210, rough: 0.3 }), lipM = mat('lip' + (f.lipC || 0x8a5a4a).toString(16), { color: f.lipC || 0x8a5a4a, rough: 0.55 });
-  /* the skull itself takes the face's skin and proportions; so does the neck */
-  if (m.hm0) { m.hm0.material = sk; m.hm0.scale.set(J * 0.98 + 0.02, Lg, 1); }
-  for (const c of m.torso.children) if (c.isMesh && c.material) { const n = SKINM.get(c.material); if (n === undefined ? (SKINM.set(c.material, /^skin/.test(Object.keys(MATS).find((k) => MATS[k] === c.material) || '')), SKINM.get(c.material)) : n) c.material = sk; }
-  const put = (core, det) => { H.add(core, det); m.faceG = [core, det]; det.visible = core.visible = !m.lod; m.det.push(core, det); }; /* past LOD range the bare skull is enough: no draw calls for faces nobody can make out */
-  const hk = m.hat !== 'none' ? 'g1' : 'g0', had = !raw && !G.wsNoMerge && FACEG.get(f); if (had && had[hk]) { put(had[hk][0].clone(true), had[hk][1].clone(true)); return; }
-  const core = new THREE.Group(), det = new THREE.Group();
-  const B = (g, w, h, d, mt, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(bg(w, h, d), mt); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.castShadow = g === core; g.add(me); return me; };
-  const Sp = (g, r, sx, sy, sz, mt, x, y, z) => { const me = new THREE.Mesh(sphG(r, sx, sy, sz), mt); me.position.set(x, y, z); me.castShadow = g === core; g.add(me); return me; };
-  const yb = 0.12 - 0.118 * Lg; /* where the chin sits drops with a longer face */
-  // jaw, chin, cheekbones, ears: the shape of the head (always drawn)
-  B(core, 0.112 * J, 0.066, 0.118, sk, 0, 0.052 + (yb - 0.002), -0.028); Sp(core, 0.022, 1.25 * J, 0.8, 0.8, sk, 0, 0.044 + (yb - 0.002) * 0.5, -0.08);
-  for (const sx of [-1, 1]) { Sp(core, 0.014, 1.3, 0.65, 0.7, sk, sx * 0.05 * (0.6 + 0.4 * J), 0.104, -0.074 - 0.004 * ((f.cheek || 1) - 1)); Sp(core, 0.022, 0.38, 1, 0.75, sk, sx * 0.097 * (0.7 + 0.3 * J), 0.115, 0.005); }
-  // the face: nose, brow ridge, eyes, brows, mouth; stubble or a beard, a moustache, a scar, lines; hair under the helmet
-  const nz = f.nose || 1; B(det, 0.02, 0.046 * nz, 0.024, sk, 0, 0.114, -0.106, -0.28, 0, 0); Sp(det, 0.0145 * nz, 1.2, 0.95, 1, sk, 0, 0.092, -0.117); Sp(det, 0.009, 1, 0.8, 1, skD, -0.011, 0.088, -0.112); Sp(det, 0.009, 1, 0.8, 1, skD, 0.011, 0.088, -0.112);
-  B(det, 0.088, 0.017, 0.022, sk, 0, 0.147, -0.097);
-  for (const sx of [-1, 1]) { B(det, 0.022, 0.01, 0.006, white, sx * 0.036, 0.132, -0.1); B(det, 0.011, 0.011, 0.004, iris, sx * 0.036, 0.132, -0.1035); B(det, 0.03, 0.007, 0.005, skD, sx * 0.036, 0.141, -0.1);
-    B(det, 0.037, 0.008 * (f.brow || 1), 0.012, browM, sx * 0.037, 0.153, -0.101, 0, 0, sx * -(f.browA || 0.05)); }
-  B(det, 0.04, 0.009, 0.008, lipM, 0, 0.064, -0.103); B(det, 0.034, 0.006, 0.006, skD, 0, 0.072, -0.104);
-  if (stubM) { B(det, 0.1135 * J, 0.044, 0.12, stubM, 0, 0.05 + (yb - 0.002), -0.0285); Sp(det, 0.0225, 1.25 * J, 0.8, 0.8, stubM, 0, 0.044 + (yb - 0.002) * 0.5, -0.0805); /* a shadow on the jaw, flush with it, not a lump */ B(det, 0.042, 0.012, 0.01, stubM, 0, 0.077, -0.105);
-    if (f.beard) { B(det, 0.11 * J, 0.03, 0.06, stubM, 0, 0.03 + yb, -0.07); } }
-  if (f.mus) { const mm = mat('hair' + (f.musC || f.hairC || 0x161311).toString(16), { color: f.musC || f.hairC || 0x161311, rough: 0.9 }); B(det, 0.048, 0.013, 0.012, mm, 0, 0.077, -0.108); }
-  if (f.scar) B(det, 0.005, 0.042, 0.004, mat('scar', { color: 0xd49c8c, rough: 0.5 }), 0.052, 0.108, -0.094, 0, 0, 0.35);
-  if (f.age) for (const sx of [-1, 1]) B(det, 0.003, 0.03, 0.004, skD, sx * 0.026, 0.08, -0.106, 0, 0, sx * 0.3);
-  if (m.hat !== 'none') { B(det, 0.17 * J, 0.06, 0.05, hairM, 0, 0.13, 0.082); for (const sx of [-1, 1]) B(det, 0.012, 0.04, 0.03, hairM, sx * 0.094 * (0.7 + 0.3 * J), 0.13, -0.02); }
-  if (f.bun) Sp(det, 0.036, 1.1, 0.9, 1, hairM, 0, 0.125, 0.118);
-  mergeLocal(core); mergeLocal(det); if (!raw && !G.wsNoMerge) solFace(det); core.traverse((c) => { c.castShadow = false; }); /* the face sits inside the head's and the helmet's shadow */
-  if (!raw && !G.wsNoMerge) { for (const g of [core, det]) g.traverse((c) => { if (c.isMesh) c.geometry.userData.keep = true; }); const e = had || {}; e[hk] = [core.clone(true), det.clone(true)]; FACEG.set(f, e); }
-  put(core, det);
+  const H = m.head, bare = m.hat === 'none', hk = bare ? 'g1' : 'g0', put = (L) => { m.faceG = L; for (const g of L) { H.add(g); g.visible = !m.lod; m.det.push(g); } }; /* past LOD range the plain skull is enough */
+  const had = !raw && FACEG.get(f); if (had && had[hk]) { put(had[hk].map((g) => g.clone())); return; }
+  const L = [], me = (g, mt) => { const q = new THREE.Mesh(g, mt); q.receiveShadow = true; q.castShadow = false; if (!raw) g.userData.keep = true; L.push(q); return q; };
+  me(headGeo(f, null, raw), headMat()); const st = f.style || (f.bun ? 'back' : f.fem ? 'bob' : 'crop'), hc = f.hairC || 0x161311;
+  if (bare || f.bun) { const hm = mat('hair' + hc.toString(16), { color: hc, rough: 0.62 }), P = []; if (bare) P.push([new THREE.Mesh(headGeo(f, st, raw), hm)]); if (f.bun) { const b = new THREE.Mesh(sphG(0.034, 1.15, 0.95, 0.9), hm); b.position.set(0, bare ? 0.15 : 0.085, bare ? 0.128 : 0.112); P.push([b]); } for (const [c] of P) c.updateMatrix(); me(solJoin(P.map(([c]) => [c, 0, c.matrix]), true, false), raw ? hm : solPlain(false)); }
+  if (!raw) { const e = had || {}; e[hk] = L.map((g) => g.clone()); FACEG.set(f, e); }
+  put(L);
 }

@@ -338,10 +338,9 @@ function rvPoseTick(a, dt, mv) {
   m.legL.rotation.x = damp(m.legL.rotation.x, lL, 9, dt); m.legR.rotation.x = damp(m.legR.rotation.x, lR, 9, dt); m.kneeL.rotation.x = damp(m.kneeL.rotation.x, kL, 9, dt); m.kneeR.rotation.x = damp(m.kneeR.rotation.x, kR, 9, dt);
   rvLimb(m.armR, aR[0], aR[1], aR[2], k); rvLimb(m.armL, aL[0], aL[1], aL[2], k); rvLimb(m.elR, eR[0], eR[1], eR[2], k); rvLimb(m.elL, eL[0], eL[1], eL[2], k);
 }
-/* civilians have no helmet and the soldier mesh gives them no hair: a cap of black (or grey) hair, sometimes a woman's bun */
-const RV_HAIRG = (() => { const g = new THREE.SphereGeometry(0.118, 14, 8, 0, TAU, 0, Math.PI * 0.56); g.scale(0.95, 1.05, 1.08); g.userData.keep = true; return g; })();
-function rvHair(a, grey) { if (!a.m || !a.m.head || a.m.hat !== 'none' || a.hair) return; const m = new THREE.Mesh(RV_HAIRG, mat(grey ? 'rvhairg' : 'rvhair', { color: grey ? 0x8a8680 : 0x15110e, rough: 0.85 })); m.position.set(0, 0.135, 0.008); m.rotation.x = -0.18; m.castShadow = true; a.m.head.add(m); a.hair = m;
-  if (Math.random() < 0.3) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), m.material); b.position.set(0, 0.12, 0.11); a.m.head.add(b); } }
+/* an old man or woman: grey hair (everyone's hair is his face's own now) */
+const RV_GREY = [];
+function rvHair(a, grey) { if (!grey || !a.m || !a.m.head || a.m.hat !== 'none' || a.hair) return; a.hair = true; if (!RV_GREY.length) for (let i = 0; i < 4; i++) RV_GREY.push(Object.assign(newFace('civ'), { fem: i % 2 > 0, bun: i === 1, style: i % 2 ? 'back' : 'crop', age: true, stub: 0, mus: false, hairC: 0x8a8680 })); soldierFace(a.m, pick(RV_GREY)); }
 /* people: civilians in plain clothes (team civ, can be shot = failure), revolutionaries (ally in civilian clothes), KPA guards */
 function rvCiv(x, z, o = {}) { const a = civ(x, z, Object.assign({ color: o.color ?? (Math.random() < 0.15 ? pick(RV_HANBOK) : pick(RV_CLOTH)) }, o)); a.ph = rand(0, 9); rvHair(a, o.grey); if (o.yaw != null) a.yaw = o.yaw; rvPup(a, o.mode || 'idle', Object.assign({ y: 0 }, o.pp || {})); return a; }
 function rvRebel(x, z, o = {}) { const a = ally(x, z, Object.assign({ ak: true, civLook: o.color ?? pick([0x3a3d42, 0x4a4e45, 0x5a5048, 0x2e3440, 0xd8d6cc]), unarmed: !!o.bar }, o)); a.ph = rand(0, 9); if (o.name) a.name = o.name; else a._name = null; rvHair(a); if (o.bar) { rvCrowbar(a); rvPup(a, 'idle'); } return a; }
