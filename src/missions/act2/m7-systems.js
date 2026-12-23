@@ -119,12 +119,25 @@ function m7CrateChute(x, y, z) {
   for (const sx of [-0.32, 0.32]) add(new THREE.BoxGeometry(0.06, 0.97, 1.22), mat('strap', { color: 0x3b3f2e, rough: 0.9 }), sx, 0.6, 0);
   g.add(box); g.userData = { can, lines, body: box }; g.position.set(x, y, z); g.rotation.y = rand(0, TAU); G.world.add(g); g.userData.can.userData.big = true; return g;
 }
+/* a drop is fifty men: canopies, risers and the men past LOD range are drawn as instances (they were nine to twenty draws each,
+   a fifth of the picture). m7Para's groups only carry the places; the man himself is built when he comes within LOD range. */
+function m7ParaPool(cm, lm) {
+  if (G.paraPool && G.paraPool.w === G.world) return G.paraPool; const inst = (geo, m, n) => { const me = new THREE.InstancedMesh(geo, m, n); me.count = 0; me.frustumCulled = false; me.visible = false; G.world.add(me); return me; };
+  const Q = G.paraPool = { w: G.world, list: [], can: inst(PARA_CAN, cm, 160), line: inst(vg('paraLine', () => new THREE.CylinderGeometry(0.02, 0.02, 1, 3)), lm, 640) }, drop = (q) => { if (q.I) { bgFreeSlot(q.I.b, q.I.s); q.I.b.im.needsUpdate = true; q.I = null; } };
+  G.updaters.unshift(() => { if (G.world !== Q.w) return true; let c = 0, l = 0; /* first in the list = run last: after the men have been moved */
+    for (let i = Q.list.length - 1; i >= 0; i--) { const g = Q.list[i], u = g.userData, q = u.para; if (g.parent !== Q.w) { drop(q); Q.list.splice(i, 1); continue; } g.updateMatrixWorld(true);
+      if (c < 160) Q.can.setMatrixAt(c++, u.can.matrixWorld); if (u.lines[0].visible) for (const L of u.lines) if (l < 640) Q.line.setMatrixAt(l++, L.matrixWorld);
+      if (!u.body.visible) { drop(q); continue; } const D = lodDist()[2], d = g.position.distanceTo(camera.position), near = q.I ? d < D - 8 : d < D;
+      if (near) { drop(q); if (!q.m) { q.m = makeSoldierMesh(q.st); poseSoldier(q.m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1); u.body.add(q.m.root); } q.m.root.visible = true; soldierLod(q.m, d); }
+      else { if (q.m) q.m.root.visible = false; if (!q.I) { bgReset(); const b = bgBatch(q.st, q.st === 'kpa', 0, { armband: true, lite: true, aim: false }); q.I = { b, s: bgSlot(b) }; } bgPlace(q.I.b, q.I.s, u.body.matrixWorld); } }
+    Q.can.count = c; Q.line.count = l; Q.can.visible = c > 0; Q.line.visible = l > 0; Q.can.instanceMatrix.needsUpdate = Q.line.instanceMatrix.needsUpdate = true; });
+  return Q;
+}
 function m7Para(x, y, z) {
   const g = new THREE.Group(), cm = mat('paraC', { color: 0x6c6e58, rough: 0.9, side: THREE.DoubleSide }), lm = mat('paraL', { color: 0x2a2a26, rough: 1 });
-  const can = new THREE.Mesh(PARA_CAN, cm); can.position.y = 6.2; can.scale.set(0.05, 0.03, 0.05); g.add(can); const lines = [];
-  for (const [a, b] of [[2.5, 2.5], [-2.5, 2.5], [2.5, -2.5], [-2.5, -2.5]]) { const L = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 3), lm), A = v3(a * 0.9, 6.0, b * 0.9), B = v3(0, 1.7, 0); L.position.copy(A).add(B).multiplyScalar(0.5); L.scale.y = A.distanceTo(B); L.quaternion.setFromUnitVectors(v3(0, 1, 0), A.clone().sub(B).normalize()); g.add(L); lines.push(L); }
-  const body = makeSoldierMesh(foeStyle()); poseSoldier(body, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1); g.add(body.root);
-  g.userData = { can, lines, body: body.root }; g.position.set(x, y, z); g.rotation.y = rand(0, TAU); G.world.add(g); return g;
+  const can = new THREE.Object3D(); can.position.y = 6.2; can.scale.set(0.05, 0.03, 0.05); g.add(can); const lines = [];
+  for (const [a, b] of [[2.5, 2.5], [-2.5, 2.5], [2.5, -2.5], [-2.5, -2.5]]) { const L = new THREE.Object3D(), A = v3(a * 0.9, 6.0, b * 0.9), B = v3(0, 1.7, 0); L.position.copy(A).add(B).multiplyScalar(0.5); L.scale.y = A.distanceTo(B); L.quaternion.setFromUnitVectors(v3(0, 1, 0), A.clone().sub(B).normalize()); g.add(L); lines.push(L); }
+  const body = new THREE.Group(); g.add(body); g.userData = { can, lines, body, para: { st: foeStyle(), I: null, m: null } }; m7ParaPool(cm, lm).list.push(g); g.position.set(x, y, z); g.rotation.y = rand(0, TAU); G.world.add(g); return g;
 }
 /* leaving 광화문: the line north breaks — a barrage walks onto the barricade we just left, squads pour down the avenue, a pair of jets
    rakes the column, a building beside the road takes a bomb; the people left behind scatter into the side streets */

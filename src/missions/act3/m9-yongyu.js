@@ -184,7 +184,7 @@ function ygHeloWave(S, z0) {
   const lift = [];
   [[-100, 0], [-60, 30], [-20, 10], [20, 40], [60, 20]].forEach(([x, dz], i) => { const j = () => rand(-5, 5); const v = new Vehicle('heli', x + j(), z0 + 320 + dz, { team: 'ally', armed: false, invuln: i !== 2, y: 22 + rand(-2, 3), path: [[x + j(), 20 + rand(-2, 2), z0 + 100], [x * 0.8 + j(), 24 + rand(-3, 3), -300], [x * 0.6 + j(), 30 + rand(-3, 4), -700], [x * 0.5, 40, -1400], [x * 0.5 - 200, 90, -2600], [x * 0.5 - 600, 140, -4200]], speed: rand(36.5, 39.5) }); lift.push(v); S.later(150, () => { if (v.alive) v.remove(); }); }); // they fly on inland and away; nobody hangs in the sky
   S.later(5.5, async () => { const v0 = lift[2]; if (v0 && v0.alive) await whenSeen(() => (v0.alive ? v0.pos : null), 12); /* hit where we can see it */ const v = lift[2]; if (!v || !v.alive) return; const from = v3(30, 4, -430); new Proj('missile', from, v.pos.clone().sub(from).normalize().multiplyScalar(140), { team: 'enemy', life: 4 });
-    S.later(Math.max(0.4, from.distanceTo(v.pos) / 140), () => { if (v.alive) v.die(); S.radio('항공 통제', '수리온 3번기 피격! 추락한다! 추락한다!', { dur: 2.6 }); }); });
+    S.later(Math.max(0.4, from.distanceTo(v.pos) / 140), () => { if (v.alive) v.die(); S.radio('항공 통제', '헬릭스 2-3 피격! 추락한다! 추락한다!', { dur: 2.6 }); }); });
   return lift;
 }
 
@@ -317,7 +317,7 @@ defMission({
         const mp = mine.root.position; const rearZ = mp.z + 6.5;
         squad(S, [{ key: 'park', name: names.park, x: mp.x - 0.8, z: rearZ }, { key: 'lee', name: names.lee, x: mp.x + 2, z: rearZ + 0.6 }, { key: 'yoon', name: names.yoon, x: mp.x - 2, z: rearZ + 0.8 }, { key: 'han', name: names.han, x: mp.x + 0.4, z: rearZ + 2 }]); /* out first, behind the closed ramp: when it drops they are already going */
         await S.tween(0.9, (k) => { mine.ramp.rotation.x = k * 1.9; }, (t) => t * t); /* all the way down: past level until its lip bites into the sand */
-        if (mine.redLight) mine.redLight.intensity = 0;
+        if (mine.redLight) mine.redLight.userData.I = 0;
         S.stop(ping); S.stop(mg); S.stop(geysers); S.stop(shore); eng.stop();
         G.bossMusic = null; G.musicMin = 0.5; S.later(20, () => { G.musicMin = 0; });
         /* out the back on our own feet: up off the bench, along the troop compartment and down the ramp onto the sand behind the others */

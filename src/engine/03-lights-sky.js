@@ -19,6 +19,19 @@ function flashLight(pos, color, peak, range, life) {
   l.position.copy(pos); l.color.set(color); l.distance = range;
   l.userData.t = 0; l.userData.life = life; l.userData.peak = peak; l.intensity = peak;
 }
+/* A lamp on something that arrives in the middle of a mission (a cabin, a ship's well deck). The number of lights in the scene must never
+   change during play: three keys every program with it, so one lamp more rebuilds every material in view, and all that the loading screen
+   made ready is worth nothing. They hang in the world dark from the start (reserveLamps, before the preload), and one is lent out here:
+   it follows its host, and goes dark and back into the drawer when the host is gone. */
+const LAMPS = { m9: 6, m9b: 1, m10: 3 }; /* how many each mission borrows at once */
+function reserveLamps(n) { G.spareLamps = []; for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffffff, 0, 5, 2); l.position.y = 900; G.world.add(l); G.spareLamps.push(l); } }
+function hostLamp(host, color, I, dist, decay, x, y, z) {
+  const L = G.spareLamps || (G.spareLamps = []), w = G.world, at = v3(x, y, z); let l = L.pop(); while (l && l.parent !== w) l = L.pop(); if (!l) { l = new THREE.PointLight(); w.add(l); if (G.mode === 'play' && !G.loading) console.warn('lamp not reserved', G.mission && G.mission.id); }
+  l.color.set(color); l.distance = dist; l.decay = decay; l.intensity = 0; l.userData.I = I; /* set this to dim it */ let seen = false, t = 0;
+  G.updaters.push((dt) => { if (G.world !== w) return true; let o = host, vis = true; while (o.parent) { if (!o.visible) vis = false; o = o.parent; }
+    if (o !== scene) { t += dt; l.intensity = 0; if (seen || t > 20) { L.push(l); return true; } return; } seen = true; l.intensity = vis ? l.userData.I : 0; host.localToWorld(l.position.copy(at)); });
+  return l;
+}
 /* a long-burning light (an illumination flare) takes one pool light for itself; at most two at a time so explosions still have four */
 function holdLight() { if (PLIGHTS.filter((l) => l.userData.held).length >= 2) return null; const l = PLIGHTS.find((x) => !x.userData.held && x.userData.life <= 0) || PLIGHTS.find((x) => !x.userData.held); if (!l) return null; l.userData.held = true; l.userData.life = 0; return l; }
 function releaseLight(l) { if (!l) return; l.intensity = 0; l.decay = 2; l.userData.held = false; }

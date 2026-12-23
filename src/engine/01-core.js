@@ -35,3 +35,9 @@ const DIFF = [
   { name: '정규군', dmg: 1, acc: 1 },
   { name: '역전용사', dmg: 1.7, acc: 1.35 },
 ];
+/* Copying an object: three writes its whole userData out as text and reads it back. A part that keeps a link to another part (or a
+   texture) there was written out with every vertex and picture it led to: 5-10 ms a soldier, a fifth of a second when a squad appeared.
+   Plain values are copied; links to live objects are left behind (they came out as lifeless text before). */
+{ const live = (v) => !!v && typeof v === 'object' && (Array.isArray(v) ? v.some(live) : v.isObject3D || v.isMaterial || v.isTexture || v.isBufferGeometry || (Object.getPrototypeOf(v) === Object.prototype && Object.values(v).some(live)));
+  const base = THREE.Object3D.prototype.copy; THREE.Object3D.prototype.copy = function (src, rec) {
+    const u = src.userData, k = {}; for (const q in u) if (!live(u[q])) k[q] = u[q]; else if (window.__liveUD) window.__liveUD(q); src.userData = k; try { return base.call(this, src, rec); } finally { src.userData = u; } }; }

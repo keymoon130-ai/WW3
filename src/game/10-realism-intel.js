@@ -11,7 +11,7 @@ async function rebuildWorld(m, key, S) {
   newWorld(); G.worldKey = key; G.allyStyle = W.allyStyle || m.allyStyle || 'rok';
   applyEnv(W.env || m.env); resetPlayer(W.loadout || m.loadout || {}); P.bounds = W.bounds || null;
   G.markAll = false; G.mmExtra = null; G.objPos = null; G.onExplode = null; G.onDeck = null; G.navalShip = null; G.navalGun = null; flashlight.intensity = 0;
-  W.build(S); mergeStatic(); applyRealism();
+  W.build(S); reserveLamps(LAMPS[G.mission.id] || 0); mergeStatic(); applyRealism();
 }
 function failMission(reason) {
   if (G.mode !== 'play' || !P.alive) return;
@@ -71,5 +71,5 @@ function renderIntel() {
   if (foes.length) html += `<div><h3>적</h3><div class="in-people">${foes.join('')}</div></div>`;
   $('intelBody').innerHTML = html;
 }
-function pauseGame() { if (G.mode !== 'play' || G.paused || G.inCredits || G.inVideo) return; /* never under a film: the pause screen would sit hidden beneath it and the game would hang on black */ G.paused = true; audioHold(true); showScreen('pause'); $('pauseTitle').textContent = G.mission ? G.mission.title : ''; MS.l = MS.r = false; }
+function pauseGame() { if (G.loading || G.mode !== 'play' || G.paused || G.inCredits || G.inVideo) return; /* never under a film: the pause screen would sit hidden beneath it and the game would hang on black */ G.paused = true; audioHold(true); showScreen('pause'); $('pauseTitle').textContent = G.mission ? G.mission.title : ''; MS.l = MS.r = false; }
 function resume() { lockPointer(); hideScreens(); G.paused = false; audioHold(false); }

@@ -18,13 +18,19 @@ function firework(x, z, h = 70, col, sc = 1) {
   SFX.whistle(p);
   G.updaters.push((dt) => { t += dt; const k = t / T; const y = p.y + (top - p.y) * Math.sin(k * Math.PI / 2); particle({ add: true, x: p.x + Math.sin(t * 9) * 0.2, y, z: p.z, life: 0.5, size: 0.4 * sc, size1: 0.1 * sc, alpha: 0.9, color: [1, 0.8, 0.5] }); if (k >= 1) { const b = v3(p.x, y, p.z); FX.firework(b, col, sc); flashLight(b, 0xffd0a0, 25 * sc, 160 * sc, 0.6); SFX.crackle(b); SFX.boomFar(b); return true; } });
 }
+/* the light a truck throws on the snow ahead of it: a soft patch lying on the ground, not a real lamp (eighteen lamps arriving in the middle of
+   play changed how many lights the scene has, and three rebuilds every material when that happens: the river froze for two seconds) */
+function beamPool(dir, g) {
+  const m = MATS.beamPool || (MATS.beamPool = new THREE.MeshBasicMaterial({ map: GLOWTEX, color: 0xffd488, transparent: true, opacity: 0.62, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  const p = new THREE.Mesh(vg('beampool', () => new THREE.PlaneGeometry(15, 13).rotateX(-Math.PI / 2)), m); p.position.set(dir * 7, 0.25, 0); g.add(p); (G.noAO = G.noAO || []).push(p);
+}
 function convoyLights(z, from, to, n, speed = 6) {
   const cars = [];
   for (let i = 0; i < n; i++) {
     const g = new THREE.Group(); const x = from + i * 14 * Math.sign(to - from) * -1; g.position.set(x, G.groundAt(x, z), z); G.world.add(g);
     const body = new THREE.Mesh(boxGeo(2.4, 2.2, 6), mat('convoy', { color: 0x1a1c1e })); body.position.y = 1.4; body.rotation.y = Math.PI / 2; g.add(body);
     const dir = Math.sign(to - from); g.userData.dir = dir;
-    glow(dir * 3.1, 1.1, 0.8, 0xfff0c0, 4.5, g); glow(dir * 3.1, 1.1, -0.8, 0xfff0c0, 4.5, g); if (i % 3 === 0) { const L = new THREE.PointLight(0xfff0c0, 30, 26, 1.6); L.position.set(dir * 6, 1.2, 0); g.add(L); }
+    glow(dir * 3.1, 1.1, 0.8, 0xfff0c0, 4.5, g); glow(dir * 3.1, 1.1, -0.8, 0xfff0c0, 4.5, g); beamPool(dir, g);
     cars.push(g);
   }
   G.updaters.push((dt) => { for (const g of cars) { g.position.x += Math.sign(to - from) * speed * dt; g.position.y = G.groundAt(g.position.x, z); } });

@@ -161,7 +161,7 @@ function m10DoorCabin(H) {
   B(0.5, 0.08, 0.5, seatM, -0.55, FL + 0.42, 0.9); B(0.5, 0.7, 0.08, seatM, -0.55, FL + 0.8, 1.15);
   B(0.3, 0.32, 0.45, M(0x4d5536), DX + 0.35, FL + 0.16, 0.2);
   for (let z = -0.8; z <= 2.0; z += 0.55) B(0.03, 0.4, 0.03, strap, 0.95, CE - 0.22, z, 0, 0, rand(-0.15, 0.15));
-  const lamp = new THREE.PointLight(0xe8eef4, 0.9, 4, 1.6); lamp.position.set(0.3, CE - 0.25, 0.6); g.add(lamp);
+  hostLamp(g, 0xe8eef4, 0.9, 4, 1.6, 0.3, CE - 0.25, 0.6);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
   // the squad: three on the bench facing the door, the section leader crouched forward by the door with a hand on the strap
   const sq = [['han', '한지운 하사', 1.18, -0.5, Math.PI / 2], ['lee', '리선우 병장', 1.18, 0.4, Math.PI / 2], ['yoon', '윤하린 중사', 1.18, 1.3, Math.PI / 2], ['park', '박도현 중위', -0.85, -0.9, 1.1]];
@@ -316,16 +316,16 @@ async function m10RailRun(S) {
   for (const e of engs) e.men.push(...m10Street(e.tag, e.b.z)); /* and men in the street under each block */
   F.noRoute = true; F.face = null; F.yaw = null; F.vmax = 32; F.acc = 11; F.turn = 0.8; F.alt = 40; /* 24 -> 32 (2026-12-17 user "여전히 느려") */
   const zEnd = Rz.st + 260, put = () => { const z = Math.max(zEnd - 40, H.pos.z - 240); F.tgt.set(m10RX(z) + 6, 0, z); };
-  put(); S.radio('독수리 2-1', '꽉 잡아라! 선로 따라 쭉 간다!', { dur: 2.2 });
+  put(); S.radio('헬릭스 2-1', '꽉 잡아라! 선로 따라 쭉 간다!', { dur: 2.2 });
   const st = engs.map(() => 0);
   await S.until(() => { if (G.mode !== 'play') return true;
     if (Math.hypot(H.pos.x - F.tgt.x, H.pos.z - F.tgt.z) < 120 && F.tgt.z > zEnd - 30) put();
     engs.forEach((E, i) => { const dz = H.pos.z - E.p.z; /* + : still ahead of us (north is -z) */
       if (st[i] === 0 && dz < 260) { st[i] = 1; S.radio(calls[i % calls.length][0], calls[i % calls.length][1], { dur: 2.2 }); E.men.forEach((a) => { a.marked = true; }); if (E.zu) E.zu.crew.forEach((a) => { a.marked = true; }); }
-      if (st[i] === 1 && E.zu && E.zu.alive && dz < 110) { st[i] = 2; S.radio('독수리 2-1', '대공포 사격! 회피한다!', { dur: 1.8 }); const up = rand(8, 12); F.alt += up; G.heliT.roll = -0.18; S.later(1.4, () => { G.heliT.roll = 0; F.alt -= up; }); }
+      if (st[i] === 1 && E.zu && E.zu.alive && dz < 110) { st[i] = 2; S.radio('헬릭스 2-1', '대공포 사격! 회피한다!', { dur: 1.8 }); const up = rand(8, 12); F.alt += up; G.heliT.roll = -0.18; S.later(1.4, () => { G.heliT.roll = 0; F.alt -= up; }); }
       if (st[i] < 3 && dz < -140) { st[i] = 3; const left = E.men.some((a) => a.alive) || (E.zu && E.zu.alive) || m10ArmorLeft(E.tag).length;
         if (left) S.later(rand(1.5, 3.5), () => { for (const a of E.men) if (a.alive) S.later(rand(0.1, 1.2), () => a.alive && a.hurt(9999, null)); if (E.zu && E.zu.alive) m10ZUKill(E.zu); for (const v of m10ArmorLeft(E.tag)) S.later(rand(0.3, 1.2), () => v.alive && v.hurt(1e6, 'explosive', null)); explode(E.p.clone().add(v3(0, 0.5, 0)), { noPlayer: true, size: 2, dmg: 400, vdmg: 0, radius: 7 }); });
-        else S.radio(pick(['박도현 중위', '독수리 2-1']), done[i % done.length], { dur: 1.6 });
+        else S.radio(pick(['박도현 중위', '헬릭스 2-1']), done[i % done.length], { dur: 1.6 });
         if (i === engs.length - 2) G.m10Sync = true; } }); /* the column starts for 서울역 as we pass the last but one */
     return H.pos.z < zEnd; });
   G.m10Sync = true; F.noRoute = false;
@@ -385,7 +385,7 @@ async function m10MeetStation(S) {
   { const t0 = G.time; await S.until(() => m10ColEta(colQ, 12) < 3 || G.time - t0 > 10 || G.mode !== 'play'); }
   G.m10Sync = false; m10ColSpeed(11);
   for (const v of G.m10Sst) if (v.alive) S.later(rand(0.5, 2.5), () => v.alive && v.hurt(1e6, 'explosive', null)); /* what is left, the column's guns take */
-  S.radio('30기갑 1중대', '독수리 2-1, 본대 서울역 도착. 측방 정리 고맙다!', { dur: 2.8 });
+  S.radio('30기갑 1중대', '헬릭스 2-1, 본대 서울역 도착. 측방 정리 고맙다!', { dur: 2.8 });
   await S.wait(1.2);
   S.radio('박도현 중위', '숭례문부터 우리가 먼저 간다. 길 터 놓을 테니 따라와라!', { dur: 3 });
   F.yaw = null; F.noRoute = false;
@@ -412,7 +412,7 @@ async function m10Gate(S) {
   let told = false;
   await m10Avenue(S, g.q + 200, { v: 32, alt: 34, lat, vq, altq, tick: (q) => { if (!told && q > g.q - 230) { told = true; men.forEach((a) => { a.marked = true; }); S.radio('박도현 중위', '성곽 위에 적 보병! 문루는 맞히지 마라, 성곽 위만 쓸어!', { dur: 2.8 }); } } });
   S.later(4, () => { for (const a of aliveEnemies('gate')) S.later(rand(0.1, 1.5), () => a.alive && a.hurt(9999, null)); });
-  S.radio('독수리 2-1', '숭례문 통과. 광화문으로 간다!', { dur: 2.4 });
+  S.radio('헬릭스 2-1', '숭례문 통과. 광화문으로 간다!', { dur: 2.4 });
 }
 
 /* on up the avenue ahead of the column: a pass over 시청, then 광화문 — down first, and the column pulls up as we get out */
@@ -435,7 +435,7 @@ async function m10Gwang(S) {
   // the column is told how long we will take to set down, and comes up the avenue to arrive as we step off
   const tok = G.token; G.m10Sync2 = true; const tLand = G.time + 14;
   S.every(0.25, () => { if (G.token !== tok || !G.m10Sync2) return true; const al = (G.colV || []).filter((v) => v.alive); if (!al.length) return true; const front = Math.max(...al.map((v) => v.q)), dc = colQ - front; if (dc < 10) return; m10ColSpeed(clamp(dc / Math.max(3, tLand - G.time), 5, 18)); });
-  await S.radio('독수리 2-1', '착륙한다. 내릴 준비!', { dur: 2 });
+  await S.radio('헬릭스 2-1', '착륙한다. 내릴 준비!', { dur: 2 });
   F.face = null; F.yaw = lz.yaw; F.vmax = 8; F.acc = 4; F.tgt.set(lz.x, 0, lz.z);
   await S.until(() => Math.hypot(H.pos.x - lz.x, H.pos.z - lz.z) < 3 || G.mode !== 'play');
   const gy = G.groundAt(lz.x, lz.z); F.land = true; { const r = H.m.root, ry = r.position.y; r.updateMatrixWorld(true); const b = new THREE.Box3(); r.traverse((o) => { if (o.isMesh && o.visible && !(o.material && o.material.transparent)) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); F.wheel = Math.max(1.2, ry - b.min.y); } /* set down on its wheels, not into the paving */
@@ -477,7 +477,7 @@ async function m10Flight(S) {
   S.hint('마우스로 조준 · <kbd>좌클릭</kbd>을 누르고 있으면 40mm 유탄 연사 · 조준점에 떨어집니다', 7);
   m10RiverFight(S);
   S.fade(0, 1.5);
-  await S.radio('수리온 2-1', '독수리 2-1, 한강대교 상공 진입. 사수, 사격 자유.', { dur: 3 });
+  await S.radio('헬릭스 2-1', '헬릭스 2-1, 한강대교 상공 진입. 사수, 사격 자유.', { dur: 3 });
   await S.say('한지운 하사', '한 달 반 전에 이 다리를 건너서 도망쳤다.', { dur: 2.6 });
   await S.say('박도현 중위', '이번엔 우리가 위에서 길을 연다. 서한준! 다리 위 바리케이드부터!', { dur: 3 });
   // arches: a barricade and a BMP
@@ -508,11 +508,11 @@ async function m10Flight(S) {
   { const t0 = G.time; await S.until(() => (!HGB.at && (G.timeScale || 1) >= 1) || G.time - t0 > 15); } /* a set piece still playing finishes first */
   if (G.m7radio) G.m7radio.next = Math.max(G.m7radio.next, G.time + 30);
   await S.wait(0.8);
-  await S.radio('대대 작전과', '독수리 2-1, 여기는 대대 작전과. 경부선 선로변 건물 옥상에 적 기관총 진지와 대공포 다수. 본대 왼쪽 측방을 치고 있다.', { dur: 5.2 });
+  await S.radio('대대 작전과', '헬릭스 2-1, 여기는 대대 작전과. 경부선 선로변 건물 옥상에 적 기관총 진지와 대공포 다수. 본대 왼쪽 측방을 치고 있다.', { dur: 5.2 });
   await S.wait(0.4);
   await S.radio('대대 작전과', '귀기는 본대에서 이탈, 경부선 선로를 따라 북상하며 진지를 소탕하라. 본대와는 서울역에서 합류한다.', { dur: 5 });
   await S.say('박도현 중위', '수신. …우리만 간다. 기장, 선로 쪽으로 빼!', { dur: 2.6, act: 'radio' });
-  await S.radio('독수리 2-1', '알았다, 본대 이탈. 선로로 붙는다!', { dur: 2.2 });
+  await S.radio('헬릭스 2-1', '알았다, 본대 이탈. 선로로 붙는다!', { dur: 2.2 });
   S.obj('경부선 선로변 적 진지·대공포 격파 → 서울역에서 본대 합류');
   S.later(3, () => S.sayBg('한지운 하사', '우리만 따로? …좋지. 실컷 갈겨 보자.', { dur: 2.6 }));
   S.view({ fogD: 0.0016 }, 5); /* low along the rails among the buildings: closer haze than the open-air view (the automatic air view is overridden here) */
@@ -698,7 +698,7 @@ function m10ColGuard(S) {
     for (const v of G.vehicles) if (v.alive && v.team === 'enemy' && !v.air && v.armed && v.o.target !== 'veh') { const d = Math.min(...col.map((c) => c.pos.distanceTo(v.pos))); if (d < 220) v.o.target = 'veh'; }
     if (!near) G.colHP = Math.min(MAX, G.colHP + 3); /* the crews put out fires and patch up when nothing is shooting */
     const k = G.colHP / MAX; if (flashT > 0) flashT -= 0.5;
-    if (k < 0.5 && warned < 1) { warned = 1; S.radio('대대 작전과', '독수리 2-1, 지상 제대 피해 누적. 엄호 강화하라.', { dur: 2.8 }); }
+    if (k < 0.5 && warned < 1) { warned = 1; S.radio('대대 작전과', '헬릭스 2-1, 지상 제대 피해 누적. 엄호 강화하라.', { dur: 2.8 }); }
     if (k < 0.25 && warned < 2) { warned = 2; S.sayBg('박도현 중위', '서한준! 행렬이 당하고 있다! 행렬 쪽 적부터 쓸어!', { dur: 2.8 }); }
     if (G.colHP <= 0 && P.alive) { G.colGuard = false; /* the column goes up, vehicle after vehicle, where we can see it; then the mission is lost */
       col.forEach((v, i) => S.later(i * 0.45, () => { if (!v.m.root.parent) return; v.o.invuln = false; v.invuln = false; explode(v.pos.clone().add(v3(0, 1.5, 0)), { noPlayer: true, size: 3.4, dmg: 0, vdmg: 0, radius: 1 }); if (v.alive) v.die(); }));

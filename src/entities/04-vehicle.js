@@ -27,6 +27,7 @@ class Vehicle {
     else if (type === 'acv') { mesh = o.acvMesh || makeACV(o.color ?? 0x5b6150, o.num || ''); this.size = [1.55 / VSCALE, 1.3 / VSCALE, 4.6 / VSCALE]; }
     else if (type === 'truck') { mesh = makeTruckMesh(o.color ?? (this.team === 'enemy' ? 0x5c6156 : 0x4d5340)); this.size = [1.25, 1.5, 3.2]; }
     else if (type === 'aheli' && this.team === 'enemy' && hindFoe()) { mesh = makeHindMesh(); this.size = mesh.size.slice(); this.air = true; } /* where Russians fight, their gunship is the Mi-24 */
+    else if (type === 'aheli' && this.team === 'ally') { mesh = usCobra() ? makeSuperCobra() : makeApache(); this.size = mesh.size.slice(); this.air = true; }
     else if (type === 'heli' && this.team === 'ally') { mesh = makeBlackHawkMesh(o.livery || 'rok', o.men); this.size = mesh.size.slice(); this.air = true; }
     else if (type === 'heli' || type === 'aheli') { mesh = makeHeliMesh(o.color ?? (this.team === 'enemy' ? 0x50555a : 0x3e4336), type === 'aheli', !!o.openDoor); this.size = [1.4, 1.2, 4]; this.air = true; }
     else if (type === 'drone') { mesh = makeDroneMesh(); this.size = [1.2, 0.4, 1.5]; this.air = true; }
@@ -422,10 +423,10 @@ function heliAtt(st, dt, aF, aR, vF, o = {}) {
   const rT = haSoft(Math.atan2(-aR, 9.81) / HA_D, o.rcap ?? 35) * HA_D;
   const p = haSpring(st.p, pT, 2.6, 0.7, dt), r0 = st.r.x, r = haSpring(st.r, rT, 2.2, 0.7, dt);
   const dip = haSpring(st.d, -clamp(Math.abs(r - r0) / dt * 2.4, 0, 1.4), 1.8, 0.85, dt); /* rolling in, the lift goes partly sideways: it sinks, then is pulled back up */
-  const t = G.time, c = o.calm ?? 1, vib = (Math.sin(t * 131 + ph) * 0.6 + Math.sin(t * 97 + ph * 2) * 0.4) * 0.0022 * c;
+  const t = G.time, c = o.calm ?? 1, vib = (Math.sin(t * 131 + ph) * 0.6 + Math.sin(t * 97 + ph * 2) * 0.4) * 0.0022 * c * (o.vib ?? 1);
   const out = st.out || (st.out = {});
   out.pitch = clamp(p, -18 * HA_D, 22 / 7 * HA_D) + vib + Math.sin(t * 0.53 + ph) * 0.011 * c; out.roll = clamp(r, -(o.rcap ?? 35) * HA_D, (o.rcap ?? 35) * HA_D) + vib * 0.7 + Math.sin(t * 0.41 + ph * 1.3) * 0.015 * c; /* the springs overshoot a little, never past the limits */
-  out.dy = dip + (Math.sin(t * 0.37 + ph * 0.7) * 0.22 + Math.sin(t * 113 + ph) * 0.006) * c; return out;
+  out.dy = dip + (Math.sin(t * 0.37 + ph * 0.7) * 0.22 + Math.sin(t * 113 + ph) * 0.006 * (o.vib ?? 1)) * c; return out;
 }
 
 /* resolves once a point is where the player can see it (on screen, in range, not behind a building) or after maxT seconds:

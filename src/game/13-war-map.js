@@ -102,6 +102,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const raw = (now - last) / 1000; const rdt = Math.min(0.05, raw); last = now;
   fpsEl.n++; fpsEl.t += raw; if (fpsEl.t > 1) { fpsEl.v = fpsEl.n / fpsEl.t; fpsEl.n = 0; fpsEl.t = 0; }
+  if (G.loading && G.mode === 'play' && !$('loading').hidden) return; /* the loading screen covers everything: the preload draws what it needs */
   skipTick(raw);
   if (G.mode === 'play' && !G.paused) {
     if (G.ffwd) { // a skipped cutscene plays out at speed behind a black screen, so every script still ends where it should

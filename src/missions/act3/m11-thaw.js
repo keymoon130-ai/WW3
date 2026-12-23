@@ -5,6 +5,7 @@ defMission({
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
   bounds: [-80, -104, 220, 60],
   build(S) {
+    { const red = new THREE.PointLight(0xff3020, 0, 5, 1.5), hatch = new THREE.SpotLight(0xdde6ff, 0, 8, 0.6, 0.8); red.position.y = hatch.position.y = 200; G.world.add(red, hatch, hatch.target); G.turretL = [red, hatch]; }
     buildTumen({ thaw: true, ramps: true, noFence: true });
     // ruined bridge stubs
     // the old bridge's piers stand a little downstream of the pontoon line, clear of it
@@ -119,8 +120,8 @@ defMission({
           const room = new THREE.Group(); room.position.copy(base).add(v3(0, 200, 0)); G.world.add(room);
           const wall = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 3.0), new THREE.MeshStandardMaterial({ color: 0x2a2c26, roughness: 0.9, side: THREE.BackSide })); wall.position.y = 1.1; room.add(wall);
           for (let i = 0; i < 8; i++) { const pnl = new THREE.Mesh(new THREE.BoxGeometry(rand(0.2, 0.5), rand(0.15, 0.35), 0.05), mat('tpanel', { color: 0x3a3c34 })); pnl.position.set(rand(-1.1, 1.1), rand(0.6, 1.6), -1.45); room.add(pnl); const led = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.02), basicMat(pick(['led1', 'led2']), pick([0x40ff60, 0xffb030]))); led.position.copy(pnl.position).add(v3(rand(-0.1, 0.1), 0, 0.04)); room.add(led); }
-          const red = new THREE.PointLight(0xff3020, 1.4, 5, 1.5); red.position.set(1.0, 1.9, -1.2); room.add(red);
-          const hatchLight = new THREE.SpotLight(0xdde6ff, 3.5, 8, 0.6, 0.8); hatchLight.position.set(0, 3.5, 0); hatchLight.target.position.set(0, 0, 0); room.add(hatchLight); room.add(hatchLight.target);
+          const [red, hatchLight] = G.turretL; red.intensity = 1.4; red.position.copy(room.position).add(v3(1.0, 1.9, -1.2)); /* hung in the world dark since the mission was built: a new lamp here rebuilt every material (1.8 s of black) */
+          hatchLight.intensity = 3.5; hatchLight.position.copy(room.position).add(v3(0, 3.5, 0)); hatchLight.target.position.copy(room.position);
           const wolf = makeSoldierMesh('enemy2', { unarmed: true }); wolf.root.position.set(0, -0.25, -0.5); wolf.root.rotation.y = Math.PI; wolf.legL.visible = wolf.legR.visible = false; room.add(wolf.root);
           const coat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.32), mat('greatcoat', { color: 0x3c3a34 })); coat.position.set(0, 0.3, 0); wolf.torso.add(coat);
           const pistol = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.18), mat('gunM', { color: 0x1a1b1c })); pistol.position.set(0, -0.32, -0.08); wolf.elR.add(pistol);
@@ -140,7 +141,7 @@ defMission({
           await S.wait(1.4); G.timeScale = 1;
           await S.wait(1.2);
           await S.cam(v3(144, G.groundAt(144, -24) + 3, -24), base.clone().add(v3(0, 1.5, 0)), 0);
-          vt.m.root.visible = true; G.world.remove(room);
+          vt.m.root.visible = true; G.world.remove(room); red.intensity = hatchLight.intensity = 0;
           await S.say('한지운 하사', '…늑대는 끝났다.', { dur: 2.5 });
         });
       },

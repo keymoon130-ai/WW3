@@ -108,7 +108,7 @@ function flyPark(root) { const f = root.userData.fly; root.userData.noGuard = tr
   root.position.y = G.groundAt(root.position.x, root.position.z) - f.box.min.y * root.scale.y; return root; }
 /* every maker of an aircraft registers what it makes */
 function flyWrap(fn, kind) { return function (...a) { const m = fn.apply(this, a); flyReg(m && m.root ? m.root : m, kind); return m; }; }
-makeHeliMesh = flyWrap(makeHeliMesh, 'heli'); makeHindMesh = flyWrap(makeHindMesh, 'heli'); makeBlackHawkMesh = flyWrap(makeBlackHawkMesh, 'heli'); makeSuperCobra = flyWrap(makeSuperCobra, 'heli'); makeSurionMesh = flyWrap(makeSurionMesh, 'heli'); m7Chinook = flyWrap(m7Chinook, 'heli');
+makeHeliMesh = flyWrap(makeHeliMesh, 'heli'); makeHindMesh = flyWrap(makeHindMesh, 'heli'); makeBlackHawkMesh = flyWrap(makeBlackHawkMesh, 'heli'); makeSuperCobra = flyWrap(makeSuperCobra, 'heli'); makeApache = flyWrap(makeApache, 'heli'); makeSurionMesh = flyWrap(makeSurionMesh, 'heli'); m7Chinook = flyWrap(m7Chinook, 'heli');
 makeOsprey = flyWrap(makeOsprey, 'osprey'); makeJetMesh = flyWrap(makeJetMesh, 'jet'); makeTransportMesh = flyWrap(makeTransportMesh, 'transport');
 
 /* ---------------- the flight model for an aircraft we fly by hand along a route (9-4 step 7; first: the 남쪽으로 ride helicopter) ----------------

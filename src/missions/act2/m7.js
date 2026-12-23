@@ -496,7 +496,7 @@ defMission({
         /* the helicopter comes in when we are near: low from the south, flares over the square and settles */
         let H = null;
         await S.until(() => Math.hypot(P.pos.x - lz.x, P.pos.z - lz.z) < 300);
-        { const s0 = rtAt(RT.sSta - 520, -120); H = m7Uh(s0.x, 70, s0.z, lz.yaw, true); G.m7heli = H; S.radio('독수리 1', '여기 독수리 1, 서울역 광장 진입한다. 집결지 연막 확인!', { dur: 3 });
+        { const s0 = rtAt(RT.sSta - 520, -120); H = m7Uh(s0.x, 70, s0.z, lz.yaw, true); G.m7heli = H; S.radio('헬릭스 2-1', '여기 헬릭스 2-1, 서울역 광장 진입한다. 집결지 연막 확인!', { dur: 3 });
           await flyPath(H, [v3(s0.x, 70, s0.z), v3(lz.x - 30, 50, lz.z + 120), v3(lz.x + 8, 22, lz.z + 30), v3(lz.x, 6, lz.z)], { speed: 30, dec: 3.2, faceEnd: lz.yaw, faceDist: 60, endSpeed: 0.3, at: 30 }); /* the shared flight model (07d-flight) */
           G.m7hov = m7Hover(H, v3(lz.x, M7UH.y, lz.z), lz.yaw); H.calm = true; S.until(() => H.landed && Math.hypot(P.pos.x - lz.x, P.pos.z - lz.z) > 5).then(() => { if (!P.ride) m7UhBlock(H); }); addEmitter(v3(lz.x + 6, 0.3, lz.z + 6), 'smoke', 1.2, 4, 60); }
         if (!k2hit && k2.alive) { k2hit = true; m7Lose(k2, 1); S.later(0.6, () => S.say('한지운 하사', 'K2가 당했다! 뛰어! 헬기까지 뛰어!', { dur: 2.4 })); }
@@ -520,7 +520,7 @@ defMission({
         const H = G.m7heli, lz = m7LZ(); m7UhGrip(S, H); P.yawLim = [H.yaw + Math.PI / 2, 1.5]; for (const a of aliveEnemies()) if (a.pos.distanceTo(P.pos) > 50) a.remove();
         S.obj('용산역으로 — 헬기 문에서 엄호'); G.hitMul = 0.35; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2) P.hp = Math.min(100, P.hp + 6); });
         S.every(0.2, () => { if (!P.ride || P.ride.obj !== H.root) return true; P.yawLim = [H.yaw + Math.PI / 2, 1.5]; });
-        await S.radio('독수리 1', '전원 탑승. 이륙한다, 꽉 잡아!', { dur: 2.4 });
+        await S.radio('헬릭스 2-1', '전원 탑승. 이륙한다, 꽉 잡아!', { dur: 2.4 });
         /* as we lift: their jets come in low over the station and it comes down behind us */
         m7StationStrike(S);
         const esc = m7Uh(lz.x + 60, M7UH.y, lz.z + 40, lz.yaw), escH = m7Hover(esc, v3(lz.x + 60, 26, lz.z + 40), lz.yaw); /* our wingman lifts with us and waits off our tail */
@@ -548,7 +548,7 @@ defMission({
           S.sayBg('윤하린 중사', '미사일! 우측 미사일!', { dur: 1.6 }); await S.wait(1.5); esc.alive = false; const sm = addEmitter(esc.pos.clone(), 'smoke', 1.2, 10, 30); let vy = 0, t = 0; const p = esc.pos;
           G.updaters.push((dt) => { t += dt; vy -= 7 * dt; p.y += vy * dt; p.x += 14 * dt; esc.root.rotation.y += dt * (2 + t * 2); esc.root.rotation.z = 0.4; sm.pos.copy(p); if (esc.m.rotor) esc.m.rotor.rotation.y += dt * 20;
             if (p.y <= G.groundAt(p.x, p.z) + 1 || t > 8) { explode(p.clone(), { noPlayer: true, size: 5, dmg: 0, vdmg: 0 }); addEmitter(p.clone(), 'fire', 2, 20, 120); addEmitter(p.clone().add(v3(0, 3, 0)), 'smoke', 2.5, 3, 160); G.world.remove(esc.root); esc.snd.stop(); return true; } });
-          S.later(1, () => S.radio('독수리 2', '독수리 2 피격! 피격! 추락한…', { dur: 2.2 })); S.later(3.6, () => S.say('한지운 하사', '…독수리 2 떨어졌다.', { dur: 2 })); });
+          S.later(1, () => S.radio('헬릭스 2-2', '헬릭스 2-2 피격! 피격! 추락한…', { dur: 2.2 })); S.later(3.6, () => S.say('한지운 하사', '…2-2가 떨어졌다.', { dur: 2 })); });
         /* the ground below: AA tracer climbing at us, their armour pouring down 한강대로 to the east */
         const flak = S.every(0.35, () => { if (!P.ride || P.ride.obj !== H.root) return true; if (Math.random() < 0.5) return; const g = H.pos.clone().add(v3(rand(-260, 260), 0, rand(-100, 300))); g.y = G.groundAt(g.x, g.z) + 1; const aim = H.pos.clone().add(v3(rand(-40, 40), rand(-10, 30), rand(-20, 60)));
           for (let i = 0; i < 4; i++) setGameTimeout(() => tracer(g.clone(), aim.clone().add(v3(rand(-6, 6), rand(-6, 6), rand(-6, 6))), [1, 0.5, 0.25], 520), i * 0.08); });
@@ -561,9 +561,9 @@ defMission({
           for (let i = 0; i < 26; i++) { const q = qH - 120 - i * rand(26, 34), ln = [-11, -4.5, 4.5, 11][i % 4] + rand(-0.8, 0.8), p = hgPath(q, ln), spg = i % 3 === 1; if (Math.hypot(p.x + 145, p.z + 1660) < 700) continue; /* none near 용산역: the roof fight is its own */
             const v = new Vehicle('tank', p.x, p.z, { team: 'enemy', speed: 0, armed: false, color: spg ? 0x666b62 : undefined }); v.yaw = p.yaw + (ln < 0 ? Math.PI : 0) + rand(-0.15, 0.15); v.m.root.rotation.y = v.yaw; v.stopped = true; if (spg) m7Spg(v); col.push(v); }
           const guns = m7AvenueGuns(S, H, col), sh = m7Shells(S, H, col, { every: 3 }); S.until(() => !P.ride || P.ride.obj !== H.root).then(() => { S.stop(guns); sh.stop(); }); }
-        S.later(6, () => S.radio('독수리 1', '경부선 따라 남하 중. 지상 대공 사격 다수, 기동한다!', { dur: 3 }));
+        S.later(6, () => S.radio('헬릭스 2-1', '경부선 따라 남하 중. 지상 대공 사격 다수, 기동한다!', { dur: 3 }));
         S.later(20, () => S.say('리선우 병장', '문 밖 보십시오, 한강대로… 전부 적 전차입네다.', { dur: 2.8, act: 'point' }));
-        S.later(34, () => S.radio('독수리 1', '용산역 옥상에 내려 준다. 광장에 적 기갑, 민간 수송 차량 통과 중이다!', { dur: 3.2 }));
+        S.later(34, () => S.radio('헬릭스 2-1', '용산역 옥상에 내려 준다. 광장에 적 기갑, 민간 수송 차량 통과 중이다!', { dur: 3.2 }));
         S.later(41, () => { if (P.ride && P.ride.obj === H.root) m7Dogfight(S, H); }); /* their jets and ours past the door, then the wake (2026-12-16 user) */
         S.until(() => Math.hypot(H.pos.x + 165, H.pos.z + 1676) < 26).then(() => { H.root.userData.noGuard = true; }); /* the last of it onto the roof: the guard held her 3 m over it, and we stepped out into the air */
         await flyPath(H, pts, { speed: 40, acc: 5.5, dec: 3.5, maxRate: 0.7, turn: 1.3, slow: [190, 11], faceEnd: Math.PI, faceDist: 60, endSpeed: 0.2, hold: false, at: 100 }); /* on the roof 100 s after lifting: the radio on the way is timed on it */
@@ -690,7 +690,7 @@ defMission({
         for (const a of aliveEnemies()) if (a.pos.distanceTo(P.pos) > 60) a.remove();
         for (const v of G.vehicles) if (v.alive && v.team === 'enemy' && v.pos.distanceTo(P.pos) > 80) v.remove();
         const LZ = v3(0, 0, 470), CY = 2.5;
-        S.radio('수송 헬기 치누크', '노량진, 여기 치누크 2-1. 한강 건넜다. 도로에 내린다, 착륙 지대 비워라!', { dur: 3.4 });
+        S.radio('수송 헬기 바이슨 3-1', '노량진, 여기 바이슨 3-1. 한강 건넜다. 도로에 내린다, 착륙 지대 비워라!', { dur: 3.4 });
         S.later(0.9, () => squad(S, [['han', '한지운 하사', mine.pos.x - 1.2, mine.pos.z - 8.5], ['lee', '리선우 병장', mine.pos.x + 1.6, mine.pos.z - 9.5], ['yoon', '윤하린 중사', mine.pos.x - 3.2, mine.pos.z - 10.5]].map(([key, name, x, z]) => ({ key, name, x, z, o: { hold: true } }))));
         await giDismount(S, mine);
         /* the CH-47 set out while we were still on 한강대교 (m7ChCome): it comes in over us as we stop, not after a wait */
@@ -731,13 +731,8 @@ defMission({
         for (const a of aliveEnemies()) a.remove();
         await S.cut(async () => {
           S.music('sad'); S.env({ fog: 0x2a1c18, fogD: 0.0009, viewDist: 1100 });
-          for (const c of walls) removeCollider(c); if (G.m7chHov) G.m7chHov.stop(); C.calm = false;
-          /* straight up off the road first, level (she tipped her nose into it pulling away from the ground), then away */
-          const lift = m7Hover(C, v3(LZ.x, CY + 6, LZ.z), Math.PI);
-          const seat = () => C.root.localToWorld(v3(0, -0.3, 2.3)), look = () => C.root.localToWorld(v3(0, -7, 60));
-          S.later(0.2, () => S.camFov(62)); await S.cam(seat(), look(), 1.6); await S.until(() => C.pos.y > CY + 4.5); lift.stop();
-          m7Fly(C, [C.pos.clone(), v3(0, 16, 478), v3(10, 70, 640), v3(60, 150, 1100), v3(140, 220, 1700)], { speed: 30, acc: 2.4 });
-          G.updaters.push(() => { if (!G.cut) return true; G.cut.pos.copy(seat()); G.cut.look.copy(look()); });
+          for (const c of walls) removeCollider(c); if (G.m7chHov) G.m7chHov.stop();
+          S.camFov(62); m7ChDepart(C);
           S.later(4, () => m7NyFallAll && NY.floor && m7NyFallAll());
           { let k = 0; const fly = () => { if (!G.cut) return; const z = rand(-1700, -1150), e2w = k++ % 2 === 0, alt = rand(150, 240);
               m7Formation({ from: v3(e2w ? 1100 : -1200, 0, z), to: v3(e2w ? -1200 : 1100, 0, z + rand(-250, 250)), alt, n: pick([2, 3, 3, 4]), kind: pick(['V', 'E']) });
@@ -752,7 +747,7 @@ defMission({
           await S.radio('수도방위사령부', '서울, 함락.', { dur: 3 });
           /* the ramp stays open over the burning city until then; it comes up on it, and the moment it shuts, black */
           S.later(0.4, () => S.say('한지운 하사', '…반드시 돌아온다. 같이.', { dur: 2.6 }));
-          await m7ChRamp(C, false, 3.4);
+          await m7ChRamp(C, false, 4.2);
           await S.fade(1, 0.35);
         });
       },

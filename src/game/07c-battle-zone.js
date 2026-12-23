@@ -241,7 +241,7 @@ function bzBodies(h) {
   for (const e of h.bodies) { const a = e.act; if (!a || a.deadT < 3 || swaps >= 8) continue; const p = a.m.root.position, d = p.distanceTo(camera.position);
     const same = (a.deathKind ?? 0) <= 1 && !a.blast && !a.charred && d > lodDist()[1]; /* straight back or forward: the instance's own lying pose, and past the detail line */
     if (d > far || same || (d > 25 && !bzSeenBody(p))) { e.bg = bzCorpse(a); e.act = null; bzBodyGone(a); swaps++; h.st.swap = (h.st.swap || 0) + 1; }
-    else if (!a.frozen && a.deadT > 6 && swaps < 8) { bzFreeze(a); swaps++; h.st.frozen = (h.st.frozen || 0) + 1; } }
+    else if (!a.frozen && !a._inst && a.deadT > 6 && swaps < 8) { bzFreeze(a); swaps++; h.st.frozen = (h.st.frozen || 0) + 1; } }
   if (h.bodies.length > cap) { const old = h.bodies.slice().sort((u, w) => u.t - w.t); let n = h.bodies.length - cap;
     for (const e of old) { if (n <= 0) break; if (bzSeenBody(bzBodyPos(e))) continue; if (e.act) bzBodyGone(e.act); else bgDrop(e.bg); e.gone = true; n--; h.st.cleared = (h.st.cleared || 0) + 1; }
     h.bodies = h.bodies.filter((e) => !e.gone); }

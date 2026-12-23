@@ -36,7 +36,7 @@ function tick(dt, rdt) {
   renderer.toneMappingExposure = (G.env.exposure || 1) * 1.12 * (G.nvg ? 2.0 : 1) * (SET.bright ?? 1) * G.expoK;
   if (G.nvg !== G.nvgWas) { G.nvgWas = G.nvg; hemi.intensity = G.nvg ? Math.max(G.hemiBase * 3, 2.2) : G.hemiBase; if (G.nvg) hemi.groundColor.copy(hemi.color); else if (G.hemiGround) hemi.groundColor.copy(G.hemiGround); }
   if (G.cut) {
-    const C = G.cut; camera.position.copy(C.pos); if (G.shake > 0) { camera.position.x += rand(-1, 1) * G.shake * 0.08; camera.position.y += rand(-1, 1) * G.shake * 0.08; G.shake = Math.max(0, G.shake - dt * 1.5); }
+    const C = G.cut; if (C.follow) C.follow(dt); /* a camera carried by something that moves: placed last, after all of it (an updater runs before the ones pushed earlier, so one following a helicopter was always a frame behind her) */ camera.position.copy(C.pos); if (G.shake > 0) { camera.position.x += rand(-1, 1) * G.shake * 0.08; camera.position.y += rand(-1, 1) * G.shake * 0.08; G.shake = Math.max(0, G.shake - dt * 1.5); }
     if (!C.still) { const t = G.time; camera.position.x += Math.sin(t * 1.3) * 0.025 + Math.sin(t * 3.1) * 0.008; camera.position.y += Math.sin(t * 1.7 + 1) * 0.018 + Math.sin(t * 4.3) * 0.005; }
     camera.lookAt(C.look); camera.rotation.z += (C.roll || 0) + (C.still ? 0 : Math.sin(G.time * 0.9) * 0.006);
     if (Math.abs(camera.fov - C.fov) > 0.05) { camera.fov = damp(camera.fov, C.fov, 4, rdt); camera.updateProjectionMatrix(); updateParticleScale(); }

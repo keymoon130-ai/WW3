@@ -13,7 +13,11 @@ const G = {
 function newWorld() {
   if (typeof stopAllSounds === 'function') stopAllSounds(); // the last run's engines and rotors do not carry over
   if (G.world) {
-    G.world.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); });
+    /* what only this world used goes back to the driver: its shapes, and the pictures drawn for it (signs, boards). Shared ones stay */
+    const kept = new Set(); for (const m of Object.values(MATS)) if (m && m.isMaterial) for (const k in m) if (m[k] && m[k].isTexture) kept.add(m[k]);
+    for (const t of Object.values(TX)) if (t && t.isTexture) kept.add(t);
+    const gone = new Set(), once = new Set(); G.world.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); if (o.material) for (const m of [].concat(o.material)) if (m && !once.has(m)) { once.add(m); for (const k in m) if (m[k] && m[k].isTexture && !kept.has(m[k])) gone.add(m[k]); } });
+    for (const t of gone) t.dispose();
     scene.remove(G.world);
   }
   G.world = new THREE.Group(); scene.add(G.world); lampLight.intensity = 0;

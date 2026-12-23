@@ -24,8 +24,8 @@ function makeLHD() {
   // well deck interior: walls, overhead, lamps, lane lines
   for (const s of [-1, 1]) B(0.3, 10, WL, dark, s * (WW / 2 - 0.1), 4.3, -L / 2 + WL / 2); B(WW, 0.3, WL, dark, 0, 9.2, -L / 2 + WL / 2); B(WW, 10, 0.3, dark, 0, 4.3, ZA);
   for (let i = 0; i < 10; i++) { const lm = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.15, 0.4), new THREE.MeshBasicMaterial({ color: i % 2 ? 0xffb060 : 0xff4030 })); lm.position.set(i % 2 ? WW / 2 - 0.4 : -WW / 2 + 0.4, 7.2, -L / 2 + 8 + i * 8); g.add(lm); }
-  const lamp = new THREE.PointLight(0xffa860, 2.4, 70, 1.6); lamp.position.set(0, 8, -L / 2 + 34); g.add(lamp);
-  for (const z of [10, 28, 48, 68]) { const pl = new THREE.PointLight(z % 20 ? 0xff5a3a : 0xffc080, 3.4, 40, 1.4); pl.position.set(0, 8.5, -L / 2 + z); g.add(pl); }
+  hostLamp(g, 0xffa860, 2.4, 70, 1.6, 0, 8, -L / 2 + 34);
+  for (const z of [10, 28, 48, 68]) hostLamp(g, z % 20 ? 0xff5a3a : 0xffc080, 3.4, 40, 1.4, 0, 8.5, -L / 2 + z);
   { const sm = new THREE.MeshBasicMaterial({ color: 0xffb070 }); for (const sx of [-WW / 2 + 0.2, WW / 2 - 0.2]) for (let z = 4; z < WL; z += 6) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 1.6), sm); m.position.set(sx, 7.2, -L / 2 + z); g.add(m); } }
   for (const x of [-6.6, 0, 6.6]) B(0.25, 0.05, WL - 6, mat('welline', { color: 0xc8b24a }), x, -0.48, -L / 2 + WL / 2 + 2);
   // the stern: transom frame round the well opening, the gate hinged at its foot and lowered well under the surface

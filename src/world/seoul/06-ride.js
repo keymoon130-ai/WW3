@@ -91,9 +91,9 @@ function hgBeatA(S) {
     if (m.barrel) m.barrel.rotation.x = damp(m.barrel.rotation.x, Math.atan2(H.pos.y - wp.y, Math.hypot(H.pos.x - wp.x, H.pos.z - wp.z)), 2, dt); });
   hgWhen(S, -125, async () => {
     if (!v.alive) return; hgQuiet(true); v.aiming = true;
-    S.radio('독수리 2-1', '아치 위 적 장갑차! 포탑이 우리 쪽으로 돈다!', { dur: 2.4 }); hgWarn('조준 경고', () => v.alive ? v.pos.clone().add(v3(0, 1.5, 0)) : null); hgLook(v.pos.clone().add(v3(0, 2, 0)), 0.85); G.beatFov = 30;
+    S.radio('헬릭스 2-1', '아치 위 적 장갑차! 포탑이 우리 쪽으로 돈다!', { dur: 2.4 }); hgWarn('조준 경고', () => v.alive ? v.pos.clone().add(v3(0, 1.5, 0)) : null); hgLook(v.pos.clone().add(v3(0, 2, 0)), 0.85); G.beatFov = 30;
     await S.wait(2.3);
-    if (!v.alive) { hgEnd(); S.radio('독수리 2-1', '좋아, 사수가 먼저 잡았다!', { dur: 2.2 }); return; }
+    if (!v.alive) { hgEnd(); S.radio('헬릭스 2-1', '좋아, 사수가 먼저 잡았다!', { dur: 2.2 }); return; }
     const k2 = (G.colV || []).filter((c) => c.alive && c.o.k2).sort((a, b) => a.pos.z - b.pos.z)[0];
     const from = k2 ? (k2.m.muzzle ? k2.m.muzzle.getWorldPosition(v3()) : k2.pos.clone().add(v3(0, 2.4, -6))) : v3(-6.5, 3, v.pos.z + 200);
     if (k2 && k2.m.turret) { const wp = k2.m.turret.getWorldPosition(v3()); k2.m.turret.rotation.y = Math.atan2(-(v.pos.x - wp.x), -(v.pos.z - wp.z)) - k2.yaw; }
@@ -132,14 +132,14 @@ function hgBeatC(S) {
       if (phase === 0 && pr.age > 1.0) { phase = 1; // flares out, break left and down
         flare = H.pos.clone().add(v3(10, -10, 14)); G.heliT.roll = 0.42; G.heliT.x = -14; SFX.shot('pistol', H.pos);
         for (let s = -1; s <= 1; s += 2) for (let i = 0; i < 8; i++) S.later(i * 0.07, () => { const p = H.pos.clone().add(v3(s * 1.8, -1.2, 1)); for (let q = 0; q < 3; q++) particle({ add: true, x: p.x, y: p.y, z: p.z, vx: s * rand(6, 12), vy: rand(-8, -2), vz: rand(3, 9), life: 2.2, size: 1.6, size1: 0.4, color: [1, 0.85, 0.55], grav: 5 }); flashLight(p, 0xffe0a0, 20, 30, 0.2); });
-        S.radio('독수리 2-1', '플레어! 플레어! 회피 기동!', { dur: 2 }); aim = () => flare; S.later(0.45, () => { slowed = true; hgSlow(850, 0.25); SFX.whiz(0.5); }); }
+        S.radio('헬릭스 2-1', '플레어! 플레어! 회피 기동!', { dur: 2 }); aim = () => flare; S.later(0.45, () => { slowed = true; hgSlow(850, 0.25); SFX.whiz(0.5); }); }
       if (phase === 1) { flare.y -= dt * 6; if (pr.pos.distanceTo(flare) < 6 || pr.age > 3.2) { phase = 2; const w = v3(pr.pos.x + 15, HG.water, pr.pos.z + 10); aim = () => w; } }
       if (pr.pos.y < HG.water + 0.6) { const p = pr.pos.clone().setY(HG.water + 0.2); pr.kill(); explode(p, { water: true, noPlayer: true, size: 2.4, dmg: 0, vdmg: 0 });
         for (let i = 0; i < 70; i++) particle({ x: p.x + rand(-2, 2), y: p.y, z: p.z + rand(-2, 2), vx: rand(-3, 3), vy: rand(12, 28), vz: rand(-3, 3), life: rand(1.6, 3), size: rand(0.8, 1.6), size1: rand(3, 6), alpha: 0.75, color: [0.86, 0.9, 0.93], grav: 9.8, drag: 0.4 });
         G.shake += 0.5; return true; }
     });
     await S.until(() => !pr.alive); await S.wait(0.6);
-    G.heliT.x = 0; hgEnd(); S.radio('독수리 2-1', '…빗나갔다. 강에 처박혔다. 계속 간다!', { dur: 2.6 });
+    G.heliT.x = 0; hgEnd(); S.radio('헬릭스 2-1', '…빗나갔다. 강에 처박혔다. 계속 간다!', { dur: 2.6 });
   });
 }
 /* a man on a roof stands at the parapet on the avenue's side, where he can be seen (and shot) from the road and the air,
@@ -223,11 +223,11 @@ function hgBeatF(S) {
   const b = enemy(Rv.x + 2, Rv.z + 2, { tag: 'hgF', hold: true, noShoot: true, view: 300, y: Rv.y }); b.beat = true;
   hgWhen(S, zq(s - 230), async () => { const H = G.m11H; hgQuiet(true); if (a.alive) a.yaw = Math.atan2(-(H.pos.x - a.pos.x), -(H.pos.z - a.pos.z));
     S.radio('윤하린 중사', '서울로 위! 고가 위에 RPG 조준!', { dur: 2.4 }); hgWarn('RPG 조준', () => a.alive ? a.chest(v3()) : null); hgLook(Rv.clone().add(v3(0, 1.5, 0)), 0.8); G.beatFov = 38;
-    await S.wait(1.0); if (!a.alive && !b.alive) { hgEnd(); S.radio('독수리 2-1', '좋아, 먼저 잡았다!', { dur: 2.2 }); return; }
+    await S.wait(1.0); if (!a.alive && !b.alive) { hgEnd(); S.radio('헬릭스 2-1', '좋아, 먼저 잡았다!', { dur: 2.2 }); return; }
     S.radio('이글 2-1', '이글 2-1, 편대 진입. 고가 위 표적 소사한다!', { dur: 2.4 }); const tHit = hgStrafe(S, Rv, { n: 2 });
     S.later(Math.max(0.1, tHit - 0.35), () => hgSlow(800, 0.3)); await S.wait(tHit);
     for (let i = 0; i < 3; i++) S.later(i * 0.1, () => explode(Rv.clone().add(v3(rand(-4, 4), 0.3, rand(-3, 3))), { noPlayer: true, size: 2.2, dmg: 400, vdmg: 0, radius: 8 }));
-    await S.wait(0.4); for (const e of [a, b]) if (e.alive) e.hurt(9999, null); hgEnd(); S.radio('독수리 2-1', '고가 위 정리됐다. 고맙다, 이글!', { dur: 2.4 }); });
+    await S.wait(0.4); for (const e of [a, b]) if (e.alive) e.hurt(9999, null); hgEnd(); S.radio('헬릭스 2-1', '고가 위 정리됐다. 고맙다, 이글!', { dur: 2.4 }); });
 }
 /* G · 숭례문: an armoured car noses out from behind the gate on the east road and swings its gun up — two gunships come over the wall with rockets */
 function hgBeatG(S) {
@@ -236,10 +236,10 @@ function hgBeatG(S) {
   G.updaters.push((dt) => { if (!v.alive) return true; if (!v.aiming || !v.m.turret) return; const H = G.m11H, wp = v.m.turret.getWorldPosition(v3()); v.m.turret.rotation.y += clamp(angDiff(v.m.turret.rotation.y, Math.atan2(-(H.pos.x - wp.x), -(H.pos.z - wp.z)) - v.yaw), -0.9 * dt, 0.9 * dt); });
   hgWhen(S, zq(s - 200), async () => { if (!v.alive) return; const H = G.m11H; hgQuiet(true); v.aiming = true;
     S.radio('한지운 하사', '숭례문 뒤! 장갑차가 포를 올린다!', { dur: 2.4 }); hgWarn('조준 경고', () => v.alive ? v.pos.clone().add(v3(0, 1.5, 0)) : null); hgLook(v.pos.clone().add(v3(0, 2, 0)), 0.8); G.beatFov = 34;
-    await S.wait(1.6); if (!v.alive) { hgEnd(); S.radio('독수리 2-1', '장갑차 격파! 좋은 사격이다!', { dur: 2.2 }); return; }
+    await S.wait(1.6); if (!v.alive) { hgEnd(); S.radio('헬릭스 2-1', '장갑차 격파! 좋은 사격이다!', { dur: 2.2 }); return; }
     S.radio('바이퍼 1-1', '바이퍼 1-1, 2번기와 함께 들어간다. 로켓 발사!', { dur: 2.4 }); v.open = true;
     for (const [dx, dl] of [[-30, 0], [30, 0.6]]) S.later(dl, () => { const a0 = hgPath(H.q - 120, dx), b0 = rtAt(s + 300, 94 + dx * 0.3); const y = Math.max(H.pos.y + 10, hgTopLine(v3(a0.x, 0, a0.z), v3(b0.x, 0, b0.z), 16) + 12); airPass('cobra', [a0.x, y, a0.z], [b0.x, y, b0.z], { speed: 64, rockets: [v], vdmg: 99999 }); });
-    const t1 = G.time; await S.until(() => !v.alive || G.time - t1 > 9); if (v.alive) v.hurt(999999, 'explosive', null); hgSlow(600); hgEnd(); S.radio('독수리 2-1', '숭례문 앞 정리. 고맙다, 바이퍼!', { dur: 2.4 }); });
+    const t1 = G.time; await S.until(() => !v.alive || G.time - t1 > 9); if (v.alive) v.hurt(999999, 'explosive', null); hgSlow(600); hgEnd(); S.radio('헬릭스 2-1', '숭례문 앞 정리. 고맙다, 바이퍼!', { dur: 2.4 }); });
 }
 /* H · 서울광장: an AA gun dug in on the lawn opens up — knock it out, or a flight of three jets takes it and half the plaza with it */
 function hgBeatH(S) {
@@ -249,13 +249,13 @@ function hgBeatH(S) {
   hgWhen(S, zq(s - 230), async () => { if (!v.alive) return; const H = G.m11H; hgQuiet(true); let fire = true, t = 0, cd = 0;
     G.updaters.push((dt) => { if (!v.alive || !fire || G.mode !== 'play') return true; t += dt; cd -= dt; if (cd <= 0 && (t % 1.4) < 0.9) { cd = 0.07; const from = v.pos.clone().add(v3(0, 2.4, 0)); const side = Math.sin(t * 1.7) > 0 ? 1 : -1;
         const to = H.pos.clone().add(v3(side * rand(5, 10), rand(-2, 5), rand(-4, 4))); to.addScaledVector(v3().subVectors(to, from).normalize(), 120); tracer(from, to, [1, 0.5, 0.3], 700); hgMuzzle(from, 1); SFX.shot('mg', from); if (rnd() < 0.3) SFX.whiz(side * 0.6); } });
-    S.radio('독수리 2-1', '서울광장 대공포! 사수, 잡아!', { dur: 2.4 }); hgWarn('대공포 사격', () => v.alive ? v.pos.clone().add(v3(0, 1.5, 0)) : null); hgLook(v.pos.clone().add(v3(0, 2, 0)), 0.85); G.beatFov = 38; S.obj('서울광장 대공포 제압');
+    S.radio('헬릭스 2-1', '서울광장 대공포! 사수, 잡아!', { dur: 2.4 }); hgWarn('대공포 사격', () => v.alive ? v.pos.clone().add(v3(0, 1.5, 0)) : null); hgLook(v.pos.clone().add(v3(0, 2, 0)), 0.85); G.beatFov = 38; S.obj('서울광장 대공포 제압');
     const t0 = G.time; await S.until(() => !v.alive || G.time - t0 > 8);
-    if (!v.alive) { fire = false; hgSlow(500); hgEnd(); S.radio('독수리 2-1', '대공포 격파! 좋은 사격이다!', { dur: 2.4 }); return; }
+    if (!v.alive) { fire = false; hgSlow(500); hgEnd(); S.radio('헬릭스 2-1', '대공포 격파! 좋은 사격이다!', { dur: 2.4 }); return; }
     S.radio('이글 3-1', '이글 3-1, 3기 편대. 광장 대공포 폭격한다!', { dur: 2.4 }); v.open = true; const R = v.pos.clone(); const tHit = hgStrafe(S, R, { n: 3, d: 30 });
     S.later(Math.max(0.1, tHit - 0.3), () => hgSlow(700, 0.3)); await S.wait(tHit + 0.3);
     for (let i = 0; i < 4; i++) S.later(i * 0.15, () => explode(R.clone().add(v3(rand(-8, 8), 0.4, rand(-8, 8))), { noPlayer: true, size: 2.6, dmg: 300, vdmg: 0, radius: 9 }));
-    fire = false; if (v.alive) v.hurt(999999, 'explosive', null); addEmitter(R.clone().add(v3(0, 1, 0)), 'fire', 1.4, 14); hgEnd(); S.radio('독수리 2-1', '대공포 침묵. 광화문으로 간다!', { dur: 2.4 }); });
+    fire = false; if (v.alive) v.hurt(999999, 'explosive', null); addEmitter(R.clone().add(v3(0, 1, 0)), 'fire', 1.4, 14); hgEnd(); S.radio('헬릭스 2-1', '대공포 침묵. 광화문으로 간다!', { dur: 2.4 }); });
 }
 /* concrete from the roof edge spilling into the street; it stays there */
 function hgRubble(R, n) {
@@ -275,14 +275,14 @@ function hgBeatE(S) {
       if (cd <= 0 && (t % 1.4) < 0.9) { cd = 0.07; const from = (m.turret ? m.turret.getWorldPosition(v3()) : v.pos.clone()).add(v3(0, 1.6, 0)); const side = Math.sin(t * 1.7) > 0 ? 1 : -1;
         const to = H.pos.clone().add(v3(side * rand(5, 10), rand(-2, 5), rand(-4, 4))); to.addScaledVector(v3().subVectors(to, from).normalize(), 120);
         tracer(from, to, [1, 0.5, 0.3], 700); hgMuzzle(from, 1); SFX.shot('mg', from); if (rnd() < 0.3) SFX.whiz(side * 0.6); } });
-    S.radio('독수리 2-1', '대공포! 12시 정면! 사수, 저놈 잡아!', { dur: 2.4 }); hgWarn('대공포 사격', () => v.alive ? v.pos.clone().add(v3(0, 1.5, 0)) : null); hgLook(v.pos.clone().add(v3(0, 2, 0)), 0.85); G.beatFov = 38; S.obj('대공포 제압');
+    S.radio('헬릭스 2-1', '대공포! 12시 정면! 사수, 저놈 잡아!', { dur: 2.4 }); hgWarn('대공포 사격', () => v.alive ? v.pos.clone().add(v3(0, 1.5, 0)) : null); hgLook(v.pos.clone().add(v3(0, 2, 0)), 0.85); G.beatFov = 38; S.obj('대공포 제압');
     const t0 = G.time; await S.until(() => !v.alive || G.time - t0 > 8);
-    if (!v.alive) { fire = false; hgSlow(500); hgEnd(); S.radio('독수리 2-1', '대공포 격파! 좋은 사격이다!', { dur: 2.4 }); return; }
+    if (!v.alive) { fire = false; hgSlow(500); hgEnd(); S.radio('헬릭스 2-1', '대공포 격파! 좋은 사격이다!', { dur: 2.4 }); return; }
     S.radio('바이퍼 2-2', '바이퍼 2-2, 대공포는 우리가 맡는다!', { dur: 2.4 }); v.open = true;
     { const a0 = v3(H.pos.x + 22, 0, H.pos.z + 70), b0 = v3(v.pos.x - 10, 0, v.pos.z - 260); const y = Math.max(H.pos.y + 4, hgTopLine(a0, b0, 20) + 15);
       airPass('cobra', [a0.x, y, a0.z], [b0.x, y, b0.z], { speed: 62, rockets: [v], vdmg: 99999 }); }
     const t1 = G.time; await S.until(() => !v.alive || G.time - t1 > 9); fire = false; v.open = true; if (v.alive) v.hurt(999999, 'explosive', null);
-    hgSlow(600); hgEnd(); S.radio('독수리 2-1', '대공포 격파 확인. 고맙다, 바이퍼!', { dur: 2.4 });
+    hgSlow(600); hgEnd(); S.radio('헬릭스 2-1', '대공포 격파 확인. 고맙다, 바이퍼!', { dur: 2.4 });
   });
 }
 
@@ -301,10 +301,10 @@ async function hgFlight(S, o = {}) {
     if (o.test) S.hint('테스트용 · <kbd>T</kbd> 현재 구간 건너뛰기 · <kbd>H</kbd> 기총 카메라', 8); else S.hint('<kbd>H</kbd> 기총 카메라 · 마우스로 조준, <kbd>좌클릭</kbd> 사격', 6);
     S.fade(0, 1.5);
     if (o.story) { // 「북쪽으로」: the crossing we fled over six weeks ago
-      await S.radio('수리온 2-1', '독수리 2-1, 한강대교 상공 진입. 사수, 사격 자유.', { dur: 3 });
+      await S.radio('헬릭스 2-1', '헬릭스 2-1, 한강대교 상공 진입. 사수, 사격 자유.', { dur: 3 });
       await S.say('한지운 하사', '한 달 반 전에 이 다리를 건너서 도망쳤다.', { dur: 2.6 });
       await S.say('박도현 중위', '이번엔 우리가 위에서 길을 연다. 서한준! 다리 위 바리케이드부터!', { dur: 3 });
-    } else await S.radio('수리온 2-1', '독수리 2-1, 한강대교 남단 상공. 기갑 선두 교량 진입한다.', { dur: 3 });
+    } else await S.radio('헬릭스 2-1', '헬릭스 2-1, 한강대교 남단 상공. 기갑 선두 교량 진입한다.', { dur: 3 });
     // arches: a barricade and a BMP
     hgMen('h1', 10, -200, -260, { w: 15 }); hgMen('h1', 4, -170, -230, { w0: 16, w: 24 }); const b1 = new Vehicle('bmp', 8, -280, { team: 'enemy', path: [[8, -250]], speed: 3, armed: true, range: 160, scale: 1.05 });
     await m11Seg(S, -150, 'h1', '한강대교 아치 구간 바리케이드 제압');
@@ -349,5 +349,5 @@ async function hgFlight(S, o = {}) {
     await hgSeg(S, zq(V[4] + 600), 'h10', '광화문 광장 탈환', 60, '세종대로 진격');
     G.colStop = zq(T - 120); S.obj('광화문까지 진격');
     { const t0 = G.time; await S.until(() => G.colFront < zq(T - 160) || G.time - t0 > 90); }
-    if (!o.story) { await S.radio('박도현 중위', '광화문 도착. 서울 중심부 확보했다!', { dur: 2.8 }); await S.radio('독수리 2-1', '독수리 2-1, 광화문 상공. 임무 완료.', { dur: 2.6 }); }
+    if (!o.story) { await S.radio('박도현 중위', '광화문 도착. 서울 중심부 확보했다!', { dur: 2.8 }); await S.radio('헬릭스 2-1', '헬릭스 2-1, 광화문 상공. 임무 완료.', { dur: 2.6 }); }
 }

@@ -212,18 +212,26 @@ function bgBlast(pos, r) { for (const t of BG.troops) { if (!t.alive || t.gone) 
 function actorFar(a, d) {
   if (window.__noInst) { if (a._inst) actorNear(a); return; } /* comparison runs: level 3 off */
   const D = lodDist()[2];
+  /* the fallen as well: a field of forty bodies 400 m off was forty times seventeen draws. Laid out by his own root, once he lies still */
+  if (!a.alive) { const I = a._inst;
+    if (I && I.dead) { if (d < D - 8) { a._inst = null; bgFreeSlot(I.b, I.slot); I.b.im.needsUpdate = true; a.m.root.visible = true; } }
+    else if (d > D && a.deadT > 2.5 && !a.frozen && !a.m.custom && !a.puppet && a.team !== 'civ' && !a.o.unarmed && !a.o.civLook && !a.o.noInst && a.m.root.visible && a.m.root.parent === G.world) { if (I) actorNear(a);
+      bgReset(); const b = actorBatch(a, false), s = bgSlot(b); a._inst = { b, slot: s, dead: true }; a.m.root.updateMatrixWorld(true); bgPlace(b, s, a.m.root.matrixWorld); a.m.root.visible = false; }
+    return; }
   if (a._inst) { if (d < D - 8 || !actorInstOk(a)) actorNear(a); return; }
   if (d > D && actorInstOk(a)) {
     bgReset(); const aim = actorAims(a, false), b = actorBatch(a, aim);
     a._inst = { b, slot: bgSlot(b), mv: 0, aim, aimT: 0 }; a.m.root.visible = false; actorInstWrite(a, false, 0, 0);
   }
 }
+/* a still body laid by a matrix of its own (the fallen, a man under a canopy) */
+function bgPlace(b, s, m) { m.toArray(b.im.array, s * 16); b.iA.array.fill(0, s * 4, s * 4 + 4); b.iB.array.fill(0, s * 4, s * 4 + 4); b.im.needsUpdate = b.iA.needsUpdate = b.iB.needsUpdate = true; }
 /* the far body of his look, at port arms or (in a fight, seeing his man, standing) with the rifle at the shoulder */
 function actorBatch(a, aim) { const style = a.style || 'rok'; return bgBatch(style, !!a.o.ak || style === 'kpa', 0, { armband: a.team === 'enemy', heavy: a.kind === 'heavy', lite: true, aim }); }
 function actorAims(a, moving) { return (a.state === 'combat' && !!a.sees && !moving) || !!a.aimHold; }
 function actorInstOk(a) { return a.alive && !a.puppet && a.team !== 'civ' && !a.o.unarmed && !a.o.civLook && !a.crutch && !a.limp && !a.act && !a.m.custom && !a.o.noInst && a.m.root.parent === G.world && (a._inst || a.m.root.visible); }
 function actorNear(a) {
-  const I = a._inst; if (!I) return; a._inst = null; bgFreeSlot(I.b, I.slot); I.b.im.needsUpdate = true; a.m.root.visible = true;
+  const I = a._inst; if (!I) return; a._inst = null; bgFreeSlot(I.b, I.slot); I.b.im.needsUpdate = true; a.m.root.visible = true; if (I.dead) return; /* he lies as he fell */
   poseSoldier(a.m, { moving: I.mv > 0.5, speed: I.sp || 0, crouch: a.crouch, aim: 0, walk: a.walk, pitch: 0 }, 1);
 }
 function actorInstWrite(a, moving, speed, dt) {

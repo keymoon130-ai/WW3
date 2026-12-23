@@ -32,6 +32,7 @@ models/05f-blackhawk.js
 models/05g-supercobra.js
 models/05h-chinook.js
 models/05i-blackhawk-ride.js
+models/05j-apache.js
 models/05d-airkit.js
 models/05d-osprey.js
 models/06-naval.js
@@ -45,6 +46,7 @@ models/08-assault-ship.js
 models/08b-makin-island.js
 models/09-transport.js
 models/10-train.js
+models/11-template.js
 world/props.js
 game/01-weapons-player.js
 game/02-tutorial.js

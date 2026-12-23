@@ -247,6 +247,7 @@ input[type=range]{accent-color:var(--amber);width:100%}
 #doneStats span{font-size:12px;color:var(--dim)}#doneStats b{font-family:var(--f-mono);font-size:26px;font-variant-numeric:tabular-nums}
 .tip{font-size:15px;color:var(--dim);border-left:2px solid var(--blood);padding-left:12px;line-height:1.6}
 #loading{position:fixed;inset:0;z-index:12;background:#000;display:flex;flex-direction:column;justify-content:flex-end;padding:0 0 14vh max(8vw,16px)}
+#loadLine{width:min(420px,70vw);height:2px;margin-top:18px;background:rgba(255,255,255,.14)}#loadBar{display:block;height:100%;width:0;background:var(--blood);transition:width .15s linear}
 #loadTitle{font-family:var(--f-display);font-size:48px}#loadSub{font-family:var(--f-mono);color:var(--dim);font-size:13px;margin-top:6px}
 #touchNote{position:fixed;left:16px;right:16px;bottom:16px;z-index:20;font-size:13px;color:var(--dim);text-align:center}
 @media (max-width:600px){.field{grid-template-columns:90px 1fr 46px}#minimap{width:120px;height:120px}#mag{font-size:32px}}
@@ -331,7 +332,7 @@ input[type=range]{accent-color:var(--amber);width:100%}
 </div>
 <div id="credits" hidden><div class="cr-title"><b>WW3</b><span>WORLD WAR 3</span></div><div class="cr-roll"><div class="cr-h">이 전쟁에서 돌아오지 못한 이들</div><div class="cr-list"></div></div><div class="cr-end">이상 무.</div><div class="cr-ctl" hidden><button class="cr-fast"><kbd>F</kbd> 2배속</button><button class="cr-skip">건너뛰기</button></div></div>
 <div id="card" hidden><div id="cardNum"></div><div id="cardTitle"></div><div class="l" id="cardDate"></div><div class="l" id="cardPlace"></div><div class="l" id="cardWho"></div><div class="l" id="cardFoe"></div></div>
-<div id="loading" hidden><div id="loadTitle"></div><div id="loadSub"></div></div>
+<div id="loading" hidden><div id="loadTitle"></div><div id="loadSub"></div><div id="loadLine"><i id="loadBar"></i></div></div>
 
 <section id="menu" class="screen"><div class="panel">
   <div class="eyebrow">2032. 01. 01 — 00:00 KST</div>

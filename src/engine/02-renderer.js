@@ -4,6 +4,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: SET.quality === 'h
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.autoClear = false;
+renderer.debug.checkShaderErrors = !!window.__shaderCheck; /* asking the driver for its log stops the game until the program is done (0.1 s each time something new shows); the test tools turn it on */
 renderer.shadowMap.enabled = SET.quality !== 'low';
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 function applyQuality() {

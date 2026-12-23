@@ -255,7 +255,7 @@ defMission({
         await S.say('로페즈 중위', '램프 내린다! 나가, 나가, 나가!', { dur: 1.6, wait: 0.6 });
         // the ramp all the way down onto the sand
         await S.tween(1.1, (k) => { mine.ramp.rotation.x = k * 1.32; }, (t) => t * t); G.shake += 0.3; SFX.metal(mine.root.position.clone().add(v3(0, 0, 6))); FX.dust(mine.root.localToWorld(v3(0, 0.2, 6.3)), 8, [0.72, 0.68, 0.6], 0.6);
-        if (mine.redLight) mine.redLight.intensity = 0;
+        if (mine.redLight) mine.redLight.userData.I = 0;
         // everyone runs out down the ramp, nearest first; we go out behind them
         const order = [5, 4, 3, 2, 1, 0], keys = ['lopez', 'reyes', 'miller', 'brooks', null, null], outs = [[1.4, 13], [-1.8, 12.4], [2.6, 11.6], [-0.4, 14.2], [3.6, 10.6], [-3.2, 10.8]];
         order.forEach((mi, j) => { const m = mine.men[mi]; if (!m) return; const p0 = m.root.position.clone(); let walk = 0;

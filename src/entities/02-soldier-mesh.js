@@ -284,10 +284,20 @@ const FACES = {
   '마이어스': { skin: 0xe2bca4, jaw: 1.05, long: 1.06, brow: 1.0, browA: 0.06, stub: 0.15, cheek: 0.85, nose: 1.2, age: true, hairC: 0x8a8580, browC: 0x6a6560 },
 };
 function faceOf(name) { if (!name) return null; const k = Object.keys(FACES).find((n) => name.startsWith(n)); return k ? FACES[k] : null; }
+/* Two dozen faces of each kind, cut once (behind the loading screen, facesReady) and shared: carving a new one for every man was 6 ms
+   each, a stall whenever a squad appeared, and its odd-sized parts were kept for good. Skin, jaw, length, brow, stubble all still differ. */
+const FACEP = {}, FACEN = 24;
 function randomFace(kind) {
+  if (G.wsNoMerge) return newFace(kind); const L = FACEP[kind] || (FACEP[kind] = []); if (L.length < FACEN) { const f = newFace(kind); L.push(f); return f; } return pick(L);
+}
+function facesReady(kinds) {
+  for (const k of kinds) { const m = { head: new THREE.Group(), torso: new THREE.Group(), hat: 'helmet', det: [], lod: 0 }; for (let i = 0; i < FACEN; i++) { const L = FACEP[k] || (FACEP[k] = []); if (!L[i]) L.push(newFace(k)); soldierFace(m, L[i]); } }
+}
+function newFace(kind) {
   const skins = kind === 'foe' ? [0xc89b78, 0xbf9270, 0xd2a888, 0xb88a66, 0xcfa585] : [0xc99d7d, 0xbf9271, 0xd4a988, 0xb78866, 0xc49674, 0xcda080];
   return { skin: pick(skins), jaw: rand(0.92, 1.1), long: rand(0.96, 1.07), brow: rand(0.8, 1.5), browA: rand(-0.02, 0.18), stub: Math.random() < 0.4 ? rand(0.2, 0.7) : 0, cheek: rand(0.85, 1.2), nose: rand(0.9, 1.2), mus: Math.random() < 0.06, hairC: pick([0x141210, 0x1a1714, 0x221d18]) };
 }
+const FACEG = new WeakMap(), SKINM = new WeakMap();
 function soldierFace(m, f) {
   if (!f || !m.head) return; if (m.faceG) { for (const g of m.faceG) m.head.remove(g); m.det = m.det.filter((c) => !m.faceG.includes(c)); }
   const H = m.head, sk = mat('skin' + f.skin.toString(16), { color: f.skin, rough: 0.62 }), skD = mat('skinD' + f.skin.toString(16), { color: new THREE.Color(f.skin).multiplyScalar(0.8).getHex(), rough: 0.75 });
@@ -297,8 +307,10 @@ function soldierFace(m, f) {
   const white = mat('eyeW', { color: 0xcfc7ba, rough: 0.35 }), iris = mat('eye', { color: 0x141210, rough: 0.3 }), lipM = mat('lip' + (f.lipC || 0x8a5a4a).toString(16), { color: f.lipC || 0x8a5a4a, rough: 0.55 });
   /* the skull itself takes the face's skin and proportions; so does the neck */
   if (m.hm0) { m.hm0.material = sk; m.hm0.scale.set(J * 0.98 + 0.02, Lg, 1); }
-  m.torso.traverse((c) => { if (c.isMesh && c.material && /^skin/.test(Object.keys(MATS).find((k) => MATS[k] === c.material) || '') && c.parent === m.torso) c.material = sk; });
-  const core = new THREE.Group(), det = new THREE.Group(); H.add(core, det);
+  for (const c of m.torso.children) if (c.isMesh && c.material) { const n = SKINM.get(c.material); if (n === undefined ? (SKINM.set(c.material, /^skin/.test(Object.keys(MATS).find((k) => MATS[k] === c.material) || '')), SKINM.get(c.material)) : n) c.material = sk; }
+  const put = (core, det) => { H.add(core, det); m.faceG = [core, det]; det.visible = core.visible = !m.lod; m.det.push(core, det); }; /* past LOD range the bare skull is enough: no draw calls for faces nobody can make out */
+  const hk = m.hat !== 'none' ? 'g1' : 'g0', had = !G.wsNoMerge && FACEG.get(f); if (had && had[hk]) { put(had[hk][0].clone(true), had[hk][1].clone(true)); return; }
+  const core = new THREE.Group(), det = new THREE.Group();
   const B = (g, w, h, d, mt, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(bg(w, h, d), mt); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.castShadow = g === core; g.add(me); return me; };
   const Sp = (g, r, sx, sy, sz, mt, x, y, z) => { const me = new THREE.Mesh(sphG(r, sx, sy, sz), mt); me.position.set(x, y, z); me.castShadow = g === core; g.add(me); return me; };
   const yb = 0.12 - 0.118 * Lg; /* where the chin sits drops with a longer face */
@@ -318,5 +330,7 @@ function soldierFace(m, f) {
   if (f.age) for (const sx of [-1, 1]) B(det, 0.003, 0.03, 0.004, skD, sx * 0.026, 0.08, -0.106, 0, 0, sx * 0.3);
   if (m.hat !== 'none') { B(det, 0.17 * J, 0.06, 0.05, hairM, 0, 0.13, 0.082); for (const sx of [-1, 1]) B(det, 0.012, 0.04, 0.03, hairM, sx * 0.094 * (0.7 + 0.3 * J), 0.13, -0.02); }
   if (f.bun) Sp(det, 0.036, 1.1, 0.9, 1, hairM, 0, 0.125, 0.118);
-  mergeLocal(core); mergeLocal(det); core.traverse((c) => { c.castShadow = false; }); /* the face sits inside the head's and the helmet's shadow */ m.faceG = [core, det]; det.visible = core.visible = !m.lod; m.det.push(core, det); /* past LOD range the bare skull is enough: no draw calls for faces nobody can make out */
+  mergeLocal(core); mergeLocal(det); core.traverse((c) => { c.castShadow = false; }); /* the face sits inside the head's and the helmet's shadow */
+  if (!G.wsNoMerge) { for (const g of [core, det]) g.traverse((c) => { if (c.isMesh) c.geometry.userData.keep = true; }); const e = had || {}; e[hk] = [core.clone(true), det.clone(true)]; FACEG.set(f, e); }
+  put(core, det);
 }

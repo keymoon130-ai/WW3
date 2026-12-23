@@ -117,7 +117,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   for (const v of AU.jets || []) v.stop(); AU.jets = [];
   G.tutShown = {}; TUT.q = []; TUT.cur = null; G.tutPos = null; { const el = $('tut'); if (el) el.classList.remove('on'); }
   if (idx === 0 && phase === 0) setTimeout(() => tut('marker', '화면의 <b>노란 마름모 ◆</b>를 따라가세요! 지금 가야 할 곳, 노려야 할 목표를 항상 가리켜요. 처음 나오는 기능은 이 노란 창이 하나씩 알려 줄 거예요.', null, 9), 0);
-  hideScreens(); $('loading').hidden = false; $('loadTitle').textContent = m.title; $('loadSub').textContent = `${m.num} · ${m.place}`;
+  hideScreens(); $('loading').hidden = false; $('loadBar').style.width = '0'; $('loadTitle').textContent = m.title; $('loadSub').textContent = `${m.num} · ${m.place}`;
   await new Promise((r) => setTimeout(r, 60));
   await Promise.race([fontsReady(), new Promise((r) => setTimeout(r, 2500))]); if (tok !== G.token) return; // signs are painted on canvases at build time: their fonts must be in first
   newWorld(); G.trail = []; G.allyStyle = m.allyStyle || 'rok';
@@ -132,11 +132,11 @@ async function startMission(idx, phase = 0, keepSub = false) {
   const wkey = m.phases[phase].world || 'A'; G.worldKey = wkey;
   if (wkey !== 'A') { const W = m.worlds[wkey]; G.allyStyle = W.allyStyle || G.allyStyle; applyEnv(W.env || m.env); resetPlayer(W.loadout || m.loadout || {}); W.build(S); }
   else m.build(S);
-  mergeStatic(); applyRealism();
+  reserveLamps(LAMPS[m.id] || 0); mergeStatic(); applyRealism();
   flashlight.intensity = 0; canvas.style.filter = ''; canvas.style.transition = ''; eyesOff(); hud.white.style.opacity = 0;
   setObjective(''); hud.subs.innerHTML = ''; $('fade').style.transition = 'none'; $('fade').style.opacity = phase === 0 && m.card !== false ? 1 : 0;
   if (AU.wind) AU.wind.set((G.env.windSnd ?? 0.4) * 0.35);
-  $('loading').hidden = true; $('hud').hidden = false;
+  G.loading = true; warmShaders.keys = null; /* the lights and fog are this mission's own: every program is worked out again */
   G.mode = 'play'; G.paused = false; audioHold(false);
   lockPointer();
   try {
@@ -146,16 +146,22 @@ async function startMission(idx, phase = 0, keepSub = false) {
     /* one soldier of each kind built now, under the black: their templates and shaders are ready before the first wave (the first enemy of a mission otherwise cost half a second) */
     { const f = m.foe || 'mix', kinds = [[G.allyStyle || 'rok', {}], [G.allyStyle || 'rok', { heavy: true }]];
       for (const st of f === 'cn' ? ['enemy'] : f === 'ru' ? ['enemy2'] : ['enemy', 'enemy2']) kinds.push([st, { armband: true }], [st, { armband: true, heavy: true }]);
+      facesReady([...new Set(kinds.map(([st]) => (st.startsWith('enemy') ? 'foe' : 'rok')))]);
       const tmp = kinds.map(([st, o]) => { try { const sm = makeSoldierMesh(st, o); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); return sm.root; } catch (e) { return null; } });
       if (['m5', 'm7', 'm10b'].includes(m.id)) { const h = makeHindMesh(); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* the missions with Mi-24s: its geometry, paint and shaders too */
       if (['m6', 'm9', 'm10a'].includes(m.id)) { const h = makeBlackHawkMesh('rok'); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* and ours, where they come over later */
       if (m.id === 'm7') { const h = makeBlackHawkMesh('rok', 'crew'); bhInside(h); bhDoorK4(h.root); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* the one we leave 서울역 in, her door gun with her */
-      if (m.id === 'm9b' || m.id === 'm9h') { const h = makeOsprey(); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); }
-      if (m.id === 'm9h' && phase === 0) for (const h of [makeBlackHawkMesh('usmc', 'crew'), makeJetMesh(), makeHeliMesh(0x4a5048, true)]) { h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); }
-      S.later(3, () => { for (const r of tmp) if (r) G.world.remove(r); });
+      if (m.id === 'm9b' || m.id === 'm9h') for (const h of [makeOsprey(), makeBlackHawkMesh('usmc')]) { h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); }
+      if (m.id === 'm9h' && phase === 0) for (const h of [makeBlackHawkMesh('usmc', 'crew'), makeJetMesh(), makeSuperCobra()]) { h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); }
+      if (['m9', 'm9b', 'm10a', 'm10', 'm10b', 'm11'].includes(m.id)) for (const mk of [() => makeK2Mesh(), () => makeK808Mesh(undefined, true)]) { const h = mk(); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* our armour rolls in during these */
+      if (['m9', 'm9b', 'm9h'].includes(m.id)) for (const r of [makeACV(0x5b6150, '3-01').root, makeHover()]) { r.position.set(P.pos.x, -80, P.pos.z); r.userData.noGuard = true; G.world.add(r); tmp.push(r); } /* the landing craft, and the tanks on the hovercraft */
+      tmp.push(...warmZoo());
+      S.later(3, () => { for (const r of tmp) if (r && r.parent) { r.parent.remove(r); r.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); } });
       /* and their far bodies (soldier LOD level 3, port arms and aiming): baked now, not when the first man walks past the line */
-      try { bgReset(); for (const [st, o] of kinds) for (const aim of [false, true]) bgBatch(st, st === 'kpa', 0, { armband: st.startsWith('enemy'), heavy: !!o.heavy, lite: true, aim }); } catch (e) { /* a look the far body cannot bake: built when first needed */ } }
-    S.later(0.25, warmShaders); S.later(2.5, warmShaders);
+      try { bgReset(); for (const [st, o] of kinds) for (const aim of [false, true]) for (const lite of [true, false]) bgBatch(st, st === 'kpa', 0, { armband: st.startsWith('enemy'), heavy: !!o.heavy, lite, aim }); if (m.act > 1 || /^m(7|8|9|1)/.test(m.id)) skyTrInit(); /* the smoke lines in the sky */ } catch (e) { /* a look the far body cannot bake: built when first needed */ } }
+    await preloadScene(tok); if (tok !== G.token) return;
+    $('loading').hidden = true; $('hud').hidden = false; G.loading = false; lockPointer();
+    S.later(0.25, warmShaders); S.later(2.5, warmShaders); /* what the first scenes add */
     if (phase === 0 && m.introVideo) await runVideo(S, m.introVideo.file, m.introVideo); // the opening film comes before everything
     /* the title card no longer holds the start: the mission opens straight into its own scenes; the card types itself over the play
        in every mission at the moment the opening black lifts (after any film or map briefing; cutscenes included) */
@@ -164,7 +170,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
     else toast('체크포인트');
     for (let i = phase; i < m.phases.length; i++) {
       const ph = m.phases[i];
-      if (i > phase) { G.phaseI = i; if ((ph.world || 'A') !== G.worldKey) await rebuildWorld(m, ph.world || 'A', S); else S.checkpoint(); }
+      if (i > phase) { G.phaseI = i; if ((ph.world || 'A') !== G.worldKey) { await rebuildWorld(m, ph.world || 'A', S); warmShaders.keys = null; await preloadScene(tok); if (tok !== G.token) return; } else S.checkpoint(); }
       if (i > phase) S.later(0.2, warmShaders);
       await m.phases[i].run(S);
     }
@@ -173,30 +179,70 @@ async function startMission(idx, phase = 0, keepSub = false) {
     if (!(e instanceof Abort)) { console.error(e); window.__err = String(e && e.stack || e); }
   }
 }
-/* compile every shader the scene can show, hidden things included (the outside of a closed hatch, a light still dark, a wreck not yet revealed):
-   each is otherwise compiled the frame it first appears, a stall of up to two seconds. compileAsync lets the driver build them off the main thread. */
-function warmShaders() {
-  if (G.mode !== 'play') return;
+/* ---------------- everything ready before the picture comes up (2026-12-24 user: textures belong to the loading screen) ----------------
+   A material costs three times when it first shows: its canvas is sent to the card, its program compiled, and the driver finishes the
+   program on the first real draw with it (that last one is what compileAsync alone never paid, and it stalled play for 0.1-0.3 s).
+   - preloadScene: behind the loading screen, all three for the whole scene, hidden things, far bodies and what is behind us included:
+     textures sent a few at a time (the bar moves), programs compiled together, then one frame drawn with nothing culled.
+   - warmShaders: the same for what a phase adds in the middle of play, a little each frame. */
+function warmCollect() {
+  const keys = warmShaders.keys || (warmShaders.keys = new Set()), seen = warmShaders.seen || (warmShaders.seen = new WeakSet()), tmp = new THREE.Scene(), tex = [];
   /* one stand-in per material and kind of object not compiled before (a plain or instanced mesh, points, lines, sprites; with or
      without shadows received, vertex or instance colours), in a scene of its own lit by the real one: the same programs as walking
-     the whole scene, without working out a program for each of its thousands of objects (that walk was a 60 ms stall when a phase
-     began in the middle of play) */
-  const keys = warmShaders.keys || (warmShaders.keys = new Set()), tmp = new THREE.Scene();
-  try { scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
-      const kind = o.isInstancedMesh ? 'I' : o.isSkinnedMesh ? 'K' : o.isMesh ? 'M' : o.isPoints ? 'P' : o.isLineSegments ? 'S' : o.isLine ? 'L' : 'R', col = (o.geometry && o.geometry.attributes && o.geometry.attributes.color) ? 1 : 0;
-      for (const m of ms) { const k = m.uuid + kind + (o.receiveShadow ? 1 : 0) + col + (o.instanceColor ? 1 : 0); if (keys.has(k)) continue; keys.add(k);
-        let q; if (kind === 'I') { q = new THREE.InstancedMesh(o.geometry, m, 1); if (o.instanceColor) q.setColorAt(0, new THREE.Color()); } else if (kind === 'R') q = new THREE.Sprite(m); else if (kind === 'K') q = o.clone(false); else q = new o.constructor(o.geometry, m);
-        q.receiveShadow = o.receiveShadow; q.castShadow = o.castShadow; q.frustumCulled = false; tmp.add(q); } });
-    if (tmp.children.length) (renderer.compileAsync ? renderer.compileAsync(tmp, camera, scene) : renderer.compile(tmp, camera, scene))?.catch?.(() => {}); }
-  catch (e) {}
-  /* and every texture: all at once under the black, a few a frame in play (a cut to a new view otherwise uploads a few hundred canvas
-     textures in one frame) */
-  const seen = warmShaders.seen || (warmShaders.seen = new WeakSet()), todo = [];
-  try { scene.traverse((o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms) return;
-    for (const m of ms) for (const k in m) { const t = m[k]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); todo.push(t); } } }); } catch (e) {}
-  const dark = +getComputedStyle($('fade')).opacity > 0.6;
-  if (dark) { for (const t of todo) try { renderer.initTexture(t); } catch (e) {} }
-  else if (todo.length) { const tok = G.token; G.updaters.push(() => { if (G.token !== tok) return true; for (let i = 0; i < 3 && todo.length; i++) try { renderer.initTexture(todo.pop()); } catch (e) {} return !todo.length; }); }
+     the whole scene, without working out a program for each of its thousands of objects */
+  const look = (o) => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : null; if (!ms || !(o.isMesh || o.isPoints || o.isLine || o.isSprite)) return;
+    const kind = o.isInstancedMesh ? 'I' : o.isSkinnedMesh ? 'K' : o.isMesh ? 'M' : o.isPoints ? 'P' : o.isLineSegments ? 'S' : o.isLine ? 'L' : 'R', col = (o.geometry && o.geometry.attributes && o.geometry.attributes.color) ? 1 : 0;
+    for (const m of ms) { const k = m.uuid + kind + (o.receiveShadow ? 1 : 0) + col + (o.instanceColor ? 1 : 0); if (keys.has(k)) continue; keys.add(k);
+      for (const q in m) { const t = m[q]; if (t && t.isTexture && !seen.has(t)) { seen.add(t); tex.push(t); } }
+      let q; if (kind === 'I') { q = new THREE.InstancedMesh(o.geometry, m, 1); if (o.instanceColor) q.setColorAt(0, new THREE.Color()); } else if (kind === 'R') q = new THREE.Sprite(m); else if (kind === 'K') q = o.clone(false); else q = new o.constructor(o.geometry, m);
+      q.receiveShadow = o.receiveShadow; q.castShadow = o.castShadow; q.frustumCulled = false; tmp.add(q); } };
+  try { scene.traverse(look); } catch (e) {}
+  return { tmp, tex };
+}
+const warmTex = (t) => { try { renderer.initTexture(t); } catch (e) {} };
+const warmCompile = (tmp) => { try { return Promise.resolve(tmp.children.length ? (renderer.compileAsync ? renderer.compileAsync(tmp, camera, scene) : renderer.compile(tmp, camera, scene)) : null).catch(() => {}); } catch (e) { return Promise.resolve(); } };
+/* The looks that only turn up in the middle of a mission (a wreck's scorch, a flare, a glass wall, a red-dot sight ...), found by
+   tools/hitch.cjs with LATE=: one small thing of each kind is drawn behind the loading screen, so its program is there when the real one
+   comes. The kind is what counts (see-through, both sides, which maps, instanced), not the colour. */
+let ZOO = null;
+function warmZoo() {
+  if (!ZOO) {
+    const px = (s) => { const t = new THREE.DataTexture(new Uint8Array([200, 200, 200, 255]), 1, 1); if (s) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }, C = px(true), N = px(false), all = { map: C, normalMap: N, roughnessMap: N }, T = { transparent: true }, B = THREE.BackSide, D = THREE.DoubleSide;
+    const st = [{}, T, { side: B }, { side: D }, { ...T, side: D }, { map: C }, { map: C, side: D }, { map: C, ...T }, { map: C, ...T, side: D }, all, { ...all, side: D }, { ...all, ...T, side: D }, { ...all, emissiveMap: C, emissive: 0xffffff }, { map: C, side: D, alphaTest: 0.35 }, { map: C, ...T, alphaTest: 0.4 }, { map: C, ...T, side: D, alphaTest: 0.5 }, { alphaMap: N, ...T }, { side: D, fog: false }];
+    const ba = [{}, T, { map: C }, { map: C, ...T }, { map: C, ...T, side: D }, { ...T, side: D }, { map: C, side: B, fog: false }, { map: C, ...T, blending: THREE.AdditiveBlending }], g = new THREE.BoxGeometry(0.1, 0.1, 0.1), L = [], V = [];
+    const one = (m, inst) => { const o = inst ? new THREE.InstancedMesh(g, m, 1) : new THREE.Mesh(g, m); if (inst) o.setMatrixAt(0, new THREE.Matrix4()); o.castShadow = o.receiveShadow = !m.isMeshBasicMaterial; return o; };
+    for (const p of st) L.push(one(new THREE.MeshStandardMaterial(p))); for (const p of ba) L.push(one(new THREE.MeshBasicMaterial(p)));
+    for (const p of [{}, T, { map: C }, all]) L.push(one(new THREE.MeshStandardMaterial(p), true));
+    for (const p of [{ map: C, ...T }, { map: C, ...T, fog: false }]) L.push(new THREE.Sprite(new THREE.SpriteMaterial(p)));
+    for (const m of [new THREE.MeshStandardMaterial({ side: B }), new THREE.MeshBasicMaterial(), new THREE.MeshBasicMaterial(T)]) V.push(one(m));
+    ZOO = { L, V };
+  }
+  const a = new THREE.Group(), b = new THREE.Group(); a.position.set(P.pos.x, -80, P.pos.z); a.userData.noGuard = true; a.add(...ZOO.L); G.world.add(a); b.position.set(0, -80, 0); b.add(...ZOO.V); vmScene.add(b); return [a, b];
+}
+async function preloadScene(tok) {
+  const bar = $('loadBar'), say = (k) => { if (bar) bar.style.width = (k * 100).toFixed(0) + '%'; }, rest = () => new Promise((r) => setTimeout(r, 0)); say(0.05); await rest();
+  const { tmp, tex } = warmCollect(); let t0 = performance.now();
+  const comp = warmCompile(tmp); /* the driver compiles on its own threads while the textures go over */
+  for (let i = 0; i < tex.length; i++) { warmTex(tex[i]); if (performance.now() - t0 > 40) { say(0.05 + 0.6 * i / tex.length); await rest(); t0 = performance.now(); if (tok !== G.token) return; } }
+  say(0.7); await Promise.race([comp, new Promise((r) => setTimeout(r, 8000))]); if (tok !== G.token) return; say(0.85); await rest(); if (tok !== G.token) return;
+  drawEverything(); say(1); await rest();
+}
+/* one frame with nothing left out (the loading screen is over it): every hidden part, every level of detail, behind us as well.
+   Lights keep the state they have: one more lit light would mean other programs */
+function drawEverything() {
+  const undo = [], set = (o, k, v) => { undo.push([o, k, o[k]]); o[k] = v; };
+  try { for (const sc of [scene, vmScene]) sc.traverse((o) => { if (o.isLight) return; if (o.isLOD && o.autoUpdate) set(o, 'autoUpdate', false);
+      if (!o.visible) { o.traverse((c) => { if (c.isLight && c.visible) set(c, 'visible', false); }); set(o, 'visible', true); } if (o.frustumCulled) set(o, 'frustumCulled', false); });
+    camera.updateMatrixWorld(true); renderFrame(true); const gl = renderer.getContext(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); /* wait for the card */ }
+  catch (e) { console.warn('preload', e); } finally { for (let i = undo.length - 1; i >= 0; i--) undo[i][0][undo[i][1]] = undo[i][2]; }
+}
+function warmShaders() {
+  if (G.mode !== 'play') return; const { tmp, tex } = warmCollect(), tok = G.token;
+  if (+getComputedStyle($('fade')).opacity > 0.6) { for (const t of tex) warmTex(t); tex.length = 0; } /* under the black: at once */
+  else if (tex.length) G.updaters.push(() => { if (G.token !== tok) return true; for (let i = 0; i < 3 && tex.length; i++) warmTex(tex.pop()); return !tex.length; });
+  /* compiled, each is drawn once in the real scene, a speck out of sight, one a frame */
+  warmCompile(tmp).then(() => { if (G.token !== tok || G.mode !== 'play') return; const L = tmp.children.slice(); let on = null;
+    G.updaters.push(() => { if (on) { scene.remove(on); on = null; } if (G.token !== tok || !L.length) return true; on = L.pop(); if (on.isInstancedMesh) on.setMatrixAt(0, new THREE.Matrix4()); on.position.copy(camera.position); on.position.y += 4000; on.scale.setScalar(1e-4); scene.add(on); }); });
 }
 function autoCard(S, m) {
   const tok = G.token; let ok = 0, t = 0;

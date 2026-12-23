@@ -126,7 +126,7 @@ class Actor {
   update(dt) {
     const m = this.m;
     if ((this.lodT = (this.lodT || 0) - dt) <= 0) { this.lodT = 0.3 + Math.random() * 0.1; const dc = this.pos.distanceTo(camera.position); soldierLod(m, dc); actorFar(this, dc); }
-    if (this._inst && (this.puppet || !this.alive)) actorNear(this); /* scripted poses and deaths are played on the full body */
+    if (this._inst && !this._inst.dead && (this.puppet || !this.alive)) actorNear(this); /* scripted poses and deaths are played on the full body */
     if (this.puppet && this.alive) { this.puppet(this, dt); return; } /* a scripted figure: the mission moves and poses it (crowds, rioters); it can still be shot and die normally */
     if (!this.alive) {
       this.deadT += dt; if (this.frozen) return; /* merged where he lies (battle zone): nothing left to pose */

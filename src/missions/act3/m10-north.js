@@ -65,7 +65,7 @@ function heliCabin(H) {
   C(0.018, 0.018, 0.5, metal, -0.45, FL + 0.38, -2.45, 0.2, 0); B(0.06, 0.08, 0.05, black, -0.45, FL + 0.64, -2.5);
   { const m = makeSoldierMesh('rok'); m.root.scale.setScalar(1 / 1.5); m.root.position.set(-0.45, FL + 0.05, -2.05); m.root.rotation.y = 0; poseSoldier(m, { crouch: 1, aim: 0, moving: false }, 1); g.add(m.root); }
   // a soft cabin light so the cockpit reads in the shade of the rotor
-  const lamp = new THREE.PointLight(0xfff0dc, 3.2, 3.2, 1.4); lamp.position.set(0.3, FL + 1.3, -2.05); g.add(lamp); const lamp2 = new THREE.PointLight(0xd8e8ff, 1.4, 2.2, 1.5); lamp2.position.set(-0.3, FL + 0.95, -2.5); g.add(lamp2);
+  hostLamp(g, 0xfff0dc, 3.2, 3.2, 1.4, 0.3, FL + 1.3, -2.05); hostLamp(g, 0xd8e8ff, 1.4, 2.2, 1.5, -0.3, FL + 0.95, -2.5);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
   // the K-M19 pod, out under the right side of the nose: a pivot that turns to where we aim
   { const pod = new THREE.Group(); pod.position.set(1.12, FL + 0.02, -2.6); pod.rotation.order = 'YXZ'; H.m.root.add(pod);

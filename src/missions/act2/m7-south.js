@@ -156,20 +156,20 @@ function m7Fly(H, pts, o = {}) {
     /* the attitude reads the path a quarter second ahead (the bend she is about to fly), so she leans before she moves into it */
     { const la = Math.min(L, u + sp * 0.25), u2 = Math.min(L, la + 5), t1 = cur.getTangentAt(Math.min(0.999, la / L)), t2 = cur.getTangentAt(Math.min(0.999, u2 / L));
       const k = u2 - la > 0.5 && Math.hypot(t1.x, t1.z) > 0.4 && Math.hypot(t2.x, t2.z) > 0.4 ? angDiff(Math.atan2(-t1.x, -t1.z), Math.atan2(-t2.x, -t2.z)) / (u2 - la) : 0;
-      H.attIn = { aF: aCmd, aR: -sp * sp * k, vF: sp }; H.pitchBias = damp(H.pitchBias || 0, 0, 2, dt); }
+      { const fl = clamp(hl * 1.4, 0, 1); H.attIn = { aF: aCmd * fl, aR: -sp * sp * k, vF: sp * fl }; } /* going straight up her power is not a pull forward: the nose stays level */ H.pitchBias = damp(H.pitchBias || 0, 0, 2, dt); }
     H.vel.subVectors(p, H.pos).divideScalar(Math.max(dt, 1e-4)); m7HeliPose(H, p, dt);
     if (u >= L - 0.05 && !done) { done = true; H.flying = false; res(); return !o.hold; }
     if (done) return true;
   }));
 }
 function m7HeliPose(H, p, dt) {
-  const aboard = !!(P.ride && P.ride.obj === H.root), w = H.wob, t = G.time, k = (H.calm ? 0.35 : 1) * (aboard ? 0.3 : 1) * (H.landed ? 0 : 1), lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k, up = Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
+  const aboard = !!(P.ride && P.ride.obj === H.root), w = H.wob, t = G.time, kT = (H.calm ? 0.35 : 1) * (aboard ? 0.3 : 1) * (H.landed ? 0 : 1), k = H.swayK = dt > 0 && H.swayK !== undefined ? damp(H.swayK, kT, H.landed ? 5 : 0.9, dt) : kT, /* comes in as she leaves the ground, not all at once */ lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k, up = Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
   H.cp = (H.cp || v3()).copy(p); /* the clean position, before the drift and bob: hovering starts from it each frame (starting from the shaken one piled the shake up frame on frame) */
   /* her attitude (heliAtt): from the flight's look-ahead when she is flying; hovering, she leans against what drift she has left as she settles onto the spot */
   { const fx = -Math.sin(H.yaw), fz = -Math.cos(H.yaw), inp = H.attIn; H.attIn = null; let aF, aR, vF;
     if (inp) ({ aF, aR, vF } = inp); else { const v = H.pv && dt > 0 ? p.clone().sub(H.pv).divideScalar(dt) : v3(); vF = v.x * fx + v.z * fz; aF = -vF * 1.2; aR = -(v.x * -fz + v.z * fx) * 1.2; }
-    H.pv = (H.pv || v3()).copy(p); const att = heliAtt(H.att || (H.att = {}), dt, aF, aR, vF, { calm: H.landed ? 0 : aboard ? 0.5 : 1 });
-    H.pitch = att.pitch + (H.pitchBias || 0); H.roll = att.roll + (H.rollAdd || 0); H.dy = H.landed ? 0 : att.dy; }
+    H.pv = (H.pv || v3()).copy(p); const att = heliAtt(H.att || (H.att = {}), dt, aF, aR, vF, { calm: H.landed ? 0 : aboard ? 0.5 : 1, vib: aboard ? 0 : 1 /* the airframe's buzz, seen from inside, shook the whole world outside */ });
+    H.pitch = att.pitch + (H.pitchBias || 0); H.roll = att.roll + (H.rollAdd || 0); H.dyK = dt > 0 && H.dyK !== undefined ? damp(H.dyK, H.landed ? 0 : 1, H.landed ? 5 : 0.9, dt) : H.landed ? 0 : 1; H.dy = att.dy * H.dyK; }
   H.root.position.set(p.x + Math.cos(H.yaw) * lat, p.y + up + H.dy, p.z - Math.sin(H.yaw) * lat);
   H.root.rotation.set(H.pitch, H.yaw, H.roll); /* roll: positive is the left side down */
   /* sat inside her: the view leans only with part of her smoothed bank and nose (turns, speeding up, slowing); her drift and bob stay out of it, and are damped while we ride */
@@ -236,7 +236,21 @@ async function m7HeliOut(S, H, to) {
   handsSet(null); P.ride = null; G.camTilt = null; P.yawLim = null; /* the door-side limit on the view goes with the seat (it stayed on, and up on the roof we could not turn round) */ setPlayer(to.x, to.z, H.yaw + Math.PI / 2, to.y); P.locked = false; P.noFire = false; SFX.step(false); P.landV = -0.8;
 }
 
-function m7ChRamp(C, open, dur = 2) { const r = C.m.ramp, a0 = r.rotation.x, a1 = CH_RAMP[open ? 1 : 0]; let t = 0; SFX.metal(C.pos); return new Promise((res) => G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); r.rotation.x = lerp(a0, a1, e); if (k >= 1) { res(); return true; } })); }
+/* the ramp on its hydraulics: it takes up slowly, travels at an even speed and slows onto its stop; metal as it starts and as it seats */
+function m7ChRamp(C, open, dur = 2) { const r = C.m.ramp, a0 = r.rotation.x, a1 = CH_RAMP[open ? 1 : 0], id = C.rampId = (C.rampId || 0) + 1, q = 0.28; let t = 0; SFX.metal(C.pos);
+  /* k: the distance gone under a speed that rises over the first q of the time, holds, and falls over the last q */
+  const run = (k) => { const A = (x) => q * (x / 2 - Math.sin(Math.PI * x) / (2 * Math.PI)), T = 1 - q; return (k < q ? A(k / q) : k <= T ? q / 2 + k - q : T - A((1 - k) / q)) / T; };
+  return new Promise((res) => G.updaters.push((dt) => { if (C.rampId !== id || !C.root.parent) { res(); return true; } t += dt; const k = Math.min(1, t / dur); r.rotation.x = lerp(a0, a1, run(k)); if (k >= 1) { SFX.metal(C.pos); res(); return true; } })); }
+/* off the road and away in one flight: straight up level while the wheels are near the ground, then over into the climb as she gathers
+   speed. The camera is carried in the cabin's own space from the seat to the middle of it, turning to the open ramp (G.cut.follow) */
+function m7ChDepart(C) {
+  const p = (C.cp || C.pos).clone(), flight = m7Fly(C, [p, p.clone().setY(p.y + 5), p.clone().add(v3(0, 11, 7)), v3(10, 70, 640), v3(60, 150, 1100), v3(140, 220, 1700)], { speed: 30, acc: 2.4 });
+  C.root.updateMatrixWorld(true); const a = C.root.worldToLocal(G.cut.pos.clone()), d0 = C.root.worldToLocal(G.cut.look.clone()).sub(a).normalize(), b = v3(0, -0.3, 2.3), d1 = v3(0, -0.11, 1).normalize(); let t = 0;
+  const y0 = Math.atan2(d0.x, d0.z), h0 = Math.asin(clamp(d0.y, -1, 1)), h1 = Math.asin(d1.y);
+  G.cut.follow = (dt) => { t += dt; const k = smooth(clamp(t / 3, 0, 1)), turn = smooth(clamp((t - 0.25) / 2.9, 0, 1)), y = y0 * (1 - turn), h = lerp(h0, h1, turn); /* up from the seat first, the head comes round after */
+    C.root.updateMatrixWorld(true); G.cut.pos.lerpVectors(a, b, k); G.cut.pos.y += Math.sin(Math.PI * k) * 0.06;
+    G.cut.look.set(Math.sin(y) * Math.cos(h), Math.sin(h), Math.cos(y) * Math.cos(h)).multiplyScalar(40).add(G.cut.pos); C.root.localToWorld(G.cut.look); C.root.localToWorld(G.cut.pos); };
+  return flight; }
 
 /* ---------------- the rope down 용산역's glass drum ---------------- */
 /* boots and shins in the world at our feet: looking down off the rope you see them braced on the glass */
@@ -380,10 +394,10 @@ function m7Dogfight(S, H) {
 /* thrown by their wake: she snaps round, rolls hard and drops, the caution tone going 삑삑삑삑, then the pilot catches her */
 function m7Wake(S, H) {
   const tok = G.token, dir = Math.random() < 0.5 ? -1 : 1; H.upset = { t: 0, T: 4.6, spin: dir * Math.PI * 2 * 1.15, roll: 0.5 * dir, drop: 9 };
-  G.shake += 1.2; S.blur && S.blur(0.8, 0.4); SFX.impact && SFX.impact(H.pos); S.radio('독수리 1', '후류다! 꽉 잡아!', { dur: 1.6 });
+  G.shake += 1.2; S.blur && S.blur(0.8, 0.4); SFX.impact && SFX.impact(H.pos); S.radio('헬릭스 2-1', '후류다! 꽉 잡아!', { dur: 1.6 });
   let t = 0, nb = 0; G.updaters.push((dt) => { if (G.token !== tok) return true; t += dt; if (t > 6.4) { if (S.blur) S.blur(0, 0.6); return true; }
     if (t >= nb) { for (let k = 0; k < 4; k++) setGameTimeout(() => jvBeep(1480, 0.075, 1.3), k * 0.12); nb += 0.72; } G.shake = Math.max(G.shake, t < 4.6 ? 0.35 : 0); });
-  S.later(5.2, () => { if (G.token === tok) S.radio('독수리 1', '…잡았다. 기체 이상 없다, 계속 간다.', { dur: 2.4 }); });
+  S.later(5.2, () => { if (G.token === tok) S.radio('헬릭스 2-1', '…잡았다. 기체 이상 없다, 계속 간다.', { dur: 2.4 }); });
 }
 
 /* the 기동수색 K808s that take us off at 용산역: in from 삼각지 down 한강대로 and round into 23길, stopping one behind the other */
