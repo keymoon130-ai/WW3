@@ -49,6 +49,16 @@ models/08b-makin-island.js
 models/09-transport.js
 models/10-train.js
 models/11-template.js
+models/12-cars.js
+models/12b-bus.js
+models/12c-ktruck.js
+models/12d-k9.js
+models/12e-t90.js
+models/13-roknavy.js
+models/13b-sejong.js
+models/13c-daegu.js
+models/13d-dokdo.js
+models/13e-pkmr.js
 world/props.js
 game/01-weapons-player.js
 game/02-tutorial.js
