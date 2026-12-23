@@ -21,6 +21,7 @@ const FACADE = (() => {
   S.shop = { px: [512, 192], win: bays(4, 1, 128, 0, 8, 70, 112, 110), frame: 3, depth: 0.35, reveal: 0x5a5c5e, room: [4, 1, 7] };
   S.fins = { px: [128, 128], win: [], frame: 0, depth: 0.5, fins: { step: 16, w: 9 }, reveal: 0xd8d8d4 };           /* the fins stand proud, the glass behind */
   S.old = { px: [128, 128], win: bays(2, 2, 64, 64, 12, 18, 40, 32), frame: 3, depth: 0.3, reveal: 0x77736c, room: [2, 2, 5], tileM: [7, 7] }; /* building() in props.js: every other town (step 8) */
+  S.gs = { px: [256, 256], win: [[70, 70, 116, 96]], frame: 6, depth: 0.24, reveal: 0xa8a59c, room: [1, 1, 3.6], tileM: [3, 3], vary: true }; /* the houses of 거진 (m9b-world.js): one window to a 3 m bay, no two alike */
   S.core = { px: [128, 128], win: [], frame: 0, depth: 0 };
   S.mall = { px: [256, 256], win: bays(1, 2, 256, 128, 0, 30, 256, 70), frame: 2, depth: 0.3, glass: true, reveal: 0xa8a49c, room: [2, 2, 8] };
   for (const k in S) S[k].tile = S[k].tileM || HGTILE[k];
@@ -53,12 +54,20 @@ function facadeShopMat() { const m = hgMat('fac_shop', { rough: 0.7 }); m.map = 
 function facadeDepth(m) {
   const F = m.userData.facade; if (!F || F.depthOn || !(F.spec.depth > 0)) return; F.depthOn = true;
   const depth = F.spec.depth;
-  m.userData.facDepth = { value: depth };
+  m.userData.facDepth = { value: depth }; if (F.spec.vary) m.defines = { ...m.defines, FAC_VARY: 1 };
   shaderPatch(m, (s) => {
     s.uniforms.facMask = { value: F.mask }; s.uniforms.facDepth = m.userData.facDepth; s.uniforms.facReveal = { value: new THREE.Color(F.spec.reveal || 0xb0aca4) }; const rm = F.spec.room || [0, 0, 0]; s.uniforms.facRoom = { value: new THREE.Vector3(rm[0], rm[1], rm[2]) };
     s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
 uniform sampler2D facMask; uniform float facDepth; uniform vec3 facReveal; uniform vec3 facRoom;
-float facHash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+float facHash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
+#ifdef FAC_VARY
+/* each window its own: blown out (jagged glass left round the frame), a curtain half drawn, a grille bolted over it. w: 0..1 across the opening */
+const vec4 FW = vec4(70.0, 90.0, 116.0, 96.0) / 256.0; /* the opening in the tile, from its lower left */
+float facBroke(vec2 c) { return step(facHash(c + 41.7), 0.2); }
+float facShard(vec2 w, vec2 c) { vec2 e = min(w, 1.0 - w); float s = w.x * 7.0 + c.x * 3.1, u = w.y * 6.0 + c.y * 1.7, z = 0.05 + 0.2 * abs(fract(s) - 0.5) * (0.4 + facHash(vec2(floor(s), c.y))), y = 0.04 + 0.2 * abs(fract(u) - 0.5) * (0.4 + facHash(vec2(floor(u), c.x))); return 1.0 - step(z, e.y) * step(y, e.x); }
+vec4 facCloth(vec2 w, vec2 c) { float h = facHash(c + 5.3), k = facHash(c + 17.9); if (h > 0.72) return vec4(0.0); float a = h < 0.1 ? 1.0 : 0.16 + 0.3 * k, b = h < 0.42 ? 0.0 : 0.14 + 0.2 * h, f = 0.012 * sin(w.y * 9.0 + k * 9.0);
+  float on = max(step(w.x + f, a), step(1.0 - w.x + f, b)); vec3 t = k < 0.35 ? vec3(0.56, 0.52, 0.43) : k < 0.6 ? vec3(0.42, 0.4, 0.4) : k < 0.8 ? vec3(0.27, 0.32, 0.36) : vec3(0.4, 0.24, 0.18); return vec4(t * (0.74 + 0.26 * sin(w.x * 58.0 + sin(w.y * 4.0 + k * 6.0) * 1.2)), on); }
+#endif`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   totalEmissiveRadiance += facEmit;`).replace('#include <map_fragment>', `
 vec3 facEmit = vec3(0.0);
 { vec3 p = -vViewPosition, dp1 = dFdx(p), dp2 = dFdy(p); vec2 du1 = dFdx(vMapUv), du2 = dFdy(vMapUv);
@@ -87,15 +96,28 @@ vec3 facEmit = vec3(0.0);
         room *= mix(1.0, 0.18, dark);
         facEmit = lit * room * vec3(0.3, 0.19, 0.09) * (0.55 + 0.45 * facHash(cell + 9.0)) * (1.0 - 0.6 * depthF) * (th == tt.y && rd.y > 0.0 ? 1.4 : 1.0); /* a lamp's warm glow, brightest on the ceiling, falling off to the back */
         float refl = lum < 0.008 ? 0.0 : pic > 0.5 ? 0.6 : 0.45;                                                           /* black panes are broken: no glass */
+#ifdef FAC_VARY
+        vec2 fc = floor(uvG), fw = (fract(uvG) - FW.xy) / FW.zw; float sash = step(0.32, gl.r), br = facBroke(fc); vec4 cl = facCloth(fw, fc); refl = 0.3;
+        if (br > 0.5) { float sh = facShard(fw, fc); refl = sh * 0.5; facEmit *= 0.0; room *= 0.16; cl.rgb *= 0.5; cl.a *= step(0.5, facHash(fc + 2.2)) * step(0.12, fw.y); }
+        room = mix(room, cl.rgb * 0.62, cl.a); facEmit = mix(facEmit, facEmit * cl.rgb, cl.a); if (sash > 0.5) { refl = 1.0; facEmit *= 0.0; }
+#endif
         sampledDiffuseColor0 = vec4(mix(room, gl.rgb, refl), 1.0); useRoom = 1.0; facEmit *= (1.0 - refl * 0.6) * (1.0 - facFar); sampledDiffuseColor0.rgb = mix(sampledDiffuseColor0.rgb, gl.rgb, facFar);
       }
     } else { reveal = 1.0; }
   }
   vec4 sampledDiffuseColor = useRoom > 0.5 ? sampledDiffuseColor0 : textureGrad(map, uvS, du1, du2);
   if (reveal > 0.5) sampledDiffuseColor.rgb = facReveal * (0.42 + 0.25 * clamp(1.0 + rn * 2.0, 0.0, 1.0)); /* the recess wall, in its own shade */
+#ifdef FAC_VARY
+  { vec2 fc = floor(vMapUv), w = (fract(vMapUv) - FW.xy) / FW.zw; float px1 = max(length(du1), length(du2)) / FW.z, br = facBroke(fc);
+    if (mk.r > 0.5 && useRoom < 0.5 && reveal < 0.5 || facFar > 0.0 && mk.r > 0.5) { vec4 cl = facCloth(w, fc); vec3 fl = mix(sampledDiffuseColor.rgb, cl.rgb * 0.5, cl.a * 0.75); fl = mix(fl, vec3(0.012), br); sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, fl, facFar > 0.0 ? facFar : 1.0); }
+    if (br > 0.5 && facHash(fc + 23.0) < 0.6 && mk.r < 0.5) { float up = w.y - 1.0, n = 0.5 + 0.5 * sin(w.x * 11.0 + fc.x) * sin(w.x * 5.0 + 2.0); sampledDiffuseColor.rgb *= 1.0 - 0.72 * step(0.0, up) * smoothstep(0.55 + 0.15 * n, 0.0, up) * smoothstep(-0.16, 0.12, w.x) * smoothstep(1.16, 0.88, w.x); } /* soot up the wall over it */
+    if (facHash(fc + 8.8) < 0.3 && w.x > -0.03 && w.x < 1.03 && w.y > -0.04 && w.y < 1.04) { float b = abs(fract(w.x * 9.0 + 0.5) - 0.5) / 9.0, r = min(abs(w.y - 0.06), min(abs(w.y - 0.5), abs(w.y - 0.94))) * FW.w / FW.z, hw = 0.0085, g = max(1.0 - smoothstep(hw, hw + px1, b), 1.0 - smoothstep(hw, hw + px1, r));
+      g = mix(g, 0.16, smoothstep(0.03, 0.09, px1)); vec3 pc = facHash(fc.xx + floor(fc.yy / 64.0) + 3.0) < 0.5 ? vec3(0.42, 0.43, 0.42) : vec3(0.05, 0.055, 0.06); sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, pc, g); facEmit *= 1.0 - g; } /* the grille, in front of the recess */
+  }
+#endif
   sampledDiffuseColor.rgb *= ao; /* step 5 */
   diffuseColor *= sampledDiffuseColor; }`);
-  }, 'facDepth3');
+  }, 'facDepth4' + (F.spec.vary ? 'v' : ''));
 }
 
 /* ---- step 4 (2026-12-21): what really stands out of the wall, as geometry (static; see facadeFlush for how they are drawn).
@@ -136,6 +158,9 @@ function facadeShade(g, w, h, F, kind) {
 }
 /* step 8: building() in props.js, the block every other town is made of (회령, 무산, 수도, 평양, 인천), gets the same windows */
 function facadeOld(m) { if (!m.userData.facade) { m.userData.facade = { kind: 'old', spec: FACADE.old, mask: facadeMask('old') }; facadeDepth(m); } return m; }
+function facadeGs(m, brick) { if (!m.userData.facade) { m.userData.facade = { kind: 'gs', spec: brick ? { ...FACADE.gs, reveal: 0x8c5a48 } : FACADE.gs, mask: facadeMask('gs') }; facadeDepth(m); } return m; }
+/* whole bays to a wall (a window is never cut in two at a corner), and an offset of whole tiles, so every house draws its own windows */
+function facadeBays(g, w, d, tile, id) { const uv = g.attributes.uv, X = Math.max(1, Math.round(w / tile)) * tile / w, Z = Math.max(1, Math.round(d / tile)) * tile / d; for (let i = 0; i < uv.count; i++) { const f = i >> 2; if (f === 2 || f === 3) continue; uv.setXY(i, uv.getX(i) * (f < 2 ? Z : X) + id % 61 + f * 7, uv.getY(i) + (id * 7) % 53); } return g; }
 /* step 6: the standing-out pieces are boxes of one material, instanced by 120 m cell of the map: a cell out of view is not drawn (in
    the shadow pass too), nor one past 300 m, where a band is under a pixel and the shade baked under it carries the line on */
 let FACQ = null, FACBOX = null;

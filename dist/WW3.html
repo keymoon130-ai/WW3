@@ -17826,18 +17826,17 @@ function gsFacadeTex(kind) {
       if (kind === 'tile') { c.strokeStyle = 'rgba(120,100,80,.25)'; for (let y = 0; y < h; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } for (let x = 0; x < w; x += 32) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } }
       // rain streaks from the sills
       for (let i = 0; i < 5; i++) { const x = rand(0, w), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(60,55,50,.18)'); g.addColorStop(1, 'rgba(60,55,50,0)'); c.fillStyle = g; c.fillRect(x, rand(0, h * 0.5), rand(2, 6), h); } }
-    // one window per bay: frame, glass, sometimes the security grille, sometimes blown out
-    const wx = 70, wy = 70, ww = 116, wh = 96; const broke = Math.random() < 0.25;
+    // one window per bay: the frame and two sliding sashes; what is behind the glass, the grille, the broken ones: world/facade.js, window by window
+    const wx = 70, wy = 70, ww = 116, wh = 96, sash = Math.random() < 0.3 ? '#8a6a4a' : '#d4d8da', mid = Math.random() < 0.5 ? 0 : 3;
     c.fillStyle = brick ? '#d8d4cc' : '#9a9a96'; c.fillRect(wx - 6, wy - 6, ww + 12, wh + 12);
-    c.fillStyle = broke ? '#141210' : '#46525c'; c.fillRect(wx, wy, ww, wh);
-    if (!broke) { c.fillStyle = 'rgba(200,220,235,.28)'; c.fillRect(wx, wy, ww, 10); c.fillStyle = '#c8ccce'; c.fillRect(wx + ww / 2 - 2, wy, 4, wh); c.fillStyle = 'rgba(230,225,210,.55)'; c.fillRect(wx + 4, wy + 12, ww / 2 - 10, wh - 18); }
-    if (Math.random() < 0.5) { c.strokeStyle = '#2a2c2e'; c.lineWidth = 2; for (let x = wx + 8; x < wx + ww; x += 12) { c.beginPath(); c.moveTo(x, wy - 4); c.lineTo(x, wy + wh + 4); c.stroke(); } }
+    c.fillStyle = '#46525c'; c.fillRect(wx, wy, ww, wh); c.fillStyle = 'rgba(200,220,235,.2)'; c.fillRect(wx, wy, ww, 10);
+    c.fillStyle = sash; c.fillRect(wx, wy, ww, 4); c.fillRect(wx, wy + wh - 5, ww, 5); c.fillRect(wx, wy, 4, wh); c.fillRect(wx + ww - 4, wy, 4, wh); c.fillRect(wx + ww / 2 - 4 + mid, wy, 7, wh); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(wx + ww / 2 + 3 + mid, wy + 4, 1.5, wh - 9);
     c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(wx - 8, wy + wh + 6, ww + 16, 6); // the sill's shadow
-    if (broke) { c.fillStyle = 'rgba(20,18,16,.45)'; c.fillRect(wx - 12, wy - 30, ww + 24, 30); } // soot over a burnt-out window
   });
 }
 const GS_WALLS = ['brick', 'brick', 'brick2', 'white', 'white', 'cream', 'grey', 'tile', 'mint'];
-const GS_WM = {}; const gsWallMat = (k) => GS_WM[k] ||= new THREE.MeshStandardMaterial({ map: gsFacadeTex(k), roughness: 0.9 });
+const GS_WM = {}; const gsWallMat = (k) => GS_WM[k] ||= facadeGs(new THREE.MeshStandardMaterial({ map: gsFacadeTex(k), roughness: 0.9 }), k.startsWith('brick'));
+const gsWallPlain = (k) => GS_WM['p' + k] ||= new THREE.MeshStandardMaterial({ map: gsFacadeTex(k), roughness: 0.9 }); /* for pieces of wall: no windows in them */
 const GS_M = {
   roof: () => mat('gsroofg', { color: 0x5f7f4e, rough: 0.85 }), roofW: () => mat('gsroofgw', { color: 0x768a64, rough: 0.9 }),
   para: () => mat('gspara', { color: 0xd9d5cb, rough: 0.9, map: 'concrete' }), paraB: () => mat('gsparab', { color: 0x9a5640, rough: 0.9, map: 'brick' }),
@@ -17865,7 +17864,7 @@ function gsHouse(x0, z0, x1, z1, o = {}) {
   const w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2; if (w < 3.2 || d < 3.2) return null;
   const y = Math.min(G.groundAt(x0, z1), G.groundAt(x1, z1), G.groundAt(x0, z0), G.groundAt(x1, z0)) - 0.15; // sunk into the slope, never floating
   const fl = o.fl ?? (w * d < 40 ? randi(1, 2) : pick([2, 2, 2, 3, 3, 3, 4])), h = fl * 3.0 + 0.3, wk = o.wall || pick(GS_WALLS), wm = gsWallMat(wk);
-  const body = addBox(x, y, z, w, h, d, wm, { tile: 3, collide: o.collide !== false });
+  const body = addBox(x, y, z, w, h, d, wm, { tile: 3, collide: o.collide !== false }); facadeBays(body.geometry, w, d, 3, Math.floor(Math.abs(x * 7.3 + z * 3.1)));
   const top = y + h; const info = { x0, z0, x1, z1, x, z, y, top, fl, w, d, flat: true, wk };
   const roofKind = o.roof || (Math.random() < 0.72 ? 'flat' : Math.random() < 0.75 ? 'tin' : 'tinR');
   if (roofKind === 'flat') {
@@ -17889,7 +17888,7 @@ function gsHouse(x0, z0, x1, z1, o = {}) {
     // a low-pitched corrugated tin roof over a parapet-less house: the blue (or rusty red) roofs that dot the town
     const rm = roofKind === 'tin' ? GS_M.tin() : GS_M.tinR(), pitch = 0.2, along = w >= d, half = (along ? d : w) / 2 + 0.4, slope = half / Math.cos(pitch);
     for (const s of [-1, 1]) { if (along) addMesh(boxGeo(w + 0.8, 0.1, slope, 2), rm, x, top + Math.tan(pitch) * half / 2, z + s * half / 2, { rot: [s * pitch, 0, 0] }); else addMesh(boxGeo(slope, 0.1, d + 0.8, 2), rm, x + s * half / 2, top + Math.tan(pitch) * half / 2, z, { rot: [0, 0, -s * pitch] }); }
-    if (along) for (const s of [-1, 1]) addMesh(new THREE.CylinderGeometry(0.01, Math.tan(pitch) * half, 0.1, 3), wm, x + s * w / 2, top + Math.tan(pitch) * half / 2, z, { rot: [0, 0, s * Math.PI / 2], cast: false });
+    if (along) for (const s of [-1, 1]) addMesh(new THREE.CylinderGeometry(0.01, Math.tan(pitch) * half, 0.1, 3), gsWallPlain(wk), x + s * w / 2, top + Math.tan(pitch) * half / 2, z, { rot: [0, 0, s * Math.PI / 2], cast: false });
     info.flat = false;
   }
   if (o.far) return info;
@@ -22137,6 +22136,7 @@ const FACADE = (() => {
   S.shop = { px: [512, 192], win: bays(4, 1, 128, 0, 8, 70, 112, 110), frame: 3, depth: 0.35, reveal: 0x5a5c5e, room: [4, 1, 7] };
   S.fins = { px: [128, 128], win: [], frame: 0, depth: 0.5, fins: { step: 16, w: 9 }, reveal: 0xd8d8d4 };           /* the fins stand proud, the glass behind */
   S.old = { px: [128, 128], win: bays(2, 2, 64, 64, 12, 18, 40, 32), frame: 3, depth: 0.3, reveal: 0x77736c, room: [2, 2, 5], tileM: [7, 7] }; /* building() in props.js: every other town (step 8) */
+  S.gs = { px: [256, 256], win: [[70, 70, 116, 96]], frame: 6, depth: 0.24, reveal: 0xa8a59c, room: [1, 1, 3.6], tileM: [3, 3], vary: true }; /* the houses of 거진 (m9b-world.js): one window to a 3 m bay, no two alike */
   S.core = { px: [128, 128], win: [], frame: 0, depth: 0 };
   S.mall = { px: [256, 256], win: bays(1, 2, 256, 128, 0, 30, 256, 70), frame: 2, depth: 0.3, glass: true, reveal: 0xa8a49c, room: [2, 2, 8] };
   for (const k in S) S[k].tile = S[k].tileM || HGTILE[k];
@@ -22169,12 +22169,20 @@ function facadeShopMat() { const m = hgMat('fac_shop', { rough: 0.7 }); m.map = 
 function facadeDepth(m) {
   const F = m.userData.facade; if (!F || F.depthOn || !(F.spec.depth > 0)) return; F.depthOn = true;
   const depth = F.spec.depth;
-  m.userData.facDepth = { value: depth };
+  m.userData.facDepth = { value: depth }; if (F.spec.vary) m.defines = { ...m.defines, FAC_VARY: 1 };
   shaderPatch(m, (s) => {
     s.uniforms.facMask = { value: F.mask }; s.uniforms.facDepth = m.userData.facDepth; s.uniforms.facReveal = { value: new THREE.Color(F.spec.reveal || 0xb0aca4) }; const rm = F.spec.room || [0, 0, 0]; s.uniforms.facRoom = { value: new THREE.Vector3(rm[0], rm[1], rm[2]) };
     s.fragmentShader = s.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
 uniform sampler2D facMask; uniform float facDepth; uniform vec3 facReveal; uniform vec3 facRoom;
-float facHash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+float facHash(vec2 c) { return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453); }
+#ifdef FAC_VARY
+/* each window its own: blown out (jagged glass left round the frame), a curtain half drawn, a grille bolted over it. w: 0..1 across the opening */
+const vec4 FW = vec4(70.0, 90.0, 116.0, 96.0) / 256.0; /* the opening in the tile, from its lower left */
+float facBroke(vec2 c) { return step(facHash(c + 41.7), 0.2); }
+float facShard(vec2 w, vec2 c) { vec2 e = min(w, 1.0 - w); float s = w.x * 7.0 + c.x * 3.1, u = w.y * 6.0 + c.y * 1.7, z = 0.05 + 0.2 * abs(fract(s) - 0.5) * (0.4 + facHash(vec2(floor(s), c.y))), y = 0.04 + 0.2 * abs(fract(u) - 0.5) * (0.4 + facHash(vec2(floor(u), c.x))); return 1.0 - step(z, e.y) * step(y, e.x); }
+vec4 facCloth(vec2 w, vec2 c) { float h = facHash(c + 5.3), k = facHash(c + 17.9); if (h > 0.72) return vec4(0.0); float a = h < 0.1 ? 1.0 : 0.16 + 0.3 * k, b = h < 0.42 ? 0.0 : 0.14 + 0.2 * h, f = 0.012 * sin(w.y * 9.0 + k * 9.0);
+  float on = max(step(w.x + f, a), step(1.0 - w.x + f, b)); vec3 t = k < 0.35 ? vec3(0.56, 0.52, 0.43) : k < 0.6 ? vec3(0.42, 0.4, 0.4) : k < 0.8 ? vec3(0.27, 0.32, 0.36) : vec3(0.4, 0.24, 0.18); return vec4(t * (0.74 + 0.26 * sin(w.x * 58.0 + sin(w.y * 4.0 + k * 6.0) * 1.2)), on); }
+#endif`).replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   totalEmissiveRadiance += facEmit;`).replace('#include <map_fragment>', `
 vec3 facEmit = vec3(0.0);
 { vec3 p = -vViewPosition, dp1 = dFdx(p), dp2 = dFdy(p); vec2 du1 = dFdx(vMapUv), du2 = dFdy(vMapUv);
@@ -22203,15 +22211,28 @@ vec3 facEmit = vec3(0.0);
         room *= mix(1.0, 0.18, dark);
         facEmit = lit * room * vec3(0.3, 0.19, 0.09) * (0.55 + 0.45 * facHash(cell + 9.0)) * (1.0 - 0.6 * depthF) * (th == tt.y && rd.y > 0.0 ? 1.4 : 1.0); /* a lamp's warm glow, brightest on the ceiling, falling off to the back */
         float refl = lum < 0.008 ? 0.0 : pic > 0.5 ? 0.6 : 0.45;                                                           /* black panes are broken: no glass */
+#ifdef FAC_VARY
+        vec2 fc = floor(uvG), fw = (fract(uvG) - FW.xy) / FW.zw; float sash = step(0.32, gl.r), br = facBroke(fc); vec4 cl = facCloth(fw, fc); refl = 0.3;
+        if (br > 0.5) { float sh = facShard(fw, fc); refl = sh * 0.5; facEmit *= 0.0; room *= 0.16; cl.rgb *= 0.5; cl.a *= step(0.5, facHash(fc + 2.2)) * step(0.12, fw.y); }
+        room = mix(room, cl.rgb * 0.62, cl.a); facEmit = mix(facEmit, facEmit * cl.rgb, cl.a); if (sash > 0.5) { refl = 1.0; facEmit *= 0.0; }
+#endif
         sampledDiffuseColor0 = vec4(mix(room, gl.rgb, refl), 1.0); useRoom = 1.0; facEmit *= (1.0 - refl * 0.6) * (1.0 - facFar); sampledDiffuseColor0.rgb = mix(sampledDiffuseColor0.rgb, gl.rgb, facFar);
       }
     } else { reveal = 1.0; }
   }
   vec4 sampledDiffuseColor = useRoom > 0.5 ? sampledDiffuseColor0 : textureGrad(map, uvS, du1, du2);
   if (reveal > 0.5) sampledDiffuseColor.rgb = facReveal * (0.42 + 0.25 * clamp(1.0 + rn * 2.0, 0.0, 1.0)); /* the recess wall, in its own shade */
+#ifdef FAC_VARY
+  { vec2 fc = floor(vMapUv), w = (fract(vMapUv) - FW.xy) / FW.zw; float px1 = max(length(du1), length(du2)) / FW.z, br = facBroke(fc);
+    if (mk.r > 0.5 && useRoom < 0.5 && reveal < 0.5 || facFar > 0.0 && mk.r > 0.5) { vec4 cl = facCloth(w, fc); vec3 fl = mix(sampledDiffuseColor.rgb, cl.rgb * 0.5, cl.a * 0.75); fl = mix(fl, vec3(0.012), br); sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, fl, facFar > 0.0 ? facFar : 1.0); }
+    if (br > 0.5 && facHash(fc + 23.0) < 0.6 && mk.r < 0.5) { float up = w.y - 1.0, n = 0.5 + 0.5 * sin(w.x * 11.0 + fc.x) * sin(w.x * 5.0 + 2.0); sampledDiffuseColor.rgb *= 1.0 - 0.72 * step(0.0, up) * smoothstep(0.55 + 0.15 * n, 0.0, up) * smoothstep(-0.16, 0.12, w.x) * smoothstep(1.16, 0.88, w.x); } /* soot up the wall over it */
+    if (facHash(fc + 8.8) < 0.3 && w.x > -0.03 && w.x < 1.03 && w.y > -0.04 && w.y < 1.04) { float b = abs(fract(w.x * 9.0 + 0.5) - 0.5) / 9.0, r = min(abs(w.y - 0.06), min(abs(w.y - 0.5), abs(w.y - 0.94))) * FW.w / FW.z, hw = 0.0085, g = max(1.0 - smoothstep(hw, hw + px1, b), 1.0 - smoothstep(hw, hw + px1, r));
+      g = mix(g, 0.16, smoothstep(0.03, 0.09, px1)); vec3 pc = facHash(fc.xx + floor(fc.yy / 64.0) + 3.0) < 0.5 ? vec3(0.42, 0.43, 0.42) : vec3(0.05, 0.055, 0.06); sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, pc, g); facEmit *= 1.0 - g; } /* the grille, in front of the recess */
+  }
+#endif
   sampledDiffuseColor.rgb *= ao; /* step 5 */
   diffuseColor *= sampledDiffuseColor; }`);
-  }, 'facDepth3');
+  }, 'facDepth4' + (F.spec.vary ? 'v' : ''));
 }
 
 /* ---- step 4 (2026-12-21): what really stands out of the wall, as geometry (static; see facadeFlush for how they are drawn).
@@ -22252,6 +22273,9 @@ function facadeShade(g, w, h, F, kind) {
 }
 /* step 8: building() in props.js, the block every other town is made of (회령, 무산, 수도, 평양, 인천), gets the same windows */
 function facadeOld(m) { if (!m.userData.facade) { m.userData.facade = { kind: 'old', spec: FACADE.old, mask: facadeMask('old') }; facadeDepth(m); } return m; }
+function facadeGs(m, brick) { if (!m.userData.facade) { m.userData.facade = { kind: 'gs', spec: brick ? { ...FACADE.gs, reveal: 0x8c5a48 } : FACADE.gs, mask: facadeMask('gs') }; facadeDepth(m); } return m; }
+/* whole bays to a wall (a window is never cut in two at a corner), and an offset of whole tiles, so every house draws its own windows */
+function facadeBays(g, w, d, tile, id) { const uv = g.attributes.uv, X = Math.max(1, Math.round(w / tile)) * tile / w, Z = Math.max(1, Math.round(d / tile)) * tile / d; for (let i = 0; i < uv.count; i++) { const f = i >> 2; if (f === 2 || f === 3) continue; uv.setXY(i, uv.getX(i) * (f < 2 ? Z : X) + id % 61 + f * 7, uv.getY(i) + (id * 7) % 53); } return g; }
 /* step 6: the standing-out pieces are boxes of one material, instanced by 120 m cell of the map: a cell out of view is not drawn (in
    the shadow pass too), nor one past 300 m, where a band is under a pixel and the shade baked under it carries the line on */
 let FACQ = null, FACBOX = null;
@@ -25937,7 +25961,7 @@ function gbFront() {
   for (const b of R) { if (!b.flat || b === cor || b.w < 6 || k >= nm.length || Math.abs(b.x) > 48 || b.x < -9) continue; const [t, c, bgc] = nm[k++], pv = new THREE.Group(), w = Math.min(4.2, b.w * 0.6); pv.position.set(b.x - w / 2, b.top + 0.86, b.z1 + 0.1); const q = new THREE.Mesh(new THREE.BoxGeometry(w, 0.8, 0.12), mat('gbSg' + k, { color: new THREE.Color(bgc).getHex(), rough: 0.6 })); q.position.set(w / 2, -0.4, 0); q.castShadow = true; pv.add(q); const f = new THREE.Mesh(new THREE.PlaneGeometry(w * 0.86, 0.62), surText('gbSt' + k, t, 512, 80, 'bold 66px Arial, sans-serif', c)); f.position.set(w / 2, -0.4, 0.065); pv.add(f); G.world.add(pv); F.signs.push({ x: b.x, z: b.z1, y: b.top + 0.5, pv, w }); }
   if (cor) { const b = cor, y0 = b.y + (b.top - b.y > 8 ? 3.75 : 3.4), H = b.top - y0, nx = Math.max(5, Math.round(b.w / 0.95)), ny = Math.max(3, Math.round(H / 0.8)), cw = b.w / nx, ch = H / ny, C = [], z = b.z1 + 0.2;
     const win = (i, j) => i % 3 === 1 && (j % 4 === 1 || j % 4 === 2) && j < ny - 1; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if (!win(i, j)) C.push({ p: v3(b.x0 + (i + 0.5) * cw, y0 + (j + 0.5) * ch, z), i, j });
-    F.wall = gbBits(boxGeo(cw * 1.002, ch * 1.002, 0.36, 3), gsWallMat(b.wk), C.map((c) => (c.c = 0xffffff, c)), { r: 0.2, dirty: [0.4, 0.37, 0.33].map((v) => v * rand(0.95, 1.05)) }); Object.assign(F, { nx, ny, y0, H, z });
+    F.wall = gbBits(boxGeo(cw * 1.002, ch * 1.002, 0.36, 3), gsWallPlain(b.wk), C.map((c) => (c.c = 0xffffff, c)), { r: 0.2, dirty: [0.4, 0.37, 0.33].map((v) => v * rand(0.95, 1.05)) }); Object.assign(F, { nx, ny, y0, H, z });
     const T = canvasTex(256, 256, (c, W, Q) => { c.fillStyle = '#12100e'; c.fillRect(0, 0, W, Q); for (let i = 0; i < 500; i++) { c.fillStyle = `rgba(${randi(30, 90)},${randi(26, 74)},${randi(20, 60)},.3)`; c.fillRect(rand(0, W), rand(0, Q), rand(2, 26), rand(1, 9)); } c.fillStyle = '#6d675c'; for (const y of [84, 170]) { c.fillRect(0, y, W, 11); c.fillStyle = '#3a342c'; for (let i = 0; i < 30; i++) c.fillRect(rand(0, W), y + 8, 1.5, rand(8, 28)); c.fillStyle = '#6d675c'; } c.fillStyle = '#4a4238'; for (const x of [60, 176]) c.fillRect(x, 0, 9, Q); });
     const q = new THREE.Mesh(new THREE.PlaneGeometry(b.w - 0.06, H), new THREE.MeshStandardMaterial({ map: T, roughness: 1 })); q.position.set(b.x, y0 + H / 2, b.z1 + 0.055); G.world.add(q);
     const gl = new THREE.InstancedMesh(new THREE.PlaneGeometry(cw, ch), mat('gbGlass', { color: 0x1c262c, rough: 0.15, metal: 0.4 }), nx * ny), M = new THREE.Matrix4(); let n = 0; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if (win(i, j)) gl.setMatrixAt(n++, M.makeTranslation(b.x0 + (i + 0.5) * cw, y0 + (j + 0.5) * ch, z + 0.05)); gl.count = n; gl.frustumCulled = false; G.world.add(gl); F.glass = gl; }

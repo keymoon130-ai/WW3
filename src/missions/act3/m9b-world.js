@@ -63,18 +63,17 @@ function gsFacadeTex(kind) {
       if (kind === 'tile') { c.strokeStyle = 'rgba(120,100,80,.25)'; for (let y = 0; y < h; y += 16) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } for (let x = 0; x < w; x += 32) { c.beginPath(); c.moveTo(x, 0); c.lineTo(x, h); c.stroke(); } }
       // rain streaks from the sills
       for (let i = 0; i < 5; i++) { const x = rand(0, w), g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(60,55,50,.18)'); g.addColorStop(1, 'rgba(60,55,50,0)'); c.fillStyle = g; c.fillRect(x, rand(0, h * 0.5), rand(2, 6), h); } }
-    // one window per bay: frame, glass, sometimes the security grille, sometimes blown out
-    const wx = 70, wy = 70, ww = 116, wh = 96; const broke = Math.random() < 0.25;
+    // one window per bay: the frame and two sliding sashes; what is behind the glass, the grille, the broken ones: world/facade.js, window by window
+    const wx = 70, wy = 70, ww = 116, wh = 96, sash = Math.random() < 0.3 ? '#8a6a4a' : '#d4d8da', mid = Math.random() < 0.5 ? 0 : 3;
     c.fillStyle = brick ? '#d8d4cc' : '#9a9a96'; c.fillRect(wx - 6, wy - 6, ww + 12, wh + 12);
-    c.fillStyle = broke ? '#141210' : '#46525c'; c.fillRect(wx, wy, ww, wh);
-    if (!broke) { c.fillStyle = 'rgba(200,220,235,.28)'; c.fillRect(wx, wy, ww, 10); c.fillStyle = '#c8ccce'; c.fillRect(wx + ww / 2 - 2, wy, 4, wh); c.fillStyle = 'rgba(230,225,210,.55)'; c.fillRect(wx + 4, wy + 12, ww / 2 - 10, wh - 18); }
-    if (Math.random() < 0.5) { c.strokeStyle = '#2a2c2e'; c.lineWidth = 2; for (let x = wx + 8; x < wx + ww; x += 12) { c.beginPath(); c.moveTo(x, wy - 4); c.lineTo(x, wy + wh + 4); c.stroke(); } }
+    c.fillStyle = '#46525c'; c.fillRect(wx, wy, ww, wh); c.fillStyle = 'rgba(200,220,235,.2)'; c.fillRect(wx, wy, ww, 10);
+    c.fillStyle = sash; c.fillRect(wx, wy, ww, 4); c.fillRect(wx, wy + wh - 5, ww, 5); c.fillRect(wx, wy, 4, wh); c.fillRect(wx + ww - 4, wy, 4, wh); c.fillRect(wx + ww / 2 - 4 + mid, wy, 7, wh); c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(wx + ww / 2 + 3 + mid, wy + 4, 1.5, wh - 9);
     c.fillStyle = 'rgba(0,0,0,.12)'; c.fillRect(wx - 8, wy + wh + 6, ww + 16, 6); // the sill's shadow
-    if (broke) { c.fillStyle = 'rgba(20,18,16,.45)'; c.fillRect(wx - 12, wy - 30, ww + 24, 30); } // soot over a burnt-out window
   });
 }
 const GS_WALLS = ['brick', 'brick', 'brick2', 'white', 'white', 'cream', 'grey', 'tile', 'mint'];
-const GS_WM = {}; const gsWallMat = (k) => GS_WM[k] ||= new THREE.MeshStandardMaterial({ map: gsFacadeTex(k), roughness: 0.9 });
+const GS_WM = {}; const gsWallMat = (k) => GS_WM[k] ||= facadeGs(new THREE.MeshStandardMaterial({ map: gsFacadeTex(k), roughness: 0.9 }), k.startsWith('brick'));
+const gsWallPlain = (k) => GS_WM['p' + k] ||= new THREE.MeshStandardMaterial({ map: gsFacadeTex(k), roughness: 0.9 }); /* for pieces of wall: no windows in them */
 const GS_M = {
   roof: () => mat('gsroofg', { color: 0x5f7f4e, rough: 0.85 }), roofW: () => mat('gsroofgw', { color: 0x768a64, rough: 0.9 }),
   para: () => mat('gspara', { color: 0xd9d5cb, rough: 0.9, map: 'concrete' }), paraB: () => mat('gsparab', { color: 0x9a5640, rough: 0.9, map: 'brick' }),
@@ -102,7 +101,7 @@ function gsHouse(x0, z0, x1, z1, o = {}) {
   const w = x1 - x0, d = z1 - z0, x = (x0 + x1) / 2, z = (z0 + z1) / 2; if (w < 3.2 || d < 3.2) return null;
   const y = Math.min(G.groundAt(x0, z1), G.groundAt(x1, z1), G.groundAt(x0, z0), G.groundAt(x1, z0)) - 0.15; // sunk into the slope, never floating
   const fl = o.fl ?? (w * d < 40 ? randi(1, 2) : pick([2, 2, 2, 3, 3, 3, 4])), h = fl * 3.0 + 0.3, wk = o.wall || pick(GS_WALLS), wm = gsWallMat(wk);
-  const body = addBox(x, y, z, w, h, d, wm, { tile: 3, collide: o.collide !== false });
+  const body = addBox(x, y, z, w, h, d, wm, { tile: 3, collide: o.collide !== false }); facadeBays(body.geometry, w, d, 3, Math.floor(Math.abs(x * 7.3 + z * 3.1)));
   const top = y + h; const info = { x0, z0, x1, z1, x, z, y, top, fl, w, d, flat: true, wk };
   const roofKind = o.roof || (Math.random() < 0.72 ? 'flat' : Math.random() < 0.75 ? 'tin' : 'tinR');
   if (roofKind === 'flat') {
@@ -126,7 +125,7 @@ function gsHouse(x0, z0, x1, z1, o = {}) {
     // a low-pitched corrugated tin roof over a parapet-less house: the blue (or rusty red) roofs that dot the town
     const rm = roofKind === 'tin' ? GS_M.tin() : GS_M.tinR(), pitch = 0.2, along = w >= d, half = (along ? d : w) / 2 + 0.4, slope = half / Math.cos(pitch);
     for (const s of [-1, 1]) { if (along) addMesh(boxGeo(w + 0.8, 0.1, slope, 2), rm, x, top + Math.tan(pitch) * half / 2, z + s * half / 2, { rot: [s * pitch, 0, 0] }); else addMesh(boxGeo(slope, 0.1, d + 0.8, 2), rm, x + s * half / 2, top + Math.tan(pitch) * half / 2, z, { rot: [0, 0, -s * pitch] }); }
-    if (along) for (const s of [-1, 1]) addMesh(new THREE.CylinderGeometry(0.01, Math.tan(pitch) * half, 0.1, 3), wm, x + s * w / 2, top + Math.tan(pitch) * half / 2, z, { rot: [0, 0, s * Math.PI / 2], cast: false });
+    if (along) for (const s of [-1, 1]) addMesh(new THREE.CylinderGeometry(0.01, Math.tan(pitch) * half, 0.1, 3), gsWallPlain(wk), x + s * w / 2, top + Math.tan(pitch) * half / 2, z, { rot: [0, 0, s * Math.PI / 2], cast: false });
     info.flat = false;
   }
   if (o.far) return info;
