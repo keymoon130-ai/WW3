@@ -39,7 +39,7 @@ function hgRoute() {
       /* the old centre's frontage stands back 30 m from the middle (2026-12-17: at 24.5 the street was too tight to fly down — 세종대로 is near 100 m kerb to kerb), its pavement widened to meet it */
       const f0 = city ? 30 : 24.5, off = row === 0 ? f0 + d / 2 : f0 + 34 + rand(4, 12) + d / 2; const p = rtAt(sc, k * off);
       if (rtDist(p.x, p.z) < off - 2 || railNear(p.x, p.z, Math.max(w, d) / 2)) continue;
-      const h = row === 0 ? (city ? rand(28, 90) : rand(14, 40)) : (city ? rand(60, 130) : rand(30, 80)); const kind = h > 55 ? (rnd() < 0.7 ? 'glass' : 'mid') : pick(['mid', 'mid', 'apt']);
+      const h = hzH(p.x, p.z, rnd()); const kind = hzKind(h, rnd(), row === 1);
       hgBuildingR(p.x, p.z, w, d, h, kind, { shops: row === 0 && kind !== 'apt', v: randi(0, 4), smoke: rnd() < 0.12 }, p.yaw); } }
 }
 /* ---------- 서울역: the 1925 station (brick, copper dome) on its forecourt, the new station and mall over the tracks behind,

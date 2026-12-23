@@ -323,7 +323,7 @@ defMission({
   introVideo: { file: 'm7-intro.mp4', black: 1.4, fade: 2.2, hold: 4 }, // emergency broadcast, before the title card
   bounds: [-3600, -7400, 1400, 700],
   build(S) {
-    hgCity({ gate: 'burn', tower63: 'burn', sejong: 'burn' });
+    k8Ready(); chReady(); hgCity({ gate: 'burn', tower63: 'burn', sejong: 'burn' });
     m7Roof(); /* the station roof solid from the start: we are put down on it from the helicopter (before, it was only made solid after we were already standing there) */
     /* the city behind the avenue, filled out to ~520 m (it read as an empty plain past the first row): kept clear round the 서울역 LZ,
        the 용산역 square we fight over and 노량진; kept low where the helicopter flies the line and comes in to the roof */
@@ -672,6 +672,7 @@ defMission({
         { const g = hgPath(1060, 10), k2 = new Vehicle('tank', g.x, g.z, { team: 'ally', armed: true, invuln: true, speed: 0, reload: 5, range: 300 }); k2.yaw = 0; k2.m.root.rotation.y = 0; k2.path = null;
           S.until(() => qm() < 1020).then(() => { S.later(1.5, () => { m7Lose(k2, 1); S.later(0.8, () => S.say('윤하린 중사', '후방 K2 피격! 다리 북단 뚫립니다!', { dur: 2.4 })); }); }); }
         S.until(() => qm() < 1500).then(() => m7Engineers(S, mine));
+        S.until(() => qm() < -20).then(() => m7ChCome(v3(0, 0, 470), 2.5)); /* the last helicopter sets out: down on the road about as we pull up */
         let bh = null; S.until(() => qm() < 960).then(() => { bh = m7BridgeHelis(S, mine); }); S.until(() => qm() < 140).then(() => bh && bh.end()); /* 한강대교: their helicopters behind us (2026-12-21) */
         m7RadioNet(S, [{ id: 'r7', when: () => mine.q < 1400 && mine.q > 300, gone: () => mine.q < 300 }, { id: 'r20', when: () => mine.q < 1000 && mine.q > -150, gone: () => mine.q < -150 }, ...['r11', 'r9', 'r17', 'r14'].map((id) => ({ id, when: null }))]);
         G.m7radio.next = G.time + 6;
@@ -694,18 +695,17 @@ defMission({
         S.radio('수송 헬기 치누크', '노량진, 여기 치누크 2-1. 한강 건넜다. 도로에 내린다, 착륙 지대 비워라!', { dur: 3.4 });
         S.later(0.9, () => squad(S, [['han', '한지운 하사', mine.pos.x - 1.2, mine.pos.z - 8.5], ['lee', '리선우 병장', mine.pos.x + 1.6, mine.pos.z - 9.5], ['yoon', '윤하린 중사', mine.pos.x - 3.2, mine.pos.z - 10.5]].map(([key, name, x, z]) => ({ key, name, x, z, o: { hold: true } }))));
         await giDismount(S, mine);
-        /* the CH-47: in low over 한강철교 from the north-west, a flare, the nose up, down on the road beyond the column */
-        const C = m7HeliObj(m7Chinook(), { yaw: Math.PI, wob: [0.35, 0.2, 0.02, 0.015] }); C.root.userData.m7heli = true; G.m7ch = C;
-        const c0 = v3(-330, 80, -300); C.root.position.copy(c0); C.yaw = Math.PI * 0.85; /* nearer and quicker: the wait for it dragged */
+        /* the CH-47 set out while we were still on 한강대교 (m7ChCome): it comes in over us as we stop, not after a wait */
+        const C = m7ChCome(LZ, CY, true);
         S.obj('수송 헬기 착륙 대기 — 시민 탑승 엄호');
-        await m7Fly(C, [c0, v3(-170, 62, -60), v3(-50, 40, 230), v3(-8, 20, 400), v3(LZ.x, CY + 6, LZ.z), v3(LZ.x, CY, LZ.z)], { speed: 48, acc: 6, dec: 3.6, faceEnd: Math.PI, faceDist: 120, endSpeed: 0.2 });
+        await C.come;
         G.m7chHov = m7Hover(C, v3(LZ.x, CY, LZ.z), Math.PI); C.calm = true; FX.dust && FX.dust(v3(LZ.x, 0.5, LZ.z), 40, [0.6, 0.56, 0.5], 3);
         /* she is solid on the ground (one ran straight through her): her sides and the nose end stand as walls, the cabin between them
            open from the ramp for the people going aboard; the tail shut while the ramp is still up */
         await S.until(() => C.root.position.y < CY + 0.15); const walls = m7ChWalls(C, true);
-        C.m.inside.visible = true; await m7ChRamp(C, true, 2.4); removeCollider(walls.pop());
+        await C.rampDown; removeCollider(walls.pop()); /* the crew let the ramp down on the way to the ground */
         /* the people who waited for the train: out of the station and up the ramp, helped in by the loadmaster; soldiers waving them on */
-        const rampEnd = () => C.root.localToWorld(v3(0, -2.4, 11.2)), inC = () => C.root.localToWorld(v3(rand(-1, 1), -1.6, rand(2, 6)));
+        const rampEnd = () => C.root.localToWorld(v3(0, -2.45, 9.2)), inC = () => C.root.localToWorld(v3(rand(-0.7, 0.7), -1.6, rand(1.5, 4.5)));
         let sent = 0; const civList = []; const civs = S.every(0.45, () => { if (sent >= 46) return true; const p = v3(-49 + rand(-1, 1), 0, rand(352, 358)); const re = rampEnd(), ic = inC(); civList.push(civ(p.x, p.z, { goTo: [re.x + rand(-1, 1), re.z + rand(0, 2)], then: [ic.x, ic.z], vanish: true, speed: rand(5, 6.6) })); sent++; });
         for (let i = 0; i < 4; i++) { const a = ally(rand(-6, 6), 450 - i * 3, { hold: true, passive: true, noShoot: true }); a.yaw = Math.PI; }
         S.later(2.6, () => S.say('윤하린 중사', '민간인 먼저! 서두르십시오, 이쪽입니다!', { dur: 2.4, act: 'beckon' }));
@@ -725,7 +725,7 @@ defMission({
         /* up the ramp into the cabin, along to the troop seats, sit; the squad and the people opposite */
         const seatsIn = m7Seated(C.m.inside, [['시민', -1.25, -1.7, 1.4, -Math.PI / 2], ['시민', -1.25, -1.7, 4.0, -Math.PI / 2], ['시민', 1.25, -1.7, 1.2, Math.PI / 2]]);
         { const r = C.root; r.updateMatrixWorld(true); const here = r.worldToLocal(P.pos.clone()); P.ride = { obj: r, off: [here.x, here.y, here.z] }; P.locked = true; P.noFire = true;
-          const segs = [P.ride.off.slice(), [0, -2.08, 9.6], [0, -1.7, 7.0], [0.6, -1.7, 3.4], [1.05, -2.1, 3.1]], y0 = P.yaw, p0 = P.pitch;
+          const segs = [P.ride.off.slice(), [0, -2.3, 8.0], [0, -1.7, 5.4], [0.6, -1.7, 3.4], [1.05, -2.1, 3.1]], y0 = P.yaw, p0 = P.pitch;
           await S.tween(3.6, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = smooth(f - i); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); P.yaw = y0 + angDiff(y0, C.yaw + (k < 0.7 ? 0 : Math.PI / 2)) * smooth(k); P.pitch = lerp(p0, -0.05, k); P.bob += 0.12; }, (k) => k);
           P.ride.off = [1.05, -2.1, 3.1]; P.locked = false; P.noFire = true; P.yawLim = null; }
         /* off as soon as the squad is in (2026-12-20 user) */
@@ -736,7 +736,7 @@ defMission({
           for (const c of walls) removeCollider(c); if (G.m7chHov) G.m7chHov.stop(); C.calm = false;
           /* straight up off the road first, level (she tipped her nose into it pulling away from the ground), then away */
           const lift = m7Hover(C, v3(LZ.x, CY + 6, LZ.z), Math.PI);
-          const seat = () => C.root.localToWorld(v3(0, 0.4, 4.0)), look = () => C.root.localToWorld(v3(0, -6, 60));
+          const seat = () => C.root.localToWorld(v3(0, -0.3, 2.3)), look = () => C.root.localToWorld(v3(0, -7, 60));
           S.later(0.2, () => S.camFov(62)); await S.cam(seat(), look(), 1.6); await S.until(() => C.pos.y > CY + 4.5); lift.stop();
           m7Fly(C, [C.pos.clone(), v3(0, 16, 478), v3(10, 70, 640), v3(60, 150, 1100), v3(140, 220, 1700)], { speed: 30, acc: 2.4 });
           G.updaters.push(() => { if (!G.cut) return true; G.cut.pos.copy(seat()); G.cut.look.copy(look()); });
@@ -763,8 +763,14 @@ defMission({
 });
 const M7 = {};
 /* the landed CH-47's body as walls (local box from the model: sides x 1.55-2.5, the nose end to z 0.5, tail z 7.4-8.2 while the ramp is up) */
+/* the CH-47: in low over 한강철교 from the north-west, a flare, the nose up, down on the road beyond the column, her ramp coming down over
+   the last metres. Called on the bridge, or (starting at 노량진) as that phase begins */
+function m7ChCome(LZ, CY, near) { /* near: a start from the checkpoint, she is already over the bank */
+  if (G.m7ch && G.m7ch.root.parent) return G.m7ch; const C = m7HeliObj(m7Chinook(), { yaw: Math.PI, wob: [0.35, 0.2, 0.02, 0.015] }); C.root.userData.m7heli = true; G.m7ch = C; const P0 = near ? [v3(-18, 25, 368)] : [v3(-330, 80, -300), v3(-170, 62, -60), v3(-50, 40, 230)]; C.root.position.copy(P0[0]); C.yaw = Math.PI * 0.85; if (near) C.sp = 17;
+  C.come = m7Fly(C, [...P0, v3(-8, 20, 400), v3(LZ.x, CY + 6, LZ.z), v3(LZ.x, CY, LZ.z)], { speed: 52, acc: 7, dec: 4.2, faceEnd: Math.PI, faceDist: 120, endSpeed: 0.8 });
+  C.rampDown = new Promise((res) => G.updaters.push(() => { if (C.root.position.y > CY + 7 || C.root.position.z < 440) return; m7ChRamp(C, true, 2.4).then(res); return true; })); return C; }
 function m7ChWalls(C, tail) { C.root.updateMatrixWorld(true); const gy = G.groundAt(C.root.position.x, C.root.position.z), top = gy + 4.6, out = [];
-  const L = [[-2.5, -1.55, -9.2, 7.6], [1.55, 2.5, -9.2, 7.6], [-2.5, 2.5, -9.2, 0.5]]; if (tail) L.push([-1.55, 1.55, 7.3, 8.2]);
+  const L = [[-2.3, -1.35, -8.5, 7.4], [1.35, 2.3, -8.5, 7.4], [-2.3, 2.3, -8.5, 0.5]]; if (tail) L.push([-1.35, 1.35, 5.4, 6.6]);
   { const lp = C.root.worldToLocal(P.pos.clone()); if (!P.ride && Math.abs(lp.x) < 2.9 && lp.z > -9.6 && lp.z < 8.6) { lp.x = lp.x < 0 ? -3.4 : 3.4; const w = C.root.localToWorld(lp); P.pos.x = w.x; P.pos.z = w.z; } } /* she came down on him: he is beside her */
   for (const [x0, x1, z0, z1] of L) { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { const p = C.root.localToWorld(v3(x, 0, z)); a = Math.min(a, p.x); b = Math.max(b, p.x); c = Math.min(c, p.z); d = Math.max(d, p.z); } out.push(addCollider(a, gy, c, b, top, d)); }
   return out; }

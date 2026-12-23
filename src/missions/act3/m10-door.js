@@ -229,9 +229,9 @@ function m10RailTown() {
   const R = m10RailZ(), out = []; let n = 0;
   const free = (x, z, w, d) => { for (const c of G.colliders) if (c.max.y > 1.5 && c.max.x > x - w / 2 - 6 && c.min.x < x + w / 2 + 6 && c.max.z > z - d / 2 - 6 && c.min.z < z + d / 2 + 6) return false; return true; };
   for (let z = R.a + 40; z > R.st + 60; z -= rand(30, 42)) for (const side of [-1, 1]) {
-    const off = side * rand(44, 64), x = m10RX(z) + off, w = rand(20, 30), d = rand(18, 26), h = rand(14, 34);
+    const off = side * rand(44, 64), x = m10RX(z) + off, w = rand(20, 30), d = rand(18, 26), h = clamp(hzH(x, z, rnd()), 13, 34);
     if (Math.abs(x - rtXatZ(z)) < 62 || !free(x, z, w, d)) continue;
-    const kind = rnd() < 0.35 ? 'apt' : 'mid'; hgBuilding(x, z, w, d, h, kind, kind === 'apt' ? { num: String(101 + (n % 9)) } : { shops: rnd() < 0.6, v: randi(0, 3), smoke: rnd() < 0.15 });
+    const kind = rnd() < 0.35 && h > 22 ? 'apt' : 'mid'; hgBuilding(x, z, w, d, h, kind, kind === 'apt' ? { num: String(101 + (n % 9)) } : { shops: rnd() < 0.6, v: randi(0, 3), smoke: rnd() < 0.15 });
     out.push({ x, z, w, d, h, side }); n++;
   }
   G.m10Town = out;
@@ -602,13 +602,11 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of ë
     const dRail = cz < HR.south && cz > HR.north ? Math.abs(cx - m10RX(cz)) : 1e9; if (dRail < 46) continue;
     let bad = false; for (let i = 0; i < ex.length; i += 3) if (Math.hypot(ex[i] - cx, ex[i + 1] - cz) < ex[i + 2]) { bad = true; break; } if (bad) continue;
     if (G.groundAt(cx, cz) < -0.2) continue;
-    const r = rnd(); let kind, w, d, h, shops = false;
-    if (dr < 130) { if (r < 0.15) { kind = 'glass'; w = rand(22, 28); d = rand(20, 26); h = rand(45, 85); } else { kind = 'mid'; w = rand(18, 27); d = rand(16, 24); h = rand(12, 32); shops = rnd() < 0.7; } }
-    else if (r < 0.55) { kind = 'apt'; const L = rand(27, 31); if (rnd() < 0.5) { w = L; d = 13; } else { w = 13; d = L; } h = rand(34, 62); }
-    else if (r < 0.92) { kind = 'mid'; w = rand(15, 24); d = rand(14, 22); h = rand(9, 22); shops = rnd() < 0.3; }
-    else { kind = 'core'; w = rand(20, 26); d = rand(20, 26); h = rand(40, 70); }
-    /* low where the aircraft works close: along the line and round the places it circles */
-    if (dRail < 160 || holds.some((p) => p && Math.hypot(p.x - cx, p.z - cz) < 230)) h = Math.min(h, rand(12, 22));
+    let h = hzH(cx, cz, rnd()), shops = false; const r = rnd();
+    /* low where the aircraft works close: along the line and round the places it circles, rising again step by step beyond */
+    h = Math.min(h, lerp(17, 130, smooth(clamp((dRail - 165) / 170, 0, 1)))); for (const p of holds) if (p) h = Math.min(h, lerp(17, 130, smooth(clamp((Math.hypot(p.x - cx, p.z - cz) - 235) / 200, 0, 1))));
+    const kind = hzKind(h, r, dr > 130); let w, d; if (kind === 'apt') { const L = rand(27, 31); if (rnd() < 0.5) { w = L; d = 13; } else { w = 13; d = L; } } else if (h > 62) { w = rand(22, 28); d = rand(20, 26); } else if (h < 13) { w = rand(11, 17); d = rand(10, 16); } else { w = rand(17, 26); d = rand(15, 24); }
+    if (kind === 'mid' && h > 9) shops = rnd() < (dr < 130 ? 0.7 : 0.3);
     if (hit(cx, cz, w, d)) continue;
     const far = dr > 220, base = shops ? 5.2 : 0, [tu, tv] = HGTILE[kind];
     if (shops) hgMesh(hgBoxUV(w, base, d, 16, 6), shopM, cx, base / 2, cz, { cast: !far });

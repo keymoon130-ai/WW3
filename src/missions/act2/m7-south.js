@@ -241,31 +241,7 @@ async function m7HeliOut(S, H, to) {
   handsSet(null); P.ride = null; G.camTilt = null; P.yawLim = null; /* the door-side limit on the view goes with the seat (it stayed on, and up on the roof we could not turn round) */ setPlayer(to.x, to.z, H.yaw + Math.PI / 2, to.y); P.locked = false; P.noFire = false; SFX.step(false); P.landV = -0.8;
 }
 
-/* ---------------- the CH-47 class tandem-rotor transport: long boxy hull, two pylons, three-bladed rotors, a rear ramp ---------------- */
-function m7Chinook() {
-  const M = vmats(0x4a5040), root = new THREE.Group(), body = new THREE.Group(); root.add(body);
-  const hull = (() => { const g = new THREE.BoxGeometry(3.7, 3.5, 15, 1, 1, 6); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), x = p.getX(i); if (y > 1) p.setX(i, x * 0.9); } g.computeVertexNormals(); return g; })();
-  mk(body, hull, M.m, 0, 0, 0); mk(body, VB(3.4, 0.3, 14.6), M.m2, 0, 1.85, 0);
-  /* the nose: a rounded cab with its glazing, the window line down the side */
-  mk(body, vg('chNose', () => new THREE.SphereGeometry(1.85, 18, 12, 0, TAU, 0, Math.PI / 2).rotateX(-Math.PI / 2).scale(1, 0.95, 0.9)), M.m, 0, 0.0, -7.5);
-  mk(body, VB(3.0, 1.0, 1.2), M.gl, 0, 0.75, -8.1, -0.45); for (const s of [-1, 1]) { mk(body, VB(0.05, 0.8, 1.2), M.gl, s * 1.68, 0.6, -7.6); for (let i = 0; i < 6; i++) mk(body, VB(0.05, 0.45, 0.45), M.gl, s * 1.86, 0.55, -5 + i * 1.6); }
-  /* pylons: low at the front, tall at the back over the engines; the engine pods either side of the aft pylon */
-  mk(body, VB(1.6, 0.9, 2.6), M.m2, 0, 2.3, -5.6); mk(body, vg('chPylA', () => { const g = new THREE.BoxGeometry(2.0, 2.6, 4.2); g.translate(0, 1.3, 0); return g; }), M.m2, 0, 1.75, 5.6);
-  for (const s of [-1, 1]) { mk(body, vg('chEng', () => { const g = new THREE.CylinderGeometry(0.55, 0.6, 3.6, 14); g.rotateX(Math.PI / 2); return g; }), M.m2, s * 1.55, 3.1, 5.2); mk(body, VC(0.45, 0.45, 0.3, 12), M.dk, s * 1.55, 3.1, 7.0, Math.PI / 2); }
-  /* sponsons with the fuel, four-wheel gear */
-  for (const s of [-1, 1]) { mk(body, VB(0.7, 0.9, 7.5), M.m, s * 2.1, -1.2, 0.8); for (const z of [-4.2, 3.6]) mk(body, vg('chWh', () => { const g = new THREE.CylinderGeometry(0.45, 0.45, 0.3, 14); g.rotateZ(Math.PI / 2); return g; }), M.rub, s * 1.5, -2.05, z); }
-  const rotors = [rotorAssembly(root, 2.95, 9.0, 3, M, -5.6), rotorAssembly(root, 4.75, 9.0, 3, M, 5.6)];
-  /* the rear ramp: hinged at the floor; open it hangs down to the ground behind */
-  const ramp = new THREE.Group(); ramp.position.set(0, -1.7, 7.5); body.add(ramp); mk(ramp, VB(3.0, 0.14, 3.2), M.m2, 0, 0, 1.6); for (const s of [-1, 1]) mk(ramp, VB(0.1, 0.4, 3.2), M.m, s * 1.45, 0.2, 1.6);
-  ramp.rotation.x = -1.45; /* shut: up in the opening */
-  /* the cabin inside: floor, red troop seats along both walls, the strip lights; shown while the ramp is down or we are inside */
-  const ins = new THREE.Group(); body.add(ins); const red = mat('chSeat', { color: 0x8a2a22, rough: 0.9 }), dk = mat('chIn', { color: 0x3a3e36, rough: 0.9 }), lamp = basicMat('chLamp', 0xffe0b0);
-  mk(ins, VB(3.4, 0.08, 14), dk, 0, -1.68, 0.4); mk(ins, VB(3.3, 0.06, 14), dk, 0, 1.6, 0.4); for (const s of [-1, 1]) { mk(ins, VB(0.06, 3.2, 14), dk, s * 1.72, 0, 0.4); mk(ins, VB(0.45, 0.08, 11), red, s * 1.4, -1.15, 0.6); mk(ins, VB(0.06, 0.6, 11), red, s * 1.66, -0.75, 0.6); }
-  mk(ins, VB(3.4, 3.2, 0.08), dk, 0, 0, -6.6); for (let z = -5.5; z < 7; z += 2.4) mk(ins, VB(0.1, 0.05, 1.2), lamp, 0, 1.55, z);
-  const mesh = { root, body, rotors, ramp, inside: ins };
-  return mesh;
-}
-function m7ChRamp(C, open, dur = 2) { const r = C.m.ramp, a0 = r.rotation.x, a1 = open ? 0.18 : -1.45; let t = 0; SFX.metal(C.pos); return new Promise((res) => G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); r.rotation.x = lerp(a0, a1, e); if (k >= 1) { res(); return true; } })); }
+function m7ChRamp(C, open, dur = 2) { const r = C.m.ramp, a0 = r.rotation.x, a1 = CH_RAMP[open ? 1 : 0]; let t = 0; SFX.metal(C.pos); return new Promise((res) => G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur), e = k * k * (3 - 2 * k); r.rotation.x = lerp(a0, a1, e); if (k >= 1) { res(); return true; } })); }
 
 /* ---------------- the rope down 용산역's glass drum ---------------- */
 /* boots and shins in the world at our feet: looking down off the rope you see them braced on the glass */

@@ -45,10 +45,10 @@ function airMan(par, M, x, y, z, ry, armed = 0) { const g = new THREE.Group(); g
   K.ball(0.2, M.suit, 0, 0.28, 0.03, 1.05, 1.45, 0.75); K.ball(0.13, M.skin, 0, 0.66, -0.03, 0.9, 1, 1); K.ball(0.155, M.helm, 0, 0.71, 0.0, 1, 0.92, 1.1); K.box(0.2, 0.06, 0.05, M.dk, 0, 0.68, -0.15);
   for (const q of [-1, 1]) { K.box(0.15, 0.15, 0.46, M.suit, q * 0.11, 0.0, -0.2); K.box(0.13, 0.42, 0.14, M.suit, q * 0.11, -0.2, -0.42); K.box(0.12, 0.09, 0.26, M.dk, q * 0.11, -0.41, -0.47); K.box(0.11, 0.34, 0.12, M.suit, q * 0.25, 0.3, -0.03, 0.35); K.box(0.1, 0.11, 0.32, M.suit, q * 0.2, 0.14, -0.22, 0.1, q * 0.4); } if (armed) K.box(0.05, 0.62, 0.09, M.dk, 0.02, 0.08, -0.36, 0.25, 0, 0.2); }
 /* a side picture of worn single-colour paint: panel lines at zs / ys, rivets, hatches, streaks; soot: [z0, z1, y0, y1] */
-function airPaint(key, col, { z0, zl, y0, yl, W = 2048, H = 576, zs, ys, soot, ink = 1 }) {
+function airPaint(key, col, { z0, zl, y0, yl, W = 2048, H = 576, zs, ys, soot, ink = 1, camo }) {
   if (MATS[key]) return MATS[key]; const X = (z) => (z - z0) / zl * W, Y = (y) => H - (y - y0) / yl * H, base = new THREE.Color(col);
   const t = canvasTex(W, H, (g) => {
-    g.fillStyle = '#' + base.getHexString(); g.fillRect(0, 0, W, H);
+    g.fillStyle = '#' + base.getHexString(); g.fillRect(0, 0, W, H); if (camo) camo(g, X, Y, W, H);
     g.filter = 'blur(14px)'; for (let i = 0; i < 46; i++) { g.fillStyle = Math.random() < 0.5 ? `rgba(20,20,12,${0.13 * ink})` : 'rgba(205,200,165,0.09)'; g.beginPath(); g.ellipse(rand(0, W), rand(0, H), rand(40, 130), rand(20, 60), 0, 0, TAU); g.fill(); } g.filter = 'none';
     for (let i = 0; i < 9000; i++) { g.fillStyle = Math.random() < 0.5 ? 'rgba(15,16,10,0.07)' : 'rgba(215,210,180,0.05)'; g.fillRect(rand(0, W), rand(0, H), rand(1, 4), rand(1, 3)); }
     const line = (x0, y0, x1, y1) => { g.strokeStyle = `rgba(14,15,10,${0.55 * ink})`; g.lineWidth = 1.5; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); g.strokeStyle = 'rgba(215,212,185,0.13)'; g.lineWidth = 1; g.beginPath(); g.moveTo(x0 + 1.6, y0 + 1.6); g.lineTo(x1 + 1.6, y1 + 1.6); g.stroke();

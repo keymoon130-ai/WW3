@@ -30,6 +30,7 @@ models/05c-surion.js
 models/05e-hind.js
 models/05f-blackhawk.js
 models/05g-supercobra.js
+models/05h-chinook.js
 models/05d-airkit.js
 models/05d-osprey.js
 models/06-naval.js
@@ -38,6 +39,7 @@ models/06c-burke.js
 models/06d-lcac.js
 models/07-acv.js
 models/07b-k2.js
+models/07c-k808.js
 models/08-assault-ship.js
 models/08b-makin-island.js
 models/09-transport.js
@@ -93,6 +95,7 @@ world/beach.js
 world/wake.js
 world/ridges.js
 world/seoul/02-route.js
+world/seoul/02b-heights.js
 world/seoul/03-hangang-daero.js
 world/seoul/04-landmarks.js
 world/seoul/05-city.js

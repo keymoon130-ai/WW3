@@ -559,7 +559,7 @@ defMission({
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
   bounds: [-60, GI.bank - 40, 60, 90],
   hitMul: 0.85,
-  build(S) {
+  build(S) { k8Ready();
     buildGyeongin(); G.m10aCol = null; G.m10aPush = null; G.vehWalls = true; G.strictDetour = true; // no hull ever ends up inside a noise wall, pier or building here
     squad(S, [
       { key: 'park', name: '박도현 중위', x: -4, z: 52 }, { key: 'lee', name: '리선우 병장', x: 4, z: 52 },
