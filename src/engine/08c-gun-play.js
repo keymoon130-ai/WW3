@@ -34,7 +34,7 @@ function gunPlay(kind, pos, wid) {
   const rate = 0.97 + 0.06 * GUNSYN.rnd(), v = d.i = (d.i + 1) % 3;
   const play = (b, gain, lp) => { if (gain < 0.004) return; const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
     const gn = c.createGain(); gn.gain.value = gain; let head = s; if (lp < 17000) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; s.connect(fl); head = fl; } head.connect(gn);
-    voiceOut(gn, sp.pan, pos ? 0.22 : 0.1); s.start(t0); /* (not in AU.voices: each gun keeps its own cap of 8, and a street fight held the shared count at its cap, so a launch or a blast went silent) */ const L = { s, gn }; d.live.push(L); s.onended = () => { const i = d.live.indexOf(L); if (i >= 0) d.live.splice(i, 1); }; };
+    voiceOut(gn, sp.pan, pos ? 0.22 : 0.1); s.start(t0); /* (not in AU.vl: each gun keeps its own cap of 8, and a street fight held the shared count at its cap, so a launch or a blast went silent) */ const L = { s, gn }; d.live.push(L); s.onended = () => { const i = d.live.indexOf(L); if (i >= 0) d.live.splice(i, 1); }; };
   while (d.live.length >= 8) { const o = d.live.shift(); try { o.gn.gain.setTargetAtTime(0, c.currentTime, 0.02); o.s.stop(c.currentTime + 0.12); } catch (e) {} }
   play(near[v], g * (1 - kf), Math.max(sp.lp, GUN_NOFAR[id] ? 600 : 2500)); if (kf > 0) play(far[v], g * kf * 1.5, 18000);
   return true;

@@ -5,7 +5,9 @@ function initAudio() {
   const c = new (window.AudioContext || window.webkitAudioContext)(); AU.ctx = c;
   AU.master = c.createGain(); AU.master.gain.value = SET.vol; AU.master.connect(c.destination);
   /* AU.hold: everything (effects and music) passes through it, so pausing can silence the whole game at once and un-pausing bring it back */
-  AU.hold = c.createGain(); AU.hold.connect(AU.master);
+  AU.hold = c.createGain();
+  /* the last stop before the speakers: peaks are held just under full scale (a beach full of blasts went 5 dB over and crackled). The trim takes back the make-up gain the node adds by itself */
+  const lim = c.createDynamicsCompressor(), trim = c.createGain(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12; trim.gain.value = 0.77; AU.hold.connect(lim); lim.connect(trim); trim.connect(AU.master); AU.lim = trim;
   const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.connect(AU.hold);
   AU.out = comp;
   AU.sfx = c.createGain(); AU.sfx.connect(comp);
@@ -17,7 +19,7 @@ function initAudio() {
   // noise
   const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; AU.noise = nb;
   const bb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const bd = bb.getChannelData(0); let last = 0; for (let i = 0; i < bd.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = last * 3.5; } AU.brown = bb;
-  AU.voices = 0;
+  AU.vl = [];
   gunSfxBuffers(); hurtSfxBuffers();
   startAmbience();
 }
@@ -38,27 +40,39 @@ function voiceOut(g, pan, wet = 0.3, dest) {
 }
 /* a sound that must play even when the voice cap is full (our own launches): set for the calls made right now, cleared after */
 function mustNow() { AU.must = true; queueMicrotask(() => { AU.must = false; }); }
+/* the made-up sounds share 64 voices, counted at the moment the new one will be heard. When they are all in use the faintest one (faded, far, a
+   tail) gives way to a louder newcomer; a newcomer fainter than all of them stays out. (The count used to take in every sound still on its way, far
+   gunfire and falling debris above all, and turned away whatever came last: on the Incheon beach nine loud sounds in ten went missing) */
+const VOICE_CAP = 64;
+function voiceLevel(v, T) { const x = (T - v.t0) / v.dur; return x < 0 || x >= 1 ? 0 : v.grow ? v.gain : v.gain * Math.pow(0.0001 / v.gain, x); }
+function voiceRoom(gain, t = 0) {
+  if (!(gain > 0.002)) return false; const L = AU.vl, now = AU.ctx.currentTime, T = now + t + 0.004; let n = 0, w = -1, wl = Infinity;
+  for (let i = L.length - 1; i >= 0; i--) { const v = L[i]; if (v.t0 + v.dur + 0.3 < now) { L.splice(i, 1); if (w > i) w--; continue; } const l = voiceLevel(v, T); if (l < 0.002) continue; n++; if (l < wl) { wl = l; w = i; } }
+  if (n < VOICE_CAP) return true; if (wl >= gain && !AU.must) return false;
+  try { L.splice(w, 1)[0].s.stop(T); } catch (e) {} return true;
+}
+function voiceIn(s, gain, t0, dur, grow) { const v = { s, gain, t0, dur, grow }; AU.vl.push(v); s.onended = () => { const i = AU.vl.indexOf(v); if (i >= 0) AU.vl.splice(i, 1); }; }
 function noiseBurst({ t = 0, dur = 0.2, f = 1000, f2 = null, type = 'lowpass', q = 0.7, gain = 1, att = 0.002, pan = 0, wet = 0.3, brown = false, rate = 1 }) {
-  const c = AU.ctx; if (!c || (AU.voices > 48 && !AU.must)) return; const t0 = c.currentTime + t;
+  const c = AU.ctx; if (!c || !voiceRoom(gain, t)) return; const t0 = c.currentTime + t;
   const s = c.createBufferSource(); s.buffer = brown ? AU.brown : AU.noise; s.playbackRate.value = rate;
   const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t0); fl.Q.value = q; if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   s.connect(fl); fl.connect(g); voiceOut(g, pan, wet);
-  s.start(t0, rand(0, 1)); s.stop(t0 + dur + 0.05); AU.voices++; s.onended = () => AU.voices--;
+  s.start(t0, rand(0, 1)); s.stop(t0 + dur + 0.05); voiceIn(s, gain, t0, dur);
 }
 function tone({ t = 0, dur = 0.2, f = 440, f2 = null, type = 'sine', gain = 0.3, att = 0.003, pan = 0, wet = 0.15, dest }) {
-  const c = AU.ctx; if (!c || (AU.voices > 48 && !AU.must)) return; const t0 = c.currentTime + t;
+  const c = AU.ctx; if (!c || !voiceRoom(gain, t)) return; const t0 = c.currentTime + t;
   const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g); voiceOut(g, pan, wet, dest); o.start(t0); o.stop(t0 + dur + 0.05); AU.voices++; o.onended = () => AU.voices--;
+  o.connect(g); voiceOut(g, pan, wet, dest); o.start(t0); o.stop(t0 + dur + 0.05); voiceIn(o, gain, t0, dur);
 }
 /* a sweep whose loudness grows towards the end (incoming shells): osc or noise, frequency glide, swelling gain, cut off at the end */
 function swell({ t = 0, dur = 1.5, f = 1200, f2 = 300, type = 'sine', noise = false, q = 4, g0 = 0.005, g1 = 0.3, pan = 0, wet = 0.2 }) {
-  const c = AU.ctx; if (!c || (AU.voices > 48 && !AU.must)) return; const t0 = c.currentTime + t;
+  const c = AU.ctx; if (!c || !voiceRoom(g1, t)) return; const t0 = c.currentTime + t;
   let src; if (noise) { src = c.createBufferSource(); src.buffer = AU.noise; src.loop = true; } else { src = c.createOscillator(); src.type = type; src.frequency.setValueAtTime(f, t0); src.frequency.exponentialRampToValueAtTime(f2, t0 + dur); }
   let node = src; if (noise) { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q; bp.frequency.setValueAtTime(f, t0); bp.frequency.exponentialRampToValueAtTime(f2, t0 + dur); src.connect(bp); node = bp; }
   const g = c.createGain(); g.gain.setValueAtTime(g0, t0); g.gain.exponentialRampToValueAtTime(g1, t0 + dur * 0.97); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.04);
-  node.connect(g); voiceOut(g, pan, wet); src.start(t0); src.stop(t0 + dur + 0.08); AU.voices++; src.onended = () => AU.voices--;
+  node.connect(g); voiceOut(g, pan, wet); src.start(t0); src.stop(t0 + dur + 0.08); voiceIn(src, g1, t0, dur, true);
 }
 /* a jet going over: one roaring voice that follows the aircraft — doppler pitch, distance filter, and the tearing hiss right overhead */
 function jetVoice() {
