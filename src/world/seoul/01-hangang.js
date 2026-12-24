@@ -293,7 +293,7 @@ function hgBridge() {
     hgMesh(new THREE.BoxGeometry(2.6, 0.2, L), walk, sd * 17.3, 0.1, zc, { cast: false });
     // outer railing (also a collider, so nobody walks off), the inner crash barrier
     hgMesh(new THREE.BoxGeometry(0.12, 0.12, L), steel, sd * 18.55, 1.2, zc); hgMesh(new THREE.BoxGeometry(0.1, 0.1, L), steel, sd * 18.55, 0.7, zc);
-    addCollider(sd * 18.55 - 0.15, 0, HG.N, sd * 18.55 + 0.15, 1.3, 46, {});
+    addCollider(sd * 18.55 - 0.15, 0, HG.N, sd * 18.55 + 0.15, 1.3, 46, { bullet: false }); /* two rails on posts */
     hgMesh(new THREE.BoxGeometry(0.4, 0.75, L), conc, sd * 15.85, 0.37, zc); addCollider(sd * 15.85 - 0.2, 0, HG.N, sd * 15.85 + 0.2, 0.75, 46, {});
   }
   hgMesh(new THREE.BoxGeometry(0.9, 0.95, L), conc, 0, 0.47, zc); hgMesh(new THREE.BoxGeometry(0.8, 1.2, L), conc, 0, -0.65, zc); addCollider(-0.45, 0, HG.N, 0.45, 0.95, 46, {});

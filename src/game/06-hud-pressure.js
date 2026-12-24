@@ -117,6 +117,7 @@ function updateHUD(dt) {
   hud.nvg.hidden = !G.nvg; canvas.classList.toggle('nvg', !!G.nvg);
   const under = G.waterY > -900 && camera.position.y < G.waterY + 0.05 && !(G.onDeck && G.onDeck(camera.position)); $('underwater').style.opacity = under ? 1 : 0;
   if (G.ringT > 0) { G.ringT -= dt; hud.ring.style.opacity = clamp(G.ringT / 2.5, 0, 0.8); if (!G.ringSnd) { SFX.ring(2.5); G.ringSnd = true; } } else { hud.ring.style.opacity = 0; G.ringSnd = false; }
+  SCR.hud = Math.max(Math.min(0.85, G.supp) * 1.5, G.ringT > 0 ? clamp(G.ringT / 2.5, 0, 0.8) * 2 : 0); /* the blur that goes with both, in the renderer (02) */
   // interactables focus
   G.focusIt = null; let bd = 99;
   if (!G.cut && P.alive && !P.frozen) {

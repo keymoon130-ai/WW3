@@ -401,7 +401,7 @@ function gsStairHouse() {
   addBox((lx0 + x0 + 1.0) / 2, H - 0.12, zT + 0.7, x0 + 1.0 - lx0, 0.12, 1.4, tread, { collide: false, cast: false }); addCollider(lx0, H - 0.3, zT, x0 + 0.2, H, zT + 1.4);
   addBox(x0 + 0.6, top, zT + 0.7, 0.8, 0.5, 1.4, tread, { collide: false, cast: false }); addCollider(x0 + 0.2, top, zT, x0 + 1.0, top + 0.5, zT + 1.4);
   // rails you can't step off: the outer side of flight 1 and the landing, the outer side of flight 2, the far end of the top landing
-  addCollider(lx0, g + 0.7, zA - 0.12, xS, H + 1.1, zA); addCollider(lx0 - 0.12, h1, zA, lx0, H + 1.1, zT + 1.4); addCollider(lx0, H, zT + 1.4, x0 + 0.2, H + 1.1, zT + 1.52);
+  addCollider(lx0, g + 0.7, zA - 0.12, xS, H + 1.1, zA, { bullet: false }); addCollider(lx0 - 0.12, h1, zA, lx0, H + 1.1, zT + 1.4, { bullet: false }); addCollider(lx0, H, zT + 1.4, x0 + 0.2, H + 1.1, zT + 1.52, { bullet: false });
   for (const [px, pz, py] of [[lx0, zA, h1], [x0 - 0.1, zA, h1], [lx0, zS, h1], [lx0, zT, H], [lx0, zT + 1.4, H], [lx0, (zS + zT) / 2, (h1 + H) / 2], [(x0 + xS) / 2, zA, (g + h1) / 2]]) addBox(px, g, pz, 0.12, py + 0.96 - g, 0.12, steel, { collide: false });
   G.gsStair = { top, g, h1, H, roof: [x0 + 3, zT + 0.7], path: [[xS + 0.8, -430.9], [x0 + 0.4, -430.9], [lx0 + 0.9, -430.4], [lx0 + 0.9, zT - 0.3], [lx0 + 0.9, zT + 0.7], [x0 + 0.6, zT + 0.7], [x0 + 3, zT + 0.7]] };
 }

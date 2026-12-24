@@ -52,7 +52,9 @@ function ygTex() {
 /* an airliner: lathe fuselage, swept wings, two engines under them, the fin; 'burnt' leaves a black shell broken at the wing root */
 function ygAirliner(x, z, yaw, o = {}) {
   const L = 73.9, R = 3.1, burnt = !!o.burnt, g = makeAirliner(o.al || 'ke', { burnt, broken: o.broken }).root, y = YG.land + (burnt ? 3.5 : 5.62); g.position.set(x, y, z); g.rotation.order = 'YXZ'; g.rotation.y = yaw; if (burnt) g.rotation.z = o.tilt ?? 0.05; G.staticRoot.add(g);
-  const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw)); addCollider(x - (R * c + L / 2 * s), YG.land, z - (R * s + L / 2 * c), x + (R * c + L / 2 * s), YG.land + (burnt ? 6.6 : 8.7), z + (R * s + L / 2 * c));
+  { /* the fuselage in short lengths along its own line (one box round it stood in the air metres off the side of a turned aircraft); under the belly rounds pass, people do not */
+    const n = 20, d = L / n / 2, c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw)), ex = R * 0.94 * c + d * s, ez = R * 0.94 * s + d * c, belly = burnt ? 0 : 2.55, top = YG.land + (burnt ? 6.6 : 8.7);
+    for (let i = 0; i < n; i++) { const q = -L / 2 + (2 * i + 1) * d, px = x + Math.sin(yaw) * q, pz = z + Math.cos(yaw) * q; addCollider(px - ex, YG.land + belly, pz - ez, px + ex, top, pz + ez, {}); if (belly) addCollider(px - ex, YG.land, pz - ez, px + ex, YG.land + belly, pz + ez, { bullet: false }); } }
   if (o.fire) { for (let i = 0; i < 3; i++) { const k = rand(-0.25, 0.25); addEmitter(v3(x + Math.sin(yaw) * L * k, YG.land + 5.5, z + Math.cos(yaw) * L * k), 'fire', 2.4, 20); } addEmitter(v3(x, YG.land + 12, z), 'smoke', 6, 2.2); }
   return g;
 }
@@ -140,7 +142,8 @@ function ygPar(s, y, za, zb, parM, posts) { const L = za - zb, zc = (za + zb) / 
   const run = (x, h, w, dy, m, tile) => addMesh(boxGeo(w, h, L + 0.1, tile), m, x, ym + dy + h / 2, zc, { rot: [rx, 0, 0] });
   run(s * 14.3, 0.45, 0.5, 0, parM, 2); run(s * 14.4, 0.35, 0.3, 0.45, parM, 2); run(s * 14.45, 0.1, 0.12, 1.25, MT.metal(), 0); run(s * 14.45, 0.06, 0.06, 0.98, MT.metal(), 0);
   for (let zz = za - 0.3; zz > zb; zz -= 2.5) posts.push([s * 14.45, (ygDeckY(zz) ?? y) + 0.8, zz]);
-  for (let k = 0; k < 4; k++) { const z1 = za - k * L / 4, z2 = za - (k + 1) * L / 4, y1 = ygDeckY(z1) ?? y, y2 = ygDeckY(z2) ?? y; addCollider(s * 14.3 - 0.3, Math.min(y1, y2), z2, s * 14.45 + 0.2, Math.max(y1, y2) + 1.3, z1); } }
+  for (let k = 0; k < 4; k++) { const z1 = za - k * L / 4, z2 = za - (k + 1) * L / 4, y1 = ygDeckY(z1) ?? y, y2 = ygDeckY(z2) ?? y; addCollider(s * 14.3 - 0.3, Math.min(y1, y2), z2, s * 14.45 + 0.2, Math.max(y1, y2) + 1.3, z1, { bullet: false }); }
+  { const n = Math.max(1, Math.round(L / (Math.abs(yb - ya) > 0.4 ? 2 : 5))); for (let k = 0; k < n; k++) { const z1 = za - k * L / n, z2 = za - (k + 1) * L / n, yy = ((ygDeckY(z1) ?? y) + (ygDeckY(z2) ?? y)) / 2; addCollider(s * 14.3 - 0.25, yy - 0.3, z2, s * 14.3 + 0.25, yy + 0.8, z1, { move: false }); } } } /* the concrete stops rounds, the open rail on top of it does not */
 function ygSkyBridge() {
   const white = mat('ygbw', { color: 0xf2f2ee, rough: 0.5 }), deckM = mat('ygdeck', { map: 'road', color: 0xffffff }), cab = mat('ygcab', { color: 0xe8ebee, rough: 0.4, metal: 0.4 }), under = mat('ygdecku', { color: 0xbdbdb8, rough: 0.7 });
   const z0 = YG.br0, z1 = YG.br1, W = 29; const posts = [], parM = mat('ygparapet', { map: 'concrete', color: 0xd8d8d2, rough: 0.85 });
@@ -270,7 +273,7 @@ function ygUnderDeck() {
   addBox(U.lx - 0.35, D - 0.05, U.lz, 0.7, 0.1, 1.2, grate, { collide: false }); // the little landing at the top
   // the floor: grating right across, a rail along the open outer edge
   addBox((U.x0 + U.x1) / 2, y - 0.12, (U.z0 + U.z1) / 2, U.x1 - U.x0, 0.12, U.z0 - U.z1, ygGrateMat(), { tile: 1.3 });
-  addCollider(U.x1 - 0.04, y, U.z1, U.x1 + 0.04, y + 1.1, U.z0); addCollider(U.x0, y, U.z0 - 0.04, U.x1, y + 1.1, U.z0 + 0.04); addCollider(U.x0 - 0.04, y, U.z1, U.x0 + 0.04, y + 1.1, U.z0); ygUnderDress(y, top);
+  for (const q of [[U.x1 - 0.04, U.z1, U.x1 + 0.04, U.z0], [U.x0, U.z0 - 0.04, U.x1, U.z0 + 0.04], [U.x0 - 0.04, U.z1, U.x0 + 0.04, U.z0]]) addCollider(q[0], y, q[1], q[2], y + 1.1, q[3], { bullet: false }); /* tube rails */ ygUnderDress(y, top);
   // the girder webs running along the bridge, floor to deck, each with two low gaps; the cross-diaphragms, each with one
   const h = top - y, web = (x, za, zb) => addBox(x, y, (za + zb) / 2, 0.3, h, za - zb, steel, { collide: true, tile: 5 });
   for (const [x, gaps] of [[9.5, [-2652, -2683]], [3.5, [-2667, -2690]], [-2.5, [-2650, -2675]], [-8.5, [-2662, -2688]]]) { let za = U.z0; for (const gz of gaps) { web(x, za, gz + 0.65); za = gz - 0.65; } web(x, za, U.z1); }

@@ -155,6 +155,17 @@ function container(x, z, rot = 0, col = 0x8a3b2a, y) {
   const yy = y ?? G.groundAt(x, z); addBox(x, yy, z, 2.44, 2.6, 6.1, mat('cont' + col, { color: col, map: 'container', rough: 0.7, metal: 0.2 }), { rotY: rot, tile: 2.6 });
   if (yy < 1) coverAlong(x, z, 6, rot, 1.8, 3);
 }
+/* what stops a round is the thing itself, not one box round all of it: an object (long, turned) is cut across into cells about as long as
+   it is wide, each a collider that only stops bullets. People are kept off by a collider of their own. Returns the colliders */
+function shotCells(o, list = []) {
+  o.updateWorldMatrix(true, true); const inv = o.matrixWorld.clone().invert(), box = new THREE.Box3(), b = new THREE.Box3(), M = new THREE.Matrix4();
+  o.traverse((m) => { if (!m.isMesh || !m.visible) return; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); box.union(b.copy(m.geometry.boundingBox).applyMatrix4(M.multiplyMatrices(inv, m.matrixWorld))); });
+  if (box.isEmpty()) return list; const s = box.getSize(v3()), alongX = s.x > s.z, L = Math.max(s.x, s.z), W = Math.min(s.x, s.z), n = Math.max(1, Math.round(L / Math.max(0.6, W * 0.6)));
+  for (let i = 0; i < n; i++) { b.copy(box); const k = alongX ? 'x' : 'z'; b.min[k] = box.min[k] + i / n * L; b.max[k] = box.min[k] + (i + 1) / n * L; b.applyMatrix4(o.matrixWorld);
+    const f = 0.12 * W * Math.abs(Math.sin(2 * Math.atan2(o.matrixWorld.elements[8], o.matrixWorld.elements[10]))); /* a turned cell's box sticks out past the skin at the corners: take that off */
+    list.push(addCollider(b.min.x + f, b.min.y, b.min.z + f, b.max.x - f, b.max.y, b.max.z - f, { move: false })); }
+  return list;
+}
 function fence(x1, z1, x2, z2, h = 2) {
   const L = Math.hypot(x2 - x1, z2 - z1), rot = Math.atan2(-(z2 - z1), x2 - x1); const n = Math.ceil(L / 3);
   for (let i = 0; i <= n; i++) { const t = i / n; addBox(lerp(x1, x2, t), G.groundAt(lerp(x1, x2, t), lerp(z1, z2, t)), lerp(z1, z2, t), 0.1, h, 0.1, MT.metal(), { collide: false }); }

@@ -226,7 +226,7 @@ function giTunnel() {
     Gs.roof.forEach((pc, k) => put(pc.g, pane, pc.c.x, GT.wall + pc.c.y, zc, 'roof', k));
     Gs.rib.forEach((pc, k) => put(pc.g, blue, pc.c.x, GT.wall + pc.c.y, zc + GT.bay / 2, 'rib', k));
     for (const s of [-1, 1]) { put(wallG, wallP, s * GT.hw, GT.wall / 2, zc, 'wall', 0, s); put(postG, blue, s * GT.hw, GT.wall / 2, zc + GT.bay / 2, 'post', 0, s); put(railG, blue, s * GT.hw, GT.wall, zc, 'rail', 0, s); }
-    bays.push({ z: zc, parts, down: false }); addCollider(-GT.hw - 0.3, 0, z - GT.bay, -GT.hw + 0.3, GT.wall, z); addCollider(GT.hw - 0.3, 0, z - GT.bay, GT.hw + 0.3, GT.wall, z); }
+    bays.push({ z: zc, parts, down: false }); addCollider(-GT.hw - 0.3, 0, z - GT.bay, -GT.hw + 0.3, GT.wall, z, { bullet: false }); addCollider(GT.hw - 0.3, 0, z - GT.bay, GT.hw + 0.3, GT.wall, z, { bullet: false }); /* clear panels */ }
   // the slip road from the left, joining just past the tunnel's mouth
   const a = v3(-200, 0, -1590), b = v3(-14, 0, -1796), L = a.distanceTo(b), rot = Math.atan2(b.x - a.x, b.z - a.z); roadStrip((a.x + b.x) / 2, (a.z + b.z) / 2, 9, L, rot, undefined, { mat: MT.roadDiv(false) });
   // past the mouth the road runs on between noise walls (open on the left only where the slip road comes in), up to the bend

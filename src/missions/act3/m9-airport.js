@@ -69,6 +69,7 @@ async function icnBoardBeach(S) {
   const beach = (H2, i, x, z, at, off) => { icnCall(H2, x + off, 34, 10 + at * 7, 0); H2.sp = 34; return icnLand(S, H2, [(H2.cp).clone(), v3(x + off * 0.5, 33, -150), v3(x - 2, 26, -290), v3(x, 14, z + 62)], [x, gy(x, z), z], rand(-0.12, 0.12)); };
   const land = [beach(A.wing[0], 0, -52, -444, 0, -18), beach(H, 1, lx, lz, 13, 6), beach(A.wing[1], 2, 70, -449, 30, 22)];
   await S.say('박도현 중위', '천둥, 주목! 우리 팀이 인천공항을 뚫는다. 헬기를 타고 이동한다.', { dur: 3.4 });
+  ygHoverOut(S); /* our lift is on its way in: the hovercraft close up and go back for the second wave */
   S.radio('헬릭스 2-1', '여기 헬릭스 2-1, 해안도로 접근 중. 모래바람 조심하라.', { dur: 2.8 }); S.obj('블랙호크 접근 — 착륙지점 대기', v3(lx - 9, gy(lx, lz), lz + 1));
   for (const [i, k] of ['park', 'lee', 'yoon', 'han'].entries()) { const a = S.sq[k]; if (a && a.alive) { a.follow = null; S.route(a, [[lx - 9.5 - (i % 2) * 1.4, lz - 3 + i * 2, { run: i < 2 }]]); } }
   /* two sections of ours for the other two aircraft, up out of the dunes to where they come down */
@@ -316,7 +317,7 @@ function icnSquadAt(S, y, list, lead = true) { for (const [k] of AP_MEN) { const
 /* what the beach left behind, cleared away for a start further on */
 function icnClear() { for (const v of [...G.vehicles]) if (!v.air) v.remove(); for (const a of [...G.actors]) if (a.alive) a.remove(); }
 const icnPhases = [
-  { setup(S) { S.player(-3, -458, 0); }, async run(S) { await icnBoardBeach(S); await icnFlyIn(S); const H = G.ap.mine; await icnStepOut(S, H, T2.F3 + 0.02); await icnOut(S, H, [[-767, -1002], [-767, -998], [-768.5, -1005], [-768.5, -995]], T2.F3);
+  { setup(S) { ygHoverPark(); S.player(-3, -458, 0); }, async run(S) { await icnBoardBeach(S); await icnFlyIn(S); const H = G.ap.mine; await icnStepOut(S, H, T2.F3 + 0.02); await icnOut(S, H, [[-767, -1002], [-767, -998], [-768.5, -1005], [-768.5, -995]], T2.F3);
       S.later(1.5, () => icnLeave(S, H, [v3(-792, 26, -962), v3(-820, 60, -800), v3(-900, 110, -300)]).then(() => icnPark(H))); } },
   { setup(S) { icnClear(); G.upFloor = T2.F3; S.player(-771, -1001, -Math.PI / 2, T2.F3 + 0.1); icnSquadAt(S, T2.F3, [[-767, -1002, -1.57], [-767, -998, -1.57], [-768.5, -1005, -1.57], [-768.5, -995, -1.57]], false); }, async run(S) { await icnInside(S); } },
   { setup(S) { icnClear(); S.player(-516, -1000.6, -Math.PI / 2, T2.F1 + 0.1); icnSquadAt(S, T2.F1, [[-513.5, -1001.4, -1.57], [-516, -997.6, -1.57], [-518, -1003, -1.57], [-519, -999, -1.57]], false); }, async run(S) { await icnRunway(S); } },

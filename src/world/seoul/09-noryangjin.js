@@ -18,7 +18,7 @@ function hgNoryangjin() {
   let NYG = null;
   const B = (x0, x1, y0, y1, z0, z1, m, o = {}) => { const me = hgMesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, { dyn: o.dyn || !!NYG, cast: o.cast });
     if (NYG) NYG.g.attach(me);
-    if (o.col !== false) { me.userData.col = addCollider(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), {}); if (NYG) NYG.cols.push(me.userData.col); } return me; };
+    if (o.col !== false) { me.userData.col = addCollider(Math.min(x0, x1), y0, Math.min(z0, z1), Math.max(x0, x1), y1, Math.max(z0, z1), { bullet: o.bullet ?? m !== glass }); /* glass stops people, not rounds */ if (NYG) NYG.cols.push(me.userData.col); } return me; };
   const { z0, z1, xE, xW, lobW, FY, RY } = NY, y0r = HR.deck;
 
   // ---- the lobby: a double-height hall, the door facing the street, one long stair up the north wall ----
@@ -37,7 +37,7 @@ function hgNoryangjin() {
     for (let i = 0; i <= 10; i++) { const x = sx0 - i * (sx0 - sx1) / 10, h = FY * i / 10; B(x - 0.04, x + 0.04, h, h + 1.0, sz1 + 0.02, sz1 + 0.1, steel, { col: false, cast: false }); }
     B(sx1, sx0, 0, 0.001, sz1, sz1 + 0.15, steel, { col: false }); // (keeps the balustrade grounded visually)
     // a handrail you cannot step through: a thin collider along the balustrade, as high as the step beside it
-    for (let i = 0; i < n; i += 5) { const xa = sx0 - i * run; B(xa - run * 5, xa, 0, (i + 5) * rise + 1.0, sz1 + 0.02, sz1 + 0.14, steel, { cast: false }).visible = false; } }
+    for (let i = 0; i < n; i += 5) { const xa = sx0 - i * run; B(xa - run * 5, xa, 0, (i + 5) * rise + 1.0, sz1 + 0.02, sz1 + 0.14, steel, { cast: false, bullet: false }).visible = false; } }
 
   // ---- the first floor: the concourse slab over the lobby, the forecourt and all the tracks ----
   { const [sx0, sx1] = NY.stairX, [sz0, sz1] = NY.stairZ;

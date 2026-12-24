@@ -13,15 +13,16 @@ function crushable(x, z, kind, o = {}) {
   mergeLocal(g); /* one draw per obstacle, not one per post and coil */
   const sc = kind === 'wire' ? 1 : (o.s || 1); g.scale.setScalar(sc);
   const rx = kind === 'wire' ? (o.len || 10) / 2 : 0.8 * sc, rz = kind === 'wire' ? 0.35 : 0.8 * sc;
-  const col = addCollider(x - rx, y, z - rz, x + rx, y + 1.3 * sc, z + rz);
-  const it = { g, col, x, z, r: Math.max(rx, 1), kind, alive: true }; (G.crush = G.crush || []).push(it); if (kind !== 'wire') G.covers.push(v3(x, 0, z + 0.6 + 0.8 * sc));
+  const col = addCollider(x - rx, y, z - rz, x + rx, y + 1.3 * sc, z + rz, { bullet: kind !== 'wire' && kind !== 'hedgehog' }); /* nobody walks through it; rounds go through coils of wire, and between a hedgehog's beams */
+  const core = kind === 'hedgehog' ? addCollider(x - 0.42 * sc, y, z - 0.42 * sc, x + 0.42 * sc, y + 1.15 * sc, z + 0.42 * sc, { move: false }) : null; /* where its beams cross */
+  const it = { g, col, core, x, z, r: Math.max(rx, 1), kind, alive: true }; (G.crush = G.crush || []).push(it); if (kind !== 'wire') G.covers.push(v3(x, 0, z + 0.6 + 0.8 * sc));
   if (!G.crushOn) { G.crushOn = true; let acc = 0; G.updaters.push((dt) => { acc += dt; if (acc < 0.1) return; acc = 0;
     const movers = [...G.vehicles.filter((v) => v.alive && v.team === 'ally' && !v.air && !v.stopped && v.path && v.pi < v.path.length).map((v) => v.pos), ...(G.crushers || []).filter((c) => c.moving).map((c) => c.root.position)];
     for (const it of G.crush) { if (!it.alive) continue; for (const p of movers) { const dx = p.x - it.x, dz = p.z - it.z; if (Math.abs(dz) < 7.4 && Math.abs(dx) < it.r + 5.9) { crushIt(it, p); break; } /* knocked down before the hull reaches it, never driven through standing; wider than the hull's own corner when it stands across (about 5 m + the obstacle): short of that the obstacle, still up, held the vehicle off like a wall for good */ } } }); }
   return it;
 }
 function crushIt(it, by) {
-  it.alive = false; removeCollider(it.col);
+  it.alive = false; removeCollider(it.col); if (it.core) removeCollider(it.core);
   const p = v3(it.x, G.groundAt(it.x, it.z) + 0.5, it.z); FX.dust(p, 14, [0.62, 0.58, 0.52], 1.2); SFX.metal(p); if (it.kind === 'tooth' || it.kind === 'tetra') SFX.explosion(p, 0.25);
   const dir = v3(it.x - by.x, 0, it.z - by.z).normalize(); const g = it.g; const r0 = g.rotation.clone(); let t = 0;
   G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 0.6); g.position.x = it.x + dir.x * 2.2 * k; g.position.z = it.z + dir.z * 2.2 * k - 1.5 * k; g.rotation.x = r0.x + 1.4 * k; g.rotation.z = r0.z + 0.8 * k; g.scale.y = 1 - 0.55 * k; return k >= 1; });

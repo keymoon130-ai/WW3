@@ -698,7 +698,7 @@ defMission({
           S.later(cow ? rand(5, 14) : rand(1.0, 4.0), () => C.set(i, 'run', { path, then: 'vanish', speed: rand(1.3, 1.75) })); }
         /* my own fall: the seat goes, the world tilts, ringing, the light goes white and comes back */
         G.shake += 2.2; SFX.ring(7); duckSfx(0.25, 0.2); S.later(5, () => duckSfx(1, 4));
-        canvas.style.transition = 'filter .2s'; canvas.style.filter = 'blur(3px) brightness(1.8)'; S.later(0.4, () => { canvas.style.transition = 'filter 3s'; canvas.style.filter = 'blur(1.2px) brightness(.85)'; }); S.later(5, () => { canvas.style.filter = ''; });
+        scrFx(3, 1, 1.8, 0.2); S.later(0.4, () => scrFx(1.2, 1, 0.85, 3)); S.later(5, () => scrFx(0, 1, 1, 1));
         S.slowmo(0.35, 1.2);
         const y0 = P.yaw; await S.tween(0.7, (k) => { P.ride.off = [lerp(0, 0.3, k), lerp(-0.6, -1.15, smooth(k)), lerp(0, -0.45, k)]; P.yaw = y0 + 0.5 * smooth(k); P.pitch = lerp(0, -0.45, smooth(k)); });
         handsSet('brace');

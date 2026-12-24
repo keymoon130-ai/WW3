@@ -14,7 +14,7 @@ function openScreen(id) { menuStack.push(SCREENS.find((s) => !$(s).hidden) || 'm
 function menuBack() { const prev = menuStack.pop() || 'menu'; showScreen(prev); MENU.back = {}; }
 function toMenu() {
   G.loading = false; $('loading').hidden = true;
-  abortScripts(); eyesOff(); canvas.style.filter = ''; G.token++; G.mode = 'menu'; stopAllSounds(); G.paused = false; $('hud').hidden = true; document.body.classList.remove('cine'); G.nvg = false; canvas.classList.remove('nvg'); $('nvg').hidden = true;
+  abortScripts(); eyesOff(); scrFx(); SCR.hud = 0; G.token++; G.mode = 'menu'; stopAllSounds(); G.paused = false; $('hud').hidden = true; document.body.classList.remove('cine'); G.nvg = false; canvas.classList.remove('nvg'); $('nvg').hidden = true;
   if (document.pointerLockElement) document.exitPointerLock();
   buildMenuScene(); menuStack = []; MENU.back = {}; showScreen('menu'); $('fade').style.opacity = 0;
   if (AU.ctx) playMusic('title.mp3');

@@ -72,7 +72,45 @@ function buildPost() {
   const gr = new ShaderPass(GradeShader); gr.uniforms.uRes.value.set(w, h); comp.addPass(gr);
   Object.assign(POST, { comp, rp, ao, vp, bloom, fx, gr, on: true });
 }
+/* ---------------- the picture gone soft: a blow, ringing ears, rounds close by, coming round ----------------
+   This used to be a CSS filter on the canvas (and two backdrop-filters over it). The browser then has to build another way of putting the
+   page together the moment it goes on and take it down when it goes off: a 25-40 ms frame each time. Here the finished picture is copied,
+   made small, blurred there and laid back, with everything ready since the first frame; when nothing is soft it costs nothing.
+   scrFx(px, colour, brightness, seconds) eases to a state; SCR.hud is a blur in px asked for each frame by the HUD. */
+const SCR = { a: [0, 1, 1], b: [0, 1, 1], t0: 0, d: 0, hud: 0, on: null };
+function scrNow() { const k = SCR.d ? clamp((performance.now() - SCR.t0) / SCR.d, 0, 1) : 1, s = k * k * (3 - 2 * k); return SCR.b.map((v, i) => SCR.a[i] + (v - SCR.a[i]) * s); }
+function scrFx(blur = 0, sat = 1, bri = 1, dur = 0) { SCR.a = scrNow(); SCR.b = [blur || 0, sat, bri]; SCR.t0 = performance.now(); SCR.d = dur * 1000; }
+function scrBuild() {
+  const q = (fs, u) => new THREE.ShaderMaterial({ uniforms: u, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: fs, depthTest: false, depthWrite: false, toneMapped: false });
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), sc = new THREE.Scene(), m = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); m.frustumCulled = false; sc.add(m);
+  const V = () => ({ value: new THREE.Vector2() });
+  SCR.on = { cam, sc, m, w: 0, h: 0, rt: [],
+    down: q('uniform sampler2D t; uniform vec2 e; varying vec2 vUv; void main(){ gl_FragColor = 0.25 * (texture2D(t, vUv + e * vec2(-1.0, -1.0)) + texture2D(t, vUv + e * vec2(1.0, -1.0)) + texture2D(t, vUv + e * vec2(-1.0, 1.0)) + texture2D(t, vUv + e)); }', { t: { value: null }, e: V() }),
+    gauss: q('uniform sampler2D t; uniform vec2 d; uniform float s; varying vec2 vUv; void main(){ vec3 c = vec3(0.0); float w = 0.0, st = max(1.0, s * 0.43); for (int i = -6; i <= 6; i++) { float x = float(i) * st, k = exp(-0.5 * x * x / (s * s)); c += texture2D(t, vUv + d * x).rgb * k; w += k; } gl_FragColor = vec4(c / w, 1.0); }', { t: { value: null }, d: V(), s: { value: 1 } }),
+    lay: q('uniform sampler2D a, b; uniform float k, sat, bri; varying vec2 vUv; void main(){ vec3 c = mix(texture2D(a, vUv).rgb, texture2D(b, vUv).rgb, k); c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, sat) * bri; gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0); }', { a: { value: null }, b: { value: null }, k: { value: 0 }, sat: { value: 1 }, bri: { value: 1 } }) };
+}
+function scrSize(w, h) {
+  const T = SCR.on; T.w = w; T.h = h; if (T.shot) T.shot.dispose(); for (const r of T.rt) r.dispose();
+  T.shot = new THREE.FramebufferTexture(w, h); T.shot.minFilter = T.shot.magFilter = THREE.LinearFilter; T.shot.generateMipmaps = false;
+  T.rt = [2, 2, 4, 4].map((k) => new THREE.WebGLRenderTarget(Math.ceil(w / k), Math.ceil(h / k), { depthBuffer: false, generateMipmaps: false }));
+}
+const _scrO = new THREE.Vector2();
+function scrPass(blur, sat, bri) {
+  const T = SCR.on, w = canvas.width, h = canvas.height; if (T.w !== w || T.h !== h) scrSize(w, h);
+  renderer.copyFramebufferToTexture(_scrO, T.shot);
+  const px = blur * w / innerWidth, lv = px <= 4 ? 0 : 2, k = lv ? 4 : 2, A = T.rt[lv], B = T.rt[lv + 1], draw = (mt, to) => { T.m.material = mt; renderer.setRenderTarget(to); renderer.render(T.sc, T.cam); };
+  if (px > 0.05) {
+    T.down.uniforms.t.value = T.shot; T.down.uniforms.e.value.set(k / 4 / w, k / 4 / h); draw(T.down, A);
+    const G1 = T.gauss.uniforms; G1.s.value = Math.max(0.35, px / k); G1.t.value = A.texture; G1.d.value.set(1 / A.width, 0); draw(T.gauss, B); G1.t.value = B.texture; G1.d.value.set(0, 1 / A.height); draw(T.gauss, A); }
+  const L = T.lay.uniforms; L.a.value = T.shot; L.b.value = A.texture; L.k.value = clamp(px / 1.2, 0, 1); L.sat.value = sat; L.bri.value = bri; draw(T.lay, null);
+}
 function renderFrame(withVM) {
+  renderScene(withVM);
+  if (!SCR.on) { scrBuild(); scrPass(2, 1, 1); scrPass(8, 1, 1); return; } /* the very first frame, behind the loading screen: its programs and textures are ready from here on */
+  if (SCR.on.w !== canvas.width || SCR.on.h !== canvas.height) scrSize(canvas.width, canvas.height);
+  const [b, s, l] = scrNow(), px = Math.max(b, SCR.hud); if (px > 0.05 || s < 0.99 || Math.abs(l - 1) > 0.01) scrPass(px, s, l);
+}
+function renderScene(withVM) {
   if (postOn()) {
     if (!POST.comp) buildPost();
     POST.vp.enabled = !!withVM; POST.gr.uniforms.uTime.value = performance.now() / 1000;

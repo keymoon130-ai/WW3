@@ -35,6 +35,29 @@ function ygFallingPension(x, z) {
     for (let i = 0; i < 60; i++) particle({ x: x + rand(-8, 8), y: y0 + rand(0, 8), z: z + rand(-7, 7), vx: rand(-4, 4), vy: rand(1, 6), vz: rand(-4, 4), life: rand(2, 4), size: rand(1.5, 3), size1: rand(6, 10), alpha: 0.6, color: [0.62, 0.58, 0.52], drag: 1.4 });
     let t = 0; G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 2.2), e = k * k; grp.position.y = y0 - e * (h * 0.7); grp.rotation.z = e * 0.22; grp.rotation.x = e * 0.12; if (k >= 1) { col.max.y = y0 + h * 0.35; colliderMoved(col); for (let i = 0; i < 5; i++) rubble(x + rand(-6, 6), z + rand(-5, 5), rand(1, 1.6)); addEmitter(v3(x, y0 + 3, z), 'smoke', 3, 2.4); addEmitter(v3(x, y0 + 1, z), 'fire', 1.6, 14); return true; } }); } };
 }
+/* the hovercraft, empty, go back for the second wave: the ramp comes up first, the fans spool up and the skirt fills (she rises off the
+   sand in her own dust), she backs off the beach the way she came, swings her bow round to seaward while still sliding astern, as a craft
+   on air does, and runs out to the ships. One after another, each at her own pace. After a start at the beach they are put there first */
+const YG_HOV = [[67, -344], [116, -338], [-50, -348], [-112, -341]];
+function ygHoverPark() {
+  if (!G.ygHov || G.ygHov.tok !== G.token) G.ygHov = { tok: G.token, L: YG_HOV.map(([x, z]) => { const h = makeHover(); h.rotation.y = rand(-0.08, 0.08); h.position.set(x, Math.max(0.2, G.groundAt(x, z) + 0.3), z); h.userData.ramp.rotation.x = -2.05; for (const t of h.userData.tanks) t.root.visible = false; G.world.add(h); return h; }) };
+}
+function ygHoverOut(S) {
+  ygHoverPark(); const L = G.ygHov.L; if (L.gone) return; L.gone = true;
+  [0.4, 7.5, 3.2, 11].forEach((t0, i) => { const h = L[i]; if (!h || !h.parent) return; const u = h.userData, p = h.position, tok = G.token, y0 = p.y, yaw0 = h.rotation.y, dir = [1, -1, 1, -1][i], tR = rand(4.4, 5.4), r0 = u.ramp.rotation.x, vmax = rand(15, 18), snd = makeLoop('tilt');
+    let t = -t0, fan = 6, vz = 0, w = 0, yaw = 0, lift = 0, said = false; h.out = true;
+    G.updaters.push((dt) => { if (G.token !== tok || G.mode !== 'play') { snd.stop(); return true; } t += dt;
+      const up = clamp(t / tR, 0, 1), k = up * up * (3 - 2 * up), go = t - tR - 1.4; /* she does not stir until the ramp is home */
+      u.ramp.rotation.x = r0 * (1 - k) + (up >= 1 ? Math.exp(-(t - tR) * 5) * Math.sin((t - tR) * 22) * 0.02 : 0);
+      fan = damp(fan, t < tR - 1.2 ? 9 : go < 0 ? 24 : 34, 0.7, dt); u.fan0.rotation.z += dt * fan; u.fan1.rotation.z += dt * fan; lift = damp(lift, t > tR - 1 ? 0.5 : 0, 0.9, dt);
+      if (go > 0) { const turn = clamp((p.z + 306) / 14, 0, 1), left = Math.PI - yaw, want = turn * Math.min(0.3, left * 0.55); w = damp(w, want, 0.9, dt); yaw = Math.min(Math.PI, yaw + w * dt); /* clear of the shallows she comes about */
+        const ahead = clamp((yaw - 2.2) / 0.9, 0, 1); vz = damp(vz, lerp(yaw > 0.4 ? 6.5 : 4.6, vmax, ahead), ahead > 0 ? 0.28 : 0.42, dt); p.z += vz * dt; }
+      const wet = clamp((p.z + 338) / 18, 0, 1), gy = Math.max(0.2, G.groundAt(p.x, p.z) + 0.3); p.y = damp(p.y, lerp(gy, 0.2, wet) + lift * (1 - wet * 0.6) + Math.sin(t * 1.7 + i) * 0.05 * (0.3 + wet), 3, dt);
+      h.rotation.y = yaw0 * (1 - yaw / Math.PI) + dir * yaw; h.rotation.z = damp(h.rotation.z, dir * w * 0.12 + Math.sin(t * 1.1 + i * 2) * 0.006 * wet, 1.4, dt); h.rotation.x = damp(h.rotation.x, (go > 0 && yaw < 1 ? -0.012 : 0.01) * Math.min(1, vz / 5) + Math.sin(t * 1.4 + i) * 0.006 * wet, 1.2, dt);
+      snd.at(p, 75, 0.55 * clamp(fan / 30, 0.2, 1)); if (!said && i === 0 && t > 0.6) { said = true; S.radio('공기부양정', '램프 폐쇄. 2제대 태우러 이탈한다.', { dur: 2.2 }); }
+      if (t > tR - 1.5 && wet < 1 && p.distanceTo(camera.position) < 420 && Math.random() < dt * 30) { const s = Math.random() < 0.5 ? -1 : 1, a = h.rotation.y, lx = s * 9.5, lz = rand(-12, 13), c = Math.cos(a), q = Math.sin(a), sand = 1 - wet; particle({ x: p.x + lx * c + lz * q, y: gy + 0.2, z: p.z - lx * q + lz * c, vx: s * c * rand(4, 9), vy: rand(0.6, 2.2), vz: -s * q * rand(4, 9) + rand(-1, 1), life: rand(1.2, 2.2), size: rand(1.2, 2), size1: rand(4.5, 7), alpha: 0.32, color: [lerp(0.88, 0.7, sand), lerp(0.91, 0.64, sand), lerp(0.93, 0.52, sand)], drag: 1.3 }); }
+      if (p.z > 230 && p.distanceTo(camera.position) > 700) { snd.stop(); G.world.remove(h); return true; } }); });
+}
 /* a barricade across the road the column cannot pass until it is blown away: kept off the static mesh so it can go */
 function ygBarricade(z, o = {}) {
   const items = [], cols = [], ox = o.ox ?? 0, y = G.groundAt(ox, z);
@@ -43,7 +66,7 @@ function ygBarricade(z, o = {}) {
   for (let x = -13; x <= 13; x += 2.6) { if (Math.abs(x) < 0.6) continue; add(boxGeo(2.4, 0.9, 0.6, 2), MT.concrete(), x, y + 0.45, z); }
   for (const [x, r] of [[-8, 0.5], [7, -0.3]]) put(0, x, y + 1.6, z - 4, r); // two burnt-out buses slewed across
   for (const [x, r, k] of [[-3, 0.8, 1], [3.5, -0.6, 2]]) put(k, x, y + 0.7, z - 2.6, r);
-  cols.push(addCollider(ox - 14, y, z - 10, ox + 14, y + 3.2, z + 0.4));
+  cols.push(addCollider(ox - 14, y, z - 10, ox + 14, y + 3.2, z + 0.4, { bullet: false })); for (const m of items) shotCells(m, cols); /* nobody walks through; a round goes over the concrete and between the wrecks */
   if (o.fire) addEmitter(v3(ox, y + 1.5, z - 3), 'fire', 2, 16);
   return { z, items, cols, alive: true, blow(fast) { if (!this.alive) return; this.alive = false; if (ygDeckY(z) !== null) { ygBarBlast(this, fast); return; } for (const c of cols) { removeCollider(c); } for (const m of items) G.world.remove(m);
     for (const x of [-16.5, 16.5]) for (let k = 0; k < 3; k++) rubble(ox + x + rand(-0.8, 0.8), z - 2 - k * 3, rand(0.8, 1.2)); /* heaped on the verges, the lanes clear */ addEmitter(v3(ox, y + 2, z - 3), 'smoke', 4, 2.4); } };
@@ -241,7 +264,7 @@ defMission({
               for (const w of a.wheels) w.rotation.x -= a.sp * dt / 0.62;
               // the bow wave and the spray thrown up the sides: the boats ploughing in, as they should look
               if (!onLand && Math.random() < 0.6) for (const sx of [-1, 1]) particle({ x: p.x + sx * rand(1.2, 1.8), y: 0.2, z: p.z - 4.2, vx: sx * rand(1.5, 3.5), vy: rand(1.5, 4), vz: rand(-1, 1), life: 1, size: 0.5, size1: 1.8, alpha: 0.55, color: [0.88, 0.92, 0.94], grav: 6 }); } }
-          for (const h of hovers) { const hp = h.position, sz = h.userData.stopZ ?? -344; h.cs = lerp(h.cs || 0, hp.z > sz ? Math.min(9.5, (hp.z - sz) * 0.7 + 0.3) : 0, Math.min(1, dt * 0.6)); if (hp.z > sz || h.cs > 0.05) hp.z = Math.max(sz, hp.z - h.cs * dt); hp.y = hp.z > -340 ? 0.2 + Math.sin(T * 2) * 0.1 : Math.max(0.2, G.groundAt(hp.x, hp.z) + 0.3); h.userData.fan0.rotation.z += dt * 30; h.userData.fan1.rotation.z += dt * 30;
+          for (const h of hovers) { if (h.out) continue; const hp = h.position, sz = h.userData.stopZ ?? -344; h.cs = lerp(h.cs || 0, hp.z > sz ? Math.min(9.5, (hp.z - sz) * 0.7 + 0.3) : 0, Math.min(1, dt * 0.6)); if (hp.z > sz || h.cs > 0.05) hp.z = Math.max(sz, hp.z - h.cs * dt); hp.y = hp.z > -340 ? 0.2 + Math.sin(T * 2) * 0.1 : Math.max(0.2, G.groundAt(hp.x, hp.z) + 0.3); h.userData.fan0.rotation.z += dt * 30; h.userData.fan1.rotation.z += dt * 30;
             if (hp.z > -344 && Math.random() < 0.7) for (let k = 0; k < 2; k++) particle({ x: hp.x + rand(-6, 6), y: 0.6, z: hp.z + rand(-10, 10), vx: rand(-5, 5), vy: rand(1.5, 4), vz: rand(3, 8), life: 1.6, size: 1, size1: 4, alpha: 0.5, color: [0.86, 0.9, 0.93], grav: 2 }); } // the skirt throwing up a wall of spray
         });
         S.fade(1, 0);
@@ -399,7 +422,7 @@ defMission({
         const offDeck = (h, lx) => { const t = h.userData.tanks.find((m) => Math.abs(m.root.position.x - lx) < 0.5); if (t) t.root.visible = false; const s = h.localToWorld(v3(lx, 0, 0.4)), o = h.localToWorld(v3(lx, 0, -24)); return { s, o, yFn: deckY(h), yaw: h.rotation.y }; };
         const tank = (d, path) => new Vehicle('tank', d.s.x, d.s.z, { team: 'ally', armed: true, invuln: true, speed: 3.2, path: [[d.o.x, d.o.z], ...path], color: 0x4f5539, reload: 5, range: 170, accurate: true, yieldPeople: false, yFn: d.yFn, yaw: d.yaw });
         const k808 = (d, path) => { const v = S.allyBMP(d.s.x, d.s.z, d.yaw, { k808: true, invuln: true, speed: 3.2, sam: false, rpg: false, path: [[d.o.x, d.o.z], ...path] }); v.o.yieldPeople = false; v.o.yFn = d.yFn; v.pos.y = d.yFn(v.pos.x, v.pos.z); v.m.root.position.copy(v.pos); return v; };
-        const [hA, hB, hC, hD] = hovers; // x 67, 116, -50, -112
+        const [hA, hB, hC, hD] = hovers; G.ygHov = { L: hovers, tok: G.token }; // x 67, 116, -50, -112
         /* through the middle of each gap in the dune line (trenches and pillboxes either side), lined up well before it so the hull
            never swings wide into a pillbox: x 39 between the trench and the right pillbox, x -24 between the left pillbox and the trench */
         const col = [
