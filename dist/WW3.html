@@ -4555,8 +4555,18 @@ function raySphere(ox, oy, oz, dx, dy, dz, cx, cy, cz, r) {
   const d2 = lx * lx + ly * ly + lz * lz - tca * tca; if (d2 > r * r) return -1; return tca - Math.sqrt(r * r - d2);
 }
 /* world-only raycast. returns distance to first hit (or maxT) and normal axis */
+/* a collider with a shape: people meet its box, shots meet the shape. sh = { e: world to its own metres (matrix elements), box, L: [boxes in its own metres], n: the last hit's normal } */
+function rayShape(sh, o, d, maxT) {
+  const e = sh.e, ox = e[0] * o.x + e[4] * o.y + e[8] * o.z + e[12], oy = e[1] * o.x + e[5] * o.y + e[9] * o.z + e[13], oz = e[2] * o.x + e[6] * o.y + e[10] * o.z + e[14];
+  const dx = e[0] * d.x + e[4] * d.y + e[8] * d.z, dy = e[1] * d.x + e[5] * d.y + e[9] * d.z, dz = e[2] * d.x + e[6] * d.y + e[10] * d.z;
+  if (rayAABB(ox, oy, oz, dx, dy, dz, sh.box, maxT) < 0) return -1;
+  let best = maxT, hit = null; for (const b of sh.L) { const t = rayAABB(ox, oy, oz, dx, dy, dz, b, best); if (t >= 0 && t < best) { best = t; hit = b; } }
+  if (!hit) return -1;
+  const x = ox + dx * best, y = oy + dy * best, z = oz + dz * best, w = [x - hit.min.x, hit.max.x - x, y - hit.min.y, hit.max.y - y, z - hit.min.z, hit.max.z - z]; let k = 0; for (let i = 1; i < 6; i++) if (w[i] < w[k]) k = i;
+  const a = k >> 1, s = k & 1 ? 1 : -1; sh.n = [e[a] * s, e[a + 4] * s, e[a + 8] * s]; return best;
+}
 const _hitN = v3(), _rw = { best: 0, c: null, q: 0, skip: null, o: null, d: null };
-function rwTest(c) { const R = _rw; c._q = R.q; if (!c.bullet) return; if (R.skip && c.ref && R.skip.includes(c.ref)) return; const o = R.o, d = R.d, t = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, c, R.best); if (t >= 0 && t < R.best) { R.best = t; R.c = c; } }
+function rwTest(c) { const R = _rw; c._q = R.q; if (!c.bullet) return; if (R.skip && c.ref && R.skip.includes(c.ref)) return; const o = R.o, d = R.d, t = c.sh ? rayShape(c.sh, o, d, R.best) : rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, c, R.best); if (t >= 0 && t < R.best) { R.best = t; R.c = c; } }
 function rayWorld(o, d, maxT, ignoreDyn = false, skip = null) {
   cgSync(); const q = ++CG.q, ox = o.x, oy = o.y, oz = o.z, dx = d.x, dy = d.y, dz = d.z; const R = _rw; R.best = maxT; R.c = null; R.q = q; R.skip = skip; R.o = o; R.d = d;
   for (const c of CG.big) rwTest(c);
@@ -4579,7 +4589,8 @@ function rayWorld(o, d, maxT, ignoreDyn = false, skip = null) {
   if (bestC && bestC !== 'ground') {
     const px = o.x + d.x * best, py = o.y + d.y * best, pz = o.z + d.z * best; const c = bestC; const e = 0.02;
     _hitN.set(0, 0, 0);
-    if (Math.abs(px - c.min.x) < e) _hitN.x = -1; else if (Math.abs(px - c.max.x) < e) _hitN.x = 1;
+    if (c.sh) _hitN.set(c.sh.n[0], c.sh.n[1], c.sh.n[2]);
+    else if (Math.abs(px - c.min.x) < e) _hitN.x = -1; else if (Math.abs(px - c.max.x) < e) _hitN.x = 1;
     else if (Math.abs(pz - c.min.z) < e) _hitN.z = -1; else if (Math.abs(pz - c.max.z) < e) _hitN.z = 1;
     else _hitN.y = 1;
   } else _hitN.set(0, 1, 0);
@@ -10748,6 +10759,19 @@ function pfTick(every) { /* every: near and far bodies of them all (the preload 
     for (const q of [...B.ms, B.lo]) { q.count = q === B.lo ? l : n; q.visible = q.count > 0; q.instanceMatrix.needsUpdate = true; if (q.instanceColor) q.instanceColor.needsUpdate = true; } } }
 const PFW = new THREE.Color(1, 1, 1);
 /* a solid box round it that stays inside the body, and the places to take cover behind it */
+/* the shape shots meet: the skin of the model cut across its length (z) and height, and how wide it is in each piece. Built once a kind, while the map loads */
+function pfShape(d) {
+  if (d.shape) return d.shape; const B = d.box, H = B.max.y - B.min.y, D = B.max.z - B.min.z, nz = clamp(Math.round(D / 0.35), 6, 26), ny = clamp(Math.round(H / 0.22), 4, 14), C = new Array(nz * ny).fill(null);
+  const put = (x, y, z) => { const i = Math.min(nz - 1, Math.max(0, Math.floor((z - B.min.z) / D * nz))) * ny + Math.min(ny - 1, Math.max(0, Math.floor((y - B.min.y) / H * ny))), c = C[i]; if (!c) C[i] = [x, x, y, y]; else { if (x < c[0]) c[0] = x; if (x > c[1]) c[1] = x; if (y < c[2]) c[2] = y; if (y > c[3]) c[3] = y; } };
+  for (const p of d.near) { if (p[4]) continue; const g = p[0], a = g.attributes.position.array, ix = g.index && g.index.array, n = ix ? ix.length : a.length / 3; for (let i = 0; i < n; i += 3) { const u = (ix ? ix[i] : i) * 3, v = (ix ? ix[i + 1] : i + 1) * 3, w = (ix ? ix[i + 2] : i + 2) * 3;
+    const l = Math.max(Math.abs(a[u] - a[v]), Math.abs(a[u + 1] - a[v + 1]), Math.abs(a[u + 2] - a[v + 2]), Math.abs(a[u] - a[w]), Math.abs(a[u + 1] - a[w + 1]), Math.abs(a[u + 2] - a[w + 2]), Math.abs(a[v] - a[w]), Math.abs(a[v + 1] - a[w + 1]), Math.abs(a[v + 2] - a[w + 2])), k = Math.min(60, Math.ceil(l / 0.12)) || 1;
+    for (let q = 0; q <= k; q++) for (let r = 0; r <= k - q; r++) { const f = q / k, h = r / k, e = 1 - f - h; put(a[u] * e + a[v] * f + a[w] * h, a[u + 1] * e + a[v + 1] * f + a[w + 1] * h, a[u + 2] * e + a[v + 2] * f + a[w + 2] * h); } } }
+  const L = []; for (let i = 0; i < nz; i++) { let o = null; for (let j = 0; j < ny; j++) { const c = C[i * ny + j]; if (!c) { o = null; continue; } if (o && Math.abs(o.min.x - c[0]) < 0.07 && Math.abs(o.max.x - c[1]) < 0.07) { o.min.x = Math.min(o.min.x, c[0]); o.max.x = Math.max(o.max.x, c[1]); o.max.y = c[3]; continue; }
+    const lo = o ? o.max.y : c[2]; L.push(o = { min: { x: c[0], y: lo, z: B.min.z + i / nz * D }, max: { x: c[1], y: Math.max(c[3], lo + 0.02), z: B.min.z + (i + 1) / nz * D } }); } }
+  return (d.shape = { L, box: B });
+}
+/* give a standing thing's collider its shape */
+function pfShot(it, d) { if (it && it.col) { const s = pfShape(d); it.col.sh = { e: it.m.clone().invert().elements, box: s.box, L: s.L, n: [0, 1, 0] }; } return it; }
 function pfSolid(d, x, y, z, rot, cover = 1.4) { const hx0 = Math.min(-d.box.min.x, d.box.max.x) * 0.95, hz0 = (d.box.max.z - d.box.min.z) / 2 * 0.97, c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)), hx = hx0 * c + hz0 * s, hz = hx0 * s + hz0 * c, zc = (d.box.max.z + d.box.min.z) / 2, cx = x + Math.sin(rot) * zc, cz = z + Math.cos(rot) * zc;
   const k = addCollider(cx - hx, y, cz - hz, cx + hx, y + d.box.max.y * 0.94, cz + hz); coverAlong(cx, cz, hz0 * 1.9, rot + Math.PI / 2, hx0 + 0.5, 2.4); return k; }
 
@@ -10792,7 +10816,7 @@ const pfDice = (x, z, k = 0) => { const q = Math.sin(x * 12.9898 + z * 78.233 + 
 function carStand(x, y, z, rot, state, o = {}) {
   const h = pfDice(x, z), kind = o.kind || (h < 0.32 ? 'gr' : h < 0.54 ? 'iq' : h < 0.8 ? 'sf' : 'pt'), n = Math.floor(pfDice(x, z, 1) * 6), pt = kind === 'pt'; let key, make;
   if (state === 3) { const s = 1 + n % 3; key = 'cw' + kind + s; make = () => carWreckParts(kind, s); } else if (state === 2) { const v = pt ? n % 2 : 1; key = 'cb' + kind + v; make = () => carBurntParts(kind, v); } else { const v = pt ? n % 3 + (state ? 3 : 0) : state; key = 'c' + kind + v; make = () => carParts(kind, v); }
-  const C = CAR_COL[kind], it = pfPut(key, make, x, y, z, rot, { cell: 0.17, rz: o.rz, dy: o.dy, col: state < 2 ? C[Math.floor(pfDice(x, z, 2) * C.length)] : undefined }); if (!it) return null; it.kind = kind; it.state = state; it.col = pfSolid(PF.D[key], it.x, it.y, it.z, rot); return it; }
+  const C = CAR_COL[kind], it = pfPut(key, make, x, y, z, rot, { cell: 0.17, rz: o.rz, dy: o.dy, col: state < 2 ? C[Math.floor(pfDice(x, z, 2) * C.length)] : undefined }); if (!it) return null; it.kind = kind; it.state = state; it.col = pfSolid(PF.D[key], it.x, it.y, it.z, rot); return pfShot(it, PF.D[key]); }
 /* the larger ones, each a finished model taken apart */
 function pfModel(key, build, x, y, z, rot, o = {}) { const make = () => { const m = build(); const r = m.root || m; r.position.set(0, 0, 0); r.rotation.set(0, 0, 0); if (o.burnt) { r.traverse((c) => { if (c.isMesh) { if (c.material.transparent) c.visible = false; else c.material = MT.burnt(); } }); } const L = pfFlat(r); if (o.scorch) L.push([Object.assign(PF.scorch ||= Object.assign(new THREE.PlaneGeometry(7.4, 8.8).rotateX(-Math.PI / 2).translate(0, 0.035, 0), { userData: { keep: true } }), {}).clone().scale(o.scorch, 1, o.scorch), pfScorchMat(), false, false, true]); L.forEach((p) => { p[0].userData.keep = true; }); return L; };
   const it = pfPut(key, make, x, y, z, rot, { cell: o.cell || 0.2, rx: o.rx, rz: o.rz, tank: o.tank }); if (it) it.def = PF.D[key]; return it; }
@@ -10844,15 +10868,15 @@ function carProp(x, z, rot = 0, col = 0x4a5560, burnt = false, fire = false, cur
 }
 function busProp(x, z, rot = 0, col = 0x2f6a46, burnt = false) {
   const y = G.groundAt(x, z), c = new THREE.Color(col), k = c.g > c.b ? 0x3f9a45 : 0x2f63b8, open = pfDice(x, z) < 0.5 ? 1 : 0;
-  const it = pfModel('bus' + (burnt ? 'B' : k + ':' + open), () => { const b = makeElecCity(k, { burnt }); if (burnt || open) b.doors.forEach((d, i) => d.set(burnt && i ? 0.5 : 1)); return b; }, x, y, z, rot, { cell: 0.24, scorch: burnt ? 2.1 : 0 }); if (it) it.col = pfSolid(it.def, it.x, it.y, it.z, rot);
+  const it = pfModel('bus' + (burnt ? 'B' : k + ':' + open), () => { const b = makeElecCity(k, { burnt }); if (burnt || open) b.doors.forEach((d, i) => d.set(burnt && i ? 0.5 : 1)); return b; }, x, y, z, rot, { cell: 0.24, scorch: burnt ? 2.1 : 0 }); if (it) { it.col = pfSolid(it.def, it.x, it.y, it.z, rot); pfShot(it, it.def); }
 }
 /* ours are the new Kia; theirs (0x5c6156) the Ural */
 function truckProp(x, z, rot = 0, col = 0x4d5340, burnt = false) {
-  const y = G.groundAt(x, z), foe = col === 0x5c6156; const it = pfModel((foe ? 'ural' : 'kia') + (burnt ? 'B' : ''), () => (foe ? makeTruckMesh(col) : makeKiaTruck({ canvas: !burnt })), x, y, z, rot, { cell: 0.2, burnt, scorch: burnt ? 1.6 : 0 }); if (it) it.col = pfSolid(it.def, it.x, it.y, it.z, rot);
+  const y = G.groundAt(x, z), foe = col === 0x5c6156; const it = pfModel((foe ? 'ural' : 'kia') + (burnt ? 'B' : ''), () => (foe ? makeTruckMesh(col) : makeKiaTruck({ canvas: !burnt })), x, y, z, rot, { cell: 0.2, burnt, scorch: burnt ? 1.6 : 0 }); if (it) { it.col = pfSolid(it.def, it.x, it.y, it.z, rot); pfShot(it, it.def); }
 }
 /* a dead tank: turret knocked askew (three ways), the ground black round it. ours: a K2 */
 function tankWreck(x, z, rot = 0, fire = true, ours = false) {
-  let y = G.groundAt(x, z); const v = Math.floor(pfDice(x, z) * 3), key = 'tw' + v + (ours ? 'k' : ''); const it = pfModel(key, () => { const t = ours ? makeK2Mesh() : makeT90Mesh(); t.turret.rotation.y = [0.7, -0.9, 0.25][v]; t.turret.rotation.z = [0.06, -0.09, 0.04][v]; t.turret.position.y += [0.05, 0.16, 0.02][v]; t.barrel.rotation.x = -0.07; return t; }, x, y, z, rot, { cell: 0.24, burnt: true, scorch: 1.9, tank: ours ? 3.75 : 4.9 }); if (!it) return; ({ x, y, z } = it); it.col = pfHull(it, x, y, z, rot);
+  let y = G.groundAt(x, z); const v = Math.floor(pfDice(x, z) * 3), key = 'tw' + v + (ours ? 'k' : ''); const it = pfModel(key, () => { const t = ours ? makeK2Mesh() : makeT90Mesh(); t.turret.rotation.y = [0.7, -0.9, 0.25][v]; t.turret.rotation.z = [0.06, -0.09, 0.04][v]; t.turret.position.y += [0.05, 0.16, 0.02][v]; t.barrel.rotation.x = -0.07; return t; }, x, y, z, rot, { cell: 0.24, burnt: true, scorch: 1.9, tank: ours ? 3.75 : 4.9 }); if (!it) return; ({ x, y, z } = it); it.col = pfHull(it, x, y, z, rot); pfShot(it, it.def);
   G.covers.push(v3(x + 4.2, 0, z), v3(x - 4.2, 0, z), v3(x, 0, z + 5.2), v3(x, 0, z - 5.2)); if (fire) { addEmitter(v3(x, y + 2, z), 'smoke', 0.8, 2.5); addEmitter(v3(x, y + 1.5, z), 'fire', 0.6, 12); }
 }
 /* a tank's box: the hull, not the gun */
@@ -19440,7 +19464,7 @@ function ygHoverPark() {
 function ygHoverOut(S) {
   ygHoverPark(); const L = G.ygHov.L; if (L.gone) return; L.gone = true;
   [0.4, 7.5, 3.2, 11].forEach((t0, i) => { const h = L[i]; if (!h || !h.parent) return; const u = h.userData, p = h.position, tok = G.token, y0 = p.y, yaw0 = h.rotation.y, dir = [1, -1, 1, -1][i], tR = rand(4.4, 5.4), r0 = u.ramp.rotation.x, vmax = rand(15, 18), snd = makeLoop('tilt');
-    let t = -t0, fan = 6, vz = 0, w = 0, yaw = 0, lift = 0, said = false; h.out = true;
+    let t = -t0, fan = 6, vz = 0, w = 0, yaw = 0, lift = 0; h.out = true;
     G.updaters.push((dt) => { if (G.token !== tok || G.mode !== 'play') { snd.stop(); return true; } t += dt;
       const up = clamp(t / tR, 0, 1), k = up * up * (3 - 2 * up), go = t - tR - 1.4; /* she does not stir until the ramp is home */
       u.ramp.rotation.x = r0 * (1 - k) + (up >= 1 ? Math.exp(-(t - tR) * 5) * Math.sin((t - tR) * 22) * 0.02 : 0);
@@ -19449,7 +19473,7 @@ function ygHoverOut(S) {
         const ahead = clamp((yaw - 2.2) / 0.9, 0, 1); vz = damp(vz, lerp(yaw > 0.4 ? 6.5 : 4.6, vmax, ahead), ahead > 0 ? 0.28 : 0.42, dt); p.z += vz * dt; }
       const wet = clamp((p.z + 338) / 18, 0, 1), gy = Math.max(0.2, G.groundAt(p.x, p.z) + 0.3); p.y = damp(p.y, lerp(gy, 0.2, wet) + lift * (1 - wet * 0.6) + Math.sin(t * 1.7 + i) * 0.05 * (0.3 + wet), 3, dt);
       h.rotation.y = yaw0 * (1 - yaw / Math.PI) + dir * yaw; h.rotation.z = damp(h.rotation.z, dir * w * 0.12 + Math.sin(t * 1.1 + i * 2) * 0.006 * wet, 1.4, dt); h.rotation.x = damp(h.rotation.x, (go > 0 && yaw < 1 ? -0.012 : 0.01) * Math.min(1, vz / 5) + Math.sin(t * 1.4 + i) * 0.006 * wet, 1.2, dt);
-      snd.at(p, 75, 0.55 * clamp(fan / 30, 0.2, 1)); if (!said && i === 0 && t > 0.6) { said = true; S.radio('공기부양정', '램프 폐쇄. 2제대 태우러 이탈한다.', { dur: 2.2 }); }
+      snd.at(p, 75, 0.55 * clamp(fan / 30, 0.2, 1));
       if (t > tR - 1.5 && wet < 1 && p.distanceTo(camera.position) < 420 && Math.random() < dt * 30) { const s = Math.random() < 0.5 ? -1 : 1, a = h.rotation.y, lx = s * 9.5, lz = rand(-12, 13), c = Math.cos(a), q = Math.sin(a), sand = 1 - wet; particle({ x: p.x + lx * c + lz * q, y: gy + 0.2, z: p.z - lx * q + lz * c, vx: s * c * rand(4, 9), vy: rand(0.6, 2.2), vz: -s * q * rand(4, 9) + rand(-1, 1), life: rand(1.2, 2.2), size: rand(1.2, 2), size1: rand(4.5, 7), alpha: 0.32, color: [lerp(0.88, 0.7, sand), lerp(0.91, 0.64, sand), lerp(0.93, 0.52, sand)], drag: 1.3 }); }
       if (p.z > 230 && p.distanceTo(camera.position) > 700) { snd.stop(); G.world.remove(h); return true; } }); });
 }

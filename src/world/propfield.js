@@ -54,6 +54,19 @@ function pfTick(every) { /* every: near and far bodies of them all (the preload 
     for (const q of [...B.ms, B.lo]) { q.count = q === B.lo ? l : n; q.visible = q.count > 0; q.instanceMatrix.needsUpdate = true; if (q.instanceColor) q.instanceColor.needsUpdate = true; } } }
 const PFW = new THREE.Color(1, 1, 1);
 /* a solid box round it that stays inside the body, and the places to take cover behind it */
+/* the shape shots meet: the skin of the model cut across its length (z) and height, and how wide it is in each piece. Built once a kind, while the map loads */
+function pfShape(d) {
+  if (d.shape) return d.shape; const B = d.box, H = B.max.y - B.min.y, D = B.max.z - B.min.z, nz = clamp(Math.round(D / 0.35), 6, 26), ny = clamp(Math.round(H / 0.22), 4, 14), C = new Array(nz * ny).fill(null);
+  const put = (x, y, z) => { const i = Math.min(nz - 1, Math.max(0, Math.floor((z - B.min.z) / D * nz))) * ny + Math.min(ny - 1, Math.max(0, Math.floor((y - B.min.y) / H * ny))), c = C[i]; if (!c) C[i] = [x, x, y, y]; else { if (x < c[0]) c[0] = x; if (x > c[1]) c[1] = x; if (y < c[2]) c[2] = y; if (y > c[3]) c[3] = y; } };
+  for (const p of d.near) { if (p[4]) continue; const g = p[0], a = g.attributes.position.array, ix = g.index && g.index.array, n = ix ? ix.length : a.length / 3; for (let i = 0; i < n; i += 3) { const u = (ix ? ix[i] : i) * 3, v = (ix ? ix[i + 1] : i + 1) * 3, w = (ix ? ix[i + 2] : i + 2) * 3;
+    const l = Math.max(Math.abs(a[u] - a[v]), Math.abs(a[u + 1] - a[v + 1]), Math.abs(a[u + 2] - a[v + 2]), Math.abs(a[u] - a[w]), Math.abs(a[u + 1] - a[w + 1]), Math.abs(a[u + 2] - a[w + 2]), Math.abs(a[v] - a[w]), Math.abs(a[v + 1] - a[w + 1]), Math.abs(a[v + 2] - a[w + 2])), k = Math.min(60, Math.ceil(l / 0.12)) || 1;
+    for (let q = 0; q <= k; q++) for (let r = 0; r <= k - q; r++) { const f = q / k, h = r / k, e = 1 - f - h; put(a[u] * e + a[v] * f + a[w] * h, a[u + 1] * e + a[v + 1] * f + a[w + 1] * h, a[u + 2] * e + a[v + 2] * f + a[w + 2] * h); } } }
+  const L = []; for (let i = 0; i < nz; i++) { let o = null; for (let j = 0; j < ny; j++) { const c = C[i * ny + j]; if (!c) { o = null; continue; } if (o && Math.abs(o.min.x - c[0]) < 0.07 && Math.abs(o.max.x - c[1]) < 0.07) { o.min.x = Math.min(o.min.x, c[0]); o.max.x = Math.max(o.max.x, c[1]); o.max.y = c[3]; continue; }
+    const lo = o ? o.max.y : c[2]; L.push(o = { min: { x: c[0], y: lo, z: B.min.z + i / nz * D }, max: { x: c[1], y: Math.max(c[3], lo + 0.02), z: B.min.z + (i + 1) / nz * D } }); } }
+  return (d.shape = { L, box: B });
+}
+/* give a standing thing's collider its shape */
+function pfShot(it, d) { if (it && it.col) { const s = pfShape(d); it.col.sh = { e: it.m.clone().invert().elements, box: s.box, L: s.L, n: [0, 1, 0] }; } return it; }
 function pfSolid(d, x, y, z, rot, cover = 1.4) { const hx0 = Math.min(-d.box.min.x, d.box.max.x) * 0.95, hz0 = (d.box.max.z - d.box.min.z) / 2 * 0.97, c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)), hx = hx0 * c + hz0 * s, hz = hx0 * s + hz0 * c, zc = (d.box.max.z + d.box.min.z) / 2, cx = x + Math.sin(rot) * zc, cz = z + Math.cos(rot) * zc;
   const k = addCollider(cx - hx, y, cz - hz, cx + hx, y + d.box.max.y * 0.94, cz + hz); coverAlong(cx, cz, hz0 * 1.9, rot + Math.PI / 2, hx0 + 0.5, 2.4); return k; }
 
@@ -98,7 +111,7 @@ const pfDice = (x, z, k = 0) => { const q = Math.sin(x * 12.9898 + z * 78.233 + 
 function carStand(x, y, z, rot, state, o = {}) {
   const h = pfDice(x, z), kind = o.kind || (h < 0.32 ? 'gr' : h < 0.54 ? 'iq' : h < 0.8 ? 'sf' : 'pt'), n = Math.floor(pfDice(x, z, 1) * 6), pt = kind === 'pt'; let key, make;
   if (state === 3) { const s = 1 + n % 3; key = 'cw' + kind + s; make = () => carWreckParts(kind, s); } else if (state === 2) { const v = pt ? n % 2 : 1; key = 'cb' + kind + v; make = () => carBurntParts(kind, v); } else { const v = pt ? n % 3 + (state ? 3 : 0) : state; key = 'c' + kind + v; make = () => carParts(kind, v); }
-  const C = CAR_COL[kind], it = pfPut(key, make, x, y, z, rot, { cell: 0.17, rz: o.rz, dy: o.dy, col: state < 2 ? C[Math.floor(pfDice(x, z, 2) * C.length)] : undefined }); if (!it) return null; it.kind = kind; it.state = state; it.col = pfSolid(PF.D[key], it.x, it.y, it.z, rot); return it; }
+  const C = CAR_COL[kind], it = pfPut(key, make, x, y, z, rot, { cell: 0.17, rz: o.rz, dy: o.dy, col: state < 2 ? C[Math.floor(pfDice(x, z, 2) * C.length)] : undefined }); if (!it) return null; it.kind = kind; it.state = state; it.col = pfSolid(PF.D[key], it.x, it.y, it.z, rot); return pfShot(it, PF.D[key]); }
 /* the larger ones, each a finished model taken apart */
 function pfModel(key, build, x, y, z, rot, o = {}) { const make = () => { const m = build(); const r = m.root || m; r.position.set(0, 0, 0); r.rotation.set(0, 0, 0); if (o.burnt) { r.traverse((c) => { if (c.isMesh) { if (c.material.transparent) c.visible = false; else c.material = MT.burnt(); } }); } const L = pfFlat(r); if (o.scorch) L.push([Object.assign(PF.scorch ||= Object.assign(new THREE.PlaneGeometry(7.4, 8.8).rotateX(-Math.PI / 2).translate(0, 0.035, 0), { userData: { keep: true } }), {}).clone().scale(o.scorch, 1, o.scorch), pfScorchMat(), false, false, true]); L.forEach((p) => { p[0].userData.keep = true; }); return L; };
   const it = pfPut(key, make, x, y, z, rot, { cell: o.cell || 0.2, rx: o.rx, rz: o.rz, tank: o.tank }); if (it) it.def = PF.D[key]; return it; }

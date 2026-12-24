@@ -45,7 +45,7 @@ function ygHoverPark() {
 function ygHoverOut(S) {
   ygHoverPark(); const L = G.ygHov.L; if (L.gone) return; L.gone = true;
   [0.4, 7.5, 3.2, 11].forEach((t0, i) => { const h = L[i]; if (!h || !h.parent) return; const u = h.userData, p = h.position, tok = G.token, y0 = p.y, yaw0 = h.rotation.y, dir = [1, -1, 1, -1][i], tR = rand(4.4, 5.4), r0 = u.ramp.rotation.x, vmax = rand(15, 18), snd = makeLoop('tilt');
-    let t = -t0, fan = 6, vz = 0, w = 0, yaw = 0, lift = 0, said = false; h.out = true;
+    let t = -t0, fan = 6, vz = 0, w = 0, yaw = 0, lift = 0; h.out = true;
     G.updaters.push((dt) => { if (G.token !== tok || G.mode !== 'play') { snd.stop(); return true; } t += dt;
       const up = clamp(t / tR, 0, 1), k = up * up * (3 - 2 * up), go = t - tR - 1.4; /* she does not stir until the ramp is home */
       u.ramp.rotation.x = r0 * (1 - k) + (up >= 1 ? Math.exp(-(t - tR) * 5) * Math.sin((t - tR) * 22) * 0.02 : 0);
@@ -54,7 +54,7 @@ function ygHoverOut(S) {
         const ahead = clamp((yaw - 2.2) / 0.9, 0, 1); vz = damp(vz, lerp(yaw > 0.4 ? 6.5 : 4.6, vmax, ahead), ahead > 0 ? 0.28 : 0.42, dt); p.z += vz * dt; }
       const wet = clamp((p.z + 338) / 18, 0, 1), gy = Math.max(0.2, G.groundAt(p.x, p.z) + 0.3); p.y = damp(p.y, lerp(gy, 0.2, wet) + lift * (1 - wet * 0.6) + Math.sin(t * 1.7 + i) * 0.05 * (0.3 + wet), 3, dt);
       h.rotation.y = yaw0 * (1 - yaw / Math.PI) + dir * yaw; h.rotation.z = damp(h.rotation.z, dir * w * 0.12 + Math.sin(t * 1.1 + i * 2) * 0.006 * wet, 1.4, dt); h.rotation.x = damp(h.rotation.x, (go > 0 && yaw < 1 ? -0.012 : 0.01) * Math.min(1, vz / 5) + Math.sin(t * 1.4 + i) * 0.006 * wet, 1.2, dt);
-      snd.at(p, 75, 0.55 * clamp(fan / 30, 0.2, 1)); if (!said && i === 0 && t > 0.6) { said = true; S.radio('공기부양정', '램프 폐쇄. 2제대 태우러 이탈한다.', { dur: 2.2 }); }
+      snd.at(p, 75, 0.55 * clamp(fan / 30, 0.2, 1));
       if (t > tR - 1.5 && wet < 1 && p.distanceTo(camera.position) < 420 && Math.random() < dt * 30) { const s = Math.random() < 0.5 ? -1 : 1, a = h.rotation.y, lx = s * 9.5, lz = rand(-12, 13), c = Math.cos(a), q = Math.sin(a), sand = 1 - wet; particle({ x: p.x + lx * c + lz * q, y: gy + 0.2, z: p.z - lx * q + lz * c, vx: s * c * rand(4, 9), vy: rand(0.6, 2.2), vz: -s * q * rand(4, 9) + rand(-1, 1), life: rand(1.2, 2.2), size: rand(1.2, 2), size1: rand(4.5, 7), alpha: 0.32, color: [lerp(0.88, 0.7, sand), lerp(0.91, 0.64, sand), lerp(0.93, 0.52, sand)], drag: 1.3 }); }
       if (p.z > 230 && p.distanceTo(camera.position) > 700) { snd.stop(); G.world.remove(h); return true; } }); });
 }

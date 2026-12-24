@@ -45,15 +45,15 @@ function carProp(x, z, rot = 0, col = 0x4a5560, burnt = false, fire = false, cur
 }
 function busProp(x, z, rot = 0, col = 0x2f6a46, burnt = false) {
   const y = G.groundAt(x, z), c = new THREE.Color(col), k = c.g > c.b ? 0x3f9a45 : 0x2f63b8, open = pfDice(x, z) < 0.5 ? 1 : 0;
-  const it = pfModel('bus' + (burnt ? 'B' : k + ':' + open), () => { const b = makeElecCity(k, { burnt }); if (burnt || open) b.doors.forEach((d, i) => d.set(burnt && i ? 0.5 : 1)); return b; }, x, y, z, rot, { cell: 0.24, scorch: burnt ? 2.1 : 0 }); if (it) it.col = pfSolid(it.def, it.x, it.y, it.z, rot);
+  const it = pfModel('bus' + (burnt ? 'B' : k + ':' + open), () => { const b = makeElecCity(k, { burnt }); if (burnt || open) b.doors.forEach((d, i) => d.set(burnt && i ? 0.5 : 1)); return b; }, x, y, z, rot, { cell: 0.24, scorch: burnt ? 2.1 : 0 }); if (it) { it.col = pfSolid(it.def, it.x, it.y, it.z, rot); pfShot(it, it.def); }
 }
 /* ours are the new Kia; theirs (0x5c6156) the Ural */
 function truckProp(x, z, rot = 0, col = 0x4d5340, burnt = false) {
-  const y = G.groundAt(x, z), foe = col === 0x5c6156; const it = pfModel((foe ? 'ural' : 'kia') + (burnt ? 'B' : ''), () => (foe ? makeTruckMesh(col) : makeKiaTruck({ canvas: !burnt })), x, y, z, rot, { cell: 0.2, burnt, scorch: burnt ? 1.6 : 0 }); if (it) it.col = pfSolid(it.def, it.x, it.y, it.z, rot);
+  const y = G.groundAt(x, z), foe = col === 0x5c6156; const it = pfModel((foe ? 'ural' : 'kia') + (burnt ? 'B' : ''), () => (foe ? makeTruckMesh(col) : makeKiaTruck({ canvas: !burnt })), x, y, z, rot, { cell: 0.2, burnt, scorch: burnt ? 1.6 : 0 }); if (it) { it.col = pfSolid(it.def, it.x, it.y, it.z, rot); pfShot(it, it.def); }
 }
 /* a dead tank: turret knocked askew (three ways), the ground black round it. ours: a K2 */
 function tankWreck(x, z, rot = 0, fire = true, ours = false) {
-  let y = G.groundAt(x, z); const v = Math.floor(pfDice(x, z) * 3), key = 'tw' + v + (ours ? 'k' : ''); const it = pfModel(key, () => { const t = ours ? makeK2Mesh() : makeT90Mesh(); t.turret.rotation.y = [0.7, -0.9, 0.25][v]; t.turret.rotation.z = [0.06, -0.09, 0.04][v]; t.turret.position.y += [0.05, 0.16, 0.02][v]; t.barrel.rotation.x = -0.07; return t; }, x, y, z, rot, { cell: 0.24, burnt: true, scorch: 1.9, tank: ours ? 3.75 : 4.9 }); if (!it) return; ({ x, y, z } = it); it.col = pfHull(it, x, y, z, rot);
+  let y = G.groundAt(x, z); const v = Math.floor(pfDice(x, z) * 3), key = 'tw' + v + (ours ? 'k' : ''); const it = pfModel(key, () => { const t = ours ? makeK2Mesh() : makeT90Mesh(); t.turret.rotation.y = [0.7, -0.9, 0.25][v]; t.turret.rotation.z = [0.06, -0.09, 0.04][v]; t.turret.position.y += [0.05, 0.16, 0.02][v]; t.barrel.rotation.x = -0.07; return t; }, x, y, z, rot, { cell: 0.24, burnt: true, scorch: 1.9, tank: ours ? 3.75 : 4.9 }); if (!it) return; ({ x, y, z } = it); it.col = pfHull(it, x, y, z, rot); pfShot(it, it.def);
   G.covers.push(v3(x + 4.2, 0, z), v3(x - 4.2, 0, z), v3(x, 0, z + 5.2), v3(x, 0, z - 5.2)); if (fire) { addEmitter(v3(x, y + 2, z), 'smoke', 0.8, 2.5); addEmitter(v3(x, y + 1.5, z), 'fire', 0.6, 12); }
 }
 /* a tank's box: the hull, not the gun */

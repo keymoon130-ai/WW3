@@ -153,8 +153,18 @@ function raySphere(ox, oy, oz, dx, dy, dz, cx, cy, cz, r) {
   const d2 = lx * lx + ly * ly + lz * lz - tca * tca; if (d2 > r * r) return -1; return tca - Math.sqrt(r * r - d2);
 }
 /* world-only raycast. returns distance to first hit (or maxT) and normal axis */
+/* a collider with a shape: people meet its box, shots meet the shape. sh = { e: world to its own metres (matrix elements), box, L: [boxes in its own metres], n: the last hit's normal } */
+function rayShape(sh, o, d, maxT) {
+  const e = sh.e, ox = e[0] * o.x + e[4] * o.y + e[8] * o.z + e[12], oy = e[1] * o.x + e[5] * o.y + e[9] * o.z + e[13], oz = e[2] * o.x + e[6] * o.y + e[10] * o.z + e[14];
+  const dx = e[0] * d.x + e[4] * d.y + e[8] * d.z, dy = e[1] * d.x + e[5] * d.y + e[9] * d.z, dz = e[2] * d.x + e[6] * d.y + e[10] * d.z;
+  if (rayAABB(ox, oy, oz, dx, dy, dz, sh.box, maxT) < 0) return -1;
+  let best = maxT, hit = null; for (const b of sh.L) { const t = rayAABB(ox, oy, oz, dx, dy, dz, b, best); if (t >= 0 && t < best) { best = t; hit = b; } }
+  if (!hit) return -1;
+  const x = ox + dx * best, y = oy + dy * best, z = oz + dz * best, w = [x - hit.min.x, hit.max.x - x, y - hit.min.y, hit.max.y - y, z - hit.min.z, hit.max.z - z]; let k = 0; for (let i = 1; i < 6; i++) if (w[i] < w[k]) k = i;
+  const a = k >> 1, s = k & 1 ? 1 : -1; sh.n = [e[a] * s, e[a + 4] * s, e[a + 8] * s]; return best;
+}
 const _hitN = v3(), _rw = { best: 0, c: null, q: 0, skip: null, o: null, d: null };
-function rwTest(c) { const R = _rw; c._q = R.q; if (!c.bullet) return; if (R.skip && c.ref && R.skip.includes(c.ref)) return; const o = R.o, d = R.d, t = rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, c, R.best); if (t >= 0 && t < R.best) { R.best = t; R.c = c; } }
+function rwTest(c) { const R = _rw; c._q = R.q; if (!c.bullet) return; if (R.skip && c.ref && R.skip.includes(c.ref)) return; const o = R.o, d = R.d, t = c.sh ? rayShape(c.sh, o, d, R.best) : rayAABB(o.x, o.y, o.z, d.x, d.y, d.z, c, R.best); if (t >= 0 && t < R.best) { R.best = t; R.c = c; } }
 function rayWorld(o, d, maxT, ignoreDyn = false, skip = null) {
   cgSync(); const q = ++CG.q, ox = o.x, oy = o.y, oz = o.z, dx = d.x, dy = d.y, dz = d.z; const R = _rw; R.best = maxT; R.c = null; R.q = q; R.skip = skip; R.o = o; R.d = d;
   for (const c of CG.big) rwTest(c);
@@ -177,7 +187,8 @@ function rayWorld(o, d, maxT, ignoreDyn = false, skip = null) {
   if (bestC && bestC !== 'ground') {
     const px = o.x + d.x * best, py = o.y + d.y * best, pz = o.z + d.z * best; const c = bestC; const e = 0.02;
     _hitN.set(0, 0, 0);
-    if (Math.abs(px - c.min.x) < e) _hitN.x = -1; else if (Math.abs(px - c.max.x) < e) _hitN.x = 1;
+    if (c.sh) _hitN.set(c.sh.n[0], c.sh.n[1], c.sh.n[2]);
+    else if (Math.abs(px - c.min.x) < e) _hitN.x = -1; else if (Math.abs(px - c.max.x) < e) _hitN.x = 1;
     else if (Math.abs(pz - c.min.z) < e) _hitN.z = -1; else if (Math.abs(pz - c.max.z) < e) _hitN.z = 1;
     else _hitN.y = 1;
   } else _hitN.set(0, 1, 0);
