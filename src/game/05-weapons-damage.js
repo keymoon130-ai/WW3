@@ -53,7 +53,7 @@ function updateWeapon(dt) {
   if (ctl && st.mag <= 0 && st.res > 0 && P.reloadT <= 0 && !w.noFire && !w.noAmmo && P.fireCd <= 0 && P.switchT <= 0) startReload();
   // viewmodel pose
   const ads = P.ads, sp = P.sprintK;
-  const hip = w.vm === 'rpg' ? [0.17, -0.165, -0.47] : w.vm === 'atgm' ? [0.32, -0.27, -0.46] /* carried low on the right: the CLU box no longer fills half the view */ : w.vm === 'aa' ? [0, -0.05, 0] : w.vm === 'pintle' ? [0, -0.2, -0.05] : w.heavy ? [0.17, -0.13, -0.3] : w.vm === 'binoc' ? [0.0, -0.13, -0.3] : w.vm === 'pistol' ? [0.14, -0.15, -0.38] : [0.135, -0.15, -0.4];
+  const hip = w.vm === 'rpg' ? [0.2, -0.205, -0.5] : w.vm === 'atgm' ? [0.32, -0.27, -0.46] /* carried low on the right: the CLU box no longer fills half the view */ : w.vm === 'aa' ? [0, -0.05, 0] : w.vm === 'pintle' ? [0, -0.2, -0.05] : w.heavy ? [0.17, -0.13, -0.3] : w.vm === 'binoc' ? [0.0, -0.13, -0.3] : w.vm === 'pistol' ? [0.14, -0.15, -0.38] : [0.135, -0.15, -0.4];
   const adsP = [-VM.sx, -VM.sy, -(VM.eye || 0.24) - VM.sz]; /* VM.eye: how far behind the sight the eye sits (the AK's rear sight is mid-gun, a prism sight wants the eye close) */
   let px = lerp(hip[0], adsP[0], ads), py = lerp(hip[1], adsP[1], ads), pz = lerp(hip[2], adsP[2], ads);
   let rx = 0, ry = 0, rz = 0;
@@ -97,12 +97,12 @@ function updateWeapon(dt) {
         if (empty && w.vm !== 'sniper') { const cp = VM.rackP ? _lh2.copy(VM.rackP) : _lh2.set(w.vm === 'pistol' ? 0 : -0.05, w.vm === 'pistol' ? 0.05 : 0.04, w.vm === 'pistol' ? 0.06 : 0.08); const q1 = seg(0.7, 0.78), q2 = seg(0.78, 0.84), q3 = seg(0.84, 1); lhT.copy(under).lerp(cp, q1); lhT.z += VM.rackDz * q2 * (1 - q3); VM.inRack = q3 <= 0; VM.rackQ = q2; if (q3 > 0) lhT.copy(cp).lerp(VM.lh0, q3); if (q2 > 0.9 && !P.racked) { P.racked = true; SFX.click(); vmRelease(); } }
         else lhT.copy(under).lerp(VM.lh0, seg(0.7, 0.9)); }
     }
-    if (VM.mag && VM.magHome && w.vm === 'rpg' && lhT) { /* a fresh round: the hand goes down for it, brings it up ahead of the muzzle, slides the neck in, gives it a pat home, and takes hold again */
-      const seg = (a, b) => smooth(clamp((k - a) / (b - a), 0, 1)), mh = VM.magHome, dn = seg(0.08, 0.3), up = seg(0.36, 0.62), inn = seg(0.64, 0.76), back = seg(0.84, 1); la = VM.lk; lb = 'tube'; lt = 0;
-      VM.mag.visible = k > 0.33; VM.mag.position.set(mh.x - 0.1 * (1 - up), mh.y - 0.42 * (1 - up) + 0.012 * Math.sin(inn * Math.PI), mh.z - 0.2 * (1 - inn) + 0.1 * (1 - up)); VM.mag.rotation.x = 0.55 * (1 - up);
-      _lh2.set(VM.mag.position.x, VM.mag.position.y - 0.03, VM.mag.position.z - 0.1); if (k < 0.33) lhT.lerp(_lh2, dn); else lhT.copy(_lh2).lerp(VM.lh0, back);
-      if (k > 0.75 && !P.slapped) { P.slapped = true; P.kick = Math.min(1, P.kick + 0.35); SFX.click(); } }
-  } else { P.slapped = false; P.racked = false; if (VM.mag) { VM.mag.visible = w.vm === 'rpg' ? st.mag > 0 : true; if (VM.magHome) { VM.mag.position.copy(VM.magHome); VM.mag.rotation.x = VM.magRot; } } }
+    if (VM.mag && VM.magHome && w.vm === 'rpg' && lhT) { /* the spent tube is lifted out to the right (the sight's arm stands on the left) and dropped, a new one with its warhead comes up the same way and is pressed home, the hand goes back to the front grip */
+      const seg = (a, b) => smooth(clamp((k - a) / (b - a), 0, 1)), old = k < 0.38, at = seg(0.05, 0.16), o1 = seg(0.16, 0.24), o2 = seg(0.21, 0.36), n2 = 1 - seg(0.42, 0.62), n1 = 1 - seg(0.6, 0.7), back = seg(0.8, 0.96), a = old ? o1 : n1, b = old ? o2 : n2; la = VM.lk; lb = 'tube'; lt = old ? at : 1 - back;
+      VM.extra.visible = !old || st.mag > 0; VM.mag.position.set(0.15 * a, 0.012 * Math.sin(a * Math.PI) - 0.62 * b, -0.08 * b); VM.mag.rotation.x = 0.35 * b; VM.mag.rotation.z = -0.3 * a;
+      _lh2.set(0, -0.07, -0.24).applyEuler(VM.mag.rotation).add(VM.mag.position); if (old) lhT.lerp(_lh2, at); else lhT.copy(_lh2).lerp(VM.lh0, back);
+      if (k > 0.7 && !P.slapped) { P.slapped = true; P.kick = Math.min(1, P.kick + 0.35); SFX.click(); } }
+  } else { P.slapped = false; P.racked = false; if (VM.mag) { VM.mag.visible = true; if (w.vm === 'rpg' && VM.extra) VM.extra.visible = st.mag > 0; if (VM.magHome) { VM.mag.position.copy(VM.magHome); VM.mag.rotation.x = VM.magRot; if (w.vm === 'rpg') VM.mag.rotation.z = 0; } } }
   // the action: carrier / slide back and forward with each shot, held back when empty, pulled with the hand when charging
   if (VM.recip) { VM.cycT += dt; const t = VM.cycT / VM.cycDur; let b = t < 1 ? (t < 0.35 ? smooth(t / 0.35) : 1 - smooth((t - 0.35) / 0.65)) : 0; if (P.lockBack) b = 1;
     let off = b * VM.travel; if (VM.inRack && P.reloadT > 0 && !P.racked) off = Math.max(off, Math.min(VM.travel + 0.02, (P.lockBack ? VM.travel : 0) + VM.rackDz * (VM.rackQ || 0)));

@@ -448,7 +448,7 @@ function giArrivalFX(v) {
 /* the RPG and SAM stowed in the back of a K808 (same as S.allyBMP's), for a vehicle that was built without them */
 function giKit(S, v, sam = true) {
   const rear = () => v.pos.clone().add(v3(Math.sin(v.yaw) * 6.0, 1.1, Math.cos(v.yaw) * 6.0)), side = () => rear().add(v3(Math.cos(v.yaw) * 1.2, 0, -Math.sin(v.yaw) * 1.2));
-  const rp = S.station(side(), 'RPG 꺼내기', () => { giveWeapon('rpg', true); P.ammo.rpg.res = Math.max(P.ammo.rpg.res, 3); }, 2.2);
+  const rp = S.station(side(), '판처파우스트 꺼내기', () => { giveWeapon('rpg', true); P.ammo.rpg.res = Math.max(P.ammo.rpg.res, 3); }, 2.2);
   const sa = sam ? S.station(rear(), '대공미사일 꺼내기', () => { giveWeapon('sam', true); P.ammo.sam.res = Math.max(P.ammo.sam.res, 2); P.ammo.sam.mag = 1; }, 2.2) : null;
   S.every(0.3, () => { rp.pos.copy(side()); if (sa) sa.pos.copy(rear()); if (!v.alive) { rp.disabled = true; if (sa) sa.disabled = true; return true; } });
 }

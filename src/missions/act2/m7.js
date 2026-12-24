@@ -352,7 +352,7 @@ defMission({
 
         await S.say('윤하린 중사', '한 달 동안 밀리고 밀려서… 여기까지 왔습니다.');
         await S.radio('수도방위사령부', '3분대, 광화문역에 대피한 시민들이 있다. 버스에 다 태울 때까지 세종대로를 막아라.', { dur: 3.6 });
-        S.hint('K21 뒤쪽 열린 램프에서 <kbd>F</kbd> · 대공미사일과 RPG를 꺼낼 수 있어요', 6);
+        S.hint('K21 뒤쪽 열린 램프에서 <kbd>F</kbd> · 대공미사일과 판처파우스트를 꺼낼 수 있어요', 6);
         m7War(S);
         m7RadioNet(S, [{ id: 'r2' }, { id: 'r5' }]).next = G.time + 22;
         /* 세종대로 as a battle zone (9-4 step 6): their line up the avenue toward 광화문, 수방사's other squads on our flanks, squads coming

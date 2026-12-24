@@ -192,11 +192,11 @@ defMission({
         for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) { a.hold = true; a.home = a.pos.clone(); } }
         if (!G.pyMen) { G.pyMen = []; for (let i = 0; i < 16; i++) G.pyMen.push(ally(rand(-60, 60), -205 + rand(-2, 1), { hp: 120 })); }
         for (const a of G.pyMen) if (a.alive) { a.goTo = v3(clamp(a.pos.x, -70, 90), 0, -207 + rand(-1, 1)); a.hold = true; }
-        S.station([-14, -201], 'RPG 상자', () => { giveWeapon('rpg', true); P.ammo.rpg.res = Math.max(P.ammo.rpg.res, 4); }, 2.2);
+        S.station([-14, -201], '판처파우스트 상자', () => { giveWeapon('rpg', true); P.ammo.rpg.res = Math.max(P.ammo.rpg.res, 4); }, 2.2);
         { const y = G.groundAt(-14, -201); addBox(-14, y, -201, 1.4, 0.6, 0.8, mat('ammobox', { color: 0x4e5638 })); lnCrateTop(-14, y + 0.6, -201); }
         await S.radio('공병대', '여기는 공병. 부교 가설 시작한다. 12분… 아니, 2분만 버텨 줘라!', { dur: 3.2 });
         await S.say('박도현 중위', '들었지! 공병이 다리 놓을 때까지 이 강둑을 지킨다!', { dur: 2.8 });
-        S.hint('RPG 상자는 강둑 왼쪽 · 적 장갑차가 나오면 쓰세요', 5);
+        S.hint('판처파우스트 상자는 강둑 왼쪽 · 적 장갑차가 나오면 쓰세요', 5);
         let prog = 0, seg = 0; const DUR = 110;
         S.clock('부교 가설', '0%');
         const pr = S.pressure({ from: [[-60, -330], [60, -330], [0, -340], [-110, -300], [110, -300], [-40, -480], [40, -480]], to: () => [rand(-40, 40), rand(-226, -246)], tag: 'bh', max: 18, every: 1.0, heavy: 0.22, rush: 0.3, view: 120 });
@@ -314,7 +314,7 @@ defMission({
         // their counterattack: BMPs out of the station's flanks
         G.armorHold = false;
         await S.radio('윤하린 중사', '역 양쪽에서 BMP 세 대! 돌격해 옵니다!', { dur: 2.4 });
-        S.hint('K21 뒤에서 RPG를 꺼내세요 — 아군 전차도 함께 사격해요', 5);
+        S.hint('K21 뒤에서 판처파우스트를 꺼내세요 — 아군 전차도 함께 사격해요', 5);
         const bmps = [[-80, PY.station + 30, -20], [80, PY.station + 30, 20], [0, PY.station + 26, 0]].map(([x, z, tx], i) => new Vehicle('bmp', x, z, { path: [[tx, SQ - 60], [tx * 0.5, SQ - 20]], speed: 4.2, hp: 380 }));
         S.obj('적 BMP 격파 (0/3)');
         const mk2 = S.every(0.25, () => { const t = bmps.find((v) => v.alive); G.objPos = t ? t.pos.clone().add(v3(0, 2.5, 0)) : null; S.obj(`적 BMP 격파 (${bmps.filter((v) => !v.alive).length}/3)`); });

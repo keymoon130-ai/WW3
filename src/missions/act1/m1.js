@@ -158,7 +158,7 @@ defMission({
         tankAt(-175, [[150, -122]], { reload: 99 }); tankAt(-190, [[150, -136]], { reload: 99 }); tankAt(-205, [[150, -150]], { reload: 99 });
         for (const [x, z] of [[148, -112], [153, -115], [146, -118], [155, -120], [150, -124]]) enemy(x, z, { goTo: [150, -50], tag: 'c' });
         await S.say('문재혁 중사', '전차다! 저기 쓰러진 대전차병, 로켓 챙겨라!');
-        const rpgP = S.pickupWeapon(143, -29, 'rpg', 'PZ-9 대전차 로켓 줍기', 0.5);
+        const rpgP = S.pickupWeapon(143, -29, 'rpg', '판처파우스트 3 줍기', 0.5);
         S.obj('쓰러진 대전차병의 로켓을 주워라', [143, -29]);
         const dead = ally(143.5, -30.2, {}); dead.die(); dead.deadT = 5;
         await rpgP;

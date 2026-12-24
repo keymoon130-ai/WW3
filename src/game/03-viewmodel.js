@@ -40,7 +40,7 @@ const VMHANDS = {}, _vq = new THREE.Quaternion(), _vo = v3(), _vp = v3();
 /* the two hands on the gun just built (one pair for each kind of soldier, moved from gun to gun) */
 function vmHands(g, w, id, rh, lh) {
   VM.L = VM.R = null; VM.lh0 = null; if (w.vm === 'aa' || w.vm === 'none') return; const k = fpLook(), H = VMHANDS[k] || (VMHANDS[k] = { l: fpHand(-1, k, g), r: fpHand(1, k, g) }); g.add(H.l.g, H.l.sleeve, H.r.g, H.r.sleeve);
-  const v = w.vm; VM.rk = v === 'binoc' ? 'bino' : v === 'pintle' ? 'spade' : 'grip'; VM.lk = v === 'binoc' ? 'bino' : v === 'pintle' ? 'spade' : v === 'pistol' ? 'cup' : v === 'sam' || v === 'rpg' ? 'tube' : v === 'atgm' ? 'grip' : 'guard';
+  const v = w.vm; VM.rk = v === 'binoc' ? 'bino' : v === 'pintle' ? 'spade' : 'grip'; VM.lk = v === 'binoc' ? 'bino' : v === 'pintle' ? 'spade' : v === 'pistol' ? 'cup' : v === 'sam' ? 'tube' : v === 'rpg' || v === 'atgm' ? 'grip' : 'guard';
   VM.R = H.r; VM.L = H.l; VM.rh0 = rh.clone(); VM.lh0 = lh.clone(); VM.rs = v3(0.2, -0.32, 0.55); VM.ls = v3(-0.26, -0.36, 0.3); VM.magHome = VM.mag ? VM.mag.position.clone() : null; VM.magRot = VM.mag ? VM.mag.rotation.x : 0; VM.la = VM.lb = VM.lk; VM.lt = 0; VM.fing = 0; vmHandPut(VM.L, VM.lh0, VM.lk, VM.lk, 0, VM.ls); vmHandPut(VM.R, VM.rh0, VM.rk, VM.rk, 0, VM.rs);
 }
 /* a hand at a point, between two ways of holding (t); ex: fingers eased open (+) */
@@ -277,8 +277,9 @@ function buildViewmodel() {
     g.add(lnModel('jav'));
     VM.sx = -0.165; VM.sy = 0.07; VM.sz = 0.2; VM.muzzle.position.set(0, 0, -0.8); rh = v3(-0.115, -0.09, 0.03); lh = v3(-0.215, -0.09, 0.03);
   } else if (w.vm === 'rpg') {
-    g.add(lnModel('rpg')); VM.mag = lnModel('pg7'); VM.mag.position.z = -0.43; g.add(VM.mag); /* the round in the muzzle: its own part, gone when fired, put back by hand */
-    VM.sx = 0; VM.sy = 0.081; VM.sz = -0.11; VM.eye = 0.4; VM.muzzle.position.set(0, 0, -0.5); rh = v3(0, -0.075, 0.032); lh = v3(0, -0.022, -0.22);
+    /* the Panzerfaust 3: we keep the firing unit; the tube is thrown away after the shot and a new one, warhead and all, laid on */
+    g.add(lnModel('pzfu')); VM.mag = new THREE.Group(); VM.mag.add(lnModel('pzft')); VM.mag.add(VM.extra = lnModel('pzfw')); g.add(VM.mag);
+    VM.sx = -0.03; VM.sy = 0.098; VM.sz = 0.116; VM.eye = 0.07; VM.muzzle.position.set(0, 0, -0.5); rh = v3(0, -0.095, 0.032); lh = v3(0, -0.105, -0.166);
   } else if (w.vm === 'binoc') {
     for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.14, 10), gm2); c.rotation.x = Math.PI / 2; c.position.set(s * 0.04, 0, -0.05); g.add(c); }
     add(0.04, 0.03, 0.05, gm, 0, 0, -0.04); VM.sy = 0; VM.sz = 0.04; rh = v3(0.05, -0.04, 0.0); lh = v3(-0.05, -0.04, 0.0);

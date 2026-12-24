@@ -106,7 +106,7 @@ function makeS() {
       const say = () => tut('ammo', '<b>탄약 상자</b>(노란 마름모)에서 <kbd>F</kbd> — 탄약과 수류탄이 가득 차요.', v3(x, y + 0.8, z), 8);
       if (Math.hypot(P.pos.x - x, P.pos.z - z) < 45) say(); else G.updaters.push(() => { if (G.token !== tk) return true; if (Math.hypot(P.pos.x - x, P.pos.z - z) < 40) { say(); return true; } }); addBox(x, y, z, 1.2, 0.6, 0.7, mat('ammobox', { color: 0x4e5638 }), { dynamic: true }); addBox(x, y + 0.6, z, 0.3, 0.05, 0.5, mat('ammotxt', { color: 0xd8c47a }), { dynamic: true, collide: false }); return S.station(v3(x, y + 0.8, z), '탄약 보급', () => refillAmmo(), 2.2); },
     pickupWeapon(x, z, id, label, rot = 0) {
-      const y = G.groundAt(x, z); const grp = new THREE.Group(); const kd = { rpg: 'rpg', atgm: 'jav', sam: 'sam' }[id] || 'rpg'; grp.add(lnLying(kd, 0, 0, 0, 0, 1.35, kd === 'rpg')); grp.position.set(x, y + (kd === 'rpg' ? 0.045 : 0.09), z); grp.rotation.y = rot; G.world.add(grp);
+      const y = G.groundAt(x, z); const grp = new THREE.Group(); const kd = { rpg: 'pzf', atgm: 'jav', sam: 'sam' }[id] || 'pzf'; grp.add(lnLying(kd, 0, 0, 0, 0, 1.35, kd === 'pzf')); grp.position.set(x, y + (kd === 'pzf' ? 0.068 : 0.09), z); grp.rotation.y = rot; G.world.add(grp);
       const glow = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 24), new THREE.MeshBasicMaterial({ color: 0xf0b43c, transparent: true, opacity: 0.5, side: THREE.DoubleSide })); glow.rotation.x = -Math.PI / 2; glow.position.set(x, y + 0.03, z); G.world.add(glow);
       tut('pickup', `바닥의 무기(노란 마름모)에 다가가 <kbd>F</kbd>로 주우세요 — <b>${label}</b>`, v3(x, y + 0.3, z), 10);
       return S.use(v3(x, y + 0.3, z), label, 2.4, { onUse: () => { G.world.remove(grp); G.world.remove(glow); giveWeapon(id, true); } });
@@ -178,9 +178,9 @@ function makeS() {
     doorView(H, target) { flyDoorView(H, target); },
     orbit(H, c, r, o) { return flyOrbit(H, c, r, o); },
     async threat(kind, o = {}) {
-      if (!o.noTut) tut('th_' + (kind === 'heli' ? 'heli' : kind === 'mg' ? 'mg' : P.weapons.includes('km19') ? 'armor_heli' : 'armor'), kind === 'heli' ? '<b>적 헬기!</b> 대공미사일을 꺼내(장갑차 뒤 노란 마름모 · <kbd>F</kbd>) <kbd>우클릭</kbd>으로 겨누고 LOCK 되면 <kbd>좌클릭</kbd>. 도어건·기관총으로도 떨굴 수 있어요.' : kind === 'mg' ? '<b>기관총 진지</b> — 정면으로 가지 말고 표적지시기나 수류탄으로.' : (P.weapons.includes('km19') ? '<b>적 장갑차!</b> 노란 마름모를 노리고 기관총을 계속 퍼부으세요. 아군 전차도 함께 쏴요.' : '<b>적 장갑차!</b> 총알은 안 들어가요. RPG·로켓으로 노란 마름모를 노리세요. 아군 전차도 함께 쏴요.'), null, 9);
+      if (!o.noTut) tut('th_' + (kind === 'heli' ? 'heli' : kind === 'mg' ? 'mg' : P.weapons.includes('km19') ? 'armor_heli' : 'armor'), kind === 'heli' ? '<b>적 헬기!</b> 대공미사일을 꺼내(장갑차 뒤 노란 마름모 · <kbd>F</kbd>) <kbd>우클릭</kbd>으로 겨누고 LOCK 되면 <kbd>좌클릭</kbd>. 도어건·기관총으로도 떨굴 수 있어요.' : kind === 'mg' ? '<b>기관총 진지</b> — 정면으로 가지 말고 표적지시기나 수류탄으로.' : (P.weapons.includes('km19') ? '<b>적 장갑차!</b> 노란 마름모를 노리고 기관총을 계속 퍼부으세요. 아군 전차도 함께 쏴요.' : '<b>적 장갑차!</b> 총알은 안 들어가요. 대전차 로켓으로 노란 마름모를 노리세요. 아군 전차도 함께 쏴요.'), null, 9);
       const who = o.who || '윤하린 중사';
-      const lines = { heli: ['공격 헬기 접근! 대공미사일 꺼내십시오!', '적 헬기! 하늘입니다!'], bmp: ['적 BMP 접근! RPG 준비하십시오!', '적 장갑차입니다! 대전차 화기!'], tank: ['적 전차! 로켓으로 잡아야 합니다!', '전차 접근 중입니다!'], mg: ['기관총 진지! 표적지시기로 찍으십시오!', '적 기관총 진지입니다!'] }[kind];
+      const lines = { heli: ['공격 헬기 접근! 대공미사일 꺼내십시오!', '적 헬기! 하늘입니다!'], bmp: ['적 BMP 접근! 판처파우스트 준비하십시오!', '적 장갑차입니다! 대전차 화기!'], tank: ['적 전차! 로켓으로 잡아야 합니다!', '전차 접근 중입니다!'], mg: ['기관총 진지! 표적지시기로 찍으십시오!', '적 기관총 진지입니다!'] }[kind];
       S.radio(who, o.line || pick(lines), { dur: 2.6 });
       let v;
       if (kind === 'heli') v = new Vehicle('aheli', o.x ?? -300, o.z ?? -300, { y: o.y, path: o.path, loop: true, speed: o.speed ?? 22, armed: true, hp: o.hp ?? 520 });
@@ -211,7 +211,7 @@ function makeS() {
       v.yaw = yaw; v.m.root.rotation.y = yaw;
       const rear = () => v.pos.clone().add(v3(Math.sin(v.yaw) * 6.0, 1.1, Math.cos(v.yaw) * 6.0));
       if (o.sam !== false) { const it = S.station(rear(), '대공미사일 꺼내기', () => { giveWeapon('sam', true); P.ammo.sam.res = Math.max(P.ammo.sam.res, 2); P.ammo.sam.mag = 1; }, 2.2); v.samIt = it; }
-      if (o.rpg !== false) { const it = S.station(rear().add(v3(Math.cos(v.yaw) * 1.2, 0, -Math.sin(v.yaw) * 1.2)), 'RPG 꺼내기', () => { giveWeapon('rpg', true); P.ammo.rpg.res = Math.max(P.ammo.rpg.res, 3); }, 2.2); v.rpgIt = it; }
+      if (o.rpg !== false) { const it = S.station(rear().add(v3(Math.cos(v.yaw) * 1.2, 0, -Math.sin(v.yaw) * 1.2)), '판처파우스트 꺼내기', () => { giveWeapon('rpg', true); P.ammo.rpg.res = Math.max(P.ammo.rpg.res, 3); }, 2.2); v.rpgIt = it; }
       S.every(0.3, () => { if (v.samIt) v.samIt.pos.copy(rear()); if (v.rpgIt) v.rpgIt.pos.copy(rear().add(v3(Math.cos(v.yaw) * 1.2, 0, -Math.sin(v.yaw) * 1.2))); if (!v.alive) { if (v.samIt) v.samIt.disabled = true; if (v.rpgIt) v.rpgIt.disabled = true; return true; } });
       return v;
     },
