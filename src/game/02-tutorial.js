@@ -31,7 +31,7 @@ function tutTick(dt) {
   el.classList.toggle('dim', !!(P.lastHit && G.time - P.lastHit < 2.5));
   // things the player notices for the first time
   if (G.objPos && !G.cut) tut('marker', '<b>노란 마름모 ◆</b>를 따라가세요! 지금 가야 할 곳, 노려야 할 목표를 항상 가리켜요. 화면 밖이면 가장자리에, 미니맵에도 떠요.', null, 8);
-  if (P.ride && !G.cut) tut('ride', '탑승 중이에요. 마우스로 둘러보고 <kbd>좌클릭</kbd>으로 사격하세요. 움직이는 건 차량이 알아서 해요.', null, 7);
+  if (P.ride && !G.cut && !HANDS.mode && !P.noFire) tut('ride', '탑승 중이에요. 마우스로 둘러보고 <kbd>좌클릭</kbd>으로 사격하세요. 움직이는 건 차량이 알아서 해요.', null, 7);
   if (!G.cut && G.actors.some((a) => a.alive && a.team === 'enemy' && a.state === 'combat' && a.pos.distanceTo(P.pos) < 60)) tut('combat', '<kbd>우클릭</kbd> 정조준 · <kbd>좌클릭</kbd> 사격 · <kbd>R</kbd> 재장전 · <kbd>G</kbd> 수류탄 · <kbd>C</kbd> 앉아서 엄폐 · <kbd>Shift</kbd> 달리기 · 쓰러진 적 위를 지나가면 탄약을 주워요.', null, 9);
 }
 /* four number keys, four slots: 1 rifle (or the mounted gun you are on), 2 pistol / sniper, 3 the one launcher, 4 designator / binoculars.

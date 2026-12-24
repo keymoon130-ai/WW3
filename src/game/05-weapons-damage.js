@@ -8,7 +8,7 @@ function updateWeapon(dt) {
   if (P.switchT > 0) { P.switchT -= dt; if (P.switchT < 0.22 && P.nextW !== undefined && P.nextW !== null) { P.cur = P.nextW; P.nextW = null; buildViewmodel(); } }
   // reload
   if (P.reloadT > 0) { P.reloadT -= dt; if (P.reloadT <= 0) { const need = (w.mag ?? 0) - st.mag; const take = Math.min(need, st.res); st.mag += take; if (st.res < 9000) st.res -= take; } }
-  if (P.throwT > 0) { P.throwT -= dt; if (P.throwT < 0.28 && !P.thrown) { P.thrown = true; const d = v3(); camera.getWorldDirection(d); const from = camera.position.clone().addScaledVector(d, 0.5).add(v3(0, -0.1, 0)); new Proj('grenade', from, d.multiplyScalar(16).add(v3(0, 3.2, 0)).add(P.vel.clone().multiplyScalar(0.6)), { team: 'player', owner: PT }); } }
+  if (P.throwT > 0) { P.throwT -= dt; if (P.throwT < NADE_T - NADE_GO && !P.thrown) { P.thrown = true; const d = v3(); camera.getWorldDirection(d); const from = camera.position.clone().addScaledVector(d, 0.5).add(v3(0, -0.1, 0)); new Proj('grenade', from, d.multiplyScalar(16).add(v3(0, 3.2, 0)).add(P.vel.clone().multiplyScalar(0.6)), { team: 'player', owner: PT }); } }
   if (P.meleeT > 0) P.meleeT -= dt;
   // ADS
   const canAds = ctl && !P.sprinting && P.reloadT <= 0 && P.switchT <= 0 && P.throwT <= 0 && P.meleeT <= 0;
@@ -108,7 +108,8 @@ function updateWeapon(dt) {
   if (VM.bolt) { const bk = P.boltT > 0 ? 1 - P.boltT / (w.bolt || 1) : 1; if (P.boltT > 0 && bk > 0.48 && !VM.boltEj) { VM.boltEj = true; vmEject(); } if (P.boltT <= 0) VM.boltEj = false; const pull = bk < 0.25 ? 0 : bk < 0.75 ? Math.sin((bk - 0.25) / 0.5 * Math.PI) : 0; VM.bolt.position.z = 0.08 + 0.09 * pull; VM.bolt.rotation.z = 1.2 * Math.min(1, Math.sin(Math.min(1, bk / 0.8) * Math.PI) * 1.6) * (P.boltT > 0 ? 1 : 0); if (P.boltT > 0) { rz += 0.12 * Math.sin(bk * Math.PI); py -= 0.02 * Math.sin(bk * Math.PI); } }
   if (VM.L && lhT) { vmHandPut(VM.L, lhT, la, lb, lt, VM.ls, lp); vmRight(dt, ctl && MS.l && !P.sprinting && P.switchT <= 0 && P.reloadT <= 0, P.sprinting || P.reloadT > 0 || P.switchT > 0); }
   if (P.switchT > 0) { const k = P.switchT > 0.22 ? (0.45 - P.switchT) / 0.23 : P.switchT / 0.22; py -= 0.35 * smooth(clamp(k, 0, 1)); rx -= 0.6 * smooth(clamp(k, 0, 1)); }
-  if (P.throwT > 0) { const k = 1 - P.throwT / 0.7; const e = Math.sin(k * Math.PI); py -= 0.25 * e; rx -= 0.5 * e; }
+  if (P.stow) { py -= 0.5 * P.stow; rx -= 0.5 * P.stow; } /* put aside for close work */
+  if (P.throwT > 0) { const t = NADE_T - P.throwT, e = smooth(clamp(t / 0.2, 0, 1)) * (1 - smooth(clamp((t - 0.86) / 0.26, 0, 1))); py -= 0.5 * e; px += 0.06 * e; rx -= 0.55 * e; rz -= 0.35 * e; } /* the rifle drops away on its sling while both hands are busy */
   if (P.meleeT > 0) { const k = 1 - P.meleeT / 0.45; const e = Math.sin(k * Math.PI); px -= 0.12 * e; pz -= 0.15 * e; ry += 0.9 * e; rz -= 0.4 * e; }
   if (w.heavy) { pz += 0.06 * (1 - ads); }
   VM.root.position.set(px, py, pz); VM.root.rotation.set(rx, ry, rz);
@@ -291,7 +292,7 @@ function startReload() {
   if (P.reloadT > 0 || st.mag >= (w.mag ?? 0) || st.res <= 0 || P.switchT > 0) return;
   P.reloadEmpty = st.mag <= 0; P.reloadT = P.reloadDur = (w.reload ?? 2) + (P.reloadEmpty && !w.bolt && w.vm !== 'rpg' ? 0.45 : 0); P.slapped = P.racked = false; SFX.reload(w.vm === 'pistol' ? 'pistol' : w.vm); P.sprintBlock = 0;
 }
-function throwGrenade() { if (P.nades <= 0 || P.throwT > 0 || P.reloadT > 0 || P.switchT > 0 || curW().mounted) return; P.nades--; P.throwT = 0.7; P.thrown = false; SFX.pin(); }
+function throwGrenade() { if (P.nades <= 0 || P.throwT > 0 || P.reloadT > 0 || P.switchT > 0 || curW().mounted) return; if (HANDS.mode) return; P.nades--; P.throwT = NADE_T; P.thrown = false; nadeStart(); }
 function melee() {
   if (P.meleeT > 0 || curW().mounted) return; P.meleeT = 0.45; SFX.melee(); P.reloadT = 0;
   camera.getWorldDirection(_d);

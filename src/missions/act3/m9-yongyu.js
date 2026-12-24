@@ -563,42 +563,24 @@ async function ygLadder(S, y0, y1, dir) {
   if (dir > 0) G.ygUnder = false;
   handsSet(null); P.ride = null; P.locked = false; P.noFire = false; G.world.remove(a);
 }
-/* the defusal. Find it by ear and by its light, in the dark between the girders, against the clock. Then hold E: nine seconds of
-   working the loom, and as you work it fights you — the beeping louder and faster, the lights flashing harder, the edges of the
-   screen pulsing red — until it is screaming like the second before it goes; then the snip, and silence. Let go and you lose ground */
+/* the defusal. Find it by ear and by its light, in the dark between the girders, against the clock; then kneel to it (bombDefuse, 03c-bomb.js):
+   the lid, the yellow wire, the blue one, a moment's quiet, and the second circuit */
 async function ygDefuse(S) {
-  const B = G.ygBomb, T = 80, HOLD = 9; let prog = 0, holding = false, acc = 0, done = false, lt = G.time;
+  const B = G.ygBomb, T = 95; const pips = {}; let found = false;
   S.obj('기폭 장치를 찾아 해체 — 경고음을 따라가라'); G.objPos = G.testMode ? B.pos.clone() : null; /* no marker: find it by ear (the test bot gets one) */ G.timerEnd = G.time + T; G.timerLabel = '기폭까지';
-  const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:50%;bottom:26%;transform:translateX(-50%);width:300px;height:12px;border:1px solid rgba(255,255,255,.6);background:rgba(0,0,0,.4);z-index:9;display:none'; const fill = document.createElement('div'); fill.style.cssText = 'height:100%;width:0;background:#e8c040'; bar.appendChild(fill);
-  const lab = document.createElement('div'); lab.style.cssText = 'position:absolute;left:0;right:0;top:-22px;text-align:center;font:600 13px var(--f-mono);color:#fff;text-shadow:0 1px 2px #000'; lab.textContent = 'E 길게 눌러 배선 절단'; bar.appendChild(lab); document.body.appendChild(bar);
-  const red = document.createElement('div'); red.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:8;opacity:0;background:radial-gradient(ellipse at center, rgba(255,0,0,0) 45%, rgba(220,0,0,.75) 100%)'; document.body.appendChild(red);
-  const lite = holdLight(); if (lite) { lite.position.copy(B.pos).add(v3(0, 0.6, 0.6)); lite.color.set(0xff2010); lite.distance = 9; lite.decay = 2; }
-  let found = false;
-  try {
-    await S.until(() => {
-      const dt = Math.max(0, G.time - lt), left = G.timerEnd - G.time; lt = G.time; const d = P.pos.distanceTo(B.pos), near = d < 2.4;
-      if (left <= 0) return true;
-      if (!found && d < 9) { found = true; S.sayBg('서한준', '찾았다… 교좌 옆이다!', { dur: 2 }); S.obj('기폭 장치 해체 — 장치 앞에서 E 길게 누르기', B.pos); }
-      // the pips: quicker as you get close and as the clock runs down; once you are working the wires, louder and quicker still
-      const urg = Math.min(1, clamp(1 - d / 40, 0, 1) * 0.5 + clamp(1 - left / T, 0, 1) * 0.3 + prog * 0.9), iv = lerp(1.0, 0.035, urg); acc += dt;
-      if (acc >= iv) { acc = 0; tone({ dur: Math.min(0.08, iv * 0.6), f: 2300 + urg * 1100, type: 'square', gain: 0.04 + urg * 0.22 }); B.led.visible = true; B.beacon.visible = true; if (lite) lite.intensity = 1 + urg * 5; }
-      else if (acc > Math.min(0.05, iv * 0.5)) { B.led.visible = false; B.beacon.visible = false; if (lite) lite.intensity = 0.1; }
-      red.style.opacity = (prog > 0 ? prog * 0.85 * (0.55 + 0.45 * Math.abs(Math.sin(G.time * (6 + prog * 18)))) : 0).toFixed(3);
-      if (prog > 0.6 && Math.random() < prog * 0.1) G.shake += 0.03;
-      const want = near && (K.KeyE || G.testMode);
-      if (want && !holding) { holding = true; handsSet('defuse'); } if (!want && holding) { holding = false; handsSet(null); }
-      bar.style.display = near ? 'block' : 'none';
-      prog = holding ? Math.min(1, prog + dt / HOLD) : Math.max(0, prog - dt * 0.12); HANDS.k = prog;
-      if (holding && Math.random() < 0.12 + prog * 0.3) particle({ add: true, x: B.pos.x + rand(-0.1, 0.1), y: B.pos.y + 0.2, z: B.pos.z + 0.1, vx: rand(-1, 1), vy: rand(0, 1.5), vz: rand(0, 1), life: 0.25, size: 0.05, color: [1, 0.6, 0.3] });
-      fill.style.width = (prog * 100).toFixed(0) + '%'; fill.style.background = prog > 0.75 ? '#e84030' : '#e8c040';
-      if (prog >= 1) { done = true; return true; } });
-  } finally { bar.remove(); red.remove(); G.timerEnd = null; }
-  handsSet(null); if (lite) releaseLight(lite);
-  if (!done) { explode(B.pos.clone(), { size: 8, radius: 14, dmg: 999 }); S.fail('청라하늘대교 폭파 — 기폭 장치를 해체하지 못했습니다'); return; }
-  // the snip: a blue spark, the display dies — and then nothing; the quiet is the loudest thing yet
-  for (let i = 0; i < 30; i++) particle({ add: true, x: B.pos.x, y: B.pos.y + 0.25, z: B.pos.z + 0.1, vx: rand(-2, 2), vy: rand(0, 3), vz: rand(-0.5, 2), life: rand(0.2, 0.5), size: 0.06, color: [0.5, 0.75, 1] });
-  flashLight(B.pos.clone().add(v3(0, 0.3, 0.3)), 0x80b0ff, 8, 6, 0.25); SFX.metal(B.pos); B.led.visible = false; B.beacon.visible = false; B.lcd.material.color.set(0x111111);
-  S.obj(''); await S.wait(1.6);
+  const lite = holdLight(); if (lite) { lite.position.copy(B.pos).add(v3(0, 0.5, 0.7)); lite.color.set(0xff2010); lite.distance = 9; lite.decay = 2; }
+  let ready = false; S.use(B.pos.clone(), '기폭 장치 해체', 2.4, { mark: false }).then(() => { ready = true; }, () => {});
+  await S.until(() => {
+    const left = G.timerEnd - G.time; const d = P.pos.distanceTo(B.pos); B.lcd.set(left);
+    if (!found && d < 9) { found = true; S.sayBg('서한준', '찾았다… 교좌 옆이다!', { dur: 2 }); S.obj('기폭 장치 해체', B.pos); }
+    const near = clamp(1 - d / 40, 0, 1); /* the pips keep the clock's time (bombPip): louder, not quicker, as you close on it */
+    if (bombPip(pips, left)) tone({ dur: 0.07, f: 2350, type: 'square', gain: 0.03 + near * near * 0.17 });
+    B.led.visible = B.beacon.visible = pips.lit; if (lite) lite.intensity = pips.lit ? 1 + near * 3 : 0.1;
+    return ready || left <= 0; });
+  const until = Math.max(G.timerEnd, ready ? G.time + 26 : 0); /* reached at all: always time enough to do it, if the hands do not stop */ G.timerEnd = null; S.obj(''); G.objPos = null; B.beacon.visible = false; if (lite) { lite.color.set(0xffd9b0); lite.intensity = 1.6; }
+  const L = { open: ['윤하린 중사', '서한준, 덮개부터 뜯어. 상자는 기울이지 마!', { radio: true, dur: 2.6 }], wires: ['윤하린 중사', '노란 선 먼저, 다음이 파란 선. 빨간 선은 절대 건드리지 마!', { radio: true, dur: 3.4 }], first: ['서한준', '노란 선 절단!', { dur: 1.2 }], wrong: ['서한준', '이런, 순서가…!', { dur: 1.4 }], red: ['윤하린 중사', '빨간 선이었어?! 시간이 줄어든다, 서둘러!', { radio: true, dur: 2.2 }], quiet: ['서한준', '…멈췄나?', { dur: 1.3 }], second: ['윤하린 중사', '이중 회로다! 뇌관을 뽑아! 당장!', { radio: true, dur: 2.4 }], slip: ['서한준', '빠져라, 제발…!', { dur: 1.4 }], done: ['서한준', '…하아. 해체 완료.', { dur: 2 }] };
+  const ok = ready && await bombDefuse(S, B, { until, floor: B.floor + 0.02, say: (k) => { if (L[k]) S.sayBg(...L[k]); } });
+  if (lite) releaseLight(lite); if (!ok) { explode(B.pos.clone(), { size: 8, radius: 14, dmg: 999 }); S.fail('청라하늘대교 폭파 — 기폭 장치를 해체하지 못했습니다'); await S.until(() => false); }
 }
 
 /* admin (Ctrl+O+P) T in 인천: straight to the run onto 청라하늘대교, already in the hatch; 영종대교 goes up within about 15 seconds */

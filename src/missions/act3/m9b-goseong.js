@@ -470,13 +470,8 @@ defMission({
         const charges = [];
         const plant = async (pos, face, n) => {
           S.obj(`7번 국도 교각에 폭약 설치 (${n}/2)`, pos.clone()); await S.use(pos, '폭약 설치', 2.2);
-          P.locked = true; P.noFire = true; P.yaw = face; P.pitch = -0.35; handsSet('defuse'); SFX.metal(pos);
-          await S.tween(2.6, (k) => { HANDS.k = k * 0.9; if (Math.random() < 0.05) SFX.metal(pos); });
-          // the block on the column, the blinking light, the wire back
-          const c = new THREE.Group(); c.position.set(pos.x, pos.y + 0.1, pos.z + (face === 0 ? -0.2 : 0.2)); G.world.add(c); const blk = new THREE.Mesh(boxGeo(0.5, 0.35, 0.25), mat('gsc4', { color: 0x6a6a52, rough: 0.8 })); c.add(blk);
-          for (let k = 0; k < 2; k++) { const s = new THREE.Mesh(boxGeo(0.54, 0.04, 0.28), mat('gstape', { color: 0x2a2a2a })); s.position.y = -0.1 + k * 0.2; c.add(s); }
-          const led = new THREE.Mesh(boxGeo(0.06, 0.06, 0.06), basicMat('gsled', 0xff2010)); led.position.set(0.15, 0.2, 0.13); c.add(led); S.every(0.6, () => { led.visible = !led.visible; if (G.gsCut) { c.visible = false; return true; } });
-          charges.push(c); handsSet(null); P.locked = false; P.noFire = false; S.sayBg('에단 콜', n === 1 ? '하나 설치.' : '둘. 설치 완료.', { dur: 1.6 }); };
+          const hm = G.hitMul; G.hitMul = hm * 0.4; const c = await bombPlant(S, { at: v3(pos.x, pos.y - 0.06, pos.z - 0.6 + 0.027), face, quick: n === 1 ? 1 : 1.3, floor: G.groundAt(pos.x, pos.z) }); G.hitMul = hm; /* the section is covering us */
+          charges.push(c); S.every(0.2, () => { if (G.gsCut) { c.off = true; c.g.visible = false; return true; } }); S.sayBg('에단 콜', n === 1 ? '하나 설치.' : '둘. 설치 완료.', { dur: 1.6 }); };
         await plant(v3(GS.pier0, G.groundAt(GS.pier0, GS.VZ + 5.6) + 1.1, GS.VZ + 5.6), 0, 1);
         await plant(v3(GS.pier0, G.groundAt(GS.pier0, GS.VZ - 2.4) + 1.1, GS.VZ - 2.4), 0, 2);
         await S.say('로페즈 중위', '좋아, 빠진다! 기폭 위치까지 뛰어!', { dur: 2 });
@@ -488,6 +483,7 @@ defMission({
         const col = [truck(GS.vx1 - 5, 'bmp'), truck(GS.vx1 + 20), truck(GS.vx1 + 42), truck(GS.vx1 + 66)]; col.forEach((v, i) => { v.speed = 7.5 - i * 0.2; v.pos.x = GS.vx1 - 5 + i * rand(18, 26); });
         const fuel = col[2]; G.gsFuel = fuel;
         await S.say('레예스 상병', '고가 위! 차량 종대! 장갑차 하나, 트럭 셋!', { dur: 2.4 });
+        const clack = bombClacker(S);
         await S.say('로페즈 중위', '다리 위로 들어올 때까지 기다려... 기다려...', { dur: 2.6 });
         await S.until(() => col[0].pos.x < GS.cutB + 6 || !col[0].alive);
         await S.say('로페즈 중위', '지금! 날려!', { dur: 1.2, wait: 0.2 });
@@ -497,7 +493,7 @@ defMission({
         await new Promise((res) => { const it = { pos: v3(), label: '기폭 장치 누르기', r: 3, res }; G.interactables.push(it); const d = v3();
           S.every(0.03, () => { if (!G.interactables.includes(it)) return true; camera.getWorldDirection(d); it.pos.copy(P.eyePos || camera.position).addScaledVector(d, 0.7); });
           S.hint('<kbd>F</kbd> 기폭 장치 누르기', 6); });
-        handsSet('defuse'); HANDS.k = 0.93; await S.wait(0.35); handsSet(null);
+        clack.squeeze(); await S.wait(0.2);
         G.gsBlowing = true; for (const v of col) { v.speed = 0; v.stopped = true; }
         await gsBlow(S, col.filter((v) => v.pos.x > GS.cutA - 2 && v.pos.x < GS.cutB + 6));
         for (const v of col) if (v.alive) v.die();

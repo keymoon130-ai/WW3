@@ -21,12 +21,16 @@ function fpCutters() {
   const pv = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.012, 14), steel); pv.position.x = -0.045; g.add(pv); return { g, set: (k) => { for (const [q, h] of H) q.rotation.y = h * 0.16 * (1 - k); } };
 }
 function handsSet(mode) { const was = HANDS.mode; if (mode || was) handsLook(); if (mode) for (const a of HANDS.arms) { if (was) { a.p0.copy(a.h.g.position); a.q0.copy(a.h.g.quaternion); a.f0 = a.h.cur; } else a.f0 = null; }
+  if (NADE) NADE.g.visible = NADE.ring.visible = false; if (CLACK) CLACK.g.visible = false; if (was && !mode && was !== 'nade') P.switchT = Math.max(P.switchT || 0, 0.22); /* the rifle comes up again, it does not just appear */
+  document.body.classList.toggle('bench', mode === 'bench'); /* close work: only the hands, the clock and what is said */
   HANDS.mode = mode; HANDS.t = 0; HANDS.k = 0; HANDS.strain = 0; HANDS.target = null; HANDS.g.visible = !!mode; P.hideVM = !!mode; for (const a of HANDS.arms) if (a.tool) a.tool.g.visible = mode === 'defuse'; }
 function handsUpdate(dt) {
-  if (!HANDS.mode) return; const t = (HANDS.t += dt), m = HANDS.mode;
+  nadeTick(); if (!HANDS.mode) return; const t = (HANDS.t += dt), m = HANDS.mode; if (m === 'bench') bnFrame();
   for (const a of HANDS.arms) { const s = a.s, at = a.at, r = a.rot; let ph, po = FPP.relax;
     if (m === 'ladder') { // hand over hand on the rails: one reaches as the other pulls down; dir -1 climbs down
       ph = t * 2.2 * (HANDS.dir || 1) + (s > 0 ? Math.PI : 0); const up = 0.5 + 0.5 * Math.sin(ph); at.set(s * 0.17, -0.22 + up * 0.32, -0.32 - Math.max(0, Math.cos(ph)) * -0.02); r.set(1.05, s * 0.12, s * -0.2); po = fpMix(FPP.rung, FPP.open, clamp(Math.cos(ph) * (HANDS.dir || 1) * 1.4 - 0.2, 0, 0.85)); } /* open on the way to the next rung, closed as it takes the weight */
+    else if (m === 'bench') po = bnUpdate(a, dt, at, r);
+    else if (m === 'nade') po = nadeHand(a, at, r);
     else if (m === 'defuse') { // left hand steadies the detonator, right works the cutters into the loom; at the end the snip
       if (s < 0) { at.set(-0.1, -0.135 + Math.sin(t * 1.3) * 0.004, -0.38); r.set(-0.2, 0.3, 0.2); po = fpMix(FPP.reach, FPP.relax, 0.45); }
       else { const snip = HANDS.k > 0.92 ? Math.min(1, (HANDS.k - 0.92) / 0.08) : 0; at.set(0.07 + Math.sin(t * 3.1) * 0.012, -0.125 + Math.sin(t * 4.7) * 0.007 - snip * 0.015, -0.37 + Math.sin(t * 2.3) * 0.015); r.set(-0.1, 0.35, 0.35 + snip * 0.12); const w = 0.5 + 0.5 * Math.sin(t * 3.7), cl = Math.max(snip, 0.35 * w); po = fpMix(FPP.tool, FPP.fist, cl * 0.4); a.tool.set(cl); } }

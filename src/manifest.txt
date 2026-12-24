@@ -67,6 +67,7 @@ game/02-tutorial.js
 game/02b-fp-hand.js
 game/03-viewmodel.js
 game/03b-hands.js
+game/03c-bomb.js
 game/04-input-player.js
 game/05-weapons-damage.js
 game/06-hud-pressure.js

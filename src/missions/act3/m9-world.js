@@ -323,15 +323,10 @@ function ygUnderDeck() {
   // the pier cap at the tower and its bearings
   addBox(0, y - 3, -2697, 29, 5.6, 6, conc, { tile: 3 }); for (const x of [-9, -3, 3, 9]) addBox(x, y + 2.6, -2697, 1.6, 0.5, 1.6, steel, { collide: false });
   // the charges, far in on the cap's face behind the last web: blocks taped in rows, det cord, the timer box, a red beacon
-  const g = new THREE.Group(); g.position.set(-11.2, y + 1.1, -2693.85); G.world.add(g);
-  const c4 = mat('ygc4', { color: 0xc8b890, rough: 0.9 }), tape = mat('ygtape', { color: 0x2a2a28, rough: 0.8 });
-  for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const b = new THREE.Mesh(boxGeo(0.26, 0.09, 0.12), c4); b.position.set(-0.45 + c * 0.3, -0.15 + r * 0.13, 0); g.add(b); const tb = new THREE.Mesh(boxGeo(0.03, 0.1, 0.13), tape); tb.position.set(-0.45 + c * 0.3, -0.15 + r * 0.13, 0); g.add(tb); }
-  const box = new THREE.Mesh(boxGeo(0.28, 0.2, 0.1), mat('ygdet', { color: 0x30332c, rough: 0.6 })); box.position.set(0.05, 0.28, 0.03); g.add(box);
-  const lcd = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.06), new THREE.MeshBasicMaterial({ color: 0x9cff7a })); lcd.position.set(0.05, 0.3, 0.085); g.add(lcd);
-  const led = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff1a10 })); led.position.set(0.16, 0.34, 0.085); g.add(led);
-  for (const [cl, x0] of [[0xd02020, -0.3], [0x2050d0, 0], [0xe0d020, 0.3]]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.32, 4), mat('ygwire' + cl, { color: cl })); w.position.set(x0 * 0.5, 0.12, 0.08); w.rotation.z = x0 * 1.4; g.add(w); }
-  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff2010 })); beacon.position.set(-0.55, 0.32, 0.05); g.add(beacon);
-  G.ygBomb = { g, led, lcd, beacon, pos: g.position.clone() };
+  const B = bombDevice(), g = B.g; g.position.set(-11.2, y + 1.1, -2693.9); G.world.add(g);
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), new THREE.MeshBasicMaterial({ color: 0xff2010 })); beacon.position.set(-0.19, 0.225, -0.03); g.add(beacon);
+  for (const s of [-1, 1]) { const c = bombWire([[s * 0.27, -0.1, -0.06], [s * 0.7, -0.45, -0.04], [s * 1.4, -0.35, -0.05], [s * 2.2, -0.75, -0.06]], mat('bombcord', { color: 0xc9c2b0, rough: 0.8 }), 0.006); g.add(c); for (let r = 0; r < 4; r++) for (let q = 0; q < 2; q++) { const b = new THREE.Mesh(boxGeo(0.27, 0.05, 0.042), bombMat('bombwrap', bombTex().theirs)); b.position.set(s * (2.2 + q * 0.28), -0.85 + r * 0.054, -0.06); g.add(b); } } /* det cord out to the charges either side */
+  G.ygBomb = Object.assign(B, { beacon, pos: g.position.clone(), floor: y });
 }
 /* ---------------- 용유도 해변 ---------------- */
 /* a Korean seaside restaurant: two or three floors of render facing the beach, the ground floor all glass with the fish tanks
