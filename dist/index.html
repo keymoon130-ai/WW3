@@ -5586,6 +5586,34 @@ function gunPlay(kind, pos, wid) {
 }
 gunSfxStart();
 
+/* ================= the big transports' sounds =================
+   Recorded parts (src/media/il-*.mp3, made by tools/sfx/il76.py), each played from where the aircraft is: the four engines at take-off
+   thrust (a loop), the missile coming in, the hit, the burning fall, the building, the one blown up in the air. Fetched and decoded
+   while the mission loads. Without them (the page opened as a bare file) the callers keep the old engine loop and explosions. */
+const AIRSFX = { raw: {}, buf: {}, started: false }, AIR_PARTS = ['roar', 'inbound', 'hit', 'fall', 'crash', 'blast'];
+function airSfxLoad() {
+  if (!AIRSFX.started) { AIRSFX.started = true; for (const n of AIR_PARTS) { const f = 'il-' + n + '.mp3', d = window.__MEDIA && window.__MEDIA[f];
+    if (d) { const s = atob(d.slice(d.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); AIRSFX.raw[n] = a.buffer; }
+    else fetch('media/' + f).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => { AIRSFX.raw[n] = b; airSfxDecode(); }).catch(() => { AIRSFX.started = false; }); } }
+  airSfxDecode();
+}
+function airSfxDecode() { if (!AU.ctx) return; for (const n in AIRSFX.raw) { const b = AIRSFX.raw[n]; delete AIRSFX.raw[n]; AU.ctx.decodeAudioData(b).then((q) => { AIRSFX.buf[n] = q; }, () => {}); } }
+/* one part, following a point. ref: the distance it halves at. Not on the effects bus, so the gunfire can be turned down under it. null = not there */
+function airVoice(name, o = {}) {
+  const c = AU.ctx, b = AIRSFX.buf[name]; if (!c || !b) { airSfxDecode(); return null; }
+  const g = c.createGain(), lp = c.createBiquadFilter(), pn = c.createStereoPanner ? c.createStereoPanner() : null, wet = c.createGain(); g.gain.value = 0; lp.type = 'lowpass'; wet.gain.value = o.wet ?? 0.2; lp.connect(g); if (pn) { g.connect(pn); pn.connect(AU.out); } else g.connect(AU.out); g.connect(wet); wet.connect(AU.revIn);
+  let s = null, t0 = 0, off = 0, rate = o.rate || 1, first = true;
+  const V = { dead: false,
+    play(at = 0, delay = 0) { if (s) { s.onended = null; try { s.stop(); } catch (e) {} } s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; if (o.loop) { s.loop = true; s.loopStart = 0.1; s.loopEnd = 8.1; } else s.onended = () => V.stop(); s.connect(lp); t0 = c.currentTime + delay; off = at; s.start(t0, Math.min(at, b.duration - 0.05)); },
+    at(pos, vol = 1, r) { if (V.dead) return; const sp = spatial(pos, o.ref || 300), t = c.currentTime, k = first ? 0.005 : 0.06; first = false; g.gain.setTargetAtTime(sp.g * vol * (o.gain || 1), t, k); lp.frequency.setTargetAtTime(Math.max(3800, sp.lp * 3), t, k); if (pn) pn.pan.setTargetAtTime(sp.pan, t, k); if (r && o.loop) s.playbackRate.setTargetAtTime(r, t, 0.15); },
+    /* keep a one-shot on the picture: after a pause, or if frames ran slow, it picks up where the scene is */
+    sync(x) { if (!V.dead && Math.abs(off + (c.currentTime - t0) * rate - x) > 0.4) V.play(x); },
+    stop(fade = 0.05) { if (V.dead) return; V.dead = true; const i = (AU.loops || []).indexOf(V); if (i >= 0) AU.loops.splice(i, 1); g.gain.setTargetAtTime(0, c.currentTime, fade); setTimeout(() => { try { s.onended = null; s.stop(); } catch (e) {} g.disconnect(); wet.disconnect(); if (pn) pn.disconnect(); }, fade * 6000 + 200); } };
+  V.play(o.from || 0, o.delay || 0); (AU.loops = AU.loops || []).push(V); return V;
+}
+/* a single blow at a place; false = not there, make the old one */
+function airBlow(name, pos, o = {}) { const v = airVoice(name, { ref: 600, wet: 0.45, ...o }); if (!v) return false; v.at(pos, 1); return true; }
+
 /* ================= being hit: made in code, as the gunshots are (08b, 08c) =================
    light  = a round through the sleeve / into the plate: a dry slap and a small thud
    mid    = a round in the body: slap, a heavy thud in the chest, wet tissue, the breath knocked out
@@ -7624,7 +7652,7 @@ function explode(pos, o = {}) {
   else {
     FX.explosion(pos, s);
     const gy = G.groundAt(pos.x, pos.z); if (pos.y - gy < 1.5) { if (G.env.snow || G.env.snowGround) FX.snowPuff(pos); FX.dust(pos, 10, [0.4, 0.37, 0.33], 0.6 * s); }
-    if (!(o.snd && gunPlay(o.snd, pos))) SFX.explosion(pos, s, o.delayed !== false); /* a 40 mm round: its own rendered burst (08b) */
+    if (!o.mute && !(o.snd && gunPlay(o.snd, pos))) SFX.explosion(pos, s, o.delayed !== false); /* a 40 mm round: its own rendered burst (08b) */
   }
   flashLight(pos.clone().add(v3(0, 1.5, 0)), 0xffa050, 60 * s, 30 * s, 0.6);
   for (const a of G.actors) {
@@ -18714,7 +18742,7 @@ function t2Sam(x, y, z, i) {
 const AP_MEN = [['park', '박도현 중위', [0.62, -0.91, 2.0], 0], ['lee', '리선우 병장', [0, -0.91, 2.0], 0], ['han', '한지운 하사', [-0.62, -0.91, 2.0], 0], ['yoon', '윤하린 중사', [0.62, -0.91, -0.4], Math.PI]];
 const AP_LZ = { beach: [22, -447], kerb: [-779, -1000], apron: [-470, -1060], deck: [5, -2551] };
 function icnBuild(S) {
-  const A = G.ap = { nap: false };
+  const A = G.ap = { nap: false }; airSfxLoad();
   const heli = (i, men) => { const H = m7Uh(-1200 - i * 40, 160, 700, 0, i === 0); H.root.visible = false; H.root.userData.noGuard = true; H.men = men; H.seated = m7Seated(H.root, men.map(([, name, p, ry]) => [name, ...p, ry])); for (const r of H.seated.rigs) r.root.visible = false; return H; };
   A.mine = heli(0, AP_MEN); A.wing = [1, 2].map((i) => heli(i, [[0, '이준호 상병', [0.42, -0.91, 2.0], 0], [1, '정우성 일병', [-0.42, -0.91, 2.0], 0], [2, '오태민 병장', [0.62, -0.91, -0.4], Math.PI]]));
   G.ygIl = ygTransportPark(); A.il2 = ygTransportPark({ x: -425, z: -960, yaw: Math.PI, hush: true }); A.bits = icnSplit(A.il2.m); A.jets = [0, 1].map(() => { const j = makeJetMesh(); j.root.scale.setScalar(1.05); j.root.visible = false; j.root.userData.noGuard = true; G.world.add(j.root); return j; });
@@ -18900,17 +18928,18 @@ async function icnRunway(S) {
 }
 /* the second transport's roll: brakes off, slowly at first, then the whole weight of it going down the lane past the fire, nose up, off */
 function icnTakeoff(S, st) {
-  st.go = true; const m = st.m, p = st.p, k = {}; let v = 0, on = true, t = 0, vy = 0;
-  G.updaters.push((dt) => { if (!on || G.mode !== 'play') return true; t += dt; p.z += acRoll(k, p, m, dt, t < 6 ? 0.35 + t * 0.14 : lerp(1.2, 7.4, smooth(clamp((t - 6) / 2.5, 0, 1)))); v = k.v; vy = k.air ? 9 : 0; m.position.copy(p); m.position.y += k.bob; st.snd.at(p, 150, 1.6, 30 + v * 0.4);
+  st.go = true; const m = st.m, p = st.p, k = {}; let v = 0, on = true, t = 0, vy = 0; const roar = airVoice('roar', { loop: true, ref: 260, from: 3 });
+  G.updaters.push((dt) => { if (!on || G.mode !== 'play') return true; t += dt; p.z += acRoll(k, p, m, dt, t < 6 ? 0.35 + t * 0.14 : lerp(1.2, 7.4, smooth(clamp((t - 6) / 2.5, 0, 1)))); v = k.v; vy = k.air ? 9 : 0; m.position.copy(p); m.position.y += k.bob; st.snd.at(p, 150, 1.6, 30 + v * 0.4); if (roar) { const q = smooth(clamp(t / 9, 0, 1)); roar.at(p, 0.22 + 0.78 * q, 0.72 + 0.34 * q); }
     if (rnd() < 0.6 && vy < 2) { const s = pick([-1, 1]); particle({ x: p.x + s * rand(8, 17), y: YG.land + 0.6, z: p.z - rand(4, 18), vx: s * rand(0, 3), vy: rand(0.5, 2), vz: -rand(12, 26), life: rand(1, 2.4), size: rand(1.5, 3), size1: rand(6, 11), alpha: 0.28, color: [0.6, 0.58, 0.54], drag: 1.2 }); }
     { const d = p.distanceTo(P.pos); if (d < 90) G.shake = Math.max(G.shake, 0.05 + 0.12 * (1 - d / 90) * Math.min(1, t / 3)); } });
-  return { stop() { on = false; st.snd.stop(); } };
+  return { stop() { on = false; st.snd.stop(); if (roar) roar.stop(0.03); } };
 }
 /* the charge goes with the tanks full: a white flash under the wing, the ball, and five burning pieces of it coming down on the shore */
 function icnBlowPlane(S, st, bits) {
   const m = st.m, at = st.p.clone(); G.ygIl2Down = true; m.updateMatrixWorld(true); const q0 = m.quaternion.clone(), fwd = v3(0, 0, -1).applyQuaternion(q0); m.visible = false; G.world.remove(m);
   flashLight(at, 0xfff0d0, 900, 1600, 0.18); S.later(0.1, () => flashLight(at, 0xff9a40, 500, 1500, 1.4));
-  for (let k = 0; k < 6; k++) S.later(k * 0.15, () => { const p = at.clone().addScaledVector(fwd, rand(-14, 26)).add(v3(rand(-20, 20), rand(-5, 9), 0)); explode(p, { noPlayer: true, size: k ? 9 : 17, dmg: 0, vdmg: 0 }); SFX.explosion(p, k ? 2 : 4); });
+  const own = airBlow('blast', at, { gain: 1.5, delay: at.distanceTo(P.pos) / 340 }); if (own) { duckSfx(0.45, 0.5); S.later(4.5, () => duckSfx(1, 3)); }
+  for (let k = 0; k < 6; k++) S.later(k * 0.15, () => { const p = at.clone().addScaledVector(fwd, rand(-14, 26)).add(v3(rand(-20, 20), rand(-5, 9), 0)); explode(p, { noPlayer: true, size: k ? 9 : 17, dmg: 0, vdmg: 0, mute: own }); if (!own) SFX.explosion(p, k ? 2 : 4); });
   for (let i = 0; i < 130; i++) { const d = v3(rand(-1, 1), rand(-0.7, 1), rand(-1, 1)).normalize(), s = rand(12, 46), hot = i < 70; particle({ add: hot, x: at.x + d.x * 5, y: at.y + d.y * 5, z: at.z + d.z * 5, vx: d.x * s + fwd.x * 22, vy: d.y * s, vz: d.z * s + fwd.z * 22, life: hot ? rand(1.2, 2.8) : rand(7, 13), size: rand(12, 26), size1: rand(36, 70), alpha: 0.9, color: hot ? [1, 0.62, 0.22] : [0.1, 0.09, 0.08], color1: hot ? [0.5, 0.12, 0.02] : [0.2, 0.19, 0.18], drag: 1.1, grav: -0.6 }); }
   bits.forEach((b, k) => { const M = b.m; M.visible = true; M.position.copy(b.at).applyQuaternion(q0).add(at); M.quaternion.copy(q0); const out = b.at.clone().applyQuaternion(q0).normalize(), v = fwd.clone().multiplyScalar(rand(34, 52)).addScaledVector(out, rand(9, 17)).add(v3(rand(-4, 4), rand(4, 13), 0)), ax = v3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), w = k === 1 || k === 2 ? rand(2, 3.2) : rand(0.7, 1.4); let n = 0;
     G.updaters.push((dt) => { if (G.mode !== 'play') return true; v.y -= 9.8 * dt; v.multiplyScalar(Math.exp(-0.12 * dt)); M.position.addScaledVector(v, dt); M.rotateOnWorldAxis(ax, w * dt); ribbon(M, M.position, { s0: 5, s1: 20, life: 14, a: 0.9, c: [0.07, 0.065, 0.06] });
@@ -19100,6 +19129,7 @@ function ygTransportPark(o = {}) {
 function ygTransportRun(S) {
   const st = G.ygIl && G.ygIl.m.parent ? G.ygIl : ygTransportPark(); st.go = true; G.ygIl = st;
   const m = st.m, p = st.p, snd = st.snd, T = G.ygTower; snd.set(0.5, 0, 26);
+  const roar = airVoice('roar', { loop: true, ref: 320 }); let fall = null, inb = null, fallT = 9.2; /* its own sounds (08d): the engines, then the missile, the hit and the burning fall, all from where it is */
   const engL = v3(-15.7, 1.0, -3.8); // port outer engine, in the plane's own frame
   const tk = { v: 4 }; let v = 4, t = 0, hit = 0, y0 = 0, d0 = 0, pr = null, launched = false, done = false, yawV = 0;
   // the fighters: coming up fast from BEHIND it, down the same runway heading, so the missile goes the way they are flying (2026-12-24 user)
@@ -19111,9 +19141,9 @@ function ygTransportRun(S) {
   const fire = () => { const e = m.localToWorld(engL.clone()); for (let k = 0; k < 3; k++) particle({ add: true, x: e.x + rand(-1, 1), y: e.y + rand(-0.5, 0.5), z: e.z + rand(-1, 1), vy: rand(0.5, 2), life: rand(0.25, 0.55), size: rand(3, 5), size1: 1, alpha: 1, color: [1, 0.7, 0.3], color1: [0.9, 0.2, 0.02] });
     particle({ x: e.x, y: e.y, z: e.z, vx: rand(-0.5, 0.5), vy: rand(0.5, 1.5), vz: rand(-0.5, 0.5), life: rand(8, 12), size: 3, size1: 13, alpha: 0.8, color: [0.08, 0.07, 0.06], color1: [0.22, 0.21, 0.2], drag: 0.5 });
     if (Math.random() < 0.05) { const d = new THREE.Mesh(new THREE.BoxGeometry(rand(0.4, 1.4), 0.1, rand(0.4, 1.2)), MT.burnt()); d.position.copy(e); G.world.add(d); const dv = v3(rand(-4, 4), rand(-2, 3), rand(-2, 6)); let a = 0; G.updaters.push((d2) => { a += d2; dv.y -= 9.8 * d2; d.position.addScaledVector(dv, d2); d.rotation.x += d2 * 5; if (d.position.y < YG.land || a > 8) { G.world.remove(d); return true; } }); } };
-  const impact = (at) => { done = true; G.ygIlDown = true; G.world.remove(m); snd.stop();
+  const impact = (at) => { done = true; G.ygIlDown = true; G.world.remove(m); snd.stop(); if (roar) roar.stop(0.02); if (fall) fall.stop(0.02); const own = airBlow('crash', at, { gain: 2.6, ref: 800 }); S.later(3, () => duckSfx(1, 3));
     // the fireball: a ripple of blasts through the floors, an orange ball rolling up into black, the whole block lit
-    for (let k = 0; k < 5; k++) S.later(k * 0.22, () => { const q = at.clone().add(v3(rand(-8, 8), rand(-6, 6), rand(-6, 6))); explode(q, { noPlayer: true, size: k ? 11 : 20, dmg: 0, vdmg: 0 }); SFX.explosion(q, k ? 2.5 : 4); });
+    for (let k = 0; k < 5; k++) S.later(k * 0.22, () => { const q = at.clone().add(v3(rand(-8, 8), rand(-6, 6), rand(-6, 6))); explode(q, { noPlayer: true, size: k ? 11 : 20, dmg: 0, vdmg: 0, mute: own }); if (!own) SFX.explosion(q, k ? 2.5 : 4); });
     flashLight(at, 0xff9a40, 700, 1500, 1.1); G.shake += 0.35;
     for (let i = 0; i < 70; i++) { const a = rand(0, TAU), up = rand(-0.3, 1); particle({ add: i < 30, x: at.x + rand(-6, 6), y: at.y + rand(-6, 6), z: at.z + rand(-6, 6), vx: Math.cos(a) * rand(6, 22) + 8, vy: up * rand(6, 18), vz: Math.sin(a) * rand(6, 22), life: rand(2, 5), size: rand(16, 34), size1: rand(48, 84), alpha: 0.9, color: i < 30 ? [1, 0.6, 0.2] : [0.12, 0.1, 0.09], color1: [0.15, 0.13, 0.12], drag: 1.3, grav: -1 }); }
     // wreckage and concrete thrown out of the far side and down the face
@@ -19125,7 +19155,7 @@ function ygTransportRun(S) {
       ygSmoke(T.x + 4, T.hitY, T.z, { w: 40, h: 520, flames: 14, speed: 11 }); ygSmoke(T.x, YG.land + 2, T.z + 10, { w: 22, h: 300, flames: 6 }); }
     S.later(1.6, () => S.radio('보라매 1', '스플래시 원. 적 수송기 격추 확인.', { dur: 2.6 }));
     S.later(3.2, () => S.sayBg('한지운 하사', '…건물에 그대로 처박혔다.', { dur: 2.4 })); };
-  G.updaters.push((dt) => { if (G.mode !== 'play') { snd.stop(); return true; } t += dt; fly(dt); if (done) return !jets.some((q) => q.j.root.visible);
+  G.updaters.push((dt) => { if (G.mode !== 'play') { snd.stop(); for (const q of [roar, fall, inb]) if (q) q.stop(); return true; } t += dt; fly(dt); if (done) return !jets.some((q) => q.j.root.visible);
     if (!hit) { p.z -= acRoll(tk, p, m, dt, 6.6); v = tk.v; if (tk.air || v > 8) for (const s of [-1, 1]) if (rnd() < 0.4 && p.y < YG.land + 12) particle({ x: p.x + s * rand(8, 17), y: YG.land + 0.6, z: p.z + rand(4, 18), vx: s * rand(0, 3), vy: rand(0.5, 2), vz: rand(10, 22), life: rand(1, 2.4), size: rand(1.5, 3), size1: rand(6, 11), alpha: 0.24, color: [0.6, 0.58, 0.54], drag: 1.2 }); } // airborne well before the missile: it then sinks into the block, never climbs to it
     else { // hit: the port wing drops, the aircraft yaws into the dead engine and slides left, sinking towards the tower block
       fire(); const tp = T ? v3(T.x + 3, T.hitY, T.z + T.d / 2 + 1) : v3(p.x - 200, YG.land + 2, p.z - 300);
@@ -19133,14 +19163,16 @@ function ygTransportRun(S) {
       p.x -= Math.sin(m.rotation.y) * v * dt; p.z -= Math.cos(m.rotation.y) * v * dt; const dist = Math.hypot(tp.x - p.x, tp.z - p.z); if (!d0) { d0 = dist; y0 = p.y; } { const u = clamp(1 - dist / d0, 0, 1); p.y = lerp(y0, tp.y, u) + 20 * Math.sin(Math.PI * Math.pow(u, 0.8)); } /* it still carries upward for a moment, hangs, and comes down on the town */
       m.rotation.z = Math.min(0.7, m.rotation.z + dt * 0.22) + Math.sin(t * 2.7) * 0.03; m.rotation.x += (-0.05 - m.rotation.x) * Math.min(1, dt * 0.8);
       if (dist < 7 || p.z < tp.z || t - hit > 16) { m.position.copy(p); impact(dist < 30 ? tp : p.clone()); return; /* not true: the two fighters are flown by this same loop and would hang where they are */ } }
-    m.position.copy(p); snd.at(p, 120, 1.4, 26 + v * 0.4);
+    m.position.copy(p); snd.at(p, 120, 1.4, 26 + v * 0.4); { const q = clamp(v / 62, 0, 1); if (roar) roar.at(p, hit ? 0.55 : 0.2 + 0.8 * q, hit ? 0.92 : 0.74 + 0.32 * q); }
+    if (fall) { fall.at(p, 1); fall.sync(Math.min(8.4, (t - hit) * 8.5 / fallT)); }
+    if (inb && pr) inb.at(pr.pos, 1); else if (launched && !hit && pr && pr.alive) { const e = m.localToWorld(engL.clone()), left = e.distanceTo(pr.pos) / Math.max(150, pr.vel.length() - v); if (left < 1.7) { inb = airVoice('inbound', { ref: 420, gain: 1.1, from: 1.7 - left }); if (inb) inb.at(pr.pos, 1); } }
     if (jt < 0 && p.y > YG.land + 7) { jt = 0; jets.forEach((q) => { q.j.root.position.set(p.x + 26 + q.k * 44, YG.land + 104 + q.k * 9, p.z + 930 + q.k * 90); q.j.root.visible = true; q.voice = jetVoice(); }); }
-    if (!launched && jt > 0.8 && p.y > YG.land + 26 && jets[0].j.root.position.z - p.z < 820) { launched = true; /* hit high, so it can only come down into the block */ const lead = jets[0].j.root, from = lead.localToWorld(v3(1.6, -0.6, -4));
+    if (!launched && jt > 0.8 && p.y > YG.land + 12 && jets[0].j.root.position.z - p.z < 820) { launched = true; /* loosed early enough to fly all the way there: it used to be cut short 400 m behind the plane */ const lead = jets[0].j.root, from = lead.localToWorld(v3(1.6, -0.6, -4));
       const aim = () => m.localToWorld(engL.clone());
       pr = new Proj('missile', from, aim().sub(from).normalize().multiplyScalar(JS + 40), { team: 'ally', guide: aim, turn: 7, accel: 380, vmax: 620, prox: true, life: 8 });
       S.radio('보라매 1', '보라매 1, 표적 포착. 폭스 쓰리!', { dur: 2.4 }); }
-    if (launched && !hit && pr && (!pr.alive || pr.pos.distanceTo(m.localToWorld(engL.clone())) < 8 || p.z < -1012)) { if (pr.alive) pr.kill(); hit = t;
-      const e = m.localToWorld(engL.clone()); explode(e, { noPlayer: true, size: 2.6, dmg: 0, vdmg: 0 }); SFX.explosion(e, 2); S.later(0.8, () => S.sayBg('윤하린 중사', '맞았습니다! 수송기 엔진에 불!', { dur: 2.2 })); } });
+    if (launched && !hit && pr && (!pr.alive || pr.pos.distanceTo(m.localToWorld(engL.clone())) < 8 || p.z < -1090)) { if (pr.alive) pr.kill(); hit = t;
+      const e = m.localToWorld(engL.clone()); if (inb) { inb.stop(0.02); inb = null; } const own = airBlow('hit', e, { gain: 1.3, ref: 520 }); explode(e, { noPlayer: true, size: 2.6, dmg: 0, vdmg: 0, mute: own }); if (!own) SFX.explosion(e, 2); fall = airVoice('fall', { ref: 480, gain: 2.1, rate: 8.5 / fallT }); if (fall) { fall.at(p, 1); duckSfx(0.45, 0.8); } /* the fight goes quieter under it, so heads turn */ S.later(0.8, () => S.sayBg('윤하린 중사', '맞았습니다! 수송기 엔진에 불!', { dur: 2.2 })); } });
 }
 /* the fleet comes east through the strait: 세종대왕 with two frigates and four fast patrol boats, already through under 영종대교 when we
    come out over the water, right beneath us as the bridge goes behind them. The big ships bend in and heave to off the 청라 shore, west

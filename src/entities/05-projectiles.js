@@ -84,7 +84,7 @@ function explode(pos, o = {}) {
   else {
     FX.explosion(pos, s);
     const gy = G.groundAt(pos.x, pos.z); if (pos.y - gy < 1.5) { if (G.env.snow || G.env.snowGround) FX.snowPuff(pos); FX.dust(pos, 10, [0.4, 0.37, 0.33], 0.6 * s); }
-    if (!(o.snd && gunPlay(o.snd, pos))) SFX.explosion(pos, s, o.delayed !== false); /* a 40 mm round: its own rendered burst (08b) */
+    if (!o.mute && !(o.snd && gunPlay(o.snd, pos))) SFX.explosion(pos, s, o.delayed !== false); /* a 40 mm round: its own rendered burst (08b) */
   }
   flashLight(pos.clone().add(v3(0, 1.5, 0)), 0xffa050, 60 * s, 30 * s, 0.6);
   for (const a of G.actors) {

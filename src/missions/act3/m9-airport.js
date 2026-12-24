@@ -6,7 +6,7 @@
 const AP_MEN = [['park', '박도현 중위', [0.62, -0.91, 2.0], 0], ['lee', '리선우 병장', [0, -0.91, 2.0], 0], ['han', '한지운 하사', [-0.62, -0.91, 2.0], 0], ['yoon', '윤하린 중사', [0.62, -0.91, -0.4], Math.PI]];
 const AP_LZ = { beach: [22, -447], kerb: [-779, -1000], apron: [-470, -1060], deck: [5, -2551] };
 function icnBuild(S) {
-  const A = G.ap = { nap: false };
+  const A = G.ap = { nap: false }; airSfxLoad();
   const heli = (i, men) => { const H = m7Uh(-1200 - i * 40, 160, 700, 0, i === 0); H.root.visible = false; H.root.userData.noGuard = true; H.men = men; H.seated = m7Seated(H.root, men.map(([, name, p, ry]) => [name, ...p, ry])); for (const r of H.seated.rigs) r.root.visible = false; return H; };
   A.mine = heli(0, AP_MEN); A.wing = [1, 2].map((i) => heli(i, [[0, '이준호 상병', [0.42, -0.91, 2.0], 0], [1, '정우성 일병', [-0.42, -0.91, 2.0], 0], [2, '오태민 병장', [0.62, -0.91, -0.4], Math.PI]]));
   G.ygIl = ygTransportPark(); A.il2 = ygTransportPark({ x: -425, z: -960, yaw: Math.PI, hush: true }); A.bits = icnSplit(A.il2.m); A.jets = [0, 1].map(() => { const j = makeJetMesh(); j.root.scale.setScalar(1.05); j.root.visible = false; j.root.userData.noGuard = true; G.world.add(j.root); return j; });
@@ -192,17 +192,18 @@ async function icnRunway(S) {
 }
 /* the second transport's roll: brakes off, slowly at first, then the whole weight of it going down the lane past the fire, nose up, off */
 function icnTakeoff(S, st) {
-  st.go = true; const m = st.m, p = st.p, k = {}; let v = 0, on = true, t = 0, vy = 0;
-  G.updaters.push((dt) => { if (!on || G.mode !== 'play') return true; t += dt; p.z += acRoll(k, p, m, dt, t < 6 ? 0.35 + t * 0.14 : lerp(1.2, 7.4, smooth(clamp((t - 6) / 2.5, 0, 1)))); v = k.v; vy = k.air ? 9 : 0; m.position.copy(p); m.position.y += k.bob; st.snd.at(p, 150, 1.6, 30 + v * 0.4);
+  st.go = true; const m = st.m, p = st.p, k = {}; let v = 0, on = true, t = 0, vy = 0; const roar = airVoice('roar', { loop: true, ref: 260, from: 3 });
+  G.updaters.push((dt) => { if (!on || G.mode !== 'play') return true; t += dt; p.z += acRoll(k, p, m, dt, t < 6 ? 0.35 + t * 0.14 : lerp(1.2, 7.4, smooth(clamp((t - 6) / 2.5, 0, 1)))); v = k.v; vy = k.air ? 9 : 0; m.position.copy(p); m.position.y += k.bob; st.snd.at(p, 150, 1.6, 30 + v * 0.4); if (roar) { const q = smooth(clamp(t / 9, 0, 1)); roar.at(p, 0.22 + 0.78 * q, 0.72 + 0.34 * q); }
     if (rnd() < 0.6 && vy < 2) { const s = pick([-1, 1]); particle({ x: p.x + s * rand(8, 17), y: YG.land + 0.6, z: p.z - rand(4, 18), vx: s * rand(0, 3), vy: rand(0.5, 2), vz: -rand(12, 26), life: rand(1, 2.4), size: rand(1.5, 3), size1: rand(6, 11), alpha: 0.28, color: [0.6, 0.58, 0.54], drag: 1.2 }); }
     { const d = p.distanceTo(P.pos); if (d < 90) G.shake = Math.max(G.shake, 0.05 + 0.12 * (1 - d / 90) * Math.min(1, t / 3)); } });
-  return { stop() { on = false; st.snd.stop(); } };
+  return { stop() { on = false; st.snd.stop(); if (roar) roar.stop(0.03); } };
 }
 /* the charge goes with the tanks full: a white flash under the wing, the ball, and five burning pieces of it coming down on the shore */
 function icnBlowPlane(S, st, bits) {
   const m = st.m, at = st.p.clone(); G.ygIl2Down = true; m.updateMatrixWorld(true); const q0 = m.quaternion.clone(), fwd = v3(0, 0, -1).applyQuaternion(q0); m.visible = false; G.world.remove(m);
   flashLight(at, 0xfff0d0, 900, 1600, 0.18); S.later(0.1, () => flashLight(at, 0xff9a40, 500, 1500, 1.4));
-  for (let k = 0; k < 6; k++) S.later(k * 0.15, () => { const p = at.clone().addScaledVector(fwd, rand(-14, 26)).add(v3(rand(-20, 20), rand(-5, 9), 0)); explode(p, { noPlayer: true, size: k ? 9 : 17, dmg: 0, vdmg: 0 }); SFX.explosion(p, k ? 2 : 4); });
+  const own = airBlow('blast', at, { gain: 1.5, delay: at.distanceTo(P.pos) / 340 }); if (own) { duckSfx(0.45, 0.5); S.later(4.5, () => duckSfx(1, 3)); }
+  for (let k = 0; k < 6; k++) S.later(k * 0.15, () => { const p = at.clone().addScaledVector(fwd, rand(-14, 26)).add(v3(rand(-20, 20), rand(-5, 9), 0)); explode(p, { noPlayer: true, size: k ? 9 : 17, dmg: 0, vdmg: 0, mute: own }); if (!own) SFX.explosion(p, k ? 2 : 4); });
   for (let i = 0; i < 130; i++) { const d = v3(rand(-1, 1), rand(-0.7, 1), rand(-1, 1)).normalize(), s = rand(12, 46), hot = i < 70; particle({ add: hot, x: at.x + d.x * 5, y: at.y + d.y * 5, z: at.z + d.z * 5, vx: d.x * s + fwd.x * 22, vy: d.y * s, vz: d.z * s + fwd.z * 22, life: hot ? rand(1.2, 2.8) : rand(7, 13), size: rand(12, 26), size1: rand(36, 70), alpha: 0.9, color: hot ? [1, 0.62, 0.22] : [0.1, 0.09, 0.08], color1: hot ? [0.5, 0.12, 0.02] : [0.2, 0.19, 0.18], drag: 1.1, grav: -0.6 }); }
   bits.forEach((b, k) => { const M = b.m; M.visible = true; M.position.copy(b.at).applyQuaternion(q0).add(at); M.quaternion.copy(q0); const out = b.at.clone().applyQuaternion(q0).normalize(), v = fwd.clone().multiplyScalar(rand(34, 52)).addScaledVector(out, rand(9, 17)).add(v3(rand(-4, 4), rand(4, 13), 0)), ax = v3(rand(-1, 1), rand(-1, 1), rand(-1, 1)).normalize(), w = k === 1 || k === 2 ? rand(2, 3.2) : rand(0.7, 1.4); let n = 0;
     G.updaters.push((dt) => { if (G.mode !== 'play') return true; v.y -= 9.8 * dt; v.multiplyScalar(Math.exp(-0.12 * dt)); M.position.addScaledVector(v, dt); M.rotateOnWorldAxis(ax, w * dt); ribbon(M, M.position, { s0: 5, s1: 20, life: 14, a: 0.9, c: [0.07, 0.065, 0.06] });
