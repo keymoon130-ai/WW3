@@ -182,7 +182,7 @@ function m7HeliPose(H, p, dt) {
 function m7Hover(H, at, yaw, o = {}) {
   let on = true; const tok = G.token;
   G.updaters.push((dt) => { if (!on || G.token !== tok || G.mode !== 'play') return true; H.yawRate = damp(H.yawRate, clamp(angDiff(H.yaw, yaw) * 0.8, -0.4, 0.4), 3, dt); H.yaw += H.yawRate * dt; H.pitchBias = damp(H.pitchBias || 0, o.pitch || 0, 2, dt); H.sp = 0; H.acc = 0;
-    const p = (H.cp || H.pos).clone(); p.x = damp(p.x, at.x, 1.5, dt); p.z = damp(p.z, at.z, 1.5, dt); p.y = damp(p.y, at.y, 1.2, dt);
+    const p = (H.cp || H.pos).clone(); p.x = damp(p.x, at.x, 1.5, dt); p.z = damp(p.z, at.z, 1.5, dt); if (o.sink) { H.sinkV = damp(H.sinkV || 0, clamp((at.y - p.y) * 1.3, -o.sink, o.sink), 2.2, dt); p.y += H.sinkV * dt; } else p.y = damp(p.y, at.y, 1.2, dt);
     H.landed = (at.y < 4 || o.land) && Math.abs(p.y - at.y) < 0.12 && Math.hypot(p.x - at.x, p.z - at.z) < 0.3; /* skids down: she sits still, only the rotor turns */
     m7HeliPose(H, p, dt); });
   return { stop() { on = false; H.landed = false; } };

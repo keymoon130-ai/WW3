@@ -9867,28 +9867,135 @@ function makeMakinIsland(o = {}) {
   if (!MKI.near || G.wsNoMerge) { MKI.near = mkiBuild(false); MKI.far = mkiBuild(true); } const root = new THREE.Group(), q = new THREE.Group(), near = new THREE.Group(), far = new THREE.Group(); q.rotation.y = Math.PI; root.add(q); near.add(shipCopy(MKI.near)); far.add(shipCopy(MKI.far)); const fl = shipFlag(6, 3.3); fl.position.set(11.6, MKI.DY + 28, -13); near.add(fl); q.add(shipLod(near, far, 760)); if (o.speed !== 0) q.add(shipFoam(MKI.H, { v: o.speed ?? 6, bow: 3.6, w0: 2.5, w1: 11, len: 44 })); root.userData = { L: 257, W: 32 }; return root;
 }
 
-/* ---------- Il-76 style transport: high swept wing with droop, four podded engines, T-tail, glazed navigator's nose,
-   fuselage gear fairings, the upswept tail with its loading ramp; nose along −z like the fighters. ~46 m long, 50 m span ---------- */
-function makeTransportMesh() {
-  const g = new THREE.Group(), body = mat('il76', { color: 0x7a7e80, rough: 0.55, metal: 0.35 }), dk = mat('il76d', { color: 0x3a3e40, rough: 0.6, metal: 0.3 }), gl = mat('il76g', { color: 0x1a2228, rough: 0.1, metal: 0.6 });
-  const red = mat('il76r', { color: 0xb02020, rough: 0.6 }), add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.castShadow = true; g.add(me); return me; };
-  // fuselage: a lathe profile (radius along the length), nose at −z, tail upswept
-  const prof = []; const N = 36; for (let i = 0; i <= N; i++) { const t = i / N, z = -23 + t * 46; let r = 3.1; if (t < 0.12) r = 3.1 * Math.sqrt(Math.max(0.02, t / 0.12)); if (t > 0.72) r = 3.1 - (t - 0.72) / 0.28 * 1.9; prof.push(new THREE.Vector2(Math.max(0.15, r), z)); }
-  const fg = new THREE.LatheGeometry(prof, 24); fg.rotateX(Math.PI / 2); const pos = fg.attributes.position;
-  for (let i = 0; i < pos.count; i++) { const z = pos.getZ(i); if (z > 10) pos.setY(i, pos.getY(i) + (z - 10) * 0.12); } fg.computeVertexNormals(); add(fg, body, 0, 0, 0);
-  add(new THREE.SphereGeometry(1.2, 14, 10, 0, TAU, Math.PI / 2, Math.PI / 2), gl, 0, -0.9, -22.0, -0.4);           // the navigator's glazed chin
-  add(new THREE.BoxGeometry(2.6, 0.7, 2.2), gl, 0, 2.15, -18.4, 0.25);                                                  // cockpit windows
-  for (const s of [-1, 1]) add(new THREE.BoxGeometry(1.4, 1.6, 12), dk, s * 2.9, -2.1, 1.0);                            // gear fairings
-  add(new THREE.BoxGeometry(2.6, 0.12, 5), dk, 0, 1.2, 21.8, -0.5);                                                     // the ramp door, under the tail
-  // high wing: two panels with anhedral and sweep
-  for (const s of [-1, 1]) { const w = new THREE.Shape([[0, 0], [24.5, 6.2], [24.5, 8.6], [0, 7.8]].map(([a, b]) => new THREE.Vector2(a, b))); const wg = new THREE.ExtrudeGeometry(w, { depth: 0.55, bevelEnabled: false }); wg.rotateX(Math.PI / 2);
-    const m = add(wg, body, s * 1.2, 3.3, -6, 0, 0, s * -0.06); if (s < 0) m.scale.x = -1;
-    for (const e of [7.5, 14.5]) { const ex = s * (1.2 + e), ez = -6 + e * 0.253 - 1.5; add(new THREE.CylinderGeometry(0.85, 0.75, 5.2, 14), dk, ex, 3.3 - e * 0.06 - 1.4, ez, Math.PI / 2); add(new THREE.BoxGeometry(0.3, 1.0, 2.6), body, ex, 3.3 - e * 0.06 - 0.6, ez + 0.4); } }
-  // T-tail
-  { const f = new THREE.Shape([[0, 0], [8.5, 0], [11.5, 8.5], [8.6, 8.5]].map(([a, b]) => new THREE.Vector2(a, b))); const fgeo = new THREE.ExtrudeGeometry(f, { depth: 0.4, bevelEnabled: false }); fgeo.rotateY(-Math.PI / 2); add(fgeo, body, 0.2, 3.4, 13.2);
-    for (const s of [-1, 1]) { const h = new THREE.Shape([[0, 0], [8.6, 3.0], [8.6, 4.8], [0, 4.6]].map(([a, b]) => new THREE.Vector2(a, b))); const hg = new THREE.ExtrudeGeometry(h, { depth: 0.3, bevelEnabled: false }); hg.rotateX(Math.PI / 2); const m = add(hg, body, s * 0.2, 12.0, 19.6); if (s < 0) m.scale.x = -1; }
-    for (const s of [-1, 1]) { const st = add(new THREE.CircleGeometry(0.9, 5), red, s * 0.45, 7.5, 21.2, 0, s * Math.PI / 2); } }
-  g.userData.tail = v3(0, -0.8, 23); return { root: g };
+/* ================= big aircraft, lofted (2026-12-24, after the user's photographs) =================
+   The Il-76MD of the invaders and the Boeing 777-300ER of the airport's stands. Both skins are drawn on a canvas laid along the hull:
+   u nose to tail, v round it from the top (upper half of the canvas the left side, lower half the right one, mirrored so the lettering
+   reads on both). Wings and fins are lofted from stations of [span, leading edge z, chord, height], with a real section. */
+function acHull(secs, n = 14) {
+  const P = [], U = [], I = [], z0 = secs[0][0], zl = secs[secs.length - 1][0] - z0, row = n + 1;
+  for (const s of [-1, 1]) for (const [z, cy, rx, rt, rb] of secs) for (let j = 0; j <= n; j++) { const a = j / n * Math.PI, c = Math.cos(a); P.push(s * Math.sin(a) * rx, cy + c * (c > 0 ? rt : rb), z); U.push((z - z0) / zl, s < 0 ? 1 - j / n * 0.5 : 0.5 - j / n * 0.5); }
+  for (let h = 0; h < 2; h++) for (let i = 0; i < secs.length - 1; i++) for (let j = 0; j < n; j++) { const a = (h * secs.length + i) * row + j, b = a + row; h ? I.push(a, b, a + 1, a + 1, b, b + 1) : I.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals();
+  const N = g.attributes.normal, off = secs.length * row; for (let i = 0; i < secs.length; i++) for (const j of [0, n]) { const a = i * row + j, b = a + off, y = N.getY(a), z = N.getZ(a), l = Math.hypot(y, z) || 1; N.setXYZ(a, 0, y / l, z / l); N.setXYZ(b, 0, y / l, z / l); } /* no seam along the back */
+  return g;
+}
+/* st: [span, leading edge z, chord, height, thickness]; s: the side; up: a fin (span goes up, thickness across) */
+const AC_SEC = [[0, 0], [0.03, 0.42], [0.12, 0.85], [0.3, 1], [0.6, 0.66], [1, 0.04]];
+function acWing(st, s = 1, o = {}) {
+  const P = [], U = [], I = [], m = AC_SEC.length * 2 - 1, t = o.t ?? 0.11;
+  for (const [a, z, c, y, th] of st) for (let k = 0; k < m; k++) { const up = k < AC_SEC.length, q = AC_SEC[up ? AC_SEC.length - 1 - k : k - AC_SEC.length + 1], h = q[1] * c * (th ?? t) / 2 * (up ? 1 : -0.72), zz = z + q[0] * c; o.up ? P.push(up ? -Math.abs(h) : Math.abs(h) * 1.39, a, zz) : P.push(s * a, y + h, zz); U.push(o.up ? (zz - o.uv[0]) / o.uv[1] : q[0], o.up ? (a - o.uv[2]) / o.uv[3] : a / 30); }
+  const f = o.up ? 1 : s; for (let i = 0; i < st.length - 1; i++) for (let k = 0; k < m - 1; k++) { const a = i * m + k, b = a + m; f > 0 ? I.push(a, a + 1, b, a + 1, b + 1, b) : I.push(a, b, a + 1, a + 1, b, b + 1); }
+  { const b = (st.length - 1) * m; for (let k = 1; k < m - 2; k++) f > 0 ? I.push(b, b + k, b + k + 1) : I.push(b, b + k + 1, b + k); } /* the tip */
+  if (o.up) for (let i = 0; i < I.length; i += 3) { const q = I[i]; I[i] = I[i + 1]; I[i + 1] = q; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); return g;
+}
+/* parts sorted by material key and joined: { key: geometry } */
+function acKit() {
+  const L = {}, d = new THREE.Object3D(); return { put(k, g, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) { d.position.set(x, y, z); d.rotation.set(rx, ry, rz); d.scale.set(sx, sy, sz); d.updateMatrix(); const q = (g.index ? g.toNonIndexed() : g.clone()).applyMatrix4(d.matrix); (L[k] ||= []).push(q); },
+    done() { const R = {}; for (const k in L) { let n = 0; for (const g of L[k]) n += g.attributes.position.count; const p = new Float32Array(n * 3), m = new Float32Array(n * 3), u = new Float32Array(n * 2); let i = 0; for (const g of L[k]) { p.set(g.attributes.position.array, i * 3); m.set(g.attributes.normal.array, i * 3); if (g.attributes.uv) u.set(g.attributes.uv.array, i * 2); i += g.attributes.position.count; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(m, 3)); g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.userData.keep = true; R[k] = g; } return R; } };
+}
+const acLathe = (pts, n = 22) => { const g = new THREE.LatheGeometry(pts.map(([r, z]) => new THREE.Vector2(r, z)), n); g.rotateX(Math.PI / 2); return g; };
+/* a jet engine lying along z with its mouth at -z: r radius, l length, mats: skin, lip, dark, fan, spin */
+function acEngine(K, x, y, z, r, l, k) {
+  const g = acLathe([[r * 0.8, l * 0.3], [r * 0.86, 0.05], [r * 0.93, 0], [r, l * 0.06], [r * 1.05, l * 0.25], [r * 1.02, l * 0.6], [r * 0.82, l * 0.93], [r * 0.76, l * 0.93]]); K.put(k.skin, g, x, y, z);
+  K.put(k.lip, acLathe([[r * 0.84, 0.12], [r * 0.87, 0.02], [r * 0.93, -0.03], [r * 0.985, 0.03], [r * 1.012, l * 0.06]]), x, y, z); K.put(k.dark, acLathe([[r * 0.78, l * 0.94], [r * 0.8, l * 0.3], [r * 0.855, 0.06]]), x, y, z); K.put(k.dark, new THREE.CircleGeometry(r * 0.82, 22), x, y, z + l * 0.24, 0, Math.PI, 0);
+  const B = 22; for (let i = 0; i < B; i++) { const a = i / B * TAU; K.put(k.fan, new THREE.PlaneGeometry(r * 0.13, r * 0.56), x + Math.sin(a) * r * 0.52, y + Math.cos(a) * r * 0.52, z + l * 0.225, 0.0, Math.PI + 0.5 * Math.cos(a), a); }
+  K.put(k.spin, acLathe([[0.01, -r * 0.34], [r * 0.12, -r * 0.22], [r * 0.23, 0]], 14), x, y, z + l * 0.23); K.put(k.dark, acLathe([[0.03, l * 1.2], [r * 0.2, l * 1.06], [r * 0.5, l * 0.98], [r * 0.6, l * 0.84]]), x, y, z);
+}
+const acWheel = (K, x, y, z, r, w, tyre, hub) => { K.put(tyre, new THREE.CylinderGeometry(r, r, w, 18), x, y, z, 0, 0, Math.PI / 2); K.put(tyre, new THREE.CylinderGeometry(r * 0.93, r * 0.93, w * 1.12, 18), x, y, z, 0, 0, Math.PI / 2); K.put(hub, new THREE.CylinderGeometry(r * 0.52, r * 0.52, w * 1.2, 12), x, y, z, 0, 0, Math.PI / 2); };
+
+/* ---------------- Il-76MD ---------------- */
+const IL76 = {};
+function il76Skin() {
+  if (TX.il76) return; TX.il76 = canvasTex(2048, 1024, (c, W, H) => { const L = 46.5, X = (z) => (z + 23.3) / L * W, h = H / 2, A = (deg) => deg / 180 * h;
+    const side = (s) => { c.save(); if (s > 0) { c.beginPath(); c.rect(0, h, W, h); c.clip(); c.translate(0, h); } else { c.beginPath(); c.rect(0, 0, W, h); c.clip(); }
+      c.fillStyle = '#d9dad7'; c.fillRect(0, 0, W, h); c.fillStyle = '#a3a7aa'; c.fillRect(0, A(112), W, h); const g = c.createLinearGradient(0, A(106), 0, A(116)); g.addColorStop(0, 'rgba(163,167,170,0)'); g.addColorStop(1, 'rgba(163,167,170,1)'); c.fillStyle = g; c.fillRect(0, A(106), W, A(10)); /* white over grey */
+      c.strokeStyle = 'rgba(70,74,78,.38)'; c.lineWidth = 1; for (let z = -21; z < 22; z += 1.9) { c.beginPath(); c.moveTo(X(z), 0); c.lineTo(X(z), h); c.stroke(); } for (const a of [22, 46, 98, 128, 156]) { c.beginPath(); c.moveTo(0, A(a)); c.lineTo(W, A(a)); c.stroke(); }
+      for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(66,62,54,${rand(0.02, 0.09)})`; const x = rand(0, W); c.fillRect(x, rand(0, h), rand(2, 9), rand(30, 190)); } for (let i = 0; i < 40; i++) { c.fillStyle = 'rgba(40,38,34,.1)'; c.beginPath(); c.ellipse(rand(X(-2), X(20)), A(rand(120, 178)), rand(20, 90), rand(6, 22), 0, 0, TAU); c.fill(); }
+      c.fillStyle = '#2350a2'; const st = (a0, a1) => { c.beginPath(); c.moveTo(X(-19), A(a0 + 2.5)); c.lineTo(X(-14), A(a0)); c.lineTo(X(12), A(a0)); c.lineTo(X(22), A(a0 - 16)); c.lineTo(X(22), A(a1 - 16)); c.lineTo(X(12), A(a1)); c.lineTo(X(-19.4), A(a1)); c.fill(); }; st(80, 88); st(90.5, 92.5); /* the two blue stripes */
+      const txt = (t, z, a, px, col) => { c.save(); c.translate(X(z), A(a)); if (s > 0) c.scale(-1, 1); c.fillStyle = col; c.font = 'bold ' + px + 'px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 0, 0); c.restore(); }; txt('ИЛ-76МД', -15.4, 84.2, 26, '#f1f1ee'); txt('RF-76544', 9.4, 70, 34, '#26313c'); txt('ВКС РОССИИ', -3.5, 66, 40, '#26313c');
+      /* doors, small windows, hatches */ const box = (z, a, w, k) => { c.strokeStyle = 'rgba(40,46,52,.85)'; c.lineWidth = 3; c.strokeRect(X(z), A(a), w / L * W, k / 8.4 * h); }; box(-13.4, 84, 1.1, 2.1); box(9.8, 84, 1.1, 2); box(-17.6, 100, 1, 1.4); c.fillStyle = '#1c242b'; for (const z of [-13, -9, -4, 1, 6, 10.2]) { c.beginPath(); c.arc(X(z), A(90) - 12, 6, 0, TAU); c.fill(); } c.beginPath(); c.ellipse(X(-6.2), A(48), 12, 8, 0, 0, TAU); c.fill();
+      /* the radome, the black under the windscreen, the windscreen, the glazed chin */
+      c.fillStyle = '#b3b6b6'; c.fillRect(0, 0, X(-22.3), h); c.fillStyle = '#15171a'; c.beginPath(); c.moveTo(X(-22.3), 0); c.lineTo(X(-22.3), A(96)); c.lineTo(X(-20.6), A(86)); c.lineTo(X(-18.6), A(70)); c.lineTo(X(-19.4), 0); c.fill();
+      const pane = (P, col = '#33424c') => { c.beginPath(); P.forEach(([z, a], i) => (i ? c.lineTo(X(z), A(a)) : c.moveTo(X(z), A(a)))); c.closePath(); c.fillStyle = col; c.fill(); c.strokeStyle = '#c9cbc8'; c.lineWidth = 4; c.stroke(); };
+      for (const [a0, a1, d] of [[1, 18, 0], [20, 36, 0.08], [38, 53, 0.3], [55, 67, 0.7]]) pane([[-20.75 + d, a0], [-20.75 + d, a1], [-19.55 + d * 1.1, a1], [-19.55 + d * 1.1, a0]]);
+      for (let i = 0; i < 4; i++) for (let k = 0; k < 3; k++) { const a0 = 108 + i * 17.5, z0 = -22.35 + k * 0.92 + (i < 1 ? 0.35 : 0); if (k === 2 && i > 2) continue; pane([[z0, a0], [z0, a0 + 16], [z0 + 0.84, a0 + 16], [z0 + 0.84, a0]], '#27343d'); }
+      c.fillStyle = 'rgba(48,50,52,.8)'; c.fillRect(X(-19.5), A(150), X(-17.3) - X(-19.5), A(30)); /* its dark chin */ c.strokeStyle = 'rgba(30,34,38,.8)'; c.lineWidth = 3; c.strokeRect(X(12.5), A(142), X(20.5) - X(12.5), A(60)); /* the ramp */
+      c.restore(); }; side(-1); side(1); });
+  TX.il76fin = canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#d9dad7'; c.fillRect(0, 0, w, h); c.strokeStyle = 'rgba(70,74,78,.4)'; for (let y = 40; y < h; y += 58) { c.beginPath(); c.moveTo(0, y); c.lineTo(w, y); c.stroke(); } for (let i = 0; i < 40; i++) { c.fillStyle = `rgba(66,62,54,${rand(0.02, 0.09)})`; c.fillRect(rand(0, w), rand(0, h), rand(2, 8), rand(20, 120)); }
+    const fy = h * 0.3, fx = w * 0.57; [['#f2f2ee', 0], ['#2a4c9a', 1], ['#b8242a', 2]].forEach(([k, i]) => { c.fillStyle = k; c.fillRect(fx, fy + i * 17, 74, 17); }); c.fillStyle = '#b8242a'; c.strokeStyle = '#f2f2ee'; c.lineWidth = 5; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 17 : 42; c.lineTo(w * 0.52 + Math.cos(a) * r, h * 0.56 + Math.sin(a) * r); } c.closePath(); c.stroke(); c.fill(); });
+}
+function makeTransportMesh(o = {}) {
+  il76Skin(); const M = { hull: mat('il76hull', { map: 'il76', rough: 0.5, metal: 0.12 }), fin: mat('il76fin', { map: 'il76fin', rough: 0.5, metal: 0.12 }), white: mat('il76w', { color: 0xd3d4d1, rough: 0.5, metal: 0.12 }), silver: mat('il76s', { color: 0x9da3a8, rough: 0.34, metal: 0.55 }), grey: mat('il76gy', { color: 0x989da1, rough: 0.55, metal: 0.2 }), dark: mat('il76d', { color: 0x23272a, rough: 0.6, metal: 0.3, side: THREE.DoubleSide }), fan: mat('il76fan', { color: 0x4a5056, rough: 0.35, metal: 0.6, side: THREE.DoubleSide }), org: mat('il76o', { color: 0xc8781c, rough: 0.6 }), tyre: mat('il76tyre', { color: 0x1a1a1a, rough: 0.9 }), hub: mat('il76hub', { color: 0x2f7a46, rough: 0.6 }), lamp: mat('il76lamp', { color: 0xfff4d8, emissive: 0xfff0cc, ei: 1.1 }) };
+  if (!IL76.g) { const K = acKit();
+    K.put('hull', acHull([[-23.3, -0.75, 0.06, 0.06, 0.06], [-23.05, -0.74, 0.62, 0.6, 0.62], [-22.5, -0.7, 1.12, 1.05, 1.15], [-21.8, -0.62, 1.5, 1.3, 1.72], [-20.8, -0.42, 2.0, 1.85, 2.1], [-19.6, -0.16, 2.42, 2.5, 2.42], [-18, 0, 2.7, 2.75, 2.62], [-15, 0, 2.8, 2.85, 2.68], [-8, 0, 2.8, 2.85, 2.7], [2, 0, 2.8, 2.85, 2.7], [8, 0, 2.8, 2.85, 2.68], [11.5, 0.22, 2.7, 2.65, 2.35], [15, 0.72, 2.42, 2.2, 1.85], [18.5, 1.35, 1.95, 1.62, 1.35], [21.5, 1.95, 1.3, 1.1, 0.92], [23.2, 2.25, 0.72, 0.66, 0.6]], 16));
+    /* the hump over the wing's root, the gear's great blisters, the chin radome, the tail gunner's place */
+    K.put('white', new THREE.SphereGeometry(1, 20, 12, 0, TAU, 0, Math.PI / 2), 0, 2.35, -2.4, 0, 0, 0, 2.3, 1.35, 8.6); for (const s of [-1, 1]) { K.put('grey', new THREE.SphereGeometry(1, 18, 12), s * 2.55, -1.55, 0.4, 0, 0, 0, 1.25, 1.05, 7.8); K.put('grey', new THREE.SphereGeometry(1, 14, 10), s * 1.5, -2.2, 0.5, 0, 0, 0, 1.6, 0.7, 7); } K.put('dark', new THREE.SphereGeometry(1, 16, 10), 0, -2.05, -18.7, 0, 0, 0, 1.15, 0.85, 1.9); K.put('dark', new THREE.CylinderGeometry(0.42, 0.55, 1, 12), 0, 2.28, 23.5, Math.PI / 2); for (const s of [-0.16, 0.16]) K.put('dark', new THREE.CylinderGeometry(0.05, 0.05, 1.1, 6), s, 2.2, 24.3, Math.PI / 2);
+    for (const s of [-1, 1]) { const y = (x) => 3.25 - 0.056 * x, z = (x) => -6.3 + 0.466 * x; K.put('silver', acWing([[0.4, z(0.4), 9, y(0.4), 0.13], [2.8, z(2.8), 8.6, y(2.8), 0.13], [10.6, z(10.6), 5.9, y(10.6), 0.12], [24.4, z(24.4), 2.9, y(24.4), 0.1], [25.25, z(25.25) + 0.7, 1.6, y(25.25), 0.09]], s));
+      for (const x of [4.9, 7.2, 11.6, 13.4, 18, 21.4]) K.put('silver', new THREE.SphereGeometry(1, 10, 6), s * x, y(x) - 0.5, z(x) + (x < 10 ? 6.3 : 4.2), 0.06, 0, 0, 0.2, 0.34, 1.9); /* the flap tracks' fairings */
+      for (const x of [8.7, 15.7]) { acEngine(K, s * x, 0.92 - 0.02 * x, z(x) - 4.3, 0.98, 5.4, { skin: 'grey', lip: 'silver', dark: 'dark', fan: 'fan', spin: 'org' }); const y0 = 1.5, y1 = y(x) + 0.05, z0 = z(x) - 3.0, sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(3.4, 0); sh.lineTo(5.6, y1 - y0); sh.lineTo(2.6, y1 - y0); const pg = new THREE.ExtrudeGeometry(sh, { depth: 0.36, bevelEnabled: false }); pg.rotateY(-Math.PI / 2); K.put('silver', pg, s * x + 0.18, y0, z0); }
+      K.put('silver', acWing([[0.2, 17.6, 5.2, 12.1, 0.1], [8, 21.9, 2.5, 12.1, 0.1]], s)); K.put('org', acWing([[8, 21.9, 2.5, 12.1, 0.1], [8.75, 22.6, 1.6, 12.1, 0.09]], s));
+      K.put('lamp', new THREE.SphereGeometry(0.14, 8, 6), s * 1.15, -1.92, -21.2); }
+    K.put('fin', acWing([[2.2, 11.2, 11.2, 0, 0.07], [3.6, 13.4, 9.2, 0, 0.09], [12.2, 17.6, 6, 0, 0.1]], 1, { up: true, uv: [11, 13, 2, 11] })); K.put('white', new THREE.SphereGeometry(1, 16, 10), 0, 12.15, 19.6, 0, 0, 0, 0.62, 0.62, 3.9);
+    IL76.g = K.done(); }
+  const root = new THREE.Group(); for (const k in IL76.g) { const e = new THREE.Mesh(IL76.g[k], M[k]); e.castShadow = true; e.receiveShadow = true; root.add(e); }
+  if (o.gear) { if (!IL76.gear) { const K = acKit(); for (const s of [-1, 1]) { for (const z of [-2.6, -0.8, 1.4, 3.2]) { for (const x of [2.1, 2.62, 3.34, 3.86]) acWheel(K, s * x, -2.55, z, 0.64, 0.4, 'tyre', 'hub'); K.put('grey', new THREE.CylinderGeometry(0.13, 0.13, 2, 8), s * 2.98, -2.55, z, 0, 0, Math.PI / 2); } for (const z of [-1.7, 2.3]) { K.put('grey', new THREE.CylinderGeometry(0.17, 0.2, 1.4, 12), s * 2.92, -2.0, z); K.put('silver', new THREE.CylinderGeometry(0.1, 0.1, 1.2, 10), s * 2.92, -2.3, z); } K.put('grey', new THREE.BoxGeometry(0.25, 0.7, 6), s * 2.9, -2.15, 0.3); K.put('dark', new THREE.BoxGeometry(0.05, 0.05, 5.4), s * 3.04, -2.36, 0.3); K.put('grey', new THREE.BoxGeometry(0.06, 1.05, 5.6), s * 3.62, -2.05, 0.3, 0, 0, s * 0.42); }
+      for (const x of [-0.72, -0.28, 0.28, 0.72]) acWheel(K, x, -2.65, -16.6, 0.54, 0.3, 'tyre', 'hub'); K.put('grey', new THREE.CylinderGeometry(0.14, 0.17, 1.7, 10), 0, -2.1, -16.6); K.put('grey', new THREE.CylinderGeometry(0.08, 0.08, 1.5, 8), 0, -2.65, -16.6, 0, 0, Math.PI / 2); IL76.gear = K.done(); }
+    for (const k in IL76.gear) { const e = new THREE.Mesh(IL76.gear[k], M[k]); e.castShadow = true; root.add(e); } }
+  root.userData.tail = v3(0, -0.8, 23); return { root };
+}
+
+/* ---------------- Boeing 777-300ER ----------------
+   73.9 m long, 64.8 m across; the group's origin is the middle of the hull, 5.6 m over the ground */
+const B777 = {}, AIRLINES = {
+  ke: { top: '#3fb1e6', belly: '#e4e8ea', cut: 104, name: 'KOREAN', col: '#16245c', tail: '#3fb1e6', mark: 'swirl', reg: 'HL8008' },
+  oz: { top: '#e6e4de', belly: '#a9a9a6', cut: 118, name: 'ASIANA AIRLINES', col: '#5a5a60', tail: '#6e6c70', mark: 'bands', reg: 'HL7791' },
+  lj: { top: '#eceeea', belly: '#e2e4e0', cut: 180, name: 'JIN AIR', col: '#6d2f8a', tail: '#a4c92f', mark: 'butter', reg: 'HL7733' },
+  tw: { top: '#f0efec', belly: '#e4e4e2', cut: 180, name: "t'way", col: '#c8202c', tail: '#c8202c', mark: 'word', reg: 'HL8501' },
+  jj: { top: '#f1efeb', belly: '#e8e6e2', cut: 180, name: 'JEJU air', col: '#e8650f', tail: '#ef6c12', mark: 'word', reg: 'HL8322' },
+  dl: { top: '#eef0f1', belly: '#1f3158', cut: 138, name: 'DELTA', col: '#1c2c54', tail: '#1c2c54', mark: 'delta', reg: 'N702DN' } };
+function b777Skin(id, burnt) {
+  const k = 'b777' + id + (burnt ? 'x' : ''); if (TX[k]) return k; const Q = AIRLINES[id], L = 73.9;
+  TX[k] = canvasTex(2048, 1024, (c, W, H) => { const X = (z) => (z + L / 2) / L * W, h = H / 2, A = (d) => d / 180 * h;
+    const side = (s) => { c.save(); c.beginPath(); c.rect(0, s > 0 ? h : 0, W, h); c.clip(); if (s > 0) c.translate(0, h);
+      c.fillStyle = Q.belly; c.fillRect(0, 0, W, h); c.fillStyle = Q.top; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, A(Q.cut - 14)); c.bezierCurveTo(X(-34), A(Q.cut + 6), X(-20), A(Q.cut - 2), X(0), A(Q.cut - 2)); c.bezierCurveTo(X(16), A(Q.cut - 2), X(28), A(Q.cut + 4), X(37), A(Q.cut + 26)); c.lineTo(W, 0); c.fill();
+      c.strokeStyle = 'rgba(60,70,80,.16)'; c.lineWidth = 1; for (let z = -34; z < 34; z += 3.1) { c.beginPath(); c.moveTo(X(z), 0); c.lineTo(X(z), h); c.stroke(); } for (let i = 0; i < 50; i++) { c.fillStyle = 'rgba(60,56,50,.045)'; c.fillRect(rand(0, W), rand(A(90), h), rand(3, 10), rand(30, 160)); }
+      /* the windows, the doors */ const D = [-31.2, -19.4, -3.6, 14.4, 27]; c.fillStyle = '#1f2a33'; for (let z = -29.6; z < 29.6; z += 0.533) { if (D.some((d) => Math.abs(d + 0.5 - z) < 0.95)) continue; c.fillRect(X(z), A(78), 7, 13); }
+      for (const d of D) { c.strokeStyle = 'rgba(28,36,44,.8)'; c.lineWidth = 2.5; c.strokeRect(X(d), A(72), 1.07 / L * W, A(24)); c.fillStyle = '#1f2a33'; c.fillRect(X(d) + 11, A(79), 7, 9); } for (const z of [-24, 21]) { c.strokeStyle = 'rgba(28,36,44,.55)'; c.strokeRect(X(z), A(112), 2.7 / L * W, A(28)); }
+      const txt = (t, z, a, px, col, wide = 1, font = 'bold') => { c.save(); c.translate(X(z), A(a)); c.scale((s > 0 ? -1 : 1) * wide, 1); c.fillStyle = col; c.font = font + ' ' + px + 'px "Arial", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 0, 0); c.restore(); };
+      const len = Q.name.length; txt(Q.name, -19.5 + (len > 8 ? 2 : 0), id === 'ke' ? 59 : 57, len > 8 ? 84 : 122, Q.col, len > 8 ? 0.55 : 0.62); txt(Q.reg, 23, 60, 34, Q.col, 0.6);
+      /* the cockpit's glass */ for (const P of [[[-35.2, 2], [-35.05, 30], [-33.75, 34], [-34.05, 2]], [[-35.0, 33], [-34.55, 55], [-33.2, 56], [-33.68, 36]], [[-34.4, 57], [-33.85, 68], [-32.6, 64], [-33.05, 58]]]) { c.beginPath(); P.forEach(([z, a], i) => (i ? c.lineTo(X(z), A(a)) : c.moveTo(X(z), A(a)))); c.closePath(); c.fillStyle = '#10161b'; c.fill(); c.strokeStyle = 'rgba(190,196,200,.6)'; c.lineWidth = 2; c.stroke(); }
+      if (burnt) { const g = c.createLinearGradient(X(-22), 0, X(30), 0); g.addColorStop(0, 'rgba(14,12,10,0)'); g.addColorStop(0.3, 'rgba(14,12,10,.94)'); g.addColorStop(0.75, 'rgba(14,12,10,.97)'); g.addColorStop(1, 'rgba(14,12,10,.35)'); c.fillStyle = g; c.fillRect(0, 0, W, h); for (let i = 0; i < 90; i++) { c.fillStyle = pick(['rgba(12,10,9,.55)', 'rgba(92,60,38,.3)', 'rgba(150,144,136,.22)']); c.beginPath(); c.ellipse(rand(X(-26), X(33)), rand(0, h), rand(10, 90), rand(8, 60), rand(0, 3), 0, TAU); c.fill(); } c.fillStyle = '#050404'; for (let i = 0; i < 9; i++) { const x = rand(X(-14), X(24)), y = rand(A(6), A(84)); c.beginPath(); for (let q = 0; q < 11; q++) { const a = q / 11 * TAU, r = rand(16, 52); c.lineTo(x + Math.cos(a) * r * 1.4, y + Math.sin(a) * r); } c.fill(); } }
+      c.restore(); }; side(-1); side(1); });
+  TX[k + 'f'] = canvasTex(512, 512, (c, w, h) => { c.fillStyle = Q.tail; c.fillRect(0, 0, w, h); const x = w * 0.6, y = h * 0.44, r = 96;
+    if (Q.mark === 'swirl') { c.strokeStyle = '#16245c'; c.lineCap = 'round'; c.lineWidth = 17; c.beginPath(); c.arc(x, y, r, -0.35, Math.PI * 0.78); c.stroke(); c.beginPath(); c.arc(x, y, r, Math.PI - 0.35, Math.PI * 1.78); c.stroke(); c.lineWidth = 20; c.beginPath(); c.moveTo(x - r * 0.72, y + r * 0.2); c.bezierCurveTo(x - r * 0.4, y - r * 0.75, x + r * 0.4, y + r * 0.75, x + r * 0.72, y - r * 0.2); c.stroke(); }
+    else if (Q.mark === 'bands') ['#c23a30', '#e0a63a', '#5c86a8', '#8a5a80'].forEach((q, i) => { c.fillStyle = q; c.beginPath(); c.moveTo(0, h * (0.98 - i * 0.2)); c.lineTo(w, h * (0.66 - i * 0.2)); c.lineTo(w, h * (0.54 - i * 0.2)); c.lineTo(0, h * (0.86 - i * 0.2)); c.fill(); });
+    else if (Q.mark === 'delta') { c.fillStyle = '#c2203a'; c.beginPath(); c.moveTo(x, y - 110); c.lineTo(x + 92, y + 50); c.lineTo(x, y + 6); c.lineTo(x - 92, y + 50); c.fill(); c.fillStyle = '#8c1730'; c.beginPath(); c.moveTo(x, y + 26); c.lineTo(x + 100, y + 78); c.lineTo(x - 100, y + 78); c.fill(); }
+    else if (Q.mark === 'butter') { c.fillStyle = '#6d2f8a'; for (const [a, b, q, e] of [[-46, -34, 58, -0.6], [48, -40, 62, 0.6], [-32, 42, 40, 0.5], [36, 38, 42, -0.5]]) { c.beginPath(); c.ellipse(x + a, y + b, q, q * 0.62, e, 0, TAU); c.fill(); } }
+    else { c.fillStyle = '#ffffff'; c.font = 'bold 92px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.translate(x - 4, y + 10); c.scale(0.8, 1); c.fillText(id === 'tw' ? "t'" : 'J', 0, 0); c.restore(); }
+    if (burnt) { const g = c.createLinearGradient(0, h, 0, 0); g.addColorStop(0, 'rgba(12,10,9,.96)'); g.addColorStop(1, 'rgba(12,10,9,.25)'); c.fillStyle = g; c.fillRect(0, 0, w, h); } });
+  return k;
+}
+const B777_HULL = [[-36.95, -0.95, 0.06, 0.06, 0.06], [-36.6, -0.93, 0.6, 0.55, 0.6], [-35.8, -0.86, 1.15, 1.08, 1.2], [-34.6, -0.66, 1.75, 1.75, 1.75], [-33.1, -0.38, 2.3, 2.45, 2.25], [-31, -0.12, 2.76, 2.92, 2.72], [-28.4, 0, 3.02, 3.08, 2.98], [-25, 0, 3.1, 3.1, 3.1], [-6, 0, 3.1, 3.1, 3.1], [2, 0, 3.1, 3.1, 3.1], [12, 0, 3.1, 3.1, 3.1], [18, 0.14, 3.02, 2.98, 2.85], [23, 0.52, 2.72, 2.6, 2.32], [28, 1.05, 2.14, 2.05, 1.72], [32.5, 1.55, 1.36, 1.45, 1.12], [35.6, 1.88, 0.62, 0.98, 0.78], [36.95, 2.0, 0.12, 0.72, 0.6]];
+/* parts: 'all' whole; 'front'/'rear' a hull broken behind the wing */
+function b777Geo(part) {
+  if (B777[part]) return B777[part]; const K = acKit(), cut = 7, H = B777_HULL, wing = (s) => { K.put('wing', acWing([[1.6, -9.2, 15.4, -1.75, 0.12], [3.1, -8.2, 14.2, -1.6, 0.12], [10.2, -3.3, 9.3, -0.85, 0.11], [24.5, 6.6, 4.9, 0.72, 0.09], [29.4, 10, 3.2, 1.3, 0.08], [31.6, 12.2, 1.9, 1.62, 0.08], [32.4, 14, 0.7, 1.75, 0.08]], s)); for (const x of [6.4, 12.4, 17.8, 23]) K.put('wing', new THREE.SphereGeometry(1, 10, 6), s * x, -1.35 + x * 0.093, 4.6 + x * 0.2, 0.05, 0, 0, 0.26, 0.42, 2.5);
+    acEngine(K, s * 9.75, -3.15, -13.4, 1.9, 7.2, { skin: 'eng', lip: 'lip', dark: 'dark', fan: 'fan', spin: 'lip' }); const sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(7.4, 0.3); sh.lineTo(9.8, 1.4); sh.lineTo(3.9, 0.95); const pg = new THREE.ExtrudeGeometry(sh, { depth: 0.44, bevelEnabled: false }); pg.rotateY(-Math.PI / 2); K.put('eng', pg, s * 9.75 + 0.22, -1.5, -10.6); };
+  const tail = () => { for (const s of [-1, 1]) K.put('wing', acWing([[0.6, 27.2, 6.7, 1.5, 0.1], [10.75, 34, 2.5, 2.5, 0.09]], s)); K.put('fin', acWing([[2.2, 22.2, 11.4, 0, 0.06], [3.6, 25.4, 8.6, 0, 0.09], [12.9, 33.6, 3.4, 0, 0.1]], 1, { up: true, uv: [22, 15, 2.2, 11] })); };
+  const lerpS = (z) => { let i = 0; while (H[i + 1][0] < z) i++; const k = (z - H[i][0]) / (H[i + 1][0] - H[i][0]); return H[i].map((v, j) => lerp(v, H[i + 1][j], k)); };
+  const hull = (a, b) => { const S = H.filter((q) => q[0] > a && q[0] < b); if (a > H[0][0]) S.unshift(lerpS(a)); if (b < H[H.length - 1][0]) S.push(lerpS(b)); const g = acHull(S, 14), u = g.attributes.uv, z0 = S[0][0], zl = S[S.length - 1][0] - z0; for (let i = 0; i < u.count; i++) u.setX(i, (z0 + u.getX(i) * zl + 36.95) / 73.9); K.put('hull', g); };
+  const belly = () => { K.put('belly', new THREE.SphereGeometry(1, 20, 12), 0, -1.9, -0.5, 0, 0, 0, 2.95, 1.75, 11.5); };
+  if (part === 'all') { hull(-99, 99); belly(); for (const s of [-1, 1]) wing(s); tail(); } else if (part === 'front') { hull(-99, cut); belly(); wing(-1); K.put('dark', new THREE.CircleGeometry(3.05, 20), 0, 0, cut - 1.2); }
+  else if (part === 'rear') { hull(cut + 2.5, 99); tail(); K.put('dark', new THREE.CircleGeometry(3.05, 20), 0, 0, cut + 3.6, 0, Math.PI, 0); }
+  else if (part === 'gear') { for (const s of [-1, 1]) { for (const z of [-1.3, 0.15, 1.6]) for (const q of [-0.7, 0.7]) acWheel(K, s * 5.5 + q, -4.94, z + 2.2, 0.66, 0.5, 'tyre', 'lip'); K.put('lip', new THREE.CylinderGeometry(0.22, 0.26, 3.4, 12), s * 5.5, -3.3, 2.3); K.put('lip', new THREE.BoxGeometry(0.3, 0.3, 3.3), s * 5.5, -4.94, 2.35); K.put('belly', new THREE.BoxGeometry(0.08, 1.8, 2.6), s * 4.5, -3.3, 2.2, 0, 0, s * 0.2); } for (const q of [-0.32, 0.32]) acWheel(K, q, -5.06, -30.6, 0.54, 0.36, 'tyre', 'lip'); K.put('lip', new THREE.CylinderGeometry(0.13, 0.16, 2.8, 10), 0, -3.9, -30.6); for (const s of [-1, 1]) K.put('belly', new THREE.BoxGeometry(0.06, 1.1, 2.2), s * 0.75, -3.35, -30.4); }
+  return (B777[part] = K.done());
+}
+/* the parts of one airliner added to a group */
+function makeAirliner(id = 'ke', o = {}) {
+  const Q = AIRLINES[id], k = b777Skin(id, o.burnt), bm = o.burnt ? mat('b777burn', { color: 0x1d1a18, rough: 1, side: THREE.DoubleSide }) : null, root = new THREE.Group(), M = { hull: mat(k, { map: k, rough: o.burnt ? 0.95 : 0.38, metal: 0.08 }), fin: mat(k + 'f', { map: k + 'f', rough: 0.4, metal: 0.08 }), wing: bm || mat('b777wing', { color: 0xa4aaae, rough: 0.42, metal: 0.3 }), eng: bm || mat('b777eng' + id, { color: id === 'dl' ? 0x24365e : id === 'tw' ? 0xc02a34 : id === 'jj' ? 0xe06a1a : 0xe2e5e6, rough: 0.4, metal: 0.12 }), belly: bm || mat('b777bel' + id, { color: Q.belly, rough: 0.45, metal: 0.1 }), lip: mat('b777lip', { color: 0xb9bfc3, rough: 0.28, metal: 0.6 }), dark: mat('b777dark', { color: 0x15181b, rough: 0.8, side: THREE.DoubleSide }), fan: mat('b777fan', { color: 0x3c4248, rough: 0.35, metal: 0.5, side: THREE.DoubleSide }), tyre: mat('il76tyre', { color: 0x1a1a1a, rough: 0.9 }) };
+  const put = (part, par = root) => { const G0 = b777Geo(part); for (const q in G0) { const e = new THREE.Mesh(G0[q], M[q]); e.castShadow = e.receiveShadow = true; par.add(e); } return par; };
+  if (o.broken) { put('front'); const r = put('rear', new THREE.Group()); r.position.set(0.8, -1.5, 1.6); r.rotation.set(-0.07, 0.08, 0.1); root.add(r); } else { put('all'); if (!o.burnt) put('gear'); }
+  return { root };
 }
 
 /* ---------- 무궁화호: a KORAIL diesel locomotive (hood unit, cab at the front, long hood behind, six-axle bogies) and its coaches
@@ -13127,7 +13234,8 @@ function flyPath(H, pts, o = {}) {
     { const k = lerpA(K, Math.min(L, u + sp * 0.25)), want = clamp(-sp * sp * k, -aLat, aLat), lim = g * rollRate * dt; aR += clamp(want - aR, -lim, lim); }
     /* clear of what stands ahead on the curve */
     H.vCap = damp(H.vCap || 60, vCap, vCap < (H.vCap || 60) ? 6 : 0.5, dt); vCap = 1e9;
-    if (f) { const bot = flyBottom(f), D = Math.max(100, sp * 8); let need = 0; for (let s = u; s <= Math.min(L, u + D); s += 6) { const y = ySm(s), n = flyNeed(f, lerpA(X, s), lerpA(Z, s), bot, false) - y; if (n > need) need = n; if (n > lift + 2) { const tC = (n - lift) / 10 + 1.3, vc = Math.max(5, (s - u) / tC); if (vc < vCap) vCap = vc; } } /* too much to climb before it gets there: it slows to give itself the time */
+    if (f && o.free && left < o.free) { lift = Math.max(0, lift - 2.5 * dt); H.lift = lift; H.liftV = liftV = 0; } /* the last stretch down to a spot among buildings: flown by the route as laid */
+    else if (f) { const bot = flyBottom(f), D = Math.max(100, sp * 8); let need = 0; for (let s = u; s <= Math.min(L, u + D); s += 6) { const y = ySm(s), n = flyNeed(f, lerpA(X, s), lerpA(Z, s), bot, false) - y; if (n > need) need = n; if (n > lift + 2) { const tC = (n - lift) / 10 + 1.3, vc = Math.max(5, (s - u) / tC); if (vc < vCap) vCap = vc; } } /* too much to climb before it gets there: it slows to give itself the time */
       if (need > lift + 0.01) { clearT = 0; const vT = Math.min(10, Math.sqrt(2 * 4 * (need - lift)) + 0.3); liftV = Math.min(vT, liftV + 4 * dt); }
       else { clearT += dt; liftV = clearT > 4 && lift > need ? Math.max(-3, liftV - 2 * dt) : Math.max(0, liftV - 4 * dt); }
       lift = Math.max(need > lift ? lift : 0, lift + liftV * dt); if (lift < 0) lift = 0; H.lift = lift; H.liftV = liftV; H.liftClr = clearT; } /* carried on to the next route (flyAuto replans every second or so) */
@@ -17179,7 +17287,7 @@ function m7HeliPose(H, p, dt) {
 function m7Hover(H, at, yaw, o = {}) {
   let on = true; const tok = G.token;
   G.updaters.push((dt) => { if (!on || G.token !== tok || G.mode !== 'play') return true; H.yawRate = damp(H.yawRate, clamp(angDiff(H.yaw, yaw) * 0.8, -0.4, 0.4), 3, dt); H.yaw += H.yawRate * dt; H.pitchBias = damp(H.pitchBias || 0, o.pitch || 0, 2, dt); H.sp = 0; H.acc = 0;
-    const p = (H.cp || H.pos).clone(); p.x = damp(p.x, at.x, 1.5, dt); p.z = damp(p.z, at.z, 1.5, dt); p.y = damp(p.y, at.y, 1.2, dt);
+    const p = (H.cp || H.pos).clone(); p.x = damp(p.x, at.x, 1.5, dt); p.z = damp(p.z, at.z, 1.5, dt); if (o.sink) { H.sinkV = damp(H.sinkV || 0, clamp((at.y - p.y) * 1.3, -o.sink, o.sink), 2.2, dt); p.y += H.sinkV * dt; } else p.y = damp(p.y, at.y, 1.2, dt);
     H.landed = (at.y < 4 || o.land) && Math.abs(p.y - at.y) < 0.12 && Math.hypot(p.x - at.x, p.z - at.z) < 0.3; /* skids down: she sits still, only the rotor turns */
     m7HeliPose(H, p, dt); });
   return { stop() { on = false; H.landed = false; } };
@@ -17941,7 +18049,7 @@ function ygBase(x, z) {
   if (z < YG.br0 - 30 && z > YG.br1 + 20) { const shore = Math.min(z - (YG.br1 + 20), (YG.br0 - 30) - z); return Math.max(-8, YG.land - Math.min(shore, 60) * 0.18); } // the strait
   let y = YG.land;
   { const hd = Math.hypot(x - 235, (z + 650) * 0.85); if (hd < 175) y += 68 * Math.pow(0.5 + 0.5 * Math.cos(Math.PI * hd / 175), 1.3) * (1 + 0.1 * Math.sin(x * 0.05) * Math.sin(z * 0.04)); } // the little wooded mountain behind the landing beach, as on the map
-  if (z > -760 && ax > 210) y += Math.min(26, (ax - 210) * 0.16) * smooth(clamp((-z - 380) / 120, 0, 1)) * (x < 0 ? smooth(clamp((z + 612) / 120, 0, 1)) : smooth(clamp((z + 760) / 90, 0, 1))) * (1 + 0.25 * Math.sin(x * 0.02 + z * 0.015)); // the low wooded hills either side of the beach
+  if (z > -760 && ax > 210) y += Math.min(26, (ax - 210) * 0.16) * smooth(clamp((-z - 380) / 120, 0, 1)) * (x < 0 ? smooth(clamp((z + 530) / 120, 0, 1)) * smooth(clamp((Math.abs(x + 425) - 40) / 70, 0, 1)) /* a gap under the climb-out */ : smooth(clamp((z + 760) / 90, 0, 1))) * (1 + 0.25 * Math.sin(x * 0.02 + z * 0.015)); // the low wooded hills either side of the beach
   return y;
 }
 /* the deck of 청라하늘대교: climbs off 영종, runs level past the towers, comes down into 청라 */
@@ -17964,20 +18072,9 @@ function ygTex() {
 /* ---------------- 인천공항 ---------------- */
 /* an airliner: lathe fuselage, swept wings, two engines under them, the fin; 'burnt' leaves a black shell broken at the wing root */
 function ygAirliner(x, z, yaw, o = {}) {
-  const g = new THREE.Group(), L = o.L || 62, R = 2.9, burnt = !!o.burnt;
-  const skin = burnt ? MT.burnt() : mat('ygjet', { color: 0xeef0f2, rough: 0.45, metal: 0.25 }), belly = burnt ? MT.burnt() : mat('ygjetb', { color: 0xa9b8c4, rough: 0.5, metal: 0.3 }), tail = burnt ? MT.burnt() : mat('ygjett', { color: o.tail ?? 0x1f5b8c, rough: 0.45 });
-  const add = (geo, m, px, py, pz, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.rotation.set(rx, ry, rz); me.castShadow = true; g.add(me); return me; };
-  const prof = []; for (let i = 0; i <= 30; i++) { const t = i / 30, zz = -L / 2 + t * L; let r = R; if (t < 0.1) r = R * Math.sqrt(Math.max(0.03, t / 0.1)); if (t > 0.78) r = R * (1 - (t - 0.78) / 0.22 * 0.82); prof.push(new THREE.Vector2(Math.max(0.2, r), zz)); }
-  const fg = new THREE.LatheGeometry(prof, 20); fg.rotateX(Math.PI / 2); add(fg, skin, 0, 0, 0);
-  if (!burnt) { add(new THREE.BoxGeometry(R * 2.02, 0.5, L * 0.72), tail, 0, -0.4, L * 0.02); add(new THREE.BoxGeometry(1.6, 0.5, 1.2), mat('ygjetw', { color: 0x1a2430, rough: 0.1, metal: 0.6 }), 0, 1.0, -L / 2 + 3.4); }
-  for (const s of [-1, 1]) { const span = L * 0.48; const w = add(new THREE.BoxGeometry(span, 0.55, 8), belly, s * span / 2, -1.2, 2, 0, s * -0.42, s * 0.06); if (burnt && s > 0 && o.broken) { w.rotation.z = 0.35; w.position.y = -2.2; }
-    add(new THREE.CylinderGeometry(1.25, 1.1, 5, 14), skin, s * L * 0.15, -2.6, -2, Math.PI / 2, 0, 0);
-    add(new THREE.BoxGeometry(L * 0.16, 0.35, 4), belly, s * L * 0.08, 1.4, L / 2 - 4, 0, s * -0.5, 0); }
-  add(new THREE.BoxGeometry(0.5, 9, 7), tail, 0, 5.2, L / 2 - 5, 0.45, 0, 0);
-  g.position.set(x, YG.land + 4.2, z); g.rotation.y = yaw; if (burnt) { g.position.y -= 1.2; g.rotation.z = o.tilt ?? 0.08; }
-  G.staticRoot.add(g);
-  const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw)); addCollider(x - (R * c + L / 2 * s), YG.land, z - (R * s + L / 2 * c), x + (R * c + L / 2 * s), YG.land + 7, z + (R * s + L / 2 * c));
-  if (o.fire) { for (let i = 0; i < 3; i++) { const k = rand(-0.3, 0.3); addEmitter(v3(x + Math.sin(yaw) * L * k, YG.land + 4, z + Math.cos(yaw) * L * k), 'fire', 2.4, 20); } addEmitter(v3(x, YG.land + 12, z), 'smoke', 6, 2.2); }
+  const L = 73.9, R = 3.1, burnt = !!o.burnt, g = makeAirliner(o.al || 'ke', { burnt, broken: o.broken }).root, y = YG.land + (burnt ? 3.5 : 5.62); g.position.set(x, y, z); g.rotation.order = 'YXZ'; g.rotation.y = yaw; if (burnt) g.rotation.z = o.tilt ?? 0.05; G.staticRoot.add(g);
+  const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw)); addCollider(x - (R * c + L / 2 * s), YG.land, z - (R * s + L / 2 * c), x + (R * c + L / 2 * s), YG.land + (burnt ? 6.6 : 8.7), z + (R * s + L / 2 * c));
+  if (o.fire) { for (let i = 0; i < 3; i++) { const k = rand(-0.25, 0.25); addEmitter(v3(x + Math.sin(yaw) * L * k, YG.land + 5.5, z + Math.cos(yaw) * L * k), 'fire', 2.4, 20); } addEmitter(v3(x, YG.land + 12, z), 'smoke', 6, 2.2); }
   return g;
 }
 /* 제1여객터미널: a long building bowed in plan, its vaulted green roof, glass walls, two finger piers out to the apron with jet bridges;
@@ -17985,12 +18082,12 @@ function ygAirliner(x, z, yaw, o = {}) {
 /* the runway beside the road: a long grooved strip with its edge lights, the parallel taxiway, burning wrecks across it */
 function ygRunway() {
   const len = YG.air0 - YG.air1 + 200, cz = (YG.air0 + YG.air1) / 2;
-  const rw = addMesh(boxGeo(60, 0.05, len), mat('ygrunway', { map: 'ygRunway', color: 0xffffff, rough: 0.8 }), YG.rx, YG.land + 0.03, cz, { cast: false }); { const uv = rw.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * len / 60); }
-  addBox(YG.rx - 110, YG.land - 0.01, cz, 23, 0.04, len, mat('ygtaxi', { map: 'asphalt', color: 0x8a8a88 }), { collide: false, cast: false, tile: 6 });
+  const rw = addMesh(boxGeo(60, 0.05, len), ytRunMat(), YG.rx, YG.land + 0.03, cz, { cast: false }); { const uv = rw.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * len / 60); }
+  addBox(YG.rx - 110, YG.land - 0.01, cz, 23, 0.04, len, ytTaxiMat(), { collide: false, cast: false, tile: 10 });
   const lamp = mat('ygedge', { color: 0xfff3d0, emissive: 0xffe2a0, ei: 0.6 }); for (let z = YG.air0 + 40; z > YG.air1 - 60; z -= 30) for (const s of [-1, 1]) addBox(YG.rx + s * 31, YG.land, z, 0.4, 0.4, 0.4, lamp, { collide: false, cast: false });
-  ygAirliner(YG.rx - 8, -820, 0.25, { burnt: true, fire: true, broken: true, tilt: 0.12 }); ygAirliner(YG.rx + 14, -1180, -0.4, { burnt: true, fire: true });
+  ygAirliner(YG.rx - 8, -820, 0.25, { al: 'dl', burnt: true, fire: true, broken: true, tilt: 0.12 }); ygAirliner(YG.rx + 14, -1180, -0.4, { al: 'jj', burnt: true, fire: true });
   ygSmoke(YG.rx - 8, YG.land + 2, -820, { w: 18, h: 300 }); ygSmoke(YG.rx + 14, YG.land + 2, -1180, { w: 18, h: 280 }); // the wrecks on the runway
-  ygSmoke(YG.tx + 200, YG.land + 2, -880, { w: 26, h: 340 }); ygSmoke(YG.tx + 240, YG.land + 2, -1150, { w: 24, h: 320 }); // planes burning on the apron
+  // the planes burning on the apron are m9-apt.js's
   // the airport fuel farm beyond the terminal: round tanks, two of them gone up, the biggest column of all
   { const tm = mat('ygftank', { color: 0xd8d8d2, rough: 0.6 }), fx = YG.tx - 390, fz = -1330; for (let i = 0; i < 6; i++) { const x = fx + (i % 3) * 46, z = fz + Math.floor(i / 3) * 46, burnt = i === 1 || i === 4;
       addMesh(new THREE.CylinderGeometry(17, 17, burnt ? 7 : 16, 24), burnt ? MT.burnt() : tm, x, YG.land + (burnt ? 3.5 : 8), z); }
@@ -18402,9 +18499,6 @@ function ygCheongnaFill() {
 
 /* ---------------- the 영종 shore either side of the bridge approach: more of the new town, out to the strait and towards 영종대교 ---------------- */
 function ygShoreTown() {
-  for (let z = -1620; z > YG.br0 + 4; z -= rand(80, 100)) for (let x = -300; x > -1260; x -= rand(85, 110)) { // (clear of the town park west of the boulevard)
-    if (Math.random() < 0.25 || (x > T2.rd(z) - 78 && x < T2.rd(z) + 178) || Math.abs(x + 745) < 62) continue; /* the north road runs here */ const zz = Math.max(YG.br0 + 14, z + rand(-12, 12)); ygApt(x + rand(-10, 10), zz, rand(55, 115), 0, { fire: Math.random() < 0.15, d: 14 }); }
-  for (let z = -1640; z > YG.br0 + 4; z -= rand(95, 120)) for (let x = 262; x < 780; x += rand(95, 120)) { if (Math.random() < 0.35) continue; ygApt(x + rand(-10, 10), Math.max(YG.br0 + 14, z + rand(-12, 12)), rand(50, 100), 0, { d: 14 }); }
   // the waterfront promenade along the strait: a paved strip, pines, lamp posts
   for (const s of [-1, 1]) { addBox(s * 640, YG.land - 0.01, YG.br0 - 12, 1240, 0.05, 14, MT.concrete(), { collide: false, cast: false, tile: 6 }); for (let x = 40; x < 1260; x += rand(26, 40)) { pine(s * x, YG.br0 - 4 - rand(0, 10), rand(1.1, 1.5), false); } }
 }
@@ -18470,7 +18564,7 @@ function buildYongyu() {
     if (Math.random() < 0.55) carProp(x + rand(-4, 4), YG.road0 - 9.8, rand(-0.12, 0.12), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94, 0x6e1e1e, 0xf2f2f2]), Math.random() < 0.25, Math.random() < 0.1); } // nose-in at the kerb
   // behind them a white condo hotel either side of the road, balconies all the way up; the wooded hills round the bay
   for (const [x, w] of [[-92, 50], [96, 56]]) { ygApt(x, -522, 27, 0, { w, d: 14 }); }
-  for (let i = 0; i < 90; i++) { const s = Math.random() < 0.5 ? -1 : 1, x = s * rand(222, 420), z = rand(-380, -740); if (s < 0 && z < -540) continue; /* the airport's ground */ pine(x, z, rand(1.1, 1.7), false); }
+  for (let i = 0; i < 90; i++) { const s = Math.random() < 0.5 ? -1 : 1, x = s * rand(222, 420), z = rand(-380, -740); if (s < 0 && z < -500) continue; /* the airport's ground */ pine(x, z, rand(1.1, 1.7), false); }
   ygBoat(-154, -380, 0.5, 0.16); ygBoat(170, -376, -0.35, -0.12); ygBoat(-162, -396, 1.3, 0.2); // out at the ends of the beach, clear of every boat's lane
   for (let x = -160; x < 170; x += 40) addBox(x, G.groundAt(x, YG.road0 - 6.5), YG.road0 - 6.5, 0.2, 7, 0.2, MT.metal(), { collide: false }); // lamps on the town side of the coast road, clear of the lanes the armour comes up
   // the main road north-east, bending after the map: two carriageways and a median, lamps both sides
@@ -18497,9 +18591,7 @@ function buildYongyu() {
      kerb x -792..-760 | hall -760..-700 | security -700..-686 | garden -686..-660 | pier -660..-508 (stair down at -545..-530) | apron
    The floors are solid blocks (one box each, floorAt stands on their tops), so nothing below a floor needs drawing. */
 const T2 = { x: -700, z: -1000, F1: 1.6, F3: 10, kx0: -792, hx0: -760, hx1: -700, gx0: -686, gx1: -660, px1: -508, sx0: -545, hz: 60, pz: 15, half: 270,
-  rd: (z) => -860 - 490 * smooth(clamp((-1800 - z) / 330, 0, 1)) /* the north road, on to 영종대교 */ };
-/* the 7 roofs along the north road with their missiles on them: [x, z, w, d, h] */
-const T2_SAM = [[-826, -1490, 24, 20, 20], [-899, -1530, 26, 22, 30], [-824, -1600, 22, 24, 25], [-902, -1655, 28, 22, 36], [-825, -1720, 26, 20, 18], [-900, -1775, 24, 24, 28], [-838, -1845, 24, 22, 24]];
+  rd: () => -812 /* the boulevard of 영종국제도시 (m9-city.js) */ };
 /* whatever places itself on the ground (pines, sandbags, cars) set down on a floor instead */
 function t2On(y, fn) { const g = G.groundAt; G.groundAt = () => y; try { return fn(); } finally { G.groundAt = g; } }
 function t2Tex() {
@@ -18515,31 +18607,20 @@ function t2Led(key, W, H, w, h, bg, lines, ei = 0.95) {
   return new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
 }
 function ygTerminal2() {
-  t2Tex(); const { F1, F3, z: cz } = T2, L = YG.land;
+  t2Tex(); const { F1, F3, z: cz } = T2, L = YG.land, KN = YA.zc - 163, KS = YA.zc + 163; yaTex();
   const inW = mat('t2inw', { color: 0x8e8f8e, rough: 0.6 }), white = mat('ygwhite', { color: 0xdfe1e2, rough: 0.6 }), roofM = mat('ygroof', { map: 'ygRoof', color: 0xffffff, rough: 0.5, metal: 0.35, side: THREE.DoubleSide }), tm = ygTermMat(), floor = mat('t2floor', { map: 't2floor', color: 0x8d8a85, rough: 0.3, metal: 0.05 }), wall = mat('t2wall', { map: 't2wall', color: 0x8f8c88, rough: 0.7 }), wood = mat('t2wood', { map: 't2wood', color: 0xb8b0a6, rough: 0.65 });
   const glass = mat('t2glass', { color: 0xa9c6d6, rough: 0.08, metal: 0.35, transparent: true, opacity: 0.2, side: THREE.DoubleSide }), steel = mat('t2steel', { color: 0xb9bfc3, rough: 0.35, metal: 0.45 }), dark = mat('t2dark', { color: 0x2b2f33, rough: 0.6, metal: 0.2 }), conc = MT.concrete(), glow = mat('t2glow', { color: 0xffffff, emissive: 0xfff1da, ei: 0.95 }), blue = mat('t2blue', { color: 0x1d3f63, rough: 0.5 }), seat = mat('t2seat', { color: 0x3a4148, rough: 0.7 });
   /* a box by its corners */
   const B = (x0, y0, z0, x1, y1, z1, m, o = {}) => addBox((x0 + x1) / 2, y0, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0, m, o), N = { collide: false }, wallC = (x0, z0, x1, z1, y0 = F3, y1 = F3 + 8, bullet = false) => addCollider(x0, y0, z0, x1, y1, z1, { bullet });
-  const roof = (x0, x1, z0, z1, y0, up, seg = 10) => { const w = x1 - x0, d = z1 - z0, g = new THREE.PlaneGeometry(w, d, 14, Math.max(4, Math.round(d / seg))); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w + 0.5, z = p.getZ(i) + (z0 + z1) / 2; p.setY(i, Math.pow(Math.sin(Math.PI * clamp(u, 0, 1)), 0.7) * up + 1.7 * Math.cos((z - cz) * 0.052)); } g.computeVertexNormals(); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 12, uv.getY(i) * d / 12); const m = addMesh(g, roofM, (x0 + x1) / 2, y0, (z0 + z1) / 2); addCollider(x0 + 6, y0 - 1, z0, x1 - 6, y0 + up * 0.8, z1, {}); return m; };
-  /* ---- the great wings either side of the middle, and their two piers: seen, not entered ---- */
-  for (const s of [-1, 1]) { const z0 = cz + s * T2.hz, z1 = cz + s * T2.half, zm = (z0 + z1) / 2, len = Math.abs(z1 - z0);
-    const box = new THREE.Mesh(ygTermGeo(100, 24, len, 4, s > 0 ? 2 : 5), tm); box.position.set(-710, L + 12, zm); box.castShadow = box.receiveShadow = true; G.staticRoot.add(box); addCollider(-760, L, Math.min(z0, z1), -660, L + 24, Math.max(z0, z1), {});
-    for (const [fx, side] of [[-660, 1], [-760, -1]]) { const f = new THREE.Group(); f.position.set(fx, L, zm); G.staticRoot.add(f); ygTermFrame(f, 0, side, len, 24, 4, white); }
-    roof(-772, -650, Math.min(z0, z1), Math.max(z0, z1), L + 24.4, 9);
-    const pz = cz + s * 190, pb = new THREE.Mesh(ygTermGeo(128, 14, 30, 2, 1 + s), tm); pb.position.set(-596, L + 7, pz); pb.castShadow = pb.receiveShadow = true; G.staticRoot.add(pb); addCollider(-660, L, pz - 15, -532, L + 14, pz + 15, {});
-    for (const q of [-1, 1]) { const f = new THREE.Group(); f.position.set(-596, L, pz); f.rotation.y = -q * Math.PI / 2; G.staticRoot.add(f); ygTermFrame(f, 15, 1, 128, 14, 2, white); }
-    const v = new THREE.CylinderGeometry(17, 17, 132, 14, 1, true, -Math.PI / 2, Math.PI); v.rotateX(-Math.PI / 2); v.scale(1, 0.34, 1); addMesh(v, roofM, -596, L + 14, pz, { rot: [0, Math.PI / 2, 0] });
-    for (let k = 0; k < 2; k++) for (const q of [-1, 1]) { B(-632 + k * 54, L + 5, pz + (q > 0 ? 15 : -33), -628.6 + k * 54, L + 8.2, pz + (q > 0 ? 33 : -15), white, N); B(-631 + k * 54, L, pz + q * 31 - 0.6, -629.8 + k * 54, L + 5, pz + q * 31 + 0.6, steel, N); }
-    ygSmoke(-705 + s * 12, L + 30, cz + s * 170, { w: 36, h: 420, flames: 9 }); for (const k of [100, 235]) addEmitter(v3(-690, L + 31, cz + s * k), 'fire', 2.6, 16); }
+  const roof = (x0, x1, z0, z1, y0, up, seg = 10, rm = roofM) => { const w = x1 - x0, d = z1 - z0, g = new THREE.PlaneGeometry(w, d, 14, Math.max(4, Math.round(d / seg))); g.rotateX(-Math.PI / 2); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const u = p.getX(i) / w + 0.5, z = p.getZ(i) + (z0 + z1) / 2; p.setY(i, Math.pow(Math.sin(Math.PI * clamp(u, 0, 1)), 0.7) * up + 1.7 * Math.cos((z - cz) * 0.052)); } g.computeVertexNormals(); const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * w / 12, uv.getY(i) * d / 12); const m = addMesh(g, rm, (x0 + x1) / 2, y0, (z0 + z1) / 2); addCollider(x0 + 6, y0 - 1, z0, x1 - 6, y0 + up * 0.8, z1, {}); return m; };
   /* ---- the raised road: a deck on columns, a parapet, ramps down at both ends, blue signs over the doors ---- */
-  B(T2.kx0, F3 - 1.2, cz - 110, T2.hx0, F3, cz + 110, mat('t2kerb', { map: 'asphalt', color: 0xffffff }), { tile: 6 });
-  for (let z = -100; z <= 100; z += 25) for (const x of [-786, -768]) B(x - 0.8, L, cz + z - 0.8, x + 0.8, F3 - 1.2, cz + z + 0.8, conc);
-  B(T2.kx0, F3, cz - 110, T2.kx0 + 0.4, F3 + 1.05, cz + 110, mat('ygparapet', { map: 'concrete', color: 0xd8d8d2, rough: 0.85 }), { tile: 3 });
-  for (const s of [-1, 1]) { const len = 62, a = Math.atan2(F3 - L, len), r0 = addMesh(boxGeo(32, 0.8, Math.hypot(len, F3 - L) + 0.6, 6), mat('t2kerb'), -776, (F3 + L) / 2 - 0.4, cz + s * (110 + len / 2), { rot: [s * a, 0, 0] }); void r0; }
+  B(T2.kx0, F3 - 1.2, KN, T2.hx0, F3, KS, mat('t2kerb', { map: 'ytside0', color: 0xffffff, rough: 0.9 }), { tile: 8 });
+  for (let z = -50; z <= 250; z += 25) for (const x of [-786, -768]) B(x - 0.8, L, cz + z - 0.8, x + 0.8, F3 - 1.2, cz + z + 0.8, conc);
+  B(T2.kx0, F3, KN, T2.kx0 + 0.4, F3 + 1.05, KS, mat('ygparapet', { map: 'concrete', color: 0xd8d8d2, rough: 0.85 }), { tile: 3 });
   B(-770, F3, cz - 60, T2.hx0, F3 + 0.16, cz + 60, mat('t2pave', { map: 'concrete', color: 0xc9c7c0 }), { tile: 4 }); /* the pavement at the doors */
   for (const z of [-46, -23, 23, 46]) { B(-783.2, F3 + 0.006, cz + z - 5, -782.9, F3 + 0.012, cz + z + 5, white, N); B(-776.6, F3 + 0.006, cz + z - 5, -776.3, F3 + 0.012, cz + z + 5, white, N); }
   /* the front: glass from floor to roof, three of its doorways open (one blown in), bollards, baggage trolleys left where they were */
-  const H3 = L + 24 - F3, doors = [[-34, 5], [0, 9], [30, 5]], gaps = doors.map(([c, w]) => [cz + c - w / 2, cz + c + w / 2]).sort((a, b) => a[0] - b[0]); let z = cz - T2.hz;
+  const H3 = L + 27 - F3, doors = [[-34, 5], [0, 9], [30, 5]], gaps = doors.map(([c, w]) => [cz + c - w / 2, cz + c + w / 2]).sort((a, b) => a[0] - b[0]); let z = cz - T2.hz;
   const front = (z0, z1) => { B(-760.1, F3, z0, -759.9, F3 + H3, z1, glass, { bullet: false, cast: false }); B(-760.2, F3, z0, -759.8, F3 + 0.35, z1, steel, N); };
   for (const [a, b] of gaps) { front(z, a); B(-760.1, F3 + 3, a, -759.9, F3 + H3, b, glass, { bullet: false, cast: false }); B(-760.6, F3 + 2.9, a - 0.2, -759.4, F3 + 3.3, b + 0.2, steel, N); for (const q of [a, b]) B(-760.35, F3, q - 0.12, -759.65, F3 + 3, q + 0.12, steel, N); z = b; } front(z, cz + T2.hz);
   for (let q = -60; q <= 60; q += 6) { if (gaps.some(([a, b]) => cz + q > a - 0.5 && cz + q < b + 0.5)) B(-760.3, F3 + 3, cz + q - 0.14, -759.7, F3 + H3, cz + q + 0.14, steel, N); else B(-760.3, F3, cz + q - 0.14, -759.7, F3 + H3, cz + q + 0.14, steel, N); } for (const y of [6.5, 11]) B(-760.3, F3 + y, cz - 60, -759.7, F3 + y + 0.2, cz + 60, steel, N);
@@ -18550,14 +18631,13 @@ function ygTerminal2() {
   B(-760, L, cz - 60, -660, F3 - 0.01, cz + 60, wall, { tile: 6, collide: false }); addCollider(-760, L, cz - 60, -660, F3, cz + 60, {}); B(-660, L, cz - 15, T2.sx0, F3 - 0.01, cz + 15, wall, { tile: 6, collide: false }); addCollider(-660, L, cz - 15, T2.sx0, F3, cz + 15, {});
   const fl = (x0, z0, x1, z1, y = F3) => B(x0, y - 0.03, z0, x1, y + 0.012, z1, floor, { tile: 5, collide: false, cast: false }); fl(-760, cz - 60, -700, cz + 60); fl(-700, cz - 12, -686, cz + 12); fl(-686, cz - 27, -660, cz + 27); fl(-660, cz - 15, T2.sx0, cz + 15);
   /* ---- the hall: side walls with their shops, tree columns, the check-in islands, the slatted ceiling, the long curved screen ---- */
-  for (const s of [-1, 1]) { const w = cz + s * 60; B(-760, F3, w - 0.3, -686, F3 + 19, w + 0.3, wall, { tile: 5 });
+  for (const s of [-1, 1]) { const w = cz + s * 60; B(-760, F3, w - 0.3, -700, F3 + 19, w + 0.3, wall, { tile: 5 }); B(-700, F3, w - 0.3, -686, F3 + 16, w + 0.3, wall, { tile: 5 });
     [['CU 편의점', '#5b2a86'], ['환전 · BANK', '#0b5a44'], ['약국 PHARMACY', '#1f7a3a'], ['로밍센터', '#b0202a']].forEach(([t, c], i) => { const x = -752 + i * 14; B(x - 6, F3, w - s * 0.2 - (s > 0 ? 0.5 : 0), x + 6, F3 + 3.6, w - s * 0.2 + (s > 0 ? 0 : 0.5), dark, N); const m = t2Led('t2shop' + i, 512, 64, 9.6, 1.2, c, [[t, 42, '#fff', 0.5, 0.54, 'center']], 0.5); m.position.set(x, F3 + 4.3, w - s * 0.42); m.rotation.y = s > 0 ? Math.PI : 0; G.world.add(m); }); }
   const top = (x, zz) => F3 + 15 + 1.5 * Math.sin((zz - cz) * 0.105) * Math.cos((x + 730) * 0.07) + 1.1 * Math.sin((x + 760) * 0.09); /* the wave of the ceiling */
   { const pos = [], idx = []; for (let k = 0; k < 92; k++) { const zz = cz - 59.4 + k * 1.3; for (let i = 0; i <= 15; i++) { const x = -759.5 + i * 73 / 15, y = top(x, zz); pos.push(x, y, zz, x, y + 0.62, zz); if (i < 15) { const a = pos.length / 3 - 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat('t2slat', { color: 0x9a958c, rough: 0.7, side: THREE.DoubleSide, emissive: 0xfff0dc, ei: 0.05 })); m.receiveShadow = true; G.world.add(m);
     { const g2 = new THREE.PlaneGeometry(73, 119, 12, 30); g2.rotateX(Math.PI / 2); const p2 = g2.attributes.position; for (let i = 0; i < p2.count; i++) p2.setXYZ(i, p2.getX(i) - 723, top(p2.getX(i) - 723, p2.getZ(i) + cz) + 0.7, p2.getZ(i) + cz); g2.computeVertexNormals(); G.world.add(new THREE.Mesh(g2, mat('t2back', { color: 0x37352f, rough: 0.95, side: THREE.DoubleSide }))); } /* the dark lining over the slats: they read as slats against it */
     for (let q = -52; q <= 52; q += 13) for (let i = 0; i < 6; i++) { const x = -754 + i * 11.5; if ((q === 13 || q === 26) && i > 1 && i < 5) continue; /* the lamps out where the roof was hit */ B(x, top(x + 3, cz + q) + 0.5, cz + q - 0.17, x + 6, top(x + 3, cz + q) + 0.6, cz + q + 0.17, glow, N); } }
-  roof(-772, -684, cz - 60, cz + 60, L + 24.4, 9);
   for (const x of [-750, -714]) for (const q of [-50, -13, 13, 50]) { addMesh(new THREE.CylinderGeometry(0.42, 0.62, 10, 14), inW, x, F3 + 5, cz + q); addCollider(x - 0.55, F3, cz + q - 0.55, x + 0.55, F3 + 10, cz + q + 0.55, {}); for (let k = 0; k < 4; k++) { const a = Math.PI / 4 + k * Math.PI / 2; addMesh(new THREE.CylinderGeometry(0.12, 0.26, 7.6, 8), inW, x + Math.cos(a) * 2.3, F3 + 12.7, cz + q + Math.sin(a) * 2.3, { rot: [Math.sin(a) * 0.66, 0, -Math.cos(a) * 0.66] }); } }
   const letters = ['K', 'L', 'M', 'N']; [-40, -21, 21, 40].forEach((q, i) => { const zz = cz + q; for (const s of [-1, 1]) { B(-743, F3, zz + s * 2.4 - 0.4, -719, F3 + 1.12, zz + s * 2.4 + 0.4, inW, {}); B(-743.1, F3 + 1.12, zz + s * 2.4 - 0.5, -718.9, F3 + 1.18, zz + s * 2.4 + 0.5, dark, N); for (let k = 0; k < 7; k++) { const x = -741.4 + k * 3.45, m = t2Led('t2ci' + ((k + i) % 3), 128, 96, 0.86, 0.6, ['#0c3a78', '#101418', '#3a0f14'][(k + i) % 3], [[['KE', 'CLOSED', '결항'][(k + i) % 3], [56, 30, 44][(k + i) % 3], '#fff', 0.5, 0.52, 'center']], 0.7); m.position.set(x, F3 + 1.62, zz + s * 2.32); m.rotation.y = s > 0 ? 0 : Math.PI; m.rotation.z = rnd() < 0.18 ? rand(-0.5, 0.5) : 0; G.world.add(m); G.covers.push(v3(x, 0, zz + s * 3.6)); } }
     B(-743, F3, zz - 0.7, -719, F3 + 0.5, zz + 0.7, dark, {}); B(-718.6, F3, zz - 2.4, -717, F3 + 0.6, zz + 2.4, steel, {}); /* the belt */ for (const x of [-743.4, -718.4]) { B(x - 0.14, F3, zz - 0.14, x + 0.14, F3 + 6.2, zz + 0.14, steel, {}); const m = t2Led('t2L' + letters[i], 256, 256, 2.3, 2.3, '#f3f4f4', [[letters[i], 210, '#10395f', 0.5, 0.54, 'center']], 0.75); for (const f of [-1, 1]) { const e = f > 0 ? m : m.clone(); e.position.set(x + f * 0.16, F3 + 5, zz); e.rotation.y = f * Math.PI / 2; G.world.add(e); } } });
@@ -18606,28 +18686,11 @@ function ygTerminal2() {
     for (const [x, q] of [[-522, -8], [-522, 8.5], [-515, -9.5]]) { B(x - 0.3, F1 + 0.36, cz + q - 3, x + 0.3, F1 + 0.46, cz + q + 3, seat, N); B(x - 0.05, F1 + 0.46, cz + q - 3, x + 0.05, F1 + 0.95, cz + q + 3, seat, N); addCollider(x - 0.3, F1, cz + q - 3, x + 0.3, F1 + 0.95, cz + q + 3, {}); G.covers.push(v3(x - 1, 0, cz + q)); } B(-513.4, F1, cz + 7.4, -512, F1 + 1.1, cz + 10.6, inW, {}); for (const q of [-9, 0, 9]) B(-527, F3 - 0.5, cz + q - 0.2, -511, F3 - 0.42, cz + q + 0.2, glow, N);
     const b2 = t2Led('t2out', 512, 96, 5, 0.94, '#0c6b3a', [['EXIT  출구 → 계류장', 56, '#fff', 0.5, 0.54, 'center']], 0.9); b2.position.set(x1 - 0.34, F1 + 3.9, cz); b2.rotation.y = -Math.PI / 2; G.world.add(b2); }
   /* ---- the airside: the apron, the lane the transports use, aircraft at the piers, the wreck whose smoke covers us, buses and tugs ---- */
-  addBox(-515, L - 0.02, cz, 290, 0.05, 760, mat('ygapron', { map: 'concrete', color: 0xa9a7a0 }), { collide: false, cast: false, tile: 6 }); addBox(-425, L + 0.012, -790, 23, 0.03, 470, mat('ygtaxi', { map: 'asphalt', color: 0x8a8a88 }), { collide: false, cast: false, tile: 6 }); { const y = mat('t2line', { color: 0xd9a81c, rough: 0.8 }); addBox(-425, L + 0.03, -790, 0.3, 0.02, 466, y, N); for (const q of [-54, 54]) addBox(-560, L + 0.03, cz + q, 0.3, 0.02, 60, y, N); }
-  const bird = (x, q, yaw, o) => ygAirliner(x, cz + q, yaw, Object.assign({ tail: 0x2a5f9a }, o));
-  bird(-624, 56, 0, { burnt: true, fire: true, broken: true }); bird(-624, -56, Math.PI, { tail: 0x2a5f9a, fire: true }); bird(-553, 57, 0, { tail: 0x8a2a2a }); bird(-553, -58, Math.PI, { burnt: true, fire: true });
-  for (const s of [-1, 1]) { bird(-575, s * 245, s > 0 ? 0 : Math.PI, { burnt: s > 0, fire: true, broken: s > 0 }); bird(-592, s * 132, s > 0 ? Math.PI : 0, { burnt: s < 0, fire: s < 0 }); }
-  bird(-487, 34, 0.16, { burnt: true, fire: true, broken: true, tilt: 0.14 }); ygSmoke(-484, L + 3, cz + 29, { w: 15, h: 240, flames: 7, speed: 7, lean: 0.8 }); /* between the bus gate and their transport */
-  { const bus = 0xe8ecef; for (const [x, q, r, b] of [[-497, -15.5, 0.35, true], [-494, 12.5, -0.2, false]]) { addBox(x, L + 0.35, cz + q, 3, 2.9, 12, b ? MT.burnt() : mat('t2busb', { color: bus, rough: 0.45 }), { rotY: r, collide: false }); if (!b) { addBox(x, L + 1.5, cz + q, 3.04, 1.1, 11.4, mat('ygjetw', { color: 0x1a2430, rough: 0.1, metal: 0.6 }), { rotY: r, collide: false }); } addCollider(x - 2.6, L, cz + q - 6.2, x + 2.6, L + 3.2, cz + q + 6.2, {}); for (const k of [-4.2, 3.8]) for (const s of [-1, 1]) addMesh(new THREE.CylinderGeometry(0.5, 0.5, 0.36, 14), dark, x + Math.cos(r) * s * 1.4 + Math.sin(r) * k, L + 0.5, cz + q - Math.sin(r) * s * 1.4 + Math.cos(r) * k, { rot: [0, r, Math.PI / 2] }); G.covers.push(v3(x - 3.6, 0, cz + q), v3(x + 3.6, 0, cz + q)); } addEmitter(v3(-497, L + 2.6, cz - 15.5), 'fire', 1.8, 14); addEmitter(v3(-497, L + 4, cz - 15.5), 'smoke', 3, 2.2); }
-  for (const [x, q, w, d, col] of [[-470, -14, 5, 2.4, 0xe0b020], [-462, 4, 3, 6, 0x4a6a8a], [-452, -4, 2.4, 5, 0x4a6a8a], [-456, 46, 6, 2.6, 0xe0b020], [-486, -34, 3, 6, 0x6a7076], [-457, 22, 2.4, 2.4, 0x5a6238], [-458, 26, 2.4, 2.4, 0x5a6238], [-448, -34, 2.4, 6, 0x5a6238]]) { B(x - w / 2, L, cz + q - d / 2, x + w / 2, L + rand(1.3, 2), cz + q + d / 2, mat('t2gse' + col, { color: col, rough: 0.6 }), {}); G.covers.push(v3(x - w / 2 - 1, 0, cz + q), v3(x + w / 2 + 1, 0, cz + q)); }
-  /* the transport centre behind, a long silver shell */
-  { const sh = new THREE.Mesh(new THREE.SphereGeometry(1, 40, 18, 0, TAU, 0, Math.PI / 2), mat('ygsilver', { color: 0xc9cfd4, rough: 0.25, metal: 0.55 })); sh.scale.set(120, 26, 66); sh.position.set(-968, L + 6, cz); G.staticRoot.add(sh); const gl = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, 1, 40, 1, true), mat('ygglass', { map: 'ygGlass', color: 0xb8cad8, rough: 0.15, metal: 0.4 })); gl.scale.set(112, 7, 58); gl.position.set(-968, L + 3.5, cz); G.staticRoot.add(gl); ygSmoke(-950, L + 24, cz + 30, { w: 36, h: 400 }); }
-  roadStrip(-812, cz, 16, 560, 0); /* the ground road past the front */
-  t2North();
+  ygAirliner(-487, cz + 60, 0.16, { al: 'oz', burnt: true, fire: true, broken: true, tilt: 0.14 }); ygSmoke(-484, L + 3, cz + 56, { w: 15, h: 240, flames: 7, speed: 7, lean: 0.8 }); /* between the bus gate and their transport */
+  for (const [x, q, r, b] of [[-497, -15.5, 0.35, true], [-494, 12.5, -0.2, false]]) { const e = makeElecCity(0xe6eaec, { burnt: b }).root; e.position.set(x, L, cz + q); e.rotation.y = r; G.staticRoot.add(e); addCollider(x - 2.6, L, cz + q - 6.2, x + 2.6, L + 3.2, cz + q + 6.2, {}); G.covers.push(v3(x - 3.6, 0, cz + q), v3(x + 3.6, 0, cz + q)); } addEmitter(v3(-497, L + 2.6, cz - 15.5), 'fire', 1.8, 14); addEmitter(v3(-497, L + 4, cz - 15.5), 'smoke', 3, 2.2);
+  for (const [k, x, q, r, o] of [['lift', -470, -14, 1.57], ['cart', -462, 4, 0], ['belt', -452, -4, 0.1], ['tug', -456, 47, 1.5], ['cart', -486, -34, 0.1], ['uld', -457, 24, 1.5, { army: true }], ['uld', -448, -35, 0, { army: true }]]) yaGse(k, x, cz + q, r, o);
+  ytApronPaint(cz); fixedDice('incheon2', () => yaAirport()); ytCity();
 }
-/* ---- the north road: from the terminal to 영종대교 between low blocks, their missiles on the roofs, their convoy on the asphalt ---- */
-function t2North() {
-  const L = YG.land; roadRibbon(T2.rd, () => 21, -2108, -1285, { lift: 0.06, step: 5, mat: MT.road() }); roadRibbon(T2.rd, () => 34, -2100, -1300, { lift: 0.035, step: 8, mat: conc2() });
-  for (let z = -1310; z > -2060; z -= 34) for (const s of [-1, 1]) addBox(T2.rd(z) + s * 12.5, L, z, 0.2, 8.5, 0.2, MT.metal(), { collide: false });
-  G.t2Sam = []; T2_SAM.forEach(([x, z, w, d, h], i) => { building(x, z, w, d, h, { hue: pick([30, 200, 210]), lit: 0.05, broken: 0.35 }); addBox(x, L + h, z, w + 0.4, 0.5, d + 0.4, MT.concrete(), { tile: 4 }); for (const s of [-1, 1]) { addBox(x + s * w / 2, L + h + 0.5, z, 0.3, 0.7, d, MT.concrete(), { tile: 3 }); addBox(x, L + h + 0.5, z + s * d / 2, w, 0.7, 0.3, MT.concrete(), { tile: 3 }); } addBox(x - w * 0.3, L + h + 0.5, z + d * 0.28, 4.6, 2.8, 4, MT.concrete(), { tile: 3 }); G.t2Sam.push(t2Sam(x + w * 0.12, L + h + 0.5, z - d * 0.12, i)); });
-  /* smaller blocks filling the street between them */
-  for (let z = -1360; z > -2040; z -= 46) for (const s of [-1, 1]) { const x = T2.rd(z) + s * rand(33, 38); if (T2_SAM.some((b) => Math.abs(b[1] - z) < b[3] / 2 + 13 && Math.sign(b[0] - T2.rd(z)) === s)) continue; if (z > -1450 && s > 0) continue; building(x, z, rand(16, 22), rand(14, 20), rand(7, 14), { lit: 0.05, broken: 0.4 }); }
-  for (let i = 0; i < 14; i++) { const z = rand(-1330, -1780), s = pick([-1, 1]); carProp(T2.rd(z) + s * rand(11.6, 14), z, rand(-0.3, 0.3), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94]), rnd() < 0.55, rnd() < 0.15); }
-}
-const conc2 = () => mat('t2verge', { map: 'concrete', color: 0xb2b0a8 });
 /* a towed launcher: a turntable on its trailer, four long canisters raised to the sky, a search dish turning beside it; crates of
    reloads and three men. One round of ours close by sets the canisters off */
 function t2Sam(x, y, z, i) {
@@ -18666,9 +18729,11 @@ function icnCall(H, x, y, z, yaw) { H.alive = true; H.root.visible = true; H.cp 
 function icnPark(H) { H.root.visible = false; H.root.userData.noGuard = true; H.flying = false; H.flyId = (H.flyId || 0) + 1; if (H.hov) { H.hov.stop(); H.hov = null; } m7HeliPose(H, v3(-1200, 160, 700), 0); }
 /* down onto a spot: the flight model brings her in, the guard is off for the last of it (she is meant to touch), then she sits */
 async function icnLand(S, H, pts, at, yaw, o = {}) {
-  const [x, y, z] = at; S.until(() => Math.hypot(H.pos.x - x, H.pos.z - z) < (o.near || 34)).then(() => { H.root.userData.noGuard = true; });
-  await flyPath(H, [...pts, v3(x, y + (o.over ?? 3), z)], Object.assign({ speed: 34, dec: 3.2, faceEnd: yaw, faceDist: 60, endSpeed: 0.3 }, o));
-  H.root.userData.noGuard = true; H.hov = m7Hover(H, v3(x, y, z), yaw, { land: true }); H.calm = true; await Promise.race([S.until(() => H.landed), S.wait(5)]);
+  const [x, y, z] = at; const free = o.near || 150; S.until(() => Math.hypot(H.pos.x - x, H.pos.z - z) < free).then(() => { H.root.userData.noGuard = true; });
+  /* the flare: the nose comes up a little over the last stretch, and goes down again as she settles */
+  let fl = true; S.every(0.02, () => { if (!fl) return true; const d = Math.hypot(H.pos.x - x, H.pos.z - z); H.pitchBias = 0.085 * smooth(clamp((95 - d) / 60, 0, 1)) * smooth(clamp(d / 22, 0, 1)); });
+  await flyPath(H, [...pts, v3(x, y + (o.over ?? 2.4), z)], Object.assign({ speed: 36, dec: 3, slow: [150, 12], weave: 0.5, faceEnd: yaw, faceDist: 60, endSpeed: 0.2, free }, o)); fl = false;
+  H.root.userData.noGuard = true; H.hov = m7Hover(H, v3(x, y, z), yaw, { land: true, sink: 0.85 }); H.calm = true; await Promise.race([S.until(() => H.landed), S.wait(8)]);
 }
 function icnGo(H) { if (H.hov) { H.hov.stop(); H.hov = null; } H.calm = false; if (H.unblock) { H.unblock(); H.unblock = null; } }
 /* she lifts and leaves: the guard back once she is well clear of what she stood on */
@@ -18706,8 +18771,8 @@ async function icnBoardBeach(S) {
   S.obj('해안도로에 집결');
   await S.radio('인천상륙작전사령부', '천둥 하나, 적이 인천공항에서 수송기로 병력을 빼고 있다. 제2터미널로 강습해 계류장을 장악하라, 이상.', { dur: 4.6 });
   await S.say('박도현 중위', '천둥 하나, 알았다.', { dur: 1.6 });
-  const beach = (H2, i, x, z, at, off) => { icnCall(H2, x + off, 30, 30 + i * 46, 0); return icnLand(S, H2, [(H2.cp).clone(), v3(x + off * 0.5, 30, -170), v3(x - 4, 22, -330), v3(x, 9, z + 34)], [x, gy(x, z), z], rand(-0.12, 0.12), { at }); };
-  const land = [beach(A.wing[0], 0, -52, -444, 16, -18), beach(H, 1, lx, lz, 19, 6), beach(A.wing[1], 2, 70, -449, 23, 22)];
+  const beach = (H2, i, x, z, at, off) => { icnCall(H2, x + off, 34, 10 + at * 7, 0); H2.sp = 34; return icnLand(S, H2, [(H2.cp).clone(), v3(x + off * 0.5, 33, -150), v3(x - 2, 26, -290), v3(x, 14, z + 62)], [x, gy(x, z), z], rand(-0.12, 0.12)); };
+  const land = [beach(A.wing[0], 0, -52, -444, 0, -18), beach(H, 1, lx, lz, 13, 6), beach(A.wing[1], 2, 70, -449, 30, 22)];
   await S.say('박도현 중위', '천둥, 주목! 우리 팀이 인천공항을 뚫는다. 헬기를 타고 이동한다.', { dur: 3.4 });
   S.radio('헬릭스 2-1', '여기 헬릭스 2-1, 해안도로 접근 중. 모래바람 조심하라.', { dur: 2.8 }); S.obj('블랙호크 접근 — 착륙지점 대기', v3(lx - 9, gy(lx, lz), lz + 1));
   for (const [i, k] of ['park', 'lee', 'yoon', 'han'].entries()) { const a = S.sq[k]; if (a && a.alive) { a.follow = null; S.route(a, [[lx - 9.5 - (i % 2) * 1.4, lz - 3 + i * 2, { run: i < 2 }]]); } }
@@ -18736,13 +18801,13 @@ async function icnFlyIn(S) {
   S.until(() => H.pos.x < -640).then(() => S.radio('헬릭스 2-1', '뒤로 돌아 출국장 앞 고가도로에 내린다. 문 앞에 적!', { dur: 2.8 }));
   const flak = S.every(0.5, () => { if (!P.ride || P.ride.obj !== H.root || G.phaseI !== 2) return true; if (rnd() < 0.45) return; const g = v3(H.pos.x + rand(-300, -60), YG.land + 1, H.pos.z + rand(-260, 160)), aim = H.pos.clone().add(v3(rand(-26, 26), rand(4, 26), rand(-40, 20))); for (let i = 0; i < 4; i++) S.later(i * 0.08, () => tracer(g, aim.clone().add(v3(rand(-5, 5), rand(-5, 5), rand(-5, 5))), [1, 0.5, 0.25], 520)); });
   icnGo(H); S.later(5, () => { H.root.userData.noGuard = false; }); const [kx, kz] = AP_LZ.kerb;
-  await icnLand(S, H, [(H.cp || H.pos).clone(), v3(20, 16, -455), v3(-20, 46, -520), v3(-130, 66, -590), v3(-290, 62, -660), v3(-400, 50, -780), v3(-432, 46, -900), v3(-436, 46, -1060), v3(-440, 50, -1210), v3(-500, 56, -1330), v3(-620, 58, -1372), v3(-735, 54, -1345), v3(-790, 44, -1240), v3(-792, 32, -1130), v3(-789, 22, -1055), v3(-783, 16, -1016)], [kx, F + 1.65, kz], Math.PI, { speed: 40, acc: 5.5, slow: [170, 13], near: 60 });
+  await icnLand(S, H, [(H.cp || H.pos).clone(), v3(20, 16, -455), v3(-20, 46, -520), v3(-130, 66, -590), v3(-290, 62, -660), v3(-400, 50, -780), v3(-432, 46, -900), v3(-436, 46, -1060), v3(-440, 50, -1210), v3(-500, 58, -1330), v3(-620, 74, -1384), v3(-735, 76, -1366), v3(-806, 66, -1296), v3(-838, 50, -1204), v3(-826, 35, -1130), v3(-796, 21, -1062), v3(-782, 15, -1024)], [kx, F + 1.65, kz], Math.PI, { speed: 40, acc: 5.5, dec: 3.5, slow: [180, 12], near: 330 });
   S.stop(flak); G.shake += 0.2; SFX.impact(H.pos); await S.wait(0.3); await S.say('박도현 중위', '하차! 하차! 입구로 붙어!', { dur: 1.5 });
 }
 /* the second and third aircraft put their sections down further along the raised road, and go */
 async function icnWingKerb(S, W, i) {
-  const z = i ? -1062 : -938, F = T2.F3; W.root.userData.noGuard = true; await flyPath(W, [(W.cp || W.pos).clone(), v3(-800, 40, z - 90), v3(-789, 24, z - 34), v3(-781, F + 6, z)], { speed: 26, faceEnd: Math.PI, faceDist: 60, endSpeed: 0.3, slow: [90, 11] });
-  W.hov = m7Hover(W, v3(-779, F + 1.65, z), Math.PI, { land: true }); W.calm = true; await Promise.race([S.until(() => W.landed), S.wait(5)]);
+  const z = i ? -1042 : -938, F = T2.F3; W.root.userData.noGuard = true; await flyPath(W, [(W.cp || W.pos).clone(), v3(-838, 47, z - 150), v3(-804, 28, z - 66), v3(-781, F + 4.4, z)], { speed: 28, dec: 3, weave: 0.4, faceEnd: Math.PI, faceDist: 60, endSpeed: 0.2, slow: [130, 11], free: 200 });
+  W.hov = m7Hover(W, v3(-779, F + 1.65, z), Math.PI, { land: true, sink: 0.9 }); W.calm = true; await Promise.race([S.until(() => W.landed), S.wait(8)]);
   const men = []; await icnOut(S, W, [[-766, z - 3], [-767, z + 1], [-765, z + 4]], F, men);
   allyTeam(S, 0, -766, z, i ? [[-764, -1036, { w: 3 }], [-750, -1031, { w: 4 }], [-730, -1031, { w: 4 }], [-712, -1031, { w: 4 }]] : [[-764, -968, { w: 3 }], [-752, -969.5, { w: 4 }], [-730, -969.5, { w: 4 }], [-712, -969.5, { w: 4 }]], { men, y: F, lead: 34, acc: 1.5 });
   icnLeave(S, W, [v3(-790, 34, z + 30), v3(-830, 70, z + 190), v3(-900, 110, z + 700)]).then(() => icnPark(W));
@@ -18813,17 +18878,17 @@ async function icnRunway(S) {
   await S.lead('park', [[-446, z + 13, { run: true }], [-447.5, z, { run: true }], [-450.5, z - 9.4, { run: true, crouch: true }]], { follow: ['han', 'lee', 'yoon'], label: '엄폐물 뒤로 물러나기', waitDist: 40 });
   S.obj('기폭 장치 준비 — 이륙할 때까지 대기'); const clack = bombClacker(S);
   if (il.p.y < L + 12) await S.say('박도현 중위', '기다려… 바퀴가 뜰 때까지 기다려…', { dur: 2.2 });
-  await S.until(() => il.p.y > L + 36); S.sayBg('박도현 중위', '지금이다! 눌러!', { dur: 1.4 }); S.obj('기폭 장치 누르기');
+  await S.until(() => il.p.y > L + 27); S.sayBg('박도현 중위', '지금이다! 눌러!', { dur: 1.4 }); S.obj('기폭 장치 누르기');
   /* the device is in our hands: the prompt goes wherever we look. If nobody presses, it goes before the plane is lost to sight */
-  { const it = { pos: v3(), label: '기폭 장치 누르기', r: 3, res: null }, d = v3(); await Promise.race([new Promise((res) => { it.res = res; G.interactables.push(it); S.every(0.03, () => { if (!G.interactables.includes(it)) return true; camera.getWorldDirection(d); it.pos.copy(P.eyePos || camera.position).addScaledVector(d, 0.7); }); S.hint('<kbd>F</kbd> 기폭 장치 누르기', 6); }), S.until(() => il.p.y > L + 110)]); const i = G.interactables.indexOf(it); if (i >= 0) G.interactables.splice(i, 1); }
+  { const it = { pos: v3(), label: '기폭 장치 누르기', r: 3, res: null }, d = v3(); await Promise.race([new Promise((res) => { it.res = res; G.interactables.push(it); S.every(0.03, () => { if (!G.interactables.includes(it)) return true; camera.getWorldDirection(d); it.pos.copy(P.eyePos || camera.position).addScaledVector(d, 0.7); }); S.hint('<kbd>F</kbd> 기폭 장치 누르기', 6); }), S.until(() => il.p.y > L + 74)]); const i = G.interactables.indexOf(it); if (i >= 0) G.interactables.splice(i, 1); }
   clack.squeeze(); hud.hint.classList.remove('on'); await S.wait(0.16); roll.stop(); ch.off = true; icnBlowPlane(S, il, A.bits); S.obj('');
   await S.wait(2.6); await S.say('한지운 하사', '와… 저걸 진짜 하늘에서 터뜨리네.', { dur: 2.2 }); icnNorthFoes(S);
   await S.say('박도현 중위', '잘했다, 서한준. 헬릭스, 천둥 하나. 계류장 장악. 태우러 와라!', { dur: 3 });
   /* she comes back for us */
-  const H = A.mine, [px, pz] = AP_LZ.apron; if (!H.root.visible) icnCall(H, -760, 90, -1560, -1.2); else { icnGo(H); }
+  const H = A.mine, [px, pz] = AP_LZ.apron; icnGo(H); icnCall(H, -352, 74, -300, 0.4); H.sp = 30; /* from the beach side, behind the hangars: straight in over the apron, nose already the way she will leave */
   S.radio('헬릭스 2-1', '헬릭스 2-1, 확인. 계류장으로 진입한다, 20초!', { dur: 2.4 }); S.obj('블랙호크 도착까지 버티기', v3(px - 8, L + 1.5, pz + 6));
   for (const [i, k] of ['park', 'lee', 'yoon', 'han'].entries()) { const a = S.sq[k]; if (a && a.alive) { a.follow = null; S.route(a, [[px - 9 - (i % 2) * 1.3, pz - 3 + i * 2, { run: true }]]); } }
-  await icnLand(S, H, [(H.cp || H.pos).clone(), v3(-640, 78, -1460), v3(-500, 56, -1330), v3(-462, 34, -1190), v3(-468, 14, -1100)], [px, L + 0.03 + 1.65, pz], 0.05, { speed: 36, at: 19 });
+  await icnLand(S, H, [(H.cp || H.pos).clone(), v3(-392, 72, -420), v3(-428, 66, -560), v3(-446, 50, -700), v3(-454, 33, -830), v3(-458, 21, -930), v3(-466, 12, -1005)], [px, L + 0.03 + 1.65, pz], 0.05, { speed: 48, acc: 6, slow: [105, 13], near: 170 });
   if (Math.hypot(P.pos.x - px, P.pos.z - pz) > 5) icnBlock(H); S.sayBg('박도현 중위', '타! 타! 빨리!', { dur: 1.4 }); await Promise.race([icnIn(S, H, AP_MEN.map(([k]) => S.sq[k]), 0.6), S.wait(10)]);
   await S.use(H.root.localToWorld(v3(-2.1, -0.65, 0.13)), '블랙호크 탑승', 3.2);
   for (const [i, [k]] of AP_MEN.entries()) { const a = S.sq[k]; if (a && a.alive) a.remove(); delete S.sq[k]; H.seated.rigs[i].root.visible = true; }
@@ -18831,8 +18896,8 @@ async function icnRunway(S) {
 }
 /* the second transport's roll: brakes off, slowly at first, then the whole weight of it going down the lane past the fire, nose up, off */
 function icnTakeoff(S, st) {
-  st.go = true; const m = st.m, p = st.p; let v = 0, on = true, t = 0, vy = 0;
-  G.updaters.push((dt) => { if (!on || G.mode !== 'play') return true; t += dt; const a = t < 7 ? 0.35 + t * 0.12 : 8.4; v = Math.min(74, v + a * dt); p.z += v * dt; if (v > 47) { vy = Math.min(24, vy + dt * 7); p.y += vy * dt; } m.rotation.x = damp(m.rotation.x, v > 43 ? 0.27 : 0, 0.9, dt); m.position.copy(p); m.position.y += t > 1 && vy < 1 ? Math.sin(t * 13) * 0.02 * Math.min(1, v / 20) : 0; st.snd.at(p, 150, 1.6, 30 + v * 0.4);
+  st.go = true; const m = st.m, p = st.p, k = {}; let v = 0, on = true, t = 0, vy = 0;
+  G.updaters.push((dt) => { if (!on || G.mode !== 'play') return true; t += dt; p.z += acRoll(k, p, m, dt, t < 6 ? 0.35 + t * 0.14 : lerp(1.2, 7.4, smooth(clamp((t - 6) / 2.5, 0, 1)))); v = k.v; vy = k.air ? 9 : 0; m.position.copy(p); m.position.y += k.bob; st.snd.at(p, 150, 1.6, 30 + v * 0.4);
     if (rnd() < 0.6 && vy < 2) { const s = pick([-1, 1]); particle({ x: p.x + s * rand(8, 17), y: YG.land + 0.6, z: p.z - rand(4, 18), vx: s * rand(0, 3), vy: rand(0.5, 2), vz: -rand(12, 26), life: rand(1, 2.4), size: rand(1.5, 3), size1: rand(6, 11), alpha: 0.28, color: [0.6, 0.58, 0.54], drag: 1.2 }); }
     { const d = p.distanceTo(P.pos); if (d < 90) G.shake = Math.max(G.shake, 0.05 + 0.12 * (1 - d / 90) * Math.min(1, t / 3)); } });
   return { stop() { on = false; st.snd.stop(); } };
@@ -18854,8 +18919,8 @@ function icnBlowPlane(S, st, bits) {
 function icnNorthFoes(S) {
   if (G.ap.nap) return; G.ap.nap = true; const L = YG.land;
   G.t2Sam.forEach((U, i) => { for (let k = 0; k < 4; k++) S.later(1 + i * 0.4 + k * 0.1, () => { const a = enemy(U.x + rand(-6, 5), U.z + rand(2.6, 5), { tag: 'sam', y: U.y + 0.05, hold: true, view: 420, acc: 1.1, crouch: k % 2 === 0, kind: k ? 'rifle' : 'heavy' }); a.box = [U.x - 8, U.x + 6, U.z - 5, U.z + 6]; U.crew.push(a); }); t2SamRun(S, U); });
-  G.ap.convoy = []; for (let i = 0; i < 7; i++) S.later(4 + i * 0.3, () => { const z = -1430 - i * rand(46, 58), s = i % 2 ? 3.6 : -3.6, pts = []; for (let q = z - 20; q > -2070; q -= 20) pts.push([T2.rd(q) + s, q]); const v = new Vehicle(i % 3 === 1 ? 'bmp' : 'truck', T2.rd(z) + s, z, { team: 'enemy', armed: i % 3 === 1, speed: rand(4.6, 5.4), path: pts, noDetour: true, yieldPeople: false, range: 260 }); G.ap.convoy.push(v); });
-  for (let i = 0; i < 10; i++) S.later(6 + i * 0.12, () => { const z = -1450 - i * 40 + rand(-8, 8); enemy(T2.rd(z) + pick([-1, 1]) * rand(9, 12), z, { tag: 'nr', view: 260, hold: true, acc: 0.8, crouch: rnd() < 0.5, kind: rnd() < 0.3 ? 'heavy' : 'rifle' }); });
+  G.ap.convoy = []; for (let i = 0; i < 7; i++) S.later(4 + i * 0.3, () => { const z = -1430 - i * rand(46, 58), s = i % 2 ? 5.6 : -5.6, pts = []; for (let q = z - 20; q > -2070; q -= 20) pts.push([T2.rd(q) + s, q]); const v = new Vehicle(i % 3 === 1 ? 'bmp' : 'truck', T2.rd(z) + s, z, { team: 'enemy', armed: i % 3 === 1, speed: rand(4.6, 5.4), path: pts, noDetour: true, yieldPeople: false, range: 260 }); G.ap.convoy.push(v); });
+  for (let i = 0; i < 10; i++) S.later(6 + i * 0.12, () => { const z = -1450 - i * 40 + rand(-8, 8); enemy(T2.rd(z) + pick([-1, 1]) * rand(13.4, 18), z, { tag: 'nr', view: 260, hold: true, acc: 0.8, crouch: rnd() < 0.5, kind: rnd() < 0.3 ? 'heavy' : 'rifle' }); });
 }
 /* a missile roof: the launcher swings after us, a missile goes past now and then; one of our grenades close by and the lot goes up */
 function t2SamRun(S, U) {
@@ -18878,7 +18943,7 @@ async function icnNorth(S) {
   m7UhGrip(S, H); icnRide(S, H); S.env({ fogD: 0.001 }); S.obj('북쪽 도로의 적 대공 미사일 부대 격파'); if (!J) icnNorthFoes(S);
   const old = G.onExplode; G.onExplode = (p, o) => { if (old) old(p, o); if (o && o.src === PT) for (const U of G.t2Sam) if (U.alive && U.on && Math.hypot(p.x - U.x, p.z - U.z) < 8.5 && Math.abs(p.y - U.y) < 7) t2SamKill(S, U); };
   /* our wingman off the right side, a little behind and never in step: what we miss, he takes */
-  const W = A.wing[0]; if (!J) { icnCall(W, -420, 60, -930, 0.3); S.later(3, () => flyPath(W, [W.pos.clone(), v3(-440, 66, -1130), v3(-505, 72, -1290), v3(-590, 74, -1420), v3(-668, 70, -1520), v3(-672, 66, -1700), v3(-664, 72, -1880), v3(-690, 88, -2080), v3(-690, 100, -2330), v3(-560, 104, -2600), v3(-420, 110, -3000)], { speed: 27 }).then(() => icnPark(W))); }
+  const W = A.wing[0]; if (!J) { icnCall(W, -420, 60, -930, 0.3); S.later(3, () => flyPath(W, [W.pos.clone(), v3(-440, 66, -1130), v3(-520, 76, -1270), v3(-640, 86, -1380), v3(-682, 88, -1500), v3(-690, 86, -1700), v3(-682, 90, -1880), v3(-690, 96, -2080), v3(-690, 100, -2330), v3(-560, 104, -2600), v3(-420, 110, -3000)], { speed: 27 }).then(() => icnPark(W))); }
   for (const U of G.t2Sam) S.until(() => H.pos.z < U.z - 62).then(() => { if (!U.alive || !U.on) return; const f = W.root.visible ? W.pos.clone() : H.pos.clone().add(v3(60, 10, 40)); for (let k = 0; k < 2; k++) S.later(k * 0.18, () => { const q = U.pos.clone().add(v3(rand(-1, 1), 0, rand(-1, 1))); new Proj('rocket', f.clone().add(v3(0, -1.5, 0)), q.sub(f).normalize().multiplyScalar(170), { team: 'ally', life: 4, noPlayer: true }); }); S.later(f.distanceTo(U.pos) / 190 + 0.1, () => t2SamKill(S, U, false)); });
   if (!J) { S.radio('헬릭스 2-1', '이륙한다! 북쪽 도로를 따라 영종대교 방면으로 빠진다!', { dur: 2.8 });
     S.until(() => H.pos.z < -1330).then(() => S.sayBg('윤하린 중사', '전방 옥상마다 대공 미사일입니다! 한둘이 아닙니다!', { dur: 2.6 }));
@@ -18892,9 +18957,9 @@ async function icnNorth(S) {
     await S.radio('인천상륙작전사령부', '천둥 하나 수신하라! 퇴각 중인 적이 방금 영종대교를 폭파했다! 청라하늘대교 하부 거더에도 시한식 폭약이 확인된다! 상판의 적을 쓸어내고 폭약을 해체하라, 이상!', { dur: 7.4 }); });
   S.until(() => H.pos.x > -560 && H.pos.z < -2400).then(() => icnDeckFoes(S));
   S.until(() => H.pos.x > -200 && H.pos.z < -2400).then(() => { S.obj('다리 상판의 적 소탕'); S.sayBg('박도현 중위', '저 새끼들이 우리 전차를 막고 있다! 상판을 쓸어 버려!', { dur: 2.8 }); });
-  const D = YG.deck, [dx, dz] = AP_LZ.deck, a0 = J ? [] : [v3(-476, 12, -1072), v3(-492, 34, -1140), v3(-530, 56, -1260), v3(-620, 62, -1380), v3(-706, 58, -1465), v3(-738, 53, -1560), v3(-742, 52, -1700), v3(-740, 53, -1840)];
-  if (!J) { icnGo(H); S.later(5, () => { H.root.userData.noGuard = false; }); await flyPath(H, [(H.cp || H.pos).clone(), ...a0, v3(-742, 58, -1935)], { speed: 26, acc: 4.5, endSpeed: 24, weave: 0.6 }); }
-  await flyPath(H, [(H.cp || H.pos).clone(), v3(-748, 72, -2060), v3(-758, 84, -2200), v3(-766, 86, -2380), v3(-742, 82, -2540), v3(-660, 74, -2680), v3(-520, 66, -2765), v3(-330, 60, -2790), v3(-190, 56, -2765), v3(-100, 48, -2690), v3(-66, 44, -2590), v3(-62, 43, -2470), v3(-62, 45, -2350), v3(-54, 54, -2262), v3(-10, 60, -2208), v3(48, 60, -2222), v3(68, 50, -2290), v3(66, 45, -2390), v3(66, 46, -2480), v3(54, 52, -2538)], { speed: 30, acc: 4.5, endSpeed: 9, weave: 0.6, dec: 2.6 });
+  const D = YG.deck, [dx, dz] = AP_LZ.deck, a0 = J ? [] : [v3(-476, 12, -1072), v3(-492, 34, -1140), v3(-530, 56, -1260), v3(-640, 70, -1365), v3(-722, 74, -1452), v3(-752, 73, -1560), v3(-758, 71, -1700), v3(-754, 72, -1840)];
+  if (!J) { icnGo(H); S.later(5, () => { H.root.userData.noGuard = false; }); await flyPath(H, [(H.cp || H.pos).clone(), ...a0, v3(-752, 76, -1935)], { speed: 26, acc: 4.5, endSpeed: 24, weave: 0.6 }); }
+  await flyPath(H, [(H.cp || H.pos).clone(), v3(-752, 80, -2060), v3(-758, 84, -2200), v3(-766, 86, -2380), v3(-742, 82, -2540), v3(-660, 74, -2680), v3(-520, 66, -2765), v3(-330, 60, -2790), v3(-190, 56, -2765), v3(-100, 48, -2690), v3(-66, 44, -2590), v3(-62, 43, -2470), v3(-62, 45, -2350), v3(-54, 54, -2262), v3(-10, 60, -2208), v3(48, 60, -2222), v3(68, 50, -2290), v3(66, 45, -2390), v3(66, 46, -2480), v3(54, 52, -2538)], { speed: 30, acc: 4.5, endSpeed: 9, weave: 0.6, dec: 2.6 });
   S.radio('헬릭스 2-1', '상판에 내린다! 길 터졌다, 내려!', { dur: 2 });
   await icnLand(S, H, [(H.cp || H.pos).clone(), v3(30, 54, -2550), v3(dx + 3, 52, dz)], [dx, D + 1.7, dz], 0, { speed: 9, near: 46, faceDist: 200, over: 21 });
   G.shake += 0.2; SFX.impact(H.pos); if (G.onExplode) G.onExplode = old || null; await S.say('박도현 중위', '하차! 분리대 뒤로 붙어!', { dur: 1.4 });
@@ -18951,7 +19016,7 @@ const icnPhases = [
       S.later(1.5, () => icnLeave(S, H, [v3(-792, 26, -962), v3(-820, 60, -800), v3(-900, 110, -300)]).then(() => icnPark(H))); } },
   { setup(S) { icnClear(); G.upFloor = T2.F3; S.player(-771, -1001, -Math.PI / 2, T2.F3 + 0.1); icnSquadAt(S, T2.F3, [[-767, -1002, -1.57], [-767, -998, -1.57], [-768.5, -1005, -1.57], [-768.5, -995, -1.57]], false); }, async run(S) { await icnInside(S); } },
   { setup(S) { icnClear(); S.player(-516, -1000.6, -Math.PI / 2, T2.F1 + 0.1); icnSquadAt(S, T2.F1, [[-513.5, -1001.4, -1.57], [-516, -997.6, -1.57], [-518, -1003, -1.57], [-519, -999, -1.57]], false); }, async run(S) { await icnRunway(S); } },
-  { setup(S) { icnClear(); const H = G.ap.mine, [x, z] = G.ygJump ? [-742, -1905] : AP_LZ.apron; if (G.ygIl) { G.ygIl.go = true; G.world.remove(G.ygIl.m); } G.world.remove(G.ap.il2.m); G.ap.il2.go = true; icnCall(H, x, G.ygJump ? 58 : YG.land + 1.68, z, 0.05); if (!G.ygJump) { H.root.userData.noGuard = true; H.hov = m7Hover(H, v3(x, YG.land + 1.68, z), 0.05, { land: true }); H.calm = true; } else H.sp = 24; icnSeat(H); }, async run(S) { await icnNorth(S); } },
+  { setup(S) { icnClear(); const H = G.ap.mine, [x, z] = G.ygJump ? [-742, -1905] : AP_LZ.apron; if (G.ygIl) { G.ygIl.go = true; G.world.remove(G.ygIl.m); } G.world.remove(G.ap.il2.m); G.ap.il2.go = true; icnCall(H, x, G.ygJump ? 76 : YG.land + 1.68, z, 0.05); if (!G.ygJump) { H.root.userData.noGuard = true; H.hov = m7Hover(H, v3(x, YG.land + 1.68, z), 0.05, { land: true }); H.calm = true; } else H.sp = 24; icnSeat(H); }, async run(S) { await icnNorth(S); } },
   { setup(S) { icnClear(); S.player(3.4, -2556, 0, YG.deck + 0.1); ygYjGone(); icnSquadAt(S, YG.deck, [[4.2, -2562], [2.2, -2559], [8.6, -2561], [11, -2558]]); if (!G.ygFleetRun) S.later(1, () => { if (!G.ygFleetRun) G.ygFleetRun = ygFleet(S, 60); }); }, async run(S) { await icnDeck(S); } },
 ];
 /* a start after the fall of 영종대교: it is already down */
@@ -19011,15 +19076,19 @@ function ygBarricade(z, o = {}) {
    trail drawn across the sky — goes into the port outer engine. The engine burns and trails black; the dead wing drops, the aircraft
    slews left off the runway, sinks, and flies into the 공항신도시 tower block: a fireball, the floors above the impact lean over
    and slump, the block burns under its own column of smoke */
+/* a heavy jet leaving the ground, for whoever flies one: k = { v, ga, pi, air } carried between frames. It gathers speed with all wheels
+   down, the nose comes up first while the main wheels still roll, only then does it lift, and the climb steepens slowly from nothing.
+   Returns the distance it runs forward this frame; moves p.y and the nose. */
+const AC_VR = 36, AC_VL = 46;
+function acRoll(k, p, m, dt, acc = 6.2) {
+  k.v = Math.min(76, (k.v || 0) + acc * (k.air ? 0.45 : 1) * dt); if (!k.air && k.v > AC_VL && (k.pi || 0) > 0.1) k.air = true;
+  k.gv = damp(k.gv || 0, k.air ? 0.062 : 0, 1.6, dt); k.ga = Math.min(0.2, (k.ga || 0) + k.gv * dt); const want = k.air ? Math.max(0.13, Math.min(0.26, k.ga + 0.09)) : k.v > AC_VR ? 0.13 : 0; k.pv = damp(k.pv || 0, clamp((want - (k.pi || 0)) * 1.4, -0.09, 0.09), 2.4, dt); k.pi = (k.pi || 0) + k.pv * dt;
+  p.y += k.v * Math.sin(k.ga) * dt; m.rotation.x = k.pi; k.bob = k.air ? 0 : Math.sin(k.v * 0.9 + p.z * 0.4) * 0.018 * Math.min(1, k.v / 20); return k.v * Math.cos(k.ga) * dt;
+}
 function ygTransportPark(o = {}) {
-  const m = makeTransportMesh().root; const p = v3(o.x ?? YG.rx - 110, YG.land + 3.2, o.z ?? -640); m.rotation.y = o.yaw || 0; m.position.copy(p); m.rotation.order = 'YXZ'; G.world.add(m);
-  // landing gear: four-wheel main bogies under each fairing, the twin nose wheel under the glazed chin
-  { const tyre = mat('il76tyre', { color: 0x1a1a1a, rough: 0.9 }), strut = mat('il76strut', { color: 0x8a8e90, rough: 0.4, metal: 0.6 }), wg = new THREE.CylinderGeometry(0.62, 0.62, 0.45, 14);
-    const wheel = (x, z) => { const w = new THREE.Mesh(wg, tyre); w.rotation.z = Math.PI / 2; w.position.set(x, -2.58, z); m.add(w); };
-    for (const s of [-1, 1]) { for (const z of [-2.4, -0.6, 1.2, 3.0]) { wheel(s * 2.55, z); wheel(s * 3.25, z); } const leg = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.7, 6), strut); leg.position.set(s * 2.9, -2.15, 0.3); m.add(leg); }
-    for (const x of [-0.35, 0.35]) wheel(x, -18.2); const nl = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.6, 0.2), strut); nl.position.set(0, -1.9, -18.2); m.add(nl); }
+  const m = makeTransportMesh({ gear: true }).root; m.userData.noGuard = true; /* the helicopters' guard would push it straight up off the runway */ const p = v3(o.x ?? YG.rx - 110, YG.land + 3.2, o.z ?? -606); m.rotation.y = o.yaw || 0; m.position.copy(p); m.rotation.order = 'YXZ'; G.world.add(m);
   // the red anti-collision beacons, top and belly
-  const bm = new THREE.MeshBasicMaterial({ color: 0xff2a1a }); const bcn = []; for (const y of [3.4, -2.9]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), bm); b.position.set(0, y, 2); m.add(b); bcn.push(b); }
+  const bm = new THREE.MeshBasicMaterial({ color: 0xff2a1a }); const bcn = []; for (const y of [3.85, -2.95]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), bm); b.position.set(0, y, 2); m.add(b); bcn.push(b); }
   const st = { m, p, go: false, snd: makeLoop('engine'), bcn }; st.snd.set(o.hush ? 0.15 : 0.3, 0, 18); const tok = G.token;
   G.updaters.push(() => { if (G.token !== tok) { st.snd.stop(); return true; } if (st.go) return true; const on = (G.time % 1.2) < 0.12; for (const b of bcn) b.visible = on; st.snd.at(p, 120, 1.2, 18 + Math.sin(G.time * 0.7) * 0.5); });
   return st;
@@ -19028,7 +19097,7 @@ function ygTransportRun(S) {
   const st = G.ygIl && G.ygIl.m.parent ? G.ygIl : ygTransportPark(); st.go = true; G.ygIl = st;
   const m = st.m, p = st.p, snd = st.snd, T = G.ygTower; snd.set(0.5, 0, 26);
   const engL = v3(-15.7, 1.0, -3.8); // port outer engine, in the plane's own frame
-  let v = 4, t = 0, hit = 0, pr = null, launched = false, done = false, yawV = 0;
+  const tk = { v: 4 }; let v = 4, t = 0, hit = 0, pr = null, launched = false, done = false, yawV = 0;
   // the fighters: coming up fast from BEHIND it, down the same runway heading, so the missile goes the way they are flying (2026-12-24 user)
   const jets = ((G.ap && G.ap.jets) || [0, 1].map(() => { const j = makeJetMesh(); j.root.scale.setScalar(1.05); j.root.visible = false; G.world.add(j.root); return j; })).map((j, k) => ({ j, k, vy: 0, roll: 0 }));
   let jt = -1; const JS = 235;
@@ -19053,13 +19122,13 @@ function ygTransportRun(S) {
     S.later(1.6, () => S.radio('보라매 1', '스플래시 원. 적 수송기 격추 확인.', { dur: 2.6 }));
     S.later(3.2, () => S.sayBg('한지운 하사', '…건물에 그대로 처박혔다.', { dur: 2.4 })); };
   G.updaters.push((dt) => { if (G.mode !== 'play') { snd.stop(); return true; } t += dt; fly(dt); if (done) return !jets.some((q) => q.j.root.visible);
-    if (!hit) { v = Math.min(62, v + dt * (v < 10 ? 3 : 5.4)); p.z -= v * dt; if (p.z < -812) { p.y = Math.min(YG.land + 58, p.y + Math.max(0, v - 34) * 0.95 * dt); m.rotation.x = Math.min(0.17, m.rotation.x + dt * 0.08); } } // airborne well before the missile: it then sinks into the block, never climbs to it
+    if (!hit) { p.z -= acRoll(tk, p, m, dt, 6.6); v = tk.v; if (tk.air || v > 8) for (const s of [-1, 1]) if (rnd() < 0.4 && p.y < YG.land + 12) particle({ x: p.x + s * rand(8, 17), y: YG.land + 0.6, z: p.z + rand(4, 18), vx: s * rand(0, 3), vy: rand(0.5, 2), vz: rand(10, 22), life: rand(1, 2.4), size: rand(1.5, 3), size1: rand(6, 11), alpha: 0.24, color: [0.6, 0.58, 0.54], drag: 1.2 }); } // airborne well before the missile: it then sinks into the block, never climbs to it
     else { // hit: the port wing drops, the aircraft yaws into the dead engine and slides left, sinking towards the tower block
       fire(); const tp = T ? v3(T.x + T.w / 2 + 1, T.hitY, T.z) : v3(p.x - 200, YG.land + 2, p.z - 300);
       v = Math.max(46, v - dt * 2.5); const want = Math.atan2(-(tp.x - p.x), -(tp.z - p.z)); yawV = clamp(angDiff(m.rotation.y, want) * 0.9, -0.38, 0.38); m.rotation.y += yawV * dt;
       p.x -= Math.sin(m.rotation.y) * v * dt; p.z -= Math.cos(m.rotation.y) * v * dt; const dist = Math.hypot(tp.x - p.x, tp.z - p.z); p.y += (tp.y - p.y) * Math.min(1, dt * v / Math.max(dist, 1));
       m.rotation.z = Math.min(0.7, m.rotation.z + dt * 0.22) + Math.sin(t * 2.7) * 0.03; m.rotation.x += (-0.05 - m.rotation.x) * Math.min(1, dt * 0.8);
-      if (dist < 7 || p.x < tp.x || t - hit > 16) { m.position.copy(p); impact(dist < 30 ? tp : p.clone()); return true; } }
+      if (dist < 7 || p.x < tp.x || t - hit > 16) { m.position.copy(p); impact(dist < 30 ? tp : p.clone()); return; /* not true: the two fighters are flown by this same loop and would hang where they are */ } }
     m.position.copy(p); snd.at(p, 120, 1.4, 26 + v * 0.4);
     if (jt < 0 && p.y > YG.land + 7) { jt = 0; jets.forEach((q) => { q.j.root.position.set(p.x + 26 + q.k * 44, YG.land + 104 + q.k * 9, p.z + 930 + q.k * 90); q.j.root.visible = true; q.voice = jetVoice(); }); }
     if (!launched && jt > 0.8 && p.y > YG.land + 26 && jets[0].j.root.position.z - p.z < 820) { launched = true; /* hit high, so it can only come down into the block */ const lead = jets[0].j.root, from = lead.localToWorld(v3(1.6, -0.6, -4));
@@ -24177,6 +24246,354 @@ function ygTermGeo(w, h, d, rows, off) { const g = new THREE.BoxGeometry(w, h, d
 /* masts and sills on the outer face of one stretch of glass, in its own group: along z at x = fx (side: which way is out) */
 function ygTermFrame(grp, fx, side, len, h, rows, m) { const n = Math.max(1, Math.round(len / 10)), add = (g, x, y, z, rz = 0) => { const me = new THREE.Mesh(g, m); me.position.set(x, y, z); me.rotation.z = rz; me.castShadow = true; grp.add(me); };
   for (let k = 0; k < n; k++) add(boxGeo(0.7, h + 0.6, 0.9), fx + side * 2.6, h / 2, -len / 2 + (k + 0.5) * len / n, -side * 0.16); for (let r = 1; r < rows; r++) add(boxGeo(0.7, 0.35, len), fx + side * 0.3, r * h / rows, 0); add(boxGeo(1.2, 1, len), fx + side * 0.5, 0.5, 0); }
+
+/* ================= 인천공항 터미널, its outside (2026-12-24, the user's aerial photograph: "이런식의 모양으로 그대로") =================
+   A crescent bowed towards the runways (+x): a long silver vault crossed by blue strips of skylight along its inner side, the teal-roofed
+   concourse round its outer side, and two finger piers with round ends reaching out from it, parallel. In the hollow of the crescent (-x)
+   the raised road, the silver transport centre with its two long arms, and car parks. We go in at the raised road and down the
+   WESTERN finger (z = T2.z, m9-t2.js), which stands to one side of the middle; everything built here is seen, not entered.
+     centre line z -900 | fingers at z -1000 (ours) and -800, x -650..-500 | tower -500, -652 */
+const YA = { zc: -900, r1: 420, cx: -1055, r2: 372, end: 0.8, p2: -800, tx: -500, tz: -652, lx: -985, ax0: -770, ax1: -370, az0: -575, az1: -1268 };
+/* the crescent at t = -1..1: outer glass, the line between concourse and hall, the hall's inner edge (straight where we walk) */
+function yaSec(t) { const a = t * YA.end, u = 262 * Math.sin(a) / Math.sin(YA.end); return [[YA.cx + Math.cos(a) * YA.r1, YA.zc + Math.sin(a) * YA.r1], [YA.cx + Math.cos(a) * YA.r2, YA.zc + Math.sin(a) * YA.r2], [-764 - Math.max(0, Math.abs(u) - 160) ** 2 / 170, YA.zc + u]]; }
+const yaTeal = () => mat('yateal', { map: 'ygRoof', color: 0xa4d6d0, rough: 0.55, metal: 0.1, side: THREE.DoubleSide });
+function yaTex() {
+  ytTex(); if (TX.yaroof) return;
+  /* 36 m of the silver vault along the crescent, its whole width across: standing seams and one lens of blue skylight */
+  TX.yaroof = canvasTex(512, 512, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#c3cace'); g.addColorStop(0.5, '#d2d8da'); g.addColorStop(1, '#c3cace'); c.fillStyle = g; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 16) { c.fillStyle = 'rgba(46,60,74,.4)'; c.fillRect(x, 0, 2, h); c.fillStyle = 'rgba(230,238,244,.22)'; c.fillRect(x + 2, 0, 2, h); } c.fillStyle = 'rgba(50,64,78,.35)'; c.fillRect(0, 0, w, 3); for (let i = 0; i < 26; i++) { c.fillStyle = `rgba(60,62,60,${rand(0.03, 0.1)})`; c.fillRect(rand(0, w), rand(0, h), rand(4, 26), rand(40, 200)); }
+    c.fillStyle = '#4e7f96'; c.beginPath(); c.moveTo(40, h * 0.5 - 6); c.quadraticCurveTo(w / 2, h * 0.5 - 56, w - 40, h * 0.5 - 6); c.lineTo(w - 40, h * 0.5 + 6); c.quadraticCurveTo(w / 2, h * 0.5 + 56, 40, h * 0.5 + 6); c.fill(); c.strokeStyle = 'rgba(226,236,240,.8)'; c.lineWidth = 3; for (let x = 60; x < w - 40; x += 34) { c.beginPath(); c.moveTo(x, h * 0.5 - 40); c.lineTo(x, h * 0.5 + 40); c.stroke(); } });
+  /* a car park, 40 x 36 m: two double rows of bays, planted islands */
+  TX.yapark = canvasTex(1024, 922, (c, w, h) => { const m = w / 40; noiseFill(c, w, h, '#76776f', 0.06, 26000, 2); c.fillStyle = '#d8d6ce'; for (const y of [2, 7, 12, 20, 25, 30]) for (let x = 0; x <= 40; x += 2.5) if (y !== 7 && y !== 25) c.fillRect(x * m - 2, y * m, 4, 5 * m); for (const y of [7, 25]) { c.fillStyle = '#d8d6ce'; for (let x = 0; x <= 40; x += 2.5) c.fillRect(x * m - 2, (y - 0) * m, 4, 5 * m); } for (const y of [7, 25]) { c.fillRect(0, y * m - 2, w, 4); } c.fillStyle = '#8f8d86'; for (const y of [18.4]) c.fillRect(0, y * m, w, 1.2 * m); c.fillStyle = '#5f6f3e'; c.fillRect(0, 18.6 * m, w, 0.8 * m); for (let i = 0; i < 60; i++) { c.fillStyle = `rgba(24,22,20,${rand(0.05, 0.2)})`; c.beginPath(); c.ellipse(rand(0, w), rand(0, h), rand(6, 26), rand(4, 14), 0, 0, TAU); c.fill(); } }); TX.yapark.anisotropy = 8;
+}
+const yaVault = () => mat('yavault', { map: 'yaroof', color: 0xffffff, rough: 0.42, metal: 0.3, side: THREE.DoubleSide });
+const yaGreen = () => mat('ygroof', { map: 'ygRoof', color: 0xffffff, rough: 0.5, metal: 0.35, side: THREE.DoubleSide });
+/* a smooth line through points, n pieces, with its half width */
+function yaCurve(p, n, w) { const c = new THREE.CatmullRomCurve3(p.map(([x, z]) => v3(x, 0, z)), false, 'centripetal'), P = []; for (let i = 0; i <= n; i++) { const q = c.getPointAt(i / n); P.push([q.x, q.z, w(i / n)]); } return P; }
+/* a line of [x, z, half width] swept into an arm: glass walls either side with their ribs, the vault over it, skylights, the end wall */
+function yaArm(P, h, up, rm) {
+  const rows = h > 20 ? 4 : 2;
+  const L = YG.land, W = [], U = [], I = [], R = [], RU = [], RI = [], S = 10, rib = mat('yarib', { color: 0xe2e5e6, rough: 0.5 }), n = P.length; let run = 0; const nr = (i) => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
+  for (let i = 0; i < n; i++) { const [x, z, w] = P[i], [nx, nz] = nr(i); if (i) run += Math.hypot(x - P[i - 1][0], z - P[i - 1][1]);
+    for (const s of [-1, 1]) for (const y of [0, h]) { W.push(x + nx * s * w, L + y, z + nz * s * w); U.push(run / 80, 1 - (1 - y / h) * rows / 4); }
+    for (let k = 0; k <= S; k++) { const a = Math.PI * k / S, q = w + (h > 20 ? lerp(14, 3, smooth(i / (n - 1))) : 2.2); R.push(x + nx * Math.cos(a) * q, L + h + 0.2 + Math.pow(Math.sin(a), 0.8) * up, z + nz * Math.cos(a) * q); RU.push(k / S * Math.round(w * 2 / 10), run / 12); }
+    if (i < n - 1) { const a = i * 4; I.push(a, a + 1, a + 4, a + 1, a + 5, a + 4, a + 2, a + 6, a + 3, a + 3, a + 6, a + 7); for (let k = 0; k < S; k++) { const b = i * (S + 1) + k, d = b + S + 1; RI.push(b, d, b + 1, b + 1, d, d + 1); } } }
+  { const [x, z, w] = P[n - 1], [nx, nz] = nr(n - 1), a = W.length / 3; for (const s of [-1, 1]) for (const y of [0, h]) { W.push(x + nx * s * w, L + y, z + nz * s * w); U.push((s + 1) / 2 * Math.round(w / 5) / 8, 1 - (1 - y / h) * rows / 4); } I.push(a, a + 1, a + 2, a + 1, a + 3, a + 2, a, a + 2, a + 1, a + 1, a + 2, a + 3); /* the end, glass up into the vault */
+    const E = new THREE.Shape(); E.moveTo(-w - 2, 0); for (let k = 0; k <= S; k++) { const q = Math.PI * k / S; E.lineTo(-Math.cos(q) * (w + 2), Math.pow(Math.sin(q), 0.8) * up); } addMesh(new THREE.ShapeGeometry(E), mat('t2glassD', { color: 0x35505f, rough: 0.2, metal: 0.4, side: THREE.DoubleSide }), x, L + h, z, { rot: [0, Math.atan2(-nz, nx), 0], cast: false }); }
+  const geo = (p, u, ix) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setIndex(ix); g.computeVertexNormals(); return g; }, put = (g, m) => { const e = new THREE.Mesh(g, m); e.castShadow = e.receiveShadow = true; G.staticRoot.add(e); };
+  put(geo(W, U, I), ygTermMat()); put(geo(R, RU, RI), rm);
+  const sky = mat('yasky', { color: 0xf1f4f4, rough: 0.35, metal: 0.1 }), tear = new THREE.SphereGeometry(1, 12, 6, 0, TAU, 0, Math.PI / 2);
+  for (let i = 0; i < n - 1; i++) { const a = P[i], b = P[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]), ry = Math.atan2(b[0] - a[0], b[1] - a[1]), [nx, nz] = nr(i), x = (a[0] + b[0]) / 2, z = (a[1] + b[1]) / 2, w = (a[2] + b[2]) / 2;
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(tear, sky); e.position.set(x + nx * s * w * 0.42, L + h + up * 0.86, z + nz * s * w * 0.42); e.rotation.order = 'YXZ'; e.rotation.set(0, ry, s * -0.22); e.scale.set(1.5, 0.75, l * 0.36); G.staticRoot.add(e); addBox(a[0] + nx * s * (a[2] + 0.5), L, a[1] + nz * s * (a[2] + 0.5), 0.5, h + 0.6, 0.9, rib, { rotY: ry, collide: false }); for (const y of [h / rows, h]) addBox(x + nx * s * (w + 0.35), L + y - 0.2, z + nz * s * (w + 0.35), 0.7, 0.4, l + 0.2, rib, { rotY: ry, collide: false }); } 
+    { const ex = Math.abs(nx) * w + Math.abs(b[0] - a[0]) / 2, ez = Math.abs(nz) * w + Math.abs(b[1] - a[1]) / 2; addCollider(x - ex, L, z - ez, x + ex, L + h + up, z + ez, {}); } }
+}
+/* a jet bridge from a pier's wall to an aircraft's left front door: the rotunda, two telescoped tunnels, the cab, the wheeled leg */
+function yaBridge(wx, wz, ac) {
+  const L = YG.land, c = Math.cos(ac.yaw), s = Math.sin(ac.yaw), at = (a, b) => [ac.x + a * c + b * s, ac.z - a * s + b * c], [dx, dz] = at(-4.5, -30.6), wh = mat('yabr', { color: 0xd5d9da, rough: 0.5 }), gl = mat('yabrg', { color: 0x33444f, rough: 0.2, metal: 0.4 }), dk = mat('t2dark', { color: 0x2b2f33, rough: 0.6, metal: 0.2 }), N = { collide: false };
+  const y0 = L + 5.4, l = Math.hypot(dx - wx, dz - wz), ry = Math.atan2(dx - wx, dz - wz); addBox(wx, L, wz, 1, 5.4, 1, dk, {}); { const e = new THREE.CylinderGeometry(2.1, 2.1, 3.2, 14); addMesh(e, wh, wx, y0 + 1.6, wz); }
+  for (const [f, t, w] of [[0, 0.62, 1], [0.5, 1, 0.86]]) { const k = (f + t) / 2, x = lerp(wx, dx, k), z = lerp(wz, dz, k); addBox(x, y0, z, 3 * w, 3 * w, l * (t - f), wh, { collide: false, rotY: ry }); addBox(x, y0 + 1.2 * w, z, 3.06 * w, 1.1 * w, l * (t - f) - 0.8, gl, { collide: false, rotY: ry }); }
+  addBox(dx, y0 - 0.2, dz, 3.2, 3.4, 3.6, wh, { collide: false, rotY: ac.yaw }); addBox(...((q) => [q[0], y0 - 0.2, q[1]])(at(-3.3, -30.6)), 1.4, 3.2, 3.4, dk, { collide: false, rotY: ac.yaw });
+  const [gx, gz] = [lerp(wx, dx, 0.8), lerp(wz, dz, 0.8)]; for (const q of [-1.3, 1.3]) { const ox = Math.cos(ry) * q, oz = -Math.sin(ry) * q; addBox(gx + ox, L + 0.5, gz + oz, 0.35, 5, 0.35, dk, N); addMesh(new THREE.CylinderGeometry(0.55, 0.55, 0.4, 14), dk, gx + ox, L + 0.55, gz + oz, { rot: [0, ry, Math.PI / 2] }); } addCollider(gx - 1.6, L, gz - 1.6, gx + 1.6, L + 3, gz + 1.6, {});
+}
+/* ground vehicles, a metre or two of real shape each: 'tug' push-back tractor, 'cart' baggage train, 'belt' belt loader, 'uld' containers on dollies, 'lift' cargo loader, 'fuel' */
+function yaGse(k, x, z, r = 0, o = {}) {
+  const L = YG.land, g = new THREE.Group(); g.position.set(x, L, z); g.rotation.y = r; G.staticRoot.add(g); const M = { y: mat('gseY', { color: 0xd8a51c, rough: 0.5 }), w: mat('gseW', { color: 0xdfe1e0, rough: 0.5 }), b: mat('gseB', { color: 0x2f5f9a, rough: 0.5 }), k: mat('gseK', { color: 0x202326, rough: 0.8 }), s: mat('gseS', { color: 0xa9afb3, rough: 0.35, metal: 0.5 }), g: mat('gseG', { color: 0x1d2a33, rough: 0.12, metal: 0.5 }), c: mat('gseC', { color: 0x9a4a2a, rough: 0.7 }) };
+  const b = (m, a, y, c, w, h, d, rx = 0) => { const e = new THREE.Mesh(boxGeo(w, h, d), M[m]); e.position.set(a, y, c); e.rotation.x = rx; e.castShadow = e.receiveShadow = true; g.add(e); }, wh = (q, R = 0.4, W = 1.1) => { for (const c of q) for (const s of [-1, 1]) { for (const [m, rr, ww] of [['k', R, 0.32], ['s', R * 0.5, 0.35]]) { const e = new THREE.Mesh(new THREE.CylinderGeometry(rr, rr, ww, 14), M[m]); e.rotation.z = Math.PI / 2; e.position.set(s * W, R, c); e.castShadow = true; g.add(e); } } }; let hx = 1.4, hz = 2.5, h = 1.6;
+  if (k === 'tug') { b('w', 0, 0.85, 0, 2.6, 0.85, 6); b('y', 0, 0.55, 0, 2.7, 0.22, 6.1); b('w', -0.6, 1.75, -1.7, 1.2, 1, 1.7); b('g', -0.6, 1.9, -1.7, 1.24, 0.6, 1.5); b('k', 0.65, 1.3, -1.9, 1, 0.08, 1.4); b('k', 0, 1.3, 1.4, 1.8, 0.06, 2.4); for (let i = 0; i < 6; i++) b('s', 0, 1.34, 0.5 + i * 0.36, 1.6, 0.03, 0.08); b('y', -0.6, 2.35, -1.7, 0.24, 0.18, 0.24); wh([-2, 2], 0.6, 1.2); hz = 3.1; }
+  else if (k === 'cart') { b('b', 0, 0.9, -5, 1.5, 0.7, 2.6); b('k', 0, 1.45, -4.4, 1.3, 0.5, 0.9); b('w', 0, 2, -4.6, 1.5, 0.08, 1.7); for (const s of [-0.7, 0.7]) b('k', s, 1.6, -3.9, 0.06, 0.8, 0.06); wh([-5.8, -4.2], 0.34, 0.75); for (let i = 0; i < 3; i++) { const c = -1.9 + i * 3.2; b('s', 0, 0.6, c, 1.6, 0.12, 2.7); b('w', 0, 2.1, c, 1.7, 0.08, 2.8); for (const s of [-0.78, 0.78]) for (const q of [-1.3, 1.3]) b('k', s, 1.35, c + q, 0.06, 1.5, 0.06); for (let j = 0; j < 5; j++) b(pick(['b', 'k', 'c', 's']), rand(-0.4, 0.4), 0.9 + (j > 2 ? 0.45 : 0), c - 0.95 + (j % 3) * 0.9, 0.5, 0.44, 0.72); b('k', 0, 0.5, c - 1.7, 0.08, 0.08, 0.9); wh([c - 0.85, c + 0.85], 0.24, 0.66); } hx = 1; hz = 6.4; h = 1.7; }
+  else if (k === 'belt') { b('y', 0, 0.75, 0, 1.9, 0.6, 5.6); b('g', -0.55, 1.4, -1.6, 0.8, 0.7, 1); b('k', 0, 1.95, 0.4, 0.8, 0.2, 7.6, -0.22); for (const s of [-0.45, 0.45]) b('y', s, 2.02, 0.4, 0.08, 0.3, 7.7, -0.22); wh([-1.8, 1.8], 0.42, 0.85); hx = 1.2; hz = 3.2; }
+  else if (k === 'uld') { for (let i = 0; i < 3; i++) { const c = -3.4 + i * 3.4; b('k', 0, 0.45, c, 2.4, 0.14, 2.9); b(o.army ? 'c' : 's', 0, 1.3, c, 2.2, 1.55, 2.5); for (const s of [-0.7, 0, 0.7]) b('s', s, 1.3, c, 0.06, 1.58, 2.54); b('w', 0, 1.2, c, 1.1, 0.9, 2.56); wh([c - 0.9, c + 0.9], 0.22, 0.95); } hz = 5; h = 2.1; }
+  else if (k === 'lift') { b('w', 0, 0.8, 0, 3.4, 0.7, 7.4); b('y', 0, 0.45, 0, 3.5, 0.2, 7.5); b('k', 0, 2.5, 0.9, 3, 0.25, 5.4); for (const s of [-1.3, 1.3]) for (const q of [1, -1]) b('s', s, 1.75, 0.9, 0.16, 0.2, 4, q * 0.36); b('w', -1.1, 2.3, -2.8, 1, 1.5, 1.2); b('g', -1.1, 2.5, -2.8, 1.04, 0.8, 1.1); for (const s of [-1.5, 1.5]) b('y', s, 3.1, 0.9, 0.06, 0.06, 5.3); wh([-2.6, 2.6], 0.5, 1.5); hx = 1.8; hz = 3.8; h = 2.7; }
+  const c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r)), ex = hx * c + hz * s, ez = hz * c + hx * s; addCollider(x - ex, L, z - ez, x + ex, L + h, z + ez, {}); if (o.cover !== false) G.covers.push(v3(x - ex - 0.9, 0, z), v3(x + ex + 0.9, 0, z));
+}
+/* the apron's control tower: a tapering white shaft, the flared crown, the slanted glass of the cab */
+function yaTower(x, z) {
+  const L = YG.land, wh = mat('yatw', { color: 0xdfe1df, rough: 0.6 }), gl = mat('yatg', { color: 0x2f4a5a, rough: 0.12, metal: 0.5 }), dk = MT.dark(), cy = (a, b, h, y, m, n = 24) => addMesh(new THREE.CylinderGeometry(a, b, h, n), m, x, L + y + h / 2, z);
+  cy(9, 9.6, 7, 0, ygTermMat(), 24); cy(9.8, 9.8, 0.6, 7, wh); cy(2.7, 4.2, 50, 7, wh); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; addBox(x + Math.sin(a) * 3.5, L + 7, z + Math.cos(a) * 3.5, 0.3, 48, 0.5, wh, { collide: false, rotY: a }); } for (let y = 12; y < 54; y += 6) cy(3.9 - (y - 7) * 0.03, 3.9 - (y - 7) * 0.03, 0.25, y, dk);
+  cy(6.4, 2.8, 5, 57, wh); cy(6.6, 6.6, 2.6, 62, gl); cy(7.1, 7.1, 0.5, 64.6, wh); cy(5.2, 5.6, 1, 65.1, wh); cy(6.6, 5.1, 3.8, 66.1, gl, 16); for (let i = 0; i < 16; i++) { const a = (i + 0.5) / 16 * TAU, e = addMesh(boxGeo(0.14, 3.9, 0.14), wh, x + Math.sin(a) * 5.9, L + 68, z + Math.cos(a) * 5.9); e.rotation.order = 'YXZ'; e.rotation.set(0.38, a, 0); } cy(7, 6.8, 0.7, 69.9, wh); cy(3.4, 4.4, 1.4, 70.6, wh); cy(0.09, 0.2, 9, 72, dk, 8); for (const [a, b] of [[2, 1], [-1.6, 1.8], [0.6, -2.2]]) addBox(x + a, L + 72, z + b, 0.1, 4, 0.1, dk, { collide: false }); { const e = addMesh(new THREE.SphereGeometry(1.3, 16, 12), wh, x - 1.4, L + 73, z - 0.8); void e; }
+  addCollider(x - 9.6, L, z - 9.6, x + 9.6, L + 8, z + 9.6, {}); addCollider(x - 4, L, z - 4, x + 4, L + 80, z + 4, {}); addEmitter(v3(x + 5, L + 63, z - 3), 'fire', 2, 14); addEmitter(v3(x + 4, L + 66, z - 3), 'smoke', 4.4, 2.4);
+}
+/* a long hangar with a bowed roof, doors on its +x or +z face */
+function yaHangar(x, z, w, d, h, o = {}) {
+  const L = YG.land, wall = mat('yahg', { map: 't2wall', color: 0xb4bcc0, rough: 0.6 }), dr = mat('yahd', { color: 0x87929a, rough: 0.55, metal: 0.2 }), wh = mat('yatw', { color: 0xdfe1df, rough: 0.6 }); addBox(x, L, z, w, h, d, wall, { tile: 4 }); const v = new THREE.CylinderGeometry(w / 2 + 1, w / 2 + 1, d + 2, 20, 1, false, -Math.PI / 2, Math.PI); v.rotateX(-Math.PI / 2); v.scale(1, o.up ?? 0.16, 1); addMesh(v, mat('yahr', { map: 'ygRoof', color: 0xb9c0c6, rough: 0.5, metal: 0.3, side: THREE.DoubleSide }), x, L + h, z);
+  const s = o.face ?? 1, n = 6; for (let i = 0; i < n; i++) { if (o.open === i) { addBox(x - w * 0.45 + (i + 0.5) * w * 0.9 / n, L, z + s * (d / 2 + 0.06), w * 0.9 / n, h * 0.8, 0.1, MT.dark(), { collide: false }); continue; } addBox(x - w * 0.45 + (i + 0.5) * w * 0.9 / n, L, z + s * (d / 2 + 0.25 + (i % 2) * 0.25), w * 0.9 / n - 0.2, h * 0.8, 0.3, dr, { collide: false }); addBox(x - w * 0.45 + (i + 0.5) * w * 0.9 / n, L + h * 0.5, z + s * (d / 2 + 0.6), w * 0.9 / n - 2, h * 0.12, 0.1, mat('t2glassD', { color: 0x35505f, rough: 0.2, metal: 0.4, side: THREE.DoubleSide }), { collide: false }); } addBox(x, L + h * 0.82, z + s * (d / 2 + 0.6), w * 0.94, 0.9, 1.4, wh, { collide: false });
+  if (o.sign) { const m = t2Led('yah' + o.sign, 1024, 160, w * 0.5, w * 0.5 * 160 / 1024, o.bg || '#dfe1df', [[o.sign, 104, o.col || '#16245c', 0.5, 0.54, 'center']], 0.25); m.position.set(x, L + h * 0.93, z + s * (d / 2 + 1.35)); m.rotation.y = s > 0 ? 0 : Math.PI; G.world.add(m); }
+}
+/* a road swept along points [x, z, height over the ground]; o.deck: a slab with parapets and columns under it */
+function yaRoad(p, w, m, lift, o = {}) {
+  const c = new THREE.CatmullRomCurve3(p.map(([x, z, y]) => v3(x, y || 0, z)), false, 'centripetal'), l = c.getLength(), n = Math.max(6, Math.round(l / 9)), P = [], U = [], I = [], D = { collide: false }; let a = null;
+  for (let i = 0; i <= n; i++) { const q = c.getPointAt(i / n), t = c.getTangentAt(i / n), k = Math.hypot(t.x, t.z), nx = -t.z / k, nz = t.x / k; for (const s of [-1, 1]) { P.push(q.x + nx * s * w / 2, YG.land + lift + q.y, q.z + nz * s * w / 2); U.push((s + 1) / 2, i / n * l / 20); } if (i < n) { const b = i * 2; I.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); } (G.yaRoads ||= []).push([q.x, q.z, w / 2 + 3.5]);
+    if (o.deck && a) { const L = a.distanceTo(q) + 0.5, ry = Math.atan2(q.x - a.x, q.z - a.z), rx = -Math.atan2(q.y - a.y, Math.hypot(q.x - a.x, q.z - a.z)), mx = (a.x + q.x) / 2, mz = (a.z + q.z) / 2, my = YG.land + lift + (a.y + q.y) / 2; const e = addMesh(boxGeo(w, 1.1, L), MT.concrete(), mx, my - 0.57, mz); e.rotation.order = 'YXZ'; e.rotation.set(rx, ry, 0); for (const s of [-1, 1]) { const f = addMesh(boxGeo(0.35, 1, L), MT.concrete(), mx + nx * s * w / 2, my + 0.45, mz + nz * s * w / 2); f.rotation.order = 'YXZ'; f.rotation.set(rx, ry, 0); } if (i % 3 === 0 && q.y > 2.4) for (const s of [-0.3, 0.3]) addBox(q.x + nx * s * w, YG.land, q.z + nz * s * w, 1.4, q.y - 0.8 + lift, 1.4, MT.concrete(), D); } a = q; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeVertexNormals(); if (g.attributes.normal.getY(0) < 0) { const x = g.index.array; for (let i = 0; i < x.length; i += 3) { const q = x[i]; x[i] = x[i + 1]; x[i + 1] = q; } g.computeVertexNormals(); } if (!m.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -4; } const e = new THREE.Mesh(g, m); e.receiveShadow = true; G.staticRoot.add(e);
+}
+/* the crescent itself */
+function yaCrescent() {
+  const L = YG.land, n = 56, S = 8, HC = 24.6, HI = 27, UP = 10.5, tm = ygTermMat(), rib = mat('yarib', { color: 0xe2e5e6, rough: 0.5 }), N = { collide: false }, W = [], WU = [], C = [], CU = [], GP = [], GU = [], V = [], VU = [], sec = []; for (let i = 0; i <= n; i++) sec.push(yaSec(-1 + 2 * i / n)); let ro = 0, ri = 0;
+  const wall = (a, b, h, ra, rb, rows) => { const f = (p, y, u) => { W.push(p[0], L + y, p[1]); WU.push(u / 80, 1 - (1 - y / h) * rows / 4); }; f(a, 0, ra); f(a, h, ra); f(b, 0, rb); f(b, 0, rb); f(a, h, ra); f(b, h, rb); }, quad = (P, U, a, b, c, d, ua, ub, va, vb) => { for (const [q, u, v] of [[a, ua, va], [b, ub, va], [c, ua, vb], [b, ub, va], [d, ub, vb], [c, ua, vb]]) { P.push(q[0], L + q[1], q[2]); U.push(u, v); } };
+  const conc = (s, k) => { const [o, m] = s, f = k / S, x = lerp(o[0], m[0], f), z = lerp(o[1], m[1], f), dx = (o[0] - m[0]) / 48, dz = (o[1] - m[1]) / 48, e = (1 - f) * 2.6 * (k ? 0 : 1); return [x + dx * e, HC + 0.3 + 3.6 * Math.sin(Math.PI * Math.min(1, f * 0.62 + 0.02)) + (k === S ? 0.6 : 0), z + dz * e]; }, vault = (s, k) => { const [, m, q] = s, f = k / S; return [lerp(m[0], q[0], f), lerp(HC + 4, HI, f) + UP * Math.pow(Math.sin(Math.PI * f), 0.75), lerp(m[1], q[1], f)]; };
+  for (let i = 0; i < n; i++) { const a = sec[i], b = sec[i + 1], lo = Math.hypot(b[0][0] - a[0][0], b[0][1] - a[0][1]), li = Math.hypot(b[2][0] - a[2][0], b[2][1] - a[2][1]), zo = (a[0][1] + b[0][1]) / 2, zi = (a[2][1] + b[2][1]) / 2, ours = zi > -1063 && zi < -937, mouth = Math.abs(zo - T2.z) < 15.5; 
+    if (!mouth) { wall(a[0], b[0], HC, ro, ro + lo, 3.34); { const ry = Math.atan2(b[0][0] - a[0][0], b[0][1] - a[0][1]), nx = Math.cos(ry), nz = -Math.sin(ry); addBox(a[0][0] + nx * 1.4, L, a[0][1] + nz * 1.4, 0.7, HC + 0.4, 0.9, rib, { collide: false, rotY: ry }); for (const y of [6, 12, HC]) addBox((a[0][0] + b[0][0]) / 2 + nx * 0.4, L + y - 0.2, zo + nz * 0.4, 0.8, 0.45, lo + 0.3, rib, { collide: false, rotY: ry }); } }
+    if (!ours) { const p = [a[2][0] + 5, a[2][1]], q = [b[2][0] + 5, b[2][1]]; wall(q, p, HI, ri + li, ri, 4); const ry = Math.atan2(q[0] - p[0], q[1] - p[1]); addBox(p[0] - 1, L, p[1], 0.7, HI, 0.9, rib, { collide: false, rotY: ry }); for (const y of [8.4, 16, HI]) addBox((p[0] + q[0]) / 2 - 0.3, L + y - 0.2, zi, 0.8, 0.45, li + 0.3, rib, { collide: false, rotY: ry }); }
+    const dome = Math.abs(zo - T2.z) < 31; for (let k = 0; k < S; k++) { quad(dome ? GP : C, dome ? GU : CU, conc(a, k), conc(a, k + 1), conc(b, k), conc(b, k + 1), k / S * 4, (k + 1) / S * 4, ro / 12, (ro + lo) / 12); quad(V, VU, vault(a, k), vault(a, k + 1), vault(b, k), vault(b, k + 1), k / S, (k + 1) / S, ro / 36, (ro + lo) / 36); }
+    if (dome) for (let k = 0; k <= S; k += 2) { const p = conc(a, k); addBox(p[0], L + p[1] - 0.2, p[2] + 4, 0.3, 0.35, lo, rib, N); }
+    /* what stops shots and aircraft: solid, except over the rooms we walk through, where only the roof is */
+    const xs = [a[0][0], b[0][0], a[2][0], b[2][0]], x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(a[0][1], a[2][1]), z1 = Math.max(b[0][1], b[2][1]); if (z1 < -1062 || z0 > -938) for (let k = 0; k < 4; k++) { const P = [lerp(a[0][0], a[2][0], k / 4), lerp(b[0][0], b[2][0], k / 4), lerp(a[0][0], a[2][0], (k + 1) / 4), lerp(b[0][0], b[2][0], (k + 1) / 4)], Q = [lerp(a[0][1], a[2][1], k / 4), lerp(b[0][1], b[2][1], k / 4), lerp(a[0][1], a[2][1], (k + 1) / 4), lerp(b[0][1], b[2][1], (k + 1) / 4)]; addCollider(Math.min(...P), L, Math.min(...Q), Math.max(...P), L + (k ? 38 : 28), Math.max(...Q), {}); } else addCollider(x0, L + 33, z0, x1, L + 38, z1, {});
+    ro += lo; ri += li; }
+  /* both tips closed in glass */
+  const ec = { color: 0xb4bfc4, rough: 0.4, metal: 0.2, side: THREE.DoubleSide };   for (const [s, f] of [[sec[0], 1], [sec[n], -1]]) { const p = [s[2][0] + 5, s[2][1]], q = s[0], l = Math.hypot(p[0] - q[0], p[1] - q[1]); f > 0 ? wall(p, q, HC + 3, 0, l, 4) : wall(q, p, HC + 3, 0, l, 4); const ry = Math.atan2(q[0] - p[0], q[1] - p[1]); for (const y of [8, 15.5, 23]) addBox((p[0] + q[0]) / 2, L + y - 0.2, (p[1] + q[1]) / 2, 1.2, 0.5, l, rib, { collide: false, rotY: ry });
+    const E = []; for (let k = 0; k <= S; k++) E.push(vault(s, k)); const P = []; for (let k = 0; k < S; k++) { const a = E[k], b = E[k + 1]; for (const [x, y, z] of [[a[0], HC + 2, a[2]], a, b, [a[0], HC + 2, a[2]], b, [b[0], HC + 2, b[2]]]) P.push(x, L + y, z); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.computeVertexNormals(); G.staticRoot.add(new THREE.Mesh(g, mat('yaend', ec))); }
+  const put = (P, U, m, up) => { if (!P.length) return; const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.computeVertexNormals(); if (up && g.attributes.normal.getY(3) < 0) { const p = g.attributes.position, u = g.attributes.uv; for (let i = 0; i < p.count; i += 3) { const a = [p.getX(i), p.getY(i), p.getZ(i), u.getX(i), u.getY(i)]; p.setXYZ(i, p.getX(i + 1), p.getY(i + 1), p.getZ(i + 1)); u.setXY(i, u.getX(i + 1), u.getY(i + 1)); p.setXYZ(i + 1, a[0], a[1], a[2]); u.setXY(i + 1, a[3], a[4]); } g.computeVertexNormals(); } const e = new THREE.Mesh(g, m); e.castShadow = up !== 2; e.receiveShadow = true; G.staticRoot.add(e); };
+  put(W, WU, tm); put(C, CU, yaTeal(), 1); put(V, VU, yaVault(), 1); put(GP, GU, mat('t2glass'), 2);
+  /* the raised rims either side of the vault, the long row of vents on the concourse */
+  for (let i = 0; i < n; i++) for (const [k, w, h, m, y] of [[1, 1.6, 1.4, rib, HC + 3.6], [2, 2, 0.8, rib, HI - 0.2]]) { const a = sec[i][k], b = sec[i + 1][k], l = Math.hypot(b[0] - a[0], b[1] - a[1]); addBox((a[0] + b[0]) / 2, L + y, (a[1] + b[1]) / 2, w, h, l + 0.5, m, { collide: false, rotY: Math.atan2(b[0] - a[0], b[1] - a[1]) }); }
+  for (let i = 1; i < n; i += 3) { const p = conc(sec[i], 3), a = -1 + 2 * i / n; if (Math.abs(p[2] - T2.z) < 34) continue; addBox(p[0], L + p[1] - 0.3, p[2], 3, 1.7, 12, mat('gseS', { color: 0xa9afb3, rough: 0.35, metal: 0.5 }), { collide: false, rotY: -a * YA.end }); }
+}
+/* the landside: roads in the hollow of the crescent, the transport centre with its two arms, car parks, gardens, trees */
+function yaLandside() {
+  const L = YG.land, X = YA.lx, Z = YA.zc, side = mat('ytside', { map: 'ytside', rough: 0.88 }), pv = mat('ytpave', { map: 'ytpave', rough: 0.9 }), gr = mat('ytgrass', { map: 'grass', color: 0xffffff, rough: 1 }), park = mat('yapark', { map: 'yapark', rough: 0.9 }), wh = mat('yatw', { color: 0xdfe1df, rough: 0.6 }), silver = mat('ygsilver', { color: 0xc9cfd4, rough: 0.25, metal: 0.55 }); G.yaRoads = [];
+  ytFlat(X - 40, Z, 480, 620, gr, 0.02, { tu: 9, tv: 9 });
+  /* the boulevard of the town comes round the crescent's tip, along its hollow and out the other side; the raised road's two ramps run down into it */
+  const main = [[-812, -1291], [-822, -1262], [-862, -1222], [-898, -1172], [-896, -1100], [-862, -1020], [-840, -940], [-836, -900], [-840, -860], [-862, -780], [-896, -700], [-900, -640], [-900, -596]]; yaRoad(main, 21, pv, 0.07); yaRoad(main, 15, side, 0.24); G.yaRoads = G.yaRoads.filter((q) => q[2] > 11);
+  const F = T2.F3 - L - 0.13; for (const s of [-1, 1]) yaRoad([[-776, Z + s * 163, F], [-779, Z + s * 185, F], [-792, Z + s * 215, F * 0.86], [-822, Z + s * 246, F * 0.55], [-862, Z + s * 262, F * 0.2], [-892, Z + s * 266, 0.05]], 18, side, 0.13, { deck: true });
+  yaRoad([[-896, -1100], [-960, -1110], [-1090, -1112], [-1190, -1080], [-1216, -900], [-1190, -720], [-1090, -688], [-960, -690], [-896, -700]], 14, side, 0.1); yaRoad([[-1000, -1111], [-1002, -1010]], 9, side, 0.11); yaRoad([[-1000, -689], [-1002, -790]], 9, side, 0.11);
+  /* car parks */
+  const lots = [[-1050, -1062, 84, 76], [-945, -1062, 60, 72], [-1150, -1020, 80, 108], [-1050, -738, 84, 76], [-945, -738, 60, 72], [-1150, -780, 80, 108], [-1150, -900, 80, 108]]; for (const [x, z, w, d] of lots) { ytFlat(x, z, w, d, park, 0.09, { tu: 40, tv: 36 }); for (let i = 0; i < w * d / 170; i++) { const q = (Math.floor(rand(0, d / 36))) * 36 - d / 2 + pick([4.5, 9.5, 22.5, 27.5, 14.5, 32.5].slice(0, 6)); if (q > d / 2 - 3) continue; carProp(x - w / 2 + 1.25 + Math.floor(rand(0, w / 2.5 - 1)) * 2.5, z + q, pick([0, Math.PI]) + rand(-0.04, 0.04), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94, 0x28344e, 0xf2f2f2, 0x6e1e1e]), rnd() < 0.2, rnd() < 0.06); } }
+  /* the transport centre: a silver ray, its nose to the terminal, and the two long tubes of its arms; walkways across to the hall */
+  { const put = (g, x, y, z, ry, m = silver) => { const e = new THREE.Mesh(g, m); e.position.set(x, L + y, z); e.rotation.y = ry; e.castShadow = e.receiveShadow = true; G.staticRoot.add(e); }, g = new THREE.SphereGeometry(1, 48, 16, 0, TAU, 0, Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = lerp(0.42, 1.12, smooth(clamp((1 - x) / 1.7, 0, 1))); p.setXYZ(i, x * 58, y * 25 * (0.75 + 0.25 * Math.cos(z * 5)), z * 46 * k); } g.computeVertexNormals(); put(g, X, 5, Z, 0);
+    const gl = mat('ygglass', { map: 'ygGlass', color: 0xb8cad8, rough: 0.15, metal: 0.4 }); { const c = new THREE.CylinderGeometry(1, 1, 5.6, 48, 1, true), q = c.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i), k = lerp(0.42, 1.12, smooth(clamp((1 - x) / 1.7, 0, 1))); q.setXYZ(i, x * 56, q.getY(i), q.getZ(i) * 44 * k); } c.computeVertexNormals(); put(c, X, 2.8, Z, 0, gl); }
+    for (let i = 0; i < 5; i++) { const x = -34 + i * 15, e = new THREE.TorusGeometry(1, 0.05, 4, 26, 2.1), k = lerp(0.42, 1.12, smooth(clamp((1 - x / 58) / 1.7, 0, 1))), c = Math.sqrt(1 - (x / 58) ** 2); e.rotateZ(Math.PI / 2 - 1.05); e.scale(46 * k * c, 25 * c * 0.98, 30); e.rotateY(Math.PI / 2); put(e, X + x, 5.2, Z, 0, mat('yaskyb', { color: 0x4a7488, rough: 0.2, metal: 0.4 })); }
+    for (const s of [-1, 1]) { const a = 0.5, l = 128, cx = X - 22 + Math.sin(a) * -l / 2 * 0.62, cz = Z + s * (34 + Math.cos(a) * l / 2), t = new THREE.CylinderGeometry(8.5, 6.5, l, 18, 1, false, 0, Math.PI); t.rotateZ(Math.PI / 2); t.rotateY(Math.PI / 2); put(t, cx, 3.2, cz, s * -0.34, silver); addBox(cx, L, cz, 13, 3.4, l * 0.98, gl, { collide: false, tile: 8, rotY: s * -0.34 });
+      const w0 = [X + 40, Z + s * 14], w1 = [-795, Z + s * 40], wl = Math.hypot(w1[0] - w0[0], w1[1] - w0[1]), ry = Math.atan2(w1[0] - w0[0], w1[1] - w0[1]); addBox((w0[0] + w1[0]) / 2, L + 5.2, (w0[1] + w1[1]) / 2, 5, 3.6, wl, silver, { collide: false, rotY: ry }); addBox((w0[0] + w1[0]) / 2, L + 6.2, (w0[1] + w1[1]) / 2, 5.1, 1.6, wl - 1, gl, { collide: false, rotY: ry, tile: 8 }); for (const k of [0.2, 0.42, 0.86]) addBox(lerp(w0[0], w1[0], k), L, lerp(w0[1], w1[1], k), 1.2, 5.2, 1.2, wh, { collide: false }); }
+    addCollider(X - 56, L, Z - 46, X + 50, L + 22, Z + 46, {}); ygSmoke(X - 26, L + 24, Z - 14, { w: 32, h: 400 }); }
+  { const wm = mat('ygpond', { color: 0x58707a, rough: 0.15, metal: 0.3 }), ponds = [[-1232, -1120, 14, 40], [-1236, -690, 16, 46]]; for (const [x, z, a, b] of ponds) { const g = new THREE.CircleGeometry(1, 36); g.rotateX(-Math.PI / 2); g.scale(a, 1, b); const e = new THREE.Mesh(g, wm); e.position.set(x, L + 0.25, z); G.staticRoot.add(e); }
+    const R = G.yaRoads, S1 = []; for (let i = 0; i <= 30; i++) S1.push(yaSec(-1 + i / 15)); const ok = (x, z) => !(x > -812 && z < -590 && z > -1240) && !R.some(([a, b, r]) => Math.abs(a - x) < r + 2 && Math.abs(b - z) < r + 2 && Math.hypot(a - x, b - z) < r + 1.5) && !lots.some(([a, b, w, d]) => Math.abs(x - a) < w / 2 + 2 && Math.abs(z - b) < d / 2 + 2) && !(Math.abs(x - X) < 66 && Math.abs(z - Z) < 60) && !(x < X && x > X - 74 && Math.abs(z - Z) < 160) && !(x > X && x < -780 && Math.abs(z - Z) < 48) && !S1.some(([o, , q]) => Math.abs(z - (o[1] + q[1]) / 2) < 24 && x > q[0] - 5) && !ponds.some(([a, b, c, d]) => Math.hypot((x - a) / (c + 2), (z - b) / (d + 2)) < 1);
+    for (let i = 0; i < 2100; i++) { const x = rand(-1270, -780), z = rand(-1288, -592); if (ok(x, z)) ytTree(x, z, rand(0.8, 1.35)); } for (const [a, b, r] of R) if (r > 9) for (const s of [-1, 1]) { const x = a + s * (r + 2.4); if (ok(x, b) && rnd() < 0.85) ytTree(x, b, rand(0.75, 1)); } } G.yaRoads = null;
+}
+function yaAirport() {
+  yaTex(); mat('ytgrass', { map: 'grass', color: 0xffffff, rough: 1 }).color.setRGB(2.9, 2.75, 1.65); ytPaveTex(); const L = YG.land, wh = mat('ygwhite', { color: 0xdfe1e2, rough: 0.6 });
+  yaCrescent();
+  /* the other finger, and its round head */
+  { const P = []; for (let i = 0; i <= 13; i++) P.push([-646 + i * 9.4, YA.p2, i > 9 ? 16 + (i - 9) * 1.3 : 16]); for (let i = 1; i <= 7; i++) { const a = i / 7 * Math.PI / 2 * 0.97; P.push([-523.8 + Math.sin(a) * 21, YA.p2, Math.cos(a) * 21.2]); } yaArm(P, 14, 3.4, yaTeal()); }
+  /* ours: the round head is a canopy on columns over the doors to the apron */
+  { const g = new THREE.CylinderGeometry(18.6, 18.6, 1, 30, 1, false, 0, Math.PI); addMesh(g, yaTeal(), T2.px1 - 0.2, L + 15.4, T2.z); const e = new THREE.CylinderGeometry(18.9, 18.9, 1.5, 30, 1, true, 0, Math.PI); addMesh(e, mat('yarib', { color: 0xe2e5e6, rough: 0.5 }), T2.px1 - 0.2, L + 15.2, T2.z); for (const [a, r] of [[0.12, 16.5], [0.72, 16.5], [Math.PI - 0.72, 16.5], [Math.PI - 0.12, 16.5]]) { const x = T2.px1 + Math.sin(a) * r, z = T2.z + Math.cos(a) * r; addMesh(new THREE.CylinderGeometry(0.4, 0.5, 14.8, 14), wh, x, L + 7.4, z); addCollider(x - 0.5, L, z - 0.5, x + 0.5, L + 14, z + 0.5, {}); } addCollider(T2.px1, L + 14.8, T2.z - 18, T2.px1 + 18, L + 16.2, T2.z + 18, {}); }
+  yaTower(YA.tx, YA.tz);
+  /* the aircraft on their stands: two finger piers' sides, and nose in to the crescent's outer face (angle) */
+  const A = [['ke', -552, T2.z, 1, {}], ['oz', -556, T2.z, -1, { burnt: true, fire: true }], ['dl', -588, YA.p2, -1, {}], ['ke', -556, YA.p2, 1, { fire: true }], ['tw', 0.47], ['lj', 0.66], ['oz', -0.47], ['jj', -0.66, 0, 0, { burnt: true, fire: true, broken: true }]].map(([al, a, z, q, o = {}]) => z ? { al, o, wx: a, wz: z + q * 16.4, dx: 0, dz: q } : { al, o, wx: YA.cx + Math.cos(a) * (YA.r1 + 1), wz: YA.zc - Math.sin(a) * (YA.r1 + 1), dx: Math.cos(a), dz: -Math.sin(a) });
+  for (const { al, o, wx, wz, dx, dz } of A) { const x = wx + dx * 42.5, z = wz + dz * 42.5, yaw = Math.atan2(dx, dz), ra = yaw; ygAirliner(x, z, yaw, Object.assign({ al }, o)); if (o.broken) continue; for (const [t, m, up] of [[0.6, 'ytblk', 0.03], [0.3, 't2line', 0.036]]) addBox(x + dx * 8, L + up, z + dz * 8, t, 0.012, 86, mat(m, { color: m === 'ytblk' ? 0x2a2a2b : 0xd9a81c, rough: 0.8 }), { collide: false, cast: false, rotY: ra });
+    const lx = -dz, lz = dx; /* her left hand side */ yaBridge(wx + lx * 14, wz + lz * 14, { x, z, yaw }); yaGse('tug', x - lx * 13 - dx * 32, z - lz * 13 - dz * 32, yaw + 0.2, { cover: false }); yaGse(pick(['belt', 'uld', 'lift']), x - lx * 9 - dx * 14, z - lz * 9 - dz * 14, yaw + 1.4, { cover: false }); }
+  for (const [al, x, z, yaw, o] of [['jj', -560, -1176, -Math.PI / 2, {}], ['tw', -476, -1168, -Math.PI / 2, { burnt: true, fire: true }]]) ygAirliner(x, z, yaw, Object.assign({ al }, o));
+  ygSmoke(-715, L + 37, -812, { w: 36, h: 420, flames: 9 }); addEmitter(v3(-712, L + 38, -870), 'fire', 2.6, 16); addEmitter(v3(-742, L + 37, -760), 'fire', 2.6, 16); ygSmoke(-556, L + 6, -1058, { w: 20, h: 300, flames: 5 }); ygSmoke(-690, L + 6, -628, { w: 20, h: 300, flames: 5 });
+  /* the paving: the apron, the lane, links across the grass to the taxiway beside the runway */
+  const w = YA.ax1 - YA.ax0, ap = ytApronMat(), tx = ytTaxiMat(), F = { collide: false, cast: false }; addBox((YA.ax0 + YA.ax1) / 2, L - 0.02, (YA.az0 + YA.az1) / 2, w, 0.05, YA.az0 - YA.az1, ap, Object.assign({ tile: 30 }, F));
+  addBox(-425, L + 0.012, -900, 23, 0.03, 690, tx, Object.assign({ tile: 10 }, F)); const y = mat('t2line', { color: 0xd9a81c, rough: 0.8 }); addBox(-425, L + 0.03, -900, 0.3, 0.02, 686, y, F); for (const z of [-700, -1100]) { addBox(-320, L - 0.005, z, 101, 0.04, 23, tx, Object.assign({ tile: 10 }, F)); addBox(-347, L + 0.03, z, 156, 0.02, 0.3, y, F); } for (const [x, z] of [[-215, -760], [-215, -1240]]) addBox(x, L - 0.005, z, 88, 0.04, 23, tx, Object.assign({ tile: 10 }, F));
+  /* the north side: cargo sheds; the south side: the airlines' big hangars under the hills */
+  yaHangar(-655, -1252, 74, 30, 15, { face: 1, open: 2, sign: '화물터미널 CARGO' }); yaHangar(-570, -1252, 74, 30, 15, { face: 1 }); yaHangar(-478, -1252, 84, 30, 17, { face: 1, open: 4, sign: 'KOREAN AIR CARGO', bg: '#3fb1e6' }); yaHangar(-404, -1254, 40, 26, 12, { face: 1 });
+  yaHangar(-590, -556, 88, 54, 26, { face: -1, open: 3, sign: 'KOREAN AIR', bg: '#3fb1e6' }); yaHangar(-492, -556, 84, 54, 24, { face: -1, sign: 'ASIANA AIRLINES', col: '#5a5a60' }); ygSmoke(-492, L + 26, -552, { w: 22, h: 300, flames: 5 });
+  for (const [k, x, z, r] of [['uld', -640, -1226, 1.57], ['uld', -560, -1224, 1.5], ['lift', -500, -1222, 0.2], ['cart', -600, -1216, 1.2], ['tug', -506, -1134, 0.7], ['cart', -618, -926, 0], ['cart', -616, -872, 0], ['uld', -622, -900, 0.1], ['belt', -606, -896, 0.3], ['tug', -502, -912, 1.2], ['cart', -514, -884, 0.4], ['uld', -486, -790, 0.2], ['cart', -480, -826, 0.6], ['lift', -540, -640, 1]]) yaGse(k, x, z, r, { cover: false });
+  for (let z = -1240; z < -620; z += 62) addBox(-380, L, z, 0.5, 26, 0.5, wh, { collide: false }), addBox(-380, L + 25.4, z, 0.5, 0.8, 5, mat('yalamp', { color: 0xf0eee0, rough: 0.4, emissive: 0xfff0d0, ei: 0.4 }), { collide: false });
+  for (let i = 0; i < 150; i++) ytTree(rand(-700, -370), rand(-1274, -1290), rand(0.8, 1.3)); yaLandside();
+}
+
+/* ================= 영종국제도시 and the airport's paving (2026-12-24, rebuilt after the user's photograph) =================
+   The photograph: one dead-straight boulevard running out to the strait between two belts of trees, apartment estates laid out in
+   blocks on both sides of it, each estate in its own colours with its own lawns, paths and playground, the shops gathered at the
+   crossings. The gunship flies along the boulevard's right-hand side and looks out over the left one.
+     boulevard x YT.x (30 m of road, trees out to 38 m) | crossings at YT.cross | estates of 150 x 150 m at YT.cols x YT.rows
+     right of it, under the helicopter: the shopping street, the school, the park (nothing over 25 m) */
+const YT = { x: -812, z0: -1290, z1: -2085, cross: [-1392, -1564, -1736, -1908], rows: [-1478, -1650, -1822, -1994], left: [-930, -1102, -1274], right: [-548, -376], east: [340, 512, 684], S: 150, sam: [] };
+/* wall look (YGA), gable colour, roof colour, floors; one per estate */
+const YT_LOOK = [[0, 0x5c6b7c, 0xdfe3e6, 'V'], [3, 0x9a7a5e, 0xe8e4da, 'V'], [2, 0x3f5c70, 0xc9ced2, 'L'], [1, 0x86705c, 0xe6ddcc, 'V'], [4, 0x39485c, 0xb9bec4, 'L'], [3, 0x55706a, 0xe9ece6, 'V']];
+const YT_SHOPS = ['영종 약국', '하늘도시 내과', '바른 치과', '운서 부동산', '편의점 24', '하늘 치킨', '카페 바다', '영종 마트', '태권도', '피아노 학원', '수학 전문', '영어 학원', '세탁소', '꽃집', '분식나라', '안경원', '미용실', '헬스 PT', '정형외과', '한의원', '스터디카페', '노래연습장', '돼지갈비', '해물칼국수', '문구점', '빵굽는집', '소아과', '동물병원', 'PC방', '당구장', '횟집', '국밥'];
+
+function ytTex() {
+  if (TX.ytroad) return; const px = (t, a = 16) => { t.anisotropy = a; return t; };
+  /* the boulevard: 30 m across, 20 m along; four lanes each way */
+  TX.ytroad = px(canvasTex(1024, 1024, (c, w, h) => { noiseFill(c, w, h, '#6b6c6d', 0.07, 26000, 2); const m = w / 30;
+    for (let i = 0; i < 8; i++) { const x = (i < 4 ? 1.8 + i * 3.35 : 16.5 + (i - 4) * 3.35) * m; for (const q of [0.75, 2.45]) { const g = c.createLinearGradient(x + (q - 0.45) * m, 0, x + (q + 0.45) * m, 0); g.addColorStop(0, 'rgba(20,20,22,0)'); g.addColorStop(0.5, 'rgba(20,20,22,.2)'); g.addColorStop(1, 'rgba(20,20,22,0)'); c.fillStyle = g; c.fillRect(x + (q - 0.45) * m, 0, 0.9 * m, h); } }
+    c.fillStyle = 'rgba(40,40,42,.3)'; c.fillRect(6.2 * m, 300, 2.6 * m, 210); c.fillRect(20.4 * m, 690, 1.8 * m, 260); /* patches */
+    c.fillStyle = '#d8d6ce'; for (const s of [-1, 1]) for (let i = 1; i < 4; i++) for (const y of [0, h / 2]) c.fillRect((15 + s * (0.55 + i * 3.35)) * m - 3, y + 60, 6, h * 0.24);
+    for (const x of [1.2, 28.8]) c.fillRect(x * m - 3, 0, 6, h); c.fillStyle = '#2f62b4'; for (const x of [4.95, 25.05]) c.fillRect(x * m - 11, 0, 5, h); /* the bus lane */
+    c.fillStyle = '#d9a322'; for (const x of [14.75, 15.25]) c.fillRect(x * m - 3, 0, 6, h); c.fillStyle = '#8f8d88'; for (const x of [0, w - 0.4 * m]) c.fillRect(x, 0, 0.4 * m, h); }));
+  /* a side street: 14 m across, 20 m along */
+  TX.ytside = px(canvasTex(512, 512, (c, w, h) => { noiseFill(c, w, h, '#6e6f70', 0.07, 9000, 2); const m = w / 14; c.fillStyle = '#d9a322'; c.fillRect(w / 2 - 3, 0, 6, h); c.fillStyle = '#d8d6ce'; for (const x of [0.7, 13.3]) c.fillRect(x * m - 2, 0, 4, h); for (const x of [3.7, 10.3]) c.fillRect(x * m - 2, 30, 4, h * 0.4); c.fillStyle = '#918f8a'; for (const x of [0, w - 0.4 * m]) c.fillRect(x, 0, 0.4 * m, h); }), 8);
+  TX.ytside0 = px(canvasTex(512, 512, (c, w, h) => { noiseFill(c, w, h, '#6b6c6d', 0.07, 9000, 2); }), 8);
+  /* block paving for the pavements */
+  TX.ytpave = px(canvasTex(512, 512, (c, w, h) => { c.fillStyle = '#8d8981'; c.fillRect(0, 0, w, h); for (let y = 0; y < 32; y++) for (let x = -1; x < 16; x++) { const v = randi(-14, 12), r = y % 8 === 0 ? 14 : 0; c.fillStyle = `rgb(${146 + v + r},${140 + v},${130 + v - r})`; c.fillRect(x * 32 + (y % 2) * 16 + 1, y * 16 + 1, 30, 14); } }), 8);
+  /* shop buildings: one floor by 12 m, a ribbon of windows between tiled bands; and the shop fronts on the ground */
+  TX.ytshop = canvasTex(1024, 307, (c, w, h) => { noiseFill(c, w, h, '#c9c5bc', 0.04, 5000, 2); c.strokeStyle = 'rgba(80,76,70,.28)'; for (let x = 0; x < w; x += 51.2) c.strokeRect(x, -2, 51.2, h + 4); c.fillStyle = 'rgba(60,56,50,.35)'; c.fillRect(0, h - 6, w, 6);
+    for (const [x, y, ww, hh] of FACADE.ytshop.win) { c.fillStyle = `rgb(${randi(50, 80)},${randi(72, 98)},${randi(92, 116)})`; c.fillRect(x, y, ww, hh); c.fillStyle = '#d4d8da'; for (const q of [0, 0.333, 0.667, 1]) c.fillRect(Math.round(x + clamp(q * ww - 3, 0, ww - 6)), y, 6, hh); c.fillRect(x, y, ww, 5); c.fillRect(x, y + hh - 5, ww, 5); c.fillRect(x, y + hh * 0.72, ww, 4); } });
+  TX.ytfront = canvasTex(1024, 341, (c, w, h) => { c.fillStyle = '#75716a'; c.fillRect(0, 0, w, h); for (let i = 0; i < 4; i++) { const x = i * 256; const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2a363e'); g.addColorStop(1, '#4c5c66'); c.fillStyle = g; c.fillRect(x + 12, 60, 232, h - 72); if (i === 2) { for (let y = 60; y < h - 12; y += 9) { c.fillStyle = '#9b9ea0'; c.fillRect(x + 12, y, 232, 7); } continue; } c.fillStyle = 'rgba(255,224,170,.22)'; c.fillRect(x + 30, 100, randi(60, 150), 120); c.fillStyle = '#c3c7c9'; for (const q of [12, 88, 164, 239]) c.fillRect(x + q, 60, 5, h - 72); c.fillRect(x + 12, 60, 232, 5); } c.fillStyle = '#b9b4a9'; c.fillRect(0, 0, w, 14); });
+  /* 32 shop signs in one sheet: 4 across, 8 down */
+  TX.ytsign = canvasTex(1024, 1024, (c, w, h) => { YT_SHOPS.forEach((n, i) => { const x = (i % 4) * 256, y = Math.floor(i / 4) * 128, bg = YG_SIGNC[(i * 5 + Math.floor(i / 4)) % YG_SIGNC.length], inv = i % 3 === 1; c.fillStyle = inv ? '#eeece6' : bg; c.fillRect(x, y, 256, 128); c.fillStyle = inv ? bg : '#ffffff'; c.font = signFont(60, n.length); c.textAlign = 'center'; c.textBaseline = 'middle'; const k = Math.min(1, 226 / c.measureText(n).width); c.save(); c.translate(x + 128, y + 66); c.scale(k, 1.25); c.fillText(n, 0, 0); c.restore(); }); });
+  /* the lettering on the gable walls: the 32 block numbers over the 8 estates' names */
+  TX.ytnum = canvasTex(1024, 512, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#f4f3ee'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = signFont(56, 0); for (let i = 0; i < 32; i++) c.fillText(101 + i, (i % 8) * 128 + 64, Math.floor(i / 8) * 64 + 35); c.font = signFont(58, 0); YG_BRANDS.forEach((n, i) => c.fillText(n, (i % 4) * 256 + 128, 256 + Math.floor(i / 4) * 128 + 66)); });
+  for (const k of ['A', 'B']) TX['ytlot' + k] = px(canvasTex(1536, 1536, (c, w) => ytLotDraw(c, w, k)), 8);
+}
+FACADE.ytshop = { px: [1024, 307], win: [[28, 52, 296, 176], [364, 52, 296, 176], [700, 52, 296, 176]], frame: 3, depth: 0.28, reveal: 0xa9a59c, room: [3, 1, 6], tileM: [12, 3.6], tile: [12, 3.6] };
+
+/* ---------------- the estates ----------------
+   towers of a lot: [u, v, turn, kind, floors over the estate's own]; u towards the boulevard, v along it.
+   S a slab 38 long, V two slabs opened to the south, L a slab with a short wing */
+const YT_LOT = {
+  A: [[45, 44, 0, 'S', 0], [45, -1, 0, 'S', 0], [45, -46, 0, 'S', 0], [-6, 24, 0, 'V', 6], [-6, -26, 0, 'V', 7], [-55, 42, Math.PI / 2, 'S', 9], [-55, -4, Math.PI / 2, 'S', 7], [-46, -58, 0, 'S', 8]],
+  B: [[46, 46, 0.6, 'S', 0], [46, -2, 0.6, 'V', 3], [44, -50, 0.6, 'S', 1], [-2, 50, 0.6, 'L', 2], [-2, -50, 0.6, 'S', 4], [-48, 46, 0.6, 'S', 2], [-50, -2, 0.6, 'V', 5], [-48, -50, 0.6, 'S', 1]] };
+/* the ground of a lot from above: lawns, the ring road with parked cars, paths, a playground, a court, a pond. u right, v down */
+function ytLotDraw(c, w, k) {
+  const m = w / YT.S, X = (u) => (u + YT.S / 2) * m, R = (x, y, ww, hh, col) => { c.fillStyle = col; c.fillRect(X(x), X(y), ww * m, hh * m); };
+  noiseFill(c, w, w, '#5c6a3a', 0.09, 60000, 4); for (let i = 0; i < 260; i++) { c.fillStyle = pick(['rgba(122,116,70,.16)', 'rgba(46,62,30,.2)', 'rgba(96,110,52,.2)']); c.beginPath(); c.ellipse(rand(0, w), rand(0, w), rand(10, 60), rand(8, 34), rand(0, 3), 0, TAU); c.fill(); }
+  const road = '#77787a', path = '#b3a994'; c.fillStyle = '#a39f95'; c.fillRect(0, 0, w, 2.4 * m); c.fillRect(0, w - 2.4 * m, w, 2.4 * m); c.fillRect(0, 0, 2.4 * m, w); c.fillRect(w - 2.4 * m, 0, 2.4 * m, w);
+  /* the garden in the middle: winding paths */
+  c.strokeStyle = path; c.lineCap = 'round'; c.lineWidth = 2.6 * m; const wind = (P) => { c.beginPath(); c.moveTo(X(P[0]), X(P[1])); for (let i = 2; i < P.length; i += 4) c.quadraticCurveTo(X(P[i]), X(P[i + 1]), X(P[i + 2]), X(P[i + 3])); c.stroke(); };
+  const T = YT_LOT[k]; wind([20, 70, 28, 30, 16, 2, 8, -30, 20, -70]); wind([-72, 14, -30, 26, -4, 2, 30, -20, 72, -22]); wind([-34, 66, -26, 20, -36, -20, -30, -50, -20, -72]);
+  /* the ring road and the bays along it, each with or without a car in it */
+  const L = k === 'A' ? 69 : 66; c.strokeStyle = road; c.lineWidth = 5.5 * m; c.strokeRect(X(-L), X(k === 'A' ? -57 : -L), 2 * L * m, (k === 'A' ? 114 : 2 * L) * m); if (k === 'A') { R(19, -57, 5.5, 114, road); }
+  const cars = ['#e6e6e4', '#2b2c30', '#8d9196', '#f2f2f0', '#5b1f1f', '#28344e', '#b9bcbe'], bays = (u, v, n, vert) => { for (let i = 0; i < n; i++) { const a = vert ? u : u + i * 2.6, b = vert ? v + i * 2.6 : v, bw = vert ? 5 : 2.6, bh = vert ? 2.6 : 5; R(a, b, bw, bh, '#6b6c6e'); c.strokeStyle = '#d5d3cc'; c.lineWidth = 0.14 * m; c.strokeRect(X(a), X(b), bw * m, bh * m); if (rnd() < 0.62) { R(a + 0.45, b + 0.4, bw - 0.9, bh - 0.8, pick(cars)); vert ? R(a + 1.5, b + 0.6, 0.8, bh - 1.2, '#1c232a') : R(a + 0.6, b + 1.5, bw - 1.2, 0.8, '#1c232a'); } } };
+  bays(-66, -24, 12, true); bays(-66, 22, 10, true); if (k === 'A') { bays(24.6, 12, 7, true); bays(24.6, -34, 7, true); bays(-40, 51, 9, false); } else { bays(61 - 5, 18, 8, true); bays(-22, -63, 14, false); bays(-24, 58, 12, false); }
+  /* a pale apron round every tower */
+  for (const [u, v, r, kind] of T) { c.save(); c.translate(X(u), X(v)); c.rotate(-r); c.fillStyle = '#aaa69b'; if (kind === 'V') for (const s of [-1, 1]) { c.save(); c.rotate(-s * 0.5); c.fillRect(s > 0 ? -5 * m : -25 * m, -9 * m, 30 * m, 18 * m); c.restore(); } else c.fillRect(-21 * m, -9.5 * m, 42 * m, 19 * m); c.restore(); }
+  /* the playground, the court, the pond */
+  const [pu, pv] = k === 'A' ? [-30, 2] : [0, 2]; for (const [a, b, r, col] of [[0, 0, 9, '#c7703c'], [-5, 5, 6, '#d8b24a'], [5, -4, 5, '#4f86a8'], [1, 1, 3, '#e6ddc8']]) { c.fillStyle = col; c.beginPath(); c.arc(X(pu + a), X(pv + b), r * m, 0, TAU); c.fill(); }
+  if (k === 'B') { R(-30, -14, 15, 26, '#3f6f58'); c.strokeStyle = '#e8e6de'; c.lineWidth = 0.18 * m; c.strokeRect(X(-29), X(-13), 13 * m, 24 * m); c.beginPath(); c.moveTo(X(-29), X(-1)); c.lineTo(X(-16), X(-1)); c.stroke(); c.fillStyle = '#4d6a74'; c.beginPath(); c.ellipse(X(24), X(20), 9 * m, 5 * m, 0.5, 0, TAU); c.fill(); c.strokeStyle = '#b9b3a4'; c.lineWidth = 0.8 * m; c.stroke(); }
+}
+const ytPlain = (name, color, rough = 0.8, metal = 0) => mat(name, { color, rough, metal });
+/* a flat piece of ground: w across, l along, turned r; uv in tiles of tu x tv metres (0: one picture over the whole of it) */
+function ytFlat(x, z, w, l, m, lift, o = {}) {
+  const g = new THREE.PlaneGeometry(w, l); g.rotateX(-Math.PI / 2); if (o.r) g.rotateY(o.r); const uv = g.attributes.uv; for (let i = 0; i < 4; i++) { let u = uv.getX(i), v = uv.getY(i); if (o.fx) u = 1 - u; if (o.fz) v = 1 - v; uv.setXY(i, o.cell ? o.cell[0] + u * o.cell[2] : o.tu ? u * w / o.tu : u, o.cell ? o.cell[1] + v * o.cell[3] : o.tv ? v * l / o.tv : v); }
+  if (!m.polygonOffset) { m.polygonOffset = true; m.polygonOffsetFactor = -lift * 24; m.polygonOffsetUnits = -lift * 40; } const e = new THREE.Mesh(g, m); e.position.set(x, (o.y ?? YG.land) + lift, z); e.receiveShadow = true; G.staticRoot.add(e); return e;
+}
+/* a lettered panel standing on a wall: one cell of a sheet */
+function ytPlate(x, y, z, w, h, ry, m, cell) { const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, cell[0] + uv.getX(i) * cell[2], cell[1] + uv.getY(i) * cell[3]); const e = new THREE.Mesh(g, m); e.position.set(x, y, z); e.rotation.y = ry; G.staticRoot.add(e); }
+/* one straight run of flats: walls, painted gables with the block's number and the estate's name, stair cores, roof */
+function ytWing(x, z, w, h, r, K, no, brand, o = {}) {
+  const [ti, gc, rc] = K, m = ygAptMat(ti), d = 14, y0 = YG.land, c = Math.cos(r), s = Math.sin(r), at = (a, b) => [x + a * c + b * s, z - a * s + b * c], N = { collide: false, rotY: r }, id = ygAptN++;
+  ygAptUv(addBox(x, y0, z, w, h, d, m, { tile: 1, rotY: r, collide: false }).geometry, ti, w, h, id, false);
+  if (Math.abs(Math.sin(2 * r)) < 0.05) { const a = Math.abs(c) > 0.5; addCollider(x - (a ? w : d) / 2, y0, z - (a ? d : w) / 2, x + (a ? w : d) / 2, y0 + h, z + (a ? d : w) / 2); } else { const n = Math.ceil(w / 8); for (let i = 0; i < n; i++) { const [a, b] = at(-w / 2 + (i + 0.5) * w / n, 0), q = 7.6; addCollider(a - q, y0, b - q, a + q, y0 + h, b + q); } } /* turned slabs: a chain of upright boxes, so a grenade is not stopped in the empty corners */
+  const gm = ytPlain('ytg' + gc, gc, 0.75), rm = ytPlain('ytr' + rc, rc, 0.7), num = ytNumMat(), st = ytPlain('ytstone', 0x7d776d, 0.85);
+  for (const q of [-1, 1]) { if (o.skip === q) continue; const [a, b] = at(q * (w / 2 + 0.08), 0); addBox(a, y0, b, 0.16, h + 0.8, d + 0.1, gm, N); const [e, f] = at(q * (w / 2 + 0.2), 0), ry = r + q * Math.PI / 2, n = no % 32, bi = brand % 8; ytPlate(e, y0 + h - 5, f, 8, 4, ry, num, [(n % 8) / 8, 1 - (Math.floor(n / 8) + 1) / 8, 1 / 8, 1 / 8]); ytPlate(e, y0 + h - 10.5, f, 11, 5.5, ry, num, [(bi % 4) / 4, 0.25 - Math.floor(bi / 4) * 0.25, 0.25, 0.25]); }
+  addBox(x, y0, z, w + 0.4, 3.1, d + 0.4, st, Object.assign({}, N)); /* the open ground floor's stone */
+  for (const q of w > 30 ? [-0.27, 0.27] : [0]) { const [a, b] = at(q * w, -d / 2 - 0.9); addBox(a, y0, b, 5.4, h + 3.4, 2.4, rm, N); addBox(...((t) => [t[0], y0 + 3, t[1]])(at(q * w, -d / 2 - 2.12)), 1.5, h - 3, 0.1, ytPlain('ytcore', 0x33424e, 0.25, 0.3), N); const [e, f] = at(q * w, -1.5); addBox(e, y0 + h, f, 6.4, 3.4, 6, rm, o.flat ? { rotY: r } : N); }
+  addBox(x, y0 + h, z, w + 0.5, 0.35, d + 0.5, rm, N); if (o.flat) return;
+  for (const q of [-1, 1]) { addBox(...((t) => [t[0], y0 + h, t[1]])(at(0, q * d / 2)), w, 1.2, 0.3, rm, N); addBox(...((t) => [t[0], y0 + h, t[1]])(at(q * w / 2, 0)), 0.3, 1.2, d, rm, N); }
+  if (no % 3 === 0) { const [a, b] = at(0, d / 2 - 0.4); addBox(a, y0 + h + 3.6, b, w * 0.9, 0.5, 2.6, gm, N); for (const q of [-0.4, -0.13, 0.13, 0.4]) addBox(...((t) => [t[0], y0 + h, t[1]])(at(q * w, d / 2 - 0.4)), 0.4, 3.6, 0.4, gm, N); } /* a pergola along the edge of the roof */
+}
+function ytNumMat() { return MATS.ytnum ||= new THREE.MeshStandardMaterial({ map: TX.ytnum, transparent: true, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2 }); }
+/* one estate. mx, mz mirror the plan; sams: which front slabs carry missiles */
+function ytEstate(cx, cz, k, i, o = {}) {
+  const mx = o.mx ?? 1, mz = o.mz ?? 1, K = YT_LOOK[i % YT_LOOK.length], base = o.fl ?? 19 + (i * 5) % 4; ytFlat(cx, cz, YT.S, YT.S, mat('ytlot' + k, { map: 'ytlot' + k, rough: 0.95 }), 0.03, { fx: mx < 0, fz: mz > 0 });
+  YT_LOT[k].forEach(([u, v, r, kind, up], n) => { const x = cx + mx * u, z = cz + mz * v, sam = o.sams && o.sams.includes(n), fl = Math.max(9, base + up + randi(-1, 2)), h = (sam ? 15 + (n * 2 + i) % 3 : fl) * YGA_FH, rr = r * mx * mz, no = i * 8 + n;
+    if (kind === 'V') for (const s of [-1, 1]) { const a = rr + s * 0.5 * (mz > 0 ? 1 : -1), c = Math.cos(a), q = Math.sin(a); ytWing(x + s * 11 * c, z - s * 11 * q, 26, h - (s > 0 ? 3 * YGA_FH : 0), a, K, no, i, { skip: -s }); }
+    else if (kind === 'L') { ytWing(x, z, 38, h, rr, K, no, i); const c = Math.cos(rr), q = Math.sin(rr); ytWing(x + 12 * c + 15 * q, z - 12 * q + 15 * c, 18, h - 4 * YGA_FH, rr + Math.PI / 2, K, no, i); }
+    else ytWing(x, z, 38, h, rr, K, no, i, { flat: sam });
+    if (sam) YT.sam.push([x + mx * 5, z, 38, 14, h, x]);
+    if (o.fire && n === o.fire) { addEmitter(v3(x, YG.land + h * 0.6, z + mz * 8), 'fire', 2.2, 14); addEmitter(v3(x, YG.land + h + 3, z), 'smoke', 4, 2); } });
+  if (o.trees === 0) return; const T = YT_LOT[k], free = (u, v) => !T.some(([a, b, r, kind]) => Math.hypot(u - a, v - b) < (kind === 'S' ? 22 : 26) && Math.abs((u - a) * Math.sin(r) + (v - b) * Math.cos(r)) < 13);
+  for (let n = 0; n < (o.trees ?? 60); n++) { const edge = n % 2, u = edge ? pick([-1, 1]) * rand(71, 74) : rand(-60, 60), v = edge ? rand(-73, 73) : rand(-54, 54); if (edge || free(u, v)) ytTree(edge && n % 4 === 1 ? cx + v : cx + mx * u, edge && n % 4 === 1 ? cz + u : cz + mz * v, rand(0.75, 1.15)); }
+}
+/* ---------------- trees: one shape, thousands of them, drawn by the cell ---------------- */
+function ytTree(x, z, s = 1) { (G.ytTrees ||= []).push([x, z, s]); }
+function ytTreesDone() {
+  const L = G.ytTrees; G.ytTrees = null; if (!L) return;
+  const P = [], N = [], C = [], put = (g, dx, dy, dz, sx, sy, sz, col, round) => { g = g.index ? g.toNonIndexed() : g; const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), e = p.getZ(i), j = round ? 1 + 0.16 * Math.sin(a * 7 + dx * 3) * Math.cos(e * 9 + b * 5 + dy) : 1; P.push(dx + a * sx * j, dy + b * sy * j, dz + e * sz * j); const l = Math.hypot(a, b, e) || 1; N.push(a / l, round ? b / l : 0, e / l); const t = round ? 0.62 + 0.38 * clamp(0.5 + b * 0.6, 0, 1) : 1; C.push(col[0] * t, col[1] * t, col[2] * t); } };
+  put(new THREE.CylinderGeometry(0.13, 0.2, 3, 5, 1, true), 0, 1.5, 0, 1, 1, 1, [0.3, 0.22, 0.16], false); const gr = [0.2, 0.27, 0.12]; put(new THREE.IcosahedronGeometry(1, 1), 0, 4.3, 0, 2.3, 1.9, 2.3, gr, true); put(new THREE.IcosahedronGeometry(1, 0), 1.3, 3.5, 0.7, 1.6, 1.2, 1.5, gr, true); put(new THREE.IcosahedronGeometry(1, 0), -1.1, 3.7, -0.9, 1.6, 1.3, 1.6, gr, true);
+  const g = new THREE.BufferGeometry(); for (const [n, a] of [['position', P], ['normal', N], ['color', C]]) g.setAttribute(n, new THREE.BufferAttribute(new Float32Array(a), 3)); const m = MATS.yttree ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 }), cells = new Map(), d = new THREE.Object3D(), col = new THREE.Color();
+  for (const t of L) { const k = Math.floor(t[0] / 230) + ',' + Math.floor(t[1] / 230); (cells.get(k) || cells.set(k, []).get(k)).push(t); }
+  for (const A of cells.values()) { const im = new THREE.InstancedMesh(g, m, A.length); A.forEach(([x, z, s], i) => { d.position.set(x, G.groundAt(x, z) - 0.05, z); d.rotation.set(0, rand(0, TAU), 0); d.scale.set(s, s * rand(0.85, 1.25), s); d.updateMatrix(); im.setMatrixAt(i, d.matrix); rnd() < 0.2 ? col.setRGB(1.75, 1.15, 0.95) : col.setRGB(rand(0.85, 1.2), rand(0.85, 1.15), rand(0.8, 1.1)); im.setColorAt(i, col); }); im.receiveShadow = true; im.computeBoundingSphere(); G.world.add(im); }
+}
+/* some of the boulevard's trees are alight, some are already black poles; the ones nearest our line, where they are seen */
+function ytBurnTrees() {
+  const L = G.ytTrees, ch = MT.trunk(), bk = ytPlain('ytchar', 0x17130f, 1); let n = 0;
+  for (let z = -1420; z > -1960; z -= rand(34, 58)) { const s = rnd() < 0.7 ? -1 : 1, x0 = YT.x + s * rand(22, 34); let bi = -1, bd = 90; L.forEach((t, i) => { const d = Math.hypot(t[0] - x0, t[1] - z); if (d < bd) { bd = d; bi = i; } }); if (bi < 0) continue; const [x, tz, q] = L[bi]; L.splice(bi, 1);
+    const y = G.groundAt(x, tz); addMesh(new THREE.CylinderGeometry(0.1 * q, 0.24 * q, 4.6 * q, 6), bk, x, y + 2.3 * q, tz); for (let i = 0; i < 6; i++) addMesh(new THREE.CylinderGeometry(0.03, 0.08 * q, 2.4 * q, 5), bk, x + Math.sin(i * 1.05) * 0.7 * q, y + (2.6 + i * 0.35) * q, tz + Math.cos(i * 1.05) * 0.7 * q, { rot: [Math.cos(i * 1.05) * 0.8, 0, -Math.sin(i * 1.05) * 0.8] });
+    if (n++ % 4 !== 3) { addEmitter(v3(x, y + 3.6 * q, tz), 'fire', 1.7, 14); if (n % 2) addEmitter(v3(x, y + 6 * q, tz), 'smoke', 2.6, 2.2); if (n % 3 === 1) ygSmoke(x, y + 5 * q, tz, { w: 7, h: 95, flames: 2, n: 8 }); } } void ch;
+}
+/* ---------------- shops ---------------- */
+function ytShopMat() { const m = mat('ytshop', { map: 'ytshop', rough: 0.6 }); if (!m.userData.facade) { m.userData.facade = { kind: 'ytshop', spec: FACADE.ytshop, mask: facadeMask('ytshop') }; facadeDepth(m); } return m; }
+/* a neighbourhood shop building: w along its front, d deep, fl floors over the shops; face: the way the front looks, 'x' or 'z' with a sign */
+function ytShops(x, z, w, d, fl, ax, dir) {
+  const y = YG.land, H = 4 + fl * 3.6, bw = ax === 'x' ? d : w, bd = ax === 'x' ? w : d, sm = MATS.ytsign ||= new THREE.MeshStandardMaterial({ map: TX.ytsign, emissive: 0xffffff, emissiveMap: TX.ytsign, emissiveIntensity: 0.22, roughness: 0.6 }), dk = ytPlain('ytstone', 0x7d776d, 0.85), rf = MT.concreteD(), N = { collide: false };
+  const uv = (e, tw, th, h) => { const q = e.geometry.attributes.uv, sp = [bd, bd, 0, 0, bw, bw]; for (let f = 0; f < 6; f++) { let U = 1e-6, V = 1e-6; for (let i = f * 4; i < f * 4 + 4; i++) { U = Math.max(U, q.getX(i)); V = Math.max(V, q.getY(i)); } for (let i = f * 4; i < f * 4 + 4; i++) f === 2 || f === 3 ? q.setXY(i, 0.005, 0.02) : q.setXY(i, q.getX(i) / U * Math.max(1, Math.round(sp[f] / tw)), q.getY(i) / V * h / th); } };
+  uv(addBox(x, y, z, bw, 4, bd, mat('ytfront', { map: 'ytfront', rough: 0.4, metal: 0.1 }), { tile: 1, collide: false }), 12, 4, 4); uv(addBox(x, y + 4, z, bw, fl * 3.6, bd, ytShopMat(), { tile: 1, collide: false }), 12, 3.6, fl * 3.6); addCollider(x - bw / 2, y, z - bd / 2, x + bw / 2, y + H, z + bd / 2);
+  addBox(x, y + 3.9, z, bw + 0.9, 0.25, bd + 0.9, dk, N); addBox(x, y + H, z, bw + 0.3, 0.3, bd + 0.3, rf, N); for (const s of [-1, 1]) { addBox(x + s * bw / 2, y + H, z, 0.3, 1.1, bd, dk, N); addBox(x, y + H, z + s * bd / 2, bw, 1.1, 0.3, dk, N); }
+  addBox(x + bw * 0.22, y + H, z - bd * 0.2, 4.5, 3, 4.5, dk, N); for (let i = 0; i < 4; i++) addBox(x - bw * 0.25 + (ax === 'x' ? 0 : i * 1.7), y + H + 0.3, z + bd * 0.1 + (ax === 'x' ? i * 1.7 : 0), 1.1, 1.3, 1.1, MT.metal(), N); addMesh(new THREE.CylinderGeometry(1.1, 1.1, 2, 12), ytPlain('yttank', 0xd9c23a, 0.6), x + bw * 0.22, y + H + 4, z - bd * 0.2);
+  const ry = ax === 'x' ? dir * Math.PI / 2 : dir > 0 ? 0 : Math.PI, off = (ax === 'x' ? bw : bd) / 2 + 0.12, n = Math.max(2, Math.round(w / 7)); let q = randi(0, 31);
+  for (let f = 0; f <= fl; f++) for (let i = 0; i < n; i++) { if (f && rnd() < 0.3) continue; q = (q + 5) % 32; const a = -w / 2 + (i + 0.5) * w / n, sw = Math.min(f ? 4.6 : 6, w / n - 0.5); ytPlate(ax === 'x' ? x + dir * (off + (f ? 0 : 0.4)) : x + a, y + (f ? 4 + (f - 1) * 3.6 + 3.2 : 3.45), ax === 'x' ? z + a : z + dir * (off + (f ? 0 : 0.4)), sw, f ? 1 : 1.15, ry, sm, [(q % 4) / 4 + 0.004, 1 - (Math.floor(q / 4) + 1) / 8 + 0.02, 0.242, 0.085]); }
+}
+/* the four blocks under the helicopter, right of the boulevard: shops, the school, shops, the park */
+function ytRight() {
+  const L = YG.land, x0 = -774, x1 = -640, xc = (x0 + x1) / 2, W = x1 - x0, pv = mat('ytpave', { map: 'ytpave', rough: 0.9 }), lot = mat('ytbay', { map: 'ytside0', color: 0xffffff, rough: 0.9 });
+  YT.rows.forEach((zc, r) => { if (r === 1) { /* the school: three wings round a yard, its dirt field with a track */
+      ytFlat(xc, zc, W, 150, mat('ytfield', { map: 'dirt', color: 0xffffff, rough: 1 }), 0.05, { tu: 9, tv: 9 }); for (const [x, z, w, d] of [[xc + 20, zc - 58, 76, 14], [x1 - 12, zc - 18, 14, 66]]) ytShops(x, z, w > d ? w : d, 14, 3, w > d ? 'z' : 'x', w > d ? 1 : -1);
+      const tr = ytPlain('yttrack', 0xa4553a, 0.95); { const g = new THREE.RingGeometry(27, 33, 48); g.rotateX(-Math.PI / 2); g.scale(1, 1, 1.45); const e = new THREE.Mesh(g, tr); e.position.set(xc - 18, L + 0.05, zc + 10); e.receiveShadow = true; G.staticRoot.add(e); } for (const s of [-1, 1]) { addBox(xc - 18, L, zc + 10 + s * 32, 7, 2.4, 0.12, MT.metal(), { collide: false }); } for (let z = zc - 70; z < zc + 72; z += 7) { ytTree(x0 + 3, z, 0.9); ytTree(x1 - 3, z, 0.9); } return; }
+    if (r === 3) { ytFlat(xc, zc, W, 150, mat('ytlotB', { map: 'ytlotB', rough: 0.95 }), 0.03); const g = new THREE.CircleGeometry(27, 36); g.rotateX(-Math.PI / 2); const e = new THREE.Mesh(g, mat('ygpond', { color: 0x58707a, rough: 0.15, metal: 0.3 })); e.position.set(xc, L + 0.06, zc); G.staticRoot.add(e); for (let i = 0; i < 210; i++) { const x = rand(x0 + 3, x1 - 3), z = rand(zc - 72, zc + 72); if (Math.hypot(x - xc, z - zc) > 33) ytTree(x, z, rand(0.8, 1.3)); } return; }
+    ytFlat(xc, zc, W, 150, pv, 0.03, { tu: 4, tv: 4 }); ytFlat(xc - 6, zc, 64, 112, lot, 0.05, { tu: 8, tv: 8 }); const w = ytPlain('ytline', 0xd8d6ce, 0.8); for (const c of [-30, -8, 14]) for (let i = 0; i < 26; i++) addBox(xc + c, L + 0.06, zc - 34 + i * 2.7, 5, 0.03, 0.16, w, { collide: false, cast: false }); for (let i = 0; i < 26; i++) carProp(xc + pick([-30, -8, 14]), zc - 34 + Math.floor(rand(0, 25)) * 2.7 + 1.35, pick([-1, 1]) * Math.PI / 2 + rand(-0.05, 0.05), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94, 0x28344e, 0xf2f2f2]), rnd() < 0.2, rnd() < 0.08);
+    for (let i = 0; i < 4; i++) { ytShops(x0 + 9.5, zc - 56 + i * 37, 34, 15, 2 + (i * 3 + r) % 4, 'x', -1); ytShops(x1 - 9.5, zc - 56 + i * 37, 34, 15, 3 + (i + r) % 3, 'x', 1); } for (const s of [-1, 1]) ytShops(xc, zc + s * 66, 60, 13, 3 + (r + (s > 0 ? 1 : 0)) % 3, 'z', s); });
+}
+/* ---------------- streets ---------------- */
+function ytStreets() {
+  const L = YG.land, big = mat('ytroad', { map: 'ytroad', rough: 0.88 }), side = mat('ytside', { map: 'ytside', rough: 0.88 }), pv = mat('ytpave', { map: 'ytpave', rough: 0.9 }), belt = mat('ytbelt', { map: 'ytlotA', color: 0x7f8a62, rough: 1 }), w = ytPlain('ytline', 0xd8d6ce, 0.8), plain = mat('ytcross', { map: 'ytside0', color: 0xffffff, rough: 0.9 }), pole = ytPlain('ytpole', 0x59606a, 0.5, 0.4), N = { collide: false, cast: false }, X = YT.x;
+  const len = YT.z0 - YT.z1, zc = (YT.z0 + YT.z1) / 2; ytFlat(X, zc, 30, len, big, 0.1, { tv: 20 }); for (const s of [-1, 1]) { ytFlat(X + s * 28.5, zc, 19, len, mat('ytgrass', { map: 'grass', color: 0xb2ba86, rough: 1 }), 0.05, { tu: 7, tv: 7 }); ytFlat(X + s * 17, zc, 4, len, pv, 0.09, { tu: 4, tv: 4 }); ytFlat(X + s * 27, zc, 2.4, len, pv, 0.08, { tu: 4, tv: 4 }); addBox(X + s * 15.1, L, zc, 0.3, 0.24, len, MT.concrete(), { collide: false, cast: false, tile: 3 }); } void belt;
+  for (const z of [...YT.cross, YT.z1]) { const end = z === YT.z1, x0 = -1335, x1 = -300, ww = end ? 18 : 14; for (const [a, b] of [[x0, X - 15], [X + 15, x1]]) { ytFlat((a + b) / 2, z, ww, b - a, side, 0.12, { r: Math.PI / 2, tv: 20 }); for (const s of [-1, 1]) ytFlat((a + b) / 2, z + s * (ww / 2 + 1.9), 3.8, b - a, pv, 0.1, { r: Math.PI / 2, tu: 4, tv: 4 }); }
+    ytFlat(X, z, 30, ww + 14, plain, 0.12, { tu: 8, tv: 8 }); /* the crossing: zebra stripes on all four arms, stop lines, signals on their arms */
+    for (const s of [-1, 1]) { if (end && s < 0) continue; for (let i = 0; i < 29; i++) addBox(X - 14 + i, L + 0.12, z + s * (ww / 2 + 4), 0.5, 0.02, 4, w, N); addBox(X + s * 7.5, L + 0.1, z + s * (ww / 2 + 8.6), 14, 0.03, 0.5, w, N); }
+    for (const s of [-1, 1]) { for (let i = 0; i < 13; i++) addBox(X + s * 18.5, L + 0.13, z - 6 + i, 4, 0.02, 0.5, w, N); if (end) continue; const px = X + s * 16.2, pz = z - s * (ww / 2 + 2); addBox(px, L, pz, 0.26, 6.6, 0.26, pole, { collide: false }); addBox(px - s * 5, L + 6.3, pz, 10.4, 0.2, 0.2, pole, { collide: false }); for (const q of [4, 8.6]) addBox(px - s * q, L + 5.8, pz, 1.7, 0.6, 0.4, ytPlain('ytsig', 0x1c2024, 0.5), { collide: false }); } }
+  /* lamps, and the belts of trees either side */
+  for (let z = YT.z0 - 16; z > YT.z1 + 10; z -= 32) { if (YT.cross.some((c) => Math.abs(c - z) < 13)) continue; for (const s of [-1, 1]) { addBox(X + s * 15.9, L, z, 0.2, 9, 0.2, pole, { collide: false }); addBox(X + s * 14.2, L + 8.9, z, 3.6, 0.14, 0.2, pole, { collide: false }); addBox(X + s * 12.8, L + 8.75, z, 1, 0.14, 0.4, ytPlain('ytlamp', 0xe6e2d4, 0.4), { collide: false }); } }
+  for (let z = YT.z0 - 4; z > YT.z1 + 12; z -= 5.2) { if (YT.cross.some((c) => Math.abs(c - z) < 12)) continue; for (const s of [-1, 1]) for (const q of [21.5, 24, 30.5, 34.5]) if (rnd() < 0.9) ytTree(X + s * (q + rand(-0.8, 0.8)), z + rand(-1.6, 1.6), rand(0.85, 1.3)); }
+  for (const c of YT.cross) for (let x = -1330; x < -310; x += 11) if (Math.abs(x - X) > 40) for (const s of [-1, 1]) ytTree(x, c + s * 9.6, rand(0.65, 0.85));
+  /* the ramp up to 영종대교 at the far end */
+  { const x = YG.yjx, za = -1830, zb = -2050, ya = L - 0.6, yb = 28.4, l = Math.hypot(za - zb, yb - ya), a = Math.atan2(yb - ya, za - zb); addMesh(boxGeo(30, 1.6, l, 6), MT.concrete(), x, (ya + yb) / 2, (za + zb) / 2, { rot: [a, 0, 0] }); for (let z = za - 60; z > zb; z -= 40) { const y = lerp(ya, yb, (za - z) / (za - zb)); addBox(x, L, z, 24, Math.max(1, y - L - 0.6), 3, MT.concrete(), { collide: false, tile: 5 }); } ytFlat(x, za + 110, 30, 220, big, 0.1, { tv: 20 }); }
+}
+/* the whole north side: called with the terminal; hands the gunship its missile roofs */
+function ytCity() {
+  ytTex(); for (const [k, c] of [['ytline', 0xd8d6ce], ['ytblk', 0x2a2a2b], ['ytred', 0xa8382c]]) { const m = ytPlain(k, c, 0.8); m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = k === 'ytblk' ? -5 : -8; } { const m = mat('t2line'); m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = -9; const f = mat('ytfield', { map: 'dirt', color: 0xffffff, rough: 1 }); f.color.setRGB(3, 2.6, 2.1); mat('ytgrass', { map: 'grass', color: 0xffffff, rough: 1 }).color.setRGB(2.9, 2.75, 1.65); } YT.sam = []; fixedDice('yeongjong', () => {
+    ytStreets(); ytRight(); let i = 0;
+    YT.left.forEach((x, c) => YT.rows.forEach((z, r) => { const A = c === 0; ytEstate(x, z, A ? 'A' : 'B', r + c * 2 + (c === 1 ? 1 : 0), { mx: 1, mz: r % 2 ? -1 : 1, sams: A ? [[1, 2], [0, 1, 2], [0, 1], []][r] : null, fl: A ? 16 + r % 3 : 21 + (i * 3) % 5, fire: [0, 4, 0, 6, 5, 0, 1, 0, 0, 3, 0, 0][i], trees: c === 2 ? 24 : 70 }); i++;
+      if (A) for (const s of [-1, 1]) for (const [u, w] of [[57, 28], [25, 26]]) ytShops(x + u, z + s * 67, w, 12, 2 + (r + (u > 40 ? 1 : 0)) % 3, 'z', s); })); /* the shops of the crossing, at the corners of the first estates */
+    YT.right.forEach((x, c) => YT.rows.forEach((z, r) => ytEstate(x, z, 'B', r * 2 + c + 1, { mx: -1, mz: r % 2 ? 1 : -1, fl: 18 + (r * 3 + c) % 5, trees: 26, fire: r + c === 2 ? 2 : 0 })));
+    YT.east.forEach((x, c) => YT.rows.slice(1).forEach((z, r) => ytEstate(x, z, 'B', r + c * 2, { mz: r % 2 ? 1 : -1, fl: 17 + (r + c * 2) % 6, trees: 14, fire: r === 1 && c === 0 ? 1 : 0 })));
+    for (let n = 0; n < 260; n++) { const x = rand(-1290, -640), z = rand(-1296, -1378); if (Math.abs(x - YT.x) < 40 || (x < -960 && z > -1366)) continue; ytTree(x, z, rand(0.8, 1.4)); } /* the wood between the airport and the town */
+    for (let n = 0; n < 26; n++) { const s = pick([-1, 1]), z = rand(YT.z0 - 90, YT.z1 + 30); if (!YT.cross.some((c) => Math.abs(c - z) < 18)) carProp(YT.x + s * 12, z, rand(-0.12, 0.12) + (rnd() < 0.2 ? 0.7 : 0), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94, 0x28344e]), rnd() < 0.45, rnd() < 0.14); }
+    ytBurnTrees(); ytTreesDone(); });
+  YT.sam.sort((a, b) => b[1] - a[1]); G.t2Sam = YT.sam.map(([x, z, w, d, h], i) => t2Sam(x, YG.land + h + 0.62, z, i)); for (const [, z, w, d, h, x] of YT.sam) { const m = MT.concrete(), y = YG.land + h; addBox(x, y - 0.2, z, w + 0.1, 0.82, d + 0.1, m, { tile: 4 }); for (const s of [-1, 1]) { addBox(x + s * w / 2, y + 0.35, z, 0.3, 0.9, d, m, { tile: 3 }); addBox(x, y + 0.35, z + s * d / 2, w, 0.9, 0.3, m, { tile: 3 }); } }
+  ygSmoke(-1110, YG.land + 50, -1650, { w: 24, h: 260 }); ygSmoke(-1000, YG.land + 40, -2010, { w: 22, h: 240 });
+}
+
+/* ---------------- the airport's paving ----------------
+   real aprons are poured in 7.5 m slabs with black sealed joints; over them, once every 120 m, a second picture: every slab its own
+   shade, tyre tracks, rubber, oil under the stands. The two are multiplied in the shader, so neither is seen to repeat */
+function ytPaveTex() {
+  for (const [k, f] of [['ygapron', { map: 'ytslab', color: 0xd6d3cb, rough: 0.92 }], ['ygtaxi', { map: 'yttar', color: 0xc4c4c2, rough: 0.9 }], ['ygrunway', { map: 'ytrun', color: 0xffffff, rough: 0.85 }]]) if (TX.ytslab) { const m = mat(k, f); m.polygonOffset = true; m.polygonOffsetFactor = m.polygonOffsetUnits = k === 'ygapron' ? -2 : -4; } if (TX.ytslab) return; const hi = (t) => { t.anisotropy = 16; return t; };
+  /* concrete poured in one long sheet: an even grey, its joints only hairlines of old sealant (30 m to a repeat). No squares of colour:
+     the unevenness is in ytwear, which knows nothing of the joints (2026-12-24 user: it looked like floor tiles) */
+  TX.ytslab = hi(canvasTex(1536, 1536, (c, w, h) => { const m = w / 30; noiseFill(c, w, h, '#8f8e8a', 0.05, 90000, 2);
+    for (let q = 0; q < 30; q += 7.5) { c.fillStyle = 'rgba(52,51,49,.42)'; c.fillRect(q * m, 0, 1.6, h); c.fillStyle = 'rgba(52,51,49,.26)'; c.fillRect(0, q * m, w, 1.4); for (let i = 0; i < 14; i++) { c.fillStyle = 'rgba(48,47,45,.4)'; c.fillRect(q * m - rand(0, 2), rand(0, h), rand(2, 5), rand(4, 40)); } } }));
+  /* 160 m of wear: clouds of lighter and darker, long streaks the way things roll (the same way as the runways), turning tyre marks, oil */
+  TX.ytwear = canvasTex(1024, 1024, (c, w, h) => { c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, w, h); const wrap = (f) => { for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) { c.save(); c.translate(ox, oy); f(); c.restore(); } };
+    for (let i = 0; i < 110; i++) { const x = rand(0, w), y = rand(0, h), r = rand(50, 230), v = i % 2 ? 158 : 92, a = rand(0.05, 0.13); wrap(() => { if (x + r < 0 || x - r > w || y + r < 0 || y - r > h) return; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${v},${v},${v - 2},${a})`); g.addColorStop(1, `rgba(${v},${v},${v - 2},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); }); }
+    for (let i = 0; i < 260; i++) { const x = rand(0, w), y = rand(0, h), l = rand(80, 500), t = rand(1, 7), v = rnd() < 0.6 ? 60 : 180; c.fillStyle = `rgba(${v},${v},${v},${rand(0.02, 0.07)})`; c.fillRect(x, y, t, l); c.fillRect(x, y - h, t, l); }
+    for (let i = 0; i < 20; i++) { const x = rand(0, w), y = rand(0, h), a = rand(-0.2, 0.2) + (i % 4 === 0 ? 1.5 : 0), l = rand(160, 620), b = rand(-150, 150), al = rand(0.06, 0.16); for (const s of [-1, 1]) { c.strokeStyle = `rgba(34,34,36,${al})`; c.lineWidth = rand(1.6, 3.2); wrap(() => { c.beginPath(); c.moveTo(x + s * 9, y); c.quadraticCurveTo(x + s * 9 + b, y + l / 2, x + s * 9 + Math.sin(a) * l, y + Math.cos(a) * l); c.stroke(); }); } }
+    for (let i = 0; i < 34; i++) { const x = rand(30, w - 30), y = rand(30, h - 30), r = rand(3, 14), g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(26,24,22,${rand(0.12, 0.34)})`); g.addColorStop(1, 'rgba(26,24,22,0)'); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); } }, false); TX.ytwear.anisotropy = 8;
+  /* 3 m of stones and grain, seen close to: what tells asphalt and concrete from a floor */
+  TX.ytgrit = canvasTex(512, 512, (c, w, h) => { c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, w, h); for (let i = 0; i < 26000; i++) { const v = randi(70, 190); c.fillStyle = `rgba(${v},${v},${v},.5)`; const r = rand(0.8, 2.6); c.fillRect(rand(0, w), rand(0, h), r, r * rand(0.6, 1.4)); } }, false); TX.ytgrit.anisotropy = 8;
+  TX.yttar = hi(canvasTex(1024, 1024, (c, w, h) => { noiseFill(c, w, h, '#68696b', 0.07, 70000, 2); c.fillStyle = 'rgba(26,26,28,.35)'; c.fillRect(w / 2, 0, 2, h); }));
+  /* the runway: 60 m across, 60 m along: black asphalt laid in long lanes, the paint, the rubber either side of the middle */
+  TX.ytrun = hi(canvasTex(1024, 1024, (c, w, h) => { noiseFill(c, w, h, '#626365', 0.06, 60000, 2); for (let i = 0; i < 8; i++) { c.fillStyle = i % 2 ? 'rgba(255,255,255,.018)' : 'rgba(0,0,0,.05)'; c.fillRect(i * w / 8, 0, w / 8, h); if (i !== 4) { c.fillStyle = 'rgba(20,20,22,.4)'; c.fillRect(i * w / 8, 0, 1.5, h); } } for (const x of [0.38, 0.62]) { const g = c.createLinearGradient((x - 0.13) * w, 0, (x + 0.13) * w, 0); g.addColorStop(0, 'rgba(18,18,20,0)'); g.addColorStop(0.5, 'rgba(18,18,20,.55)'); g.addColorStop(1, 'rgba(18,18,20,0)'); c.fillStyle = g; c.fillRect((x - 0.13) * w, 0, 0.26 * w, h); } for (let i = 0; i < 90; i++) { const x = (pick([0.38, 0.62]) + rand(-0.09, 0.09)) * w, y = rand(0, h), l = rand(120, 620), t = rand(2, 5); c.fillStyle = `rgba(14,14,16,${rand(0.06, 0.2)})`; c.fillRect(x, y, t, l); c.fillRect(x, y - h, t, l); }
+    c.fillStyle = 'rgba(222,220,212,.88)'; c.fillRect(w / 2 - 8, 60, 16, h * 0.5); for (const x of [18, w - 34]) c.fillRect(x, 0, 16, h); for (let i = 0; i < 900; i++) { c.fillStyle = 'rgba(62,62,64,.5)'; c.fillRect(pick([w / 2 - 8, 18, w - 34]) + rand(0, 14), rand(0, h), rand(1, 4), rand(1, 7)); } }));
+}
+/* tile: metres one repeat of the first picture covers */
+function ytWorn(m, tile) { if (m.userData.worn) return m; m.userData.worn = true; const t = TX.ytwear; return shaderPatch(m, (sh) => { sh.uniforms.wearMap = { value: t }; sh.uniforms.gritMap = { value: TX.ytgrit }; sh.fragmentShader = 'uniform sampler2D wearMap, gritMap;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\nvec3 wearC = texture2D( wearMap, vMapUv * ${(tile / 160).toFixed(5)} ).rgb;\nvec3 gritC = texture2D( gritMap, vMapUv * ${(tile / 2.9).toFixed(4)} ).rgb;\ndiffuseColor.rgb *= wearC * 2.0 * ( 0.45 + 1.1 * gritC );`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix( 0.52, roughnessFactor, smoothstep( 0.2, 0.46, wearC.r ) );'); }, 'ytworn2' + tile); }
+const ytApronMat = () => { ytPaveTex(); return ytWorn(mat('ygapron', { map: 'ytslab', color: 0xd6d3cb, rough: 0.92 }), 30); };
+const ytTaxiMat = () => { ytPaveTex(); return ytWorn(mat('ygtaxi', { map: 'yttar', color: 0xc4c4c2, rough: 0.9 }), 10); };
+const ytRunMat = () => { ytPaveTex(); return ytWorn(mat('ygrunway', { map: 'ytrun', color: 0xffffff, rough: 0.85 }), 60); };
+/* the paint on the apron: lead-in lines edged in black, stand numbers, the vehicles' road along the pier, no-parking hatching */
+function ytApronPaint(cz) {
+  const L = YG.land, y = mat('t2line', { color: 0xd9a81c, rough: 0.8 }), k = ytPlain('ytblk', 0x2a2a2b, 0.9), w = ytPlain('ytline', 0xd8d6ce, 0.8), r = ytPlain('ytred', 0xa8382c, 0.8), N = { collide: false, cast: false }, ln = (x, z, wx, wz, m, up = 0.034, ry = 0) => addBox(x, L + up, z, wx, 0.012, wz, m, Object.assign({ rotY: ry }, N));
+  const yl = (x, z, wx, wz) => { ln(x, z, wx + 0.3, wz + 0.3, k, 0.03); ln(x, z, wx, wz, y, 0.036); };
+  for (const s of [-1, 1]) { ln(-425 + s * 11, -900, 0.22, 686, y, 0.05); ln(-425 + s * 10.4, -900, 0.22, 686, y, 0.05); }
+  for (const z of [-46, 0, 46, 92, -92]) yl(-466, cz + z, 60, 0.28);
+  for (const x of [-503.5, -496]) for (let z = -1258; z < -608; z += 9) ln(x, z, 0.18, 6, w); ln(-505, -934, 0.3, 656, r, 0.033); ln(-494.4, -934, 0.3, 656, w, 0.033);
+  for (const z of [-24, 24]) for (let i = 0; i < 9; i++) ln(-478 + i * 1.6, cz + z, 0.32, 7.4, r, 0.034, 0.7);
+  const t = TX.ytstand ||= canvasTex(512, 256, (c, W, H) => { c.fillStyle = '#d9a81c'; c.fillRect(0, 0, W, H); c.fillStyle = '#242424'; c.font = signFont(190, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('271', W / 2, H / 2 + 10); }); ytFlat(-486, cz + 3.6, 5, 2.5, MATS.ytstand ||= new THREE.MeshStandardMaterial({ map: t, roughness: 0.85 }), 0.045, { r: -Math.PI / 2 });
+}
 
 /* ================= the beach (2026-12-22): real-looking sand, and a wash that runs up it and leaves it wet =================
    sandMaps()   one tile of sand worked out as a height field (wind ripples that wander and break up, trodden hollows, grain), its colour

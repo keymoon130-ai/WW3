@@ -28,7 +28,7 @@ function ygBase(x, z) {
   if (z < YG.br0 - 30 && z > YG.br1 + 20) { const shore = Math.min(z - (YG.br1 + 20), (YG.br0 - 30) - z); return Math.max(-8, YG.land - Math.min(shore, 60) * 0.18); } // the strait
   let y = YG.land;
   { const hd = Math.hypot(x - 235, (z + 650) * 0.85); if (hd < 175) y += 68 * Math.pow(0.5 + 0.5 * Math.cos(Math.PI * hd / 175), 1.3) * (1 + 0.1 * Math.sin(x * 0.05) * Math.sin(z * 0.04)); } // the little wooded mountain behind the landing beach, as on the map
-  if (z > -760 && ax > 210) y += Math.min(26, (ax - 210) * 0.16) * smooth(clamp((-z - 380) / 120, 0, 1)) * (x < 0 ? smooth(clamp((z + 612) / 120, 0, 1)) : smooth(clamp((z + 760) / 90, 0, 1))) * (1 + 0.25 * Math.sin(x * 0.02 + z * 0.015)); // the low wooded hills either side of the beach
+  if (z > -760 && ax > 210) y += Math.min(26, (ax - 210) * 0.16) * smooth(clamp((-z - 380) / 120, 0, 1)) * (x < 0 ? smooth(clamp((z + 530) / 120, 0, 1)) * smooth(clamp((Math.abs(x + 425) - 40) / 70, 0, 1)) /* a gap under the climb-out */ : smooth(clamp((z + 760) / 90, 0, 1))) * (1 + 0.25 * Math.sin(x * 0.02 + z * 0.015)); // the low wooded hills either side of the beach
   return y;
 }
 /* the deck of 청라하늘대교: climbs off 영종, runs level past the towers, comes down into 청라 */
@@ -51,20 +51,9 @@ function ygTex() {
 /* ---------------- 인천공항 ---------------- */
 /* an airliner: lathe fuselage, swept wings, two engines under them, the fin; 'burnt' leaves a black shell broken at the wing root */
 function ygAirliner(x, z, yaw, o = {}) {
-  const g = new THREE.Group(), L = o.L || 62, R = 2.9, burnt = !!o.burnt;
-  const skin = burnt ? MT.burnt() : mat('ygjet', { color: 0xeef0f2, rough: 0.45, metal: 0.25 }), belly = burnt ? MT.burnt() : mat('ygjetb', { color: 0xa9b8c4, rough: 0.5, metal: 0.3 }), tail = burnt ? MT.burnt() : mat('ygjett', { color: o.tail ?? 0x1f5b8c, rough: 0.45 });
-  const add = (geo, m, px, py, pz, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(px, py, pz); me.rotation.set(rx, ry, rz); me.castShadow = true; g.add(me); return me; };
-  const prof = []; for (let i = 0; i <= 30; i++) { const t = i / 30, zz = -L / 2 + t * L; let r = R; if (t < 0.1) r = R * Math.sqrt(Math.max(0.03, t / 0.1)); if (t > 0.78) r = R * (1 - (t - 0.78) / 0.22 * 0.82); prof.push(new THREE.Vector2(Math.max(0.2, r), zz)); }
-  const fg = new THREE.LatheGeometry(prof, 20); fg.rotateX(Math.PI / 2); add(fg, skin, 0, 0, 0);
-  if (!burnt) { add(new THREE.BoxGeometry(R * 2.02, 0.5, L * 0.72), tail, 0, -0.4, L * 0.02); add(new THREE.BoxGeometry(1.6, 0.5, 1.2), mat('ygjetw', { color: 0x1a2430, rough: 0.1, metal: 0.6 }), 0, 1.0, -L / 2 + 3.4); }
-  for (const s of [-1, 1]) { const span = L * 0.48; const w = add(new THREE.BoxGeometry(span, 0.55, 8), belly, s * span / 2, -1.2, 2, 0, s * -0.42, s * 0.06); if (burnt && s > 0 && o.broken) { w.rotation.z = 0.35; w.position.y = -2.2; }
-    add(new THREE.CylinderGeometry(1.25, 1.1, 5, 14), skin, s * L * 0.15, -2.6, -2, Math.PI / 2, 0, 0);
-    add(new THREE.BoxGeometry(L * 0.16, 0.35, 4), belly, s * L * 0.08, 1.4, L / 2 - 4, 0, s * -0.5, 0); }
-  add(new THREE.BoxGeometry(0.5, 9, 7), tail, 0, 5.2, L / 2 - 5, 0.45, 0, 0);
-  g.position.set(x, YG.land + 4.2, z); g.rotation.y = yaw; if (burnt) { g.position.y -= 1.2; g.rotation.z = o.tilt ?? 0.08; }
-  G.staticRoot.add(g);
-  const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw)); addCollider(x - (R * c + L / 2 * s), YG.land, z - (R * s + L / 2 * c), x + (R * c + L / 2 * s), YG.land + 7, z + (R * s + L / 2 * c));
-  if (o.fire) { for (let i = 0; i < 3; i++) { const k = rand(-0.3, 0.3); addEmitter(v3(x + Math.sin(yaw) * L * k, YG.land + 4, z + Math.cos(yaw) * L * k), 'fire', 2.4, 20); } addEmitter(v3(x, YG.land + 12, z), 'smoke', 6, 2.2); }
+  const L = 73.9, R = 3.1, burnt = !!o.burnt, g = makeAirliner(o.al || 'ke', { burnt, broken: o.broken }).root, y = YG.land + (burnt ? 3.5 : 5.62); g.position.set(x, y, z); g.rotation.order = 'YXZ'; g.rotation.y = yaw; if (burnt) g.rotation.z = o.tilt ?? 0.05; G.staticRoot.add(g);
+  const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw)); addCollider(x - (R * c + L / 2 * s), YG.land, z - (R * s + L / 2 * c), x + (R * c + L / 2 * s), YG.land + (burnt ? 6.6 : 8.7), z + (R * s + L / 2 * c));
+  if (o.fire) { for (let i = 0; i < 3; i++) { const k = rand(-0.25, 0.25); addEmitter(v3(x + Math.sin(yaw) * L * k, YG.land + 5.5, z + Math.cos(yaw) * L * k), 'fire', 2.4, 20); } addEmitter(v3(x, YG.land + 12, z), 'smoke', 6, 2.2); }
   return g;
 }
 /* 제1여객터미널: a long building bowed in plan, its vaulted green roof, glass walls, two finger piers out to the apron with jet bridges;
@@ -72,12 +61,12 @@ function ygAirliner(x, z, yaw, o = {}) {
 /* the runway beside the road: a long grooved strip with its edge lights, the parallel taxiway, burning wrecks across it */
 function ygRunway() {
   const len = YG.air0 - YG.air1 + 200, cz = (YG.air0 + YG.air1) / 2;
-  const rw = addMesh(boxGeo(60, 0.05, len), mat('ygrunway', { map: 'ygRunway', color: 0xffffff, rough: 0.8 }), YG.rx, YG.land + 0.03, cz, { cast: false }); { const uv = rw.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * len / 60); }
-  addBox(YG.rx - 110, YG.land - 0.01, cz, 23, 0.04, len, mat('ygtaxi', { map: 'asphalt', color: 0x8a8a88 }), { collide: false, cast: false, tile: 6 });
+  const rw = addMesh(boxGeo(60, 0.05, len), ytRunMat(), YG.rx, YG.land + 0.03, cz, { cast: false }); { const uv = rw.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i), uv.getY(i) * len / 60); }
+  addBox(YG.rx - 110, YG.land - 0.01, cz, 23, 0.04, len, ytTaxiMat(), { collide: false, cast: false, tile: 10 });
   const lamp = mat('ygedge', { color: 0xfff3d0, emissive: 0xffe2a0, ei: 0.6 }); for (let z = YG.air0 + 40; z > YG.air1 - 60; z -= 30) for (const s of [-1, 1]) addBox(YG.rx + s * 31, YG.land, z, 0.4, 0.4, 0.4, lamp, { collide: false, cast: false });
-  ygAirliner(YG.rx - 8, -820, 0.25, { burnt: true, fire: true, broken: true, tilt: 0.12 }); ygAirliner(YG.rx + 14, -1180, -0.4, { burnt: true, fire: true });
+  ygAirliner(YG.rx - 8, -820, 0.25, { al: 'dl', burnt: true, fire: true, broken: true, tilt: 0.12 }); ygAirliner(YG.rx + 14, -1180, -0.4, { al: 'jj', burnt: true, fire: true });
   ygSmoke(YG.rx - 8, YG.land + 2, -820, { w: 18, h: 300 }); ygSmoke(YG.rx + 14, YG.land + 2, -1180, { w: 18, h: 280 }); // the wrecks on the runway
-  ygSmoke(YG.tx + 200, YG.land + 2, -880, { w: 26, h: 340 }); ygSmoke(YG.tx + 240, YG.land + 2, -1150, { w: 24, h: 320 }); // planes burning on the apron
+  // the planes burning on the apron are m9-apt.js's
   // the airport fuel farm beyond the terminal: round tanks, two of them gone up, the biggest column of all
   { const tm = mat('ygftank', { color: 0xd8d8d2, rough: 0.6 }), fx = YG.tx - 390, fz = -1330; for (let i = 0; i < 6; i++) { const x = fx + (i % 3) * 46, z = fz + Math.floor(i / 3) * 46, burnt = i === 1 || i === 4;
       addMesh(new THREE.CylinderGeometry(17, 17, burnt ? 7 : 16, 24), burnt ? MT.burnt() : tm, x, YG.land + (burnt ? 3.5 : 8), z); }
@@ -489,9 +478,6 @@ function ygCheongnaFill() {
 
 /* ---------------- the 영종 shore either side of the bridge approach: more of the new town, out to the strait and towards 영종대교 ---------------- */
 function ygShoreTown() {
-  for (let z = -1620; z > YG.br0 + 4; z -= rand(80, 100)) for (let x = -300; x > -1260; x -= rand(85, 110)) { // (clear of the town park west of the boulevard)
-    if (Math.random() < 0.25 || (x > T2.rd(z) - 78 && x < T2.rd(z) + 178) || Math.abs(x + 745) < 62) continue; /* the north road runs here */ const zz = Math.max(YG.br0 + 14, z + rand(-12, 12)); ygApt(x + rand(-10, 10), zz, rand(55, 115), 0, { fire: Math.random() < 0.15, d: 14 }); }
-  for (let z = -1640; z > YG.br0 + 4; z -= rand(95, 120)) for (let x = 262; x < 780; x += rand(95, 120)) { if (Math.random() < 0.35) continue; ygApt(x + rand(-10, 10), Math.max(YG.br0 + 14, z + rand(-12, 12)), rand(50, 100), 0, { d: 14 }); }
   // the waterfront promenade along the strait: a paved strip, pines, lamp posts
   for (const s of [-1, 1]) { addBox(s * 640, YG.land - 0.01, YG.br0 - 12, 1240, 0.05, 14, MT.concrete(), { collide: false, cast: false, tile: 6 }); for (let x = 40; x < 1260; x += rand(26, 40)) { pine(s * x, YG.br0 - 4 - rand(0, 10), rand(1.1, 1.5), false); } }
 }
@@ -557,7 +543,7 @@ function buildYongyu() {
     if (Math.random() < 0.55) carProp(x + rand(-4, 4), YG.road0 - 9.8, rand(-0.12, 0.12), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94, 0x6e1e1e, 0xf2f2f2]), Math.random() < 0.25, Math.random() < 0.1); } // nose-in at the kerb
   // behind them a white condo hotel either side of the road, balconies all the way up; the wooded hills round the bay
   for (const [x, w] of [[-92, 50], [96, 56]]) { ygApt(x, -522, 27, 0, { w, d: 14 }); }
-  for (let i = 0; i < 90; i++) { const s = Math.random() < 0.5 ? -1 : 1, x = s * rand(222, 420), z = rand(-380, -740); if (s < 0 && z < -540) continue; /* the airport's ground */ pine(x, z, rand(1.1, 1.7), false); }
+  for (let i = 0; i < 90; i++) { const s = Math.random() < 0.5 ? -1 : 1, x = s * rand(222, 420), z = rand(-380, -740); if (s < 0 && z < -500) continue; /* the airport's ground */ pine(x, z, rand(1.1, 1.7), false); }
   ygBoat(-154, -380, 0.5, 0.16); ygBoat(170, -376, -0.35, -0.12); ygBoat(-162, -396, 1.3, 0.2); // out at the ends of the beach, clear of every boat's lane
   for (let x = -160; x < 170; x += 40) addBox(x, G.groundAt(x, YG.road0 - 6.5), YG.road0 - 6.5, 0.2, 7, 0.2, MT.metal(), { collide: false }); // lamps on the town side of the coast road, clear of the lanes the armour comes up
   // the main road north-east, bending after the map: two carriageways and a median, lamps both sides

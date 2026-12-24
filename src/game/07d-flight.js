@@ -157,7 +157,8 @@ function flyPath(H, pts, o = {}) {
     { const k = lerpA(K, Math.min(L, u + sp * 0.25)), want = clamp(-sp * sp * k, -aLat, aLat), lim = g * rollRate * dt; aR += clamp(want - aR, -lim, lim); }
     /* clear of what stands ahead on the curve */
     H.vCap = damp(H.vCap || 60, vCap, vCap < (H.vCap || 60) ? 6 : 0.5, dt); vCap = 1e9;
-    if (f) { const bot = flyBottom(f), D = Math.max(100, sp * 8); let need = 0; for (let s = u; s <= Math.min(L, u + D); s += 6) { const y = ySm(s), n = flyNeed(f, lerpA(X, s), lerpA(Z, s), bot, false) - y; if (n > need) need = n; if (n > lift + 2) { const tC = (n - lift) / 10 + 1.3, vc = Math.max(5, (s - u) / tC); if (vc < vCap) vCap = vc; } } /* too much to climb before it gets there: it slows to give itself the time */
+    if (f && o.free && left < o.free) { lift = Math.max(0, lift - 2.5 * dt); H.lift = lift; H.liftV = liftV = 0; } /* the last stretch down to a spot among buildings: flown by the route as laid */
+    else if (f) { const bot = flyBottom(f), D = Math.max(100, sp * 8); let need = 0; for (let s = u; s <= Math.min(L, u + D); s += 6) { const y = ySm(s), n = flyNeed(f, lerpA(X, s), lerpA(Z, s), bot, false) - y; if (n > need) need = n; if (n > lift + 2) { const tC = (n - lift) / 10 + 1.3, vc = Math.max(5, (s - u) / tC); if (vc < vCap) vCap = vc; } } /* too much to climb before it gets there: it slows to give itself the time */
       if (need > lift + 0.01) { clearT = 0; const vT = Math.min(10, Math.sqrt(2 * 4 * (need - lift)) + 0.3); liftV = Math.min(vT, liftV + 4 * dt); }
       else { clearT += dt; liftV = clearT > 4 && lift > need ? Math.max(-3, liftV - 2 * dt) : Math.max(0, liftV - 4 * dt); }
       lift = Math.max(need > lift ? lift : 0, lift + liftV * dt); if (lift < 0) lift = 0; H.lift = lift; H.liftV = liftV; H.liftClr = clearT; } /* carried on to the next route (flyAuto replans every second or so) */

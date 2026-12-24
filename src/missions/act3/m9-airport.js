@@ -25,9 +25,11 @@ function icnCall(H, x, y, z, yaw) { H.alive = true; H.root.visible = true; H.cp 
 function icnPark(H) { H.root.visible = false; H.root.userData.noGuard = true; H.flying = false; H.flyId = (H.flyId || 0) + 1; if (H.hov) { H.hov.stop(); H.hov = null; } m7HeliPose(H, v3(-1200, 160, 700), 0); }
 /* down onto a spot: the flight model brings her in, the guard is off for the last of it (she is meant to touch), then she sits */
 async function icnLand(S, H, pts, at, yaw, o = {}) {
-  const [x, y, z] = at; S.until(() => Math.hypot(H.pos.x - x, H.pos.z - z) < (o.near || 34)).then(() => { H.root.userData.noGuard = true; });
-  await flyPath(H, [...pts, v3(x, y + (o.over ?? 3), z)], Object.assign({ speed: 34, dec: 3.2, faceEnd: yaw, faceDist: 60, endSpeed: 0.3 }, o));
-  H.root.userData.noGuard = true; H.hov = m7Hover(H, v3(x, y, z), yaw, { land: true }); H.calm = true; await Promise.race([S.until(() => H.landed), S.wait(5)]);
+  const [x, y, z] = at; const free = o.near || 150; S.until(() => Math.hypot(H.pos.x - x, H.pos.z - z) < free).then(() => { H.root.userData.noGuard = true; });
+  /* the flare: the nose comes up a little over the last stretch, and goes down again as she settles */
+  let fl = true; S.every(0.02, () => { if (!fl) return true; const d = Math.hypot(H.pos.x - x, H.pos.z - z); H.pitchBias = 0.085 * smooth(clamp((95 - d) / 60, 0, 1)) * smooth(clamp(d / 22, 0, 1)); });
+  await flyPath(H, [...pts, v3(x, y + (o.over ?? 2.4), z)], Object.assign({ speed: 36, dec: 3, slow: [150, 12], weave: 0.5, faceEnd: yaw, faceDist: 60, endSpeed: 0.2, free }, o)); fl = false;
+  H.root.userData.noGuard = true; H.hov = m7Hover(H, v3(x, y, z), yaw, { land: true, sink: 0.85 }); H.calm = true; await Promise.race([S.until(() => H.landed), S.wait(8)]);
 }
 function icnGo(H) { if (H.hov) { H.hov.stop(); H.hov = null; } H.calm = false; if (H.unblock) { H.unblock(); H.unblock = null; } }
 /* she lifts and leaves: the guard back once she is well clear of what she stood on */
@@ -65,8 +67,8 @@ async function icnBoardBeach(S) {
   S.obj('해안도로에 집결');
   await S.radio('인천상륙작전사령부', '천둥 하나, 적이 인천공항에서 수송기로 병력을 빼고 있다. 제2터미널로 강습해 계류장을 장악하라, 이상.', { dur: 4.6 });
   await S.say('박도현 중위', '천둥 하나, 알았다.', { dur: 1.6 });
-  const beach = (H2, i, x, z, at, off) => { icnCall(H2, x + off, 30, 30 + i * 46, 0); return icnLand(S, H2, [(H2.cp).clone(), v3(x + off * 0.5, 30, -170), v3(x - 4, 22, -330), v3(x, 9, z + 34)], [x, gy(x, z), z], rand(-0.12, 0.12), { at }); };
-  const land = [beach(A.wing[0], 0, -52, -444, 16, -18), beach(H, 1, lx, lz, 19, 6), beach(A.wing[1], 2, 70, -449, 23, 22)];
+  const beach = (H2, i, x, z, at, off) => { icnCall(H2, x + off, 34, 10 + at * 7, 0); H2.sp = 34; return icnLand(S, H2, [(H2.cp).clone(), v3(x + off * 0.5, 33, -150), v3(x - 2, 26, -290), v3(x, 14, z + 62)], [x, gy(x, z), z], rand(-0.12, 0.12)); };
+  const land = [beach(A.wing[0], 0, -52, -444, 0, -18), beach(H, 1, lx, lz, 13, 6), beach(A.wing[1], 2, 70, -449, 30, 22)];
   await S.say('박도현 중위', '천둥, 주목! 우리 팀이 인천공항을 뚫는다. 헬기를 타고 이동한다.', { dur: 3.4 });
   S.radio('헬릭스 2-1', '여기 헬릭스 2-1, 해안도로 접근 중. 모래바람 조심하라.', { dur: 2.8 }); S.obj('블랙호크 접근 — 착륙지점 대기', v3(lx - 9, gy(lx, lz), lz + 1));
   for (const [i, k] of ['park', 'lee', 'yoon', 'han'].entries()) { const a = S.sq[k]; if (a && a.alive) { a.follow = null; S.route(a, [[lx - 9.5 - (i % 2) * 1.4, lz - 3 + i * 2, { run: i < 2 }]]); } }
@@ -95,13 +97,13 @@ async function icnFlyIn(S) {
   S.until(() => H.pos.x < -640).then(() => S.radio('헬릭스 2-1', '뒤로 돌아 출국장 앞 고가도로에 내린다. 문 앞에 적!', { dur: 2.8 }));
   const flak = S.every(0.5, () => { if (!P.ride || P.ride.obj !== H.root || G.phaseI !== 2) return true; if (rnd() < 0.45) return; const g = v3(H.pos.x + rand(-300, -60), YG.land + 1, H.pos.z + rand(-260, 160)), aim = H.pos.clone().add(v3(rand(-26, 26), rand(4, 26), rand(-40, 20))); for (let i = 0; i < 4; i++) S.later(i * 0.08, () => tracer(g, aim.clone().add(v3(rand(-5, 5), rand(-5, 5), rand(-5, 5))), [1, 0.5, 0.25], 520)); });
   icnGo(H); S.later(5, () => { H.root.userData.noGuard = false; }); const [kx, kz] = AP_LZ.kerb;
-  await icnLand(S, H, [(H.cp || H.pos).clone(), v3(20, 16, -455), v3(-20, 46, -520), v3(-130, 66, -590), v3(-290, 62, -660), v3(-400, 50, -780), v3(-432, 46, -900), v3(-436, 46, -1060), v3(-440, 50, -1210), v3(-500, 56, -1330), v3(-620, 58, -1372), v3(-735, 54, -1345), v3(-790, 44, -1240), v3(-792, 32, -1130), v3(-789, 22, -1055), v3(-783, 16, -1016)], [kx, F + 1.65, kz], Math.PI, { speed: 40, acc: 5.5, slow: [170, 13], near: 60 });
+  await icnLand(S, H, [(H.cp || H.pos).clone(), v3(20, 16, -455), v3(-20, 46, -520), v3(-130, 66, -590), v3(-290, 62, -660), v3(-400, 50, -780), v3(-432, 46, -900), v3(-436, 46, -1060), v3(-440, 50, -1210), v3(-500, 58, -1330), v3(-620, 74, -1384), v3(-735, 76, -1366), v3(-806, 66, -1296), v3(-838, 50, -1204), v3(-826, 35, -1130), v3(-796, 21, -1062), v3(-782, 15, -1024)], [kx, F + 1.65, kz], Math.PI, { speed: 40, acc: 5.5, dec: 3.5, slow: [180, 12], near: 330 });
   S.stop(flak); G.shake += 0.2; SFX.impact(H.pos); await S.wait(0.3); await S.say('박도현 중위', '하차! 하차! 입구로 붙어!', { dur: 1.5 });
 }
 /* the second and third aircraft put their sections down further along the raised road, and go */
 async function icnWingKerb(S, W, i) {
-  const z = i ? -1062 : -938, F = T2.F3; W.root.userData.noGuard = true; await flyPath(W, [(W.cp || W.pos).clone(), v3(-800, 40, z - 90), v3(-789, 24, z - 34), v3(-781, F + 6, z)], { speed: 26, faceEnd: Math.PI, faceDist: 60, endSpeed: 0.3, slow: [90, 11] });
-  W.hov = m7Hover(W, v3(-779, F + 1.65, z), Math.PI, { land: true }); W.calm = true; await Promise.race([S.until(() => W.landed), S.wait(5)]);
+  const z = i ? -1042 : -938, F = T2.F3; W.root.userData.noGuard = true; await flyPath(W, [(W.cp || W.pos).clone(), v3(-838, 47, z - 150), v3(-804, 28, z - 66), v3(-781, F + 4.4, z)], { speed: 28, dec: 3, weave: 0.4, faceEnd: Math.PI, faceDist: 60, endSpeed: 0.2, slow: [130, 11], free: 200 });
+  W.hov = m7Hover(W, v3(-779, F + 1.65, z), Math.PI, { land: true, sink: 0.9 }); W.calm = true; await Promise.race([S.until(() => W.landed), S.wait(8)]);
   const men = []; await icnOut(S, W, [[-766, z - 3], [-767, z + 1], [-765, z + 4]], F, men);
   allyTeam(S, 0, -766, z, i ? [[-764, -1036, { w: 3 }], [-750, -1031, { w: 4 }], [-730, -1031, { w: 4 }], [-712, -1031, { w: 4 }]] : [[-764, -968, { w: 3 }], [-752, -969.5, { w: 4 }], [-730, -969.5, { w: 4 }], [-712, -969.5, { w: 4 }]], { men, y: F, lead: 34, acc: 1.5 });
   icnLeave(S, W, [v3(-790, 34, z + 30), v3(-830, 70, z + 190), v3(-900, 110, z + 700)]).then(() => icnPark(W));
@@ -172,17 +174,17 @@ async function icnRunway(S) {
   await S.lead('park', [[-446, z + 13, { run: true }], [-447.5, z, { run: true }], [-450.5, z - 9.4, { run: true, crouch: true }]], { follow: ['han', 'lee', 'yoon'], label: '엄폐물 뒤로 물러나기', waitDist: 40 });
   S.obj('기폭 장치 준비 — 이륙할 때까지 대기'); const clack = bombClacker(S);
   if (il.p.y < L + 12) await S.say('박도현 중위', '기다려… 바퀴가 뜰 때까지 기다려…', { dur: 2.2 });
-  await S.until(() => il.p.y > L + 36); S.sayBg('박도현 중위', '지금이다! 눌러!', { dur: 1.4 }); S.obj('기폭 장치 누르기');
+  await S.until(() => il.p.y > L + 27); S.sayBg('박도현 중위', '지금이다! 눌러!', { dur: 1.4 }); S.obj('기폭 장치 누르기');
   /* the device is in our hands: the prompt goes wherever we look. If nobody presses, it goes before the plane is lost to sight */
-  { const it = { pos: v3(), label: '기폭 장치 누르기', r: 3, res: null }, d = v3(); await Promise.race([new Promise((res) => { it.res = res; G.interactables.push(it); S.every(0.03, () => { if (!G.interactables.includes(it)) return true; camera.getWorldDirection(d); it.pos.copy(P.eyePos || camera.position).addScaledVector(d, 0.7); }); S.hint('<kbd>F</kbd> 기폭 장치 누르기', 6); }), S.until(() => il.p.y > L + 110)]); const i = G.interactables.indexOf(it); if (i >= 0) G.interactables.splice(i, 1); }
+  { const it = { pos: v3(), label: '기폭 장치 누르기', r: 3, res: null }, d = v3(); await Promise.race([new Promise((res) => { it.res = res; G.interactables.push(it); S.every(0.03, () => { if (!G.interactables.includes(it)) return true; camera.getWorldDirection(d); it.pos.copy(P.eyePos || camera.position).addScaledVector(d, 0.7); }); S.hint('<kbd>F</kbd> 기폭 장치 누르기', 6); }), S.until(() => il.p.y > L + 74)]); const i = G.interactables.indexOf(it); if (i >= 0) G.interactables.splice(i, 1); }
   clack.squeeze(); hud.hint.classList.remove('on'); await S.wait(0.16); roll.stop(); ch.off = true; icnBlowPlane(S, il, A.bits); S.obj('');
   await S.wait(2.6); await S.say('한지운 하사', '와… 저걸 진짜 하늘에서 터뜨리네.', { dur: 2.2 }); icnNorthFoes(S);
   await S.say('박도현 중위', '잘했다, 서한준. 헬릭스, 천둥 하나. 계류장 장악. 태우러 와라!', { dur: 3 });
   /* she comes back for us */
-  const H = A.mine, [px, pz] = AP_LZ.apron; if (!H.root.visible) icnCall(H, -760, 90, -1560, -1.2); else { icnGo(H); }
+  const H = A.mine, [px, pz] = AP_LZ.apron; icnGo(H); icnCall(H, -352, 74, -300, 0.4); H.sp = 30; /* from the beach side, behind the hangars: straight in over the apron, nose already the way she will leave */
   S.radio('헬릭스 2-1', '헬릭스 2-1, 확인. 계류장으로 진입한다, 20초!', { dur: 2.4 }); S.obj('블랙호크 도착까지 버티기', v3(px - 8, L + 1.5, pz + 6));
   for (const [i, k] of ['park', 'lee', 'yoon', 'han'].entries()) { const a = S.sq[k]; if (a && a.alive) { a.follow = null; S.route(a, [[px - 9 - (i % 2) * 1.3, pz - 3 + i * 2, { run: true }]]); } }
-  await icnLand(S, H, [(H.cp || H.pos).clone(), v3(-640, 78, -1460), v3(-500, 56, -1330), v3(-462, 34, -1190), v3(-468, 14, -1100)], [px, L + 0.03 + 1.65, pz], 0.05, { speed: 36, at: 19 });
+  await icnLand(S, H, [(H.cp || H.pos).clone(), v3(-392, 72, -420), v3(-428, 66, -560), v3(-446, 50, -700), v3(-454, 33, -830), v3(-458, 21, -930), v3(-466, 12, -1005)], [px, L + 0.03 + 1.65, pz], 0.05, { speed: 48, acc: 6, slow: [105, 13], near: 170 });
   if (Math.hypot(P.pos.x - px, P.pos.z - pz) > 5) icnBlock(H); S.sayBg('박도현 중위', '타! 타! 빨리!', { dur: 1.4 }); await Promise.race([icnIn(S, H, AP_MEN.map(([k]) => S.sq[k]), 0.6), S.wait(10)]);
   await S.use(H.root.localToWorld(v3(-2.1, -0.65, 0.13)), '블랙호크 탑승', 3.2);
   for (const [i, [k]] of AP_MEN.entries()) { const a = S.sq[k]; if (a && a.alive) a.remove(); delete S.sq[k]; H.seated.rigs[i].root.visible = true; }
@@ -190,8 +192,8 @@ async function icnRunway(S) {
 }
 /* the second transport's roll: brakes off, slowly at first, then the whole weight of it going down the lane past the fire, nose up, off */
 function icnTakeoff(S, st) {
-  st.go = true; const m = st.m, p = st.p; let v = 0, on = true, t = 0, vy = 0;
-  G.updaters.push((dt) => { if (!on || G.mode !== 'play') return true; t += dt; const a = t < 7 ? 0.35 + t * 0.12 : 8.4; v = Math.min(74, v + a * dt); p.z += v * dt; if (v > 47) { vy = Math.min(24, vy + dt * 7); p.y += vy * dt; } m.rotation.x = damp(m.rotation.x, v > 43 ? 0.27 : 0, 0.9, dt); m.position.copy(p); m.position.y += t > 1 && vy < 1 ? Math.sin(t * 13) * 0.02 * Math.min(1, v / 20) : 0; st.snd.at(p, 150, 1.6, 30 + v * 0.4);
+  st.go = true; const m = st.m, p = st.p, k = {}; let v = 0, on = true, t = 0, vy = 0;
+  G.updaters.push((dt) => { if (!on || G.mode !== 'play') return true; t += dt; p.z += acRoll(k, p, m, dt, t < 6 ? 0.35 + t * 0.14 : lerp(1.2, 7.4, smooth(clamp((t - 6) / 2.5, 0, 1)))); v = k.v; vy = k.air ? 9 : 0; m.position.copy(p); m.position.y += k.bob; st.snd.at(p, 150, 1.6, 30 + v * 0.4);
     if (rnd() < 0.6 && vy < 2) { const s = pick([-1, 1]); particle({ x: p.x + s * rand(8, 17), y: YG.land + 0.6, z: p.z - rand(4, 18), vx: s * rand(0, 3), vy: rand(0.5, 2), vz: -rand(12, 26), life: rand(1, 2.4), size: rand(1.5, 3), size1: rand(6, 11), alpha: 0.28, color: [0.6, 0.58, 0.54], drag: 1.2 }); }
     { const d = p.distanceTo(P.pos); if (d < 90) G.shake = Math.max(G.shake, 0.05 + 0.12 * (1 - d / 90) * Math.min(1, t / 3)); } });
   return { stop() { on = false; st.snd.stop(); } };
@@ -213,8 +215,8 @@ function icnBlowPlane(S, st, bits) {
 function icnNorthFoes(S) {
   if (G.ap.nap) return; G.ap.nap = true; const L = YG.land;
   G.t2Sam.forEach((U, i) => { for (let k = 0; k < 4; k++) S.later(1 + i * 0.4 + k * 0.1, () => { const a = enemy(U.x + rand(-6, 5), U.z + rand(2.6, 5), { tag: 'sam', y: U.y + 0.05, hold: true, view: 420, acc: 1.1, crouch: k % 2 === 0, kind: k ? 'rifle' : 'heavy' }); a.box = [U.x - 8, U.x + 6, U.z - 5, U.z + 6]; U.crew.push(a); }); t2SamRun(S, U); });
-  G.ap.convoy = []; for (let i = 0; i < 7; i++) S.later(4 + i * 0.3, () => { const z = -1430 - i * rand(46, 58), s = i % 2 ? 3.6 : -3.6, pts = []; for (let q = z - 20; q > -2070; q -= 20) pts.push([T2.rd(q) + s, q]); const v = new Vehicle(i % 3 === 1 ? 'bmp' : 'truck', T2.rd(z) + s, z, { team: 'enemy', armed: i % 3 === 1, speed: rand(4.6, 5.4), path: pts, noDetour: true, yieldPeople: false, range: 260 }); G.ap.convoy.push(v); });
-  for (let i = 0; i < 10; i++) S.later(6 + i * 0.12, () => { const z = -1450 - i * 40 + rand(-8, 8); enemy(T2.rd(z) + pick([-1, 1]) * rand(9, 12), z, { tag: 'nr', view: 260, hold: true, acc: 0.8, crouch: rnd() < 0.5, kind: rnd() < 0.3 ? 'heavy' : 'rifle' }); });
+  G.ap.convoy = []; for (let i = 0; i < 7; i++) S.later(4 + i * 0.3, () => { const z = -1430 - i * rand(46, 58), s = i % 2 ? 5.6 : -5.6, pts = []; for (let q = z - 20; q > -2070; q -= 20) pts.push([T2.rd(q) + s, q]); const v = new Vehicle(i % 3 === 1 ? 'bmp' : 'truck', T2.rd(z) + s, z, { team: 'enemy', armed: i % 3 === 1, speed: rand(4.6, 5.4), path: pts, noDetour: true, yieldPeople: false, range: 260 }); G.ap.convoy.push(v); });
+  for (let i = 0; i < 10; i++) S.later(6 + i * 0.12, () => { const z = -1450 - i * 40 + rand(-8, 8); enemy(T2.rd(z) + pick([-1, 1]) * rand(13.4, 18), z, { tag: 'nr', view: 260, hold: true, acc: 0.8, crouch: rnd() < 0.5, kind: rnd() < 0.3 ? 'heavy' : 'rifle' }); });
 }
 /* a missile roof: the launcher swings after us, a missile goes past now and then; one of our grenades close by and the lot goes up */
 function t2SamRun(S, U) {
@@ -237,7 +239,7 @@ async function icnNorth(S) {
   m7UhGrip(S, H); icnRide(S, H); S.env({ fogD: 0.001 }); S.obj('북쪽 도로의 적 대공 미사일 부대 격파'); if (!J) icnNorthFoes(S);
   const old = G.onExplode; G.onExplode = (p, o) => { if (old) old(p, o); if (o && o.src === PT) for (const U of G.t2Sam) if (U.alive && U.on && Math.hypot(p.x - U.x, p.z - U.z) < 8.5 && Math.abs(p.y - U.y) < 7) t2SamKill(S, U); };
   /* our wingman off the right side, a little behind and never in step: what we miss, he takes */
-  const W = A.wing[0]; if (!J) { icnCall(W, -420, 60, -930, 0.3); S.later(3, () => flyPath(W, [W.pos.clone(), v3(-440, 66, -1130), v3(-505, 72, -1290), v3(-590, 74, -1420), v3(-668, 70, -1520), v3(-672, 66, -1700), v3(-664, 72, -1880), v3(-690, 88, -2080), v3(-690, 100, -2330), v3(-560, 104, -2600), v3(-420, 110, -3000)], { speed: 27 }).then(() => icnPark(W))); }
+  const W = A.wing[0]; if (!J) { icnCall(W, -420, 60, -930, 0.3); S.later(3, () => flyPath(W, [W.pos.clone(), v3(-440, 66, -1130), v3(-520, 76, -1270), v3(-640, 86, -1380), v3(-682, 88, -1500), v3(-690, 86, -1700), v3(-682, 90, -1880), v3(-690, 96, -2080), v3(-690, 100, -2330), v3(-560, 104, -2600), v3(-420, 110, -3000)], { speed: 27 }).then(() => icnPark(W))); }
   for (const U of G.t2Sam) S.until(() => H.pos.z < U.z - 62).then(() => { if (!U.alive || !U.on) return; const f = W.root.visible ? W.pos.clone() : H.pos.clone().add(v3(60, 10, 40)); for (let k = 0; k < 2; k++) S.later(k * 0.18, () => { const q = U.pos.clone().add(v3(rand(-1, 1), 0, rand(-1, 1))); new Proj('rocket', f.clone().add(v3(0, -1.5, 0)), q.sub(f).normalize().multiplyScalar(170), { team: 'ally', life: 4, noPlayer: true }); }); S.later(f.distanceTo(U.pos) / 190 + 0.1, () => t2SamKill(S, U, false)); });
   if (!J) { S.radio('헬릭스 2-1', '이륙한다! 북쪽 도로를 따라 영종대교 방면으로 빠진다!', { dur: 2.8 });
     S.until(() => H.pos.z < -1330).then(() => S.sayBg('윤하린 중사', '전방 옥상마다 대공 미사일입니다! 한둘이 아닙니다!', { dur: 2.6 }));
@@ -251,9 +253,9 @@ async function icnNorth(S) {
     await S.radio('인천상륙작전사령부', '천둥 하나 수신하라! 퇴각 중인 적이 방금 영종대교를 폭파했다! 청라하늘대교 하부 거더에도 시한식 폭약이 확인된다! 상판의 적을 쓸어내고 폭약을 해체하라, 이상!', { dur: 7.4 }); });
   S.until(() => H.pos.x > -560 && H.pos.z < -2400).then(() => icnDeckFoes(S));
   S.until(() => H.pos.x > -200 && H.pos.z < -2400).then(() => { S.obj('다리 상판의 적 소탕'); S.sayBg('박도현 중위', '저 새끼들이 우리 전차를 막고 있다! 상판을 쓸어 버려!', { dur: 2.8 }); });
-  const D = YG.deck, [dx, dz] = AP_LZ.deck, a0 = J ? [] : [v3(-476, 12, -1072), v3(-492, 34, -1140), v3(-530, 56, -1260), v3(-620, 62, -1380), v3(-706, 58, -1465), v3(-738, 53, -1560), v3(-742, 52, -1700), v3(-740, 53, -1840)];
-  if (!J) { icnGo(H); S.later(5, () => { H.root.userData.noGuard = false; }); await flyPath(H, [(H.cp || H.pos).clone(), ...a0, v3(-742, 58, -1935)], { speed: 26, acc: 4.5, endSpeed: 24, weave: 0.6 }); }
-  await flyPath(H, [(H.cp || H.pos).clone(), v3(-748, 72, -2060), v3(-758, 84, -2200), v3(-766, 86, -2380), v3(-742, 82, -2540), v3(-660, 74, -2680), v3(-520, 66, -2765), v3(-330, 60, -2790), v3(-190, 56, -2765), v3(-100, 48, -2690), v3(-66, 44, -2590), v3(-62, 43, -2470), v3(-62, 45, -2350), v3(-54, 54, -2262), v3(-10, 60, -2208), v3(48, 60, -2222), v3(68, 50, -2290), v3(66, 45, -2390), v3(66, 46, -2480), v3(54, 52, -2538)], { speed: 30, acc: 4.5, endSpeed: 9, weave: 0.6, dec: 2.6 });
+  const D = YG.deck, [dx, dz] = AP_LZ.deck, a0 = J ? [] : [v3(-476, 12, -1072), v3(-492, 34, -1140), v3(-530, 56, -1260), v3(-640, 70, -1365), v3(-722, 74, -1452), v3(-752, 73, -1560), v3(-758, 71, -1700), v3(-754, 72, -1840)];
+  if (!J) { icnGo(H); S.later(5, () => { H.root.userData.noGuard = false; }); await flyPath(H, [(H.cp || H.pos).clone(), ...a0, v3(-752, 76, -1935)], { speed: 26, acc: 4.5, endSpeed: 24, weave: 0.6 }); }
+  await flyPath(H, [(H.cp || H.pos).clone(), v3(-752, 80, -2060), v3(-758, 84, -2200), v3(-766, 86, -2380), v3(-742, 82, -2540), v3(-660, 74, -2680), v3(-520, 66, -2765), v3(-330, 60, -2790), v3(-190, 56, -2765), v3(-100, 48, -2690), v3(-66, 44, -2590), v3(-62, 43, -2470), v3(-62, 45, -2350), v3(-54, 54, -2262), v3(-10, 60, -2208), v3(48, 60, -2222), v3(68, 50, -2290), v3(66, 45, -2390), v3(66, 46, -2480), v3(54, 52, -2538)], { speed: 30, acc: 4.5, endSpeed: 9, weave: 0.6, dec: 2.6 });
   S.radio('헬릭스 2-1', '상판에 내린다! 길 터졌다, 내려!', { dur: 2 });
   await icnLand(S, H, [(H.cp || H.pos).clone(), v3(30, 54, -2550), v3(dx + 3, 52, dz)], [dx, D + 1.7, dz], 0, { speed: 9, near: 46, faceDist: 200, over: 21 });
   G.shake += 0.2; SFX.impact(H.pos); if (G.onExplode) G.onExplode = old || null; await S.say('박도현 중위', '하차! 분리대 뒤로 붙어!', { dur: 1.4 });
@@ -310,7 +312,7 @@ const icnPhases = [
       S.later(1.5, () => icnLeave(S, H, [v3(-792, 26, -962), v3(-820, 60, -800), v3(-900, 110, -300)]).then(() => icnPark(H))); } },
   { setup(S) { icnClear(); G.upFloor = T2.F3; S.player(-771, -1001, -Math.PI / 2, T2.F3 + 0.1); icnSquadAt(S, T2.F3, [[-767, -1002, -1.57], [-767, -998, -1.57], [-768.5, -1005, -1.57], [-768.5, -995, -1.57]], false); }, async run(S) { await icnInside(S); } },
   { setup(S) { icnClear(); S.player(-516, -1000.6, -Math.PI / 2, T2.F1 + 0.1); icnSquadAt(S, T2.F1, [[-513.5, -1001.4, -1.57], [-516, -997.6, -1.57], [-518, -1003, -1.57], [-519, -999, -1.57]], false); }, async run(S) { await icnRunway(S); } },
-  { setup(S) { icnClear(); const H = G.ap.mine, [x, z] = G.ygJump ? [-742, -1905] : AP_LZ.apron; if (G.ygIl) { G.ygIl.go = true; G.world.remove(G.ygIl.m); } G.world.remove(G.ap.il2.m); G.ap.il2.go = true; icnCall(H, x, G.ygJump ? 58 : YG.land + 1.68, z, 0.05); if (!G.ygJump) { H.root.userData.noGuard = true; H.hov = m7Hover(H, v3(x, YG.land + 1.68, z), 0.05, { land: true }); H.calm = true; } else H.sp = 24; icnSeat(H); }, async run(S) { await icnNorth(S); } },
+  { setup(S) { icnClear(); const H = G.ap.mine, [x, z] = G.ygJump ? [-742, -1905] : AP_LZ.apron; if (G.ygIl) { G.ygIl.go = true; G.world.remove(G.ygIl.m); } G.world.remove(G.ap.il2.m); G.ap.il2.go = true; icnCall(H, x, G.ygJump ? 76 : YG.land + 1.68, z, 0.05); if (!G.ygJump) { H.root.userData.noGuard = true; H.hov = m7Hover(H, v3(x, YG.land + 1.68, z), 0.05, { land: true }); H.calm = true; } else H.sp = 24; icnSeat(H); }, async run(S) { await icnNorth(S); } },
   { setup(S) { icnClear(); S.player(3.4, -2556, 0, YG.deck + 0.1); ygYjGone(); icnSquadAt(S, YG.deck, [[4.2, -2562], [2.2, -2559], [8.6, -2561], [11, -2558]]); if (!G.ygFleetRun) S.later(1, () => { if (!G.ygFleetRun) G.ygFleetRun = ygFleet(S, 60); }); }, async run(S) { await icnDeck(S); } },
 ];
 /* a start after the fall of 영종대교: it is already down */

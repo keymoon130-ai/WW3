@@ -115,6 +115,8 @@ missions/act3/ep-phone.js
 world/seoul/01-hangang.js
 world/facade.js
 missions/act3/m9-dress.js
+missions/act3/m9-apt.js
+missions/act3/m9-city.js
 world/beach.js
 world/wake.js
 world/ridges.js

@@ -52,15 +52,19 @@ function ygBarricade(z, o = {}) {
    trail drawn across the sky — goes into the port outer engine. The engine burns and trails black; the dead wing drops, the aircraft
    slews left off the runway, sinks, and flies into the 공항신도시 tower block: a fireball, the floors above the impact lean over
    and slump, the block burns under its own column of smoke */
+/* a heavy jet leaving the ground, for whoever flies one: k = { v, ga, pi, air } carried between frames. It gathers speed with all wheels
+   down, the nose comes up first while the main wheels still roll, only then does it lift, and the climb steepens slowly from nothing.
+   Returns the distance it runs forward this frame; moves p.y and the nose. */
+const AC_VR = 36, AC_VL = 46;
+function acRoll(k, p, m, dt, acc = 6.2) {
+  k.v = Math.min(76, (k.v || 0) + acc * (k.air ? 0.45 : 1) * dt); if (!k.air && k.v > AC_VL && (k.pi || 0) > 0.1) k.air = true;
+  k.gv = damp(k.gv || 0, k.air ? 0.062 : 0, 1.6, dt); k.ga = Math.min(0.2, (k.ga || 0) + k.gv * dt); const want = k.air ? Math.max(0.13, Math.min(0.26, k.ga + 0.09)) : k.v > AC_VR ? 0.13 : 0; k.pv = damp(k.pv || 0, clamp((want - (k.pi || 0)) * 1.4, -0.09, 0.09), 2.4, dt); k.pi = (k.pi || 0) + k.pv * dt;
+  p.y += k.v * Math.sin(k.ga) * dt; m.rotation.x = k.pi; k.bob = k.air ? 0 : Math.sin(k.v * 0.9 + p.z * 0.4) * 0.018 * Math.min(1, k.v / 20); return k.v * Math.cos(k.ga) * dt;
+}
 function ygTransportPark(o = {}) {
-  const m = makeTransportMesh().root; const p = v3(o.x ?? YG.rx - 110, YG.land + 3.2, o.z ?? -640); m.rotation.y = o.yaw || 0; m.position.copy(p); m.rotation.order = 'YXZ'; G.world.add(m);
-  // landing gear: four-wheel main bogies under each fairing, the twin nose wheel under the glazed chin
-  { const tyre = mat('il76tyre', { color: 0x1a1a1a, rough: 0.9 }), strut = mat('il76strut', { color: 0x8a8e90, rough: 0.4, metal: 0.6 }), wg = new THREE.CylinderGeometry(0.62, 0.62, 0.45, 14);
-    const wheel = (x, z) => { const w = new THREE.Mesh(wg, tyre); w.rotation.z = Math.PI / 2; w.position.set(x, -2.58, z); m.add(w); };
-    for (const s of [-1, 1]) { for (const z of [-2.4, -0.6, 1.2, 3.0]) { wheel(s * 2.55, z); wheel(s * 3.25, z); } const leg = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.7, 6), strut); leg.position.set(s * 2.9, -2.15, 0.3); m.add(leg); }
-    for (const x of [-0.35, 0.35]) wheel(x, -18.2); const nl = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.6, 0.2), strut); nl.position.set(0, -1.9, -18.2); m.add(nl); }
+  const m = makeTransportMesh({ gear: true }).root; m.userData.noGuard = true; /* the helicopters' guard would push it straight up off the runway */ const p = v3(o.x ?? YG.rx - 110, YG.land + 3.2, o.z ?? -606); m.rotation.y = o.yaw || 0; m.position.copy(p); m.rotation.order = 'YXZ'; G.world.add(m);
   // the red anti-collision beacons, top and belly
-  const bm = new THREE.MeshBasicMaterial({ color: 0xff2a1a }); const bcn = []; for (const y of [3.4, -2.9]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), bm); b.position.set(0, y, 2); m.add(b); bcn.push(b); }
+  const bm = new THREE.MeshBasicMaterial({ color: 0xff2a1a }); const bcn = []; for (const y of [3.85, -2.95]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.35, 8, 6), bm); b.position.set(0, y, 2); m.add(b); bcn.push(b); }
   const st = { m, p, go: false, snd: makeLoop('engine'), bcn }; st.snd.set(o.hush ? 0.15 : 0.3, 0, 18); const tok = G.token;
   G.updaters.push(() => { if (G.token !== tok) { st.snd.stop(); return true; } if (st.go) return true; const on = (G.time % 1.2) < 0.12; for (const b of bcn) b.visible = on; st.snd.at(p, 120, 1.2, 18 + Math.sin(G.time * 0.7) * 0.5); });
   return st;
@@ -69,7 +73,7 @@ function ygTransportRun(S) {
   const st = G.ygIl && G.ygIl.m.parent ? G.ygIl : ygTransportPark(); st.go = true; G.ygIl = st;
   const m = st.m, p = st.p, snd = st.snd, T = G.ygTower; snd.set(0.5, 0, 26);
   const engL = v3(-15.7, 1.0, -3.8); // port outer engine, in the plane's own frame
-  let v = 4, t = 0, hit = 0, pr = null, launched = false, done = false, yawV = 0;
+  const tk = { v: 4 }; let v = 4, t = 0, hit = 0, pr = null, launched = false, done = false, yawV = 0;
   // the fighters: coming up fast from BEHIND it, down the same runway heading, so the missile goes the way they are flying (2026-12-24 user)
   const jets = ((G.ap && G.ap.jets) || [0, 1].map(() => { const j = makeJetMesh(); j.root.scale.setScalar(1.05); j.root.visible = false; G.world.add(j.root); return j; })).map((j, k) => ({ j, k, vy: 0, roll: 0 }));
   let jt = -1; const JS = 235;
@@ -94,13 +98,13 @@ function ygTransportRun(S) {
     S.later(1.6, () => S.radio('보라매 1', '스플래시 원. 적 수송기 격추 확인.', { dur: 2.6 }));
     S.later(3.2, () => S.sayBg('한지운 하사', '…건물에 그대로 처박혔다.', { dur: 2.4 })); };
   G.updaters.push((dt) => { if (G.mode !== 'play') { snd.stop(); return true; } t += dt; fly(dt); if (done) return !jets.some((q) => q.j.root.visible);
-    if (!hit) { v = Math.min(62, v + dt * (v < 10 ? 3 : 5.4)); p.z -= v * dt; if (p.z < -812) { p.y = Math.min(YG.land + 58, p.y + Math.max(0, v - 34) * 0.95 * dt); m.rotation.x = Math.min(0.17, m.rotation.x + dt * 0.08); } } // airborne well before the missile: it then sinks into the block, never climbs to it
+    if (!hit) { p.z -= acRoll(tk, p, m, dt, 6.6); v = tk.v; if (tk.air || v > 8) for (const s of [-1, 1]) if (rnd() < 0.4 && p.y < YG.land + 12) particle({ x: p.x + s * rand(8, 17), y: YG.land + 0.6, z: p.z + rand(4, 18), vx: s * rand(0, 3), vy: rand(0.5, 2), vz: rand(10, 22), life: rand(1, 2.4), size: rand(1.5, 3), size1: rand(6, 11), alpha: 0.24, color: [0.6, 0.58, 0.54], drag: 1.2 }); } // airborne well before the missile: it then sinks into the block, never climbs to it
     else { // hit: the port wing drops, the aircraft yaws into the dead engine and slides left, sinking towards the tower block
       fire(); const tp = T ? v3(T.x + T.w / 2 + 1, T.hitY, T.z) : v3(p.x - 200, YG.land + 2, p.z - 300);
       v = Math.max(46, v - dt * 2.5); const want = Math.atan2(-(tp.x - p.x), -(tp.z - p.z)); yawV = clamp(angDiff(m.rotation.y, want) * 0.9, -0.38, 0.38); m.rotation.y += yawV * dt;
       p.x -= Math.sin(m.rotation.y) * v * dt; p.z -= Math.cos(m.rotation.y) * v * dt; const dist = Math.hypot(tp.x - p.x, tp.z - p.z); p.y += (tp.y - p.y) * Math.min(1, dt * v / Math.max(dist, 1));
       m.rotation.z = Math.min(0.7, m.rotation.z + dt * 0.22) + Math.sin(t * 2.7) * 0.03; m.rotation.x += (-0.05 - m.rotation.x) * Math.min(1, dt * 0.8);
-      if (dist < 7 || p.x < tp.x || t - hit > 16) { m.position.copy(p); impact(dist < 30 ? tp : p.clone()); return true; } }
+      if (dist < 7 || p.x < tp.x || t - hit > 16) { m.position.copy(p); impact(dist < 30 ? tp : p.clone()); return; /* not true: the two fighters are flown by this same loop and would hang where they are */ } }
     m.position.copy(p); snd.at(p, 120, 1.4, 26 + v * 0.4);
     if (jt < 0 && p.y > YG.land + 7) { jt = 0; jets.forEach((q) => { q.j.root.position.set(p.x + 26 + q.k * 44, YG.land + 104 + q.k * 9, p.z + 930 + q.k * 90); q.j.root.visible = true; q.voice = jetVoice(); }); }
     if (!launched && jt > 0.8 && p.y > YG.land + 26 && jets[0].j.root.position.z - p.z < 820) { launched = true; /* hit high, so it can only come down into the block */ const lead = jets[0].j.root, from = lead.localToWorld(v3(1.6, -0.6, -4));
