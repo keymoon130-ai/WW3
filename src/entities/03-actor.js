@@ -302,7 +302,7 @@ class Actor {
     { const fy = floorAt(this.pos.x, this.pos.z, this.pos.y + 0.5); const dy = fy - this.pos.y; this.pos.y = Math.abs(dy) > 3 ? fy : damp(this.pos.y, fy, dy > 0 ? 16 : 10, dt); }
     if (faceYaw === null && !moveDir && this.faceYaw != null && this.state !== 'combat') faceYaw = this.faceYaw;
     if (faceYaw !== null) { const dd = angDiff(this.yaw, faceYaw) * Math.min(1, dt * 8), cap = (moving ? 4.2 : 6.5) * dt; this.yaw += clamp(dd, -cap, cap); } /* a turn takes a moment, never a snap */
-    const cr = (!moving && (this.wantCrouch || this.downT > 0)) ? 1 : 0;
+    const cr = (!moving && !(G.mission && G.mission.atEase) && (this.wantCrouch || this.downT > 0)) ? 1 : 0;
     this.crouch = damp(this.crouch, cr, 8, dt);
     // animate
     if (moving) this.walk += dt * speed * 2.0;

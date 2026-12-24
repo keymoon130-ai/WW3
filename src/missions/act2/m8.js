@@ -25,16 +25,14 @@ defMission({
   env: { sky: [0x93abc4, 0xdccfb8, 0xd2c2a6], glow: 0xb07c40, glowDir: [1, 0.12, 0.3], fog: 0xa39a88, fogD: 0.00165, hemi: [0xd8dce4, 0x5a5448, 0.9], sun: [0xffd2a0, 2.3], sunDir: [1, 0.36, 0.3], snow: 0, viewDist: 320, battle: 0, windSnd: 0.25, exposure: 1 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 0, noFire: true },
   bounds: [-330, -300, 372, 184],
-  nades: false,
+  nades: false, atEase: true, /* our own base: nobody takes a knee when he stops */
   build(S) {
     buildBase();
-    /* stage 1 (2026-12-24): the new ground only. People walking its lanes; the working base comes with stage 2 */
-    for (let i = 0; i < 34; i++) { const [x0, z0, x1, z1] = pick([[-260, -140, 260, -134], [-200, -30, 200, -32], [60, 29, 230, 34], [46, 96, 250, 99], [-14, -20, -12, 180], [12, -20, 14, 180], [-70, 90, -24, 170]]), a = ally(rand(x0, x1), rand(z0, z1), { passive: true, noShoot: true, style: Math.random() < 0.45 ? 'usmc' : 'rok' }); a.patrol = [a.pos.clone(), v3(x1 - x0 > z1 - z0 ? clamp(a.pos.x + pick([-1, 1]) * rand(18, 40), x0, x1) : a.pos.x, 0, x1 - x0 > z1 - z0 ? a.pos.z : clamp(a.pos.z + pick([-1, 1]) * rand(18, 40), z0, z1))]; a.speed = rand(1.3, 1.8); }
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 8; c++) { const a = ally(-60 + c * 2, 60 + r * 2.2, { passive: true, noShoot: true }); a.patrol = [a.pos.clone(), a.pos.clone().add(v3(0, 0, -62))]; a.speed = 1.6; }
+    hbLife(S); chReady(); /* everyone at work: m8-life.js */
     squad(S, [
-      { key: 'lee', name: '리선우 병장', x: 12, z: -154, yaw: Math.PI / 2 },
-      { key: 'yoon', name: '윤하린 중사', x: 15, z: -150, yaw: Math.PI / 2 },
-      { key: 'han', name: '한지운 하사', x: 14, z: -159, yaw: Math.PI / 2 },
+      { key: 'lee', name: '리선우 병장', x: 4.4, z: -178, yaw: Math.PI / 2 },
+      { key: 'yoon', name: '윤하린 중사', x: 6.6, z: -180, yaw: Math.PI / 2 },
+      { key: 'han', name: '한지운 하사', x: 2.6, z: -181, yaw: Math.PI / 2 },
     ]);
     // the operations room in the headquarters: rows of seated troops, a big screen
     const map = makeOpsMap(); G.opsMap = map;
@@ -45,7 +43,7 @@ defMission({
   },
   phases: [
     {
-      setup(S) { S.player(20, -154, Math.PI / 2); },
+      setup(S) { S.player(0, -190, Math.PI); },
       async run(S) {
         S.fade(1, 0);
         await runBrief(S, { kicker: '한 달 뒤 · 2032년 3월', title: '평택', map: { front: 'seoulS', occ: 0, arrows: ADV(), cities: ['pyongyang', 'seoul', 'incheon', 'pyeong', 'busan'], hot: 'seoul', occLabel: '적 점령 지역', frontLabel: '현 전선 · 서울–경기 경계' }, lines: [
@@ -54,12 +52,24 @@ defMission({
           { t: '한국군은 그 바로 아래에서 한 달째 전선을 붙잡고 있다.' },
           { t: '반격 거점은 평택, 주한미군 캠프 험프리스. 미 본토 증원군과 UN군, 살아남은 한국군 부대가 그곳에 모였다.', map: { hot: 'pyeong', labels: [{ at: [127.15, 36.93], text: '캠프 험프리스', col: '#7fd6ff' }] } },
           { t: '이제, 반격을 준비한다.' }] });
-        S.fade(0, 1.5);
-        // fighters launching off the runway
-        const launch = S.every(14, () => jetPass([700, 3, HB.rz], [-900, 190, HB.rz], { speed: 120 }));
-        S.later(3, () => new Vehicle('heli', 300, 200, { team: 'ally', livery: 'us', armed: false, invuln: true, path: [[100, 40, 0], [-150, 35, -40], [-400, 60, -100]], speed: 30 }));
-        await S.say('서한준', '(캠프 험프리스. 살아남은 부대는 전부 여기로 왔다.)', { dur: 3 });
-        // a breather before the briefing: the squad, one by one
+        /* stage 2 (2026-12-24): in by Chinook over 안성천, all of it from the seat; off the ramp on our own feet */
+        hbBird(S, -28, -234, Math.PI); await hbArrive(S);
+        S.later(9, () => HBL.bird.go());
+        { let k = 0; const pa = () => { if (k >= HBPA.length) return; S.radio('기지 방송', HBPA[k++], { dur: 4 }); S.later(rand(38, 50), pa); }; S.later(24, pa); }
+        S.obj('헬기에서 내리기', v3(HBLZ.x, 1.6, HBLZ.z + 11)); await S.until(() => P.pos.z > HBLZ.z + 9); await S.until(() => !S.sq.lee.puppet && !S.sq.yoon.puppet && !S.sq.han.puppet);
+        await S.lead('lee', [
+          [7, -150, { say: ['서한준', '(아파치, 블랙호크… 셀 수가 없다. 전부 우리 편이다.)'], bg: true }],
+          [7, -124], [6, -92, { say: ['한지운 하사', '여긴 전쟁 준비를 공장처럼 하는구만.'], bg: true }], [6, -58],
+        ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라가기', call: '서한준! 이짝입네다!' });
+        /* the road: the MP holds us for a column, then holds the column for us */
+        { const T = HBL.traffic; T.st = 1; S.sayBg('헌병', '정지! 대열 먼저 보낸다!', { dur: 2 }); const t0 = G.time; await S.until(() => { const t = G.time - t0; return P.pos.z > -50 || ((T.passed() || t > 30) && t > 3 && P.pos.z > -72); });
+          T.hold = true; await S.until(() => !T.busy() || P.pos.z > -50); T.st = 2; S.sayBg('헌병', '됐다, 건너! 빨리!', { dur: 1.8 }); S.until(() => P.pos.z > -33 && S.sq.han.pos.z > -34 && S.sq.yoon.pos.z > -34).then(() => { T.st = 0; T.hold = false; }); }
+        await S.lead('lee', [
+          [10, -44], [22, -16], [38, 14, { say: ['서한준', '저기 K2 좀 보십시오… 엔진을 통째로 갈고 있습니다!'], bg: true }], [58, 31, { say: ['윤하린 중사', '저거 오늘 안에 굴러갑니다. 여긴 스물네 시간 안 쉽니다.'], bg: true }],
+          [46, 44], [42.5, 60, { say: ['한지운 하사', '브리핑까지 조금 남았다. 한숨 돌려.'], bg: true }],
+        ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라가기', call: '서한준! 이짝입네다!' });
+        // a breather among the others off duty: the squad, one by one
+        S.stopLead && S.stopLead('lee'); for (const [k, x, z] of [['yoon', 45.5, 57], ['han', 46, 63.5]]) moveSq(S, k, x, z);
         let go = false;
         const cY = S.chat('yoon', [['them', '서한준. 무전기 예비 배터리 몇 개 챙겼어?'], ['me', '두 개 챙겼습니다.'], ['them', '네 개 챙겨. 서울 들어가면 보급 없다.'], ['them', '배터리 죽으면 포병도 항공도 못 부른다. 회령에서 무전 끊긴 2소대, 어떻게 됐는지 봤지?'], ['me', '…예. 네 개 챙기겠습니다.']]);
         const cH = S.chat('han', [['them', '어머니 소식은 있냐?'], ['me', '…아직 없습니다. 서울 빠지기 전날 통화한 게 마지막입니다.'], ['them', '서울 다시 들어가면 제일 먼저 찾으러 가자. 분대 전원 데리고.'], ['me', '…감사합니다, 하사님.'], ['them', '감사는 찾고 나서 해라.']]);
@@ -67,12 +77,10 @@ defMission({
         S.obj('분대원들과 이야기하기 · 준비되면 리선우 병장에게', S.sq.lee.pos.clone().add(v3(0, 1.6, 0)));
         { const t0 = G.time; await S.until(() => go || G.time - t0 > 75); }
         await S.lead('lee', [
-          [6, -124, { say: ['리선우 병장', '여기가 험프리스임다. 해외 미군 기지 중에 제일 크다 합네다.'], bg: true }],
-          [6, -60], [22, -16], [38, 14], [58, 32, { say: ['서한준', '저기 K2 좀 보십시오… 전부 새 겁니다!'], bg: true }],
-          [44, 44], [42, 84], [14, 106], [-14, 112, { say: ['윤하린 중사', '브리핑은 저 벽돌 건물입니다. 다들 모였습니다.'], bg: true }],
+          [42, 84], [14, 106], [-14, 112, { say: ['윤하린 중사', '브리핑은 저 벽돌 건물입니다. 다들 모였습니다.'], bg: true }],
           [-62, 120], [-78, 120],
         ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 본부 상황실로', call: '서한준! 이짝입네다!' });
-        S.stop(launch); for (const c of [cY, cH]) if (c) c.stop();
+        for (const c of [cY, cH]) if (c) c.stop();
         placeSq(S, 'lee', BRIEF.x + 6, BRIEF.z + 6); placeSq(S, 'yoon', BRIEF.x + 6, BRIEF.z - 6); placeSq(S, 'han', BRIEF.x + 7.5, BRIEF.z + 4);
         const my = ally(BRIEF.x - BRIEF.d / 2 + 2.2, BRIEF.z + 4.2, { passive: true, noShoot: true, style: 'usmc', unarmed: true }); my.name = '마이어스 대령'; my.yaw = -Math.PI / 2; my.faceYaw = -Math.PI / 2;
         await S.reach([BRIEF.x + 5, BRIEF.z], 3, '본부 상황실 안으로');
