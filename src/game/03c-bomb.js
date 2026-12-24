@@ -213,8 +213,8 @@ function bombClacker(S) {
 }
 /* the hands and what they will hold, there for the one frame drawn behind the loading screen: in the hands' view and out in the world */
 function warmHands(id) {
-  const out = [], both = (mk) => { for (const [par, y, z] of [[vmScene, 0, -0.6], [G.world, -80, 0]]) { const q = new THREE.Group(); q.userData.noGuard = true; q.position.set(par === vmScene ? 0 : P.pos.x, y, par === vmScene ? z : P.pos.z); q.add(mk().g); q.traverse((o) => { o.frustumCulled = false; }); par.add(q); out.push(q); } };
+  const out = [], both = (mk) => { for (const [par, y, z] of [[vmScene, 0, -0.6], [G.world, -80, 0]]) { const q = new THREE.Group(); q.userData.noGuard = true; q.userData.warm = 1; q.position.set(par === vmScene ? 0 : P.pos.x, y, par === vmScene ? z : P.pos.z); q.add(mk().g); q.traverse((o) => { o.frustumCulled = false; }); par.add(q); out.push(q); } };
   try { handsLook(); if (!NADE) { NADE = nadeParts(); NADE.g.visible = NADE.ring.visible = false; } if (NADE.g.parent !== HANDS.arms[1].h.g) HANDS.arms[1].h.g.add(NADE.g);
-    if (id === 'm9') { both(bombDevice); BOMBRED(); } else if (_bombRed) { _bombRed.remove(); _bombRed = null; } if (id === 'm9b' || id === 'm9h') { both(bombCharge); if (!CLACK) { CLACK = clackerParts(); CLACK.g.visible = false; HANDS.arms[1].h.g.add(CLACK.g); } } } catch (e) { console.warn('warmHands', e); }
+    if (id === 'm9') { both(bombDevice); BOMBRED(); } else if (_bombRed) { _bombRed.remove(); _bombRed = null; } if (id === 'm9' || id === 'm9b' || id === 'm9h') { both(bombCharge); if (!CLACK) { CLACK = clackerParts(); CLACK.g.visible = false; HANDS.arms[1].h.g.add(CLACK.g); } } } catch (e) { console.warn('warmHands', e); }
   return out;
 }

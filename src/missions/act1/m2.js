@@ -28,7 +28,7 @@ function cityProps() {
 /* ---- set-piece helpers for the siege ---- */
 // fast jet pass: flies a straight line, drops bombs on targets it crosses
 function jetPass(from, to, o = {}) {
-  const pool = o.pool ? airPool('jet' + (o.color ?? '')) : null, j = (pool && pool.pop()) || makeJetMesh(o.color); j.voice = null; /* o.pool: reuse jets that have flown (only where nobody keeps hold of the returned jet) */ const a = v3(...from), b = v3(...to), L = a.distanceTo(b), sp = o.speed ?? 150; let t = 0, roared = false;
+  const stock = airPool('jet' + (o.color ?? '')), pool = o.pool ? stock : null, j = stock.pop() || makeJetMesh(o.color); /* the first few were made behind the loading screen (airStock) */ j.voice = null; /* o.pool: reuse jets that have flown (only where nobody keeps hold of the returned jet) */ const a = v3(...from), b = v3(...to), L = a.distanceTo(b), sp = o.speed ?? 150; let t = 0, roared = false;
   /* flown, not slid along a ruler (9-4 step 7-3): the ends stay where they were asked for, the middle weaves gently off the line (a
      bombing run holds it straighter), and she banks into each bend as a coordinated turn would, her roll rate limited */
   const yaw0 = Math.atan2(-(b.x - a.x), -(b.z - a.z)), rx = Math.cos(yaw0), rz = -Math.sin(yaw0), A = Math.min(L * 0.004, o.weave ?? rand(2, 4) * (o.bombs ? 0.3 : 1)), lam = rand(2500, 4000), phi = rand(0, TAU);

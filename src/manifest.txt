@@ -97,6 +97,8 @@ missions/act2/m7-noryangjin.js
 missions/act2/m7-south.js
 missions/act3/00-shared-landings.js
 missions/act3/m9-world.js
+missions/act3/m9-t2.js
+missions/act3/m9-airport.js
 missions/act3/m9-yongyu.js
 missions/act3/m9b-world.js
 missions/act3/m9b-dress.js

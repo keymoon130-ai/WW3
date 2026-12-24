@@ -149,6 +149,12 @@ function airDown(m, D, dt, snd, spin) {
 }
 /* aircraft that have flown their pass wait here to fly the next: building a gunship or a tiltrotor costs a frame hitch, and the
    landings send one over every few seconds. Per mission start (G.token), since a new world disposes the old geometry */
+/* the aircraft that pass over later in a mission, made behind the loading screen (a gunship built in play cost 55-75 ms, a jet 10-25) */
+const AIR_STOCK = { p: { jet: 1 }, m2: { jet: 3 }, m5: { jet: 4, hind: 2 }, m7: { hind: 4 }, m9: { cobra: 4, jet: 5, hind: 4 }, m9b: { cobra: 3, osprey: 2, jet: 4 }, m9h: { cobra: 2, osprey: 1, jet: 2 }, m10a: { cobra: 2, jet: 4 }, m10: { cobra: 2, jet: 3 }, m10b: { jet: 4, hind: 2 } };
+function airStock(id) {
+  const out = [], L = AIR_STOCK[id] || {}; for (const k in L) for (let i = 0; i < L[k]; i++) { const m = k === 'jet' ? makeJetMesh() : k === 'hind' ? makeHindMesh() : k === 'osprey' ? makeOsprey() : usCobra() ? makeSuperCobra() : makeApache(); m.root.userData.noGuard = true; m.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(m.root); out.push([k === 'cobra' && usCobra() ? 'cobraus' : k, m]); }
+  return () => { for (const [k, m] of out) { G.world.remove(m.root); m.root.userData.noGuard = false; m.root.position.set(0, 0, 0); airPool(k).push(m); } if (id === 'm9') flyLineLift(v3(-250, 46, -640), v3(-470, 40, -1560), 14, 3); /* the heights under the gunship's run over the apron, looked up once here */ };
+}
 function airPool(kind) { const P0 = airPool.p || (airPool.p = {}); if (P0.tok !== G.token) { for (const k in P0) delete P0[k]; P0.tok = G.token; } return P0[kind] || (P0[kind] = []); }
 /* the hillside coastal battery: two casemated guns that fire at the boats until the destroyer flattens them */
 function buildBattery() {

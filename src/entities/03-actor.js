@@ -194,7 +194,7 @@ class Actor {
         if (!bd.on) { if (dd > 6 && G.time - bd.t > 1.2) { bd.on = true; bd.t = G.time; if (lim > 0) soldierAct(this, 'go'); } } else if (dd < 1.2 || G.time - bd.t > 8) { bd.on = false; bd.t = G.time; if (aliveEnemies().some((e) => e.pos.distanceTo(this.pos) < 60)) soldierAct(this, 'down'); else soldierAct(this, 'halt'); }
         if (bd.on && lim > 0) { gx = tx; gz = tz; run = dd > 7; this.lastDir = [dx, dz]; this.leadSpeed = run ? 5.2 : 3.6; }
         else { this.leadSpeed = 0; this.wantCrouch = !(this.sees && this.target); if (!(this.sees && this.target)) faceYaw = Math.atan2(-dx, -dz); }
-        if (dd > 30 && this.hero && hiddenFromView(this.pos) && hiddenFromView(v3(tx, this.pos.y, tz))) { this.pos.set(tx, floorAt(tx, tz, G.groundAt(tx, tz) + 0.3), tz); this.lastPos.copy(this.pos); }
+        if (dd > 30 && this.hero && hiddenFromView(this.pos) && hiddenFromView(v3(tx, this.pos.y, tz))) { this.pos.set(tx, floorAt(tx, tz, (G.upFloor || G.groundAt(tx, tz)) + 0.3), tz); this.lastPos.copy(this.pos); }
       } else {
         const f = this.follow, Lr = f.leader; const T = Lr.trail || [Lr.pos]; let acc = 0, prev = Lr.pos, tp = T[0], ti = 0;
         for (let i = T.length - 1; i >= 0; i--) { acc += prev.distanceTo(T[i]); prev = T[i]; if (acc >= (f.back || 3)) { tp = T[i]; ti = i; break; } }
@@ -264,7 +264,7 @@ class Actor {
       _u.set(gx, 0, gz); const d = Math.hypot(gx - this.pos.x, gz - this.pos.z);
       if (d > 1.2) { moveDir = _md.set(gx - this.pos.x, 0, gz - this.pos.z).normalize(); speed = d > 4 ? 5.6 : d > 2 ? 4.4 : 3; }
       // never left far behind: catch up out of sight
-      if (d > 24 && this.hero && hiddenFromView(this.pos) && hiddenFromView(v3(gx, this.pos.y, gz))) { this.pos.set(gx, floorAt(gx, gz, G.groundAt(gx, gz) + 0.3), gz); this.lastPos.copy(this.pos); }
+      if (d > 24 && this.hero && hiddenFromView(this.pos) && hiddenFromView(v3(gx, this.pos.y, gz))) { this.pos.set(gx, floorAt(gx, gz, (G.upFloor || G.groundAt(gx, gz)) + 0.3), gz); this.lastPos.copy(this.pos); }
     } else if (this.patrol) {
       const p = this.patrol[this.patI]; if (this.pos.distanceTo(p) < 1) this.patI = (this.patI + 1) % this.patrol.length;
       moveDir = _md.subVectors(p, this.pos).setY(0).normalize(); speed = 1.5;
