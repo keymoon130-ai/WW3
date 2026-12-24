@@ -36,10 +36,10 @@ defMission({
     ]);
     // the operations room in the headquarters: rows of seated troops, a big screen
     const map = makeOpsMap(); G.opsMap = map;
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 4.5), new THREE.MeshBasicMaterial({ map: map.tex, toneMapped: false, fog: false })); scr.position.set(BRIEF.x - BRIEF.d / 2 + 0.5, G.groundAt(BRIEF.x, BRIEF.z) + 2.5, BRIEF.z); // in front of the frame, not inside it
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(6.72, 4.2), new THREE.MeshBasicMaterial({ map: map.tex, toneMapped: false, fog: false })); scr.position.set(BRIEF.x - BRIEF.d / 2 + 0.5, G.groundAt(BRIEF.x, BRIEF.z) + 2.32, BRIEF.z); // in front of the frame, not inside it
     { const sl = new THREE.PointLight(0x9ab8d8, 6, 14, 1.6); sl.position.set(BRIEF.x - BRIEF.d / 2 + 2.5, G.groundAt(BRIEF.x, BRIEF.z) + 2.6, BRIEF.z); G.world.add(sl); } scr.rotation.y = Math.PI / 2; G.world.add(scr);
-    addBox(BRIEF.x - BRIEF.d / 2 + 0.3, G.groundAt(BRIEF.x, BRIEF.z), BRIEF.z, 0.3, 5, 8, mat('scrframe', { color: 0x1a1a1a }), { collide: false });
-    for (let r = 0; r < 4; r++) for (let c = 0; c < 7; c++) { const x = BRIEF.x - 3 + r * 2.2, z = BRIEF.z - 7 + c * 2.3; if (Math.abs(z - BRIEF.z) < 1.2) continue; const a = ally(x, z, { passive: true, noShoot: true, unarmed: true, style: c % 3 === 0 ? 'usmc' : 'rok' }); a.yaw = Math.PI / 2; a.wantCrouch = true; a.faceYaw = Math.PI / 2; }
+    addBox(BRIEF.x - BRIEF.d / 2 + 0.3, G.groundAt(BRIEF.x, BRIEF.z), BRIEF.z, 0.3, 4.48, 7, mat('scrframe', { color: 0x1a1a1a }), { collide: false });
+    hbRoom(S); /* the chairs, the audience, the colonel, the doors: m8-go.js */
   },
   phases: [
     {
@@ -63,7 +63,7 @@ defMission({
         ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라가기', call: '서한준! 이짝입네다!' });
         /* the road: the MP holds us for a column, then holds the column for us */
         { const T = HBL.traffic; T.st = 1; S.sayBg('헌병', '정지! 대열 먼저 보낸다!', { dur: 2 }); const t0 = G.time; await S.until(() => { const t = G.time - t0; return P.pos.z > -50 || ((T.passed() || t > 30) && t > 3 && P.pos.z > -72); });
-          T.hold = true; await S.until(() => !T.busy() || P.pos.z > -50); T.st = 2; S.sayBg('헌병', '됐다, 건너! 빨리!', { dur: 1.8 }); S.until(() => P.pos.z > -33 && S.sq.han.pos.z > -34 && S.sq.yoon.pos.z > -34).then(() => { T.st = 0; T.hold = false; }); }
+          T.hold = true; const t1 = G.time; await S.until(() => !T.busy() || P.pos.z > -50 || G.time - t1 > 14); T.st = 2; S.sayBg('헌병', '됐다, 건너! 빨리!', { dur: 1.8 }); S.until(() => P.pos.z > -33 && S.sq.han.pos.z > -34 && S.sq.yoon.pos.z > -34).then(() => { T.st = 0; T.hold = false; T.over = true; }); }
         await S.lead('lee', [
           [10, -44], [22, -16], [38, 14, { say: ['서한준', '저기 K2 좀 보십시오… 엔진을 통째로 갈고 있습니다!'], bg: true }], [58, 31, { say: ['윤하린 중사', '저거 오늘 안에 굴러갑니다. 여긴 스물네 시간 안 쉽니다.'], bg: true }],
           [46, 44], [42.5, 60, { say: ['한지운 하사', '브리핑까지 조금 남았다. 한숨 돌려.'], bg: true }],
@@ -73,46 +73,15 @@ defMission({
         let go = false;
         const cY = S.chat('yoon', [['them', '서한준. 무전기 예비 배터리 몇 개 챙겼어?'], ['me', '두 개 챙겼습니다.'], ['them', '네 개 챙겨. 서울 들어가면 보급 없다.'], ['them', '배터리 죽으면 포병도 항공도 못 부른다. 회령에서 무전 끊긴 2소대, 어떻게 됐는지 봤지?'], ['me', '…예. 네 개 챙기겠습니다.']]);
         const cH = S.chat('han', [['them', '어머니 소식은 있냐?'], ['me', '…아직 없습니다. 서울 빠지기 전날 통화한 게 마지막입니다.'], ['them', '서울 다시 들어가면 제일 먼저 찾으러 가자. 분대 전원 데리고.'], ['me', '…감사합니다, 하사님.'], ['them', '감사는 찾고 나서 해라.']]);
-        S.chat('lee', [['them', '서한준, 평택은 처음입네까?'], ['me', '예. 훈련소 말고 남쪽 부대는 처음입니다.'], ['them', '내레 통일 전엔 평택이 지도에만 있는 덴 줄 알았습네다.'], ['them', '…우리 어마이도 어디메 이런 데 계시갔습네다. 가야 됩네다, 브리핑 늦갔습네다.']], { label: '리선우와 이야기하기 · 브리핑으로 출발', then: () => { go = true; } });
+        const cL = S.chat('lee', [['them', '서한준, 평택은 처음입네까?'], ['me', '예. 훈련소 말고 남쪽 부대는 처음입니다.'], ['them', '내레 통일 전엔 평택이 지도에만 있는 덴 줄 알았습네다.'], ['them', '…우리 어마이도 어디메 이런 데 계시갔습네다. 가야 됩네다, 브리핑 늦갔습네다.']], { label: '리선우와 이야기하기 · 브리핑으로 출발', then: () => { go = true; } });
         S.obj('분대원들과 이야기하기 · 준비되면 리선우 병장에게', S.sq.lee.pos.clone().add(v3(0, 1.6, 0)));
         { const t0 = G.time; await S.until(() => go || G.time - t0 > 75); }
         await S.lead('lee', [
           [42, 84], [14, 106], [-14, 112, { say: ['윤하린 중사', '브리핑은 저 벽돌 건물입니다. 다들 모였습니다.'], bg: true }],
-          [-62, 120], [-78, 120],
+          [-62, 120], [-78, 120], [-91.5, 120],
         ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 본부 상황실로', call: '서한준! 이짝입네다!' });
-        for (const c of [cY, cH]) if (c) c.stop();
-        placeSq(S, 'lee', BRIEF.x + 6, BRIEF.z + 6); placeSq(S, 'yoon', BRIEF.x + 6, BRIEF.z - 6); placeSq(S, 'han', BRIEF.x + 7.5, BRIEF.z + 4);
-        const my = ally(BRIEF.x - BRIEF.d / 2 + 2.2, BRIEF.z + 4.2, { passive: true, noShoot: true, style: 'usmc', unarmed: true }); my.name = '마이어스 대령'; my.yaw = -Math.PI / 2; my.faceYaw = -Math.PI / 2;
-        await S.reach([BRIEF.x + 5, BRIEF.z], 3, '본부 상황실 안으로');
-        const M = G.opsMap; const anim = (key, dur) => S.tween(dur, (k) => { M.S[key] = k; M.draw(); });
-        const redraw = S.every(0.1, () => M.draw());
-        await S.cut(async () => {
-          const gy = G.groundAt(BRIEF.x, BRIEF.z);
-          await S.cam(v3(BRIEF.x + 7, gy + 1.8, BRIEF.z - 1.5), v3(BRIEF.x - BRIEF.d / 2, gy + 2.4, BRIEF.z + 1), 0);
-          await S.say('마이어스 대령', '좋은 아침이다. 길게 말하지 않겠다.');
-          anim('adv', 2.4);
-          await S.say('마이어스 대령', '1월 1일, 중·러 연합군이 두만강과 압록강을 넘었다. 두 달 만에 서울까지 내려왔다.', { dur: 4.4 });
-          anim('occ', 2);
-          await S.say('마이어스 대령', '지금 전선은 여기, 서울과 경기도 경계다. 한국군이 한 달째 붙잡고 있다.', { dur: 4.2 });
-          await S.say('마이어스 대령', '적은 서울까지 내려오면서 보급선을 길게 늘였다. 그게 놈들의 약점이다.', { dur: 4 });
-          await S.cam(v3(BRIEF.x + 3, gy + 2.2, BRIEF.z), v3(BRIEF.x - BRIEF.d / 2, gy + 2.6, BRIEF.z), 1.4);
-          anim('land', 2.2);
-          await S.say('마이어스 대령', '작전명 쌍룡. 3월 15일 05시, 서해 인천과 동해 고성에 동시 상륙한다.', { dur: 4.2 });
-          anim('push', 2.6);
-          await S.say('마이어스 대령', '인천 상륙군은 곧장 서울로 진격한다. 고성 상륙군은 7번 국도로 내려오는 적 보급로를 끊는다.', { dur: 4.6 });
-          anim('un', 2.2);
-          await S.say('마이어스 대령', '같은 시각, 남쪽에선 UN군이 이곳 평택에서 치고 올라간다.', { dur: 4 });
-          anim('ring', 1);
-          await S.say('마이어스 대령', '세 방향에서 서울을 조인다. 남쪽에 내려온 놈들은 전부 독 안에 든다.', { dur: 4.2 });
-          await S.cam(v3(BRIEF.x + 7, gy + 1.7, BRIEF.z - 1.5), v3(BRIEF.x - BRIEF.d / 2, gy + 2.0, BRIEF.z + 4), 1.2);
-          await S.say('마이어스 대령', '한국군 3분대는 인천 1파로 간다. 질문 있나?', { dur: 3 });
-          await S.wait(1.2);
-          await S.say('마이어스 대령', '좋아. 전원 전투 준비한다.', { dur: 2.4 });
-          await S.cam(v3(BRIEF.x - BRIEF.d / 2 + 2.6, gy + 2.2, BRIEF.z - 5), v3(BRIEF.x + 6, gy + 1.2, BRIEF.z + 2), 0.9);
-          await S.say('전원', '예, 알겠습니다!', { dur: 2.6 });
-          await S.fade(1, 2.5);
-        });
-        S.stop(redraw);
+        for (const c of [cY, cH, cL]) if (c) c.stop();
+        await hbBrief(S); await hbMarch(S);
       },
     },
   ],
