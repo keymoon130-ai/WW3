@@ -190,8 +190,21 @@ function m7Hover(H, at, yaw, o = {}) {
 /* our Black Hawk (2026-12-23 user: not the 수리온), at its real size; mine: the one we ride, seen from inside, with the K4 bolted to her door (05i) */
 const M7UH = { y: 1.87, /* the square's paving is laid 0.22 over the ground */ roof: 35.66, seat: [-0.5, -1.31, 0.13], men: [['han', '한지운 하사', [-0.45, -0.91, 2.0], 0], ['lee', '리선우 병장', [0.42, -0.91, 2.0], 0], ['yoon', '윤하린 중사', [0.62, -0.91, -0.4], Math.PI]] };
 function m7Uh(x, y, z, yaw = 0, mine = false) { const m = makeBlackHawkMesh('rok', 'crew'); m.root.position.set(x, y, z); const H = m7HeliObj(m, { yaw }); H.root.userData.m7heli = true; if (mine) { bhInside(m); H.k4 = bhDoorK4(H.root); m.root.traverse((o) => { if (o.isMesh && o.material.transparent) o.castShadow = false; }); } m7HeliPose(H, v3(x, y, z), 0); return H; }
-/* while she stands on the ground nobody walks through her: boxes along the hull, gone when she lifts */
-function m7UhBlock(H) { H.root.updateMatrixWorld(true); const L = []; for (const [z, r, h] of [[-3.3, 0.95, 2.3], [-1.6, 1.0, 2.6], [0.1, 0.95, 2.6], [1.8, 1.0, 2.6], [3.4, 0.8, 2.6]]) { const p = H.root.localToWorld(v3(0.12, 0, z)); L.push(addCollider(p.x - r, 0, p.z - r, p.x + r, h, p.z + r, {})); } H.unblock = () => { for (const c of L.splice(0)) removeCollider(c); }; }
+/* the one that lands to take us aboard is solid, nose to tail, wheels included: [x, z, half width] measured off the model. Call it before
+   she comes down: whoever stands under her is walked out to the side by the wash (never shoved in one frame), the boxes go in once she is
+   down and nobody is inside them, and H.unblock takes them out as she lifts (2026-12-24 user) */
+const UH_HULL = [[0, -4.9, 0.45], [0, -4.2, 0.9], [0, -3.4, 1.1], [0.3, -2.4, 1.1], [-0.3, -2.4, 1.1], [0, -1.4, 1.25], [-1.7, -1.7, 0.3], [1.4, -1.7, 0.25], [0, -0.4, 1.1], [0, 0.6, 1.15], [0, 1.6, 1.2], [0, 2.6, 1.15], [0, 3.4, 0.9], [0, 4.2, 0.65], [0, 5.0, 0.55], [0, 5.9, 0.5], [0, 6.7, 0.45], [0, 7.4, 0.4], [0, 8.1, 0.4], [0, 8.8, 0.4]];
+function m7UhBlock(H) {
+  const L = [], q = v3(), d = v3(), tok = G.token; let on = true; H.unblock = () => { on = false; for (const c of L.splice(0)) removeCollider(c); };
+  const inside = (p) => { q.copy(p); H.root.worldToLocal(q); return UH_HULL.some(([x, z, r]) => Math.abs(q.x - x) < r + 0.42 && Math.abs(q.z - z) < r + 0.42); };
+  const out = (p, dt) => { d.set(q.x > 0 ? 1 : -1, 0, 0).applyQuaternion(H.root.quaternion).setY(0).normalize().multiplyScalar(3 * dt); moveCircle(p, d.x, d.z, 0.32, p.y, 1.8, 0.12); };
+  G.updaters.push((dt) => { if (!on || G.token !== tok || G.mode !== 'play') return true; if (L.length) return true; const y = H.root.position.y - 1.65; let n = 0;
+    if (!P.ride && y - P.pos.y < 3.4 && inside(P.pos)) { n++; out(P.pos, dt); } for (const a of G.actors) if (a.alive && y - a.pos.y < 3.4 && Math.abs(a.pos.x - H.root.position.x) < 11 && Math.abs(a.pos.z - H.root.position.z) < 11 && inside(a.pos)) { n++; out(a.pos, dt); }
+    if (!H.landed || n || P.ride) return; H.root.updateMatrixWorld(true);
+    for (const [x, z, r] of UH_HULL) { const p = H.root.localToWorld(q.set(x, 0, z)); L.push(addCollider(p.x - r, y - 0.2, p.z - r, p.x + r, y + 2.7, p.z + r, {})); } });
+}
+/* the way to her door for a man who stands on her far side: round the nose, clear of the tail rotor */
+function bhRound(H, a) { const q = H.root.worldToLocal(a.pos.clone()); if (q.x < 0.6) return []; return [[2.6, -6.4], [-2.6, -6.4]].map(([x, z]) => { const p = H.root.localToWorld(v3(x, 0, z)); return [p.x, p.z, { run: true }]; }); }
 /* sat down: k 0..1 from whatever pose he is in */
 function m7Sit(m, k) { m.hips.position.y = lerp(m.hips.position.y, 0.5, k); for (const l of [m.legL, m.legR]) l.rotation.x = lerp(l.rotation.x, 1.45, k); for (const l of [m.kneeL, m.kneeR]) l.rotation.x = lerp(l.rotation.x, -1.45, k); m.torso.rotation.x = lerp(m.torso.rotation.x, 0.1, k);
   if (m.gun) { m.gun.rotation.x = lerp(m.gun.rotation.x, -1.2, k); m.gun.position.lerp(v3(0.05, 0.2, -0.3), k); } }
@@ -220,7 +233,7 @@ function m7UhGrip(S, H) { if (H.k4.held) return; H.k4.k = 1; H.k4.grip(); S.give
 function m7SquadIn(S, H) {
   H.seated = m7Seated(H.root, M7UH.men.map(([, name, p, ry]) => [name, ...p, ry])); H.seated.rigs.forEach((m) => { m.root.visible = false; }); const door = () => H.root.localToWorld(v3(-2.1, -1.65, 0.13)); let free = Promise.resolve();
   return Promise.all(M7UH.men.map(async ([key, , p, ry], i) => { const a = S.sq[key], rig = H.seated.rigs[i]; if (!a) { rig.root.visible = true; return; } await S.wait(i * 0.8); const d = door(), side = H.root.localToWorld(v3(-3.4, -1.65, 0.13 + (i - 1) * 1.1)); a.follow = null;
-    const prev = free; let done; free = new Promise((r) => { done = r; }); S.route(a, [[side.x, side.z, { run: true }]]); await S.until(() => !a.alive || Math.hypot(a.pos.x - side.x, a.pos.z - side.z) < 1.3); await prev;
+    const prev = free; let done; free = new Promise((r) => { done = r; }); S.route(a, [...bhRound(H, a), [side.x, side.z, { run: true }]]); await S.until(() => !a.alive || Math.hypot(a.pos.x - side.x, a.pos.z - side.z) < 1.3); await prev;
     S.route(a, [[d.x, d.z, { run: true }]]); await S.until(() => !a.alive || Math.hypot(a.pos.x - d.x, a.pos.z - d.z) < 0.75); SFX.step(false); a.remove(); S.later(0.95, done); await bhClimb(H, rig, p, ry, m7Sit); }));
 }
 /* and out again behind us, each to his place on the roof */

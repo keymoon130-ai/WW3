@@ -1,8 +1,8 @@
 /* ================= the big transports' sounds =================
    Recorded parts (src/media/il-*.mp3, made by tools/sfx/il76.py), each played from where the aircraft is: the four engines at take-off
-   thrust (a loop), the missile coming in, the hit, the burning fall, the building, the one blown up in the air. Fetched and decoded
+   thrust (a loop), the take-off from brakes off, the missile coming in, the hit, the burning fall, the building, the one blown up in the air. Fetched and decoded
    while the mission loads. Without them (the page opened as a bare file) the callers keep the old engine loop and explosions. */
-const AIRSFX = { raw: {}, buf: {}, started: false }, AIR_PARTS = ['roar', 'inbound', 'hit', 'fall', 'crash', 'blast'];
+const AIRSFX = { raw: {}, buf: {}, started: false }, AIR_PARTS = ['roar', 'takeoff', 'inbound', 'hit', 'fall', 'crash', 'blast'];
 function airSfxLoad() {
   if (!AIRSFX.started) { AIRSFX.started = true; for (const n of AIR_PARTS) { const f = 'il-' + n + '.mp3', d = window.__MEDIA && window.__MEDIA[f];
     if (d) { const s = atob(d.slice(d.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); AIRSFX.raw[n] = a.buffer; }
@@ -23,5 +23,8 @@ function airVoice(name, o = {}) {
     stop(fade = 0.05) { if (V.dead) return; V.dead = true; const i = (AU.loops || []).indexOf(V); if (i >= 0) AU.loops.splice(i, 1); g.gain.setTargetAtTime(0, c.currentTime, fade); setTimeout(() => { try { s.onended = null; s.stop(); } catch (e) {} g.disconnect(); wet.disconnect(); if (pn) pn.disconnect(); }, fade * 6000 + 200); } };
   V.play(o.from || 0, o.delay || 0); (AU.loops = AU.loops || []).push(V); return V;
 }
+/* the fighting around us holds its fire (rifles, vehicles, the far battle) while something else has to be heard and seen: G.truce = G.token
+   starts it, 0 ends it; it dies with the mission run. The private can still shoot; men marked noTruce, and those fighting them, do too */
+const truceOn = () => !!G.truce && G.truce === G.token;
 /* a single blow at a place; false = not there, make the old one */
 function airBlow(name, pos, o = {}) { const v = airVoice(name, { ref: 600, wet: 0.45, ...o }); if (!v) return false; v.at(pos, 1); return true; }

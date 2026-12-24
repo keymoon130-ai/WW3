@@ -190,7 +190,7 @@ function bzRelocate(h) {
 }
 /* the dressing that goes on happening: mortar rounds near the line (not within 28 m of the private, no damage to anyone but the
    background men right under it), bursts from windows on their side, the mixed far rattle of fire */
-function bzDressTick(h, dt) {
+function bzDressTick(h, dt) { if (truceOn()) return;
   const fade = h.on ? 1 : clamp(1 - (G.time - h.endT) / 8, 0, 1), I = h.I * fade; if (I <= 0.01) return;
   if (G.time > h.mortT) { h.mortT = G.time + rand(5, 11) / I;
     for (let k = 0; k < 6; k++) { const p = bzW(h, rand(...(h.o.mortX || [-40, 20])), rand(-25, 15)); p.y = G.groundAt(p.x, p.z); if (p.distanceTo(P.pos) < 28 || bzAvoid(h, p)) continue;

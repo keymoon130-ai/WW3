@@ -34,12 +34,11 @@ async function icnLand(S, H, pts, at, yaw, o = {}) {
 function icnGo(H) { if (H.hov) { H.hov.stop(); H.hov = null; } H.calm = false; if (H.unblock) { H.unblock(); H.unblock = null; } }
 /* she lifts and leaves: the guard back once she is well clear of what she stood on */
 function icnLeave(S, H, pts, o = {}) { icnGo(H); S.later(6, () => { if (H.flying) H.root.userData.noGuard = false; }); return flyPath(H, [(H.cp || H.pos).clone(), ...pts], Object.assign({ speed: 40 }, o)); }
-function icnBlock(H) { H.root.updateMatrixWorld(true); const L = [], y = H.root.position.y - 1.65; for (const [z, r] of [[-3.3, 0.95], [-1.6, 1], [0.1, 0.95], [1.8, 1], [3.4, 0.8]]) { const p = H.root.localToWorld(v3(0.12, 0, z)); L.push(addCollider(p.x - r, y, p.z - r, p.x + r, y + 2.4, p.z + r, {})); } H.unblock = () => { for (const c of L.splice(0)) removeCollider(c); }; }
 /* the men in, one behind the other: each runs to the door, and where he stood his seated self climbs */
 function icnIn(S, H, men, gap = 0.8) {
   const door = () => H.root.localToWorld(v3(-2.1, -1.65, 0.13)); let free = Promise.resolve();
   return Promise.all(men.map(async (a, i) => { const [, , p, ry] = H.men[i], rig = H.seated.rigs[i]; if (!a || !a.alive) { rig.root.visible = true; return; } await S.wait(i * gap); const d = door(), side = H.root.localToWorld(v3(-3.6, -1.65, 0.13 + (i - 1) * 1.1)); a.follow = null;
-    const prev = free; let done; free = new Promise((r) => { done = r; }); S.route(a, [[side.x, side.z, { run: true }]]); await S.until(() => !a.alive || Math.hypot(a.pos.x - side.x, a.pos.z - side.z) < 1.3); await prev;
+    const prev = free; let done; free = new Promise((r) => { done = r; }); S.route(a, [...bhRound(H, a), [side.x, side.z, { run: true }]]); await S.until(() => !a.alive || Math.hypot(a.pos.x - side.x, a.pos.z - side.z) < 1.3); await prev;
     S.route(a, [[d.x, d.z, { run: true }]]); await S.until(() => !a.alive || Math.hypot(a.pos.x - d.x, a.pos.z - d.z) < 0.75); SFX.step(false); a.remove(); S.later(0.95, done); await bhClimb(H, rig, p, ry, m7Sit); }));
 }
 /* and out: down off the sill one after the other, each off to his own spot. y = the floor out there */
@@ -77,7 +76,7 @@ async function icnBoardBeach(S) {
   /* the wash: sand torn up under each of them as she comes down */
   S.every(0.05, () => { for (const Q of [H, ...A.wing]) { const h = Q.pos.y - G.groundAt(Q.pos.x, Q.pos.z); if (!Q.root.visible || h > 13 || Q.pos.z < -470) continue; const a = rand(0, TAU), r = rand(3, 8); particle({ x: Q.pos.x + Math.cos(a) * r, y: G.groundAt(Q.pos.x, Q.pos.z) + 0.3, z: Q.pos.z + Math.sin(a) * r, vx: Math.cos(a) * rand(7, 13), vy: rand(0.4, 2), vz: Math.sin(a) * rand(7, 13), life: rand(0.8, 1.6), size: rand(1, 2), size1: rand(4, 7), alpha: 0.3 * (1 - h / 14), color: [0.7, 0.64, 0.52], drag: 1.6 }); } return G.phaseI !== 2 || H.sp > 20; });
   land.forEach((p, i) => { if (i !== 1) p.then(() => icnIn(S, A.wing[i ? 1 : 0], teams[i ? 1 : 0])); });
-  await land[1]; if (Math.hypot(P.pos.x - lx, P.pos.z - lz) > 5) icnBlock(H); S.say('박도현 중위', '탑승! 한 명씩, 머리 숙이고!', { dur: 2 });
+  m7UhBlock(H); await land[1]; S.say('박도현 중위', '탑승! 한 명씩, 머리 숙이고!', { dur: 2 });
   await Promise.race([icnIn(S, H, AP_MEN.map(([k]) => S.sq[k])), S.wait(11)]);
   await S.use(H.root.localToWorld(v3(-2.1, -0.65, 0.13)), '블랙호크 탑승', 3.2);
   for (const [i, [k]] of AP_MEN.entries()) { const a = S.sq[k]; if (a && a.alive) a.remove(); delete S.sq[k]; H.seated.rigs[i].root.visible = true; }
@@ -151,16 +150,22 @@ async function icnRunway(S) {
   /* the war out there: our tanks from the beach against their armour across the runway, shells on the concrete, gunships over */
   const war = []; const V = (k, x, zz, o) => { const v = new Vehicle(k, x, zz, Object.assign({ armed: true, invuln: true, speed: 3.4, reload: 5, range: 420, yieldPeople: false, noDetour: true }, o)); war.push(v); return v; };
   V('tank', -352, -760, { team: 'ally', color: 0x4f5539, path: [[-352, -958]] }); S.later(0.3, () => V('tank', -374, -730, { team: 'ally', color: 0x4f5539, path: [[-374, -915]] })); S.later(0.6, () => V('bmp', -340, -1206, { team: 'enemy', path: [[-346, -1140]] })); S.later(0.9, () => V('tank', -396, -1235, { team: 'enemy', path: [[-396, -1165]] })); S.later(1.2, () => V('bmp', -418, -1262, { team: 'enemy', path: [[-418, -1190]] }));
-  const shells = S.every(1.25, () => { if (G.phaseI !== 4) return true; const p = v3(rand(-390, -190), L, z + rand(-230, 230)); if (p.distanceTo(P.pos) < 34 || Math.abs(p.x + 425) < 34) return; explode(p, { noPlayer: true, size: rand(1.6, 3), radius: 4, dmg: 60 }); });
-  const bullets = S.every(0.16, () => { if (G.phaseI !== 4) return true; if (rnd() < 0.4) return; const s = rnd() < 0.5 ? 1 : -1, a = v3(rand(-330, -230), L + 1.6, z + s * rand(120, 240)), b = v3(rand(-360, -210), L + rand(1, 6), z - s * rand(120, 260)); tracer(a, b, s > 0 ? [1, 0.75, 0.4] : [0.5, 1, 0.45], 520); });
-  icnMen(S, 'ap', L, [[-467, z - 17], [-460, z + 8.6, 1], [-451, z - 7.4], [-449, z + 1], [-444, z + 20], [-458, z - 30, 1], [-446, z - 37], [-441, z - 16]], { view: 200, acc: 0.8 });
-  icnMen(S, 'il', L, [[-431.5, z + 26], [-420, z + 20], [-431, z + 52, 1], [-419, z + 60], [-433, z + 12]], { view: 120, acc: 0.7 });
-  S.later(0.4, () => airPass('cobra', [-250, 46, -640], [-470, 40, -1500], { speed: 48, rockets: [[-346, -1160], [-396, -1195], [-448, -1120]] }));
-  ygTransportRun(S); /* the first one starts its roll as we come down the stair: it goes up, and comes down, in front of us */
+  const shells = S.every(1.25, () => { if (G.phaseI !== 4) return true; if (truceOn()) return; const p = v3(rand(-390, -190), L, z + rand(-230, 230)); if (p.distanceTo(P.pos) < 34 || Math.abs(p.x + 425) < 34) return; explode(p, { noPlayer: true, size: rand(1.6, 3), radius: 4, dmg: 60 }); });
+  const bullets = S.every(0.16, () => { if (G.phaseI !== 4) return true; if (truceOn() || rnd() < 0.4) return; const s = rnd() < 0.5 ? 1 : -1, a = v3(rand(-330, -230), L + 1.6, z + s * rand(120, 240)), b = v3(rand(-360, -210), L + rand(1, 6), z - s * rand(120, 260)); tracer(a, b, s > 0 ? [1, 0.75, 0.4] : [0.5, 1, 0.45], 520); });
+  /* nothing is fired until the first transport is down: the take-off, the missile and the crash have the apron to themselves (2026-12-24 user).
+     Their men are at the far side of the second transport, boarding; the crash brings them out at a run */
+  G.truce = G.token; for (const a of aliveEnemies('lg')) { if (hiddenFromView(a.pos)) a.remove(); else a.noTruce = true; }
+  /* its body stops men and rounds while it stands there (the wheels and the space under the wings stay open) */
+  { const T = il.p; il.col = addCollider(T.x - 2.1, L + 1, T.z - 20, T.x + 2.1, L + 6, T.z + 20, {}); }
+  const post = { ap: [[-467, z - 17], [-460, z + 8.6, 1], [-451, z - 7.4], [-449, z + 1], [-444, z + 20], [-458, z - 30, 1], [-446, z - 37], [-441, z - 16]], il: [[-431.5, z + 26], [-420, z + 20], [-431, z + 52, 1], [-419, z + 60], [-433, z + 12]] };
+  icnMen(S, 'ap', L, post.ap.map((q, i) => [-413.5 + (i % 2) * 2.4, z + 28 + i * 3.1, q[2]]), { view: 200, acc: 0.8, yaw: Math.PI / 2 }); icnMen(S, 'il', L, post.il.map((q, i) => [-409 + (i % 2) * 2.2, z + 30 + i * 4.6, q[2]]), { view: 120, acc: 0.7, yaw: Math.PI / 2 });
+  const rush = () => { for (const t of ['ap', 'il']) aliveEnemies(t).forEach((a, i) => { const q = post[t][i % post[t].length], n = q[1] > z + 40; S.later(rand(0, 1.6), () => { if (a.alive) S.route(a, [...(Math.abs(q[0] + 414.5) < 9 ? [] : [[-413 + rand(-1, 1), n ? z + 68 : z + 12, { run: true }], [-424, n ? z + 70 : z + 9, { run: true }]]), [q[0], q[1], { run: true, crouch: i % 2 === 1 }]], { force: true }); /* round the tail or the nose, never through the plane */ }); }); };
+  const loose = () => { G.truce = 0; airPass('cobra', [-250, 46, -640], [-470, 40, -1500], { speed: 48, rockets: [[-346, -1160], [-396, -1195], [-448, -1120]] }); };
+  ygTransportRun(S, { hold: () => P.pos.x > -507 }); /* its engines are running up as we come down the stair; it lets go once we are outside to see it */
   S.sayBg('박도현 중위', '나간다! 버스 뒤로 붙어!', { dur: 1.8 });
-  await S.lead('park', [[-503.5, z - 1.2, { run: true }], [-489.5, z - 3.4, { run: true, crouch: true, fight: 'ap', leave: 5, fightMax: 9 }]], { follow: ['han', 'lee', 'yoon'], label: '계류장으로 돌파', waitDist: 14 });
+  await S.lead('park', [[-503.5, z - 1.2, { run: true }], [-489.5, z - 3.4, { run: true, crouch: true }]], { follow: ['han', 'lee', 'yoon'], label: '계류장으로 돌파', waitDist: 14 });
   /* nobody walks off while it goes down */
-  await Promise.race([S.until(() => G.ygIlDown), S.wait(26)]); await S.wait(5.8);
+  await Promise.race([S.until(() => G.ygIlDown), S.wait(32)]); rush(); await S.wait(2.6); loose(); await S.wait(3.2);
   await S.say('윤하린 중사', '수송기가 한 대 더 있습니다! 정면, 엔진 돌리고 있습니다!', { dur: 2.6 });
   await S.say('한지운 하사', '저것도 확 쏴 버리죠!', { dur: 1.6 });
   await S.say('박도현 중위', '안 돼. 여기서 터지면 유류 배관까지 같이 간다. 폭탄을 심어서 하늘에서 날린다. 서한준, 연기 속으로 따라와!', { dur: 4.6 });
@@ -184,19 +189,19 @@ async function icnRunway(S) {
   const H = A.mine, [px, pz] = AP_LZ.apron; icnGo(H); icnCall(H, -352, 74, -300, 0.4); H.sp = 30; /* from the beach side, behind the hangars: straight in over the apron, nose already the way she will leave */
   S.radio('헬릭스 2-1', '헬릭스 2-1, 확인. 계류장으로 진입한다, 20초!', { dur: 2.4 }); S.obj('블랙호크 도착까지 버티기', v3(px - 8, L + 1.5, pz + 6));
   for (const [i, k] of ['park', 'lee', 'yoon', 'han'].entries()) { const a = S.sq[k]; if (a && a.alive) { a.follow = null; S.route(a, [[px - 9 - (i % 2) * 1.3, pz - 3 + i * 2, { run: true }]]); } }
-  await icnLand(S, H, [(H.cp || H.pos).clone(), v3(-392, 72, -420), v3(-428, 66, -560), v3(-446, 50, -700), v3(-454, 33, -830), v3(-458, 21, -930), v3(-466, 12, -1005)], [px, L + 0.03 + 1.65, pz], 0.05, { speed: 48, acc: 6, slow: [105, 13], near: 170 });
-  if (Math.hypot(P.pos.x - px, P.pos.z - pz) > 5) icnBlock(H); S.sayBg('박도현 중위', '타! 타! 빨리!', { dur: 1.4 }); await Promise.race([icnIn(S, H, AP_MEN.map(([k]) => S.sq[k]), 0.6), S.wait(10)]);
+  m7UhBlock(H); await icnLand(S, H, [(H.cp || H.pos).clone(), v3(-392, 72, -420), v3(-428, 66, -560), v3(-446, 50, -700), v3(-454, 33, -830), v3(-458, 21, -930), v3(-466, 12, -1005)], [px, L + 0.03 + 1.65, pz], 0.05, { speed: 48, acc: 6, slow: [105, 13], near: 170 });
+  S.sayBg('박도현 중위', '타! 타! 빨리!', { dur: 1.4 }); await Promise.race([icnIn(S, H, AP_MEN.map(([k]) => S.sq[k]), 0.6), S.wait(10)]);
   await S.use(H.root.localToWorld(v3(-2.1, -0.65, 0.13)), '블랙호크 탑승', 3.2);
   for (const [i, [k]] of AP_MEN.entries()) { const a = S.sq[k]; if (a && a.alive) a.remove(); delete S.sq[k]; H.seated.rigs[i].root.visible = true; }
   await m7HeliBoard(S, H); P.bounds = null; S.stop(regen); S.stop(shells); S.stop(bullets); G.hitMul = 1; S.later(14, () => { for (const v of war) if (v.alive) v.remove(); for (const a of [...aliveEnemies('ap'), ...aliveEnemies('il'), ...aliveEnemies('lg')]) a.remove(); });
 }
 /* the second transport's roll: brakes off, slowly at first, then the whole weight of it going down the lane past the fire, nose up, off */
-function icnTakeoff(S, st) {
-  st.go = true; const m = st.m, p = st.p, k = {}; let v = 0, on = true, t = 0, vy = 0; const roar = airVoice('roar', { loop: true, ref: 260, from: 3 });
-  G.updaters.push((dt) => { if (!on || G.mode !== 'play') return true; t += dt; p.z += acRoll(k, p, m, dt, t < 6 ? 0.35 + t * 0.14 : lerp(1.2, 7.4, smooth(clamp((t - 6) / 2.5, 0, 1)))); v = k.v; vy = k.air ? 9 : 0; m.position.copy(p); m.position.y += k.bob; st.snd.at(p, 150, 1.6, 30 + v * 0.4); if (roar) { const q = smooth(clamp(t / 9, 0, 1)); roar.at(p, 0.22 + 0.78 * q, 0.72 + 0.34 * q); }
+function icnTakeoff(S, st) { if (st.col) { removeCollider(st.col); st.col = null; }
+  st.go = true; const m = st.m, p = st.p, k = {}; let v = 0, on = true, t = 0, vy = 0; const roar = airVoice('roar', { loop: true, ref: 260, from: 3 }); let up = null;
+  G.updaters.push((dt) => { if (!on || G.mode !== 'play') return true; t += dt; p.z += acRoll(k, p, m, dt, t < 6 ? 0.35 + t * 0.14 : lerp(1.2, 7.4, smooth(clamp((t - 6) / 2.5, 0, 1)))); v = k.v; vy = k.air ? 9 : 0; m.position.copy(p); m.position.y += k.bob; st.snd.at(p, 150, 1.6, 30 + v * 0.4); if (roar) { const q = smooth(clamp(t / 9, 0, 1)); roar.at(p, 0.3 + 0.7 * smooth(clamp((t - 16) / 3, 0, 1)), 0.72 + 0.34 * q); if (!up && t > 4.6) { up = airVoice('takeoff', { ref: 300, gain: 1.5 }); } if (up) { up.at(p, 1); up.sync(t - 4.6); } }
     if (rnd() < 0.6 && vy < 2) { const s = pick([-1, 1]); particle({ x: p.x + s * rand(8, 17), y: YG.land + 0.6, z: p.z - rand(4, 18), vx: s * rand(0, 3), vy: rand(0.5, 2), vz: -rand(12, 26), life: rand(1, 2.4), size: rand(1.5, 3), size1: rand(6, 11), alpha: 0.28, color: [0.6, 0.58, 0.54], drag: 1.2 }); }
     { const d = p.distanceTo(P.pos); if (d < 90) G.shake = Math.max(G.shake, 0.05 + 0.12 * (1 - d / 90) * Math.min(1, t / 3)); } });
-  return { stop() { on = false; st.snd.stop(); if (roar) roar.stop(0.03); } };
+  return { stop() { on = false; st.snd.stop(); if (roar) roar.stop(0.03); if (up) up.stop(0.03); } };
 }
 /* the charge goes with the tanks full: a white flash under the wing, the ball, and five burning pieces of it coming down on the shore */
 function icnBlowPlane(S, st, bits) {
@@ -313,7 +318,7 @@ const icnPhases = [
       S.later(1.5, () => icnLeave(S, H, [v3(-792, 26, -962), v3(-820, 60, -800), v3(-900, 110, -300)]).then(() => icnPark(H))); } },
   { setup(S) { icnClear(); G.upFloor = T2.F3; S.player(-771, -1001, -Math.PI / 2, T2.F3 + 0.1); icnSquadAt(S, T2.F3, [[-767, -1002, -1.57], [-767, -998, -1.57], [-768.5, -1005, -1.57], [-768.5, -995, -1.57]], false); }, async run(S) { await icnInside(S); } },
   { setup(S) { icnClear(); S.player(-516, -1000.6, -Math.PI / 2, T2.F1 + 0.1); icnSquadAt(S, T2.F1, [[-513.5, -1001.4, -1.57], [-516, -997.6, -1.57], [-518, -1003, -1.57], [-519, -999, -1.57]], false); }, async run(S) { await icnRunway(S); } },
-  { setup(S) { icnClear(); const H = G.ap.mine, [x, z] = G.ygJump ? [-742, -1905] : AP_LZ.apron; if (G.ygIl) { G.ygIl.go = true; G.world.remove(G.ygIl.m); } G.world.remove(G.ap.il2.m); G.ap.il2.go = true; icnCall(H, x, G.ygJump ? 76 : YG.land + 1.68, z, 0.05); if (!G.ygJump) { H.root.userData.noGuard = true; H.hov = m7Hover(H, v3(x, YG.land + 1.68, z), 0.05, { land: true }); H.calm = true; } else H.sp = 24; icnSeat(H); }, async run(S) { await icnNorth(S); } },
+  { setup(S) { icnClear(); const H = G.ap.mine, [x, z] = G.ygJump ? [-742, -1905] : AP_LZ.apron; if (G.ygIl) { G.ygIl.go = true; G.world.remove(G.ygIl.m); } G.world.remove(G.ap.il2.m); G.ap.il2.go = true; if (G.ap.il2.col) { removeCollider(G.ap.il2.col); G.ap.il2.col = null; } icnCall(H, x, G.ygJump ? 76 : YG.land + 1.68, z, 0.05); if (!G.ygJump) { H.root.userData.noGuard = true; H.hov = m7Hover(H, v3(x, YG.land + 1.68, z), 0.05, { land: true }); H.calm = true; } else H.sp = 24; icnSeat(H); }, async run(S) { await icnNorth(S); } },
   { setup(S) { icnClear(); S.player(3.4, -2556, 0, YG.deck + 0.1); ygYjGone(); icnSquadAt(S, YG.deck, [[4.2, -2562], [2.2, -2559], [8.6, -2561], [11, -2558]]); if (!G.ygFleetRun) S.later(1, () => { if (!G.ygFleetRun) G.ygFleetRun = ygFleet(S, 60); }); }, async run(S) { await icnDeck(S); } },
 ];
 /* a start after the fall of 영종대교: it is already down */

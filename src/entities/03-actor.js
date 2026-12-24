@@ -165,7 +165,7 @@ class Actor {
       this.fireCd -= dt;
       if (this.sees && this.target && this.target.alive !== false && this.fireCd <= 0 && !this.noShoot) { if (this.burst <= 0) this.burst = randi(2, 4); this.shoot(this.target); this.burst--; this.fireCd = this.burst > 0 ? 0.13 : rand(0.9, 1.8); }
       if (this.sees && this.target && !moveDir) { const tp = this.target.isPlayer ? P.pos : this.target.pos; faceYaw = Math.atan2(-(tp.x - this.pos.x), -(tp.z - this.pos.z)); }
-    } else if (this.team === 'ally' && (this.route || this.goTo || (this.follow && (this.follow.leader || this.follow.point)))) {
+    } else if ((this.team === 'ally' || (this.route && this.route.force)) && (this.route || this.goTo || (this.follow && (this.follow.leader || this.follow.point)))) {
       // scripted movement wins over picking cover: walk the given route (or the leader's trail), shoot what is seen, stop and crouch at the stops
       let gx = null, gz = null, run = false;
       if (this.route) {
@@ -328,6 +328,7 @@ class Actor {
     if (this.team === 'enemy' && to.distanceTo(P.pos) < 14) { const hero = G.actors.find((x) => x.alive && x.hero && x.team === 'ally' && x.name); const who = hero ? hero.name : G.ridersName; if (who) bark(who, '수류탄!', 1.6); }
   }
   shoot(t) {
+    if (truceOn() && !this.noTruce && !t.noTruce) return;
     if (this.reloadT > 0) return; /* changing magazines: no fire until it is in */
     this.rounds = (this.rounds ?? randi(0, 20)) + 1; if (this.rounds >= (this.kind === 'heavy' ? 90 : 30) && this.m.gun) { this.rounds = 0; this.reloadT = rand(2.1, 2.7); this.reloadDur = this.reloadT; if (this.team === 'ally' && this.name && Math.random() < 0.35 && this.pos.distanceTo(P.pos) < 25) bark(this.name, pick(['재장전!', '탄창 교체!', '장전 중!']), 1.2); }
     const m = this.m; if (this._inst) bgMuzzle({ b: this._inst.b, yaw: this.yaw, p: this.pos, cr: this.crouch }, _sw); else m.muzzle.getWorldPosition(_sw); /* far: the muzzle of the baked body he is drawn as */

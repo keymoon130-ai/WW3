@@ -166,7 +166,7 @@ function makeS() {
     route(who, pts, o = {}) {
       const a = typeof who === 'string' ? S.sq[who] : who; if (!a || !a.alive) return Promise.resolve();
       a.follow = null; a.leading = false; a.goTo = null; a.hold = true;
-      return new Promise((res) => { a.route = { pts: pts.map((p) => Array.isArray(p) ? Object.assign({ x: p[0], z: p[1] }, p[2] || {}) : p), i: 0, waitT: 0, done: res }; });
+      return new Promise((res) => { a.route = { pts: pts.map((p) => Array.isArray(p) ? Object.assign({ x: p[0], z: p[1] }, p[2] || {}) : p), i: 0, waitT: 0, done: res, force: !!o.force }; }); /* force: one of theirs walks it too (theirs otherwise go their own way) */
     },
     /* set-piece men (saver mode): they run the given route and fire for show until the fight reaches them (see 03b-actor-tiers.js)
        pts: [[x, z, { run, crouch, wait, fire, fireMove }], ...]; o: { onActive, spread, loop } */

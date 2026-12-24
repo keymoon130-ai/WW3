@@ -28,18 +28,18 @@ L8=int(8*SR); x8=int(1.0*SR); q=o[SR:SR+L8+x8].copy(); k8=np.linspace(0,1,x8); q
 m=np.clip((t-(HIT-1.7))/1.7,0,1)**2.2*(t<HIT); o+=m*(band(1200,5200)*.42+band(300,900)*.3)
 cut('inbound',o,HIT-1.7,HIT); o[:]=0
 add(o,boom(2.6,120,34,.45,900,.9),HIT,1.0); cut('hit',o,HIT,HIT+2.6); o[:]=0
-# after it: the dead engine winding down, surging (bang.. bang-bang), the fire fluttering in the slipstream
+# after it: no wind, no scream (2026-12-24 user). The dead engine grinding down, surging hard (bang.. bang-bang), a steady fire, metal tearing,
+# and the engines still turning dragging it down, heavier and heavier
 a=(t>HIT)&(t<IMP); u=np.clip((t-HIT)/(IMP-HIT),0,1)
-fd=1500*np.exp(-u*1.9)*(1+.035*np.sin(2*np.pi*5.3*t)); o+=a*np.minimum(1,(t-HIT)*6)*(.13*tone(fd)+.08*tone(fd*2.02)+.06*tone(fd*.5))*(1-u*.55)
-fl=.5+.5*np.sin(2*np.pi*np.cumsum(8+3*slow(2,.4))/SR); o+=a*fl*(band(90,600)*.34+band(700,2600)*.09)
-p=HIT+.7
-while p<IMP-.5:
-    for k in range(rng.integers(1,4)): add(o,boom(.45,150,60,.08,1100,.5),p+k*.13,.5*rng.uniform(.6,1))
-    p+=rng.uniform(.6,1.25)
-# the dive: air screaming over the airframe, rising until it hits
-hw=330*(1+1.15*u**1.7); w=a*u**1.5; o+=w*.24*(tone(hw*(1+.012*np.sin(2*np.pi*6.1*t)))+.7*tone(hw*1.33)+.4*tone(hw*2.01))*slow(9,.25)+w*(band(500,1500)*.32+band(1800,5000)*.16)
-for g in (2.6,4.4,6.3):   # the airframe groaning
-    n=int(1.1*SR); q=np.arange(n)/SR; f=(150+40*np.sin(q*5))*(1+.25*q); s=np.sign(np.sin(2*np.pi*np.cumsum(f)/SR)); S=np.fft.rfft(s); F=np.fft.rfftfreq(n,1/SR); S*=np.exp(-((F-620)/420)**2); s=np.fft.irfft(S,n); add(o,s/abs(s).max()*np.sin(np.pi*q/1.1)**2,HIT+g,.22)
+fd=1300*np.exp(-u*2.4); o+=a*np.minimum(1,(t-HIT)*6)*(.06*tone(fd)+.05*tone(fd*1.018)+.05*tone(fd*.5))*(1-u)**.7
+o+=a*(band(70,420)*.24+band(420,1300)*.07)*slow(7,.18)
+o+=a*u**1.3*(band(40,260)*.5+band(260,1100)*.34)*slow(12,.25)
+p=HIT+.55
+while p<IMP-.4:
+    for k in range(rng.integers(1,4)): add(o,boom(.6,140,48,.11,1300,.7),p+k*.14,.8*rng.uniform(.65,1))
+    p+=rng.uniform(.55,1.05)
+for g in (1.9,3.6,5.2,6.7):
+    n=int(.9*SR); q=np.arange(n)/SR; f=(120+30*np.sin(q*7))*(1-.2*q); x=np.sign(np.sin(2*np.pi*np.cumsum(f)/SR))+.5*band(300,1200,n); S=np.fft.rfft(x); F=np.fft.rfftfreq(n,1/SR); S*=np.exp(-((F-520)/380)**2); x=np.fft.irfft(S,n); add(o,x/abs(x).max()*np.sin(np.pi*q/.9)**2,HIT+g,.24)
 cut('fall',o,HIT,IMP); o[:]=0
 # into the building: a crack, the great boom, the ripple through the floors, rubble, the echo off the town
 add(o,boom(5,85,24,1.0,600,1.3),IMP,1.5)
@@ -53,6 +53,16 @@ add(o,boom(5,95,26,1.0,800,1.4),0,1.5)
 for d,g in((.18,.8),(.33,.7),(.52,.8),(.8,.5)): add(o,boom(2.5,110,34,.4,1000,.8),d,g)
 for d,g in((1.5,.45),(2.3,.34),(3.4,.24),(4.6,.15)): add(o,boom(3,70,28,.8,280,.03),d,g)
 cut('blast',o,0,7.5); out['blast']*=np.minimum(1,(len(out['blast'])-np.arange(len(out['blast'])))/(1.5*SR))
+# the take-off (from brakes off): the fans spooling up from a low moan to a howl, the roar opening behind them, the wheels over the slabs,
+# then the crackle of full thrust as it leaves the ground (at about 6.4 s in the game) and climbs
+o[:]=0; q=np.clip(t/4.6,0,1); q=q*q*(3-2*q); air=np.clip((t-6.2)/1.2,0,1); fan=330+1050*q+130*air
+for d,g in((1,.11),(1.011,.08),(1.52,.06),(2.03,.05),(.5,.09)): o+=tone(fan*d)*g*(.35+.65*q)*(1-.35*air)
+o+=(.12+.88*q**1.5)*(band(30,150)*.42*slow(5,.25)+band(150,800)*.38*slow(9,.28))+q**2*band(800,3000)*.13*slow(15,.35)
+for _ in range(620):   # the crackle of four big jets: short hard steps in the pressure
+    at=rng.uniform(3.2,12.4); n=int(.016*SR); x=np.exp(-np.arange(n)/SR/.0032)*np.minimum(1,np.arange(n)/12); add(o,x-.35*np.roll(x,n//2),at,rng.uniform(.12,.42)*min(1,(at-3.2)/3))
+p=1.2
+while p<6.3: add(o,boom(.16,95,45,.035,500,.1),p,.34); add(o,boom(.16,95,45,.035,500,.1),p+.09,.24); p+=max(.16,1.1-.16*p)
+cut('takeoff',o,0,12.6); n=len(out['takeoff']); out['takeoff']*=np.minimum(1,np.arange(n)/(.3*SR))*np.minimum(1,(n-np.arange(n))/(1.2*SR))
 M=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','src','media')
 for n,x in out.items():
     x=np.tanh(x*.8); x=x/abs(x).max()*.89; p=os.path.join(tempfile.gettempdir(),'il-'+n+'.wav'); w=wave.open(p,'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes((x*32767).astype('<i2').tobytes()); w.close()

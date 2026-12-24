@@ -69,10 +69,10 @@ function ygTransportPark(o = {}) {
   G.updaters.push(() => { if (G.token !== tok) { st.snd.stop(); return true; } if (st.go) return true; const on = (G.time % 1.2) < 0.12; for (const b of bcn) b.visible = on; st.snd.at(p, 120, 1.2, 18 + Math.sin(G.time * 0.7) * 0.5); });
   return st;
 }
-function ygTransportRun(S) {
+function ygTransportRun(S, o = {}) {
   const st = G.ygIl && G.ygIl.m.parent ? G.ygIl : ygTransportPark(); st.go = true; G.ygIl = st;
   const m = st.m, p = st.p, snd = st.snd, T = G.ygTower; snd.set(0.5, 0, 26);
-  const roar = airVoice('roar', { loop: true, ref: 320 }); let fall = null, inb = null, fallT = 9.2; /* its own sounds (08d): the engines, then the missile, the hit and the burning fall, all from where it is */
+  const roar = airVoice('roar', { loop: true, ref: 320 }); let fall = null, inb = null, up = null, wt = 0, fallT = 9.2; /* its own sounds (08d): the engines, then the missile, the hit and the burning fall, all from where it is */
   const engL = v3(-15.7, 1.0, -3.8); // port outer engine, in the plane's own frame
   const tk = { v: 4 }; let v = 4, t = 0, hit = 0, y0 = 0, d0 = 0, pr = null, launched = false, done = false, yawV = 0;
   // the fighters: coming up fast from BEHIND it, down the same runway heading, so the missile goes the way they are flying (2026-12-24 user)
@@ -96,9 +96,9 @@ function ygTransportRun(S) {
     if (T) { const u = T.up, y0 = u.position.y; let a = 0; S.later(0.6, () => G.updaters.push((d2) => { a += d2; const k = Math.min(1, a / 5), e = k * k * (3 - 2 * k); u.rotation.x = e * -0.3; u.rotation.z = e * 0.1; u.position.y = y0 - e * 9; u.position.z = T.z - e * 4;
         if (Math.random() < 0.5) particle({ x: T.x + rand(-T.w / 2, T.w / 2), y: y0 + rand(-2, 2), z: T.z + rand(-T.d / 2, T.d / 2), vx: rand(-3, 3), vy: rand(0, 3), vz: rand(-3, 3), life: rand(3, 6), size: 4, size1: 14, alpha: 0.6, color: [0.55, 0.52, 0.48], drag: 1 }); if (k >= 1) return true; }));
       ygSmoke(T.x + 4, T.hitY, T.z, { w: 40, h: 520, flames: 14, speed: 11 }); ygSmoke(T.x, YG.land + 2, T.z + 10, { w: 22, h: 300, flames: 6 }); }
-    S.later(1.6, () => S.radio('보라매 1', '스플래시 원. 적 수송기 격추 확인.', { dur: 2.6 }));
     S.later(3.2, () => S.sayBg('한지운 하사', '…건물에 그대로 처박혔다.', { dur: 2.4 })); };
-  G.updaters.push((dt) => { if (G.mode !== 'play') { snd.stop(); for (const q of [roar, fall, inb]) if (q) q.stop(); return true; } t += dt; fly(dt); if (done) return !jets.some((q) => q.j.root.visible);
+  G.updaters.push((dt) => { if (G.mode !== 'play') { snd.stop(); for (const q of [roar, fall, inb, up]) if (q) q.stop(); return true; } if (o.hold && !tk.go) { wt += dt; if (o.hold() || wt > 10) tk.go = true; else { snd.at(p, 120, 1.2, 22); if (roar) { const q = smooth(clamp(wt / 4, 0, 1)); roar.at(p, 0.12 + 0.22 * q, 0.55 + 0.12 * q); } return; } } /* against the brakes, running up */
+    t += dt; fly(dt); if (done) return !jets.some((q) => q.j.root.visible);
     if (!hit) { p.z -= acRoll(tk, p, m, dt, 6.6); v = tk.v; if (tk.air || v > 8) for (const s of [-1, 1]) if (rnd() < 0.4 && p.y < YG.land + 12) particle({ x: p.x + s * rand(8, 17), y: YG.land + 0.6, z: p.z + rand(4, 18), vx: s * rand(0, 3), vy: rand(0.5, 2), vz: rand(10, 22), life: rand(1, 2.4), size: rand(1.5, 3), size1: rand(6, 11), alpha: 0.24, color: [0.6, 0.58, 0.54], drag: 1.2 }); } // airborne well before the missile: it then sinks into the block, never climbs to it
     else { // hit: the port wing drops, the aircraft yaws into the dead engine and slides left, sinking towards the tower block
       fire(); const tp = T ? v3(T.x + 3, T.hitY, T.z + T.d / 2 + 1) : v3(p.x - 200, YG.land + 2, p.z - 300);
@@ -106,14 +106,13 @@ function ygTransportRun(S) {
       p.x -= Math.sin(m.rotation.y) * v * dt; p.z -= Math.cos(m.rotation.y) * v * dt; const dist = Math.hypot(tp.x - p.x, tp.z - p.z); if (!d0) { d0 = dist; y0 = p.y; } { const u = clamp(1 - dist / d0, 0, 1); p.y = lerp(y0, tp.y, u) + 20 * Math.sin(Math.PI * Math.pow(u, 0.8)); } /* it still carries upward for a moment, hangs, and comes down on the town */
       m.rotation.z = Math.min(0.7, m.rotation.z + dt * 0.22) + Math.sin(t * 2.7) * 0.03; m.rotation.x += (-0.05 - m.rotation.x) * Math.min(1, dt * 0.8);
       if (dist < 7 || p.z < tp.z || t - hit > 16) { m.position.copy(p); impact(dist < 30 ? tp : p.clone()); return; /* not true: the two fighters are flown by this same loop and would hang where they are */ } }
-    m.position.copy(p); snd.at(p, 120, 1.4, 26 + v * 0.4); { const q = clamp(v / 62, 0, 1); if (roar) roar.at(p, hit ? 0.55 : 0.2 + 0.8 * q, hit ? 0.92 : 0.74 + 0.32 * q); }
+    m.position.copy(p); snd.at(p, 120, 1.4, 26 + v * 0.4); { const q = clamp(v / 62, 0, 1); if (roar) roar.at(p, hit ? 0.5 : 0.34 * (1 - q) + 0.1, hit ? 0.92 : 0.67 + 0.3 * q); if (!hit) { if (!up && t < 1) up = airVoice('takeoff', { ref: 420, gain: 1.9, wet: 0.3 }); if (up) { up.at(p, 1); up.sync(t); } } else if (up) { up.stop(0.12); up = null; } }
     if (fall) { fall.at(p, 1); fall.sync(Math.min(8.4, (t - hit) * 8.5 / fallT)); }
     if (inb && pr) inb.at(pr.pos, 1); else if (launched && !hit && pr && pr.alive) { const e = m.localToWorld(engL.clone()), left = e.distanceTo(pr.pos) / Math.max(150, pr.vel.length() - v); if (left < 1.7) { inb = airVoice('inbound', { ref: 420, gain: 1.1, from: 1.7 - left }); if (inb) inb.at(pr.pos, 1); } }
     if (jt < 0 && p.y > YG.land + 7) { jt = 0; jets.forEach((q) => { q.j.root.position.set(p.x + 26 + q.k * 44, YG.land + 104 + q.k * 9, p.z + 930 + q.k * 90); q.j.root.visible = true; q.voice = jetVoice(); }); }
     if (!launched && jt > 0.8 && p.y > YG.land + 12 && jets[0].j.root.position.z - p.z < 820) { launched = true; /* loosed early enough to fly all the way there: it used to be cut short 400 m behind the plane */ const lead = jets[0].j.root, from = lead.localToWorld(v3(1.6, -0.6, -4));
       const aim = () => m.localToWorld(engL.clone());
-      pr = new Proj('missile', from, aim().sub(from).normalize().multiplyScalar(JS + 40), { team: 'ally', guide: aim, turn: 7, accel: 380, vmax: 620, prox: true, life: 8 });
-      S.radio('보라매 1', '보라매 1, 표적 포착. 폭스 쓰리!', { dur: 2.4 }); }
+      pr = new Proj('missile', from, aim().sub(from).normalize().multiplyScalar(JS + 40), { team: 'ally', guide: aim, turn: 7, accel: 380, vmax: 620, prox: true, life: 8 }); }
     if (launched && !hit && pr && (!pr.alive || pr.pos.distanceTo(m.localToWorld(engL.clone())) < 8 || p.z < -1090)) { if (pr.alive) pr.kill(); hit = t;
       const e = m.localToWorld(engL.clone()); if (inb) { inb.stop(0.02); inb = null; } const own = airBlow('hit', e, { gain: 1.3, ref: 520 }); explode(e, { noPlayer: true, size: 2.6, dmg: 0, vdmg: 0, mute: own }); if (!own) SFX.explosion(e, 2); fall = airVoice('fall', { ref: 480, gain: 2.1, rate: 8.5 / fallT }); if (fall) { fall.at(p, 1); duckSfx(0.45, 0.8); } /* the fight goes quieter under it, so heads turn */ S.later(0.8, () => S.sayBg('윤하린 중사', '맞았습니다! 수송기 엔진에 불!', { dur: 2.2 })); } });
 }

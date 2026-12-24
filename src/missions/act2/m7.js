@@ -499,7 +499,7 @@ defMission({
         await S.until(() => Math.hypot(P.pos.x - lz.x, P.pos.z - lz.z) < 300);
         { const s0 = rtAt(RT.sSta - 520, -120); H = m7Uh(s0.x, 70, s0.z, lz.yaw, true); G.m7heli = H; S.radio('헬릭스 2-1', '여기 헬릭스 2-1, 서울역 광장 진입한다. 집결지 연막 확인!', { dur: 3 });
           await flyPath(H, [v3(s0.x, 70, s0.z), v3(lz.x - 30, 50, lz.z + 120), v3(lz.x + 8, 22, lz.z + 30), v3(lz.x, 6, lz.z)], { speed: 30, dec: 3.2, faceEnd: lz.yaw, faceDist: 60, endSpeed: 0.3, at: 30 }); /* the shared flight model (07d-flight) */
-          G.m7hov = m7Hover(H, v3(lz.x, M7UH.y, lz.z), lz.yaw); H.calm = true; S.until(() => H.landed && Math.hypot(P.pos.x - lz.x, P.pos.z - lz.z) > 5).then(() => { if (!P.ride) m7UhBlock(H); }); addEmitter(v3(lz.x + 6, 0.3, lz.z + 6), 'smoke', 1.2, 4, 60); }
+          G.m7hov = m7Hover(H, v3(lz.x, M7UH.y, lz.z), lz.yaw); H.calm = true; m7UhBlock(H); addEmitter(v3(lz.x + 6, 0.3, lz.z + 6), 'smoke', 1.2, 4, 60); }
         if (!k2hit && k2.alive) { k2hit = true; m7Lose(k2, 1); S.later(0.6, () => S.say('한지운 하사', 'K2가 당했다! 뛰어! 헬기까지 뛰어!', { dur: 2.4 })); }
         await S.until(() => Math.hypot(P.pos.x - lz.x, P.pos.z - lz.z) < 26);
         S.stop(chase); S.stopLead('han'); G.objPos = null;

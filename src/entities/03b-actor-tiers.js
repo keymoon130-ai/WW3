@@ -39,7 +39,7 @@ function scriptStep(a, dt) {
   return R;
 }
 /* show fire: the gun goes off toward the fight (a point given, or past the private), tracer and all, aimed to miss everything */
-function scriptFire(a, w, dt) {
+function scriptFire(a, w, dt) { if (truceOn()) return;
   const s = a.scr; s.fireT -= dt; if (s.fireT > 0 || !a.m.muzzle) return; const shots = (s.burst = (s.burst ?? randi(2, 4)) - 1); s.fireT = shots > 0 ? 0.13 : rand(1.2, 2.8); if (shots <= 0) s.burst = randi(2, 4);
   if (!w.fire && a.team !== 'enemy') return; /* our men fire for show only where they are told to, never past the private */
   const f = w.fire === 'player' || !w.fire ? null : w.fire; let tx, ty, tz;

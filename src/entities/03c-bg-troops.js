@@ -116,7 +116,7 @@ function bgDrop(t) { if (t.gone) return; t.gone = true; t.alive = false; bgFreeS
 function bgKill(t, dir) { if (!t || !t.alive) return; if (BZ.list.length) bzKilled(t); t.alive = false; t.deadT = 0; t.fdir = dir ?? (Math.random() < 0.65 ? 1 : -1); }
 /* the muzzle of a man in the world (the rifle's muzzle in the template, turned and lowered with him) */
 function bgMuzzle(t, out) { const m = t.b.tpl.muzzle, c = Math.cos(t.yaw), s = Math.sin(t.yaw); const drop = (0.95 - lerp(0.95, 0.6, t.cr)); return out.set(t.p.x + m.x * c + m.z * s, t.p.y + m.y - drop, t.p.z - m.x * s + m.z * c); }
-function bgFire(t, w, dt) {
+function bgFire(t, w, dt) { if (truceOn()) return;
   if ((t.fireT -= dt) > 0) return; if (t.cr > 0.6) { t.fireT = 0.05; return; } /* not up yet */ const fresh = !(t.burst > 0); t.burst = t.burst > 0 ? t.burst - 1 : randi(2, 5); t.fireT = t.burst > 0 ? rand(0.11, 0.16) : rand(1.3, 3.2);
   let tx, ty, tz; const f = w.fire;
   /* a new burst at a point: aimed at a man of the other side near that point, if there is one in the background; now and then the

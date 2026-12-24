@@ -190,7 +190,7 @@ function menuTick(dt) {
 }
 
 /* ---------------- ambient battle ---------------- */
-function ambientBattle(dt) {
+function ambientBattle(dt) { if (truceOn()) return;
   const E = G.env;
   if (E.flashes && Math.random() < dt * E.flashes) {
     const a = rand(0, TAU); const p = E.flashDir ? v3(P.pos.x + E.flashDir[0] * rand(200, 400) + rand(-150, 150), rand(0, 20), P.pos.z + E.flashDir[1] * rand(200, 400) + rand(-150, 150)) : v3(P.pos.x + Math.cos(a) * rand(250, 500), rand(0, 20), P.pos.z + Math.sin(a) * rand(250, 500));

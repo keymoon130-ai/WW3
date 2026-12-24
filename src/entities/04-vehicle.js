@@ -329,7 +329,7 @@ class Vehicle {
       if (!this.path || this.pi >= this.path.length) { const d = v3().subVectors(t, this.pos).normalize(); this.vel.lerp(d.multiplyScalar(this.speed), 0.05); this.pos.addScaledVector(this.vel, dt); this.yaw = Math.atan2(-this.vel.x, -this.vel.z); }
     }
     // weapons
-    if (!this.armed) return;
+    if (!this.armed || truceOn()) return;
     this.thinkT = (this.thinkT || 0) - dt; if (this.thinkT <= 0) { this.thinkT = 0.4; this.tgt = this.findTarget(); }
     const t = this.tgt; if (!t || t.alive === false) return;
     const tp = t.isPlayer ? P.chestPos : t.isVehicle ? t.pos.clone().setY(t.pos.y + 1.2) : t.chest(v3());
