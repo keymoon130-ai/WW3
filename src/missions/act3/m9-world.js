@@ -146,16 +146,14 @@ function ygSkyBridge() {
   const z0 = YG.br0, z1 = YG.br1, W = 29; const posts = [], parM = mat('ygparapet', { map: 'concrete', color: 0xd8d8d2, rough: 0.85 });
   // the deck as ribbons that follow its profile; the girder under it
   for (const sd of [-1, 1]) roadRibbon(() => sd * 7, () => 13, z1, z0, { y: undefined, lift: 0.06, step: 6, mat: MT.roadDiv(sd < 0) });
-  for (let z = z0; z > z1; z -= 20) { const y = ygDeckY(z - 10); addMesh(boxGeo(W, 2.4, 20.2), under, 0, y - 1.25, z - 10, { cast: true, rot: [Math.atan2((ygDeckY(z - 20) ?? y) - (ygDeckY(z) ?? y), 20), 0, 0] });
+  for (let z = z0; z > z1; z -= 20) { const y = ygDeckY(z - 10); 
     for (const s of [-1, 1]) { if (s > 0 && z - 20 < YG_UD.lz && z > YG_UD.lz) { ygPar(s, y, z, YG_UD.lz + 0.8, parM, posts); ygPar(s, y, YG_UD.lz - 0.8, z - 20, parM, posts); } else ygPar(s, y, z, z - 20, parM, posts); } // (a gap in the right-hand parapet where the inspection ladder goes over the side)
-    { const ya = ygDeckY(z) ?? y, yb = ygDeckY(z - 20) ?? y, ym = (ya + yb) / 2, rot = [Math.atan2(yb - ya, 20), 0, 0]; addMesh(boxGeo(0.82, 0.32, 20.2, 2), parM, 0, ym + 0.16, z - 10, { rot }); addMesh(boxGeo(0.38, 0.6, 20.2, 2), parM, 0, ym + 0.62, z - 10, { rot }); addMesh(boxGeo(0.06, 0.5, 20.2), mat('ygglare', { color: 0x4a5a4a, rough: 0.8 }), 0, ym + 1.17, z - 10, { rot }); } } // the median: a jersey-profile concrete wall with a glare screen on top, pitched with the deck
+    { const ya = ygDeckY(z) ?? y, yb = ygDeckY(z - 20) ?? y, ym = (ya + yb) / 2; for (let k = 0; k < 4; k++) { const q = z - k * 5, p1 = ygDeckY(q) ?? y, p2 = ygDeckY(q - 5) ?? y; addCollider(-0.41, Math.min(p1, p2) - 0.2, q - 5, 0.41, Math.max(p1, p2) + 1.42, q); } /* solid: nobody walks or shoots through it */ const rot = [Math.atan2(yb - ya, 20), 0, 0]; addMesh(boxGeo(0.82, 0.32, 20.2, 2), parM, 0, ym + 0.16, z - 10, { rot }); addMesh(boxGeo(0.38, 0.6, 20.2, 2), parM, 0, ym + 0.62, z - 10, { rot }); addMesh(boxGeo(0.06, 0.5, 20.2), mat('ygglare', { color: 0x4a5a4a, rough: 0.8 }), 0, ym + 1.17, z - 10, { rot }); } } // the median: a jersey-profile concrete wall with a glare screen on top, pitched with the deck
   { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.1, 1.0, 0.1), MT.metal(), posts.length), o = new THREE.Object3D(); posts.forEach(([px, py, pz], i) => { o.position.set(px, py, pz); o.updateMatrix(); im.setMatrixAt(i, o.matrix); }); im.castShadow = true; G.world.add(im); }
-  // round piers down to the water every 60 m away from the towers
-  for (let z = z0 - 60; z > z1 + 40; z -= 60) { if (Math.abs(z - YG.t1) < 60 || Math.abs(z - YG.t2) < 60 || Math.abs(z - YG.pyl) < 40) continue; const y = ygDeckY(z); for (const s of [-1, 1]) addMesh(new THREE.CylinderGeometry(2.2, 2.6, y + 8, 14), white, s * 8, (y - 8) / 2 - 1.3, z, { cast: true }); addBox(0, y - 4.4, z, 22, 1.8, 5, white, { collide: false }); }
+  ygBridgeUnder(); /* everything below the road: the box, girders, piers, footings (m9-strait.js) */
   // the two portal towers: legs outside the deck, a deep cross beam at the top (where the observation deck sits on the first)
-  const tower = (z, h) => { const y0 = -6; for (const s of [-1, 1]) { addBox(s * 17.5, y0, z, 4.2, h - y0, 5.6, white, { tile: 4 }); addBox(s * 17.5, y0, z, 9, 6, 12, white, { collide: false }); }
+  const tower = (z, h) => { const y0 = -6; for (const s of [-1, 1]) { addBox(s * 17.5, y0, z, 4.2, h - y0, 5.6, white, { tile: 4 }); }
     addBox(0, h - 7, z, 39.2, 7, 6, white, { collide: false, tile: 3 }); if (z === YG.t1) { addBox(0, h - 9.5, z, 30, 2.6, 7, mat('ygobs', { color: 0x223040, rough: 0.1, metal: 0.6 }), { collide: false }); } // the glazed observation deck
-    addBox(0, ygDeckY(z) - 3.5, z, 39, 2.8, 6, white, { collide: false });
     // stays: fans from each leg down to both edges of the deck, either side of the tower
     for (const s of [-1, 1]) for (const dir of [-1, 1]) for (let k = 1; k <= 11; k++) { const zz = z + dir * k * 15.5, yt = h - 10 - k * 3.6, ya = ygDeckY(zz) + 0.6; const a = v3(s * 17.5, yt, z), b = v3(s * 14.6, ya, zz); const L = a.distanceTo(b), mid = a.clone().add(b).multiplyScalar(0.5);
       const c = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, L, 5), cab); c.position.copy(mid); c.quaternion.setFromUnitVectors(v3(0, 1, 0), b.clone().sub(a).normalize()); G.staticRoot.add(c); } };
@@ -213,7 +211,7 @@ function ygYjCollapse(S) {
 }
 /* the span going up: in slow motion for a moment, a white flash, a dome of condensation and a ring racing out over the water; the sound
    and the pressure wave reach us after the light; burning wreckage rains into the strait on long smoke trails */
-function ygYjBlow(S) {
+function ygYjBlow(S) { S.later(0.9, () => ygWaveGo(G.yjBridge.x, (G.yjBridge.zt1 + G.yjBridge.zt2) / 2, 7.5)); S.later(0.15, () => ygStrike(S, G.ygFleetRun)); /* the sea heaves up and rolls out; a piece of the deck finds the frigate nearest (m9-strait.js) */
   const B = G.yjBridge;
   S.slowmo(0.35, 1.1); S.white(0.9); G.shake += 0.6;
   /* the fireball has to read from a kilometre and more away: a wall of flame the length of the span, rolling up into a black mushroom */
@@ -265,20 +263,19 @@ const YG_UD = { lx: 15.0, lz: -2652, x0: -13.6, x1: 15.7, z0: -2645, z1: -2694 }
    the only way to find them. Dark: the work lamps are out */
 function ygUnderDeck() {
   const D = YG.deck, y = D - 4.6, U = YG_UD, top = D - 2.45; U.y = y; U.top = D + 0.08;
-  const steel = mat('ygudsteel', { color: 0x5e6266, rough: 0.55, metal: 0.5 }), rustM = mat('ygudrust', { color: 0x6a4a36, rough: 0.8 }), grate = mat('ygudgrate', { color: 0x44474a, rough: 0.6, metal: 0.4 }), yel = mat('ygudyel', { color: 0xd8b028, rough: 0.6 }), conc = mat('ygudconc', { map: 'concrete', color: 0x9a9890 });
+  const steel = ygSteel('ygstI', 0x8d979a, 0.6, 0.3), rustM = mat('ygudrust', { color: 0x6a4a36, rough: 0.8 }), grate = mat('ygudgrate', { color: 0x44474a, rough: 0.6, metal: 0.4 }), yel = mat('ygudyel', { color: 0xd8b028, rough: 0.6 }), conc = mat('ygudconc', { map: 'concrete', color: 0x9a9890 });
   // the ladder down the outside of the deck edge
   for (const s of [-1, 1]) addBox(U.lx, y, U.lz + s * 0.28, 0.06, D - y + 1.3, 0.06, yel, { collide: false });
   for (let h = y + 0.3; h < D + 1.2; h += 0.3) addBox(U.lx, h, U.lz, 0.04, 0.035, 0.56, yel, { collide: false });
   addBox(U.lx - 0.35, D - 0.05, U.lz, 0.7, 0.1, 1.2, grate, { collide: false }); // the little landing at the top
   // the floor: grating right across, a rail along the open outer edge
-  addBox((U.x0 + U.x1) / 2, y - 0.12, (U.z0 + U.z1) / 2, U.x1 - U.x0, 0.12, U.z0 - U.z1, grate, { tile: 2 });
-  addBox(U.x1, y, (U.z0 + U.z1) / 2, 0.08, 1.1, U.z0 - U.z1, steel, { collide: true }); addBox((U.x0 + U.x1) / 2, y, U.z0, U.x1 - U.x0, 1.1, 0.08, steel, { collide: true }); addBox(U.x0, y, (U.z0 + U.z1) / 2, 0.08, 1.1, U.z0 - U.z1, steel, { collide: true });
+  addBox((U.x0 + U.x1) / 2, y - 0.12, (U.z0 + U.z1) / 2, U.x1 - U.x0, 0.12, U.z0 - U.z1, ygGrateMat(), { tile: 1.3 });
+  addCollider(U.x1 - 0.04, y, U.z1, U.x1 + 0.04, y + 1.1, U.z0); addCollider(U.x0, y, U.z0 - 0.04, U.x1, y + 1.1, U.z0 + 0.04); addCollider(U.x0 - 0.04, y, U.z1, U.x0 + 0.04, y + 1.1, U.z0); ygUnderDress(y, top);
   // the girder webs running along the bridge, floor to deck, each with two low gaps; the cross-diaphragms, each with one
-  const h = top - y, web = (x, za, zb) => addBox(x, y, (za + zb) / 2, 0.3, h, za - zb, steel, { collide: true });
+  const h = top - y, web = (x, za, zb) => addBox(x, y, (za + zb) / 2, 0.3, h, za - zb, steel, { collide: true, tile: 5 });
   for (const [x, gaps] of [[9.5, [-2652, -2683]], [3.5, [-2667, -2690]], [-2.5, [-2650, -2675]], [-8.5, [-2662, -2688]]]) { let za = U.z0; for (const gz of gaps) { web(x, za, gz + 0.65); za = gz - 0.65; } web(x, za, U.z1); }
-  const dia = (z, xa, xb) => addBox((xa + xb) / 2, y, z, xa - xb, h, 0.3, steel, { collide: true });
+  const dia = (z, xa, xb) => addBox((xa + xb) / 2, y, z, xa - xb, h, 0.3, steel, { collide: true, tile: 5 });
   for (const [z, gx] of [[-2661, 6.5], [-2672, 0.5], [-2682, -5.5]]) /* the one way through: ladder bay → over → down → over → down → over → down → across to the charges (the other web gaps are dead ends) */ { dia(z, U.x1 - 0.1, gx + 0.65); dia(z, gx - 0.65, U.x0 + 0.1); }
-  for (let z = U.z0; z > U.z1; z -= 3) addBox(0.5, top - 0.35, z, U.x1 - U.x0, 0.35, 0.25, steel, { collide: false }); // the stiffeners overhead
   // clutter: cable trays, pipes, a dead lamp, rust streaks
   for (let i = 0; i < 18; i++) addBox(rand(U.x0 + 1, U.x1 - 1), top - rand(0.5, 0.8), rand(U.z1 + 1, U.z0 - 1), rand(0.2, 0.4), 0.12, rand(2, 5), i % 2 ? rustM : steel, { collide: false });
   // the pier cap at the tower and its bearings
@@ -423,16 +420,18 @@ function ygSmoke(x, y, z, o = {}) {
   if (!YG_SMOKE_T) { YG_SMOKE_T = canvasTex(128, 128, (c, w, h) => { for (let i = 0; i < 14; i++) { const px = rand(34, 94), py = rand(34, 94), r = rand(18, 34), g = c.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.6, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); } });
     YG_FLAME_T = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(32, 36, 0, 32, 36, 30); g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(0.35, 'rgba(255,160,50,.9)'); g.addColorStop(0.7, 'rgba(220,60,10,.45)'); g.addColorStop(1, 'rgba(120,20,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }); }
   const n = o.n ?? 18, H = o.h ?? 320, W = o.w ?? 30, sp = o.speed ?? 9, fogC = new THREE.Color(G.env.fog), wd = v3(1, 0, -0.35).normalize(), col = { base: v3(x, y, z), parts: [], flames: [] };
-  for (let i = 0; i < n; i++) { const m = new THREE.SpriteMaterial({ map: YG_SMOKE_T, color: 0x222222, transparent: true, depthWrite: false, fog: false, rotation: rand(0, TAU) }); const s = new THREE.Sprite(m); s.renderOrder = 2; G.world.add(s); col.parts.push({ s, p0: i / n + rand(-0.01, 0.01), j: v3(rand(-1, 1), 0, rand(-1, 1)), sp: rand(-0.04, 0.04) }); } /* (18 big sprites, not 30: they all overdraw) */
-  if (o.fire !== false) for (let i = 0; i < Math.min(5, o.flames ?? 5); i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: YG_FLAME_T, color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); G.world.add(s); col.flames.push({ s, ox: rand(-W * 0.45, W * 0.45), oz: rand(-W * 0.45, W * 0.45), ph: rand(0, 10), k: rand(0.5, 1.1) }); }
+  if (!G.ygBB || G.ygBB.token !== G.token || !G.ygBB.smoke.mesh.parent) G.ygBB = { token: G.token, smoke: bbBatch(YG_SMOKE_T), flame: bbBatch(YG_FLAME_T, true) }; /* every column in two draws */
+  for (let i = 0; i < n; i++) { const s = G.ygBB.smoke.add(); s.rot = rand(0, TAU); col.parts.push({ s, p0: i / n + rand(-0.01, 0.01), j: v3(rand(-1, 1), 0, rand(-1, 1)), sp: rand(-0.04, 0.04) }); } /* (18 big sprites, not 30: they all overdraw) */
+  if (o.fire !== false) for (let i = 0; i < Math.min(5, o.flames ?? 5); i++) { const s = G.ygBB.flame.add(); col.flames.push({ s, ox: rand(-W * 0.45, W * 0.45), oz: rand(-W * 0.45, W * 0.45), ph: rand(0, 10), k: rand(0.5, 1.1) }); }
   const lo = new THREE.Color(0.32, 0.1, 0.02), mid = new THREE.Color(0.008, 0.007, 0.006), hi = new THREE.Color(0.03, 0.03, 0.032), tmp = new THREE.Color();
+  col.move = (nx, ny, nz) => { x = nx; y = ny; z = nz; };
   col.update = (t) => {
     for (const q of col.parts) { const p = (q.p0 + t * sp / H) % 1, hgt = p * H, drift = Math.pow(p, 1.6) * H * (o.lean ?? 0.55), sz = W * (0.7 + p * 3.6);
-      q.s.position.set(x + wd.x * drift + q.j.x * W * 0.25 * (1 + p * 2), y + hgt, z + wd.z * drift + q.j.z * W * 0.25 * (1 + p * 2)); q.s.scale.setScalar(sz); q.s.material.rotation += q.sp * 0.016;
-      if (p < 0.1) tmp.copy(lo).lerp(mid, p / 0.1); else tmp.copy(mid).lerp(hi, (p - 0.1) / 0.9); tmp.lerp(fogC, 0.03 + p * p * 0.18); q.s.material.color.copy(tmp);
-      q.s.material.opacity = Math.min(1, p / 0.04) * Math.pow(1 - p, 0.8) * (o.alpha ?? 0.95); }
-    for (const f of col.flames) { const fl = 0.75 + 0.25 * Math.sin(t * 9 + f.ph) * Math.sin(t * 5.3 + f.ph * 2); f.s.position.set(x + f.ox, y + W * 0.25 * f.k * fl, z + f.oz); f.s.scale.set(W * 0.7 * f.k * fl, W * 0.95 * f.k * fl, 1); f.s.material.opacity = 0.75 * fl; } };
-  if (!G.ygSmokes || G.ygSmokes.token !== G.token) { G.ygSmokes = []; G.ygSmokes.token = G.token; let t = 0; G.updaters.push((dt) => { if (G.mode !== 'play' && G.mode !== 'pause') return true; t += dt; for (const c of G.ygSmokes) c.update(t); }); }
+      q.s.p.set(x + wd.x * drift + q.j.x * W * 0.25 * (1 + p * 2), y + hgt, z + wd.z * drift + q.j.z * W * 0.25 * (1 + p * 2)); q.s.sx = q.s.sy = sz; q.s.rot += q.sp * 0.016;
+      if (p < 0.1) tmp.copy(lo).lerp(mid, p / 0.1); else tmp.copy(mid).lerp(hi, (p - 0.1) / 0.9); tmp.lerp(fogC, 0.03 + p * p * 0.18); q.s.r = tmp.r; q.s.g = tmp.g; q.s.b = tmp.b;
+      q.s.a = Math.min(1, p / 0.04) * Math.pow(1 - p, 0.8) * (o.alpha ?? 0.95); }
+    for (const f of col.flames) { const fl = 0.75 + 0.25 * Math.sin(t * 9 + f.ph) * Math.sin(t * 5.3 + f.ph * 2); f.s.p.set(x + f.ox, y + W * 0.25 * f.k * fl, z + f.oz); f.s.sx = W * 0.7 * f.k * fl; f.s.sy = W * 0.95 * f.k * fl; f.s.a = 0.75 * fl; } };
+  if (!G.ygSmokes || G.ygSmokes.token !== G.token) { G.ygSmokes = []; G.ygSmokes.token = G.token; let t = 0; G.updaters.push((dt) => { if (G.mode !== 'play' && G.mode !== 'pause') return true; t += dt; for (const c of G.ygSmokes) c.update(t); G.ygBB.smoke.flush(); G.ygBB.flame.flush(); }); }
   G.ygSmokes.push(col); col.update(0); return col;
 }
 
@@ -521,9 +520,9 @@ function buildYongyu() {
     const n1 = rip(1100, 100, 156), n2 = rip(500, 112, 144); n1.repeat.set(420, 360); n2.repeat.set(90, 80);
     const wm = new THREE.MeshStandardMaterial({ color: 0x1e3a5c, roughness: 0.2, metalness: 0.08, normalMap: n1, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: null });
     const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 5200), wm); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0, -1500); sea.receiveShadow = true; G.world.add(sea); G.ygSea = sea;
-    shaderPatch(wm, (sh) => { sh.uniforms.n2 = { value: n2 }; sh.uniforms.n2o = { value: n2.offset }; sh.fragmentShader = 'uniform sampler2D n2;\nuniform vec2 n2o;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', [
+    G.ygSeaPatch = (M) => shaderPatch(M, (sh) => { sh.uniforms.n2 = { value: n2 }; sh.uniforms.n2o = { value: n2.offset }; sh.fragmentShader = 'uniform sampler2D n2;\nuniform vec2 n2o;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', [
       'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN2 = texture2D( n2, vNormalMapUv * 0.2143 + n2o ).xyz * 2.0 - 1.0;', /* a second, broader swell under the ripples */
-      'mapN = normalize( vec3( mapN.xy + mapN2.xy * 0.8, mapN.z ) ); mapN.xy *= normalScale;', 'normal = normalize( tbn * mapN );'].join('\n')); }, 'ygsea');
+      'mapN = normalize( vec3( mapN.xy + mapN2.xy * 0.8, mapN.z ) ); mapN.xy *= normalScale;', 'normal = normalize( tbn * mapN );'].join('\n')); }, 'ygsea'); G.ygSeaPatch(wm);
     G.updaters.push((dt) => { n1.offset.x += dt * 0.006; n1.offset.y += dt * 0.003; n2.offset.x -= dt * 0.002; n2.offset.y += dt * 0.004; }); }
   G.waterY = 0; G.noWade = true;
   buildMountains(2600, 30, 0x5a6458, 60, 160, false, 0, -1500, (x, z, w) => z + w > -330); // none out on the open sea, where the fleet comes from
@@ -561,5 +560,5 @@ function buildYongyu() {
   // 청라 across the strait: towers along the shore, the city lit by fires
   for (let i = 0; i < 70; i++) { const x = rand(-420, 420), z = rand(YG.ch0 - 60, YG.ch0 - 520); if (Math.abs(x) < 62 || [YG.end - 140, YG.end - 520, YG.end - 900].some((zc) => Math.abs(z - zc) < 36)) continue; ygApt(x, z, rand(60, 150), 0, { fire: Math.random() < 0.25, w: rand(28, 40) }); }
   for (const s of [-1, 1]) roadStrip(s * 6.5, (YG.br1 + YG.end - 1300) / 2, 11, YG.br1 - YG.end + 1300, 0, undefined, { mat: MT.roadDiv(s < 0) }); // on through 청라 out of sight
-  ygCheongnaFill(); ygSkyBridge(); ygUnderDeck(); ygYeongjongBridge(); G.ygUnder = false;
+  farCull(); ygCheongnaFill(); ygSkyBridge(); ygUnderDeck(); ygYeongjongBridge(); G.ygUnder = false;
 }

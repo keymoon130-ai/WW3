@@ -118,3 +118,18 @@ function lateMerge() {
   LATEM.t = G.time + 1e9; /* tried: not again until the root changes */
   if (ok && meshes >= 4) { mergeStatic(); LATEM.n = G.staticRoot.children.length; }
 }
+
+/* what is too small to see is not drawn: a mesh whose whole size comes to under about a pixel and a half either way on the screen is taken off
+   the camera's layer (not .visible, which its owner may be using), and put back as soon as it is bigger. A long map asks for the draw
+   of every bolt a mile off otherwise. A tenth of the list a frame; the whole list at once when the zoom changes. A mission turns it on in
+   its build: farCull(). Lights, glows, instanced sets and whatever is marked userData.keepFar are left alone */
+function farCull() {
+  const tok = G.token; let L = [], i = 0, tL = 0, f0 = 0; const c = new THREE.Vector3();
+  const collect = () => { L = []; G.world.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.frustumCulled || o.userData.keepFar || Array.isArray(o.material) || o.material.isShaderMaterial || o.material.blending === THREE.AdditiveBlending || (o.layers.mask !== 1 && !o.userData.farOff)) return; L.push(o); }); };
+  const test = (o) => { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const e = o.matrixWorld.elements, s = g.boundingSphere; c.copy(s.center).applyMatrix4(o.matrixWorld);
+    const k = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])), r = s.radius * k, d = c.distanceTo(camera.position) - r, lim = f0 * (o.userData.farOff ? 0.0032 : 0.0028), off = d > 60 && r < d * lim;
+    if (off !== !!o.userData.farOff) { o.userData.farOff = off; o.layers.mask = off ? 0 : 1; } };
+  G.updaters.push(() => { if (G.token !== tok) return true; if (G.mode !== 'play') return; if ((tL -= 1) <= 0) { tL = 90; collect(); i = 0; }
+    const f = Math.tan(camera.fov * Math.PI / 360); if (Math.abs(f - f0) > f0 * 0.06) { f0 = f; for (const o of L) test(o); return; } f0 = f;
+    for (let n = Math.ceil(L.length / 10); n-- > 0 && L.length;) { i = (i + 1) % L.length; test(L[i]); } });
+}

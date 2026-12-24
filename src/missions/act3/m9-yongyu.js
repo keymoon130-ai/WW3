@@ -16,7 +16,7 @@ function ygHoldAlive() {
 function ygShipShot(from, target, T = 6) {
   for (let i = 0; i < 4; i++) particle({ add: true, x: from.x, y: from.y, z: from.z, vx: rand(-3, 3), vy: rand(0, 2), vz: rand(-3, 3), life: 0.3, size: rand(6, 12), color: [1, 0.72, 0.4] });
   for (let i = 0; i < 6; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-2, 2), vy: rand(0.5, 2), vz: rand(-2, 2), life: 3, size: 2, size1: 7, alpha: 0.35, color: [0.75, 0.75, 0.72] });
-  flashLight(from, 0xffa050, 60, 160, 0.2); SFX.shot('cannon', from);
+  flashLight(from, 0xffa050, 60, 160, 0.2); if (!airBlow('navy-gun', from, { ref: 420, gain: 1.25, delay: Math.min(0.7, from.distanceTo(camera.position) / 1100), rate: rand(0.96, 1.04) })) SFX.shot('cannon', from);
   const g = 4, vel = v3((target.x - from.x) / T, (target.y - from.y + 0.5 * g * T * T) / T, (target.z - from.z) / T);
   return new Proj('naval', from.clone(), vel, { target, life: T + 3, noPlayer: true, noAlly: true }); // our own ships' fire never lands on us
 }
@@ -39,12 +39,13 @@ function ygFallingPension(x, z) {
 function ygBarricade(z, o = {}) {
   const items = [], cols = [], ox = o.ox ?? 0, y = G.groundAt(ox, z);
   const add = (geo, m, px, py, pz, ry = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(px + ox, py, pz); me.rotation.y = ry; me.castShadow = true; G.world.add(me); items.push(me); return me; };
+  const put = (k, px, py, pz, ry) => { const me = ygHulk(k); me.position.set(px + ox, py, pz); me.rotation.y = ry; G.world.add(me); items.push(me); };
   for (let x = -13; x <= 13; x += 2.6) { if (Math.abs(x) < 0.6) continue; add(boxGeo(2.4, 0.9, 0.6, 2), MT.concrete(), x, y + 0.45, z); }
-  for (const [x, r] of [[-8, 0.5], [7, -0.3]]) add(boxGeo(2.6, 3.2, 11, 2), MT.burnt(), x, y + 1.6, z - 4, r); // two burnt-out buses slewed across
-  for (const [x, r] of [[-3, 0.8], [3.5, -0.6]]) add(boxGeo(1.8, 1.4, 4.3), MT.burnt(), x, y + 0.7, z - 1.5, r);
+  for (const [x, r] of [[-8, 0.5], [7, -0.3]]) put(0, x, y + 1.6, z - 4, r); // two burnt-out buses slewed across
+  for (const [x, r, k] of [[-3, 0.8, 1], [3.5, -0.6, 2]]) put(k, x, y + 0.7, z - 2.6, r);
   cols.push(addCollider(ox - 14, y, z - 10, ox + 14, y + 3.2, z + 0.4));
   if (o.fire) addEmitter(v3(ox, y + 1.5, z - 3), 'fire', 2, 16);
-  return { z, items, cols, alive: true, blow() { if (!this.alive) return; this.alive = false; for (const c of cols) { removeCollider(c); } for (const m of items) G.world.remove(m);
+  return { z, items, cols, alive: true, blow(fast) { if (!this.alive) return; this.alive = false; if (ygDeckY(z) !== null) { ygBarBlast(this, fast); return; } for (const c of cols) { removeCollider(c); } for (const m of items) G.world.remove(m);
     for (const x of [-16.5, 16.5]) for (let k = 0; k < 3; k++) rubble(ox + x + rand(-0.8, 0.8), z - 2 - k * 3, rand(0.8, 1.2)); /* heaped on the verges, the lanes clear */ addEmitter(v3(ox, y + 2, z - 3), 'smoke', 4, 2.4); } };
 }
 /* the airlift: an Il-76 that has been sitting on the runway threshold all along, engines turning, beacon flashing. When we reach the
@@ -121,17 +122,18 @@ function ygTransportRun(S, o = {}) {
    of 청라하늘대교, and shell the positions there; the patrol boats run on under the bridge. Built with the mission (ygFleetPark), hidden */
 function ygFleetPark() {
   const put = (o, sc) => { o.scale.setScalar(sc); o.rotation.order = 'YXZ'; o.rotation.y = -Math.PI / 2; o.position.set(-1180, 0, -2400); o.visible = false; G.world.add(o); return o; };
-  return { sj: put(makeSejong('991', { speed: 9 }), 1.15), ff: ['818', '821'].map((n) => put(makeDaegu(n, { speed: 8 }), 1.1)), pk: [0, 1, 2, 3].map((i) => put(makePKMR(i % 2 ? '212' : '211', { speed: 18, rockets: -0.9, lift: 0.35 }), 1.1)) };
+  const R = { sj: put(makeSejong('991', { speed: 9 }), 1.15), ff: ['818', '821'].map((n) => put(makeDaegu(n, { speed: 8 }), 1.1)), pk: [0, 1, 2, 3].map((i) => put(makePKMR(i % 2 ? '212' : '211', { speed: 18, rockets: -0.9, lift: 0.35 }), 1.1)) };
+  ygBreakPark(R.ff[1]); R.slabs = ygSlabsPark(); return R;
 }
 function ygFleet(S, late = 0) {
   const ships = [], hand = [], F = (G.ap && G.ap.fleet) || ygFleetPark(), t0 = G.time - late;
   /* each big ship along a gentle curve (a quadratic Bezier), fast at first, eased so they slow and settle */
   const prog = (dl = 0) => clamp((G.time - t0 - dl) / 80, 0, 1);
   const bez = (c, u) => { const a = (1 - u) * (1 - u), b = 2 * (1 - u) * u, d = u * u; return v3(a * c[0][0] + b * c[1][0] + d * c[2][0], 0, a * c[0][1] + b * c[1][1] + d * c[2][1]); };
-  const add = (obj, curve, sp, kind) => { obj.visible = true; if (curve) obj.position.copy(bez(curve, 0)); const s = { obj, curve, sp, v: 0, kind, ph: rand(0, 9), wp: 0, sc: obj.scale.x, e: 0, dl: 0 }; ships.push(s); return s; };
+  const add = (obj, curve, sp, kind) => { obj.visible = true; if (curve) obj.position.copy(bez(curve, 0)); const s = { obj, curve, sp, v: 0, kind, ph: rand(0, 9), wp: 0, sc: obj.scale.x, e: 0, dl: 0, at: (T) => { const u = clamp((G.time + T - t0 - s.dl) / 80, 0, 1); return bez(curve, 1 - (1 - u) * (1 - u)); } /* where she will be T seconds on */ }; ships.push(s); return s; };
   const sj = F.sj; add(sj, [[-1230, -2395], [-520, -2430], [-262, -2985]], 16, 'dd');
   const ffs = [[[-1290, -2530], [-900, -2560], [-640, -2850]], [[-1330, -2660], [-1100, -2740], [-880, -3060]]].map((c, i) => { const f = add(F.ff[i], c, 15, 'ff'); f.dl = i * 4; return f; }); /* well spread, not huddled */
-  const pkgs = F.pk.map((o, i) => { const s = add(o, null, 22, 'pkg'); o.position.set(-1120 - i * rand(38, 52) + late * 22, 0, -2300 - (i % 2) * 42 + rand(-8, 8)); o.rotation.y = -Math.PI / 2; s.wp = i; s.sp = rand(21, 23.5); s.v = s.sp; return s; });
+  const pkgs = F.pk.map((o, i) => { const s = add(o, null, 22, 'pkg'); o.position.set(-1120 - i * rand(38, 52) + late * 22, 0, (i % 2 ? -2250 : -2310) + rand(-4, 4)); /* down the middle of a span of 청라하늘대교, never at a pier */ o.rotation.y = -Math.PI / 2; s.wp = i; s.sp = rand(21, 23.5); s.v = s.sp; return s; });
   // the 청라 waterfront positions the guns are laid on: sandbagged gun pits with men in them, along the shore beside the road
   const tgts = []; for (let k = 0; k < 7; k++) { const s = k % 2 ? 1 : -1, x = s * rand(70, 250), z = rand(-3285, -3264), y = G.groundAt(x, z);
     sandbags(x, z + 2.5, 5, 0); addBox(x, y, z, 2.4, 0.9, 2.4, MT.dark(), { collide: false }); addMesh(new THREE.CylinderGeometry(0.12, 0.12, 3.4, 6), MT.dark(), x, y + 1.6, z - 1.2, { rot: [-0.9, 0, 0] });
@@ -141,23 +143,24 @@ function ygFleet(S, late = 0) {
     S.later(tt, () => { t.hits++; if (t.hits === 2) { addEmitter(t.p.clone().add(v3(0, 1, 0)), 'fire', 1.6, 16); addEmitter(t.p.clone().add(v3(0, 3, 0)), 'smoke', 3, 2.2); } }); };
   let t = 0, firing = false, told = false;
   G.updaters.push((dt) => { if (G.mode !== 'play') return true; t += dt; const cam = camera.position;
-    for (const s of ships) { const o = s.obj, p = o.position;
+    for (const s of ships) { const o = s.obj, p = o.position, w = ygRide(s, dt); if (s.hit) { p.y = w[0]; o.rotation.x = w[1] * 0.6; o.rotation.z = w[2] * 0.6; continue; }
       if (s.kind === 'pkg') { /* steady east at a patrol boat's lick, under the bridge and on out of the strait */ const go = p.x < 640 - s.wp * 60; s.v = go ? s.sp : lerp(s.v, 0, Math.min(1, dt * 0.3)); p.x += s.v * dt; p.z += Math.sin(t * 0.22 + s.ph) * dt * 2.2; o.rotation.y = -Math.PI / 2 + Math.cos(t * 0.22 + s.ph) * -0.08; s.roll = 0; }
       else { const u = prog(s.dl), e = 1 - (1 - u) * (1 - u); /* already making way as they come through, easing to a stop off the 청라 shore */ s.e = e; const np = bez(s.curve, e), ahead = bez(s.curve, Math.min(1, e + 0.01)), back = bez(s.curve, Math.max(0, e - 0.01)); s.v = np.distanceTo(p) / Math.max(dt, 1e-4); p.x = np.x; p.z = np.z;
         const want = Math.atan2(-(ahead.x - back.x), -(ahead.z - back.z)); const turn = clamp(angDiff(o.rotation.y, want), -0.15 * dt, 0.15 * dt); o.rotation.y += turn; s.roll = lerp(s.roll || 0, -turn / Math.max(dt, 1e-4) * 0.6, Math.min(1, dt)); }
-      shipWay(o, s.v / (s.kind === 'pkg' ? 14 : 7)); p.y = Math.sin(t * 0.6 + s.ph) * (s.kind === 'pkg' ? 0.35 : 0.2); o.rotation.z = Math.sin(t * 0.45 + s.ph) * (s.kind === 'pkg' ? 0.04 : 0.012) + (s.roll || 0); o.rotation.x = Math.sin(t * 0.37 + s.ph * 2) * (s.kind === 'pkg' ? 0.02 : 0.006); // heel into the turns, pitch to the swell
+      shipWay(o, s.v / (s.kind === 'pkg' ? 14 : 7)); p.y = w[0] + Math.sin(t * 0.6 + s.ph) * (s.kind === 'pkg' ? 0.35 : 0.2); o.rotation.z = Math.sin(t * 0.45 + s.ph) * (s.kind === 'pkg' ? 0.04 : 0.012) + (s.roll || 0) + w[2]; o.rotation.x = w[1] + Math.sin(t * 0.37 + s.ph * 2) * (s.kind === 'pkg' ? 0.02 : 0.006); // heel into the turns, pitch to the swell
       // bow wave and wake while under way, only where it can be seen
       if (s.v > 1.5 && p.distanceToSquared(cam) < 1400 * 1400 && Math.random() < (s.kind === 'pkg' ? 0.9 : 0.6)) { const L = s.obj.userData.L / 2 * s.sc, fx = -Math.sin(o.rotation.y), fz = -Math.cos(o.rotation.y);
         for (const sx of [-1, 1]) particle({ x: p.x + fx * L + fz * sx * 3, y: 0.5, z: p.z + fz * L - fx * sx * 3, vx: fz * sx * rand(2, 5), vy: rand(1.5, 4), vz: -fx * sx * rand(2, 5), life: 1.4, size: L > 50 ? 2.5 : 1.2, size1: L > 50 ? 7 : 3, alpha: 0.55, color: [0.9, 0.93, 0.95], grav: 4 });
         particle({ x: p.x - fx * L + rand(-3, 3), y: 0.3, z: p.z - fz * L + rand(-3, 3), life: 5, size: L > 50 ? 5 : 2.5, size1: L > 50 ? 14 : 6, alpha: 0.4, color: [0.92, 0.95, 0.96], drag: 2 }); } }
-    if (!told && ships[0].e > 0.42) { told = true; S.radio('구축함 세종대왕', '세종대왕, 청라 해안 적 진지에 사격 개시한다.', { dur: 4 }); }
+    if (!told && ships[0].e > 0.42 && G.yjDownT && !G.ygTalk) { told = true; S.radio('구축함 세종대왕', '세종대왕, 청라 해안 적 진지에 사격 개시한다.', { dur: 4 }); }
     if (!firing && ships[0].e > 0.55) { firing = true;
-      hand.push(S.every(2.2, () => { const g = sj.localToWorld(sj.userData.gun.clone()); shoot(g); flashLight(g, 0xffa050, 160, 320, 0.25); for (let i = 0; i < 10; i++) particle({ x: g.x, y: g.y, z: g.z, vx: rand(-3, 3), vy: rand(0, 3), vz: rand(-3, 3), life: rand(3, 5), size: 4, size1: 16, alpha: 0.45, color: [0.8, 0.8, 0.78], drag: 0.8 }); SFX.explosion(g, 1.2); }));
-      for (const f of ffs) hand.push(S.every(rand(3.2, 4), () => { if (f.obj.position.x > -1500) shoot(f.obj.localToWorld(f.obj.userData.gun.clone())); }));
+      hand.push(S.every(2.2, () => { const g = sj.localToWorld(sj.userData.gun.clone()); shoot(g); for (let i = 0; i < 10; i++) particle({ x: g.x, y: g.y, z: g.z, vx: rand(-3, 3), vy: rand(0, 3), vz: rand(-3, 3), life: rand(3, 5), size: 4, size1: 16, alpha: 0.45, color: [0.8, 0.8, 0.78], drag: 0.8 }); }));
+      for (const f of ffs) hand.push(S.every(rand(3.2, 4), () => { if (f.obj.position.x > -1500 && !f.hit) shoot(f.obj.localToWorld(f.obj.userData.gun.clone())); }));
       hand.push(S.every(12, () => { for (let q = 0; q < 3; q++) S.later(q * 0.45, () => { const from = sj.localToWorld(sj.userData.cells[q % 2].clone().add(v3(rand(-1.5, 1.5), 0.6, q * 2.2))), far = v3(rand(-400, 400), 2, rand(-4300, -3800)); for (let i = 0; i < 14; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-4, 4), vy: rand(0, 4), vz: rand(-4, 4), life: rand(2, 4), size: 3, size1: 12, alpha: 0.6, color: [0.85, 0.85, 0.82], drag: 1 }); flashLight(from, 0xffc080, 80, 200, 0.3); for (let i = 0; i < 10; i++) particle({ add: true, x: from.x, y: from.y, z: from.z, vx: rand(-3, 3), vy: rand(4, 12), vz: rand(-3, 3), life: 0.6, size: rand(3, 6), color: [1, 0.8, 0.5] });
-        SFX.shot('rpg', from); new Proj('missile', from, v3(0, 70, 0), { team: 'ally', guide: () => far, turn: 1.2, accel: 70, vmax: 280, life: 16, noPlayer: true }); }); })); // a ripple of three from the VLS
+        if (!airBlow('navy-launch', from, { ref: 480, gain: 1.3, rate: rand(0.96, 1.05) })) SFX.shot('rpg', from); navyFlight(new Proj('missile', from, v3(0, 70, 0), { team: 'ally', guide: () => far, turn: 1.2, accel: 70, vmax: 280, life: 16, noPlayer: true })); }); })); // a ripple of three from the VLS
       hand.push(S.every(1.6, () => { const b = pick(pkgs).obj.position; if (b.x < -700) return; const t2 = pick(tgts).p; for (let i = 0; i < 6; i++) S.later(i * 0.08, () => tracer(v3(b.x, 3, b.z), t2.clone().add(v3(rand(-8, 8), rand(0, 3), rand(-8, 8))), [1, 0.55, 0.3], 520)); })); } });
-  return { sj, stop() { for (const h of hand) S.stop(h); } };
+  if (late) { const n = ffs[1]; n.obj.position.copy(bez(n.curve, 0.32)); { const a = bez(n.curve, 0.33), b = bez(n.curve, 0.31); n.obj.rotation.y = Math.atan2(-(a.x - b.x), -(a.z - b.z)); } ygBreakShip(n, true); ygShipFire(ffs[0]); } /* started here: she was hit when the span went */
+  return { sj, ffs, slabs: F.slabs, stop() { for (const h of hand) S.stop(h); } };
 }
 /* the war in the sky going on around us the whole time, never announced: pairs of fighters crossing high, flights of our helicopters
    moving up the coast, now and then far off one of our gunships putting a missile into one of theirs, which goes down trailing smoke */
@@ -439,7 +442,7 @@ defMission({
     {
       setup(S) { S.player(13.2, -2648, Math.PI / 2 - 0.5, YG.deck + 0.1); },
       async run(S) {
-        G.ygUnder = false; handsSet(null); if (G.ygBridgeBar) G.ygBridgeBar.blow();
+        G.ygUnder = false; handsSet(null); if (G.ygBridgeBar) G.ygBridgeBar.blow(true);
         ygYjGone(); if (!G.ygFleetRun) G.ygFleetRun = ygFleet(S, 60); // restarted here: 영종대교 is already down, the fleet at its station
         S.obj(''); G.hitMul = 1; for (const a of aliveEnemies()) a.remove();
         // what is left of our column drives on to 청라 first, then the brigade comes over the bridge we kept: K2s, K9s, the K808s and K21s

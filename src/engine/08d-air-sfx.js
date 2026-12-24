@@ -2,9 +2,9 @@
    Recorded parts (src/media/il-*.mp3, made by tools/sfx/il76.py), each played from where the aircraft is: the four engines at take-off
    thrust (a loop), the take-off from brakes off, the missile coming in, the hit, the burning fall, the building, the one blown up in the air. Fetched and decoded
    while the mission loads. Without them (the page opened as a bare file) the callers keep the old engine loop and explosions. */
-const AIRSFX = { raw: {}, buf: {}, started: false }, AIR_PARTS = ['roar', 'takeoff', 'inbound', 'hit', 'fall', 'crash', 'blast'];
+const AIRSFX = { raw: {}, buf: {}, started: false }, AIR_PARTS = ['roar', 'takeoff', 'inbound', 'hit', 'fall', 'crash', 'blast', 'navy-gun', 'navy-launch', 'navy-hwa', 'navy-hoo'];
 function airSfxLoad() {
-  if (!AIRSFX.started) { AIRSFX.started = true; for (const n of AIR_PARTS) { const f = 'il-' + n + '.mp3', d = window.__MEDIA && window.__MEDIA[f];
+  if (!AIRSFX.started) { AIRSFX.started = true; for (const n of AIR_PARTS) { const f = (n.startsWith('navy-') ? n : 'il-' + n) + '.mp3', d = window.__MEDIA && window.__MEDIA[f];
     if (d) { const s = atob(d.slice(d.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); AIRSFX.raw[n] = a.buffer; }
     else fetch('media/' + f).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => { AIRSFX.raw[n] = b; airSfxDecode(); }).catch(() => { AIRSFX.started = false; }); } }
   airSfxDecode();
@@ -28,3 +28,9 @@ function airVoice(name, o = {}) {
 const truceOn = () => !!G.truce && G.truce === G.token;
 /* a single blow at a place; false = not there, make the old one */
 function airBlow(name, pos, o = {}) { const v = airVoice(name, { ref: 600, wet: 0.45, ...o }); if (!v) return false; v.at(pos, 1); return true; }
+/* a missile going over (tools/sfx/navy.py): far off the breath is shut (a hoo), it opens to a great "hwaaaa" as it comes past and shuts again.
+   p: the projectile; it is followed until it is gone, its pitch falling as it goes away */
+function navyFlight(p) {
+  const a = airVoice('navy-hoo', { loop: true, ref: 420, wet: 0.35, from: rand(0.2, 7) }), b = airVoice('navy-hwa', { loop: true, ref: 420, wet: 0.35, from: rand(0.2, 7) }); if (!a || !b) { if (a) a.stop(); if (b) b.stop(); return; }
+  let t = 0, tick = 0; const l = v3(); G.updaters.push((dt) => { t += dt; if (!p.alive || a.dead || G.mode === 'menu') { a.stop(0.25); b.stop(0.25); return true; } if (G.mode !== 'play' || (tick -= dt) > 0) return; tick = 0.05;
+    l.subVectors(p.pos, camera.position); const d = l.length() || 1, vr = p.vel.dot(l) / d, r = clamp(1 / (1 + vr / 340 * 0.6), 0.72, 1.5), op = clamp(Math.pow(Math.min(1, 95 / d), 0.55) * 1.12 - 0.1, 0, 1), v = 0.9 * Math.min(1, t / 0.7); a.at(p.pos, v * (1 - op * 0.8), r); b.at(p.pos, v * op * 1.2, r); }); }
