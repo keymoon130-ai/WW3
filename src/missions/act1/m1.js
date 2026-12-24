@@ -163,7 +163,7 @@ defMission({
         const dead = ally(143.5, -30.2, {}); dead.die(); dead.deadT = 5;
         await rpgP;
         // rocket crate at the south end
-        addBox(141.5, G.groundAt(141.5, -26), -26, 1.3, 0.5, 0.6, mat('rktbox', { color: 0x3e4a32 }), { dynamic: true });
+        addBox(141.5, G.groundAt(141.5, -26), -26, 1.3, 0.5, 0.6, mat('rktbox', { color: 0x3e4a32 }), { dynamic: true }); lnCrateTop(141.5, G.groundAt(141.5, -26) + 0.5, -26);
         S.station(v3(141.5, G.groundAt(141.5, -26) + 0.7, -26), '로켓 보급', () => { if (P.ammo.rpg) { P.ammo.rpg.res = Math.max(P.ammo.rpg.res, 3); toast('로켓 보급'); } }, 1.6);
         S.obj('전차를 막아라', t1.pos);
         S.hint('<kbd>F</kbd> 남단 로켓 상자에서 보급 · 전차는 로켓 두 발', 6);

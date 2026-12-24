@@ -1,6 +1,5 @@
 /* ---------------- projectiles ---------------- */
 const PROJ_MESH = {
-  rocket: (() => { const g = new THREE.CylinderGeometry(0.05, 0.05, 0.6, 6); g.rotateX(Math.PI / 2); g.userData.keep = true; return g; })(),
   grenade: (() => { const g = new THREE.SphereGeometry(0.06, 8, 6); g.scale(1, 1.3, 1); g.userData.keep = true; return g; })(),
 };
 const _prL = []; /* grid query scratch for the grenade's wall bounce */
@@ -9,7 +8,7 @@ class Proj {
     this.kind = kind; this.pos = pos.clone(); this.vel = vel.clone(); this.o = o; this.team = o.team || 'player'; this.owner = o.owner || null;
     this.age = 0; this.alive = true;
     this.life = o.life ?? { rocket: 6, shell: 3, grenade: o.fuse ?? 2.8, gl: 5, flak: 1.8, missile: 10, naval: 6, mortar: 8 }[kind] ?? 5;
-    if (kind === 'rocket' || kind === 'missile') { this.mesh = new THREE.Mesh(PROJ_MESH.rocket, mat('gunM', { color: 0x1a1b1c })); G.world.add(this.mesh); }
+    if (kind === 'rocket' || kind === 'missile') { this.mesh = lnRound(projLook(kind, o)); this.mesh.position.copy(this.pos); this.mesh.lookAt(this.pos.clone().add(this.vel)); if (o.soft) this.mesh.userData.fire.visible = false; G.world.add(this.mesh); }
     if (kind === 'gl') { this.mesh = new THREE.Mesh(PROJ_MESH.grenade, mat('glround', { color: 0x6a6a3a })); G.world.add(this.mesh); }
     if (kind === 'grenade') { this.mesh = new THREE.Mesh(PROJ_MESH.grenade, mat('nade', { color: 0x3a4030 })); G.world.add(this.mesh); this.spin = v3(rand(-8, 8), rand(-8, 8), rand(-8, 8)); }
     if (kind === 'naval' || kind === 'mortar') SFX.incoming(o.target || pos);
@@ -49,7 +48,7 @@ class Proj {
     if (this.kind === 'gl') { this.vel.y -= 9.8 * dt; if (Math.random() < 0.5) particle({ add: true, x: this.pos.x, y: this.pos.y, z: this.pos.z, life: 0.06, size: 0.18, color: [1, 0.75, 0.4] }); }
     if (this.kind === 'naval' || this.kind === 'mortar') this.vel.y -= (this.kind === 'mortar' ? 9.8 : 4) * dt;
     this.pos.addScaledVector(this.vel, dt);
-    if (this.mesh) { this.mesh.position.copy(this.pos); this.mesh.lookAt(this.pos.clone().add(this.vel)); }
+    if (this.mesh) { this.mesh.position.copy(this.pos); this.mesh.lookAt(this.pos.clone().add(this.vel)); const f = this.mesh.userData.fire; if (f) { f.visible = !coast; f.scale.set(rand(0.8, 1.2), rand(0.8, 1.2), rand(0.7, 1.3)); if (this.kind === 'rocket') this.mesh.rotateZ(this.age * 14); } }
     const heavy = this.kind === 'naval' || this.kind === 'mortar' || ((this.kind === 'missile' || this.kind === 'rocket') && this.owner !== PT); // everyone else's shells and missiles draw a thick arc across the sky; our own keep the light trail
     if (heavy && this.age > 0.05) FX.heavyTrail(prev, this.pos, this.kind === 'rocket' ? 0.6 : this.kind === 'naval' ? 1.3 : 1);
     if ((this.kind === 'rocket' || this.kind === 'missile') && !heavy && !coast) { FX.smokeTrail(this.pos, 1); if (Math.random() < 0.5) flashLight(this.pos, 0xff9040, 3, 8, 0.05); }

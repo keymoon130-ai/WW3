@@ -24,7 +24,7 @@ function m7Lose(v, side = 1, o = {}) {
 function isChildOf(c, p) { for (let o = c; o; o = o.parent) if (o === p) return true; return false; }
 /* an enemy rocket from a window: the backblast, a smoke line across the street, the hit */
 function m7Rocket(from, to, dur = 0.55, onHit) {
-  let t = 0; const m = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.9, 6).rotateX(Math.PI / 2), mat('gunM', { color: 0x1a1b1c })); G.world.add(m); m.position.copy(from); m.lookAt(to);
+  let t = 0; const m = lnRound('pg7fly'); G.world.add(m); m.position.copy(from); m.lookAt(to);
   for (let i = 0; i < 10; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-2, 2), vy: rand(-0.5, 1.5), vz: rand(-2, 2), life: rand(1, 2), size: 0.8, size1: 2.6, alpha: 0.4, color: [0.7, 0.68, 0.64], drag: 1.2 });
   SFX.rpg ? SFX.rpg(from) : SFX.metal(from); let prev = from.clone();
   G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / dur), p = from.clone().lerp(to, k); p.y += Math.sin(k * Math.PI) * 0.6; m.position.copy(p); FX.heavyTrail(prev, p, 0.6); prev = p;

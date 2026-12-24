@@ -10,7 +10,7 @@ function ambushRun(S, ride, groups, o = {}) {
       if (!s.on && ahead < (o.spawnAt ?? 250) && ahead > 20) {
         s.on = true;
         for (let k = 0; k < g.n; k++) { const gw = g.w ?? 4; const a = enemy(g.x + rand(-gw, gw), g.z + rand(-3, 3), { tag: 'amb' + i, hold: true, view: 160, y: g.y, crouch: true, kind: k === 0 ? 'heavy' : 'rifle' }); s.men.push(a); }
-        const at = s.men[s.men.length - 1]; at.isAT = true; const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8), mat('rpgc', { color: 0x4a4e3a })); tube.rotation.x = Math.PI / 2; tube.position.set(0.12, 0.62, 0.05); at.m.torso.add(tube);
+        const at = s.men[s.men.length - 1]; at.isAT = true; at.tube = soldierTube(at, 'rpg', { aim: () => ride.pos });
       }
       if (s.on && !s.called && ahead < 140) { s.called = true; { const who = pick(['윤하린 중사', '리선우 병장', '한지운 하사']), nk = who === '리선우 병장'; S.sayBg(who, `${g.y ? '고가도로 위' : '전방 ' + side(g.x)}! ${nk ? '매복입네다!' : '매복이다!'}${g.n >= 5 ? (nk ? ' 다수입네다!' : ' 다수다!') : ''}`, { dur: 2 }); } }
       if (s.on && !s.done && ahead < -10) {
@@ -22,8 +22,8 @@ function ambushRun(S, ride, groups, o = {}) {
           if (left.length) S.sayBg('박도현 중위', pick(['뒤에서 처리한다! 앞만 봐라!', '좋다, 나머지는 후속 차량이 쓸어버린다!']), { dur: 2 });
         } else { // nobody shot at them: the AT man gets his shot off
           const at = left.find((a) => a.isAT) || left[0];
-          S.sayBg(pick(['리선우 병장', '윤하린 중사']), '대전차병! 쏴라, 쏴!', { dur: 1.6 });
-          S.later(0.8, () => { if (!at.alive) return; const from = at.eye(v3()); const to = ride.pos.clone().add(v3(rand(-1.5, 1.5), 2.2, 0)); const pr = new Proj('rocket', from, to.clone().sub(from).normalize().multiplyScalar(70), { team: 'enemy', owner: at }); SFX.shot('rpg', from);
+          S.sayBg(pick(['리선우 병장', '윤하린 중사']), '대전차병! 쏴라, 쏴!', { dur: 1.6 }); if (at.tube) at.tube.raise();
+          S.later(0.8, () => { if (!at.alive) return; if (at.tube) at.tube.fired(); const from = at.eye(v3()); const to = ride.pos.clone().add(v3(rand(-1.5, 1.5), 2.2, 0)); const pr = new Proj('rocket', from, to.clone().sub(from).normalize().multiplyScalar(70), { team: 'enemy', owner: at }); SFX.shot('rpg', from);
             S.later(Math.max(0.2, from.distanceTo(to) / 70), () => { if (pr.alive) pr.kill(); explode(to, { noPlayer: true, size: 1.8, radius: 3, dmg: 0, vdmg: 0 }); damagePlayer(o.hit ?? 34, to, true); G.shake += 0.9; SFX.ring && SFX.ring(2); }); });
           S.later(6, () => { for (const a of left) if (a.alive && hiddenFromView(a.pos)) a.remove(); });
         }
@@ -882,7 +882,7 @@ defMission({
         await S.say('한지운 하사', '...뭐야. 누가 쐈어?', { dur: 1.8 });
         // the answer comes over the tunnel behind us: the music, and the army's helicopters in a wave, low over our heads and on up the road
         G.tunStep = 'wave'; const wave = []; duckSfx(0.2, 3); /* the fight goes quiet under what is coming */
-        for (let f = 0; f < 4; f++) S.later(1.4 + f * 0.9, () => { for (let k = 0; k < 4; k++) { const x = -54 + f * 28 + (k % 2) * 7 + rand(-3, 3), y = 20 + k * 5 + (f % 2) * 4, z0 = -1640 - k * 16 - rand(0, 12), attack = (f === 1 || f === 3) && k < 2;
+        for (let f = 0; f < 4; f++) S.later(1.4 + f * 0.9, () => { for (let k = 0; k < 4; k++) { const x = -54 + f * 28 + (k % 2) * 7 + rand(-3, 3), y = 20 + k * 5 + (f % 2) * 4 + (f === 3 && k > 1 ? 14 : 0) /* over the 42 m block on that side, not into its wall */, z0 = -1640 - k * 16 - rand(0, 12), attack = (f === 1 || f === 3) && k < 2;
           wave.push(new Vehicle(attack ? 'aheli' : 'heli', x, z0, { team: 'ally', armed: false, invuln: true, y, path: [[x + rand(-6, 6), y, -1900], [x * 0.6 + 70, y + 30, -2500]], speed: rand(20, 25), onArrive: (v) => { if (v.pi >= v.path.length) v.remove(); } })); wave[wave.length - 1].cs = 22; /* slow enough to be seen going over */ /* already at speed: they come over flying, not from a hover */ } });
         /* the music comes in the moment the first of them comes over the wreck into sight above us */
         S.until(() => wave.some((v) => v.pos.z < P.pos.z + 6)).then(() => { const fg = MUSIC.fileGain; MUSIC.fileGain = 1.2; S.music(GI.bgm); MUSIC.fileGain = fg; G.bossMusic = true; G.musicMin = 0.9; S.later(11, () => duckSfx(0.7, 4)); S.later(24, () => duckSfx(1, 4)); /* the music up over a hushed fight, then the guns come back under it */

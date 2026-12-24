@@ -101,7 +101,7 @@ function airPass(kind, from, to, o = {}) {
 function airManpads(m, D, o, onHit) {
   const ap = m.root.position, fwd = v3(-Math.sin(m.root.rotation.y), 0, -Math.cos(m.root.rotation.y)), rt = v3(-fwd.z, 0, fwd.x);
   const gx = ap.x + fwd.x * rand(140, 220) + rt.x * rand(-90, 90), gz = ap.z + fwd.z * rand(140, 220) + rt.z * rand(-90, 90), from = v3(gx, Math.max(G.groundAt(gx, gz), hgTopSafe(gx, gz)) + 1.2, gz);
-  const mis = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.2, 6).rotateX(Math.PI / 2), mat('gunM', { color: 0x1a1b1c })); mis.position.copy(from); G.world.add(mis);
+  const mis = lnRound('samm'); mis.position.copy(from); G.world.add(mis);
   SFX.shot('rocket', from); for (let i = 0; i < 10; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-3, 3), vy: rand(0, 2), vz: rand(-3, 3), life: rand(1, 2.2), size: 1, size1: 3.5, alpha: 0.5, color: [0.8, 0.78, 0.74], drag: 1.2 });
   /* where it strikes (2026-12-18 user): an Osprey takes it in the right wing, square underneath, or in the tail, and goes down
      accordingly (airDown); anything else in the tail */

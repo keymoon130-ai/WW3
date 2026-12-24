@@ -40,7 +40,7 @@ const VMHANDS = {}, _vq = new THREE.Quaternion(), _vo = v3(), _vp = v3();
 /* the two hands on the gun just built (one pair for each kind of soldier, moved from gun to gun) */
 function vmHands(g, w, id, rh, lh) {
   VM.L = VM.R = null; VM.lh0 = null; if (w.vm === 'aa' || w.vm === 'none') return; const k = fpLook(), H = VMHANDS[k] || (VMHANDS[k] = { l: fpHand(-1, k, g), r: fpHand(1, k, g) }); g.add(H.l.g, H.l.sleeve, H.r.g, H.r.sleeve);
-  const v = w.vm; VM.rk = v === 'binoc' ? 'bino' : v === 'pintle' ? 'spade' : 'grip'; VM.lk = v === 'binoc' ? 'bino' : v === 'pintle' ? 'spade' : v === 'pistol' ? 'cup' : v === 'sam' ? 'tube' : v === 'rpg' || v === 'atgm' ? 'grip' : 'guard';
+  const v = w.vm; VM.rk = v === 'binoc' ? 'bino' : v === 'pintle' ? 'spade' : 'grip'; VM.lk = v === 'binoc' ? 'bino' : v === 'pintle' ? 'spade' : v === 'pistol' ? 'cup' : v === 'sam' || v === 'rpg' ? 'tube' : v === 'atgm' ? 'grip' : 'guard';
   VM.R = H.r; VM.L = H.l; VM.rh0 = rh.clone(); VM.lh0 = lh.clone(); VM.rs = v3(0.2, -0.32, 0.55); VM.ls = v3(-0.26, -0.36, 0.3); VM.magHome = VM.mag ? VM.mag.position.clone() : null; VM.magRot = VM.mag ? VM.mag.rotation.x : 0; VM.la = VM.lb = VM.lk; VM.lt = 0; VM.fing = 0; vmHandPut(VM.L, VM.lh0, VM.lk, VM.lk, 0, VM.ls); vmHandPut(VM.R, VM.rh0, VM.rk, VM.rk, 0, VM.rs);
 }
 /* a hand at a point, between two ways of holding (t); ex: fingers eased open (+) */
@@ -243,10 +243,8 @@ function buildViewmodel() {
     VM.sy = A; VM.sz = 0.115; VM.muzzle.position.set(0, 0.012, -0.94); lh = v3(0, -0.045, -0.3);
     mergeLocal(g);
   } else if (w.vm === 'sam') {
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.4, 12), mat('samc', { color: 0x4f563d, rough: 0.8 })); tube.rotation.x = Math.PI / 2; tube.position.set(0, 0, -0.2); g.add(tube);
-    for (const z of [-0.88, 0.5]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 0.06, 12), gm); c.rotation.x = Math.PI / 2; c.position.set(0, 0, z); g.add(c); }
-    add(0.16, 0.12, 0.14, gm2, 0, -0.1, -0.05); add(0.05, 0.12, 0.05, gm, 0, -0.17, 0.08); add(0.12, 0.1, 0.03, gm2, -0.12, 0.08, -0.35); add(0.012, 0.06, 0.012, gm, -0.12, 0.13, -0.2);
-    VM.mag = null; VM.sx = -0.12; VM.sy = 0.09; VM.sz = 0.0; VM.muzzle.position.set(0, 0, -0.95); rh = v3(0, -0.18, 0.08); lh = v3(0, -0.07, -0.28);
+    g.add(lnModel('sam')); /* models/14-launchers.js */
+    VM.sx = -0.12; VM.sy = 0.09; VM.sz = 0.0; VM.muzzle.position.set(0, 0, -1.02); rh = v3(0, -0.105, 0.075); lh = v3(0, -0.075, -0.3);
   } else if (w.vm === 'pistol') {
     /* K-17 (the K5 kind): squared slide with front and rear cocking serrations, three-dot sights, ejection port, exposed hammer, the
        light-alloy frame with its rounded guard and slide stop, black grip panels. 백두산 (the CZ 75 kind): a slimmer, lower slide riding
@@ -276,27 +274,11 @@ function buildViewmodel() {
     VM.sy = T; VM.sz = 0.0325; VM.muzzle.position.set(0, 0.026, -0.158); rh = v3(0, -0.04, 0.05); lh = v3(-0.03, -0.05, 0.05);
     mergeLocal(g);
   } else if (w.vm === 'atgm') {
-    /* a Javelin-type round: the launch tube with its fat end caps and carry strap, the command launch unit clamped to its left side
-       (the sight box, rubber eyecup, the two handgrips under it, the battery), the round's sling */
-    const od = mat('javT', { color: 0x5a5e40, rough: 0.85 }), cl = mat('javC', { color: 0x3c4030, rough: 0.7 }), rb = mat('javR', { color: 0x161716, rough: 0.95 }), gl = mat('javG', { color: 0x203028, rough: 0.1, metal: 0.4, emissive: 0x0a2a14, ei: 0.4 });
-    const cyl = (r0, r1, L, m, x, y, z) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, L, 14), m); c.rotation.x = Math.PI / 2; c.position.set(x, y, z); g.add(c); return c; };
-    cyl(0.068, 0.068, 1.1, od, 0, 0, -0.12); cyl(0.095, 0.095, 0.2, od, 0, 0, -0.66); cyl(0.088, 0.088, 0.17, od, 0, 0, 0.38); /* tube, front and rear end caps */
-    cyl(0.097, 0.097, 0.03, rb, 0, 0, -0.77); cyl(0.09, 0.09, 0.03, rb, 0, 0, 0.47); for (const z of [-0.4, 0.12]) cyl(0.072, 0.072, 0.025, cl, 0, 0, z); /* rims, the bands round the tube */
-    add(0.02, 0.012, 0.75, rb, 0.075, 0.03, -0.12); /* carry strap along the right */
-    add(0.17, 0.15, 0.26, cl, -0.155, 0.035, 0.0); add(0.13, 0.05, 0.12, cl, -0.155, 0.13, -0.04); /* the CLU and its sight housing */
-    cyl(0.04, 0.045, 0.09, rb, -0.165, 0.07, 0.16); cyl(0.034, 0.034, 0.01, gl, -0.165, 0.07, 0.205); /* eyecup */
-    add(0.09, 0.07, 0.08, gl, -0.155, 0.07, -0.135); /* the objective lens */
-    add(0.035, 0.1, 0.045, rb, -0.2, -0.09, 0.02, 0.2); add(0.035, 0.1, 0.045, rb, -0.11, -0.09, 0.02, 0.2); add(0.08, 0.06, 0.1, cl, -0.155, -0.04, 0.1); /* handgrips, battery */
-    add(0.03, 0.03, 0.06, rb, -0.06, 0.05, -0.08); add(0.03, 0.03, 0.06, rb, -0.06, 0.05, 0.08); /* the clamp onto the tube */
-    VM.sx = -0.165; VM.sy = 0.07; VM.sz = 0.2; VM.muzzle.position.set(0, 0, -0.78); rh = v3(-0.11, -0.12, 0.02); lh = v3(-0.2, -0.12, 0.02);
+    g.add(lnModel('jav'));
+    VM.sx = -0.165; VM.sy = 0.07; VM.sz = 0.2; VM.muzzle.position.set(0, 0, -0.8); rh = v3(-0.115, -0.09, 0.03); lh = v3(-0.215, -0.09, 0.03);
   } else if (w.vm === 'rpg') {
-    const big = w.vm === 'atgm';
-    const tube = new THREE.Mesh(new THREE.CylinderGeometry(big ? 0.075 : 0.05, big ? 0.075 : 0.05, big ? 1.2 : 1.0, 12), mat(big ? 'atgmc' : 'rpgc', { color: big ? 0x4c5338 : 0x4a4e3a, rough: 0.8 })); tube.rotation.x = Math.PI / 2; tube.position.set(0, 0, -0.1); g.add(tube);
-    if (!big) { VM.mag = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.28, 10), mat('warhead', { color: 0x4b5a3a })); VM.mag.rotation.x = -Math.PI / 2; VM.mag.position.set(0, 0, -0.74); g.add(VM.mag); const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.06, 0.14, 10), mat('warhead', { color: 0x4b5a3a })); cyl.rotation.x = Math.PI / 2; cyl.position.set(0, 0, -0.55); VM.mag.add(cyl); cyl.position.set(0, -0.14, 0); cyl.rotation.x = 0; }
-    add(0.05, 0.12, 0.05, gm, 0, -0.09, 0.05); add(0.05, 0.12, 0.05, gm, 0, -0.09, -0.25);
-    if (big) { add(0.12, 0.12, 0.2, gm2, -0.13, 0.06, -0.05); VM.sx = -0.13; VM.sy = 0.06; VM.sz = 0.06; }
-    else { add(0.012, 0.07, 0.012, gm, -0.065, 0.06, -0.2); add(0.02, 0.05, 0.02, gm, -0.065, 0.05, 0.05); VM.sx = -0.065; VM.sy = 0.085; VM.sz = 0.05; }
-    VM.muzzle.position.set(0, 0, -0.75); rh = v3(0, -0.13, 0.05); lh = v3(0, -0.13, -0.25);
+    g.add(lnModel('rpg')); VM.mag = lnModel('pg7'); VM.mag.position.z = -0.43; g.add(VM.mag); /* the round in the muzzle: its own part, gone when fired, put back by hand */
+    VM.sx = 0; VM.sy = 0.081; VM.sz = -0.11; VM.eye = 0.4; VM.muzzle.position.set(0, 0, -0.5); rh = v3(0, -0.075, 0.032); lh = v3(0, -0.022, -0.22);
   } else if (w.vm === 'binoc') {
     for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.14, 10), gm2); c.rotation.x = Math.PI / 2; c.position.set(s * 0.04, 0, -0.05); g.add(c); }
     add(0.04, 0.03, 0.05, gm, 0, 0, -0.04); VM.sy = 0; VM.sz = 0.04; rh = v3(0.05, -0.04, 0.0); lh = v3(-0.05, -0.04, 0.0);

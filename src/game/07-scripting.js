@@ -106,8 +106,7 @@ function makeS() {
       const say = () => tut('ammo', '<b>탄약 상자</b>(노란 마름모)에서 <kbd>F</kbd> — 탄약과 수류탄이 가득 차요.', v3(x, y + 0.8, z), 8);
       if (Math.hypot(P.pos.x - x, P.pos.z - z) < 45) say(); else G.updaters.push(() => { if (G.token !== tk) return true; if (Math.hypot(P.pos.x - x, P.pos.z - z) < 40) { say(); return true; } }); addBox(x, y, z, 1.2, 0.6, 0.7, mat('ammobox', { color: 0x4e5638 }), { dynamic: true }); addBox(x, y + 0.6, z, 0.3, 0.05, 0.5, mat('ammotxt', { color: 0xd8c47a }), { dynamic: true, collide: false }); return S.station(v3(x, y + 0.8, z), '탄약 보급', () => refillAmmo(), 2.2); },
     pickupWeapon(x, z, id, label, rot = 0) {
-      const y = G.groundAt(x, z); const grp = new THREE.Group(); const m = mat('pickw', { color: 0x4a4e3a });
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.1, 8), m); tube.rotation.z = Math.PI / 2; grp.add(tube); grp.position.set(x, y + 0.12, z); grp.rotation.y = rot; G.world.add(grp);
+      const y = G.groundAt(x, z); const grp = new THREE.Group(); const kd = { rpg: 'rpg', atgm: 'jav', sam: 'sam' }[id] || 'rpg'; grp.add(lnLying(kd, 0, 0, 0, 0, 1.35, kd === 'rpg')); grp.position.set(x, y + (kd === 'rpg' ? 0.045 : 0.09), z); grp.rotation.y = rot; G.world.add(grp);
       const glow = new THREE.Mesh(new THREE.RingGeometry(0.5, 0.6, 24), new THREE.MeshBasicMaterial({ color: 0xf0b43c, transparent: true, opacity: 0.5, side: THREE.DoubleSide })); glow.rotation.x = -Math.PI / 2; glow.position.set(x, y + 0.03, z); G.world.add(glow);
       tut('pickup', `바닥의 무기(노란 마름모)에 다가가 <kbd>F</kbd>로 주우세요 — <b>${label}</b>`, v3(x, y + 0.3, z), 10);
       return S.use(v3(x, y + 0.3, z), label, 2.4, { onUse: () => { G.world.remove(grp); G.world.remove(glow); giveWeapon(id, true); } });

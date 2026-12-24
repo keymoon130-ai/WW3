@@ -187,7 +187,7 @@ function gbBurst(p, F, o = {}) {
 }
 /* a 70 mm rocket off the wing: a burning motor and white smoke all the way in */
 function gbRocket(ship, side, to, hit) {
-  ship.m.root.updateMatrixWorld(true); const p = ship.m.root.localToWorld(v3(side * 1.12, -0.7, -1)), d = to.clone().sub(p).normalize(), L = p.distanceTo(to), l = p.clone(), q = p.clone(), tok = G.token, m = new THREE.Mesh(PROJ_MESH.rocket, mat('gunM', { color: 0x1a1b1c })); G.world.add(m); let s = 0, v = 45; const ph = rand(0, TAU); SFX.shot('rocket', p); ship.rec = 0.25;
+  ship.m.root.updateMatrixWorld(true); const p = ship.m.root.localToWorld(v3(side * 1.12, -0.7, -1)), d = to.clone().sub(p).normalize(), L = p.distanceTo(to), l = p.clone(), q = p.clone(), tok = G.token, m = lnRound('hydra'); G.world.add(m); let s = 0, v = 45; const ph = rand(0, TAU); SFX.shot('rocket', p); ship.rec = 0.25;
   for (let i = 0; i < 5; i++) particle({ x: p.x, y: p.y, z: p.z, vx: -d.x * rand(4, 12), vy: rand(-1, 1), vz: -d.z * rand(4, 12), life: rand(0.7, 1.4), size: 0.7, size1: 2.8, alpha: 0.5, color: [0.85, 0.84, 0.8], drag: 1.6 }); flashLight(p, 0xffb060, 30, 50, 0.08); const o = p.clone();
   G.updaters.push((dt) => { if (G.token !== tok) return true; v = Math.min(170, v + 190 * dt); s += v * dt; const k = Math.min(1, s / L), w = Math.sin(k * Math.PI) * 0.7; q.lerpVectors(o, to, k); q.x += Math.cos(ph + s * 0.09) * w; q.y += Math.sin(ph + s * 0.09) * w; m.position.copy(q); m.lookAt(to); particle({ add: true, x: q.x, y: q.y, z: q.z, life: 0.06, size: 1.3, color: [1, 0.78, 0.4] }); if (q.distanceTo(l) > 1.6) { skyTrail(l, q, { step: 1.5, life: rand(3.5, 6), s0: 0.6, s1: 2.2, c: [0.5, 0.49, 0.47], a: 0.26 }); l.copy(q); } if (k >= 1) { G.world.remove(m); hit(to); return true; } });
 }

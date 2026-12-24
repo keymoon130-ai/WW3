@@ -193,7 +193,7 @@ defMission({
         if (!G.pyMen) { G.pyMen = []; for (let i = 0; i < 16; i++) G.pyMen.push(ally(rand(-60, 60), -205 + rand(-2, 1), { hp: 120 })); }
         for (const a of G.pyMen) if (a.alive) { a.goTo = v3(clamp(a.pos.x, -70, 90), 0, -207 + rand(-1, 1)); a.hold = true; }
         S.station([-14, -201], 'RPG 상자', () => { giveWeapon('rpg', true); P.ammo.rpg.res = Math.max(P.ammo.rpg.res, 4); }, 2.2);
-        { const y = G.groundAt(-14, -201); addBox(-14, y, -201, 1.4, 0.6, 0.8, mat('ammobox', { color: 0x4e5638 })); }
+        { const y = G.groundAt(-14, -201); addBox(-14, y, -201, 1.4, 0.6, 0.8, mat('ammobox', { color: 0x4e5638 })); lnCrateTop(-14, y + 0.6, -201); }
         await S.radio('공병대', '여기는 공병. 부교 가설 시작한다. 12분… 아니, 2분만 버텨 줘라!', { dur: 3.2 });
         await S.say('박도현 중위', '들었지! 공병이 다리 놓을 때까지 이 강둑을 지킨다!', { dur: 2.8 });
         S.hint('RPG 상자는 강둑 왼쪽 · 적 장갑차가 나오면 쓰세요', 5);

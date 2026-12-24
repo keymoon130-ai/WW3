@@ -80,7 +80,7 @@ function hgEnd() { hgWarn(null); hgQuiet(false); G.heliT.roll = 0; G.beatFov = 0
 /* fire when the column front passes z; a stretch already skipped past is left out */
 function hgWhen(S, z, fn) { (async () => { await S.until(() => G.colFront < z); if (G.colFront < z - 170 || G.mode !== 'play') return; await fn(); })(); }
 function hgGuard(v) { const h0 = v.hurt.bind(v); v.hurt = (d, k, src) => { if (src === PT || v.open) return h0(d, k, src); }; }
-function hgTube(a) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 1.5, 8), hgMat('tube', { color: 0x3c4232, rough: 0.8 })); t.rotation.x = Math.PI / 2; t.position.set(0.16, 0.34, 0.05); a.m.torso.add(t); }
+function hgTube(a, kind = 'rpg') { return soldierTube(a, kind, { up: true, aim: () => G.m11H && G.m11H.pos }); }
 function hgMuzzle(p, sz = 1.4) { for (let k = 0; k < 3; k++) particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.07, size: sz * rand(0.7, 1.2), color: [1, 0.72, 0.35] }); flashLight(p, 0xffa050, 30, 40, 0.12); }
 
 /* A · 한강대교 아치: an enemy BMP turns its turret onto us — the lead K2 fires first */
@@ -107,7 +107,7 @@ function hgBeatA(S) {
 }
 /* B · 노들섬: a man stands up in the reeds with a launcher on his shoulder — our door gunner cuts him down */
 function hgBeatB(S) {
-  const x = 48, z = -458; const a = enemy(x, z, { tag: 'hgB', kind: 'heavy', hold: true, noShoot: true, view: 300, crouch: true }); a.beat = true; a.marked = true; a.wantCrouch = true; hgTube(a);
+  const x = 48, z = -458; const a = enemy(x, z, { tag: 'hgB', kind: 'heavy', hold: true, noShoot: true, view: 300, crouch: true }); a.beat = true; a.marked = true; a.wantCrouch = true; hgTube(a, 'igla');
   hgWhen(S, -375, async () => {
     if (!a.alive) return; hgQuiet(true); a.wantCrouch = false; a.yaw = Math.atan2(-(G.m11H.pos.x - a.pos.x), -(G.m11H.pos.z - a.pos.z));
     S.radio('한지운 하사', '갈대밭! 휴대용 대공미사일! 우리를 노린다!', { dur: 2.4 }); hgWarn('미사일 조준 경고', () => a.alive ? a.chest(v3()) : null); hgLook(a.pos.clone().add(v3(0, 1.6, 0)), 0.9); G.beatFov = 24;

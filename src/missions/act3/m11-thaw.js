@@ -92,9 +92,9 @@ defMission({
         await S.say('박도현 중위', '놓치면 끝이다! 전원 부교 쪽으로!', { dur: 2.2 });
         await S.say('한지운 하사', '서한준! 이거 받아라!');
         const han = S.sq.han; han.follow = null; han.goal = null; han.route = null; han.pos.set(P.pos.x + 2, P.pos.y, P.pos.z + 1); han.faceYaw = Math.atan2(-(P.pos.x - han.pos.x), -(P.pos.z - han.pos.z));
-        S.obj('한지운 하사에게 로켓 받기', han.pos.clone().add(v3(0, 1.2, 0))); const hanMk = S.every(0.15, () => { G.objPos = han.pos.clone().add(v3(0, 1.2, 0)); });
+        const hanRpg = soldierTube(han, 'rpg'); S.obj('한지운 하사에게 로켓 받기', han.pos.clone().add(v3(0, 1.2, 0))); const hanMk = S.every(0.15, () => { G.objPos = han.pos.clone().add(v3(0, 1.2, 0)); });
         await S.use(han.eye(v3()), '한지운 하사에게 로켓 받기', 3);
-        S.stop(hanMk);
+        S.stop(hanMk); hanRpg.remove();
         S.give('rpg', 3);
         await S.say('한지운 하사', '처음 그 다리처럼. 꼭 맞혀라, 한준아!');
         followMode(S, ['park', 'lee', 'yoon', 'han']);

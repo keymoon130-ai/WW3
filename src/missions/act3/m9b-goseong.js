@@ -26,7 +26,7 @@ function gsShipShot(from, target, T = 6) {
 function gsShipAim() { const z = rand(-760, -560); let x = rand(-420, 420); if (Math.abs(x - 98) < 60) x += x < 98 ? -80 : 80; return v3(x, G.groundAt(x, z) + 1, z); }
 /* a visible rocket: the motor's flame and smoke along the way, the hit when it gets there */
 function gsRocket(from, to, onHit, sp = 70) {
-  const m = new THREE.Mesh(PROJ_MESH.rocket, mat('gunM', { color: 0x1a1b1c })); m.position.copy(from); G.world.add(m); const L = from.distanceTo(to); let t = 0;
+  const m = lnRound('pg7fly'); m.position.copy(from); G.world.add(m); const L = from.distanceTo(to); let t = 0;
   SFX.shot('rpg', from); FX.muzzle(from, to.clone().sub(from).normalize(), 2); for (let i = 0; i < 10; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-1.5, 1.5), vy: rand(0, 1.5), vz: rand(-1.5, 1.5), life: 1.6, size: 0.6, size1: 2.4, alpha: 0.5, color: [0.78, 0.77, 0.74] });
   G.updaters.push((dt) => { t += dt; const k = Math.min(1, t * sp / L); const p = from.clone().lerp(to, k); p.y += Math.sin(k * Math.PI) * 0.6; m.position.copy(p); m.lookAt(to); FX.smokeTrail(p, 1.2, m); particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.06, size: 0.7, color: [1, 0.7, 0.3] });
     if (k >= 1 || G.mode !== 'play') { G.world.remove(m); if (k >= 1) onHit(to); return true; } });
@@ -369,10 +369,10 @@ defMission({
         const roof = (G.gsB || []).filter((b) => b.flat && b.x < -6 && b.x > -22 && b.z < -214 && b.z > -246)[0];
         const a1p = roof ? v3(clamp(-6.5, roof.x0 + 0.8, roof.x1 - 0.8), roof.top, clamp(-226, roof.z0 + 0.8, roof.z1 - 0.8)) : v3(-8, G.groundAt(-8, -230) + 7, -230), a2p = v3(5.4, G.groundAt(5.4, -244), -244);
         const at1 = enemy(a1p.x, a1p.z, { y: a1p.y, tag: 'at', hold: true, kind: 'heavy', view: 160, noShoot: true }), at2 = enemy(a2p.x, a2p.z, { tag: 'at', hold: true, kind: 'heavy', view: 160, noShoot: true });
-        S.sayBg('밀러 일병', 'RPG! 12시 옥상!', { dur: 1.6 }); await S.wait(0.8);
-        gsRocket(at1.eye(v3()), t1.pos.clone().add(v3(0, 1.6, 0)), (p) => { explode(p, { radius: 3, dmg: 40, vdmg: 0, size: 1.4, noPlayer: true }); G.shake += 0.5; });
+        const tb = [at1, at2].map((a) => soldierTube(a, 'rpg', { up: true, aim: () => t1.pos })); S.sayBg('밀러 일병', 'RPG! 12시 옥상!', { dur: 1.6 }); await S.wait(0.8);
+        tb[0].fired(); gsRocket(at1.eye(v3()), t1.pos.clone().add(v3(0, 1.6, 0)), (p) => { explode(p, { radius: 3, dmg: 40, vdmg: 0, size: 1.4, noPlayer: true }); G.shake += 0.5; });
         await S.wait(0.9);
-        gsRocket(at2.eye(v3()), t1.pos.clone().add(v3(0.4, 1.2, -0.5)), () => gsTankKill(S, t1));
+        tb[1].fired(); gsRocket(at2.eye(v3()), t1.pos.clone().add(v3(0.4, 1.2, -0.5)), () => gsTankKill(S, t1));
         await S.wait(1.4);
         push.length = 0; gsBackOff(t2, -150); // the second tank backs off and keeps firing from there
         S.radio('한국 해병 전차', '1호차 피격! 1호차 피격! 2호차 후진한다!', { dur: 2.6 });

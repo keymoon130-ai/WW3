@@ -60,7 +60,7 @@ defMission({
         S.later(18, () => pr.set(18));
         await S.wait(14);
         // rockets in the trench, right behind the player — marked until he has them
-        { const bx = 6, bz = 9.4, by = G.groundAt(bx, bz); addBox(bx, by, bz, 1.4, 0.5, 0.6, mat('rpgbox', { color: 0x3c4430 }), { dynamic: true });
+        { const bx = 6, bz = 9.4, by = G.groundAt(bx, bz); addBox(bx, by, bz, 1.4, 0.5, 0.6, mat('rpgbox', { color: 0x3c4430 }), { dynamic: true }); lnCrateTop(bx, by + 0.5, bz);
           S.station(v3(bx, by + 0.8, bz), '대전차 로켓 챙기기', () => { giveWeapon('rpg', true); if (P.ammo.rpg) P.ammo.rpg.res = Math.max(P.ammo.rpg.res, 4); G.atBox = null; }, 2.4);
           G.atBox = v3(bx, by + 1.2, bz); }
         S.sayBg('강태현 상사', '서한준! 참호 안 상자에 로켓 있다! 챙겨 둬!', { dur: 2.6 });
