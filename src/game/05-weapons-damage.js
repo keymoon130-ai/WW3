@@ -73,16 +73,20 @@ function updateWeapon(dt) {
   // crouch tilt
   rz += P.crouch * 0.03 * (1 - ads);
   // reload anim
-  const lhT = VM.lh0 ? _lh.copy(VM.lh0) : null; VM.inRack = false;
+  const lhT = VM.lh0 ? _lh.copy(VM.lh0) : null; VM.inRack = false; let la = VM.lk, lb = VM.lk, lt = 0, lp = null; /* the left hand goes from one hold (la) to another (lb) */
   if (P.reloadT > 0) {
     const k = 1 - P.reloadT / P.reloadDur, empty = P.reloadEmpty;
     // gun tilts toward the support hand, then back
     const tilt = smooth(clamp(k / 0.12, 0, 1)) * (1 - smooth(clamp((k - 0.86) / 0.14, 0, 1)));
-    rx += -0.22 * tilt; rz += 0.5 * tilt; py -= 0.04 * tilt; px -= 0.02 * tilt; ry += 0.12 * tilt;
+    if (w.vm === 'rifle' || w.vm === 'sniper' || w.vm === 'pistol') { const pi = w.vm === 'pistol', ch = empty && !pi && w.vm !== 'sniper' ? smooth(clamp((k - 0.68) / 0.08, 0, 1)) : 0; /* brought up in front of the face, the magazine well rolled round to where we can see the hand work; rolled back level to reach the charging handle */
+      rx += (pi ? 0.3 : 0.24) * tilt * (1 - 0.5 * ch); ry += (pi ? 0.2 : 0.3) * tilt; rz -= (pi ? 0.35 : 0.5) * tilt * (1 - 1.1 * ch); py += (pi ? 0.07 : 0.055) * tilt; px -= (pi ? 0.03 : 0.035) * tilt; pz -= 0.02 * tilt; }
+    else { rx += -0.22 * tilt; rz += 0.5 * tilt; py -= 0.04 * tilt; px -= 0.02 * tilt; ry += 0.12 * tilt; }
     if (VM.mag && VM.magHome && lhT && (w.vm === 'rifle' || w.vm === 'pistol' || w.vm === 'sniper')) {
       const mh = VM.magHome, under = _lh2.set(mh.x - 0.01, mh.y - 0.06, mh.z + 0.02), low = _lh3.set(mh.x - 0.08, mh.y - 0.42, mh.z + 0.18);
       const seg = (a, b) => smooth(clamp((k - a) / (b - a), 0, 1));
       // 0-.14 hand to mag · .14-.3 pull & drop · .3-.48 fetch new · .48-.64 insert · .64-.7 slap · .7-.86 charge (empty) / return
+      const mk = w.vm === 'pistol' ? 'magp' : 'mag', rk = !VM.rackP || w.vm === 'pistol' ? 'rack' : VM.rackP.x > 0 ? 'over' : 'palm'; if (k < 0.64) { la = VM.lk; lb = mk; lt = k < 0.14 ? seg(0, 0.14) : 1; const o = k < 0.14 ? Math.sin(seg(0, 0.14) * Math.PI) : k > 0.27 && k < 0.48 ? Math.sin(clamp((k - 0.27) / 0.13, 0, 1) * Math.PI) : 0; if (o > 0) lp = fpMix(k < 0.14 ? fpMix(FPP[VMHOLD[la].p], FPP[VMHOLD[mk].p], lt) : FPP[VMHOLD[mk].p], FPP.open, o); } else if (k < 0.7) { la = mk; lb = 'slap'; lt = seg(0.64, 0.665); }
+      else if (empty && w.vm !== 'sniper') { la = k < 0.84 ? 'slap' : rk; lb = k < 0.84 ? rk : VM.lk; lt = k < 0.84 ? seg(0.7, 0.78) : seg(0.84, 1); } else { la = 'slap'; lb = VM.lk; lt = seg(0.7, 0.9); }
       if (k < 0.14) lhT.lerp(under, seg(0, 0.14));
       else if (k < 0.3) { lhT.copy(under).lerp(low, seg(0.14, 0.3)); VM.mag.position.copy(mh).add(_lh4.set(-0.01, -0.42 * seg(0.14, 0.3), 0.18 * seg(0.14, 0.3))); VM.mag.rotation.x = VM.magRot + 0.6 * seg(0.14, 0.3); }
       else if (k < 0.48) { lhT.copy(low); VM.mag.visible = k > 0.38; VM.mag.position.copy(mh).add(_lh4.set(-0.07, -0.36, 0.16)); VM.mag.rotation.x = VM.magRot + 0.3; }
@@ -92,7 +96,7 @@ function updateWeapon(dt) {
         if (empty && w.vm !== 'sniper') { const cp = VM.rackP ? _lh2.copy(VM.rackP) : _lh2.set(w.vm === 'pistol' ? 0 : -0.05, w.vm === 'pistol' ? 0.05 : 0.04, w.vm === 'pistol' ? 0.06 : 0.08); const q1 = seg(0.7, 0.78), q2 = seg(0.78, 0.84), q3 = seg(0.84, 1); lhT.copy(under).lerp(cp, q1); lhT.z += VM.rackDz * q2 * (1 - q3); VM.inRack = q3 <= 0; VM.rackQ = q2; if (q3 > 0) lhT.copy(cp).lerp(VM.lh0, q3); if (q2 > 0.9 && !P.racked) { P.racked = true; SFX.click(); vmRelease(); } }
         else lhT.copy(under).lerp(VM.lh0, seg(0.7, 0.9)); }
     }
-    if (VM.mag && w.vm === 'rpg') { VM.mag.visible = k > 0.5; if (lhT) { const q = clamp((k - 0.15) / 0.35, 0, 1); lhT.lerp(_lh2.set(0.05, -0.35, -0.7), Math.sin(q * Math.PI) * (k < 0.5 ? 1 : 0)); if (k > 0.5) { const q2 = smooth(clamp((k - 0.5) / 0.3, 0, 1)); VM.mag.position.set(0, -0.25 * (1 - q2), -0.74 - 0.15 * (1 - q2)); lhT.copy(_lh2.set(0.02, -0.08, -0.74)).lerp(VM.lh0, smooth(clamp((k - 0.8) / 0.2, 0, 1))); } } }
+    if (VM.mag && w.vm === 'rpg') { VM.mag.visible = k > 0.5; if (lhT) { la = VM.lk; lb = 'tube'; lt = smooth(clamp(k / 0.2, 0, 1)) * (1 - smooth(clamp((k - 0.8) / 0.2, 0, 1))); const q = clamp((k - 0.15) / 0.35, 0, 1); lhT.lerp(_lh2.set(0.05, -0.35, -0.7), Math.sin(q * Math.PI) * (k < 0.5 ? 1 : 0)); if (k > 0.5) { const q2 = smooth(clamp((k - 0.5) / 0.3, 0, 1)); VM.mag.position.set(0, -0.25 * (1 - q2), -0.74 - 0.15 * (1 - q2)); lhT.copy(_lh2.set(0.02, -0.08, -0.74)).lerp(VM.lh0, smooth(clamp((k - 0.8) / 0.2, 0, 1))); } } }
   } else { P.slapped = false; P.racked = false; if (VM.mag) { VM.mag.visible = w.vm === 'rpg' ? st.mag > 0 : true; if (VM.magHome) { VM.mag.position.copy(VM.magHome); VM.mag.rotation.x = VM.magRot; } else if (w.vm === 'rpg') VM.mag.position.set(0, 0, -0.74); } }
   // the action: carrier / slide back and forward with each shot, held back when empty, pulled with the hand when charging
   if (VM.recip) { VM.cycT += dt; const t = VM.cycT / VM.cycDur; let b = t < 1 ? (t < 0.35 ? smooth(t / 0.35) : 1 - smooth((t - 0.35) / 0.65)) : 0; if (P.lockBack) b = 1;
@@ -102,7 +106,7 @@ function updateWeapon(dt) {
   vmBrass(dt);
   // bolt action cycling after each shot
   if (VM.bolt) { const bk = P.boltT > 0 ? 1 - P.boltT / (w.bolt || 1) : 1; if (P.boltT > 0 && bk > 0.48 && !VM.boltEj) { VM.boltEj = true; vmEject(); } if (P.boltT <= 0) VM.boltEj = false; const pull = bk < 0.25 ? 0 : bk < 0.75 ? Math.sin((bk - 0.25) / 0.5 * Math.PI) : 0; VM.bolt.position.z = 0.08 + 0.09 * pull; VM.bolt.rotation.z = 1.2 * Math.min(1, Math.sin(Math.min(1, bk / 0.8) * Math.PI) * 1.6) * (P.boltT > 0 ? 1 : 0); if (P.boltT > 0) { rz += 0.12 * Math.sin(bk * Math.PI); py -= 0.02 * Math.sin(bk * Math.PI); } }
-  if (VM.larm && lhT) { const d = _lh2.subVectors(lhT, VM.ls); const L = d.length(); VM.larm.position.copy(VM.ls).add(lhT).multiplyScalar(0.5); VM.larm.quaternion.setFromUnitVectors(_lh3.set(0, 0, 1), d.normalize()); VM.larm.scale.z = L / VM.larmL; VM.lhand.position.copy(lhT); }
+  if (VM.L && lhT) { vmHandPut(VM.L, lhT, la, lb, lt, VM.ls, lp); vmRight(dt, ctl && MS.l && !P.sprinting && P.switchT <= 0 && P.reloadT <= 0, P.sprinting || P.reloadT > 0 || P.switchT > 0); }
   if (P.switchT > 0) { const k = P.switchT > 0.22 ? (0.45 - P.switchT) / 0.23 : P.switchT / 0.22; py -= 0.35 * smooth(clamp(k, 0, 1)); rx -= 0.6 * smooth(clamp(k, 0, 1)); }
   if (P.throwT > 0) { const k = 1 - P.throwT / 0.7; const e = Math.sin(k * Math.PI); py -= 0.25 * e; rx -= 0.5 * e; }
   if (P.meleeT > 0) { const k = 1 - P.meleeT / 0.45; const e = Math.sin(k * Math.PI); px -= 0.12 * e; pz -= 0.15 * e; ry += 0.9 * e; rz -= 0.4 * e; }

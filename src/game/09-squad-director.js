@@ -146,8 +146,9 @@ async function startMission(idx, phase = 0, keepSub = false) {
     /* one soldier of each kind built now, under the black: their templates and shaders are ready before the first wave (the first enemy of a mission otherwise cost half a second) */
     { const f = m.foe || 'mix', kinds = [[G.allyStyle || 'rok', {}], [G.allyStyle || 'rok', { heavy: true }]];
       for (const st of f === 'cn' ? ['enemy'] : f === 'ru' ? ['enemy2'] : ['enemy', 'enemy2']) kinds.push([st, { armband: true }], [st, { armband: true, heavy: true }]);
+      if (G.allyStyle === 'usmc') for (const t in FTONE) kinds.push(['usmc', { skin: FTONE[t] }], ['usmc', { skin: FTONE[t], heavy: true }]); if (f !== 'cn') { const t = { skin: FTONE.L, armband: true }; kinds.push(['enemy2', t], ['enemy2', { ...t, heavy: true }]); }
       const civs = m.act === 0 ? [...RV_CLOTH, ...RV_HANBOK] : ['m7', 'm10'].includes(m.id) ? CIV_COL : []; /* everyone in the crowds too: a coat or a head made mid-mission cost 10-30 ms each */
-      facesReady([...new Set(kinds.map(([st]) => (st.startsWith('enemy') ? 'foe' : 'rok'))), ...(civs.length ? ['civ'] : [])]); for (const c of civs) kinds.push(['rok', { civ: c, unarmed: true }]);
+      facesReady([...new Set(kinds.map(([st]) => faceKind(st))), ...(civs.length ? ['civ'] : [])]); for (const c of civs) kinds.push(['rok', { civ: c, unarmed: true }]);
       if (m.id === 'm7') for (const st of ['enemy', 'enemy2']) kinds.push([st, {}]);
       const tmp = kinds.map(([st, o]) => { try { const sm = makeSoldierMesh(st, o); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); return sm.root; } catch (e) { return null; } });
       try { const sm = makeSoldierMesh(...kinds[0]); solChar(sm.root); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); tmp.push(sm.root); } catch (e) { /* a man on fire: his scorched body's program ready before the first one burns */ }

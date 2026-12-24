@@ -5774,7 +5774,7 @@ const HELMK = {}; function helmGeo(kind, k0 = 0, k1 = 1, out = 0, seg = 26) {
    One sculpted skull with neck and ears; its paint (eyes, brows, lips, stubble, cropped hair) is a cell of one shared picture, so
    every head in the game is the same material: one draw a man */
 const HEADR = [[-0.09, 0.062, 0.05, 0.066, 2], [-0.045, 0.054, 0.043, 0.061, 2], [-0.008, 0.052, 0.045, 0.063, 2], [0.004, 0.05, 0.064, 0.066, 2], [0.012, 0.053, 0.081, 0.068, 2.05], [0.03, 0.06, 0.086, 0.073, 2.1], [0.055, 0.0655, 0.0855, 0.08, 2.15], [0.085, 0.07, 0.085, 0.088, 2.2], [0.115, 0.0735, 0.0845, 0.095, 2.2], [0.14, 0.076, 0.086, 0.1, 2.25], [0.17, 0.0765, 0.0865, 0.101, 2.25], [0.198, 0.07, 0.077, 0.092, 2.15], [0.22, 0.054, 0.058, 0.071, 2.05], [0.234, 0.031, 0.033, 0.04, 2], [0.2405, 0.004, 0.004, 0.005, 2]];
-const FCELL = 256, FATL = 2048; const faceU = (az) => { const q = Math.abs(az) / Math.PI; return 0.5 + 0.5 * Math.sign(az) * (q < 0.4167 ? q / 0.4167 * 0.8 : 0.8 + (q - 0.4167) / 0.5833 * 0.2); }, faceV = (y) => y < 0 ? (y + 0.09) / 0.09 * 0.08 : 0.08 + y / 0.2405 * 0.92;
+const FCELL = 256, FATL = 2560; const faceU = (az) => { const q = Math.abs(az) / Math.PI; return 0.5 + 0.5 * Math.sign(az) * (q < 0.4167 ? q / 0.4167 * 0.8 : 0.8 + (q - 0.4167) / 0.5833 * 0.2); }, faceV = (y) => y < 0 ? (y + 0.09) / 0.09 * 0.08 : 0.08 + y / 0.2405 * 0.92;
 const FACET = { n: 0, spare: 0, c: null, t: null };
 function faceAtlas() { if (!FACET.t) { FACET.c = document.createElement('canvas'); FACET.c.width = FACET.c.height = FATL; const t = FACET.t = new THREE.CanvasTexture(FACET.c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; } return FACET.t; }
 function headMat() { if (MATS.headSkin) return MATS.headSkin; const m = MATS.headSkin = new THREE.MeshStandardMaterial({ color: 0xdfd8d2, map: faceAtlas(), roughness: 0.62, metalness: 0 }); m.envMapIntensity = 0.5; m.userData.hgDone = true; return m; }
@@ -5782,25 +5782,26 @@ function headMat() { if (MATS.headSkin) return MATS.headSkin; const m = MATS.hea
 function faceCell(f) {
   if (f.cell != null) return f.cell; faceAtlas(); const N = FCELL, per = FATL / N, max = per * per; let id = FACET.n < max - 4 ? FACET.n++ : max - 4 + FACET.spare++ % 4; f.cell = id;
   const g = FACET.c.getContext('2d'); g.save(); g.translate((id % per) * N, Math.floor(id / per) * N); g.beginPath(); g.rect(0, 0, N, N); g.clip();
+  const wt = f.west || 0, af = f.afr || 0; /* European features, African features: 0..1 */
   const Lg = f.long || 1, J = f.jaw || 1, X = (x, r = 0.082) => faceU(Math.atan2(x, r)) * N, Y = (y) => (1 - faceV(y)) * N, D = 180 / Math.PI, A = (deg) => faceU(deg / D) * N;
   const sk = new THREE.Color(f.skin), css = (c, a = 1) => { const q = new THREE.Color(c); return `rgba(${Math.round(Math.pow(q.r, 1 / 2.2) * 255)},${Math.round(Math.pow(q.g, 1 / 2.2) * 255)},${Math.round(Math.pow(q.b, 1 / 2.2) * 255)},${a})`; }, mul = (k, c = 0x000000) => sk.clone().lerp(new THREE.Color(c), k), R = mulberry32(id * 77 + 5);
   const soft = (x, y, rx, ry, col, a) => { g.save(); g.translate(x, y); g.scale(rx, ry); const q = g.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, css(col, a)); q.addColorStop(0.5, css(col, a * 0.6)); q.addColorStop(1, css(col, 0)); g.fillStyle = q; g.fillRect(-1, -1, 2, 2); g.restore(); };
   g.fillStyle = css(sk); g.fillRect(0, 0, N, N); for (let i = 0; i < 260; i++) soft(R() * N, R() * N, 3 + R() * 9, 3 + R() * 9, R() < 0.5 ? mul(0.25) : mul(0.2, 0xffc8a8), 0.09);
-  for (const s of [-1, 1]) { soft(X(s * 0.045), Y(0.098), 22, 18, 0xb0482e, f.fem ? 0.16 : 0.12); soft(X(s * 0.032), Y(0.131), 22, 15, mul(0.75, 0x2a1008), 0.36); soft(X(s * 0.016), Y(0.118), 7, 20, mul(0.7, 0x3a180c), 0.26); soft(X(s * 0.06), Y(0.06), 22, 26, mul(0.7, 0x2a140c), 0.2); }
-  soft(X(0), Y(0.19), 60, 26, 0xffe0c4, 0.1); soft(X(0), Y(0.093), 8, 7, 0xffd8c0, 0.18); soft(X(0), Y(0.0815), 17, 4.5, mul(0.8, 0x200c08), 0.55); soft(X(0), Y(0.043), 20, 5, mul(0.7, 0x2a1008), 0.32); { const q = g.createLinearGradient(0, Y(0.014), 0, N); q.addColorStop(0, css(mul(0.6), 0)); q.addColorStop(0.35, css(mul(0.75, 0x1a0a06), 0.5)); q.addColorStop(1, css(mul(0.75, 0x1a0a06), 0.6)); g.fillStyle = q; g.fillRect(0, Y(0.014), N, N); }
+  for (const s of [-1, 1]) { soft(X(s * 0.045), Y(0.098), 22, 18, 0xb0482e, (f.fem ? 0.16 : 0.12) + 0.1 * wt * (1 - af)); soft(X(s * 0.032), Y(0.131), 22, 15, mul(0.75, 0x2a1008), 0.36); soft(X(s * 0.016), Y(0.118), 7, 20, mul(0.7, 0x3a180c), 0.26); soft(X(s * 0.06), Y(0.06), 22, 26, mul(0.7, 0x2a140c), 0.2); }
+  soft(X(0), Y(0.19), 60, 26, 0xffe0c4, 0.1); soft(X(0), Y(0.093), 8, 7, 0xffd8c0, 0.18 - 0.1 * af); if (wt > 0.5 && !af) { soft(X(0), Y(0.09), 11, 9, 0xc0563a, 0.13); for (const s of [-1, 1]) soft(X(s * 0.017), Y(0.137), 7, 9, mul(0.7, 0x2a1008), 0.34); } soft(X(0), Y(0.0815), 17, 4.5, mul(0.8, 0x200c08), 0.55); soft(X(0), Y(0.043), 20, 5, mul(0.7, 0x2a1008), 0.32); { const q = g.createLinearGradient(0, Y(0.014), 0, N); q.addColorStop(0, css(mul(0.6), 0)); q.addColorStop(0.35, css(mul(0.75, 0x1a0a06), 0.5)); q.addColorStop(1, css(mul(0.75, 0x1a0a06), 0.6)); g.fillStyle = q; g.fillRect(0, Y(0.014), N, N); }
   // cropped hair at the sides, the back and over the brow (what a helmet or a hair style leaves showing)
   const hr = f.hairC || 0x161311, hair = (a) => { const q = Math.abs(a); return q < 62 ? 0.186 + 0.008 * Math.cos(a / 14) : q < 74 ? lerp(0.186, 0.15, (q - 62) / 12) : q < 82 ? lerp(0.15, 0.092, (q - 74) / 8) : q < 90 ? 0.092 + (q - 82) / 8 * 0.06 : q < 108 ? 0.152 : lerp(0.15, 0.036, lfS(108, 128, q)); };
   g.lineWidth = 1.1; for (let i = 0; i < 5200; i++) { const a = (R() * 2 - 1) * 180, y0 = hair(a), y = y0 - 0.006 + (0.25 - y0) * R(); const e = clamp((y - y0 + 0.006) / 0.012, 0.1, 1); g.strokeStyle = css(R() < 0.25 ? mul(0.55, hr) : hr, 0.55 * e); const x = A(a), yy = Y(y); g.beginPath(); g.moveTo(x, yy); g.lineTo(x + (R() - 0.5) * 3, yy + 3 + R() * 4); g.stroke(); }
   // stubble or a beard, a moustache
   const st = f.beard ? 1 : (f.stub || 0); if (st > 0.05) { const c = f.stubC || 0x1a1612; soft(X(0), Y(0.03), 78 * J, 30, c, 0.22 * st); for (let i = 0; i < 2600 * st; i++) { const a = (R() * 2 - 1) * 84, q = Math.abs(a), lim = q < 20 ? (Math.abs(a) < 13 && R() < 0.5 ? 0.078 : 0.05) : lerp(0.05, 0.095, (q - 20) / 64), y = R() * lim + 0.004; if (q < 14 && y > 0.05 && y < 0.07) continue; g.fillStyle = css(c, f.beard ? 0.6 : 0.4); g.fillRect(A(a), Y(y), 1.2, f.beard ? 3 : 1.4); } }
-  if (f.mus) { g.lineWidth = 1.3; for (let i = 0; i < 380; i++) { const x = (R() * 2 - 1) * 0.037; g.strokeStyle = css(f.musC || hr, 0.8); g.beginPath(); g.moveTo(X(x), Y(0.0785 - Math.abs(x) * 0.12)); g.lineTo(X(x * 1.12), Y(0.0715 - Math.abs(x) * 0.2)); g.stroke(); } }
+  if (f.mus) { g.lineWidth = 1; for (let i = 0; i < 420; i++) { const x = (R() + R() - 1) * 0.036, y = 0.0785 - Math.abs(x) * 0.13 - R() * 0.0045; g.strokeStyle = css(R() < 0.3 ? mul(0.6, f.musC || hr) : f.musC || hr, 0.55); g.beginPath(); g.moveTo(X(x), Y(y)); g.lineTo(X(x * 1.07), Y(y - 0.0032 - R() * 0.0018)); g.stroke(); } }
   // lips
-  { const L = f.lipC || new THREE.Color(f.skin).lerp(new THREE.Color(0x7c2f28), f.fem ? 0.6 : 0.42).getHex(), w = f.fem ? 0.021 : 0.0235, ym = 0.0605; g.fillStyle = css(new THREE.Color(L).multiplyScalar(0.8), 0.85); g.beginPath(); g.moveTo(X(-w), Y(ym)); g.quadraticCurveTo(X(-w * 0.45), Y(ym + 0.0085), X(0), Y(ym + 0.0055)); g.quadraticCurveTo(X(w * 0.45), Y(ym + 0.0085), X(w), Y(ym)); g.closePath(); g.fill();
-    g.fillStyle = css(L, 0.8); g.beginPath(); g.moveTo(X(-w), Y(ym)); g.quadraticCurveTo(X(0), Y(ym - 0.0185), X(w), Y(ym)); g.fill(); soft(X(0), Y(ym - 0.0045), 8, 2.5, 0xffd0c0, 0.25); g.strokeStyle = css(0x2a0f0c, 0.85); g.lineWidth = 1.3; g.beginPath(); g.moveTo(X(-w * 1.05), Y(ym - 0.0008)); g.quadraticCurveTo(X(0), Y(ym + 0.0012), X(w * 1.05), Y(ym - 0.0008)); g.stroke(); }
+  { const L = f.lipC || new THREE.Color(f.skin).lerp(new THREE.Color(0x7c2f28), f.fem ? 0.6 : 0.42).getHex(), w = f.fem ? 0.021 : 0.0235 + 0.002 * af, ym = 0.0605, lk = 1 + 0.4 * af - 0.22 * wt * (1 - af); g.fillStyle = css(new THREE.Color(L).multiplyScalar(0.8), 0.85); g.beginPath(); g.moveTo(X(-w), Y(ym)); g.quadraticCurveTo(X(-w * 0.45), Y(ym + 0.0085 * lk), X(0), Y(ym + 0.0055 * lk)); g.quadraticCurveTo(X(w * 0.45), Y(ym + 0.0085 * lk), X(w), Y(ym)); g.closePath(); g.fill();
+    g.fillStyle = css(L, 0.8); g.beginPath(); g.moveTo(X(-w), Y(ym)); g.quadraticCurveTo(X(0), Y(ym - 0.0185 * lk), X(w), Y(ym)); g.fill(); soft(X(0), Y(ym - 0.0045), 8, 2.5, 0xffd0c0, 0.25); g.strokeStyle = css(0x2a0f0c, 0.85); g.lineWidth = 1.3; g.beginPath(); g.moveTo(X(-w * 1.05), Y(ym - 0.0008)); g.quadraticCurveTo(X(0), Y(ym + 0.0012), X(w * 1.05), Y(ym - 0.0008)); g.stroke(); }
   // eyes: the white, the iris, the lids and the crease; lashes; the brows hair by hair
-  for (const s of [-1, 1]) { const cx = X(s * 0.0318), cy = Y(0.1312), w = X(s * 0.0465) - cx, op = f.fem ? 6 : 5, tl = f.fem ? 1.5 : 1; /* w: signed towards the temple */ const lid = () => { g.beginPath(); g.moveTo(cx - w, cy + 1.6); g.quadraticCurveTo(cx - w * 0.2, cy - op * 1.6, cx + w, cy - tl); g.quadraticCurveTo(cx + w * 0.1, cy + op * 1.15, cx - w, cy + 1.6); g.closePath(); };
-    g.save(); lid(); g.fillStyle = '#d8d0c6'; g.fill(); g.clip(); soft(cx, cy - 4, Math.abs(w), 5, 0x1a0c08, 0.5); g.fillStyle = css(f.eyeC || 0x1a0c06); g.beginPath(); g.arc(cx, cy - 0.6, 4.7, 0, TAU); g.fill(); g.fillStyle = '#050403'; g.beginPath(); g.arc(cx, cy - 0.6, 2.2, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(cx - 2.4, cy - 3, 1.7, 1.7); g.restore();
-    g.strokeStyle = css(0x120806, 0.92); g.lineWidth = f.fem ? 2.2 : 1.7; g.beginPath(); g.moveTo(cx - w, cy + 1.6); g.quadraticCurveTo(cx - w * 0.2, cy - op * 1.6, cx + w * 1.06, cy - tl - 0.4); g.stroke(); g.strokeStyle = css(mul(0.6, 0x3a120a), 0.6); g.lineWidth = 1; g.beginPath(); g.moveTo(cx - w * 0.8, cy + 3); g.quadraticCurveTo(cx + w * 0.1, cy + op * 1.2, cx + w, cy); g.stroke(); g.beginPath(); g.moveTo(cx - w * 0.8, cy - 3.6); g.quadraticCurveTo(cx, cy - op * 2.1, cx + w * 1.1, cy - 4); g.stroke(); soft(cx, cy + 9, 14, 5, mul(0.6, 0x3a1810), f.age ? 0.5 : 0.24);
+  for (const s of [-1, 1]) { const cx = X(s * 0.0318), cy = Y(0.1312), w = X(s * 0.0465) - cx, op = (f.fem ? 6 : 5) + 1.1 * Math.max(wt, af * 0.9), tl = lerp(f.fem ? 1.5 : 1, -0.5, wt), ic = lerp(1.6, 0.7, Math.max(wt, af)); /* w: signed towards the temple */ const lid = () => { g.beginPath(); g.moveTo(cx - w, cy + ic); g.quadraticCurveTo(cx - w * 0.2, cy - op * 1.6, cx + w, cy - tl); g.quadraticCurveTo(cx + w * 0.1, cy + op * 1.15, cx - w, cy + ic); g.closePath(); };
+    g.save(); lid(); g.fillStyle = '#d8d0c6'; g.fill(); g.clip(); soft(cx, cy - 4, Math.abs(w), 5, 0x1a0c08, 0.5); g.fillStyle = css(f.eyeC || 0x1a0c06); g.beginPath(); g.arc(cx, cy - 0.6, 4.7, 0, TAU); g.fill(); if (f.eyeC) { g.strokeStyle = 'rgba(14,12,12,.75)'; g.lineWidth = 1.1; g.stroke(); } g.fillStyle = '#050403'; g.beginPath(); g.arc(cx, cy - 0.6, 2.2, 0, TAU); g.fill(); g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(cx - 2.4, cy - 3, 1.7, 1.7); g.restore();
+    g.strokeStyle = css(0x120806, 0.92); g.lineWidth = f.fem ? 2.2 : 1.7; g.beginPath(); g.moveTo(cx - w, cy + ic); g.quadraticCurveTo(cx - w * 0.2, cy - op * 1.6, cx + w * 1.06, cy - tl - 0.4); g.stroke(); g.strokeStyle = css(mul(0.6, 0x3a120a), 0.6); g.lineWidth = 1; g.beginPath(); g.moveTo(cx - w * 0.8, cy + 3); g.quadraticCurveTo(cx + w * 0.1, cy + op * 1.2, cx + w, cy); g.stroke(); g.beginPath(); g.moveTo(cx - w * 0.8, cy - 3.6); g.quadraticCurveTo(cx, cy - op * 2.1, cx + w * 1.1, cy - 4); g.stroke(); if (wt || af) { const q = Math.max(wt, af); g.strokeStyle = css(mul(0.65, 0x32120a), 0.62 * q); g.lineWidth = 1.6; g.beginPath(); g.moveTo(cx - w * 0.92, cy - 4.2); g.quadraticCurveTo(cx, cy - op * 2.35 - 1.6, cx + w * 1.15, cy - 2.6); g.stroke(); soft(cx, cy - 11, 13, 4.5, mul(0.65, 0x32140a), 0.3 * q); } soft(cx, cy + 9, 14, 5, mul(0.6, 0x3a1810), f.age ? 0.5 : 0.24);
     const bk = f.brow || 1, ba = f.browA || 0.05; g.lineWidth = 1.25; for (let i = 0; i < 120 * bk; i++) { const t = R(), bx = s * lerp(0.0125, 0.052, t), by = 0.1475 + Math.sin(t * 2.6) * 0.0048 + (t - 0.35) * ba * 0.03 + (R() - 0.5) * 0.0062 * Math.min(1.25, bk) * (1 - t * 0.6); g.strokeStyle = css(f.browC || hr, 0.72); g.beginPath(); g.moveTo(X(bx), Y(by)); g.lineTo(X(bx + s * 0.004), Y(by + 0.0018 - t * 0.003)); g.stroke(); }
     soft(X(s * 0.0085), Y(0.0845), 3.4, 2.4, 0x1a0806, 0.85); g.strokeStyle = css(mul(0.6, 0x3a1a10), f.age ? 0.42 : 0.16); g.lineWidth = f.age ? 1.6 : 2.4; g.beginPath(); g.moveTo(X(s * 0.018), Y(0.087)); g.quadraticCurveTo(X(s * 0.03), Y(0.075), X(s * 0.032), Y(0.058)); g.stroke(); if (f.age) { g.lineWidth = 1; for (const q of [0, 1, 2]) { g.beginPath(); g.moveTo(X(s * 0.052), Y(0.13 + q * 0.003)); g.lineTo(X(s * 0.064), Y(0.124 + q * 0.007)); g.stroke(); } } }
   if (f.age) { g.strokeStyle = css(mul(0.6, 0x3a1a10), 0.3); g.lineWidth = 1.2; for (const y of [0.166, 0.174]) { g.beginPath(); g.moveTo(X(-0.04), Y(y)); g.quadraticCurveTo(X(0), Y(y + 0.004), X(0.04), Y(y)); g.stroke(); } }
@@ -5826,14 +5827,14 @@ const FARH = {}; function farHeadGeo(bare) {
   g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.userData.keep = true; return FARH[k] = g; }
 /* the skull of a face (or, hair given, its hair as a shell over it) */
 function headGeo(f, style = null, raw = false) {
-  const J = f.jaw || 1, Lg = f.long || 1, nz = f.nose || 1, ck = f.cheek || 1, fem = f.fem ? 1 : 0, S = raw === 'far' ? 18 : raw ? 28 : 46, W = S + 1, Rr = lfRings(HEADR.map((r) => [r[0], 0, 0, r[1], r[2], r[3], r[4]]), raw === 'far' ? 1 : raw ? 2 : 3), H = style && HAIRS[style], id = H ? 0 : faceCell(f), per = FATL / FCELL, P = [], U = [], I = [], C = [];
+  const J = f.jaw || 1, Lg = f.long || 1, nz = f.nose || 1, ck = f.cheek || 1, wt = f.west || 0, af = f.afr || 0, fem = f.fem ? 1 : 0, S = raw === 'far' ? 18 : raw ? 28 : 46, W = S + 1, Rr = lfRings(HEADR.map((r) => [r[0], 0, 0, r[1], r[2], r[3], r[4]]), raw === 'far' ? 1 : raw ? 2 : 3), H = style && HAIRS[style], id = H ? 0 : faceCell(f), per = FATL / FCELL, P = [], U = [], I = [], C = [];
   const G2 = (dx, sx, dy, sy) => Math.exp(-(dx * dx) / (2 * sx * sx) - (dy * dy) / (2 * sy * sy)), yOf = (y) => 0.13 + (y - 0.13) * (y < 0.13 ? Lg : 1) + (y < -0.01 ? (y + 0.01) * (1 - Lg) : 0);
   for (const r of Rr) for (let j = 0; j <= S; j++) { const t = j / S * 2 - 1, az = Math.PI * (0.45 * t + 0.55 * t * t * t), s = Math.sin(az), c = Math.cos(az), e = 2 / r[6], y = r[0], jw = lerp(J * (1 - 0.05 * fem), 1, lfS(0.05, 0.12, y)) * (y < 0 ? 1 / J : 1);
       let x = Math.sign(s) * Math.pow(Math.abs(s), e) * r[3] * (y < 0 ? lerp(1, 0.9, fem) : jw), z = -Math.sign(c) * Math.pow(Math.abs(c), e) * (c > 0 ? r[4] : r[5]); const u = faceU(az), dg = Math.abs(az) * 180 / Math.PI;
-      if (c > 0.15 && y > 0) { const ax = Math.abs(x); let d = 0; const nk = lfS(0.144, 0.094, y), nw = lerp(0.0062, 0.0092, nk);
-        d += lerp(0.003, 0.021 * nz * (1 - 0.18 * fem), nk) * lfS(0.0795, 0.0885, y) * lfS(0.158, 0.138, y) * Math.exp(-(x * x) / (2 * nw * nw)); d += 0.0075 * nz * G2(ax - 0.0125, 0.0046, y - 0.0885, 0.0052);
-        d += 0.0042 * (1 - 0.6 * fem) * G2(ax - 0.026, 0.02, y - 0.151, 0.0065); d -= 0.0095 * G2(ax - 0.031, 0.0125, y - 0.1315, 0.0088); d += 0.0058 * G2(ax - 0.032, 0.0082, y - 0.131, 0.0055); d += 0.0042 * ck * G2(ax - 0.047, 0.014, y - 0.102, 0.013); d -= 0.003 * G2(ax - 0.05, 0.012, y - 0.066, 0.014);
-        d += 0.0052 * G2(x, 0.0155, y - 0.0665, 0.0036) + 0.006 * G2(x, 0.0145, y - 0.0545, 0.0042) - 0.0022 * G2(x, 0.018, y - 0.0605, 0.0016); d -= 0.0042 * G2(x, 0.017, y - 0.0435, 0.0055); d += 0.0045 * G2(x, 0.013 * J, y - 0.027, 0.0085); z -= d; }
+      if (c > 0.15 && y > 0) { const ax = Math.abs(x); let d = 0; const nk = lfS(0.144, 0.094, y), nw = lerp(0.0062 - 0.0005 * wt + 0.001 * af, 0.0092 - 0.0012 * wt + 0.0032 * af, nk);
+        d += lerp(0.003 + 0.0055 * wt, 0.021 * nz * (1 - 0.18 * fem) * (1 + 0.12 * wt - 0.14 * af), nk) * lfS(0.0795, 0.0885, y) * lfS(0.158 + 0.005 * wt, 0.138 + 0.006 * wt, y) * Math.exp(-(x * x) / (2 * nw * nw)); d += 0.0075 * nz * (1 + 0.25 * af) * G2(ax - 0.0125 + 0.0012 * wt - 0.0034 * af, 0.0046, y - 0.0885, 0.0052);
+        d += 0.0042 * (1 - 0.6 * fem) * (1 + 0.8 * wt + 0.3 * af) * G2(ax - 0.026, 0.02, y - 0.151, 0.0065); d -= 0.0095 * (1 + 0.32 * wt) * G2(ax - 0.031, 0.0125, y - 0.1315, 0.0088); d += 0.0058 * G2(ax - 0.032, 0.0082, y - 0.131, 0.0055); d += 0.0042 * ck * G2(ax - 0.047, 0.014, y - 0.102, 0.013); d -= 0.003 * G2(ax - 0.05, 0.012, y - 0.066, 0.014);
+        d += (1 + 0.65 * af - 0.2 * wt) * (0.0052 * G2(x, 0.0155, y - 0.0665, 0.0036) + 0.006 * G2(x, 0.0145, y - 0.0545, 0.0042)) - 0.0022 * G2(x, 0.018, y - 0.0605, 0.0016); d -= 0.0042 * G2(x, 0.017, y - 0.0435, 0.0055); d += 0.0045 * (1 + 0.45 * wt) * G2(x, 0.013 * J, y - 0.027, 0.0085); z -= d; } x *= 1 - 0.025 * wt * (y > 0 ? 1 : 0.5);
       let yy = yOf(y); if (H) { const a = az * 180 / Math.PI, y0 = H.y(dg, a), m = lfS(y0 - 0.005, y0 + 0.01, y), top = lfS(0.13, 0.21, y), th = lerp(H.s, H.t, top) * (1 + 0.14 * Math.sin(az * 19 + y * 30) + 0.1 * Math.sin(az * 31)) * (y < 0.02 ? 1 + (0.02 - y) * 6 : 1), k = lerp(-0.014, th, m), l = Math.hypot(x, z, 0.02); const rr = 1 + k / l; x *= rr; z = z * rr + (H === HAIRS.long && y < 0.05 ? (0.05 - y) * 0.12 : 0); yy += k * top; const q = (0.72 + 0.28 * lfS(0.0, 0.2, y)) * (1 + 0.16 * Math.sin(az * 47 + y * 12)); C.push(q, q, q); }
       P.push(x, yy, z); U.push((id % per + 0.006 + 0.988 * u) / per, 1 - (Math.floor(id / per) + 0.006 + 0.988 * (1 - faceV(y))) / per); }
   for (let i = 0; i < Rr.length - 1; i++) for (let j = 0; j < S; j++) { const a = i * W + j; I.push(a, a + W, a + W + 1, a, a + W + 1, a + 1); }
@@ -5841,7 +5842,7 @@ function headGeo(f, style = null, raw = false) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I); g.computeVertexNormals(); seam(g); if (H) { g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g; } g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
   /* the ears: a shell with a rolled rim, painted from the skin beside them */
   const n0 = g.attributes.position.count, EP = [...g.attributes.position.array], EN = [...g.attributes.normal.array], EU = [...U], EI = I.slice(); let n = n0; const uu = (id % per + faceU(1.5)) / per, vv = (y) => 1 - (Math.floor(id / per) + 1 - faceV(y)) / per;
-  for (const sx of [-1, 1]) { const e = new THREE.SphereGeometry(1, raw ? 6 : 10, raw ? 5 : 8), p = e.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i) * sx, b = p.getY(i), d = p.getZ(i), q = Math.hypot(b, d), dent = a > 0 ? -0.55 * Math.exp(-((q - 0.25) ** 2) * 7) : 0; p.setXYZ(i, sx * (0.0775 + (a + dent) * 0.0085 + (d + 1) * 0.0045), yOf(0.116) + b * 0.029 * (1 - 0.12 * d), 0.012 + d * 0.0165 - b * -0.004); } e.computeVertexNormals(); for (let i = 0; i < p.count; i++) { EP.push(p.getX(i), p.getY(i), p.getZ(i)); EN.push(e.attributes.normal.getX(i), e.attributes.normal.getY(i), e.attributes.normal.getZ(i)); EU.push(uu, vv(0.105)); } const ix = e.index.array; for (let i = 0; i < ix.length; i += 3) sx > 0 ? EI.push(n + ix[i], n + ix[i + 1], n + ix[i + 2]) : EI.push(n + ix[i], n + ix[i + 1], n + ix[i + 2]); n += p.count; e.dispose(); }
+  for (const sx of [-1, 1]) { const e = new THREE.SphereGeometry(1, raw ? 6 : 10, raw ? 5 : 8), p = e.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i) * sx, b = p.getY(i), d = p.getZ(i), q = Math.hypot(b, d), dent = a > 0 ? -0.55 * Math.exp(-((q - 0.25) ** 2) * 7) : 0; p.setXYZ(i, sx * (0.0775 - 0.0016 * wt + (a + dent) * 0.0085 + (d + 1) * 0.0045), yOf(0.116) + b * 0.029 * (1 - 0.12 * d), 0.012 + d * 0.0165 - b * -0.004); } e.computeVertexNormals(); for (let i = 0; i < p.count; i++) { EP.push(p.getX(i), p.getY(i), p.getZ(i)); EN.push(sx * e.attributes.normal.getX(i), sx * e.attributes.normal.getY(i), sx * e.attributes.normal.getZ(i)); EU.push(uu, vv(0.105)); } const ix = e.index.array; for (let i = 0; i < ix.length; i += 3) sx > 0 ? EI.push(n + ix[i], n + ix[i + 1], n + ix[i + 2]) : EI.push(n + ix[i], n + ix[i + 2], n + ix[i + 1]); n += p.count; e.dispose(); }
   const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.Float32BufferAttribute(EP, 3)); o.setAttribute('normal', new THREE.Float32BufferAttribute(EN, 3)); o.setAttribute('uv', new THREE.Float32BufferAttribute(EU, 2)); o.setIndex(EI); g.dispose(); return o;
 }
 
@@ -5964,6 +5965,7 @@ function solChar(root) { const s = mat('burntSkin', { color: 0x1d1b19, rough: 1 
    no hitch when a squad or a wave of fifty appears at once. The workshop (wsNoMerge) still builds every one from parts. */
 const SOLT = {}, SOLK = ['hips', 'legL', 'legR', 'kneeL', 'kneeR', 'torso', 'head', 'armR', 'armL', 'elR', 'elL', 'gun', 'muzzle'];
 function makeSoldierMesh(styleName, o = {}) {
+  const fc = o.face || randomFace(faceKind(styleName, o.civ)); o = Object.assign({}, o, { face: fc }); if (!o.skin && fc.tone) o.skin = FTONE[fc.tone];
   if (G.wsNoMerge) return buildSoldierMesh(styleName, o);
   const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || '', o.ak ? 1 : 0, o.look || ''].join('|'); let t = SOLT[key];
   if (!t || t.tok !== G.token) { const m0 = buildSoldierMesh(styleName, Object.assign({}, o, { _tpl: true })); for (const k of SOLK) if (m0[k]) m0[k].userData.sk = k;
@@ -5973,7 +5975,7 @@ function makeSoldierMesh(styleName, o = {}) {
     t = SOLT[key] = { tok: G.token, m0 }; }
   const root = t.m0.root.clone(true), m = { hat: t.m0.hat, civ: t.m0.civ, root, det: [], lod: 0 }; root.userData.soldier = true; /* (shadowLOD: a crew or passengers inside an aircraft cast none) */
   root.traverse((c) => { if (c.userData.sk) m[c.userData.sk] = c; if (c.isMesh && c.userData.solDet) m.det.push(c); });
-  const foe = styleName.startsWith('enemy'); soldierFace(m, o.face || randomFace(foe ? 'foe' : o.civ ? 'civ' : 'rok'));
+  soldierFace(m, fc);
   poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
   return m;
 }
@@ -6101,7 +6103,7 @@ function buildSoldierMesh(styleName, o = {}) {
   const m = { hat: off ? 'beret' : st.fur && !civ ? 'fur' : civ ? 'none' : 'helm', root, hips, legL: legs[0].thigh, legR: legs[1].thigh, kneeL: legs[0].knee, kneeR: legs[1].knee, torso, head, armR: arms[0].sh, armL: arms[1].sh, elR: arms[0].el, elL: arms[1].el, gun, muzzle, civ, det: [], lod: 0 };
   root.traverse((c) => { if (c.isMesh && c.userData.det) m.det.push(c); });
   if (o._tpl) return m;
-  soldierFace(m, o.face || randomFace(foe ? 'foe' : civ ? 'civ' : 'rok'));
+  soldierFace(m, o.face || randomFace(faceKind(styleName, civ)));
   poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
   return m;
 }
@@ -6243,14 +6245,19 @@ const FACES = {
   '강태현': { skin: 0xb38767, jaw: 1.09, long: 1.0, brow: 1.4, browA: 0.12, stub: 0.5, stubC: 0x6a645c, mus: true, musC: 0x55504a, cheek: 1.0, nose: 1.2, age: true, hairC: 0x5a5650 },
   '최민석': { skin: 0xc79a78, jaw: 1.05, long: 1.0, brow: 1.2, browA: 0.06, stub: 0.35, cheek: 1.0, nose: 1.05, hairC: 0x1a1714 },
   '문재혁': { skin: 0xbd8f6d, jaw: 1.1, long: 1.04, brow: 1.3, browA: 0.15, stub: 0.6, cheek: 1.05, nose: 1.1, age: true, hairC: 0x2a2622 },
-  '에단 콜': { skin: 0xdcb49a, jaw: 1.12, long: 1.05, brow: 1.2, browA: 0.08, beard: true, stubC: 0x5a4430, cheek: 0.9, nose: 1.25, hairC: 0x5a4430, browC: 0x5a4430 },
-  '레예스': { skin: 0xb07d58, jaw: 1.02, long: 1.0, brow: 1.4, browA: 0.1, stub: 0.5, mus: true, cheek: 1.0, nose: 1.1, hairC: 0x161210 },
-  '로페즈': { skin: 0xa9764f, jaw: 1.06, long: 1.02, brow: 1.3, browA: 0.04, stub: 0.3, cheek: 1.05, nose: 1.1, hairC: 0x161210 },
-  '마이어스': { skin: 0xe2bca4, jaw: 1.05, long: 1.06, brow: 1.0, browA: 0.06, stub: 0.15, cheek: 0.85, nose: 1.2, age: true, hairC: 0x8a8580, browC: 0x6a6560 },
+  '에단 콜': { west: 1, tone: 'L', eyeC: 0x5a7484, skin: 0xd2a68a, jaw: 1.12, long: 1.05, brow: 1.2, browA: 0.08, beard: true, stubC: 0x5a4430, cheek: 0.9, nose: 1.25, hairC: 0x5a4430, browC: 0x5a4430 },
+  '레예스': { west: 0.6, tone: 'M', eyeC: 0x2c170c, skin: 0xa67a5f, jaw: 1.02, long: 1.0, brow: 1.4, browA: 0.1, stub: 0.5, mus: true, cheek: 1.0, nose: 1.1, hairC: 0x161210 },
+  '로페즈': { west: 0.65, tone: 'M', eyeC: 0x3a2010, skin: 0xa2765a, jaw: 1.06, long: 1.02, brow: 1.3, browA: 0.04, stub: 0.3, cheek: 1.05, nose: 1.1, hairC: 0x161210 },
+  '밀러': { west: 1, tone: 'L', eyeC: 0x6a8ca4, skin: 0xdab197, jaw: 0.98, long: 1.04, brow: 0.9, browA: 0.03, stub: 0.12, stubC: 0x8a6a48, cheek: 0.9, nose: 1.05, hairC: 0x8a6840, browC: 0x7a5a38 },
+  '브룩스': { afr: 1, tone: 'D', eyeC: 0x1c0e06, skin: 0x6e4a34, lipC: 0x6a3a34, jaw: 1.1, long: 1.02, brow: 1.2, browA: 0.08, stub: 0.5, stubC: 0x0c0a09, mus: true, cheek: 1.15, nose: 1.0, hairC: 0x0e0c0b },
+  '볼코프': { west: 1, tone: 'L', eyeC: 0x7a93a2, skin: 0xcba188, jaw: 1.1, long: 1.06, brow: 1.3, browA: 0.2, stub: 0.7, stubC: 0x8a857e, cheek: 1.15, nose: 1.15, age: true, scar: true, hairC: 0x8c8882, browC: 0x6e6a64, style: 'crop' },
+  '마이어스': { west: 1, tone: 'L', eyeC: 0x5a7a90, skin: 0xd2a78c, jaw: 1.05, long: 1.06, brow: 1.0, browA: 0.06, stub: 0.15, cheek: 0.85, nose: 1.2, age: true, hairC: 0x8a8580, browC: 0x6a6560 },
 };
 function faceOf(name) { if (!name) return null; const k = Object.keys(FACES).find((n) => name.startsWith(n)); return k ? FACES[k] : null; }
 /* Sixteen faces of each kind, painted and carved once (behind the loading screen, facesReady) and shared: skin, jaw, length, brow, nose,
    stubble, age and hair all differ */
+const FTONE = { L: 0xd2a88d, M: 0xa67b60, D: 0x6e4a34 }; /* the plain skull a man wears at a distance, near his own colour (none: the common one) */
+const faceKind = (style, civ) => (civ ? 'civ' : style === 'enemy2' ? 'ru' : style === 'enemy' ? 'foe' : style === 'usmc' ? 'us' : 'rok');
 const FACEP = {}, FACEN = 16, CIV_COL = [0x6b3b33, 0x2f4a6b, 0x7a6a50, 0x3d5a45, 0x5a4a6a];
 function randomFace(kind) {
   if (G.wsNoMerge) return newFace(kind); const L = FACEP[kind] || (FACEP[kind] = []); if (L.length < FACEN) { const f = newFace(kind); L.push(f); return f; } return pick(L);
@@ -6258,13 +6265,23 @@ function randomFace(kind) {
 /* every face painted and carved behind the loading screen: the picture they share goes to the card once */
 function facesReady(kinds) {
   for (const f of Object.values(FACES)) faceCell(f);
-  for (const k of ['rok', 'foe', 'civ']) { const L = FACEP[k] || (FACEP[k] = []); while (L.length < FACEN) L.push(newFace(k)); for (const f of L) faceCell(f); }
+  for (const k of ['rok', 'foe', 'civ', 'ru', 'us']) { const L = FACEP[k] || (FACEP[k] = []); while (L.length < FACEN) L.push(newFace(k)); for (const f of L) faceCell(f); }
   for (const k of kinds) { const m = { head: new THREE.Group(), torso: new THREE.Group(), hat: k === 'civ' ? 'none' : 'helmet', det: [], lod: 0 }; for (const f of FACEP[k]) soldierFace(m, f); }
 }
 function newFace(kind) {
+  if (kind === 'us' || kind === 'ru') return foreignFace(kind);
   const skins = kind === 'foe' ? [0xc89b78, 0xbf9270, 0xd2a888, 0xb88a66, 0xcfa585] : [0xc99d7d, 0xbf9271, 0xd4a988, 0xb78866, 0xc49674, 0xcda080], i = (FACEP[kind] || []).length, fem = kind === 'civ' && i % 2 === 1, old = kind === 'civ' && i % 5 === 3;
   return { skin: pick(skins), jaw: fem ? rand(0.86, 0.95) : rand(0.93, 1.1), long: fem ? rand(0.95, 1.01) : rand(0.96, 1.06), brow: fem ? rand(0.55, 0.8) : rand(0.8, 1.5), browA: rand(-0.02, 0.18), stub: !fem && Math.random() < 0.45 ? rand(0.2, 0.7) : 0, cheek: rand(0.85, 1.25), nose: fem ? rand(0.8, 0.95) : rand(0.9, 1.2), mus: false, fem, age: old || (!fem && Math.random() < 0.15), hairC: old ? pick([0x7c7873, 0x9a968f]) : pick([0x141210, 0x1a1714, 0x221d18, 0x2c1f17]),
     style: fem ? pick(['bob', 'long', 'long', 'back']) : old ? 'crop' : pick(['part', 'fringe', 'crop', 'part']), bun: fem && i % 4 === 1 };
+}
+/* Marines of every background, and Russians: fair, grey- or blue-eyed for the most part, one in eight from Buryatia or Tuva */
+function foreignFace(kind) {
+  const i = (FACEP[kind] || []).length % 16, us = kind === 'us', c = us ? 'wwbwlwwblwwbwlwa'[i] : i % 8 === 5 ? 'a' : 's', b = { jaw: rand(0.94, 1.12), long: rand(0.98, 1.07), brow: rand(0.85, 1.4), browA: rand(-0.02, 0.16), cheek: rand(0.85, 1.2), nose: rand(0.95, 1.2), mus: false, fem: false, stub: Math.random() < 0.6 ? rand(0.2, 0.75) : 0.08, age: Math.random() < 0.2, style: 'crop' };
+  if (c === 'a') return Object.assign(newFace('rok'), { style: 'crop', fem: false, bun: false });
+  if (c === 'b') { const s = pick([0x6e4a34, 0x5a3a28, 0x7e573e, 0x4c3122]); return Object.assign(b, { afr: 1, tone: 'D', skin: s, lipC: new THREE.Color(s).lerp(new THREE.Color(0x7a3a38), 0.45).getHex(), eyeC: 0x1c0e06, hairC: 0x0e0c0b, stubC: 0x0c0a09, nose: rand(0.9, 1.05), cheek: rand(1, 1.25) }); }
+  if (c === 'l') { const h = pick([0x161210, 0x241a14]); return Object.assign(b, { west: rand(0.5, 0.75), tone: 'M', skin: pick([0xae8468, 0x9e745a, 0xb98f73]), eyeC: pick([0x2c170c, 0x4a2c14]), hairC: h, stubC: h, mus: Math.random() < 0.35 }); }
+  const h = pick(us ? [0x4a3220, 0x6b4a2e, 0x8a6840, 0x2c1e16, 0x7a3e20] : [0x6b4e34, 0x8f7048, 0xa08258, 0x4e3828, 0x7a6248]), bc = new THREE.Color(h).multiplyScalar(0.75).getHex();
+  return Object.assign(b, { west: 1, tone: 'L', skin: pick(us ? [0xd6ab8f, 0xcda186, 0xdbb399, 0xc7997c] : [0xd8b097, 0xd0a58a, 0xddb8a2, 0xc99f84]), eyeC: pick([0x5a7a92, 0x6d8a9a, 0x56705c, 0x6a5a3c, 0x7d95a0]), hairC: h, browC: bc, stubC: bc, beard: us ? false : Math.random() < 0.15, cheek: us ? b.cheek : rand(1, 1.3) });
 }
 const FACEG = new WeakMap(), HATH = new WeakMap();
 /* the sculpted head of a face, and (bare-headed or a bun) its hair */
@@ -6302,7 +6319,7 @@ class Actor {
     this.invuln = !!o.invuln; this.downT = 0; this.passive = !!o.passive; this.noShoot = !!o.noShoot;
     this.ammo = team === 'enemy'; this.nadeCd = rand(8, 16);
     const style = team === 'enemy' && !o.keepStyle && (!o.style || o.style.startsWith('enemy')) ? foeStyle() : (o.style || (team === 'civ' ? 'rok' : (G.allyStyle || 'rok')));  this.style = style;
-    this.m = makeSoldierMesh(style, { civ: team === 'civ' ? (o.color || pick(CIV_COL)) : (o.civLook || null), unarmed: team === 'civ' || o.unarmed, heavy: this.kind === 'heavy', armband: team === 'enemy', ak: !!o.ak || style === 'kpa' });
+    this.m = makeSoldierMesh(style, { civ: team === 'civ' ? (o.color || pick(CIV_COL)) : (o.civLook || null), unarmed: team === 'civ' || o.unarmed, heavy: this.kind === 'heavy', armband: team === 'enemy', ak: !!o.ak || style === 'kpa', face: faceOf(this._name) });
     { const f = faceOf(this._name); if (f) soldierFace(this.m, f); }
     this.m.root.position.copy(this.pos); this.m.root.rotation.y = this.yaw; G.world.add(this.m.root);
     if (o.crouch) this.wantCrouch = true;
@@ -6880,8 +6897,8 @@ function bgPatch(m, U) {
    with the joint it hangs from; everything but the see-through insignia kept, face included */
 function bgTemplate(style, ak, v = 0, o = {}) {
   const arm = o.armband ?? style.startsWith('enemy'), key = style + (ak ? '|ak' : '') + '|' + v + (arm ? '|a' : '') + (o.heavy ? '|h' : '') + (o.lite ? '|l' : '') + (o.aim ? '|aim' : ''); let t = BG.tpl.get(key); if (t && t.tok === G.token) return t;
-  const m = buildSoldierMesh(style, { _tpl: true, raw: true, lite: !!o.lite, armband: arm, ak, heavy: !!o.heavy });
-  if (!o.lite) soldierFace(m, randomFace(style.startsWith('enemy') ? 'foe' : 'rok'), true); /* (lite: far Actors, no face or small kit) */ /* a real face (nose, brows, eyes, jaw), one per look variant */
+  const bf = randomFace(faceKind(style)), m = buildSoldierMesh(style, { _tpl: true, raw: true, skin: FTONE[bf.tone], lite: !!o.lite, armband: arm, ak, heavy: !!o.heavy });
+  if (!o.lite) soldierFace(m, bf, true); /* (lite: far Actors, no face or small kit) */ /* a real face (nose, brows, eyes, jaw), one per look variant */
   for (let i = 0; i < 6; i++) poseSoldier(m, o.aim ? { moving: false, speed: 0, crouch: 0, aim: 1, walk: 0, pitch: 0 } : { moving: true, speed: 3, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1); /* aim: rifle at the shoulder (far Actors in a fight) */
   for (const g of [m.legL, m.legR, m.kneeL, m.kneeR, m.torso]) g.rotation.set(0, 0, 0); m.hips.position.y = 0.95; m.root.updateMatrixWorld(true);
   const wp = (o) => o.getWorldPosition(v3()), det = new Set(o.lite ? m.det : []);
@@ -10955,6 +10972,113 @@ function takeWeapon(id) { const i = P.weapons.indexOf(id); if (i < 0) return; co
 function switchTo(i) { if (i < 0 || i >= P.weapons.length || (i === P.cur && VM.id === curId())) return; P.nextW = i; P.switchT = 0.45; P.reloadT = 0; }
 function setPlayer(x, z, yaw = 0, y) { P.pos.set(x, y ?? floorAt(x, z, 100), z); if (y === undefined) P.pos.y = G.groundAt(x, z); P.pos.y = floorAt(x, z, P.pos.y + 0.5); P.yaw = yaw; P.pitch = 0; P.vel.set(0, 0, 0); }
 
+/* ---------------- the hand we see: one jointed model for the gun hands, the bare hands and every scene ----------------
+   Sculpted in its own space: the palm faces -y, the fingers run to -z, the thumb is towards the other hand; the origin is the middle of the
+   palm. Four fingers of three joints, a thumb of three, and a wrist that follows the forearm. It is bent on the CPU, and only when the pose
+   really changes, so it is two ordinary meshes (hand, sleeve) and needs no program of its own.
+   A pose: [index, middle, ring, little] each [knuckle, middle joint, end joint, spread], then the thumb [out, down, roll, joint, end joint] */
+const FPF = [ /* x of the knuckle (thumb side negative), z, the three lengths, thickness */
+  [-0.0290, -0.0400, [0.041, 0.0245, 0.0215], 0.0101], [-0.0096, -0.0445, [0.0455, 0.028, 0.0225], 0.0104], [0.0098, -0.0415, [0.0425, 0.0265, 0.022], 0.0099], [0.0278, -0.0335, [0.0335, 0.02, 0.019], 0.0088]];
+const FPT = { at: [-0.0205, -0.0105, 0.025], L: [0.043, 0.032, 0.0265], r: 0.0118 };
+const FPP = {
+  open: [[0.1, 0.12, 0.08, 0.1], [0.08, 0.12, 0.08, 0.02], [0.1, 0.14, 0.1, -0.05], [0.14, 0.18, 0.12, -0.14], [0.75, 0.25, 0.5, 0.12, 0.12]],
+  flat: [[-0.06, 0.05, 0.03, 0.14], [-0.08, 0.04, 0.03, 0.03], [-0.06, 0.05, 0.03, -0.08], [-0.04, 0.07, 0.04, -0.2], [0.95, 0.06, 0.25, 0.08, 0.02]],
+  relax: [[0.3, 0.4, 0.22, 0.05], [0.42, 0.5, 0.28, 0.01], [0.5, 0.58, 0.32, -0.03], [0.55, 0.62, 0.34, -0.08], [0.5, 0.5, 0.6, 0.25, 0.25]],
+  fist: [[1.25, 1.5, 0.85, 0], [1.32, 1.55, 0.85, 0], [1.36, 1.5, 0.85, 0], [1.38, 1.45, 0.8, -0.03], [0.42, 0.95, 0.9, 0.55, 0.65]],
+  rung: [[1.02, 1.3, 0.75, 0.03], [1.08, 1.35, 0.75, 0], [1.12, 1.32, 0.75, 0], [1.16, 1.28, 0.7, -0.04], [0.5, 0.95, 0.75, 0.45, 0.5]], /* round a pipe or a rope */
+  pistol: [[0.2, 0.62, 0.5, 0.02], [0.92, 1.3, 0.7, 0], [0.98, 1.32, 0.7, 0], [1.04, 1.3, 0.7, -0.03], [0.55, 0.62, 0.7, 0.3, 0.35]], /* round a pistol grip, the forefinger on the trigger */
+  under: [[0.62, 0.72, 0.4, 0.05], [0.68, 0.74, 0.42, 0.01], [0.72, 0.76, 0.42, -0.02], [0.78, 0.78, 0.42, -0.06], [0.95, 0.3, 0.4, 0.1, 0.1]], /* a handguard lying in the palm, the thumb up its near side */
+  mag: [[0.6, 0.9, 0.5, 0.04], [0.68, 0.95, 0.52, 0], [0.74, 0.95, 0.52, -0.02], [0.8, 0.92, 0.5, -0.05], [0.6, 0.75, 0.5, 0.2, 0.2]],
+  pinch: [[0.75, 0.95, 0.5, 0], [0.9, 1.05, 0.6, 0], [1.0, 1.15, 0.65, 0], [1.08, 1.2, 0.65, -0.03], [0.3, 0.85, 0.6, 0.3, 0.25]],
+  point: [[0.08, 0.14, 0.08, 0], [1.05, 1.35, 0.75, 0], [1.15, 1.4, 0.8, 0], [1.2, 1.4, 0.8, 0], [0.35, 0.9, 0.8, 0.5, 0.5]],
+  reach: [[0.05, 0.2, 0.15, 0.18], [0.06, 0.2, 0.15, 0.04], [0.1, 0.24, 0.18, -0.1], [0.12, 0.3, 0.2, -0.24], [1.05, 0.2, 0.3, 0.1, 0.05]],
+  tool: [[0.72, 0.8, 0.4, 0.02], [0.8, 1.05, 0.55, 0], [0.88, 1.15, 0.6, 0], [0.96, 1.15, 0.6, -0.03], [0.45, 0.8, 0.6, 0.25, 0.3]], /* round a pair of cutters */
+  phone: [[0.5, 0.62, 0.35, 0.1], [0.55, 0.66, 0.38, 0.02], [0.6, 0.7, 0.4, -0.04], [0.68, 0.75, 0.4, -0.1], [0.85, 0.75, 0.4, 0.3, 0.25]],
+};
+const FPLOOK = { /* the colours are of the picture's light parts: shell (back), palm, pads, strap; cloth: the sleeve */
+  rok: { glove: true, back: 0x3b3e33, palm: 0x57554b, pad: 0x1b1c1a, strap: 0x23241f, cloth: 'rok' },
+  usmc: { glove: true, back: 0x8c7650, palm: 0x6e5a3c, pad: 0x3d3424, strap: 0x5a4a30, cloth: 'usmc' },
+  civ: { glove: false, back: 0xc79a7b, palm: 0xd6aa8e, pad: 0xd9a593, strap: 0xc79a7b, cloth: 0x2e3036 },
+};
+let FPMAT = null;
+function fpHandMat() { /* one material for every hand: knit and leather grain in the picture, the colour in the vertices */
+  if (FPMAT) return FPMAT; const R = mulberry32(91);
+  const map = canvasTex(256, 256, (g) => { g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 256; y += 3) for (let x = 0; x < 256; x += 3) { const q = 205 + R() * 50 - ((x / 3 + y / 3) % 2) * 14 | 0; g.fillStyle = `rgb(${q},${q},${q})`; g.fillRect(x, y, 3, 3); } for (let i = 0; i < 60; i++) { g.strokeStyle = 'rgba(40,36,30,.12)'; g.lineWidth = 1 + R() * 2; g.beginPath(); const x = R() * 256, y = R() * 256; g.moveTo(x, y); g.quadraticCurveTo(x + R() * 30 - 15, y + R() * 30 - 15, x + R() * 60 - 30, y + R() * 24 - 12); g.stroke(); } });
+  FPMAT = new THREE.MeshStandardMaterial({ map, normalMap: clothNormal(), vertexColors: true, roughness: 0.82, metalness: 0 }); FPMAT.normalScale.set(0.3, 0.3); FPMAT.envMapIntensity = 0.5; FPMAT.userData.hgDone = true; return FPMAT;
+}
+let FPSKIN = null; function fpSkinMat() { if (!FPSKIN) { FPSKIN = fpHandMat().clone(); FPSKIN.normalMap = clothNormal(); FPSKIN.normalScale.set(0.07, 0.07); FPSKIN.map = canvasTex(128, 128, (g) => { const R = mulberry32(17); g.fillStyle = '#f2ece8'; g.fillRect(0, 0, 128, 128); for (let i = 0; i < 260; i++) { g.fillStyle = R() < 0.5 ? 'rgba(190,90,60,.07)' : 'rgba(255,240,220,.08)'; g.beginPath(); g.arc(R() * 128, R() * 128, 2 + R() * 8, 0, 7); g.fill(); } }); FPSKIN.roughness = 0.58; FPSKIN.userData.hgDone = true; } return FPSKIN; }
+/* the rest shape of one hand: positions, normals, colours and the joints each point hangs on (0 the palm, 1 the forearm, 2.. the fingers by threes) */
+const FPGEO = {};
+function fpHandShape(s, look) {
+  const key = s + look; if (FPGEO[key]) return FPGEO[key]; const K = FPLOOK[look], gl = K.glove, P = [], N = [], U = [], C = [], B = [], I = [], col = (h) => new THREE.Color(h), BK = col(K.back), PM = col(K.palm), PD = col(K.pad), ST = col(K.strap), c = new THREE.Color();
+  /* a tube along z: rings [z, x, y, rx, ry, n]; paint(a, i, nx, ny) -> colour; hang(z) -> [joint, joint, share of the second] */
+  const tube = (R, seg, paint, hang, capA, capB) => { const n0 = P.length / 3, W = seg + 1, at = (i, j) => { const r = R[clamp(i, 0, R.length - 1)], a = j / seg * TAU, ca = Math.cos(a), sa = Math.sin(a), e = 2 / (r[5] || 2); return [r[1] + Math.sign(ca) * Math.pow(Math.abs(ca), e) * r[3], r[2] + Math.sign(sa) * Math.pow(Math.abs(sa), e) * r[4], r[0]]; };
+    for (let i = 0; i < R.length; i++) for (let j = 0; j <= seg; j++) { const p = at(i, j), a = at(i - 1, j), b = at(i + 1, j), l = at(i, j - 1), m = at(i, j + 1), u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [m[0] - l[0], m[1] - l[1], m[2] - l[2]]; let nx = u[1] * v[2] - u[2] * v[1], ny = u[2] * v[0] - u[0] * v[2], nz = u[0] * v[1] - u[1] * v[0]; const q = (R[R.length - 1][0] < R[0][0] ? 1 : -1) * (Math.hypot(nx, ny, nz) || 1); nx /= q; ny /= q; nz /= q;
+      P.push(p[0], p[1], p[2]); N.push(nx, ny, nz); U.push(j / seg * (R[i][3] + R[i][4]) * 28, p[2] * 9); c.copy(paint(j / seg * TAU, i, nx, ny, p)); C.push(c.r, c.g, c.b); B.push(...hang(p[2], p)); }
+    const fl = R[R.length - 1][0] < R[0][0]; for (let i = 0; i < R.length - 1; i++) for (let j = 0; j < seg; j++) { const a = n0 + i * W + j, b = a + W; fl ? I.push(a, a + 1, b + 1, a, b + 1, b) : I.push(a, b + 1, a + 1, a, b, b + 1); }
+    for (const [on, i] of [[capA, 0], [capB, R.length - 1]]) if (on) { const r = R[i], k = P.length / 3, dz = (i ? 1 : -1) * Math.sign(R[R.length - 1][0] - R[0][0]); P.push(r[1], r[2], r[0]); N.push(0, 0, dz); U.push(0, 0); c.copy(paint(1.57, i, 0, 1, [r[1], r[2], r[0]])); C.push(c.r, c.g, c.b); B.push(...hang(r[0], [r[1], r[2], r[0]])); for (let j = 0; j < seg; j++) { const a = n0 + i * W + j; dz < 0 ? I.push(k, a, a + 1) : I.push(k, a + 1, a); } } };
+  /* a soft pad sitting on the back of the hand or a finger */
+  const pad = (x, y, z, rx, ry, rz, cl, h, e = 2) => { const g = new THREE.SphereGeometry(1, 10, 7), p = g.attributes.position, n0 = P.length / 3, f = (v) => Math.sign(v) * Math.pow(Math.abs(v), 2 / e); for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), d = p.getZ(i); P.push(x + f(a) * rx, y + f(b) * ry, z + f(d) * rz); let nx = a / rx, ny = b / ry, nz = d / rz; const l = Math.hypot(nx, ny, nz); N.push(nx / l, ny / l, nz / l); U.push(a * rx * 20, d * rz * 20); C.push(cl.r, cl.g, cl.b); B.push(...h); } for (const i of g.index.array) I.push(n0 + i); g.dispose(); };
+  const g0 = gl ? 0.0011 : 0, dark = (q, k) => c.copy(q).multiplyScalar(k).clone(), two = (ny, k = 1) => { const t = lfS(-0.35, 0.05, ny); return c.copy(PM).lerp(BK, t).multiplyScalar(k).clone(); }, crease = gl ? 0.7 : 0.8;
+  /* the palm: from the wrist to the knuckles, thicker on the thumb's side, hollow underneath */
+  const pr = [[0.047, 0.0, -0.001, 0.0265, 0.0185, 2.1], [0.034, -0.001, -0.001, 0.0295, 0.0185, 2.2], [0.018, -0.001, -0.0005, 0.0345, 0.0178, 2.4], [0.0, 0.0, 0.0005, 0.0385, 0.0162, 2.6], [-0.018, 0.0, 0.001, 0.0395, 0.0146, 2.7], [-0.03, 0.0, 0.0002, 0.0385, 0.0122, 2.7], [-0.038, 0.0, -0.0015, 0.0355, 0.0082, 2.5], [-0.043, 0.0, -0.002, 0.029, 0.004, 2.2]].map((r) => [r[0], r[1], r[2], r[3] + g0, r[4] + g0, r[5]]);
+  const PR = lfRings(pr.map((r) => [r[0], r[1], r[2], r[3], r[4], r[5]]), 2).map((r) => [r[0], r[1], r[2], r[3], r[4], r[5]]);
+  tube(PR, 26, (a, i, nx, ny, p) => { const seam = gl && Math.abs(ny) < 0.16 ? 0.72 : 1; return two(ny, seam * (gl ? 1 : 1 - 0.1 * Math.max(0, -ny))); }, (z) => [0, 1, lfS(0.03, 0.05, z) * 0.5], false, true);
+  /* the wrist and the glove's cuff with its strap: they turn with the forearm */
+  const cu = gl ? [[0.044, 0, -0.001, 0.0282, 0.0198, 2.1], [0.052, 0, -0.001, 0.0278, 0.0205, 2.1], [0.064, 0, 0, 0.0288, 0.0225, 2.1], [0.082, 0, 0, 0.031, 0.026, 2.1], [0.096, 0, 0, 0.032, 0.0275, 2.1]] : [[0.044, 0, -0.001, 0.0268, 0.0187, 2.1], [0.058, 0, -0.001, 0.0262, 0.0192, 2.1], [0.078, 0, 0, 0.0275, 0.0215, 2.1], [0.1, 0, 0, 0.03, 0.025, 2.1]];
+  tube(lfRings(cu, 2), 22, (a, i, nx, ny) => two(ny, gl && i % 3 === 0 ? 0.86 : 1), (z) => [0, 1, 0.5 + 0.5 * lfS(0.045, 0.066, z)], false, false);
+  if (gl) { tube([[0.054, 0, 0, 0.0282, 0.0208, 2.1], [0.0545, 0, 0, 0.0307, 0.0234, 2.1], [0.0685, 0, 0, 0.0316, 0.0252, 2.1], [0.069, 0, 0, 0.029, 0.023, 2.1]], 22, () => ST, (z) => [0, 1, 0.5 + 0.5 * lfS(0.045, 0.066, z)]); pad(0.008, 0.0235, 0.0615, 0.0125, 0.0036, 0.0062, PD, [0, 1, 0.9], 5); }
+  /* the fingers */
+  FPF.forEach(([x, z0, L, r], f) => { const b = 2 + f * 3, J = [z0, z0 - L[0], z0 - L[0] - L[1]], end = J[2] - L[2], rr = r + g0, hang = (z) => { const e = 0.0065; for (let j = 0; j < 3; j++) { const d = J[j] - z; /* >0: past the joint */ if (d < -e) return j ? [b + j - 1, b + j - 1, 0] : [0, 0, 0]; if (d <= e) return [j ? b + j - 1 : 0, b + j, lfS(-e, e, d)]; } return [b + 2, b + 2, 0]; };
+    const kn = (z, k = 1) => [z, x, -0.0012 + 0.0006 * k]; const row = [[J[0] + 0.014, 0.8], [J[0] + 0.005, 1.0], [J[0] - 0.006, 1.03], [J[0] - L[0] * 0.35, 0.97], [J[0] - L[0] * 0.68, 0.93], [J[1] + 0.005, 0.97], [J[1], 0.985], [J[1] - 0.005, 0.95], [J[1] - L[1] * 0.5, 0.88], [J[2] + 0.0045, 0.89], [J[2], 0.9], [J[2] - 0.0045, 0.87], [J[2] - L[2] * 0.5, 0.86], [end + 0.0065, 0.76], [end + 0.0028, 0.58], [end + 0.0006, 0.32]];
+    tube(row.map(([z, k]) => [...kn(z), rr * k, rr * k * 0.97, 2.15]), 14, (a, i, nx, ny) => { const j = i === 6 || i === 10; return i >= 11 && gl ? dark(ny < 0.3 ? PM : BK, i === 11 ? 0.62 : 0.94) : !gl && i >= 12 ? c.copy(two(ny)).lerp(col(0xd98f78), 0.22).clone() : two(ny, j ? (ny < 0 ? crease - 0.12 : crease) : 1); }, hang, false, true);
+    if (gl) { pad(x, rr * 0.83, J[0] - L[0] * 0.5, rr * 0.72, 0.0024, L[0] * 0.27, PD, [b, b, 0], 4.5); pad(x, rr * 0.74, J[1] - L[1] * 0.5, rr * 0.62, 0.0019, L[1] * 0.25, PD, [b + 1, b + 1, 0], 4.5); }
+    else pad(x, rr * 0.6, end + 0.0088, rr * 0.56, 0.0028, 0.0066, PD, [b + 2, b + 2, 0], 2.8); /* the nail */ });
+  /* the knuckle guard: one moulded piece over four domes */
+  if (gl) { FPF.forEach(([x, z0], f) => pad(x, 0.0116, z0 + 0.003, 0.0094, 0.0062, 0.0115, PD, [0, 2 + f * 3, 0.5], 2.6)); pad(-0.001, 0.0128, -0.026, 0.0335, 0.0038, 0.0068, PD, [0, 0, 0], 4); pad(0.001, 0.0158, 0.004, 0.017, 0.0022, 0.012, dark(BK, 0.72), [0, 0, 0], 5); }
+  /* the thumb, laid out along -z from its root; its ball fills out the palm */
+  { const [x, y, z0] = FPT.at, L = FPT.L, r = FPT.r + g0, J = [z0, z0 - L[0], z0 - L[0] - L[1]], end = J[2] - L[2], b = 14, hang = (z) => { const e = 0.007; for (let j = 0; j < 3; j++) { const d = J[j] - z; if (d < -e) return j ? [b + j - 1, b + j - 1, 0] : [0, b, 0.35]; if (d <= e) return j ? [b + j - 1, b + j, lfS(-e, e, d)] : [0, b, 0.35 + 0.65 * lfS(-e, e, d)]; } return [b + 2, b + 2, 0]; };
+    const row = [[z0 + 0.012, 0.3, 0.3], [z0 + 0.006, 0.6, 0.56], [z0 - 0.004, 0.9, 0.82], [z0 - 0.018, 1.18, 1.02], [z0 - 0.032, 1.2, 1.08], [J[1], 1.06, 1.03], [J[1] - 0.007, 1.0, 0.97], [J[1] - 0.018, 0.95, 0.9], [J[2], 0.98, 0.93], [J[2] - 0.006, 0.97, 0.88], [J[2] - 0.015, 0.93, 0.8], [end + 0.006, 0.76, 0.62], [end + 0.0025, 0.55, 0.42], [end + 0.0004, 0.26, 0.2]];
+    tube(row.map(([z, a, q]) => [z, x, y, r * a, r * q, 2.1]), 16, (a, i, nx, ny) => (i >= 10 && gl ? dark(PM, i === 10 ? 0.62 : 0.9) : !gl && i >= 11 ? c.copy(two(ny)).lerp(col(0xd98f78), 0.2).clone() : two(ny, i === 5 || i === 8 ? crease : 1)), hang, true, true);
+    if (!gl) pad(x, y + r * 0.52, end + 0.0105, r * 0.62, 0.003, 0.0078, PD, [b + 2, b + 2, 0], 2.8); else pad(x, y + r * 0.78, J[1] - 0.014, r * 0.62, 0.003, 0.0095, PD, [b + 1, b + 1, 0], 3.4); }
+  const n = P.length / 3; if (s < 0) { for (let i = 0; i < n; i++) { P[i * 3] *= -1; N[i * 3] *= -1; } for (let i = 0; i < I.length; i += 3) { const q = I[i]; I[i] = I[i + 1]; I[i + 1] = q; } }
+  return FPGEO[key] = { P: new Float32Array(P), N: new Float32Array(N), U: new Float32Array(U), C: new Float32Array(C), B: new Float32Array(B), I, n };
+}
+/* the sleeve: cloth in folds, gathered at the cuff; +z runs to the elbow, the wrist at z = 0 */
+const FPSL = {}; function fpSleeveGeo(look, s) {
+  const k = look + s; if (FPSL[k]) return FPSL[k]; const civ = look === 'civ', R = [[0.016, 0, 0, 0.0345, 0.0305, 2, 0, 0.35], [0.0165, 0, 0, 0.0375, 0.0335, 2.05, 0.0006, 0.8], [0.024, 0, 0, 0.0392, 0.0352, 2.05, 0.0012, 0.92], [0.034, 0, 0, 0.0386, 0.0348, 2, 0.0014, 0.8], [0.05, 0, -0.001, 0.0425, 0.0388, 2, 0.0028], [0.085, 0, -0.002, 0.0462, 0.043, 2, 0.0036], [0.13, 0, -0.003, 0.0505, 0.0475, 2, 0.004], [0.19, 0, -0.004, 0.0545, 0.0525, 2, 0.0045], [0.27, 0, -0.004, 0.058, 0.0565, 2, 0.005], [0.36, 0, -0.004, 0.0605, 0.06, 2, 0.004], [0.62, 0, 0, 0.065, 0.065, 2, 0.003]].map((r) => (civ ? [r[0], r[1], r[2], r[3] * 0.98, r[4] * 0.98, r[5], r[6], r[7]] : r));
+  const g = lfGeo(lfRings(R, 4), { seg: 30, axis: 'z', seed: s * 1.7 + 3, uv: 0.5 }); g.userData.keep = true; return FPSL[k] = g; }
+const _fq = new THREE.Quaternion(), _fq2 = new THREE.Quaternion(), _fe = new THREE.Euler(), _fv = v3(), _fv2 = v3(), _fm = new THREE.Matrix4(), _fz = v3(0, 0, 1), _fo = v3(1, 1, 1);
+const FPW = 0.05; /* the wrist: this far behind the middle of the palm */
+/* a hand: s -1 left, 1 right. g holds the hand, sleeve beside it in the same parent space. hold(pose): bend it; place(pos, quat, shoulder) */
+function fpHand(s, look, parent) {
+  const S = fpHandShape(s, look), geo = new THREE.BufferGeometry(), pa = new THREE.BufferAttribute(S.P.slice(), 3), na = new THREE.BufferAttribute(S.N.slice(), 3); pa.setUsage(THREE.DynamicDrawUsage); na.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('position', pa); geo.setAttribute('normal', na); geo.setAttribute('uv', new THREE.BufferAttribute(S.U, 2)); geo.setAttribute('color', new THREE.BufferAttribute(S.C, 3)); geo.setIndex(S.I);
+  const g = new THREE.Group(), hand = new THREE.Mesh(geo, FPLOOK[look].glove ? fpHandMat() : fpSkinMat()), sleeve = new THREE.Mesh(fpSleeveGeo(look, s), clothMat(FPLOOK[look].cloth)); hand.frustumCulled = sleeve.frustumCulled = false; g.add(hand); parent.add(g, sleeve);
+  const H = { s, look, g, hand, sleeve, cur: null, fore: new THREE.Quaternion(), last: '' }, M = Array.from({ length: 17 }, () => new THREE.Matrix4()), E = new Float32Array(17 * 12);
+  const bend = (parentM, out, x, y, z, q) => { out.compose(_fv.set(x, y, z), q, _fo); if (parentM) out.premultiply(parentM); };
+  H.pose = (p) => { H.cur = p; };
+  H.update = () => { const p = H.cur; let key = ''; for (const r of p) for (const v of r) key += (v * 250 | 0) + ','; key += (H.fore.x * 150 | 0) + ',' + (H.fore.y * 150 | 0) + ',' + (H.fore.z * 150 | 0); if (key === H.last) return; H.last = key;
+    M[0].identity(); _fm.makeTranslation(0, 0, -FPW); M[1].compose(_fv.set(0, 0, FPW), H.fore, _fo).multiply(_fm);
+    const raw = []; FPF.forEach(([x, z0, L], f) => { const q = p[f], b = 2 + f * 3; let par = null; for (let j = 0; j < 3; j++) { _fe.set(-q[j], j ? 0 : q[3] * s, 0, 'YXZ'); _fq.setFromEuler(_fe); const m = M[b + j]; bend(par, m, j ? 0 : x * s, 0, j ? -L[j - 1] : z0, _fq); par = m; raw.push(m); } });
+    { const t = p[4], [x, y, z0] = FPT.at, L = FPT.L; let par = null; for (let j = 0; j < 3; j++) { if (!j) _fe.set(-t[1], t[0] * s, t[2] * s, 'YXZ'); else _fe.set(j === 1 ? -t[3] * 0.35 : 0, -t[2 + j] * s, 0, 'YXZ'); _fq.setFromEuler(_fe); const m = M[14 + j]; bend(par, m, j ? 0 : x * s, j ? 0 : y, j ? -L[j - 1] : z0, _fq); par = m; } }
+    /* back to the rest shape: each joint's own place taken off (done after, so the chain above stays clean) */
+    FPF.forEach(([x, z0, L], f) => { let z = z0; for (let j = 0; j < 3; j++) { M[2 + f * 3 + j].multiply(_fm.makeTranslation(-x * s, 0, -z)); z -= L[j]; } }); { let z = FPT.at[2]; for (let j = 0; j < 3; j++) { M[14 + j].multiply(_fm.makeTranslation(-FPT.at[0] * s, -FPT.at[1], -z)); z -= FPT.L[j]; } }
+    for (let i = 0; i < 17; i++) { const e = M[i].elements; for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) E[i * 12 + r * 4 + c] = e[c * 4 + r]; }
+    const A = pa.array, Q = na.array, SP = S.P, SN = S.N, SB = S.B; for (let i = 0; i < S.n; i++) { const a = SB[i * 3] * 12, b = SB[i * 3 + 1] * 12, w = SB[i * 3 + 2], v = 1 - w, x = SP[i * 3], y = SP[i * 3 + 1], z = SP[i * 3 + 2], nx = SN[i * 3], ny = SN[i * 3 + 1], nz = SN[i * 3 + 2];
+      for (let r = 0; r < 3; r++) { const k = r * 4, e0 = E[a + k] * v + E[b + k] * w, e1 = E[a + k + 1] * v + E[b + k + 1] * w, e2 = E[a + k + 2] * v + E[b + k + 2] * w, e3 = E[a + k + 3] * v + E[b + k + 3] * w; A[i * 3 + r] = e0 * x + e1 * y + e2 * z + e3; Q[i * 3 + r] = e0 * nx + e1 * ny + e2 * nz; } }
+    pa.needsUpdate = na.needsUpdate = true; };
+  /* the hand at pos, turned by quat, its forearm running to the shoulder (all in the parent's space) */
+  H.place = (pos, quat, sh) => { g.position.copy(pos); g.quaternion.copy(quat); const w = _fv2.set(0, 0, FPW).applyQuaternion(quat).add(pos), d = _fv.subVectors(sh, w), L = d.length(); d.divideScalar(L || 1);
+    _fq2.copy(quat).invert(); d.applyQuaternion(_fq2); H.fore.setFromUnitVectors(_fz, d); sleeve.position.copy(w); sleeve.quaternion.copy(quat).multiply(H.fore); sleeve.scale.set(1, 1, Math.max(1, L / 0.6)); H.update(); };
+  H.pose(FPP.relax); H.free = () => { parent.remove(g, sleeve); geo.dispose(); }; return H;
+}
+/* between two poses */
+function fpMix(a, b, k) { return a.map((r, i) => r.map((v, j) => lerp(v, b[i][j], k))); }
+/* the turn that brings the fingers along f and the palm to face n */
+function fpTurn(f, n, out = new THREE.Quaternion()) { const z = v3(...f).normalize().negate(), y = v3(...n).negate(); y.addScaledVector(z, -y.dot(z)).normalize(); return out.setFromRotationMatrix(new THREE.Matrix4().makeBasis(v3().crossVectors(y, z), y, z)); }
+const fpLook = () => (G.mission && G.mission.civHands ? 'civ' : G.allyStyle === 'usmc' ? 'usmc' : 'rok');
+
 /* ---------------- viewmodel ---------------- */
 const VM = { root: new THREE.Group(), g: null, id: null, muzzle: null, mag: null, sy: 0.09, sz: -0.05, sx: 0 };
 vmScene.add(VM.root);
@@ -10974,16 +11098,49 @@ function vmFlashMesh() {
   for (const ry of [0, Math.PI / 2]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.5), VMFLASH_M); s.rotation.set(Math.PI / 2, 0, ry); s.position.z = -0.18; grp.add(s); } // flame tongues along the bore
   grp.visible = false; grp.renderOrder = 10; return grp;
 }
+/* how a hand takes hold: off (from the point held), the way the fingers run and the palm faces (for the right hand; the left is its mirror), the pose */
+const VMHOLD = {
+  grip: { off: [0.031, -0.004, 0.024], f: [-0.16, -0.12, -1], n: [-1, 0.05, -0.12], p: 'pistol' },
+  guard: { off: [0.026, -0.03, 0.012], f: [-0.5, 0.42, -0.8], n: [-0.62, 0.8, 0.1], p: 'under' },
+  tube: { off: [0.045, -0.05, 0.012], f: [-0.5, 0.35, -0.8], n: [-0.6, 0.8, 0.1], p: 'under' },
+  cup: { off: [0.03, -0.012, 0.004], f: [-0.32, -0.1, -1], n: [-1, 0.12, -0.2], p: 'cup' },
+  spade: { off: [0.012, 0.0, 0.03], f: [-0.25, 0.1, -1], n: [-0.9, -0.1, -0.5], p: 'rung' },
+  bino: { off: [0.032, 0.028, -0.02], f: [-0.3, 0.8, -0.62], n: [-1, -0.25, 0.1], p: 'binoc' },
+  mag: { off: [0.034, 0.012, 0.024], f: [-0.2, -0.05, -1], n: [-1, 0.2, -0.15], p: 'mag' },
+  magp: { off: [0.012, 0.0, 0.02], f: [-0.45, 0.2, -0.9], n: [-0.4, 0.9, 0.1], p: 'pinch' },
+  slap: { off: [0.004, -0.032, 0.012], f: [-0.4, 0.1, -1], n: [-0.1, 1, 0.05], p: 'flat' },
+  over: { off: [-0.026, -0.085, 0.004], f: [-0.12, 0.97, -0.2], n: [1, 0.1, 0], p: 'mag' }, /* up from under the receiver to a handle on the far side */
+  rack: { off: [0.036, 0.03, 0.012], f: [-0.95, -0.1, -0.3], n: [-0.1, -1, 0.05], p: 'mag' }, /* across the top of a pistol's slide */
+  palm: { off: [0.022, -0.01, 0.012], f: [0.0, 0.42, -0.9], n: [-1, 0.05, 0], p: 'flat' }, /* the heel of the hand on the bolt catch */
+  bolt: { off: [0.012, 0.03, 0.05], f: [-0.25, -0.3, -1], n: [-0.45, -1, 0.2], p: 'pinch' },
+};
+FPP.cup = [[0.72, 0.8, 0.42, 0.03], [0.82, 0.86, 0.45, 0], [0.88, 0.88, 0.46, 0], [0.94, 0.88, 0.46, -0.03], [0.5, 0.2, 0.45, 0.1, 0.08]];
+FPP.binoc = [[0.62, 0.62, 0.32, 0.04], [0.68, 0.66, 0.34, 0], [0.72, 0.68, 0.34, -0.03], [0.76, 0.68, 0.34, -0.07], [0.75, 0.75, 0.5, 0.15, 0.1]];
+for (const k in VMHOLD) { const h = VMHOLD[k]; h.q = [-1, 1].map((s) => fpTurn([h.f[0] * s, h.f[1], h.f[2]], [h.n[0] * s, h.n[1], h.n[2]])); h.o = [-1, 1].map((s) => v3(h.off[0] * s, h.off[1], h.off[2])); }
+const VMHANDS = {}, _vq = new THREE.Quaternion(), _vo = v3(), _vp = v3();
+/* the two hands on the gun just built (one pair for each kind of soldier, moved from gun to gun) */
+function vmHands(g, w, id, rh, lh) {
+  VM.L = VM.R = null; VM.lh0 = null; if (w.vm === 'aa' || w.vm === 'none') return; const k = fpLook(), H = VMHANDS[k] || (VMHANDS[k] = { l: fpHand(-1, k, g), r: fpHand(1, k, g) }); g.add(H.l.g, H.l.sleeve, H.r.g, H.r.sleeve);
+  const v = w.vm; VM.rk = v === 'binoc' ? 'bino' : v === 'pintle' ? 'spade' : 'grip'; VM.lk = v === 'binoc' ? 'bino' : v === 'pintle' ? 'spade' : v === 'pistol' ? 'cup' : v === 'sam' ? 'tube' : v === 'rpg' || v === 'atgm' ? 'grip' : 'guard';
+  VM.R = H.r; VM.L = H.l; VM.rh0 = rh.clone(); VM.lh0 = lh.clone(); VM.rs = v3(0.2, -0.32, 0.55); VM.ls = v3(-0.26, -0.36, 0.3); VM.magHome = VM.mag ? VM.mag.position.clone() : null; VM.magRot = VM.mag ? VM.mag.rotation.x : 0; VM.la = VM.lb = VM.lk; VM.lt = 0; VM.fing = 0; vmHandPut(VM.L, VM.lh0, VM.lk, VM.lk, 0, VM.ls); vmHandPut(VM.R, VM.rh0, VM.rk, VM.rk, 0, VM.rs);
+}
+/* a hand at a point, between two ways of holding (t); ex: fingers eased open (+) */
+function vmHandPut(H, at, a, b, t, sh, pose) { const A = VMHOLD[a], B = VMHOLD[b], i = H.s > 0 ? 1 : 0; _vq.copy(A.q[i]).slerp(B.q[i], t); _vo.copy(A.o[i]).lerp(B.o[i], t).add(at); H.pose(pose || (t <= 0 || a === b ? FPP[A.p] : t >= 1 ? FPP[B.p] : fpMix(FPP[A.p], FPP[B.p], t))); H.place(_vo, _vq, sh); }
+/* the right hand each frame: the forefinger squeezes, lies along the frame when not shooting, and the hand goes to the bolt after a shot */
+const FPTR = { on: [0.34, 0.95, 0.62, 0.02], off: [0.02, 0.12, 0.06, 0.03] };
+function vmRight(dt, pull, safe) {
+  const w = curW(); VM.fing = damp(VM.fing, pull ? 1 : 0, 34, dt); VM.safe = damp(VM.safe || 0, safe ? 1 : 0, 9, dt); let pose = FPP[VMHOLD[VM.rk].p]; if (VM.rk === 'grip') { const m = pose[0].map((q, i) => lerp(lerp(q, FPTR.on[i], VM.fing), FPTR.off[i], VM.safe)); pose = [m, ...pose.slice(1)]; }
+  if (VM.bolt && P.boltT > 0) { const k = 1 - P.boltT / (w.bolt || 1), t = smooth(clamp(k / 0.2, 0, 1)) * (1 - smooth(clamp((k - 0.8) / 0.2, 0, 1))); VM.bolt.updateMatrix(); _vp.set(0.055, -0.021, 0).applyMatrix4(VM.bolt.matrix).lerp(VM.rh0, 1 - t); vmHandPut(VM.R, _vp, VM.rk, 'bolt', t, VM.rs, fpMix(pose, FPP.pinch, t)); }
+  else vmHandPut(VM.R, VM.rh0, VM.rk, VM.rk, 0, VM.rs, pose);
+}
 function buildViewmodel() {
   if (VM.g) VM.root.remove(VM.g);
   const id = curId(); VM.id = id; const w = WD[id]; if (!w) return;
   const g = new THREE.Group(); VM.g = g; VM.root.add(g);
   const gm = mat('vmgun', { color: 0x3b3e44, rough: 0.5, metal: 0.25 }), gm2 = mat('vmgun2', { color: 0x4a4c44, rough: 0.75, metal: 0.1 });
   const style = G.allyStyle === 'usmc' ? 'usmc' : 'rok';
-  const cv = !!(G.mission && G.mission.civHands); /* a civilian's arms: a dark jacket sleeve and a bare hand */
-  const sleeve = cv ? mat('vmsleevecv', { color: 0x2e3036, rough: 0.95 }) : mat('vmsleeve' + style, { map: style }), glove = cv ? mat('vmskin', { color: 0xc49a7c, rough: 0.7 }) : mat('vmglove', { color: style === 'usmc' ? 0x6b5c40 : 0x2a2b26, rough: 0.9 });
   const add = (w_, h, d, m, x, y, z, rx = 0) => { const me = new THREE.Mesh(boxGeo(w_, h, d), m); me.position.set(x, y, z); me.rotation.x = rx; g.add(me); return me; };
-  VM.muzzle = new THREE.Object3D(); g.add(VM.muzzle); VM.flash = vmFlashMesh(); VM.muzzle.add(VM.flash); VM.flashT = 0; VM.mag = null; VM.extra = null; VM.sx = 0; VM.bolt = null; VM.larm = null; VM.lhand = null; VM.dot = null; VM.dotK = 1; VM.charge = null; VM.slide = null; VM.eye = 0.24; VM.trig = null; VM.recip = null; VM.travel = 0; VM.cycT = 9; VM.cycDur = 0.07; VM.holdOpen = false; VM.rackP = null; VM.rackDz = 0.07; VM.port = null; VM.ejK = null; VM.ejV = null;
+  VM.muzzle = new THREE.Object3D(); g.add(VM.muzzle); VM.flash = vmFlashMesh(); VM.muzzle.add(VM.flash); VM.flashT = 0; VM.mag = null; VM.extra = null; VM.sx = 0; VM.bolt = null; VM.L = null; VM.R = null; VM.dot = null; VM.dotK = 1; VM.charge = null; VM.slide = null; VM.eye = 0.24; VM.trig = null; VM.recip = null; VM.travel = 0; VM.cycT = 9; VM.cycDur = 0.07; VM.holdOpen = false; VM.rackP = null; VM.rackDz = 0.07; VM.port = null; VM.ejK = null; VM.ejV = null;
   let rh = v3(0, -0.07, 0.07), lh = v3(0, -0.04, -0.24);
   const trig = (w_, h, d, m, x, y, z, rx) => { const t = add(w_, h, d, m, x, y, z, rx); t.userData.nomerge = true; VM.trig = t; VM.trigR = rx; return t; }; /* the trigger stays its own part: it moves under the finger */
   const rail = mat('vmk34rail', { color: 0x1d1f22, rough: 0.42, metal: 0.55 }), poly = mat('vmk34poly', { color: 0x26272a, rough: 0.82 }), port = mat('vmk34port', { color: 0x0c0c0d, rough: 0.9 });
@@ -11130,7 +11287,7 @@ function buildViewmodel() {
     const lf = new THREE.Mesh(new THREE.CircleGeometry(0.0165, 20), new THREE.MeshBasicMaterial({ color: 0x7f6a8a, transparent: true, opacity: 0.12, depthWrite: false })); lf.position.set(0, A, zf); g.add(lf);
     const lr = new THREE.Mesh(new THREE.CircleGeometry(0.0165, 20), new THREE.MeshBasicMaterial({ color: 0x88aacc, transparent: true, opacity: 0.05, depthWrite: false })); lr.position.set(0, A, zr); g.add(lr);
     const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0016, 10), basicMat('reddot', 0xff2a1a)); dot.position.set(0, A, zf + 0.001); dot.scale.setScalar((0.25 + 1.25 * (SET.rdot ?? 0.3)) * 1.5); dot.userData.nomerge = true; g.add(dot); VM.dot = dot; VM.dotK = 1.5;
-    VM.recip = ch; VM.travel = 0.075; VM.holdOpen = true; VM.rackP = v3(0.05, 0.045, -0.06); VM.rackDz = 0.02; VM.port = v3(0.034, 0.022, 0.005); VM.ejK = 'r556'; VM.ejV = [1.7, 1.1, 0.2]; /* the K2's handle rides the carrier and stays back on an empty magazine */
+    VM.recip = ch; VM.travel = 0.075; VM.holdOpen = true; VM.rackP = v3(-0.042, -0.02, 0.0); VM.rackDz = 0; VM.port = v3(0.034, 0.022, 0.005); VM.ejK = 'r556'; VM.ejV = [1.7, 1.1, 0.2]; /* the K2's handle rides the carrier and stays back on an empty magazine; the palm hits the bolt catch on its left side */
     VM.sy = A; VM.sz = zr; VM.muzzle.position.set(0, 0.008, w.sup ? -0.8 : -0.71);
     mergeLocal(g); /* some 200 parts drawn as one mesh per material */
   } else if (w.vm === 'sniper') {
@@ -11239,13 +11396,7 @@ function buildViewmodel() {
     VM.sy = 0.17; VM.sz = -0.5; VM.muzzle.position.set(0, -0.12, -1.7); rh = v3(0.2, -0.3, 0.1); lh = v3(-0.2, -0.3, 0.1);
   }
   // arms
-  if (w.vm !== 'aa' && w.vm !== 'none') {
-    const rs = v3(0.2, -0.32, 0.55), ls = v3(-0.26, -0.36, 0.3);
-    limb(g, rh, rs, 0.075, sleeve); VM.larm = limb(g, lh, ls, 0.075, sleeve); VM.larmL = lh.distanceTo(ls);
-    const h1 = new THREE.Mesh(boxGeo(0.06, 0.08, 0.1), glove); h1.position.copy(rh); g.add(h1);
-    const h2 = new THREE.Mesh(boxGeo(0.06, 0.08, 0.1), glove); h2.position.copy(lh); g.add(h2);
-    VM.lhand = h2; VM.lh0 = lh.clone(); VM.ls = ls.clone(); VM.magHome = VM.mag ? VM.mag.position.clone() : null; VM.magRot = VM.mag ? VM.mag.rotation.x : 0;
-  }
+  vmHands(g, w, id, rh, lh);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
   P.lockBack = VM.holdOpen && (P.ammo[id] ? P.ammo[id].mag <= 0 && !w.infinite : false); VM.recipZ = VM.recip ? VM.recip.position.z : 0;
 }
@@ -11275,59 +11426,59 @@ function vmRelease() { if (!VM.recip && !VM.holdOpen) return; P.lockBack = false
    climbing a ladder hand over hand, working a detonator's wiring with cutters, shoving a jammed hatch open, crawling on the
    forearms, bracing on the ground after a blast and brushing the dust off. They live in the viewmodel scene beside the gun,
    which is hidden while they are up. handsSet(mode) shows them (null hides them); HANDS.k is a 0..1 progress some modes use */
+const _hE = new THREE.Euler(), _hP = v3();
 const HANDS_PH_SH = v3(0.13, -0.5, -0.16);
-const HANDS = { g: new THREE.Group(), mode: null, t: 0, k: 0, arms: [] };
+const HANDS = { g: new THREE.Group(), mode: null, t: 0, k: 0, arms: [], sets: {}, look: null };
 vmScene.add(HANDS.g); HANDS.g.visible = false;
-(function buildHands() {
-  const sleeve = mat('hsleeve', { map: 'rok' }), glove = mat('hglove', { color: 0x2a2b26, rough: 0.9 }), steel = mat('hsteel', { color: 0x6a6e72, rough: 0.4, metal: 0.6 }), red = mat('hred', { color: 0xb0231c, rough: 0.6 });
-  for (const s of [-1, 1]) {
-    const arm = new THREE.Group(); HANDS.g.add(arm);
-    const fore = new THREE.Mesh(boxGeo(0.085, 0.085, 1), sleeve); arm.add(fore); // stretched shoulder → wrist each frame
-    const hand = new THREE.Group(); arm.add(hand);
-    hand.add(new THREE.Mesh(boxGeo(0.075, 0.035, 0.09), glove)); // palm
-    for (let f = 0; f < 4; f++) { const fg = new THREE.Mesh(boxGeo(0.015, 0.018, 0.055), glove); fg.position.set(-0.027 + f * 0.018, -0.006, -0.07); hand.add(fg); }
-    const th = new THREE.Mesh(boxGeo(0.02, 0.02, 0.05), glove); th.position.set(s * -0.045, -0.004, -0.03); th.rotation.y = s * 0.6; hand.add(th);
-    let tool = null; if (s > 0) { tool = new THREE.Group(); const j = new THREE.Mesh(boxGeo(0.012, 0.012, 0.07), steel); j.position.z = -0.1; tool.add(j); for (const h of [-1, 1]) { const g = new THREE.Mesh(boxGeo(0.016, 0.016, 0.09), red); g.position.set(h * 0.012, 0, -0.02); g.rotation.y = h * 0.12; tool.add(g); } hand.add(tool); tool.visible = false; }
-    HANDS.arms.push({ s, arm, fore, hand, tool, sh: v3(s * 0.27, -0.5, 0.14), at: v3(), rot: v3() });
-  }
-})();
-function handsSet(mode) { HANDS.mode = mode; HANDS.t = 0; HANDS.k = 0; HANDS.strain = 0; HANDS.target = null; HANDS.g.visible = !!mode; P.hideVM = !!mode; handsLook(G.mission && G.mission.civHands); for (const a of HANDS.arms) if (a.tool) a.tool.visible = mode === 'defuse'; }
-/* a civilian (the revolution missions): dark jacket sleeves and bare hands instead of camo and gloves */
-function handsLook(civ) { if (HANDS.civ === !!civ) return; HANDS.civ = !!civ; const sl = civ ? mat('hsleeveC', { color: 0x2a2c30, rough: 0.9 }) : mat('hsleeve', { map: 'rok' }), gl = civ ? mat('hskin', { color: 0xc49a7c, rough: 0.7 }) : mat('hglove', { color: 0x2a2b26, rough: 0.9 });
-  for (const a of HANDS.arms) { a.fore.material = sl; for (const c of a.hand.children) if (c.isMesh) c.material = gl; } }
+/* one pair of hands for each kind of man: the soldier's gloves, the Marine's, a civilian's bare hands in a dark jacket */
+function handsLook() {
+  const k = fpLook(); if (HANDS.look === k) return; HANDS.look = k;
+  if (!HANDS.sets[k]) HANDS.sets[k] = [-1, 1].map((s) => { const root = new THREE.Group(); HANDS.g.add(root); const h = fpHand(s, k, root); let tool = null; if (s > 0) { tool = fpCutters(); h.g.add(tool.g); }
+    return { s, root, h, tool, sh: v3(s * 0.27, -0.5, 0.14), at: v3(), rot: v3(), p0: v3(), q0: new THREE.Quaternion(), f0: null, q: new THREE.Quaternion() }; });
+  for (const n in HANDS.sets) for (const a of HANDS.sets[n]) a.root.visible = n === k; HANDS.arms = HANDS.sets[k];
+}
+/* side cutters lying across the palm, the jaws out past the forefinger; set(k) closes them */
+function fpCutters() {
+  const steel = mat('hsteel', { color: 0x6a6e72, rough: 0.4, metal: 0.6 }), red = mat('hred', { color: 0xb0231c, rough: 0.6 }), g = new THREE.Group(), H = []; g.position.set(-0.012, -0.03, -0.034); g.rotation.set(0, 0.12, 0);
+  for (const h of [-1, 1]) { const q = new THREE.Group(); q.position.x = -0.045; g.add(q); const a = new THREE.Mesh(new THREE.CapsuleGeometry(0.0062, 0.082, 4, 10), red); a.rotation.z = Math.PI / 2; a.position.set(0.052, 0, h * 0.0095); a.rotation.y = h * 0.1; q.add(a);
+    const j = new THREE.Mesh(new THREE.CylinderGeometry(0.0024, 0.0085, 0.032, 8), steel); j.scale.z = 0.62; j.rotation.z = Math.PI / 2; j.position.set(-0.018, 0, -h * 0.0032); q.add(j); H.push([q, h]); }
+  const pv = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, 0.012, 14), steel); pv.position.x = -0.045; g.add(pv); return { g, set: (k) => { for (const [q, h] of H) q.rotation.y = h * 0.16 * (1 - k); } };
+}
+function handsSet(mode) { const was = HANDS.mode; if (mode || was) handsLook(); if (mode) for (const a of HANDS.arms) { if (was) { a.p0.copy(a.h.g.position); a.q0.copy(a.h.g.quaternion); a.f0 = a.h.cur; } else a.f0 = null; }
+  HANDS.mode = mode; HANDS.t = 0; HANDS.k = 0; HANDS.strain = 0; HANDS.target = null; HANDS.g.visible = !!mode; P.hideVM = !!mode; for (const a of HANDS.arms) if (a.tool) a.tool.g.visible = mode === 'defuse'; }
 function handsUpdate(dt) {
   if (!HANDS.mode) return; const t = (HANDS.t += dt), m = HANDS.mode;
-  for (const a of HANDS.arms) { const s = a.s, at = a.at, r = a.rot; let ph;
+  for (const a of HANDS.arms) { const s = a.s, at = a.at, r = a.rot; let ph, po = FPP.relax;
     if (m === 'ladder') { // hand over hand on the rails: one reaches as the other pulls down; dir -1 climbs down
-      ph = t * 2.2 * (HANDS.dir || 1) + (s > 0 ? Math.PI : 0); const up = 0.5 + 0.5 * Math.sin(ph); at.set(s * 0.17, -0.22 + up * 0.32, -0.32); r.set(0.25, 0, s * -0.15); }
+      ph = t * 2.2 * (HANDS.dir || 1) + (s > 0 ? Math.PI : 0); const up = 0.5 + 0.5 * Math.sin(ph); at.set(s * 0.17, -0.22 + up * 0.32, -0.32 - Math.max(0, Math.cos(ph)) * -0.02); r.set(1.05, s * 0.12, s * -0.2); po = fpMix(FPP.rung, FPP.open, clamp(Math.cos(ph) * (HANDS.dir || 1) * 1.4 - 0.2, 0, 0.85)); } /* open on the way to the next rung, closed as it takes the weight */
     else if (m === 'defuse') { // left hand steadies the detonator, right works the cutters into the loom; at the end the snip
-      if (s < 0) { at.set(-0.09, -0.2 + Math.sin(t * 1.3) * 0.005, -0.36); r.set(-0.2, 0.3, 0.2); }
-      else { const snip = HANDS.k > 0.92 ? Math.min(1, (HANDS.k - 0.92) / 0.08) : 0; at.set(0.07 + Math.sin(t * 3.1) * 0.012, -0.17 + Math.sin(t * 4.7) * 0.01 - snip * 0.03, -0.34 + Math.sin(t * 2.3) * 0.015); r.set(-0.1, -0.4, -0.5 + snip * 0.4); } }
+      if (s < 0) { at.set(-0.1, -0.135 + Math.sin(t * 1.3) * 0.004, -0.38); r.set(-0.2, 0.3, 0.2); po = fpMix(FPP.reach, FPP.relax, 0.45); }
+      else { const snip = HANDS.k > 0.92 ? Math.min(1, (HANDS.k - 0.92) / 0.08) : 0; at.set(0.07 + Math.sin(t * 3.1) * 0.012, -0.125 + Math.sin(t * 4.7) * 0.007 - snip * 0.015, -0.37 + Math.sin(t * 2.3) * 0.015); r.set(-0.1, 0.35, 0.35 + snip * 0.12); const w = 0.5 + 0.5 * Math.sin(t * 3.7), cl = Math.max(snip, 0.35 * w); po = fpMix(FPP.tool, FPP.fist, cl * 0.4); a.tool.set(cl); } }
     else if (m === 'push') { // both hands flat on the hatch above, shoving; it gives at k → 1
-      const shove = Math.max(0, Math.sin(t * 7)) * 0.025 * (1 - HANDS.k); at.set(s * 0.15, 0.1 + HANDS.k * 0.18 + shove, -0.28); r.set(-1.3, 0, s * 0.1); }
+      const shove = Math.max(0, Math.sin(t * 7)) * 0.025 * (1 - HANDS.k); at.set(s * 0.15, 0.1 + HANDS.k * 0.18 + shove, -0.28); r.set(1.35, 0, s * -0.1); po = FPP.flat; }
     else if (m === 'crawl') { // forearms down, one hand reaching forward to pull while the other drags back
-      ph = t * 2.6 + (s > 0 ? Math.PI : 0); const reach = 0.5 + 0.5 * Math.sin(ph); at.set(s * 0.19, -0.17 + Math.max(0, Math.cos(ph)) * 0.04, -0.36 - reach * 0.2); r.set(0.5, 0, s * 0.3); }
+      ph = t * 2.6 + (s > 0 ? Math.PI : 0); const reach = 0.5 + 0.5 * Math.sin(ph); at.set(s * 0.19, -0.17 + Math.max(0, Math.cos(ph)) * 0.04, -0.36 - reach * 0.2); r.set(0.32, s * 0.2, s * 0.22); po = fpMix(FPP.reach, FPP.fist, clamp(0.75 - reach * 0.75, 0, 0.62)); }
     else if (m === 'clap') { // applause: palms meet in front of the chest, the rhythm loose and a little uneven, HANDS.k = how hard
-      const beat = t * 4.6 + Math.sin(t * 1.3) * 0.4, c = Math.pow(Math.abs(Math.cos(beat)), 3); at.set(s * (0.035 + 0.09 * (1 - c)), -0.2 + Math.sin(t * 0.9) * 0.01 + (HANDS.k || 0) * 0.06, -0.34); r.set(0.1, s * -1.35, s * 0.15); }
+      const beat = t * 4.6 + Math.sin(t * 1.3) * 0.4, c = Math.pow(Math.abs(Math.cos(beat)), 3); at.set(s * (0.024 + 0.09 * (1 - c)), -0.17 + Math.sin(t * 0.9) * 0.01 + (HANDS.k || 0) * 0.06, -0.34); r.set(0.75, s * 0.28, s * 1.42); po = fpMix(FPP.flat, FPP.relax, 0.3 * (1 - c)); }
     else if (m === 'rope') { // rappelling: the guide hand up on the rope in front, the brake hand down by the hip; HANDS.k opens the brake (the rope runs) and the hand swings out
-      const k = HANDS.k || 0; if (s < 0) { at.set(-0.05, -0.06 + Math.sin(t * 1.7) * 0.006, -0.34); r.set(-0.9, 0.2, 0.5); } else { at.set(0.1 + k * 0.08, -0.36 + k * 0.05, -0.26 + k * 0.04); r.set(-1.2 + k * 0.5, -0.3, -0.4 - k * 0.3); } }
+      const k = HANDS.k || 0; if (s < 0) { at.set(-0.05, -0.06 + Math.sin(t * 1.7) * 0.006, -0.34); r.set(0.55, -0.1, 1.2); po = FPP.rung; } else { at.set(0.1 + k * 0.08, -0.36 + k * 0.05, -0.26 + k * 0.04); r.set(-0.5 + k * 0.4, 0.3, -1.1 - k * 0.2); po = fpMix(FPP.rung, FPP.relax, k * 0.55); } }
     else if (m === 'grip') { // a lever in front: the right hand closed round it, pulling down and back as HANDS.k goes 0 → 1 (HANDS.strain shakes it); the left flat on the plate beside it
       const k = HANDS.k || 0, st = (HANDS.strain || 0) * Math.sin(t * 31) * 0.006;
-      if (s < 0) { at.set(-0.17, -0.05 + st * 0.5, -0.42); r.set(1.45, 0, 0.12); } else { if (HANDS.target) at.copy(HANDS.target).add(v3(st, 0, 0)); else at.set(0.1 + st, -0.12 - k * 0.13, -0.37 + k * 0.08); r.set(0.15 + k * 0.35, 0, -1.45); } } /* HANDS.target: where the grip is in the viewmodel's space (a mission puts it on a lever in the world) */
+      if (s < 0) { at.set(-0.17, -0.05 + st * 0.5, -0.42); r.set(1.45, 0, 0.12); po = FPP.flat; } else { po = FPP.rung; if (HANDS.target) at.copy(HANDS.target).add(v3(st, 0, 0)); else at.set(0.1 + st, -0.12 - k * 0.13, -0.37 + k * 0.08); r.set(0.15 + k * 0.35, 0, -1.45); } } /* HANDS.target: where the grip is in the viewmodel's space (a mission puts it on a lever in the world) */
     else if (m === 'shove') { // both palms flat on a door in front, shoving: HANDS.k is how far it has gone
-      const k = HANDS.k || 0, j = Math.max(0, Math.sin(t * 8)) * 0.02 * (1 - k); at.set(s * 0.16, -0.09 + Math.sin(t * 2 + s) * 0.004, -0.4 - k * 0.14 - j); r.set(1.5, 0, s * -0.12); }
+      const k = HANDS.k || 0, j = Math.max(0, Math.sin(t * 8)) * 0.02 * (1 - k); at.set(s * 0.16, -0.09 + Math.sin(t * 2 + s) * 0.004, -0.4 - k * 0.14 - j); r.set(1.42, 0, s * -0.12); po = FPP.flat; }
     else if (m === 'reach') { // one hand out for someone to grab, the other on the floor
-      if (s < 0) { at.set(-0.15, -0.2, -0.38); r.set(1.1, 0, 0.2); } else { const k = HANDS.k || 0; at.set(0.05, -0.06 + k * 0.03, -0.46 - k * 0.06 + Math.sin(t * 5) * 0.006); r.set(0.4, 0, -0.5); } }
+      if (s < 0) { at.set(-0.15, -0.2, -0.38); r.set(0.35, 0.15, 0.1); po = FPP.flat; } else { const k = HANDS.k || 0; at.set(0.05, -0.06 + k * 0.03, -0.46 - k * 0.06 + Math.sin(t * 5) * 0.006); r.set(0.4, 0, -0.75); po = fpMix(FPP.relax, FPP.reach, k); } }
     else if (m === 'floor') { // knocked flat: both palms planted wide on the floor; HANDS.k pushes up (elbows lock, the arms tremble with the effort), HANDS.strain shakes them
       const k = HANDS.k || 0, tr = (0.004 + (HANDS.strain || 0) * 0.008) * Math.sin(t * 23 + s * 2) * k, sp = s * (0.27 - k * 0.04);
-      at.set(sp + tr, -0.27 + k * 0.07 + tr * 0.5, -0.36 - k * 0.04 + (s > 0 ? 0.03 : 0)); r.set(1.35 - k * 0.15, s * -0.15, s * 0.45); }
+      at.set(sp + tr, -0.27 + k * 0.07 + tr * 0.5, -0.36 - k * 0.04 + (s > 0 ? 0.03 : 0)); r.set(0.55 - k * 0.1, s * 0.18, s * 0.08); po = FPP.flat; }
     else if (m === 'phone') { /* a phone held up to read: the right hand behind it, the left forefinger tapping (epPhone fills HANDS.phone) */
-      const F = HANDS.phone; if (!F) { at.set(s * 0.2, -0.6, -0.2); r.set(0, 0, 0); } else if (s > 0) { at.copy(F.grip); r.copy(F.gripR); } else if (F.tap) { at.copy(F.tap); r.copy(F.tapR); } else { at.set(-0.16, -0.36, -0.22); r.set(0.6, 0, 0.4); } }
+      const F = HANDS.phone; if (!F) { at.set(s * 0.2, -0.6, -0.2); r.set(0, 0, 0); } else if (s > 0) { at.copy(F.grip); r.copy(F.gripR); po = FPP.phone; } else if (F.tap) { at.copy(F.tap); r.copy(F.tapR); po = FPP.point; } else { at.set(-0.16, -0.36, -0.22); r.set(0.6, 0, 0.4); } }
     else if (m === 'brace') { // after a blast: a hand on the ground, the other brushing dust off the sleeve, then pushing up
-      if (s < 0) { at.set(-0.15, -0.2 + HANDS.k * 0.06, -0.38); r.set(1.1, 0, 0.2); } else { const b = Math.sin(t * 9) * 0.06 * (1 - HANDS.k); at.set(0.06 + b, -0.15, -0.34); r.set(0.2, -0.6, -0.6); } }
-    // place the hand and stretch the sleeve from the shoulder to the wrist
-    a.hand.position.copy(at); a.hand.rotation.set(r.x, r.y, r.z);
-    const sh = m === 'phone' && s > 0 ? HANDS_PH_SH : a.sh; /* a phone held up: the forearm comes up from below, not across the screen */ const d = v3().subVectors(at, sh), L = d.length(); a.fore.position.copy(sh).addScaledVector(d, 0.5); a.fore.scale.set(1, 1, L); a.fore.quaternion.setFromUnitVectors(v3(0, 0, 1), d.normalize()); }
+      if (s < 0) { at.set(-0.15, -0.2 + HANDS.k * 0.06, -0.38); r.set(0.4, 0.15, 0.1); po = FPP.flat; } else { const b = Math.sin(t * 9) * 0.06 * (1 - HANDS.k); at.set(0.06 + b, -0.15, -0.34); r.set(0.2, 0.6, 0.35); po = fpMix(FPP.open, FPP.relax, 0.4); } }
+    // place the hand, its sleeve running back to the shoulder; it eases over from where the last scene left it, or comes up from below
+    a.q.setFromEuler(_hE.set(r.x, r.y, r.z)); _hP.copy(at); const e = t < 0.3 ? smooth(t / 0.3) : 1; if (e < 1) { if (a.f0) { _hP.copy(a.p0).lerp(at, e); a.q.slerp(a.q0, 1 - e); po = fpMix(a.f0, po, e); } else { _hP.y -= 0.3 * (1 - e); _hP.z += 0.06 * (1 - e); } }
+    a.h.pose(po); a.h.place(_hP, a.q, m === 'phone' && s > 0 ? HANDS_PH_SH : a.sh); /* a phone held up: the forearm comes up from below, not across the screen */ }
 }
 
 /* ---------------- input ---------------- */
@@ -11551,16 +11702,20 @@ function updateWeapon(dt) {
   // crouch tilt
   rz += P.crouch * 0.03 * (1 - ads);
   // reload anim
-  const lhT = VM.lh0 ? _lh.copy(VM.lh0) : null; VM.inRack = false;
+  const lhT = VM.lh0 ? _lh.copy(VM.lh0) : null; VM.inRack = false; let la = VM.lk, lb = VM.lk, lt = 0, lp = null; /* the left hand goes from one hold (la) to another (lb) */
   if (P.reloadT > 0) {
     const k = 1 - P.reloadT / P.reloadDur, empty = P.reloadEmpty;
     // gun tilts toward the support hand, then back
     const tilt = smooth(clamp(k / 0.12, 0, 1)) * (1 - smooth(clamp((k - 0.86) / 0.14, 0, 1)));
-    rx += -0.22 * tilt; rz += 0.5 * tilt; py -= 0.04 * tilt; px -= 0.02 * tilt; ry += 0.12 * tilt;
+    if (w.vm === 'rifle' || w.vm === 'sniper' || w.vm === 'pistol') { const pi = w.vm === 'pistol', ch = empty && !pi && w.vm !== 'sniper' ? smooth(clamp((k - 0.68) / 0.08, 0, 1)) : 0; /* brought up in front of the face, the magazine well rolled round to where we can see the hand work; rolled back level to reach the charging handle */
+      rx += (pi ? 0.3 : 0.24) * tilt * (1 - 0.5 * ch); ry += (pi ? 0.2 : 0.3) * tilt; rz -= (pi ? 0.35 : 0.5) * tilt * (1 - 1.1 * ch); py += (pi ? 0.07 : 0.055) * tilt; px -= (pi ? 0.03 : 0.035) * tilt; pz -= 0.02 * tilt; }
+    else { rx += -0.22 * tilt; rz += 0.5 * tilt; py -= 0.04 * tilt; px -= 0.02 * tilt; ry += 0.12 * tilt; }
     if (VM.mag && VM.magHome && lhT && (w.vm === 'rifle' || w.vm === 'pistol' || w.vm === 'sniper')) {
       const mh = VM.magHome, under = _lh2.set(mh.x - 0.01, mh.y - 0.06, mh.z + 0.02), low = _lh3.set(mh.x - 0.08, mh.y - 0.42, mh.z + 0.18);
       const seg = (a, b) => smooth(clamp((k - a) / (b - a), 0, 1));
       // 0-.14 hand to mag · .14-.3 pull & drop · .3-.48 fetch new · .48-.64 insert · .64-.7 slap · .7-.86 charge (empty) / return
+      const mk = w.vm === 'pistol' ? 'magp' : 'mag', rk = !VM.rackP || w.vm === 'pistol' ? 'rack' : VM.rackP.x > 0 ? 'over' : 'palm'; if (k < 0.64) { la = VM.lk; lb = mk; lt = k < 0.14 ? seg(0, 0.14) : 1; const o = k < 0.14 ? Math.sin(seg(0, 0.14) * Math.PI) : k > 0.27 && k < 0.48 ? Math.sin(clamp((k - 0.27) / 0.13, 0, 1) * Math.PI) : 0; if (o > 0) lp = fpMix(k < 0.14 ? fpMix(FPP[VMHOLD[la].p], FPP[VMHOLD[mk].p], lt) : FPP[VMHOLD[mk].p], FPP.open, o); } else if (k < 0.7) { la = mk; lb = 'slap'; lt = seg(0.64, 0.665); }
+      else if (empty && w.vm !== 'sniper') { la = k < 0.84 ? 'slap' : rk; lb = k < 0.84 ? rk : VM.lk; lt = k < 0.84 ? seg(0.7, 0.78) : seg(0.84, 1); } else { la = 'slap'; lb = VM.lk; lt = seg(0.7, 0.9); }
       if (k < 0.14) lhT.lerp(under, seg(0, 0.14));
       else if (k < 0.3) { lhT.copy(under).lerp(low, seg(0.14, 0.3)); VM.mag.position.copy(mh).add(_lh4.set(-0.01, -0.42 * seg(0.14, 0.3), 0.18 * seg(0.14, 0.3))); VM.mag.rotation.x = VM.magRot + 0.6 * seg(0.14, 0.3); }
       else if (k < 0.48) { lhT.copy(low); VM.mag.visible = k > 0.38; VM.mag.position.copy(mh).add(_lh4.set(-0.07, -0.36, 0.16)); VM.mag.rotation.x = VM.magRot + 0.3; }
@@ -11570,7 +11725,7 @@ function updateWeapon(dt) {
         if (empty && w.vm !== 'sniper') { const cp = VM.rackP ? _lh2.copy(VM.rackP) : _lh2.set(w.vm === 'pistol' ? 0 : -0.05, w.vm === 'pistol' ? 0.05 : 0.04, w.vm === 'pistol' ? 0.06 : 0.08); const q1 = seg(0.7, 0.78), q2 = seg(0.78, 0.84), q3 = seg(0.84, 1); lhT.copy(under).lerp(cp, q1); lhT.z += VM.rackDz * q2 * (1 - q3); VM.inRack = q3 <= 0; VM.rackQ = q2; if (q3 > 0) lhT.copy(cp).lerp(VM.lh0, q3); if (q2 > 0.9 && !P.racked) { P.racked = true; SFX.click(); vmRelease(); } }
         else lhT.copy(under).lerp(VM.lh0, seg(0.7, 0.9)); }
     }
-    if (VM.mag && w.vm === 'rpg') { VM.mag.visible = k > 0.5; if (lhT) { const q = clamp((k - 0.15) / 0.35, 0, 1); lhT.lerp(_lh2.set(0.05, -0.35, -0.7), Math.sin(q * Math.PI) * (k < 0.5 ? 1 : 0)); if (k > 0.5) { const q2 = smooth(clamp((k - 0.5) / 0.3, 0, 1)); VM.mag.position.set(0, -0.25 * (1 - q2), -0.74 - 0.15 * (1 - q2)); lhT.copy(_lh2.set(0.02, -0.08, -0.74)).lerp(VM.lh0, smooth(clamp((k - 0.8) / 0.2, 0, 1))); } } }
+    if (VM.mag && w.vm === 'rpg') { VM.mag.visible = k > 0.5; if (lhT) { la = VM.lk; lb = 'tube'; lt = smooth(clamp(k / 0.2, 0, 1)) * (1 - smooth(clamp((k - 0.8) / 0.2, 0, 1))); const q = clamp((k - 0.15) / 0.35, 0, 1); lhT.lerp(_lh2.set(0.05, -0.35, -0.7), Math.sin(q * Math.PI) * (k < 0.5 ? 1 : 0)); if (k > 0.5) { const q2 = smooth(clamp((k - 0.5) / 0.3, 0, 1)); VM.mag.position.set(0, -0.25 * (1 - q2), -0.74 - 0.15 * (1 - q2)); lhT.copy(_lh2.set(0.02, -0.08, -0.74)).lerp(VM.lh0, smooth(clamp((k - 0.8) / 0.2, 0, 1))); } } }
   } else { P.slapped = false; P.racked = false; if (VM.mag) { VM.mag.visible = w.vm === 'rpg' ? st.mag > 0 : true; if (VM.magHome) { VM.mag.position.copy(VM.magHome); VM.mag.rotation.x = VM.magRot; } else if (w.vm === 'rpg') VM.mag.position.set(0, 0, -0.74); } }
   // the action: carrier / slide back and forward with each shot, held back when empty, pulled with the hand when charging
   if (VM.recip) { VM.cycT += dt; const t = VM.cycT / VM.cycDur; let b = t < 1 ? (t < 0.35 ? smooth(t / 0.35) : 1 - smooth((t - 0.35) / 0.65)) : 0; if (P.lockBack) b = 1;
@@ -11580,7 +11735,7 @@ function updateWeapon(dt) {
   vmBrass(dt);
   // bolt action cycling after each shot
   if (VM.bolt) { const bk = P.boltT > 0 ? 1 - P.boltT / (w.bolt || 1) : 1; if (P.boltT > 0 && bk > 0.48 && !VM.boltEj) { VM.boltEj = true; vmEject(); } if (P.boltT <= 0) VM.boltEj = false; const pull = bk < 0.25 ? 0 : bk < 0.75 ? Math.sin((bk - 0.25) / 0.5 * Math.PI) : 0; VM.bolt.position.z = 0.08 + 0.09 * pull; VM.bolt.rotation.z = 1.2 * Math.min(1, Math.sin(Math.min(1, bk / 0.8) * Math.PI) * 1.6) * (P.boltT > 0 ? 1 : 0); if (P.boltT > 0) { rz += 0.12 * Math.sin(bk * Math.PI); py -= 0.02 * Math.sin(bk * Math.PI); } }
-  if (VM.larm && lhT) { const d = _lh2.subVectors(lhT, VM.ls); const L = d.length(); VM.larm.position.copy(VM.ls).add(lhT).multiplyScalar(0.5); VM.larm.quaternion.setFromUnitVectors(_lh3.set(0, 0, 1), d.normalize()); VM.larm.scale.z = L / VM.larmL; VM.lhand.position.copy(lhT); }
+  if (VM.L && lhT) { vmHandPut(VM.L, lhT, la, lb, lt, VM.ls, lp); vmRight(dt, ctl && MS.l && !P.sprinting && P.switchT <= 0 && P.reloadT <= 0, P.sprinting || P.reloadT > 0 || P.switchT > 0); }
   if (P.switchT > 0) { const k = P.switchT > 0.22 ? (0.45 - P.switchT) / 0.23 : P.switchT / 0.22; py -= 0.35 * smooth(clamp(k, 0, 1)); rx -= 0.6 * smooth(clamp(k, 0, 1)); }
   if (P.throwT > 0) { const k = 1 - P.throwT / 0.7; const e = Math.sin(k * Math.PI); py -= 0.25 * e; rx -= 0.5 * e; }
   if (P.meleeT > 0) { const k = 1 - P.meleeT / 0.45; const e = Math.sin(k * Math.PI); px -= 0.12 * e; pz -= 0.15 * e; ry += 0.9 * e; rz -= 0.4 * e; }
@@ -13482,8 +13637,9 @@ async function startMission(idx, phase = 0, keepSub = false) {
     /* one soldier of each kind built now, under the black: their templates and shaders are ready before the first wave (the first enemy of a mission otherwise cost half a second) */
     { const f = m.foe || 'mix', kinds = [[G.allyStyle || 'rok', {}], [G.allyStyle || 'rok', { heavy: true }]];
       for (const st of f === 'cn' ? ['enemy'] : f === 'ru' ? ['enemy2'] : ['enemy', 'enemy2']) kinds.push([st, { armband: true }], [st, { armband: true, heavy: true }]);
+      if (G.allyStyle === 'usmc') for (const t in FTONE) kinds.push(['usmc', { skin: FTONE[t] }], ['usmc', { skin: FTONE[t], heavy: true }]); if (f !== 'cn') { const t = { skin: FTONE.L, armband: true }; kinds.push(['enemy2', t], ['enemy2', { ...t, heavy: true }]); }
       const civs = m.act === 0 ? [...RV_CLOTH, ...RV_HANBOK] : ['m7', 'm10'].includes(m.id) ? CIV_COL : []; /* everyone in the crowds too: a coat or a head made mid-mission cost 10-30 ms each */
-      facesReady([...new Set(kinds.map(([st]) => (st.startsWith('enemy') ? 'foe' : 'rok'))), ...(civs.length ? ['civ'] : [])]); for (const c of civs) kinds.push(['rok', { civ: c, unarmed: true }]);
+      facesReady([...new Set(kinds.map(([st]) => faceKind(st))), ...(civs.length ? ['civ'] : [])]); for (const c of civs) kinds.push(['rok', { civ: c, unarmed: true }]);
       if (m.id === 'm7') for (const st of ['enemy', 'enemy2']) kinds.push([st, {}]);
       const tmp = kinds.map(([st, o]) => { try { const sm = makeSoldierMesh(st, o); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); return sm.root; } catch (e) { return null; } });
       try { const sm = makeSoldierMesh(...kinds[0]); solChar(sm.root); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); tmp.push(sm.root); } catch (e) { /* a man on fire: his scorched body's program ready before the first one burns */ }
@@ -22443,7 +22599,7 @@ defMission({
           for (let i = 0; i < 8; i++) { const pnl = new THREE.Mesh(new THREE.BoxGeometry(rand(0.2, 0.5), rand(0.15, 0.35), 0.05), mat('tpanel', { color: 0x3a3c34 })); pnl.position.set(rand(-1.1, 1.1), rand(0.6, 1.6), -1.45); room.add(pnl); const led = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.02), basicMat(pick(['led1', 'led2']), pick([0x40ff60, 0xffb030]))); led.position.copy(pnl.position).add(v3(rand(-0.1, 0.1), 0, 0.04)); room.add(led); }
           const [red, hatchLight] = G.turretL; red.intensity = 1.4; red.position.copy(room.position).add(v3(1.0, 1.9, -1.2)); /* hung in the world dark since the mission was built: a new lamp here rebuilt every material (1.8 s of black) */
           hatchLight.intensity = 3.5; hatchLight.position.copy(room.position).add(v3(0, 3.5, 0)); hatchLight.target.position.copy(room.position);
-          const wolf = makeSoldierMesh('enemy2', { unarmed: true }); wolf.root.position.set(0, -0.25, -0.5); wolf.root.rotation.y = Math.PI; wolf.legL.visible = wolf.legR.visible = false; room.add(wolf.root);
+          const wolf = makeSoldierMesh('enemy2', { unarmed: true, face: faceOf('볼코프') }); wolf.root.position.set(0, -0.25, -0.5); wolf.root.rotation.y = Math.PI; wolf.legL.visible = wolf.legR.visible = false; room.add(wolf.root);
           const coat = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.32), mat('greatcoat', { color: 0x3c3a34 })); coat.position.set(0, 0.3, 0); wolf.torso.add(coat);
           const pistol = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.12, 0.18), mat('gunM', { color: 0x1a1b1c })); pistol.position.set(0, -0.32, -0.08); wolf.elR.add(pistol);
           wolf.head.rotation.x = 0.75; wolf.armR.rotation.set(0.2, 0, 0.1); wolf.elR.rotation.set(0.3, 0, 0);

@@ -52,8 +52,8 @@ function bgPatch(m, U) {
    with the joint it hangs from; everything but the see-through insignia kept, face included */
 function bgTemplate(style, ak, v = 0, o = {}) {
   const arm = o.armband ?? style.startsWith('enemy'), key = style + (ak ? '|ak' : '') + '|' + v + (arm ? '|a' : '') + (o.heavy ? '|h' : '') + (o.lite ? '|l' : '') + (o.aim ? '|aim' : ''); let t = BG.tpl.get(key); if (t && t.tok === G.token) return t;
-  const m = buildSoldierMesh(style, { _tpl: true, raw: true, lite: !!o.lite, armband: arm, ak, heavy: !!o.heavy });
-  if (!o.lite) soldierFace(m, randomFace(style.startsWith('enemy') ? 'foe' : 'rok'), true); /* (lite: far Actors, no face or small kit) */ /* a real face (nose, brows, eyes, jaw), one per look variant */
+  const bf = randomFace(faceKind(style)), m = buildSoldierMesh(style, { _tpl: true, raw: true, skin: FTONE[bf.tone], lite: !!o.lite, armband: arm, ak, heavy: !!o.heavy });
+  if (!o.lite) soldierFace(m, bf, true); /* (lite: far Actors, no face or small kit) */ /* a real face (nose, brows, eyes, jaw), one per look variant */
   for (let i = 0; i < 6; i++) poseSoldier(m, o.aim ? { moving: false, speed: 0, crouch: 0, aim: 1, walk: 0, pitch: 0 } : { moving: true, speed: 3, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1); /* aim: rifle at the shoulder (far Actors in a fight) */
   for (const g of [m.legL, m.legR, m.kneeL, m.kneeR, m.torso]) g.rotation.set(0, 0, 0); m.hips.position.y = 0.95; m.root.updateMatrixWorld(true);
   const wp = (o) => o.getWorldPosition(v3()), det = new Set(o.lite ? m.det : []);

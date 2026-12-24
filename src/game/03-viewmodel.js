@@ -17,16 +17,49 @@ function vmFlashMesh() {
   for (const ry of [0, Math.PI / 2]) { const s = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.5), VMFLASH_M); s.rotation.set(Math.PI / 2, 0, ry); s.position.z = -0.18; grp.add(s); } // flame tongues along the bore
   grp.visible = false; grp.renderOrder = 10; return grp;
 }
+/* how a hand takes hold: off (from the point held), the way the fingers run and the palm faces (for the right hand; the left is its mirror), the pose */
+const VMHOLD = {
+  grip: { off: [0.031, -0.004, 0.024], f: [-0.16, -0.12, -1], n: [-1, 0.05, -0.12], p: 'pistol' },
+  guard: { off: [0.026, -0.03, 0.012], f: [-0.5, 0.42, -0.8], n: [-0.62, 0.8, 0.1], p: 'under' },
+  tube: { off: [0.045, -0.05, 0.012], f: [-0.5, 0.35, -0.8], n: [-0.6, 0.8, 0.1], p: 'under' },
+  cup: { off: [0.03, -0.012, 0.004], f: [-0.32, -0.1, -1], n: [-1, 0.12, -0.2], p: 'cup' },
+  spade: { off: [0.012, 0.0, 0.03], f: [-0.25, 0.1, -1], n: [-0.9, -0.1, -0.5], p: 'rung' },
+  bino: { off: [0.032, 0.028, -0.02], f: [-0.3, 0.8, -0.62], n: [-1, -0.25, 0.1], p: 'binoc' },
+  mag: { off: [0.034, 0.012, 0.024], f: [-0.2, -0.05, -1], n: [-1, 0.2, -0.15], p: 'mag' },
+  magp: { off: [0.012, 0.0, 0.02], f: [-0.45, 0.2, -0.9], n: [-0.4, 0.9, 0.1], p: 'pinch' },
+  slap: { off: [0.004, -0.032, 0.012], f: [-0.4, 0.1, -1], n: [-0.1, 1, 0.05], p: 'flat' },
+  over: { off: [-0.026, -0.085, 0.004], f: [-0.12, 0.97, -0.2], n: [1, 0.1, 0], p: 'mag' }, /* up from under the receiver to a handle on the far side */
+  rack: { off: [0.036, 0.03, 0.012], f: [-0.95, -0.1, -0.3], n: [-0.1, -1, 0.05], p: 'mag' }, /* across the top of a pistol's slide */
+  palm: { off: [0.022, -0.01, 0.012], f: [0.0, 0.42, -0.9], n: [-1, 0.05, 0], p: 'flat' }, /* the heel of the hand on the bolt catch */
+  bolt: { off: [0.012, 0.03, 0.05], f: [-0.25, -0.3, -1], n: [-0.45, -1, 0.2], p: 'pinch' },
+};
+FPP.cup = [[0.72, 0.8, 0.42, 0.03], [0.82, 0.86, 0.45, 0], [0.88, 0.88, 0.46, 0], [0.94, 0.88, 0.46, -0.03], [0.5, 0.2, 0.45, 0.1, 0.08]];
+FPP.binoc = [[0.62, 0.62, 0.32, 0.04], [0.68, 0.66, 0.34, 0], [0.72, 0.68, 0.34, -0.03], [0.76, 0.68, 0.34, -0.07], [0.75, 0.75, 0.5, 0.15, 0.1]];
+for (const k in VMHOLD) { const h = VMHOLD[k]; h.q = [-1, 1].map((s) => fpTurn([h.f[0] * s, h.f[1], h.f[2]], [h.n[0] * s, h.n[1], h.n[2]])); h.o = [-1, 1].map((s) => v3(h.off[0] * s, h.off[1], h.off[2])); }
+const VMHANDS = {}, _vq = new THREE.Quaternion(), _vo = v3(), _vp = v3();
+/* the two hands on the gun just built (one pair for each kind of soldier, moved from gun to gun) */
+function vmHands(g, w, id, rh, lh) {
+  VM.L = VM.R = null; VM.lh0 = null; if (w.vm === 'aa' || w.vm === 'none') return; const k = fpLook(), H = VMHANDS[k] || (VMHANDS[k] = { l: fpHand(-1, k, g), r: fpHand(1, k, g) }); g.add(H.l.g, H.l.sleeve, H.r.g, H.r.sleeve);
+  const v = w.vm; VM.rk = v === 'binoc' ? 'bino' : v === 'pintle' ? 'spade' : 'grip'; VM.lk = v === 'binoc' ? 'bino' : v === 'pintle' ? 'spade' : v === 'pistol' ? 'cup' : v === 'sam' ? 'tube' : v === 'rpg' || v === 'atgm' ? 'grip' : 'guard';
+  VM.R = H.r; VM.L = H.l; VM.rh0 = rh.clone(); VM.lh0 = lh.clone(); VM.rs = v3(0.2, -0.32, 0.55); VM.ls = v3(-0.26, -0.36, 0.3); VM.magHome = VM.mag ? VM.mag.position.clone() : null; VM.magRot = VM.mag ? VM.mag.rotation.x : 0; VM.la = VM.lb = VM.lk; VM.lt = 0; VM.fing = 0; vmHandPut(VM.L, VM.lh0, VM.lk, VM.lk, 0, VM.ls); vmHandPut(VM.R, VM.rh0, VM.rk, VM.rk, 0, VM.rs);
+}
+/* a hand at a point, between two ways of holding (t); ex: fingers eased open (+) */
+function vmHandPut(H, at, a, b, t, sh, pose) { const A = VMHOLD[a], B = VMHOLD[b], i = H.s > 0 ? 1 : 0; _vq.copy(A.q[i]).slerp(B.q[i], t); _vo.copy(A.o[i]).lerp(B.o[i], t).add(at); H.pose(pose || (t <= 0 || a === b ? FPP[A.p] : t >= 1 ? FPP[B.p] : fpMix(FPP[A.p], FPP[B.p], t))); H.place(_vo, _vq, sh); }
+/* the right hand each frame: the forefinger squeezes, lies along the frame when not shooting, and the hand goes to the bolt after a shot */
+const FPTR = { on: [0.34, 0.95, 0.62, 0.02], off: [0.02, 0.12, 0.06, 0.03] };
+function vmRight(dt, pull, safe) {
+  const w = curW(); VM.fing = damp(VM.fing, pull ? 1 : 0, 34, dt); VM.safe = damp(VM.safe || 0, safe ? 1 : 0, 9, dt); let pose = FPP[VMHOLD[VM.rk].p]; if (VM.rk === 'grip') { const m = pose[0].map((q, i) => lerp(lerp(q, FPTR.on[i], VM.fing), FPTR.off[i], VM.safe)); pose = [m, ...pose.slice(1)]; }
+  if (VM.bolt && P.boltT > 0) { const k = 1 - P.boltT / (w.bolt || 1), t = smooth(clamp(k / 0.2, 0, 1)) * (1 - smooth(clamp((k - 0.8) / 0.2, 0, 1))); VM.bolt.updateMatrix(); _vp.set(0.055, -0.021, 0).applyMatrix4(VM.bolt.matrix).lerp(VM.rh0, 1 - t); vmHandPut(VM.R, _vp, VM.rk, 'bolt', t, VM.rs, fpMix(pose, FPP.pinch, t)); }
+  else vmHandPut(VM.R, VM.rh0, VM.rk, VM.rk, 0, VM.rs, pose);
+}
 function buildViewmodel() {
   if (VM.g) VM.root.remove(VM.g);
   const id = curId(); VM.id = id; const w = WD[id]; if (!w) return;
   const g = new THREE.Group(); VM.g = g; VM.root.add(g);
   const gm = mat('vmgun', { color: 0x3b3e44, rough: 0.5, metal: 0.25 }), gm2 = mat('vmgun2', { color: 0x4a4c44, rough: 0.75, metal: 0.1 });
   const style = G.allyStyle === 'usmc' ? 'usmc' : 'rok';
-  const cv = !!(G.mission && G.mission.civHands); /* a civilian's arms: a dark jacket sleeve and a bare hand */
-  const sleeve = cv ? mat('vmsleevecv', { color: 0x2e3036, rough: 0.95 }) : mat('vmsleeve' + style, { map: style }), glove = cv ? mat('vmskin', { color: 0xc49a7c, rough: 0.7 }) : mat('vmglove', { color: style === 'usmc' ? 0x6b5c40 : 0x2a2b26, rough: 0.9 });
   const add = (w_, h, d, m, x, y, z, rx = 0) => { const me = new THREE.Mesh(boxGeo(w_, h, d), m); me.position.set(x, y, z); me.rotation.x = rx; g.add(me); return me; };
-  VM.muzzle = new THREE.Object3D(); g.add(VM.muzzle); VM.flash = vmFlashMesh(); VM.muzzle.add(VM.flash); VM.flashT = 0; VM.mag = null; VM.extra = null; VM.sx = 0; VM.bolt = null; VM.larm = null; VM.lhand = null; VM.dot = null; VM.dotK = 1; VM.charge = null; VM.slide = null; VM.eye = 0.24; VM.trig = null; VM.recip = null; VM.travel = 0; VM.cycT = 9; VM.cycDur = 0.07; VM.holdOpen = false; VM.rackP = null; VM.rackDz = 0.07; VM.port = null; VM.ejK = null; VM.ejV = null;
+  VM.muzzle = new THREE.Object3D(); g.add(VM.muzzle); VM.flash = vmFlashMesh(); VM.muzzle.add(VM.flash); VM.flashT = 0; VM.mag = null; VM.extra = null; VM.sx = 0; VM.bolt = null; VM.L = null; VM.R = null; VM.dot = null; VM.dotK = 1; VM.charge = null; VM.slide = null; VM.eye = 0.24; VM.trig = null; VM.recip = null; VM.travel = 0; VM.cycT = 9; VM.cycDur = 0.07; VM.holdOpen = false; VM.rackP = null; VM.rackDz = 0.07; VM.port = null; VM.ejK = null; VM.ejV = null;
   let rh = v3(0, -0.07, 0.07), lh = v3(0, -0.04, -0.24);
   const trig = (w_, h, d, m, x, y, z, rx) => { const t = add(w_, h, d, m, x, y, z, rx); t.userData.nomerge = true; VM.trig = t; VM.trigR = rx; return t; }; /* the trigger stays its own part: it moves under the finger */
   const rail = mat('vmk34rail', { color: 0x1d1f22, rough: 0.42, metal: 0.55 }), poly = mat('vmk34poly', { color: 0x26272a, rough: 0.82 }), port = mat('vmk34port', { color: 0x0c0c0d, rough: 0.9 });
@@ -173,7 +206,7 @@ function buildViewmodel() {
     const lf = new THREE.Mesh(new THREE.CircleGeometry(0.0165, 20), new THREE.MeshBasicMaterial({ color: 0x7f6a8a, transparent: true, opacity: 0.12, depthWrite: false })); lf.position.set(0, A, zf); g.add(lf);
     const lr = new THREE.Mesh(new THREE.CircleGeometry(0.0165, 20), new THREE.MeshBasicMaterial({ color: 0x88aacc, transparent: true, opacity: 0.05, depthWrite: false })); lr.position.set(0, A, zr); g.add(lr);
     const dot = new THREE.Mesh(new THREE.CircleGeometry(0.0016, 10), basicMat('reddot', 0xff2a1a)); dot.position.set(0, A, zf + 0.001); dot.scale.setScalar((0.25 + 1.25 * (SET.rdot ?? 0.3)) * 1.5); dot.userData.nomerge = true; g.add(dot); VM.dot = dot; VM.dotK = 1.5;
-    VM.recip = ch; VM.travel = 0.075; VM.holdOpen = true; VM.rackP = v3(0.05, 0.045, -0.06); VM.rackDz = 0.02; VM.port = v3(0.034, 0.022, 0.005); VM.ejK = 'r556'; VM.ejV = [1.7, 1.1, 0.2]; /* the K2's handle rides the carrier and stays back on an empty magazine */
+    VM.recip = ch; VM.travel = 0.075; VM.holdOpen = true; VM.rackP = v3(-0.042, -0.02, 0.0); VM.rackDz = 0; VM.port = v3(0.034, 0.022, 0.005); VM.ejK = 'r556'; VM.ejV = [1.7, 1.1, 0.2]; /* the K2's handle rides the carrier and stays back on an empty magazine; the palm hits the bolt catch on its left side */
     VM.sy = A; VM.sz = zr; VM.muzzle.position.set(0, 0.008, w.sup ? -0.8 : -0.71);
     mergeLocal(g); /* some 200 parts drawn as one mesh per material */
   } else if (w.vm === 'sniper') {
@@ -282,13 +315,7 @@ function buildViewmodel() {
     VM.sy = 0.17; VM.sz = -0.5; VM.muzzle.position.set(0, -0.12, -1.7); rh = v3(0.2, -0.3, 0.1); lh = v3(-0.2, -0.3, 0.1);
   }
   // arms
-  if (w.vm !== 'aa' && w.vm !== 'none') {
-    const rs = v3(0.2, -0.32, 0.55), ls = v3(-0.26, -0.36, 0.3);
-    limb(g, rh, rs, 0.075, sleeve); VM.larm = limb(g, lh, ls, 0.075, sleeve); VM.larmL = lh.distanceTo(ls);
-    const h1 = new THREE.Mesh(boxGeo(0.06, 0.08, 0.1), glove); h1.position.copy(rh); g.add(h1);
-    const h2 = new THREE.Mesh(boxGeo(0.06, 0.08, 0.1), glove); h2.position.copy(lh); g.add(h2);
-    VM.lhand = h2; VM.lh0 = lh.clone(); VM.ls = ls.clone(); VM.magHome = VM.mag ? VM.mag.position.clone() : null; VM.magRot = VM.mag ? VM.mag.rotation.x : 0;
-  }
+  vmHands(g, w, id, rh, lh);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
   P.lockBack = VM.holdOpen && (P.ammo[id] ? P.ammo[id].mag <= 0 && !w.infinite : false); VM.recipZ = VM.recip ? VM.recip.position.z : 0;
 }

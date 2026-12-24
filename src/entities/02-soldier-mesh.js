@@ -117,6 +117,7 @@ function solChar(root) { const s = mat('burntSkin', { color: 0x1d1b19, rough: 1 
    no hitch when a squad or a wave of fifty appears at once. The workshop (wsNoMerge) still builds every one from parts. */
 const SOLT = {}, SOLK = ['hips', 'legL', 'legR', 'kneeL', 'kneeR', 'torso', 'head', 'armR', 'armL', 'elR', 'elL', 'gun', 'muzzle'];
 function makeSoldierMesh(styleName, o = {}) {
+  const fc = o.face || randomFace(faceKind(styleName, o.civ)); o = Object.assign({}, o, { face: fc }); if (!o.skin && fc.tone) o.skin = FTONE[fc.tone];
   if (G.wsNoMerge) return buildSoldierMesh(styleName, o);
   const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || '', o.ak ? 1 : 0, o.look || ''].join('|'); let t = SOLT[key];
   if (!t || t.tok !== G.token) { const m0 = buildSoldierMesh(styleName, Object.assign({}, o, { _tpl: true })); for (const k of SOLK) if (m0[k]) m0[k].userData.sk = k;
@@ -126,7 +127,7 @@ function makeSoldierMesh(styleName, o = {}) {
     t = SOLT[key] = { tok: G.token, m0 }; }
   const root = t.m0.root.clone(true), m = { hat: t.m0.hat, civ: t.m0.civ, root, det: [], lod: 0 }; root.userData.soldier = true; /* (shadowLOD: a crew or passengers inside an aircraft cast none) */
   root.traverse((c) => { if (c.userData.sk) m[c.userData.sk] = c; if (c.isMesh && c.userData.solDet) m.det.push(c); });
-  const foe = styleName.startsWith('enemy'); soldierFace(m, o.face || randomFace(foe ? 'foe' : o.civ ? 'civ' : 'rok'));
+  soldierFace(m, fc);
   poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
   return m;
 }
@@ -254,7 +255,7 @@ function buildSoldierMesh(styleName, o = {}) {
   const m = { hat: off ? 'beret' : st.fur && !civ ? 'fur' : civ ? 'none' : 'helm', root, hips, legL: legs[0].thigh, legR: legs[1].thigh, kneeL: legs[0].knee, kneeR: legs[1].knee, torso, head, armR: arms[0].sh, armL: arms[1].sh, elR: arms[0].el, elL: arms[1].el, gun, muzzle, civ, det: [], lod: 0 };
   root.traverse((c) => { if (c.isMesh && c.userData.det) m.det.push(c); });
   if (o._tpl) return m;
-  soldierFace(m, o.face || randomFace(foe ? 'foe' : civ ? 'civ' : 'rok'));
+  soldierFace(m, o.face || randomFace(faceKind(styleName, civ)));
   poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
   return m;
 }
@@ -396,14 +397,19 @@ const FACES = {
   '강태현': { skin: 0xb38767, jaw: 1.09, long: 1.0, brow: 1.4, browA: 0.12, stub: 0.5, stubC: 0x6a645c, mus: true, musC: 0x55504a, cheek: 1.0, nose: 1.2, age: true, hairC: 0x5a5650 },
   '최민석': { skin: 0xc79a78, jaw: 1.05, long: 1.0, brow: 1.2, browA: 0.06, stub: 0.35, cheek: 1.0, nose: 1.05, hairC: 0x1a1714 },
   '문재혁': { skin: 0xbd8f6d, jaw: 1.1, long: 1.04, brow: 1.3, browA: 0.15, stub: 0.6, cheek: 1.05, nose: 1.1, age: true, hairC: 0x2a2622 },
-  '에단 콜': { skin: 0xdcb49a, jaw: 1.12, long: 1.05, brow: 1.2, browA: 0.08, beard: true, stubC: 0x5a4430, cheek: 0.9, nose: 1.25, hairC: 0x5a4430, browC: 0x5a4430 },
-  '레예스': { skin: 0xb07d58, jaw: 1.02, long: 1.0, brow: 1.4, browA: 0.1, stub: 0.5, mus: true, cheek: 1.0, nose: 1.1, hairC: 0x161210 },
-  '로페즈': { skin: 0xa9764f, jaw: 1.06, long: 1.02, brow: 1.3, browA: 0.04, stub: 0.3, cheek: 1.05, nose: 1.1, hairC: 0x161210 },
-  '마이어스': { skin: 0xe2bca4, jaw: 1.05, long: 1.06, brow: 1.0, browA: 0.06, stub: 0.15, cheek: 0.85, nose: 1.2, age: true, hairC: 0x8a8580, browC: 0x6a6560 },
+  '에단 콜': { west: 1, tone: 'L', eyeC: 0x5a7484, skin: 0xd2a68a, jaw: 1.12, long: 1.05, brow: 1.2, browA: 0.08, beard: true, stubC: 0x5a4430, cheek: 0.9, nose: 1.25, hairC: 0x5a4430, browC: 0x5a4430 },
+  '레예스': { west: 0.6, tone: 'M', eyeC: 0x2c170c, skin: 0xa67a5f, jaw: 1.02, long: 1.0, brow: 1.4, browA: 0.1, stub: 0.5, mus: true, cheek: 1.0, nose: 1.1, hairC: 0x161210 },
+  '로페즈': { west: 0.65, tone: 'M', eyeC: 0x3a2010, skin: 0xa2765a, jaw: 1.06, long: 1.02, brow: 1.3, browA: 0.04, stub: 0.3, cheek: 1.05, nose: 1.1, hairC: 0x161210 },
+  '밀러': { west: 1, tone: 'L', eyeC: 0x6a8ca4, skin: 0xdab197, jaw: 0.98, long: 1.04, brow: 0.9, browA: 0.03, stub: 0.12, stubC: 0x8a6a48, cheek: 0.9, nose: 1.05, hairC: 0x8a6840, browC: 0x7a5a38 },
+  '브룩스': { afr: 1, tone: 'D', eyeC: 0x1c0e06, skin: 0x6e4a34, lipC: 0x6a3a34, jaw: 1.1, long: 1.02, brow: 1.2, browA: 0.08, stub: 0.5, stubC: 0x0c0a09, mus: true, cheek: 1.15, nose: 1.0, hairC: 0x0e0c0b },
+  '볼코프': { west: 1, tone: 'L', eyeC: 0x7a93a2, skin: 0xcba188, jaw: 1.1, long: 1.06, brow: 1.3, browA: 0.2, stub: 0.7, stubC: 0x8a857e, cheek: 1.15, nose: 1.15, age: true, scar: true, hairC: 0x8c8882, browC: 0x6e6a64, style: 'crop' },
+  '마이어스': { west: 1, tone: 'L', eyeC: 0x5a7a90, skin: 0xd2a78c, jaw: 1.05, long: 1.06, brow: 1.0, browA: 0.06, stub: 0.15, cheek: 0.85, nose: 1.2, age: true, hairC: 0x8a8580, browC: 0x6a6560 },
 };
 function faceOf(name) { if (!name) return null; const k = Object.keys(FACES).find((n) => name.startsWith(n)); return k ? FACES[k] : null; }
 /* Sixteen faces of each kind, painted and carved once (behind the loading screen, facesReady) and shared: skin, jaw, length, brow, nose,
    stubble, age and hair all differ */
+const FTONE = { L: 0xd2a88d, M: 0xa67b60, D: 0x6e4a34 }; /* the plain skull a man wears at a distance, near his own colour (none: the common one) */
+const faceKind = (style, civ) => (civ ? 'civ' : style === 'enemy2' ? 'ru' : style === 'enemy' ? 'foe' : style === 'usmc' ? 'us' : 'rok');
 const FACEP = {}, FACEN = 16, CIV_COL = [0x6b3b33, 0x2f4a6b, 0x7a6a50, 0x3d5a45, 0x5a4a6a];
 function randomFace(kind) {
   if (G.wsNoMerge) return newFace(kind); const L = FACEP[kind] || (FACEP[kind] = []); if (L.length < FACEN) { const f = newFace(kind); L.push(f); return f; } return pick(L);
@@ -411,13 +417,23 @@ function randomFace(kind) {
 /* every face painted and carved behind the loading screen: the picture they share goes to the card once */
 function facesReady(kinds) {
   for (const f of Object.values(FACES)) faceCell(f);
-  for (const k of ['rok', 'foe', 'civ']) { const L = FACEP[k] || (FACEP[k] = []); while (L.length < FACEN) L.push(newFace(k)); for (const f of L) faceCell(f); }
+  for (const k of ['rok', 'foe', 'civ', 'ru', 'us']) { const L = FACEP[k] || (FACEP[k] = []); while (L.length < FACEN) L.push(newFace(k)); for (const f of L) faceCell(f); }
   for (const k of kinds) { const m = { head: new THREE.Group(), torso: new THREE.Group(), hat: k === 'civ' ? 'none' : 'helmet', det: [], lod: 0 }; for (const f of FACEP[k]) soldierFace(m, f); }
 }
 function newFace(kind) {
+  if (kind === 'us' || kind === 'ru') return foreignFace(kind);
   const skins = kind === 'foe' ? [0xc89b78, 0xbf9270, 0xd2a888, 0xb88a66, 0xcfa585] : [0xc99d7d, 0xbf9271, 0xd4a988, 0xb78866, 0xc49674, 0xcda080], i = (FACEP[kind] || []).length, fem = kind === 'civ' && i % 2 === 1, old = kind === 'civ' && i % 5 === 3;
   return { skin: pick(skins), jaw: fem ? rand(0.86, 0.95) : rand(0.93, 1.1), long: fem ? rand(0.95, 1.01) : rand(0.96, 1.06), brow: fem ? rand(0.55, 0.8) : rand(0.8, 1.5), browA: rand(-0.02, 0.18), stub: !fem && Math.random() < 0.45 ? rand(0.2, 0.7) : 0, cheek: rand(0.85, 1.25), nose: fem ? rand(0.8, 0.95) : rand(0.9, 1.2), mus: false, fem, age: old || (!fem && Math.random() < 0.15), hairC: old ? pick([0x7c7873, 0x9a968f]) : pick([0x141210, 0x1a1714, 0x221d18, 0x2c1f17]),
     style: fem ? pick(['bob', 'long', 'long', 'back']) : old ? 'crop' : pick(['part', 'fringe', 'crop', 'part']), bun: fem && i % 4 === 1 };
+}
+/* Marines of every background, and Russians: fair, grey- or blue-eyed for the most part, one in eight from Buryatia or Tuva */
+function foreignFace(kind) {
+  const i = (FACEP[kind] || []).length % 16, us = kind === 'us', c = us ? 'wwbwlwwblwwbwlwa'[i] : i % 8 === 5 ? 'a' : 's', b = { jaw: rand(0.94, 1.12), long: rand(0.98, 1.07), brow: rand(0.85, 1.4), browA: rand(-0.02, 0.16), cheek: rand(0.85, 1.2), nose: rand(0.95, 1.2), mus: false, fem: false, stub: Math.random() < 0.6 ? rand(0.2, 0.75) : 0.08, age: Math.random() < 0.2, style: 'crop' };
+  if (c === 'a') return Object.assign(newFace('rok'), { style: 'crop', fem: false, bun: false });
+  if (c === 'b') { const s = pick([0x6e4a34, 0x5a3a28, 0x7e573e, 0x4c3122]); return Object.assign(b, { afr: 1, tone: 'D', skin: s, lipC: new THREE.Color(s).lerp(new THREE.Color(0x7a3a38), 0.45).getHex(), eyeC: 0x1c0e06, hairC: 0x0e0c0b, stubC: 0x0c0a09, nose: rand(0.9, 1.05), cheek: rand(1, 1.25) }); }
+  if (c === 'l') { const h = pick([0x161210, 0x241a14]); return Object.assign(b, { west: rand(0.5, 0.75), tone: 'M', skin: pick([0xae8468, 0x9e745a, 0xb98f73]), eyeC: pick([0x2c170c, 0x4a2c14]), hairC: h, stubC: h, mus: Math.random() < 0.35 }); }
+  const h = pick(us ? [0x4a3220, 0x6b4a2e, 0x8a6840, 0x2c1e16, 0x7a3e20] : [0x6b4e34, 0x8f7048, 0xa08258, 0x4e3828, 0x7a6248]), bc = new THREE.Color(h).multiplyScalar(0.75).getHex();
+  return Object.assign(b, { west: 1, tone: 'L', skin: pick(us ? [0xd6ab8f, 0xcda186, 0xdbb399, 0xc7997c] : [0xd8b097, 0xd0a58a, 0xddb8a2, 0xc99f84]), eyeC: pick([0x5a7a92, 0x6d8a9a, 0x56705c, 0x6a5a3c, 0x7d95a0]), hairC: h, browC: bc, stubC: bc, beard: us ? false : Math.random() < 0.15, cheek: us ? b.cheek : rand(1, 1.3) });
 }
 const FACEG = new WeakMap(), HATH = new WeakMap();
 /* the sculpted head of a face, and (bare-headed or a bun) its hair */
