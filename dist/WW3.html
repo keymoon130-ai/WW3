@@ -10676,11 +10676,11 @@ function dkdBuild(lo) { const g = new THREE.Group(), U = navyKit(g, lo), { P, ad
   /* helicopters with their tie-downs, a tug, hands on deck */
   { const bh = shipParked(makeBlackHawkMesh('navy', 'none').root, 1); for (const [x, z, r] of DKD_PARK) { const c = bh.clone(true); c.position.set(x, DY + 1.68, z); c.rotation.y = r; g.add(c); } } const Y = P.ye; for (const [x, z, r] of [[3, -30, 0.3], [2.6, 44, 1.2]]) { box(1.5, 0.7, 3.0, Y, x, DY + 0.7, z, 0, r); box(1.3, 0.5, 0.9, P.dk, x, DY + 1.2, z, 0, r); } for (const [x, z, r, k] of [[-1.6, -52, 1, 2], [0.4, -24, 1.6, 1], [1.4, -8, 1.8, 0], [-2, 22, 1.4, 2], [3.8, 60, -0.8, 0], [-3, 66, 0.2, 1], [4.4, 12, -1.4, 0], [-2.4, -70, 2.6, 0]]) U.man(x, DY + 0.03, z, r, k);
   /* the stern's plates and lamps */ for (const s of [-1, 1]) { box(1.5, 1.5, 0.15, P.dk, s * 12.6, 13.0, Z1 + 0.02); box(0.5, 0.5, 0.2, P.red, s * 12.6, 13.0, Z1 + 0.05); box(0.6, 12, 0.5, P.lt, s * (W2 + 0.4), 3.4, Z1 + 0.1); airRod(add, 0.1, P.dk, v3(s * (W2 - 0.3), 9.4, Z1 + 0.3), v3(s * (W2 - 0.3), 4, Z1 + 0.5), 5); } rail([[-16, DY, 99.2], [15.2, DY, 99.2]], 1); return g; }
-function makeDokdo(num = '6111', o = {}) { const name = num === '6112' ? '마라도' : '독도', r = navyFinish(DKD, dkdBuild, { L: 199, guns: [], num: [-66, -56.5, 5.0, 8.2], flag: [10.9, DKD.DY + 24, -10.6, 5.6], lod: 700, bow: 3.2, foam: { w0: 2.2, w1: 9, len: 40 } }, num, { ...o, speed: o.speed ?? 5 }), P = rokPaint(), DY = DKD.DY;
+function makeDokdo(num = '6111', o = {}) { const r = navyFinish(DKD, dkdBuild, { L: 199, guns: [], num: [-66, -56.5, 5.0, 8.2], flag: [10.9, DKD.DY + 24, -10.6, 5.6], lod: 700, bow: 3.2, foam: { w0: 2.2, w1: 9, len: 40 } }, num, { ...o, speed: o.speed ?? 5 }), P = rokPaint(), DY = DKD.DY;
   const T = DKD.parts ||= (() => { const gate = new THREE.Group(), K = airKit(gate); K.box(DKD.WW - 0.2, 10.6, 0.5, P.wall, 0, 5.3, 0); for (let i = 0; i < 9; i++) K.box(DKD.WW - 1, 0.2, 0.2, i % 2 ? P.mid : P.lt, 0, 0.8 + i * 1.12, 0.3); for (const x of [-5, 0, 5]) K.box(0.4, 10, 0.25, P.lt, x, 5.2, 0.3); for (let i = 0; i < 12; i++) K.box(DKD.WW - 1.4, 0.1, 0.14, P.dk, 0, 0.6 + i * 0.82, -0.3); const rad = new THREE.Group(), Q = airKit(rad); Q.box(8.6, 3.9, 0.9, P.dk, 0, 2.3, -0.4, -0.2); for (let i = 0; i < 12; i++) Q.box(8.3, 0.1, 0.1, P.mid, 0, 0.75 + i * 0.3, -0.62 - i * 0.06 + 0.42 - 0.62, -0.2); Q.box(2.6, 1.2, 1.6, P.mid, 0, 0.4, 0.5); Q.cyl(1.0, 1.2, 0.7, P.lt, 0, 0, 0, 0, 0, 0, 16); return { gate: tintBake(shipBake(gate)), rad: tintBake(shipBake(rad)) }; })();
   const gate = new THREE.Group(); gate.add(shipCopy(T.gate)); gate.position.set(0, -1.0, 99.3); gate.rotation.x = o.gate ? 1.75 : 0; r.add(gate); const rad = new THREE.Group(); rad.add(shipCopy(T.rad)); rad.position.set(10.9, DY + 22.3, 21.6); r.add(rad); let lt = -1; rad.traverse((q) => { if (q.isMesh) q.onBeforeRender = () => { if (G.time !== lt) { lt = G.time; rad.rotation.y = -lt * 1.25; } }; });
-  /* number on the island (both sides) and her name on the gate's lintel */
-  const pl = (key, txt, w, h, cw, x, y, z, ry, lean, font) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), surText(key, txt, cw, 192, font, '#eceae2')); m.position.set(x, y, z); m.rotation.set(lean, ry, 0, 'YXZ'); r.add(m); return m; }; pl('dkdNo' + num, num, 9.6, 3.8, 480, 10.9 - 3.98, DY + 6.4, -4, -Math.PI / 2, -0.071, 'bold 176px "Arial Narrow", Arial'); pl('dkdNo' + num, num, 9.6, 3.8, 480, 10.9 + 3.98, DY + 6.4, 6, Math.PI / 2, -0.071, 'bold 176px "Arial Narrow", Arial'); pl('dkdNm' + num, name, 5.4, 1.8, 576, 0, 12.2, 99.56, 0, 0, 'bold 150px "Nanum Gothic", Arial');
+  /* number on the island (both sides); no name over the gate (2026-12-24 user) */
+  const pl = (key, txt, w, h, cw, x, y, z, ry, lean, font) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), surText(key, txt, cw, 192, font, '#eceae2')); m.position.set(x, y, z); m.rotation.set(lean, ry, 0, 'YXZ'); r.add(m); return m; }; pl('dkdNo' + num, num, 9.6, 3.8, 480, 10.9 - 3.98, DY + 6.4, -4, -Math.PI / 2, -0.071, 'bold 176px "Arial Narrow", Arial'); pl('dkdNo' + num, num, 9.6, 3.8, 480, 10.9 + 3.98, DY + 6.4, 6, Math.PI / 2, -0.071, 'bold 176px "Arial Narrow", Arial');
   Object.assign(r.userData, { gate, radar: rad, W: 31, WW: DKD.WW, deckY: DY, wellZ: [DKD.WZ, 99.5] }); return r; }
 
 /* ---------------- 참수리 211급 고속정 (PKMR) ----------------
@@ -15310,7 +15310,7 @@ defMission({
         await S.say('문재혁 중사', '이병! 살아 있었구나. 다리에 폭약 설치 중이다!');
         await S.say('문재혁 중사', '설치 끝날 때까지 다리 위로 아무도 못 건너오게 해!');
         S.obj('공병대가 폭약을 설치하는 동안 다리 사수', [150, -45]);
-        const fromDeck = [[148, -98], [152, -96], [146, -94], [154, -99]], fromIce = [[130, -70], [170, -72], [125, -60], [175, -65]];
+        const fromDeck = [[148, -96], [152, -96], [146, -94], [154, -95]]; /* the bridge only (2026-12-24 user: men off the ice on both sides wore the player out) */
         const timerP = S.timer(100, '폭약 설치 중');
         // engineers ferry charges from the truck to the piers, rope down, lay the cord back
         let placed = 0; const NEED = G.charges.length; const t0 = G.time;
@@ -15342,11 +15342,11 @@ defMission({
         const spawn = async () => {
           await S.wave({ n: 6, from: fromDeck, to: [[148, -44], [152, -44], [150, -50]], tag: 'b', interval: 0.9, view: 70 });
           await S.wait(10);
-          await S.wave({ n: 5, from: fromIce, to: [[140, -35], [160, -35]], tag: 'b', interval: 1, heavy: 0.2 });
+          await S.wave({ n: 5, from: fromDeck, to: [[147, -45], [153, -45], [150, -41]], tag: 'b', interval: 1, heavy: 0.2 });
           await S.wait(12);
           await S.wave({ n: 8, from: fromDeck, to: [[148, -44], [152, -40]], tag: 'b', interval: 0.7, heavy: 0.15, rush: 0.3 });
           await S.wait(10);
-          await S.wave({ n: 6, from: fromIce.concat(fromDeck), to: [[145, -36], [155, -36]], tag: 'b', interval: 0.8 });
+          await S.wave({ n: 6, from: fromDeck, to: [[147, -43], [153, -43], [150, -40]], tag: 'b', interval: 0.8 });
         };
         spawn();
         S.later(36, () => S.sayBg('문재혁 중사', '첫 번째 교각 완료! 계속 막아라!', { dur: 3 }));

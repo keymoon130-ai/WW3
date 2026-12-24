@@ -91,7 +91,7 @@ defMission({
         await S.say('문재혁 중사', '이병! 살아 있었구나. 다리에 폭약 설치 중이다!');
         await S.say('문재혁 중사', '설치 끝날 때까지 다리 위로 아무도 못 건너오게 해!');
         S.obj('공병대가 폭약을 설치하는 동안 다리 사수', [150, -45]);
-        const fromDeck = [[148, -98], [152, -96], [146, -94], [154, -99]], fromIce = [[130, -70], [170, -72], [125, -60], [175, -65]];
+        const fromDeck = [[148, -96], [152, -96], [146, -94], [154, -95]]; /* the bridge only (2026-12-24 user: men off the ice on both sides wore the player out) */
         const timerP = S.timer(100, '폭약 설치 중');
         // engineers ferry charges from the truck to the piers, rope down, lay the cord back
         let placed = 0; const NEED = G.charges.length; const t0 = G.time;
@@ -123,11 +123,11 @@ defMission({
         const spawn = async () => {
           await S.wave({ n: 6, from: fromDeck, to: [[148, -44], [152, -44], [150, -50]], tag: 'b', interval: 0.9, view: 70 });
           await S.wait(10);
-          await S.wave({ n: 5, from: fromIce, to: [[140, -35], [160, -35]], tag: 'b', interval: 1, heavy: 0.2 });
+          await S.wave({ n: 5, from: fromDeck, to: [[147, -45], [153, -45], [150, -41]], tag: 'b', interval: 1, heavy: 0.2 });
           await S.wait(12);
           await S.wave({ n: 8, from: fromDeck, to: [[148, -44], [152, -40]], tag: 'b', interval: 0.7, heavy: 0.15, rush: 0.3 });
           await S.wait(10);
-          await S.wave({ n: 6, from: fromIce.concat(fromDeck), to: [[145, -36], [155, -36]], tag: 'b', interval: 0.8 });
+          await S.wave({ n: 6, from: fromDeck, to: [[147, -43], [153, -43], [150, -40]], tag: 'b', interval: 0.8 });
         };
         spawn();
         S.later(36, () => S.sayBg('문재혁 중사', '첫 번째 교각 완료! 계속 막아라!', { dur: 3 }));
