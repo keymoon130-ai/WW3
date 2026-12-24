@@ -73,7 +73,7 @@ function ygTransportRun(S) {
   const st = G.ygIl && G.ygIl.m.parent ? G.ygIl : ygTransportPark(); st.go = true; G.ygIl = st;
   const m = st.m, p = st.p, snd = st.snd, T = G.ygTower; snd.set(0.5, 0, 26);
   const engL = v3(-15.7, 1.0, -3.8); // port outer engine, in the plane's own frame
-  const tk = { v: 4 }; let v = 4, t = 0, hit = 0, pr = null, launched = false, done = false, yawV = 0;
+  const tk = { v: 4 }; let v = 4, t = 0, hit = 0, y0 = 0, d0 = 0, pr = null, launched = false, done = false, yawV = 0;
   // the fighters: coming up fast from BEHIND it, down the same runway heading, so the missile goes the way they are flying (2026-12-24 user)
   const jets = ((G.ap && G.ap.jets) || [0, 1].map(() => { const j = makeJetMesh(); j.root.scale.setScalar(1.05); j.root.visible = false; G.world.add(j.root); return j; })).map((j, k) => ({ j, k, vy: 0, roll: 0 }));
   let jt = -1; const JS = 235;
@@ -85,26 +85,26 @@ function ygTransportRun(S) {
     if (Math.random() < 0.05) { const d = new THREE.Mesh(new THREE.BoxGeometry(rand(0.4, 1.4), 0.1, rand(0.4, 1.2)), MT.burnt()); d.position.copy(e); G.world.add(d); const dv = v3(rand(-4, 4), rand(-2, 3), rand(-2, 6)); let a = 0; G.updaters.push((d2) => { a += d2; dv.y -= 9.8 * d2; d.position.addScaledVector(dv, d2); d.rotation.x += d2 * 5; if (d.position.y < YG.land || a > 8) { G.world.remove(d); return true; } }); } };
   const impact = (at) => { done = true; G.ygIlDown = true; G.world.remove(m); snd.stop();
     // the fireball: a ripple of blasts through the floors, an orange ball rolling up into black, the whole block lit
-    for (let k = 0; k < 5; k++) S.later(k * 0.22, () => { const q = at.clone().add(v3(rand(-8, 8), rand(-6, 6), rand(-6, 6))); explode(q, { noPlayer: true, size: k ? 7 : 13, dmg: 0, vdmg: 0 }); SFX.explosion(q, k ? 2.5 : 4); });
-    flashLight(at, 0xff9a40, 400, 900, 0.9); G.shake += 0.35;
-    for (let i = 0; i < 70; i++) { const a = rand(0, TAU), up = rand(-0.3, 1); particle({ add: i < 30, x: at.x + rand(-6, 6), y: at.y + rand(-6, 6), z: at.z + rand(-6, 6), vx: Math.cos(a) * rand(6, 22) + 8, vy: up * rand(6, 18), vz: Math.sin(a) * rand(6, 22), life: rand(1.5, 4), size: rand(10, 24), size1: rand(30, 55), alpha: 0.9, color: i < 30 ? [1, 0.6, 0.2] : [0.12, 0.1, 0.09], color1: [0.15, 0.13, 0.12], drag: 1.3, grav: -1 }); }
+    for (let k = 0; k < 5; k++) S.later(k * 0.22, () => { const q = at.clone().add(v3(rand(-8, 8), rand(-6, 6), rand(-6, 6))); explode(q, { noPlayer: true, size: k ? 11 : 20, dmg: 0, vdmg: 0 }); SFX.explosion(q, k ? 2.5 : 4); });
+    flashLight(at, 0xff9a40, 700, 1500, 1.1); G.shake += 0.35;
+    for (let i = 0; i < 70; i++) { const a = rand(0, TAU), up = rand(-0.3, 1); particle({ add: i < 30, x: at.x + rand(-6, 6), y: at.y + rand(-6, 6), z: at.z + rand(-6, 6), vx: Math.cos(a) * rand(6, 22) + 8, vy: up * rand(6, 18), vz: Math.sin(a) * rand(6, 22), life: rand(2, 5), size: rand(16, 34), size1: rand(48, 84), alpha: 0.9, color: i < 30 ? [1, 0.6, 0.2] : [0.12, 0.1, 0.09], color1: [0.15, 0.13, 0.12], drag: 1.3, grav: -1 }); }
     // wreckage and concrete thrown out of the far side and down the face
     for (let i = 0; i < 26; i++) { const d = new THREE.Mesh(boxGeo(rand(0.6, 3), rand(0.3, 1.5), rand(0.6, 3)), i % 2 ? MT.burnt() : MT.concrete()); d.position.copy(at); G.world.add(d); const dv = v3(rand(-22, 4), rand(-2, 14), rand(-12, 12)); let a = 0;
       G.updaters.push((d2) => { a += d2; dv.y -= 9.8 * d2; d.position.addScaledVector(dv, d2); d.rotation.x += d2 * 3; d.rotation.z += d2 * 2; if (d.position.y < YG.land + 0.3) { d.position.y = YG.land + 0.3; if (Math.random() < 0.3) addEmitter(d.position.clone(), 'fire', 0.8, 12, 30); return true; } if (a > 12) return true; }); }
     // the floors above the impact: they lurch, lean away from the blow and slump onto the floors below
-    if (T) { const u = T.up, y0 = u.position.y; let a = 0; S.later(0.6, () => G.updaters.push((d2) => { a += d2; const k = Math.min(1, a / 5), e = k * k * (3 - 2 * k); u.rotation.z = e * 0.32; u.rotation.x = e * -0.08; u.position.y = y0 - e * 9; u.position.x = T.x - e * 4;
+    if (T) { const u = T.up, y0 = u.position.y; let a = 0; S.later(0.6, () => G.updaters.push((d2) => { a += d2; const k = Math.min(1, a / 5), e = k * k * (3 - 2 * k); u.rotation.x = e * -0.3; u.rotation.z = e * 0.1; u.position.y = y0 - e * 9; u.position.z = T.z - e * 4;
         if (Math.random() < 0.5) particle({ x: T.x + rand(-T.w / 2, T.w / 2), y: y0 + rand(-2, 2), z: T.z + rand(-T.d / 2, T.d / 2), vx: rand(-3, 3), vy: rand(0, 3), vz: rand(-3, 3), life: rand(3, 6), size: 4, size1: 14, alpha: 0.6, color: [0.55, 0.52, 0.48], drag: 1 }); if (k >= 1) return true; }));
-      ygSmoke(T.x + 4, T.hitY, T.z, { w: 30, h: 480, flames: 10, speed: 10 }); ygSmoke(T.x, YG.land + 2, T.z + 10, { w: 22, h: 300, flames: 6 }); }
+      ygSmoke(T.x + 4, T.hitY, T.z, { w: 40, h: 520, flames: 14, speed: 11 }); ygSmoke(T.x, YG.land + 2, T.z + 10, { w: 22, h: 300, flames: 6 }); }
     S.later(1.6, () => S.radio('보라매 1', '스플래시 원. 적 수송기 격추 확인.', { dur: 2.6 }));
     S.later(3.2, () => S.sayBg('한지운 하사', '…건물에 그대로 처박혔다.', { dur: 2.4 })); };
   G.updaters.push((dt) => { if (G.mode !== 'play') { snd.stop(); return true; } t += dt; fly(dt); if (done) return !jets.some((q) => q.j.root.visible);
     if (!hit) { p.z -= acRoll(tk, p, m, dt, 6.6); v = tk.v; if (tk.air || v > 8) for (const s of [-1, 1]) if (rnd() < 0.4 && p.y < YG.land + 12) particle({ x: p.x + s * rand(8, 17), y: YG.land + 0.6, z: p.z + rand(4, 18), vx: s * rand(0, 3), vy: rand(0.5, 2), vz: rand(10, 22), life: rand(1, 2.4), size: rand(1.5, 3), size1: rand(6, 11), alpha: 0.24, color: [0.6, 0.58, 0.54], drag: 1.2 }); } // airborne well before the missile: it then sinks into the block, never climbs to it
     else { // hit: the port wing drops, the aircraft yaws into the dead engine and slides left, sinking towards the tower block
-      fire(); const tp = T ? v3(T.x + T.w / 2 + 1, T.hitY, T.z) : v3(p.x - 200, YG.land + 2, p.z - 300);
+      fire(); const tp = T ? v3(T.x + 3, T.hitY, T.z + T.d / 2 + 1) : v3(p.x - 200, YG.land + 2, p.z - 300);
       v = Math.max(46, v - dt * 2.5); const want = Math.atan2(-(tp.x - p.x), -(tp.z - p.z)); yawV = clamp(angDiff(m.rotation.y, want) * 0.9, -0.38, 0.38); m.rotation.y += yawV * dt;
-      p.x -= Math.sin(m.rotation.y) * v * dt; p.z -= Math.cos(m.rotation.y) * v * dt; const dist = Math.hypot(tp.x - p.x, tp.z - p.z); p.y += (tp.y - p.y) * Math.min(1, dt * v / Math.max(dist, 1));
+      p.x -= Math.sin(m.rotation.y) * v * dt; p.z -= Math.cos(m.rotation.y) * v * dt; const dist = Math.hypot(tp.x - p.x, tp.z - p.z); if (!d0) { d0 = dist; y0 = p.y; } { const u = clamp(1 - dist / d0, 0, 1); p.y = lerp(y0, tp.y, u) + 20 * Math.sin(Math.PI * Math.pow(u, 0.8)); } /* it still carries upward for a moment, hangs, and comes down on the town */
       m.rotation.z = Math.min(0.7, m.rotation.z + dt * 0.22) + Math.sin(t * 2.7) * 0.03; m.rotation.x += (-0.05 - m.rotation.x) * Math.min(1, dt * 0.8);
-      if (dist < 7 || p.x < tp.x || t - hit > 16) { m.position.copy(p); impact(dist < 30 ? tp : p.clone()); return; /* not true: the two fighters are flown by this same loop and would hang where they are */ } }
+      if (dist < 7 || p.z < tp.z || t - hit > 16) { m.position.copy(p); impact(dist < 30 ? tp : p.clone()); return; /* not true: the two fighters are flown by this same loop and would hang where they are */ } }
     m.position.copy(p); snd.at(p, 120, 1.4, 26 + v * 0.4);
     if (jt < 0 && p.y > YG.land + 7) { jt = 0; jets.forEach((q) => { q.j.root.position.set(p.x + 26 + q.k * 44, YG.land + 104 + q.k * 9, p.z + 930 + q.k * 90); q.j.root.visible = true; q.voice = jetVoice(); }); }
     if (!launched && jt > 0.8 && p.y > YG.land + 26 && jets[0].j.root.position.z - p.z < 820) { launched = true; /* hit high, so it can only come down into the block */ const lead = jets[0].j.root, from = lead.localToWorld(v3(1.6, -0.6, -4));
