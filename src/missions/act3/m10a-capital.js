@@ -461,12 +461,12 @@ function k808Hatch(v, open, dur = 0.7) { const h = v.m.hatch; if (!h) return; co
 /* men on the seats inside, faces and all, swaying with the hull, looking about. One a seat (K8SEATS), in the order they get in; v.k8r: who is in.
    from: standing in the aisle where he came up the ramp — he goes to his seat, turns and lets himself down */
 function k808Rider(v, name, from = null) { const R = v.k8r || (v.k8r = []), used = R.map((r) => r.i), i = [0, 1, 2, 3].find((n) => !used.includes(n)); if (i === undefined || R.some((r) => r.name === name)) return;
-  const [s, z] = K8SEATS[i], m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(name) }), k1 = 1 / v.m.root.scale.x, stand = { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }; poseSoldier(m, stand, 1); m.root.scale.setScalar(k1); v.m.inside.add(m.root);
+  const [s, z] = K8SEATS[i], m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(name) }), k1 = 1 / v.m.root.scale.x, low = k1 > 0.8 /* a hull of real size: the roof is close over them, so they bend lower and sit a little smaller */, k2 = low ? 0.82 : k1, stand = { moving: false, speed: 0, crouch: low ? 1 : 0, aim: 0, walk: 0, pitch: 0, skipIK: true }; poseSoldier(m, stand, 1); m.root.scale.setScalar(from ? k1 : k2); v.m.inside.add(m.root);
   const to = v3(s * 0.74, 0.64, z), mid = v3(s * 0.3, 0.64, z), rec = { i, name, m }; R.push(rec); let t = from ? 0 : 9, sw = rand(0, 5), ph = 0; const T1 = from ? 0.35 + from.distanceTo(mid) * 0.75 : 0;
   G.updaters.push((dt) => { if (!m.root.parent || !v.m.root.parent) return true; t += dt; sw += dt; const k = clamp((t - T1) / 0.9, 0, 1), e = smooth(k);
-    if (t < T1) { const u = t / T1; m.root.position.lerpVectors(from, mid, u); m.root.rotation.y = 0; ph += dt * 8; poseSoldier(m, { moving: true, speed: 2, crouch: 0.6, aim: 0, walk: ph, pitch: 0, skipIK: true }, dt); return; }
-    if (k < 1) { poseSoldier(m, stand, 1); m.root.position.lerpVectors(mid, to, smooth(clamp(k * 1.3, 0, 1))); m.root.rotation.y = s * Math.PI / 2 * smooth(clamp(k * 1.8, 0, 1)); m7Sit(m, smooth(clamp(k * 1.5 - 0.5, 0, 1))); m.torso.rotation.x -= Math.sin(k * Math.PI) * 0.35; return; }
-    if (!rec.set) { rec.set = 1; poseSoldier(m, stand, 1); m7Sit(m, 1); m.root.position.copy(to); m.root.rotation.y = s * Math.PI / 2; }
+    if (t < T1) { const u = t / T1; m.root.position.lerpVectors(from, mid, u); m.root.rotation.y = 0; ph += dt * 8; poseSoldier(m, { moving: true, speed: 2, crouch: low ? 1 : 0.6, aim: 0, walk: ph, pitch: 0, skipIK: true }, dt); if (low) { m.root.scale.setScalar(lerp(k1, k2, smooth(u))); m.torso.rotation.x -= 0.5; m.head.rotation.x += 0.35; } return; }
+    if (k < 1) { poseSoldier(m, stand, 1); m.root.position.lerpVectors(mid, to, smooth(clamp(k * 1.3, 0, 1))); m.root.rotation.y = s * Math.PI / 2 * smooth(clamp(k * 1.8, 0, 1)); m7Sit(m, smooth(clamp(k * 1.5 - 0.5, 0, 1))); m.torso.rotation.x -= low ? 0.5 * (1 - e) + Math.sin(k * Math.PI) * 0.2 : Math.sin(k * Math.PI) * 0.35; return; }
+    if (!rec.set) { rec.set = 1; poseSoldier(m, Object.assign({}, stand, { crouch: 0 }), 1); m7Sit(m, 1); m.root.position.copy(to); m.root.rotation.y = s * Math.PI / 2; }
     m.torso.rotation.z = Math.sin(sw * 1.7 + i) * 0.03 * (1 + (v.cs || 0) * 0.15); m.torso.rotation.x = 0.1 + Math.sin(sw * 0.8 + i) * 0.02; m.head.rotation.x = 0.1 + Math.sin(sw * 0.9 + i * 2) * 0.06; m.head.rotation.y = Math.sin(sw * 0.4 + i * 1.9) * 0.4; }); }
 function k808Empty(v) { for (const r of v.k8r || []) if (r.m.root.parent) r.m.root.parent.remove(r.m.root); v.k8r = []; }
 /* a vehicle we are not in: when the last of its men has sat down the ramp comes up and it is shut */
@@ -492,10 +492,13 @@ async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로', na
   { const cl = 1.25 + 0.4, pts = []; let { x, z } = here;
     if (z < 4.9 && Math.abs(x - 0.15) > 0.55) { if (Math.abs(x) < cl) { x = (x < 0.15 ? -1 : 1) * cl; pts.push([x, 0, z]); } pts.push([x, 0, 5.15]); }
     if (pts.length) { pts.push([lerp(x, 0.15, 0.6), 0.05, 5.0]); await walk(pts, 0.5 + pts.length * 0.35, [0, -0.1]); } }
+  /* a K808 of real size (잠룡): the cabin is lower round the same man, his head would go through the roof */
+  { const R = P.ride, low = 1.62 * (1 / root.scale.y - 1 / VSCALE); if (low > 0.02) S.tween(1.0, (k) => { R.stoop = low * smooth(k); }, (k) => k); }
   // up the ramp and in, bent under the roof, along the left bench and sit
   await walk([[0.15, 0.1, 4.6], [0.15, 0.64, 3.35], [0.02, 0.64, 2.75], [-0.18, 0.64, 2.1]], 2.6, [0, -0.1]); P.crouchOn = true; SFX.step(false);
   await walk([K8ME], 0.7, [-Math.PI / 2, -0.03]); /* down onto the bench, looking across at the men opposite */
   await S.wait(0.35); { const y0 = P.yaw; S.tween(0.7, (k) => { P.yaw = y0 - 0.62 * smooth(k); }); } /* the head goes round to the ramp as it comes up, and back */
+  { const t0 = G.time, up = () => G.actors.some((a) => a.emb === v && a.alive && a.puppet) || (v.k8r || []).some((q) => !q.set); await S.until(() => !up() || G.time - t0 > 6); } /* the ramp waits for whoever is still on it or on his way to a seat */
   await k808Ramp(v, false, 1.4); G.shake += 0.1; await S.wait(0.15); { const y0 = P.yaw; S.tween(0.6, (k) => { P.yaw = y0 + 0.62 * smooth(k); }); } await S.wait(0.5);
   // up off the bench, under the hatch, shove it open and stand up into it
   await walk([[0.45, 0.64, 1.1]], 0.8, [0, 0.35]); handsSet('push'); S.tween(0.7, (k) => { HANDS.k = k; }); k808Hatch(v, true); await S.wait(0.6); handsSet(null);
@@ -531,10 +534,10 @@ function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) { k808Ram
     /* up the ramp: the figure is moved by hand along the hull's own frame (it may already be rolling), stooping under the frame */
     const root = v.m.root, path = [[0.15, 0, (v.size ? v.size[2] / VSCALE : 3.5) + 0.5 / VSCALE], [0.15, 0.08, 4.6], [0.15, 0.64, 3.5], [0.1, 0.64, 2.9]]; let t = -rand(0, 0.25), ph = 0, said = false;
     a.noShoot = true; a.puppet = (b, dt) => { if (!v.alive || !root.parent) { b.puppet = null; b.noShoot = false; return; }
-      if (v.m.ramp.rotation.x < 1.9) { b.m.root.position.copy(b.pos); poseSoldier(b.m, { moving: false, speed: 0, crouch: 0.2, aim: 0, walk: 0, pitch: 0 }, dt); return; } /* ramp still coming down */
+      if (t <= 0 && v.m.ramp.rotation.x < 1.9) { b.m.root.position.copy(b.pos); poseSoldier(b.m, { moving: false, speed: 0, crouch: 0.2, aim: 0, walk: 0, pitch: 0 }, dt); return; } /* ramp still coming down */
       t += dt / 1.5; const k = clamp(t, 0, 1), f = k * (path.length - 1), i = Math.min(path.length - 2, Math.floor(f)), u = f - i, p = path[i].map((q, j) => lerp(q, path[i + 1][j], u));
       root.updateMatrixWorld(true); const w = v3(p[0], p[1], p[2]).applyMatrix4(root.matrixWorld); b.pos.copy(w); b.lastPos.copy(w); b.yaw = v.yaw; ph += dt * 9;
-      b.m.root.position.copy(w); b.m.root.rotation.set(0, b.yaw, 0); poseSoldier(b.m, { moving: true, speed: 2.4, crouch: k > 0.35 ? 0.75 : 0.25, aim: 0, walk: ph, pitch: 0 }, dt); b.m.torso.rotation.x -= k > 0.35 ? 0.25 : 0.1;
+      b.m.root.position.copy(w); b.m.root.rotation.set(0, b.yaw, 0); poseSoldier(b.m, { moving: true, speed: 2.4, crouch: k > 0.35 ? (root.scale.x < 1.25 ? 1 : 0.75) : 0.25, aim: 0, walk: ph, pitch: 0 }, dt); b.m.torso.rotation.x -= k > 0.35 ? (root.scale.x < 1.25 ? 0.25 + 0.25 * smooth(clamp((k - 0.35) * 3, 0, 1)) : 0.25) : 0.1;
       if (!said && k > 0.45) { said = true; SFX.metal(w); }
       if (k >= 1) { const at = path[path.length - 1]; if (v.m.inside.visible) k808Rider(v, b.name || '', v3(...at)); b.remove(); return; } }; /* on from here he is one of the men in the cabin, going to his seat */
   });

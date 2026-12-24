@@ -5,7 +5,7 @@
    The cabin is really there: floor, quilted walls with the same portholes, red troop seats.
    mesh.ramp turns about its hinge (rotation.x from CH_RAMP[0] shut to CH_RAMP[1] on the ground), mesh.inside: parent for people aboard */
 const CH_HULL = [[-8.35, 0.15, 0.12, -0.78, 2], [-8.3, 0.84, 0.64, -0.78, 2.1], [-8.1, 1.54, 1.18, -0.76, 2.2], [-7.75, 2.18, 1.92, -0.71, 2.4], [-7.3, 2.64, 2.42, -0.54, 2.7], [-6.8, 2.92, 2.7, -0.48, 3.1], [-6.2, 3.05, 2.82, -0.44, 3.7], [-5.4, 3.1, 2.86, -0.43, 4.4],
-  [4.6, 3.1, 2.86, -0.43, 4.4], [6.0, 3.02, 2.8, -0.4, 4], [7.6, 2.72, 2.4, -0.22, 3.4]];
+  [4.6, 3.1, 2.86, -0.43, 4.4], [6.0, 3.02, 2.8, -0.4, 4], [7.6, 2.72, 2.78, -0.41, 3.4]];
 const CH_SPON = [[-4.75, 0.3, 0.4, -0.95, 2.2], [-4.4, 0.86, 1.06, -0.94, 2.8], [-3.8, 1.12, 1.36, -0.92, 3.4], [3.1, 1.12, 1.36, -0.92, 3.4], [4.1, 0.9, 1.1, -0.9, 3], [5.0, 0.24, 0.4, -0.8, 2.2]];
 const CH_RAMP = [-0.86, 0.25], CH_PORT = [-2.95, -1.0, 0.95, 2.9];
 const chUV = (q, top) => [(q.z + 9) / 18, ((top ? 0.6 + Math.abs(q.x) * 0.8 : q.y + Math.max(0, 0.7 - Math.abs(q.x)) * 0.2) + 2.1) / 5.8];
@@ -43,7 +43,7 @@ function m7Chinook() { if (CH_PRE && !G.wsNoMerge) { const m = CH_PRE; CH_PRE = 
   /* the slanted tail end: a rolled lip round it, the plate over the ramp, the dark lining of the overhang */
   { const L = []; for (let i = 0; i <= 40; i++) { const p = S.P(7.6, -90 + i * 9); L.push(v3(p.x, p.y, chCut(p.y))); } L.pop(); add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(L, true), 90, 0.055, 8, true), M.frame);
     const top = L.filter((p) => p.y > 0.42).sort((a, b) => a.x - b.x), sp = new THREE.Shape(); sp.moveTo(top[0].x, 0.42); for (const p of top) sp.lineTo(p.x, p.y); sp.lineTo(top[top.length - 1].x, 0.42); add(new THREE.ShapeGeometry(sp), M.paint, 0, 0, 7.6);
-    add(chMouth(hindLoft([[4.8, 2.94, 2.7, -0.43, 4.4], [6.0, 2.88, 2.64, -0.4, 4], [7.58, 2.58, 2.26, -0.22, 3.4]], { rs: 40, sub: 4, caps: false })), M.quilt); }
+    add(chMouth(hindLoft([[4.8, 2.94, 2.7, -0.43, 4.4], [6.0, 2.88, 2.64, -0.4, 4], [7.58, 2.58, 2.66, -0.41, 3.4]], { rs: 40, sub: 4, caps: false })), M.quilt); }
   /* cockpit */
   box(2.5, 0.05, 2.0, M.in2, 0, -1.36, -6.6); box(2.0, 0.55, 0.4, M.in2, 0, -0.62, -7.35, -0.3); box(2.1, 0.06, 0.5, M.dk, 0, -0.3, -7.25, 0.12); box(0.42, 0.55, 1.0, M.in2, 0, -1.05, -6.7); box(2.7, 2.4, 0.06, M.in2, 0, -0.45, -5.6);
   for (const x of [-0.72, 0.72]) { box(0.56, 0.12, 0.54, M.seat, x, -0.92, -6.4); box(0.56, 0.95, 0.12, M.seat, x, -0.42, -6.1, -0.08); airMan(body, M, x, -0.76, -6.44, 0); }
