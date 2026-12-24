@@ -2,11 +2,11 @@
    Recorded parts (src/media/il-*.mp3, made by tools/sfx/il76.py), each played from where the aircraft is: the four engines at take-off
    thrust (a loop), the take-off from brakes off, the missile coming in, the hit, the burning fall, the building, the one blown up in the air. Fetched and decoded
    while the mission loads. Without them (the page opened as a bare file) the callers keep the old engine loop and explosions. */
-const AIRSFX = { raw: {}, buf: {}, started: false }, AIR_PARTS = ['roar', 'takeoff', 'inbound', 'hit', 'fall', 'crash', 'blast', 'navy-gun', 'navy-launch', 'navy-hwa', 'navy-hoo'];
-function airSfxLoad() {
-  if (!AIRSFX.started) { AIRSFX.started = true; for (const n of AIR_PARTS) { const f = (n.startsWith('navy-') ? n : 'il-' + n) + '.mp3', d = window.__MEDIA && window.__MEDIA[f];
+const AIRSFX = { raw: {}, buf: {}, asked: {} }, AIR_PARTS = ['roar', 'takeoff', 'inbound', 'hit', 'fall', 'crash', 'blast', 'navy-gun', 'navy-launch', 'navy-hwa', 'navy-hoo'];
+function airSfxLoad(parts = AIR_PARTS) {
+  { for (const n of parts) { if (AIRSFX.asked[n]) continue; AIRSFX.asked[n] = true; const f = (/^(navy|base)-/.test(n) ? n : 'il-' + n) + '.mp3', d = window.__MEDIA && window.__MEDIA[f];
     if (d) { const s = atob(d.slice(d.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); AIRSFX.raw[n] = a.buffer; }
-    else fetch('media/' + f).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => { AIRSFX.raw[n] = b; airSfxDecode(); }).catch(() => { AIRSFX.started = false; }); } }
+    else fetch('media/' + f).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => { AIRSFX.raw[n] = b; airSfxDecode(); }).catch(() => { AIRSFX.asked[n] = false; }); } }
   airSfxDecode();
 }
 function airSfxDecode() { if (!AU.ctx) return; for (const n in AIRSFX.raw) { const b = AIRSFX.raw[n]; delete AIRSFX.raw[n]; AU.ctx.decodeAudioData(b).then((q) => { AIRSFX.buf[n] = q; }, () => {}); } }
@@ -17,7 +17,7 @@ function airVoice(name, o = {}) {
   let s = null, t0 = 0, off = 0, rate = o.rate || 1, first = true;
   const V = { dead: false,
     play(at = 0, delay = 0) { if (s) { s.onended = null; try { s.stop(); } catch (e) {} } s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; if (o.loop) { s.loop = true; s.loopStart = 0.1; s.loopEnd = 8.1; } else s.onended = () => V.stop(); s.connect(lp); t0 = c.currentTime + delay; off = at; s.start(t0, Math.min(at, b.duration - 0.05)); },
-    at(pos, vol = 1, r) { if (V.dead) return; const sp = spatial(pos, o.ref || 300), t = c.currentTime, k = first ? 0.005 : 0.06; first = false; g.gain.setTargetAtTime(sp.g * vol * (o.gain || 1), t, k); lp.frequency.setTargetAtTime(Math.max(3800, sp.lp * 3), t, k); if (pn) pn.pan.setTargetAtTime(sp.pan, t, k); if (r && o.loop) s.playbackRate.setTargetAtTime(r, t, 0.15); },
+    at(pos, vol = 1, r) { if (V.dead) return; const sp = spatial(pos, o.ref || 300), t = c.currentTime, k = first ? 0.005 : 0.06; first = false; g.gain.setTargetAtTime(sp.g * vol * (o.gain || 1), t, k); lp.frequency.setTargetAtTime(Math.max(3800, sp.lp * 3) * (V.open ?? 1), t, k); if (pn) pn.pan.setTargetAtTime(sp.pan, t, k); if (r && o.loop) s.playbackRate.setTargetAtTime(r, t, 0.15); },
     /* keep a one-shot on the picture: after a pause, or if frames ran slow, it picks up where the scene is */
     sync(x) { if (!V.dead && Math.abs(off + (c.currentTime - t0) * rate - x) > 0.4) V.play(x); },
     stop(fade = 0.05) { if (V.dead) return; V.dead = true; const i = (AU.loops || []).indexOf(V); if (i >= 0) AU.loops.splice(i, 1); g.gain.setTargetAtTime(0, c.currentTime, fade); setTimeout(() => { try { s.onended = null; s.stop(); } catch (e) {} g.disconnect(); wet.disconnect(); if (pn) pn.disconnect(); }, fade * 6000 + 200); } };

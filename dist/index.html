@@ -4066,10 +4066,16 @@ function buildPost() {
   ao.updateGtaoMaterial({ radius: 2.5, distanceExponent: 2, thickness: 3, scale: 1.6, samples: 10, distanceFallOff: 1, screenSpaceRadius: false });
   ao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 6 });
   comp.addPass(ao);
+  /* it fades out with distance: flat ground some 65 m off turned darker all at once, a line straight across the open fields */
+  { const f = ao.gtaoMaterial.fragmentShader, k = 'gl_FragColor = FRAGMENT_OUTPUT'; if (f.includes(k)) { ao.gtaoMaterial.fragmentShader = f.replace(k, 'ao = mix(ao, 1.0, smoothstep(22.0, 62.0, -viewPos.z)); ' + k); ao.gtaoMaterial.needsUpdate = true; } else console.warn('AO fade: shader changed'); }
+  /* what is painted on both sides (cabin linings, sheet metal) counts from both sides here too: with only its front drawn, the wall we sit against
+     was missing from this pass and the landscape behind it was shaded onto it. Glass, smoke and cut-out leaves stay as they were */
+  const two = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending }), draw0 = renderer.renderBufferDirect;
+  const twoSided = function (cam, sc, geo, m, o, group) { if (m === ao.normalMaterial) { const q = Array.isArray(o.material) ? o.material[group ? group.materialIndex : 0] : o.material; if (q && q.side === THREE.DoubleSide && !q.transparent && !q.alphaTest) m = two; } return draw0.call(renderer, cam, sc, geo, m, o, group); };
   // the AO pass sees a short camera (0.2 .. 380 m): good depth precision up close, and nothing far away gets darkened
   { const r0 = ao.render.bind(ao); ao.render = (...args) => { const hid = (G.noAO || []).filter((o) => o.visible); for (const root of [scene, G.world]) if (root) for (const o of root.children) if ((o.isSprite || o.isPoints) && o.visible) hid.push(o); /* sprites and particles have no normals: drawn into the AO pass they come out NaN and get painted as black squares */ const cp = camera.position; for (const a of G.actors || []) if (a.m && a.m.root.visible && a.pos.distanceToSquared(cp) > 1600) hid.push(a.m.root); for (const v of G.vehicles || []) if (v.m && v.m.root.visible && v.pos.distanceToSquared(cp) > 8100) hid.push(v.m.root); /* the AO only darkens what is close (and it re-draws everything it sees): men past 40 m and vehicles past 90 m stay out of it */ for (const o of hid) o.visible = false; const n = camera.near, f = camera.far; camera.near = 0.2; camera.far = 380; camera.updateProjectionMatrix();
-      try { ao.gtaoMaterial.uniforms.cameraNear.value = 0.2; ao.gtaoMaterial.uniforms.cameraFar.value = 380; ao.gtaoMaterial.uniforms.cameraProjectionMatrix.value.copy(camera.projectionMatrix); ao.gtaoMaterial.uniforms.cameraProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse); r0(...args); }
-      finally { camera.near = n; camera.far = f; camera.updateProjectionMatrix(); for (const o of hid) o.visible = true; } }; }
+      try { ao.gtaoMaterial.uniforms.cameraNear.value = 0.2; ao.gtaoMaterial.uniforms.cameraFar.value = 380; ao.gtaoMaterial.uniforms.cameraProjectionMatrix.value.copy(camera.projectionMatrix); ao.gtaoMaterial.uniforms.cameraProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse); renderer.renderBufferDirect = twoSided; r0(...args); }
+      finally { renderer.renderBufferDirect = draw0; camera.near = n; camera.far = f; camera.updateProjectionMatrix(); for (const o of hid) o.visible = true; } }; }
   // half-float overflow (stacked additive flashes right at the lens) and NaNs would be smeared over the whole screen by the bloom: clamp them here
   const clean = new ShaderPass({ uniforms: { tDiffuse: { value: null } }, vertexShader: GradeShader.vertexShader,
     fragmentShader: 'uniform sampler2D tDiffuse; varying vec2 vUv; void main(){ vec4 c = texture2D(tDiffuse, vUv); bool bad = !(c.r == c.r) || !(c.g == c.g) || !(c.b == c.b); gl_FragColor = bad ? vec4(0.0, 0.0, 0.0, 1.0) : vec4(clamp(c.rgb, 0.0, 48.0), 1.0); }' });
@@ -5644,8 +5650,9 @@ const GUNSYN = gunSynFactory();
 /* ================= the gunshot takes in the game =================
    rendered once, off the main thread (a worker running gunSynFactory) as soon as the page loads, so no frame waits on it; each take
    becomes an AudioBuffer when the audio starts. Until a gun's takes are ready, its old synthesized shot plays. A shot plays a near take,
-   and past ~50 m more and more of a far take (darker, longer roll); the takes rotate, the pitch moves a hair, and each gun keeps at most
-   8 shots ringing (the oldest is faded out: a minigun would otherwise stack hundreds of tails) */
+   and past ~50 m more and more of a far take (darker, longer roll); the takes rotate, the pitch moves a hair, and the shots ringing at
+   one moment are kept to a number (gunRoom): the faintest gives way, never our own. (It used to be 8 a gun, the oldest cut whatever it was:
+   on the Incheon beach nineteen shots in twenty were silenced before they were heard, our own rifle among them) */
 const GUNSFX = { data: {}, n: 0, jobs: 0, ms: 0, started: false };
 const GUN_ORDER = ['rifle', 'enemy', 'mg', 'rpgL', 'javPop', 'javFly', 'agl', 'gl40', 'usrifle', 'pistol', 'hmg', 'sniper', 'cannon'], GUN_NOFAR = { rpgL: 1, javPop: 1, javFly: 1, agl: 1, gl40: 1 }; /* the launches: one take each distance (a lowpass for far) */
 const GUN_KIND = { rifle: 'rifle', enemy: 'enemy', pistol: 'pistol', sniper: 'sniper', mg: 'mg', hmg: 'hmg', cannon: 'cannon', rpg: 'rpgL', javPop: 'javPop', javFly: 'javFly', agl: 'agl', gl40: 'gl40' };
@@ -5656,7 +5663,7 @@ function gunSfxStart() {
   if (GUNSFX.started) return; GUNSFX.started = true;
   const jobs = []; for (const far of [false, true]) for (const id of GUN_ORDER) for (let v = 0; v < 3; v++) if (!(far && GUN_NOFAR[id])) jobs.push([id, v, far]); GUNSFX.jobs = jobs.length;
   const t0 = performance.now(), got = new Set();
-  const done = (id, v, far, a) => { const k = id + v + far; if (got.has(k)) return; got.add(k); const d = GUNSFX.data[id] || (GUNSFX.data[id] = { near: [], far: [], buf: { near: [], far: [] }, live: [], i: 0 });
+  const done = (id, v, far, a) => { const k = id + v + far; if (got.has(k)) return; got.add(k); const d = GUNSFX.data[id] || (GUNSFX.data[id] = { near: [], far: [], buf: { near: [], far: [] }, i: 0 });
     (far ? d.far : d.near)[v] = a; if (++GUNSFX.n === jobs.length) GUNSFX.ms = performance.now() - t0; gunSfxBuffers(); };
   let fell = false; const main = () => { if (fell) return; fell = true; let i = 0; const step = () => { while (i < jobs.length && got.has(jobs[i][0] + jobs[i][1] + jobs[i][2])) i++; if (i >= jobs.length) return; const [id, v, far] = jobs[i++]; done(id, v, far, GUNSYN.take(id, v, far)); setTimeout(step, 40); }; step(); };
   try { const src = gunSynFactory.toString() + '\nconst S = gunSynFactory(); onmessage = (e) => { for (const [id, v, far] of e.data) { const a = S.take(id, v, far); postMessage([id, v, far, a], [a.buffer]); } };';
@@ -5668,6 +5675,19 @@ function gunSfxBuffers() {
   const c = AU.ctx; if (!c) return;
   for (const id in GUNSFX.data) { const d = GUNSFX.data[id]; for (const k of ['near', 'far']) d[k].forEach((a, v) => { if (!a || d.buf[k][v]) return; const b = c.createBuffer(1, a.length, GUNSYN.SR); b.copyToChannel(a, 0); d.buf[k][v] = b; d[k][v] = null; /* the raw copy goes: ~21 MB is enough once */ }); }
 }
+const GUN_VL = [], GUN_CAP = 36, GUN_ALL = 64;
+function gunLevel(L, T) { const a = T - L.t0; return a < 0 || T >= L.end ? 0 : L.g * Math.exp(-a / 0.3); }
+function gunDrop(L, T) { L.end = T; const i = GUN_VL.indexOf(L); if (T <= L.t0 + 0.01 && i >= 0) GUN_VL.splice(i, 1); for (const p of L.parts) { try { p.gn.gain.setTargetAtTime(0, T, 0.025); p.s.stop(T + 0.14); } catch (e) {} } }
+/* is there room for one more, g loud, at the moment T it will be heard? A shot of the same gun landing in the same twentieth of a second as one as loud
+   cannot be told from it, and is not made (a beach asks for some 300 a second, and the audio thread fell behind). Else what sounds then is counted; when that
+   is full the faintest gives way, or the newcomer stays out if it is fainter still */
+function gunRoom(id, g, T, mine) {
+  const now = AU.ctx.currentTime, on = []; let all = 0;
+  for (let i = GUN_VL.length - 1; i >= 0; i--) { const L = GUN_VL[i]; if (L.end + 0.2 < now) { GUN_VL.splice(i, 1); continue; } if (!mine && L.id === id && Math.abs(L.t0 - T) < 0.045 && L.g >= g * 0.7) return false;
+    if (L.end <= T) continue; all++; L.l = L.t0 > T ? L.g : gunLevel(L, T); if (L.l >= 0.003) { if (L.t0 <= T + 0.1) on.push(L); } else if (all > GUN_ALL) { gunDrop(L, T); all--; } }
+  let k = on.length - GUN_CAP + 1; if (k <= 0) return true; on.sort((p, q) => (p.mine - q.mine) || p.l - q.l); if (!mine && (on[0].mine || on[0].l >= g)) return false;
+  for (const L of on) { if (k-- <= 0 || L.mine || (L.l >= g && !mine)) break; gunDrop(L, L.t0 > T ? now : T); } return true;
+}
 /* play one shot from the takes; false = not ready (the caller synthesizes the old one) */
 function gunPlay(kind, pos, wid) {
   const id = (wid && GUN_WID[wid]) || GUN_KIND[kind], d = id && GUNSFX.data[id]; if (!d) return false;
@@ -5675,10 +5695,10 @@ function gunPlay(kind, pos, wid) {
   const c = AU.ctx, sp = spatial(pos, GUN_REF[id] || 25), g = sp.g * GUN_VOL[id]; if (g < 0.01) return true;
   const t0 = c.currentTime + (pos ? sp.d / 340 : 0), kf = pos && far.length === 3 ? smooth(clamp((sp.d - 50) / 160, 0, 1)) : 0;
   const rate = 0.97 + 0.06 * GUNSYN.rnd(), v = d.i = (d.i + 1) % 3;
+  const ge = g * (1 - kf + kf * 1.5); if (ge < 0.004 || !gunRoom(id, ge, t0, !pos)) return true; const L = { id, g: ge, t0, end: t0, mine: !pos, parts: [] }; GUN_VL.push(L);
   const play = (b, gain, lp) => { if (gain < 0.004) return; const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
     const gn = c.createGain(); gn.gain.value = gain; let head = s; if (lp < 17000) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; s.connect(fl); head = fl; } head.connect(gn);
-    voiceOut(gn, sp.pan, pos ? 0.22 : 0.1); s.start(t0); /* (not in AU.vl: each gun keeps its own cap of 8, and a street fight held the shared count at its cap, so a launch or a blast went silent) */ const L = { s, gn }; d.live.push(L); s.onended = () => { const i = d.live.indexOf(L); if (i >= 0) d.live.splice(i, 1); }; };
-  while (d.live.length >= 8) { const o = d.live.shift(); try { o.gn.gain.setTargetAtTime(0, c.currentTime, 0.02); o.s.stop(c.currentTime + 0.12); } catch (e) {} }
+    voiceOut(gn, sp.pan, pos ? 0.22 : 0.1); s.start(t0); /* (not in AU.vl: a street fight held that count at its cap, so a launch or a blast went silent) */ L.parts.push({ s, gn }); L.end = Math.max(L.end, t0 + b.duration / rate); s.onended = () => { const i = GUN_VL.indexOf(L); if (i >= 0) GUN_VL.splice(i, 1); }; };
   play(near[v], g * (1 - kf), Math.max(sp.lp, GUN_NOFAR[id] ? 600 : 2500)); if (kf > 0) play(far[v], g * kf * 1.5, 18000);
   return true;
 }
@@ -5688,11 +5708,11 @@ gunSfxStart();
    Recorded parts (src/media/il-*.mp3, made by tools/sfx/il76.py), each played from where the aircraft is: the four engines at take-off
    thrust (a loop), the take-off from brakes off, the missile coming in, the hit, the burning fall, the building, the one blown up in the air. Fetched and decoded
    while the mission loads. Without them (the page opened as a bare file) the callers keep the old engine loop and explosions. */
-const AIRSFX = { raw: {}, buf: {}, started: false }, AIR_PARTS = ['roar', 'takeoff', 'inbound', 'hit', 'fall', 'crash', 'blast', 'navy-gun', 'navy-launch', 'navy-hwa', 'navy-hoo'];
-function airSfxLoad() {
-  if (!AIRSFX.started) { AIRSFX.started = true; for (const n of AIR_PARTS) { const f = (n.startsWith('navy-') ? n : 'il-' + n) + '.mp3', d = window.__MEDIA && window.__MEDIA[f];
+const AIRSFX = { raw: {}, buf: {}, asked: {} }, AIR_PARTS = ['roar', 'takeoff', 'inbound', 'hit', 'fall', 'crash', 'blast', 'navy-gun', 'navy-launch', 'navy-hwa', 'navy-hoo'];
+function airSfxLoad(parts = AIR_PARTS) {
+  { for (const n of parts) { if (AIRSFX.asked[n]) continue; AIRSFX.asked[n] = true; const f = (/^(navy|base)-/.test(n) ? n : 'il-' + n) + '.mp3', d = window.__MEDIA && window.__MEDIA[f];
     if (d) { const s = atob(d.slice(d.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); AIRSFX.raw[n] = a.buffer; }
-    else fetch('media/' + f).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => { AIRSFX.raw[n] = b; airSfxDecode(); }).catch(() => { AIRSFX.started = false; }); } }
+    else fetch('media/' + f).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => { AIRSFX.raw[n] = b; airSfxDecode(); }).catch(() => { AIRSFX.asked[n] = false; }); } }
   airSfxDecode();
 }
 function airSfxDecode() { if (!AU.ctx) return; for (const n in AIRSFX.raw) { const b = AIRSFX.raw[n]; delete AIRSFX.raw[n]; AU.ctx.decodeAudioData(b).then((q) => { AIRSFX.buf[n] = q; }, () => {}); } }
@@ -5703,7 +5723,7 @@ function airVoice(name, o = {}) {
   let s = null, t0 = 0, off = 0, rate = o.rate || 1, first = true;
   const V = { dead: false,
     play(at = 0, delay = 0) { if (s) { s.onended = null; try { s.stop(); } catch (e) {} } s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate; if (o.loop) { s.loop = true; s.loopStart = 0.1; s.loopEnd = 8.1; } else s.onended = () => V.stop(); s.connect(lp); t0 = c.currentTime + delay; off = at; s.start(t0, Math.min(at, b.duration - 0.05)); },
-    at(pos, vol = 1, r) { if (V.dead) return; const sp = spatial(pos, o.ref || 300), t = c.currentTime, k = first ? 0.005 : 0.06; first = false; g.gain.setTargetAtTime(sp.g * vol * (o.gain || 1), t, k); lp.frequency.setTargetAtTime(Math.max(3800, sp.lp * 3), t, k); if (pn) pn.pan.setTargetAtTime(sp.pan, t, k); if (r && o.loop) s.playbackRate.setTargetAtTime(r, t, 0.15); },
+    at(pos, vol = 1, r) { if (V.dead) return; const sp = spatial(pos, o.ref || 300), t = c.currentTime, k = first ? 0.005 : 0.06; first = false; g.gain.setTargetAtTime(sp.g * vol * (o.gain || 1), t, k); lp.frequency.setTargetAtTime(Math.max(3800, sp.lp * 3) * (V.open ?? 1), t, k); if (pn) pn.pan.setTargetAtTime(sp.pan, t, k); if (r && o.loop) s.playbackRate.setTargetAtTime(r, t, 0.15); },
     /* keep a one-shot on the picture: after a pause, or if frames ran slow, it picks up where the scene is */
     sync(x) { if (!V.dead && Math.abs(off + (c.currentTime - t0) * rate - x) > 0.4) V.play(x); },
     stop(fade = 0.05) { if (V.dead) return; V.dead = true; const i = (AU.loops || []).indexOf(V); if (i >= 0) AU.loops.splice(i, 1); g.gain.setTargetAtTime(0, c.currentTime, fade); setTimeout(() => { try { s.onended = null; s.stop(); } catch (e) {} g.disconnect(); wet.disconnect(); if (pn) pn.disconnect(); }, fade * 6000 + 200); } };
@@ -17398,7 +17418,8 @@ const HBG = { a: 113.8, b: 126.2, x: -23, cross: -34 };
 /* with the doors shut on us nothing outside is drawn, nor its shadow thrown (2.2 million triangles of base behind four walls) */
 function hbSeal(on) { const Z = HBL.seal ??= { hid: new Map(), seen: new Set() }; if (!on) { if (!Z.on) return; Z.on = false; for (const [o, v] of Z.hid) o.visible = v; Z.hid.clear(); Z.seen.clear(); renderer.shadowMap.autoUpdate = true; return; }
   const box = new THREE.Box3(v3(-111, -3, 106), v3(-81.4, 7, 134)), b = new THREE.Box3(), m = new THREE.Matrix4(), p = v3(), inside = (o) => { if (o.isInstancedMesh) { o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); const g = o.geometry.boundingSphere; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); m.premultiply(o.matrixWorld); p.copy(g.center).applyMatrix4(m); if (box.distanceToPoint(p) < g.radius * m.getMaxScaleOnAxis()) return true; } return false; } return !b.setFromObject(o).isEmpty() && b.intersectsBox(box); };
-  const see = (o, deep) => { if (o.isLight || (o.isPoints && o.frustumCulled === false)) return; if (!inside(o)) { Z.hid.set(o, o.visible); return; } if (o.isGroup && deep < 3 && !HBL.room.all.some((a) => a.m.root === o)) for (const c of o.children) see(c, deep + 1); };
+  const man = new Set([...HBL.room.all, ...G.actors].map((a) => a.m.root)); /* never into a man: his joints carry no mesh of their own, and were taken for things outside (Yoon and Lee sat there without legs) */
+  const see = (o, deep) => { if (o.isLight || (o.isPoints && o.frustumCulled === false) || !o.isMesh && !o.children.length) return; if (!inside(o)) { Z.hid.set(o, o.visible); return; } if (o.isGroup && deep < 3 && !man.has(o)) for (const c of o.children) see(c, deep + 1); };
   for (const o of G.world.children) if (!Z.seen.has(o)) { Z.seen.add(o); if (o.children.length || o.isMesh) see(o, 0); }
   for (const o of Z.hid.keys()) o.visible = false; if (!Z.on) { Z.on = true; Z.n = 0; } if (++Z.n === 3) renderer.shadowMap.autoUpdate = false; }
 async function hbMuster(S) { const T = HBL.go = { V: {}, wave: [] }, V = T.V;
@@ -17429,7 +17450,13 @@ function hbOutTo(a, wait, v) { a.out = 1; const [r, s] = a.seat, w = a.wk, side 
     const L = v.m.root, at = (x, y, z) => v3(x, y, z).applyMatrix4(L.matrixWorld); v.k8n = (v.k8n || 0) + 1; const ft = at(0.15 + side * 0.5, 0, 6.6), t1 = HBL.go.V.t1; if (v === HBL.go.V.a1) { const c = () => t1.pi < 9 && t1.speed > 0 && t1.pos.z > 107; yield* hbGo(a, HBG.cross - 5.6 - side * 1.6, 122.4 + side * 3, { v: 3, through: 1, near: 0.6 }); if (c()) yield* hbWait(() => !c(), a, { hy: 0.6, L: [-0.2, 0, 0], R: [0.2, 0, 0] }); w.v = Math.min(w.v, 0.5); } yield* hbGo(a, ft.x + (v === HBL.go.V.a2 ? 0.2 : -3.5), 119.2 + side, { v: 3.2, through: 1, near: 0.5 }); yield* hbGo(a, ft.x, ft.z, { v: 2.4, through: 1, near: 0.3 });
     w.free = true; const Q = [[a.pos.x, 0, a.pos.z], [0.15, 0.08, 4.6], [0.15, 0.64, 3.5], [0.1, 0.64, 2.7]].map((p, i) => i ? at(...p) : v3(...p)); let t = 0; SFX.metal(a.pos); while (t < 1) { const dt = yield; t += dt / 1.5; const f = Math.min(t, 0.999) * 3, i = Math.floor(f); a.pos.lerpVectors(Q[i], Q[i + 1], f - i); a.yaw += angDiff(a.yaw, v.yaw) * Math.min(1, dt * 8); w.v = 2; w.q = { low: t > 0.4 ? 0.8 : 0.2 }; }
     v.k8n--; k808Rider(v, a.name, v3(0.1, 0.64, 2.7)); HBL.men = HBL.men.filter((q) => q !== a); a.remove(); })(); }
-HBS.siren = (dur) => { for (let t = 0; t < dur; t += 3.2) { tone({ t, dur: 1.7, f: 330, f2: 720, type: 'sawtooth', gain: 0.035, att: 0.2, wet: 0.7 }); tone({ t: t + 1.6, dur: 1.7, f: 720, f2: 330, type: 'sawtooth', gain: 0.035, att: 0.1, wet: 0.7 }); } };
+/* the scramble: two motor sirens on the roofs (tools/sfx/siren.py) winding up, wailing over the whole base, running down. Dull and low through the shut
+   doors, and it bursts in on us as they open. Without the file: a plain slow wail */
+HBS.siren = (dur) => {
+  const at = v3(-52, 17, 96), v = airVoice('base-siren', { ref: 170, wet: 0.35, gain: 0.8 }), tok = G.token;
+  if (!v) { for (let t = 0; t < dur; t += 6) { tone({ t, dur: 3.4, f: 300, f2: 455, type: 'triangle', gain: 0.09, att: 0.6, wet: 0.7 }); tone({ t: t + 3, dur: 3.4, f: 455, f2: 330, type: 'triangle', gain: 0.09, att: 0.4, wet: 0.7 }); } return; }
+  let op = 0; G.updaters.push((dt) => { if (v.dead) return true; if (G.token !== tok || G.mode === 'menu') { v.stop(0.2); return true; } const inn = P.pos.x < BRIEF.x + BRIEF.d / 2; op = damp(op, inn ? 0.75 * smooth(HBL.doors.k) : 1, 5, dt); v.open = 0.11 + 0.89 * op * op; v.at(at, 0.4 + 0.6 * op); });
+};
 /* ================= the briefing ================= */
 async function hbBrief(S) {
   const R = HBL.room, D = HBL.doors, M = G.opsMap, anim = (key, dur) => S.tween(dur, (k) => { M.S[key] = k; M.draw(); });
@@ -17506,7 +17533,7 @@ defMission({
   bounds: [-330, -300, 372, 184],
   nades: false, atEase: true, /* our own base: nobody takes a knee when he stops */
   build(S) {
-    buildBase();
+    buildBase(); airSfxLoad(['base-siren']);
     hbLife(S); chReady(); /* everyone at work: m8-life.js */
     squad(S, [
       { key: 'lee', name: '리선우 병장', x: 4.4, z: -178, yaw: Math.PI / 2 },
@@ -19492,9 +19519,9 @@ function buildYongyu() {
     beachWet(mt, { y: 0, a: 0.4, sea: 0x1e3a5c, z: [-400, -300] }); terr.material = mt; }
   /* the sea: one calm grey-green sheet that catches the sky, its surface broken by two layers of ripples drifting different ways */
   { const rip = (n, a, b) => canvasTex(256, 256, (c, w, h) => { c.fillStyle = 'rgb(128,128,255)'; c.fillRect(0, 0, w, h); for (let i = 0; i < n; i++) { const v = randi(a, b); c.fillStyle = `rgba(${v},${randi(a, b)},255,.55)`; c.beginPath(); c.ellipse(rand(0, w), rand(0, h), rand(4, 22), rand(1, 3), rand(-0.3, 0.3), 0, Math.PI * 2); c.fill(); } }, false);
-    const n1 = rip(1100, 100, 156), n2 = rip(500, 112, 144); n1.repeat.set(420, 360); n2.repeat.set(90, 80);
+    const n1 = rip(1100, 100, 156), n2 = rip(500, 112, 144); n1.repeat.set(420, 443); n2.repeat.set(90, 98.5);
     const wm = new THREE.MeshStandardMaterial({ color: 0x1e3a5c, roughness: 0.2, metalness: 0.08, normalMap: n1, normalScale: new THREE.Vector2(0.55, 0.55), roughnessMap: null });
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 5200), wm); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0, -1500); sea.receiveShadow = true; G.world.add(sea); G.ygSea = sea;
+    const sea = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6400), wm); sea.rotation.x = -Math.PI / 2; sea.position.set(0, 0, -900); /* out past the fleet (z 1330) */ sea.receiveShadow = true; G.world.add(sea); G.ygSea = sea;
     G.ygSeaPatch = (M) => shaderPatch(M, (sh) => { sh.uniforms.n2 = { value: n2 }; sh.uniforms.n2o = { value: n2.offset }; sh.fragmentShader = 'uniform sampler2D n2;\nuniform vec2 n2o;\n' + sh.fragmentShader.replace('#include <normal_fragment_maps>', [
       'vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', 'vec3 mapN2 = texture2D( n2, vNormalMapUv * 0.2143 + n2o ).xyz * 2.0 - 1.0;', /* a second, broader swell under the ripples */
       'mapN = normalize( vec3( mapN.xy + mapN2.xy * 0.8, mapN.z ) ); mapN.xy *= normalScale;', 'normal = normalize( tbn * mapN );'].join('\n')); }, 'ygsea'); G.ygSeaPatch(wm);
@@ -19565,7 +19592,7 @@ function ygWavesPark() {
         'float wE = clamp( wo / 26.0, 0.0, 1.0 ) * exp( -max( wo, 0.0 ) / 150.0 ) * clamp( ( ' + YGW.W.toFixed(1) + ' - wd ) / 70.0, 0.0, 1.0 ) * clamp( ( -2205.0 - wq.z ) / 70.0, 0.0, 1.0 ) * clamp( ( wq.z + 3232.0 ) / 70.0, 0.0, 1.0 ) * step( 0.5, wF - wd );',
         'float wK = 6.2831853 / ' + YGW.L.toFixed(1) + '; float wS = sin( wo * wK ); float wH = wA * wM * wE; wq.y = wH * wS - 0.12; vCr = smoothstep( 0.80, 1.0, wS + 0.16 * cos( wo * wK ) ) * smoothstep( 1.1, 3.4, wH );',
         'vec3 wN = normalize( vec3( wn.x * wH * wK * cos( wo * wK ), 1.0, wn.y * wH * wK * cos( wo * wK ) ) );', /* the slope: height falls with the distance behind the front */
-        '#include <uv_vertex>', 'vNormalMapUv = ( normalMapTransform * vec3( ( wq.x + 3000.0 ) / 6000.0, ( 1100.0 - wq.z ) / 5200.0, 1.0 ) ).xy;'].join('\n'))
+        '#include <uv_vertex>', 'vNormalMapUv = ( normalMapTransform * vec3( ( wq.x + 3000.0 ) / 6000.0, ( 2300.0 - wq.z ) / 6400.0, 1.0 ) ).xy;'].join('\n'))
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = wN;').replace('#include <begin_vertex>', 'vec3 transformed = wq;');
       sh.fragmentShader = 'varying float vCr;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float fn = texture2D( normalMap, vNormalMapUv * 1.7 ).x * texture2D( normalMap, vNormalMapUv * 0.53 ).y; float fo = vCr * smoothstep( 0.26, 0.40, fn + vCr * 0.05 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.55, 0.62, 0.67 ), clamp( fo, 0.0, 0.6 ) ); }'); }, 'ygwave');
     const o = new THREE.Mesh(geo, m); o.frustumCulled = false; o.receiveShadow = true; o.visible = false; o.userData.keepFar = true; G.world.add(o); w.mesh = o; R.push(w); }
@@ -19939,7 +19966,7 @@ function icnMen(S, tag, y, list, o = {}) { ygHoldAlive(); list.forEach(([x, z, k
 /* ---------------- 3. 천둥: the call on the beach, the flight to 제2터미널 ---------------- */
 async function icnBoardBeach(S) {
   const A = G.ap, H = A.mine, [lx, lz] = AP_LZ.beach, gy = (x, z) => G.groundAt(x, z) + 1.65; P.bounds = [-170, -640, 180, 900];
-  for (const v of G.vehicles) if (v.alive && v.team === 'ally' && !v.air && !v.o.anchor && v.type !== 'acv') { const s = v.pos.x < ygCx(v.pos.z) ? -6.5 : 6.5, pts = []; if (v.pos.z > -462) for (const p of (v.path || []).slice(v.pi)) pts.push(p); for (let z = Math.min(v.pos.z, -470) - 14; z > YG.air1; z -= 14) pts.push(v3(ygCx(z) + s, 0, z)); v.path = pts; v.pi = 0; v.stopped = false; v.speed = 8; v.o.noDetour = true; v.o.yieldPeople = true; S.every(1, () => { if (!v.alive) return true; if (v.pos.z < -760 && v.pos.distanceTo(P.pos) > 280) { v.remove(); return true; } }); } /* our armour goes on by the south road; it is waiting at the bridge when we get there */
+  { let i = 0; for (const v of G.vehicles) if (v.alive && v.team === 'ally' && !v.air && v.type !== 'acv') S.later(1.5 * i++, () => ygColGo(S, v)); } /* our armour goes on by the south road, whatever of it is still here; it is waiting at the bridge when we get there */
   S.obj('해안도로에 집결');
   await S.radio('인천상륙작전사령부', '천둥 하나, 적이 인천공항에서 수송기로 병력을 빼고 있다. 제2터미널로 강습해 계류장을 장악하라, 이상.', { dur: 4.6 });
   await S.say('박도현 중위', '천둥 하나, 알았다.', { dur: 1.6 });
@@ -20393,6 +20420,28 @@ function ygFleet(S, late = 0) {
 }
 /* the war in the sky going on around us the whole time, never announced: pairs of fighters crossing high, flights of our helicopters
    moving up the coast, now and then far off one of our gunships putting a missile into one of theirs, which goes down trailing smoke */
+/* a helicopter passing through: at the end of its line it flies on the way it is heading, over whatever is there, and is taken away only when it is
+   far off or out of sight. (They came to a hover at the end of the line, and the timer that took them away dies with the phase that made them) */
+function ygFlyOn(v, far = 1700) {
+  const tok = G.token; v.o.onArrive = () => { const x = v.pos.x - Math.sin(v.yaw) * 500, z = v.pos.z - Math.cos(v.yaw) * 500; v.path.push(v3(x, Math.max(v.pos.y, G.groundAt(x, z) + 45, skyB(x, z, 60) + 25), z)); };
+  G.updaters.push(() => { if (G.token !== tok || !v.alive) return true; const d = v.pos.distanceTo(camera.position); if (d > far || (d > 700 && v.pi > 0 && hiddenFromView(v.pos))) { v.remove(); return true; } }); return v;
+}
+/* our armour goes on by the south road, one behind the other, firing as it goes; gone once it is far down it */
+function ygColGo(S, v) {
+  if (v.onward || !v.alive) return; v.onward = true; v.o.anchor = false; const s = v.pos.x < ygCx(Math.min(v.pos.z, -458)) ? -6.5 : 6.5, pts = [];
+  if (v.path && v.pi < v.path.length) pts.push(...v.path.slice(v.pi)); else if (v.pos.z > -420) { const gx = v.pos.x < 0 ? -24 : 39; pts.push(v3(gx, 0, -390), v3(gx, 0, -452), v3(s, 0, -459)); } else if (v.pos.z > -462) pts.push(v3(s, 0, -459));
+  for (let z = Math.min(v.pos.z, pts.length ? pts[pts.length - 1].z : v.pos.z, -470) - 14; z > YG.air1; z -= 14) pts.push(v3(ygCx(z) + s, 0, z));
+  v.path = pts; v.pi = 0; v.stopped = false; v.speed = 8; v.o.noDetour = true; v.o.yieldPeople = true; const tok = G.token;
+  let t = 0; G.updaters.push((dt) => { if (G.token !== tok || !v.alive) return true; if ((t += dt) < 1) return; t = 0; if (v.pos.z < -760 && v.pos.distanceTo(P.pos) > 280) { v.remove(); return true; } });
+}
+/* the first four halt on the coast road only as long as we are still down on the beach, covering us; as we come up through the dunes they roll on,
+   and the two that fired from the sand come up behind them */
+function ygColRun(S, col, col2) {
+  const tok = G.token; let up = false, n = 0, t = 0;
+  G.updaters.push((dt) => { if (G.token !== tok || G.mode === 'menu') return true; up = up || P.pos.z < -404 || G.phaseI !== 1; if (!up || (t -= dt) > 0) return;
+    const at = (v) => v.pi >= v.path.length || G.phaseI !== 1, a = col.filter((v) => v.alive && !v.onward).sort((p, q) => p.pos.z - q.pos.z), v = a.find(at) || (!a.length && col2.find((q) => q.alive && !q.onward && at(q)));
+    if (v) { ygColGo(S, v); n++; t = rand(2.6, 4); } if (n && col.length >= 4 && !a.length && !col2.some((q) => q.alive && !q.onward)) return true; });
+}
 function ygWarSky(S) {
   /* (9-4 step 8) run by the sky war: its own three scenes as before (jets now leave contrails through the sky war's jets), plus now and
      then a dogfight, flak over 청라 or a jet low over the rooftops; the trails and the smoke of what falls stay in the sky */
@@ -20404,15 +20453,14 @@ function ygWarSky(S) {
       for (let k = 0; k < 2; k++) S.later(k * 0.5, () => jetPass(at(d + k * 40, -dir * 1400, y + k * 10), at(d + k * 40 + rand(-200, 200), dir * 1400, y + k * 10 + rand(-30, 30)), { speed: rand(220, 280), noPlayer: true, dmg: 0, pool: true }));
     } else if (r < 0.75) { // a flight of three of ours, low and steady along the coast
       const d = rand(450, 800), y = rand(55, 90), dir = Math.random() < 0.5 ? 1 : -1;
-      for (let k = 0; k < 3; k++) { const dk = k * rand(22, 40) + rand(-6, 6), s = at(d + dk, -dir * (900 + k * rand(20, 60)), y + k * rand(2, 7)), e = at(d + dk + rand(-30, 30), dir * 1100, y + k * 4 + rand(-6, 6)); /* a loose flight, not a drill line */ if (skyB(s[0], s[2], 45) + 6 > s[1]) continue; /* never out of the side of a tower */ const v = new Vehicle('heli', s[0], s[2], { team: 'ally', armed: false, invuln: true, y: s[1], path: [e], speed: rand(40, 46) }); S.later(60, () => { if (v.alive) v.remove(); }); }
+      for (let k = 0; k < 3; k++) { const dk = k * rand(22, 40) + rand(-6, 6), s = at(d + dk, -dir * (900 + k * rand(20, 60)), y + k * rand(2, 7)), e = at(d + dk + rand(-30, 30), dir * 1100, y + k * 4 + rand(-6, 6)); /* a loose flight, not a drill line */ if (skyB(s[0], s[2], 45) + 6 > s[1]) continue; /* never out of the side of a tower */ const v = new Vehicle('heli', s[0], s[2], { team: 'ally', armed: false, invuln: true, y: s[1], path: [e], speed: rand(40, 46) }); ygFlyOn(v); }
     } else { // far off: one of theirs, one of ours, a missile trail between them, theirs going down
       const d = rand(650, 950), y = rand(70, 110), dir = Math.random() < 0.5 ? 1 : -1;
-      const s = at(d, -dir * 800, y), e = at(d + rand(-150, 150), dir * 900, y + rand(-10, 20)); for (const q of [s, e]) q[1] = Math.max(q[1], skyB(q[0], q[2], 45) + 18); const foe = new Vehicle('aheli', s[0], s[2], { team: 'enemy', armed: false, y: s[1], path: [e], speed: 32, hp: 200 });
+      const s = at(d, -dir * 800, y), e = at(d + rand(-150, 150), dir * 900, y + rand(-10, 20)); for (const q of [s, e]) q[1] = Math.max(q[1], skyB(q[0], q[2], 45) + 18); const foe = new Vehicle('aheli', s[0], s[2], { team: 'enemy', armed: false, y: s[1], path: [e], speed: 32, hp: 200 }); ygFlyOn(foe);
       S.later(rand(5, 8), () => { if (!foe.alive) return; const from = v3(foe.pos.x - fx * 260 + sx * dir * -200, foe.pos.y + 25, foe.pos.z - fz * 260 + sz * dir * -200);
         airPass('cobra', [from.x - sx * dir * 300, from.y, from.z - sz * dir * 300], [from.x + sx * dir * 500, from.y + 10, from.z + sz * dir * 500], { speed: 55 });
         S.later(1.2, () => { if (!foe.alive) return; new Proj('missile', from, foe.pos.clone().sub(from).normalize().multiplyScalar(140), { team: 'ally', guide: () => foe.pos, turn: 5, accel: 120, vmax: 300, prox: true, life: 6, noPlayer: true });
           S.later(2.6, () => { if (foe.alive) foe.die(); }); }); });
-      S.later(70, () => { if (foe.alive) foe.remove(); });
     } };
   return S.skyWar('yg', { every: [7, 12], first: 4, until: () => G.phaseI >= 7, events: { jets: 4, heli: 0, strike: 0, flight: { fn: ev(0.6), w: 3 }, heliKill: { fn: ev(0.9), w: 2 }, dogfight: 1.5, flak: 1, low: 1 } }).h;
 }
@@ -20421,7 +20469,7 @@ function ygHeloWave(S, z0) {
   airPass('cobra', [-60, 30, z0 + 260], [-40, 34, -900], { speed: 50, rockets: [[-12, -410], [52, -410], [80, -474]] });
   airPass('cobra', [70, 28, z0 + 300], [90, 32, -900], { speed: 50, rockets: [[20, -440], [-60, -470]] });
   const lift = [];
-  [[-100, 0], [-60, 30], [-20, 10], [20, 40], [60, 20]].forEach(([x, dz], i) => { const j = () => rand(-5, 5); const v = new Vehicle('heli', x + j(), z0 + 320 + dz, { team: 'ally', armed: false, invuln: i !== 2, y: 22 + rand(-2, 3), path: [[x + j(), 20 + rand(-2, 2), z0 + 100], [x * 0.8 + j(), 24 + rand(-3, 3), -300], [x * 0.6 + j(), 30 + rand(-3, 4), -700], [x * 0.5, 40, -1400], [x * 0.5 - 200, 90, -2600], [x * 0.5 - 600, 140, -4200]], speed: rand(36.5, 39.5) }); lift.push(v); S.later(150, () => { if (v.alive) v.remove(); }); }); // they fly on inland and away; nobody hangs in the sky
+  [[-100, 0], [-60, 30], [-20, 10], [20, 40], [60, 20]].forEach(([x, dz], i) => { const j = () => rand(-5, 5); const v = new Vehicle('heli', x + j(), z0 + 320 + dz, { team: 'ally', armed: false, invuln: i !== 2, y: 22 + rand(-2, 3), path: [[x + j(), 20 + rand(-2, 2), z0 + 100], [x * 0.8 + j(), 24 + rand(-3, 3), -300], [x * 0.6 + j(), 30 + rand(-3, 4), -700], [x * 0.5, 40, -1400], [x * 0.5 - 200, 90, -2600], [x * 0.5 - 600, 140, -4200]], speed: rand(36.5, 39.5) }); lift.push(v); ygFlyOn(v); }); // they fly on inland and away; nobody hangs in the sky
   S.later(5.5, async () => { const v0 = lift[2]; if (v0 && v0.alive) await whenSeen(() => (v0.alive ? v0.pos : null), 12); /* hit where we can see it */ const v = lift[2]; if (!v || !v.alive) return; const from = v3(30, 4, -430); new Proj('missile', from, v.pos.clone().sub(from).normalize().multiplyScalar(140), { team: 'enemy', life: 4 });
     S.later(Math.max(0.4, from.distanceTo(v.pos) / 140), () => { if (v.alive) v.die(); S.radio('항공 통제', '헬릭스 2-3 피격! 추락한다! 추락한다!', { dur: 2.6 }); }); });
   return lift;
@@ -20440,9 +20488,9 @@ defMission({
       setup(S) { S.player(0, 200, 0, 0.4); },
       async run(S) { { const fg = MUSIC.fileGain; MUSIC.fileGain = 0.05; S.music('m9-hatch.mp3'); MUSIC.fileGain = fg; } /* (2026-12-19 user) the track runs from the start, barely there inside the hull, and swells when the hatch opens */
         const LX = -20, LZ = 430; const lhd = makeDokdo('6111', { speed: 12, gate: 1.75 }); shipWay(lhd, 0); lhd.rotation.y = Math.PI; lhd.position.set(LX, 0, LZ); G.world.add(lhd); const STERN = LZ - lhd.userData.L / 2;
-        const dds = []; for (const [x, z, k] of [[-300, 720, 'd'], [-60, 830, 'm'], [140, 760, 'd'], [280, 700, 'd'], [420, 820, 's']]) { const d = k === 'm' ? makeDokdo('6112', { speed: 0 }) : k === 's' ? makeSejong('993', { speed: 0 }) : makeDaegu(['818', '821', '819'][dds.length % 3], { speed: 0 }); d.position.set(x, 0, z); d.rotation.y = rand(-0.3, 0.3) + Math.PI / 2; G.world.add(d); dds.push(d); }
+        const dds = []; for (const [x, z, k] of [[-430, 1080, 'd'], [40, 1330, 'm'], [180, 1050, 'd'], [350, 1160, 'd'], [540, 1090, 's']]) { const d = k === 'm' ? makeDokdo('6112', { speed: 0 }) : k === 's' ? makeSejong('993', { speed: 0 }) : makeDaegu(['818', '821', '819'][dds.length % 3], { speed: 0 }); d.position.set(x, 0, z); d.rotation.y = rand(-0.3, 0.3) + Math.PI / 2; G.world.add(d); dds.push(d); }
         // the fleet's guns: every shot a real round arcing in over the beach, its smoke left hanging across the sky
-        const navalFire = S.every(1.4, () => { const d = pick(dds); const p = d.position.clone().add(v3(rand(-40, 40), 14, 0)); ygShipShot(p, ygShipAim(-560, -420, 200), rand(5, 7)); });
+        const navalFire = S.every(1.4, () => { const d = pick(dds); const p = d.position.clone().add(v3(rand(-40, 40), 14, 0)); ygShipShot(p, ygShipAim(-560, -420, 200), rand(6, 8)); });
         const acvs = []; G.crushers = [];
         for (let i = 0; i < 12; i++) { const col = (i % 3) - 1, row = Math.floor(i / 3); const a = makeACV(0x5b6150, `${3}-${String(i + 1).padStart(2, '0')}`); a.root.position.set(LX + col * 4.2, -0.35, STERN + 9 + row * 11.5); G.world.add(a.root);
           { const base = [-128, -96, -64, -36, -12, 6, 30, 54, 80, 104, 128, 150][i], c = base + rand(-9, 9); /* not a parade: each boat its own line, speed, landfall and angle — never into a hovercraft's lane */
@@ -20487,25 +20535,26 @@ defMission({
           acvs.forEach((a, i) => { a.lane = a.beachLane; a.state = 'sea'; a.moving = true; a.sp = a.vmax; a.root.position.set(a.lane, -0.35, a === mine ? 262 : 236 + rand(0, 62)); a.root.rotation.set(0, (a.yawT || 0) * 1.6, 0); });
           hovers.forEach((h, i) => { h.position.set(HOVX[i], 0.2, 272 + rand(0, 70)); h.rotation.y = h.userData.yawT = rand(-0.08, 0.08); h.userData.stopZ = [-344, -338, -348, -341][i]; });
 /* fast patrol boats in with the wave, between the boats' lanes; they stop short of the shallows */
-          { const pk = [-262, -150, -82, 20, 160, 262].map((x, i) => { const b = makePKMR(i % 2 ? '212' : '211', { speed: 12 }); b.position.set(x, 0, 330 + rand(-26, 26)); b.rotation.y = rand(-0.06, 0.06); G.world.add(b); return { b, v: rand(6.5, 8.5), zs: rand(20, 90), ph: rand(0, 9) }; }); let tt = 0;
+          { const pk = [-262, -150, -82, 20, 160, 262].map((x, i) => { const b = makePKMR(i % 2 ? '212' : '211', { speed: 12 }); b.position.set(x, 0, 330 + rand(-26, 26)); b.rotation.y = rand(-0.06, 0.06); G.world.add(b); return { b, v: rand(6.5, 8.5), zs: rand(110, 190), ph: rand(0, 9) }; }); let tt = 0;
             G.updaters.push((dt) => { if (G.mode !== 'play') return true; tt += dt; for (const q of pk) { const p = q.b.position; q.v = damp(q.v, p.z > q.zs ? q.v : 0, p.z > q.zs ? 0 : 0.35, dt); p.z -= q.v * dt; p.y = Math.sin(tt * 0.9 + q.ph) * 0.2; q.b.rotation.z = Math.sin(tt * 0.7 + q.ph) * 0.03; shipWay(q.b, q.v / 7); } }); }
-          // the assault ship comes up past the wave; the destroyer 율곡이이 runs in on the right flank, firing
-          lhd.rotation.y = 0; shipWay(lhd, 1); lhd.position.set(-185, 0, 763); lhd.userData.gate.rotation.x = 0;
-          G.lhdRun = { v: 24 }; const lhdSnd = makeLoop('engine'); let horned = false;
-          G.updaters.push((dt) => { if (G.mode !== 'play') { lhdSnd.stop(); return true; } const R = G.lhdRun; const p = lhd.position; if (p.z < -20) R.v = Math.max(0, R.v - dt * 5); p.z -= R.v * dt; shipWay(lhd, R.v / 12); lhdSnd.at(p.clone().add(v3(0, 0, -100)), 120, 1.4, 22);
+          /* the assault ship comes up behind the wave and holds a good 1.3 km off the beach, the destroyer about a kilometre off, side on, firing: the sea is shallow here
+             (2026-12-25 user: she used to run in to 250 m) */
+          lhd.rotation.y = 0; shipWay(lhd, 1); lhd.position.set(-185, 0, 1303); lhd.userData.gate.rotation.x = 0;
+          G.lhdRun = { v: 16 }; const lhdSnd = makeLoop('engine'); let horned = false;
+          G.updaters.push((dt) => { if (G.mode !== 'play') { lhdSnd.stop(); return true; } const R = G.lhdRun; const p = lhd.position; if (p.z < 1170) R.v = Math.max(0, R.v - dt * 0.8); p.z -= R.v * dt; shipWay(lhd, R.v / 12); lhdSnd.at(p.clone().add(v3(0, 0, -100)), 120, 1.4, 22);
             const bow = v3(p.x, 0.3, p.z - 98); if (R.v > 2 && Math.random() < 0.7) for (const sx of [-1, 1]) particle({ x: bow.x + sx * rand(2, 9), y: 0.4, z: bow.z + rand(0, 12), vx: sx * rand(3, 8), vy: rand(1.5, 4), vz: rand(0, 4), life: 1.6, size: 1.5, size1: 5, alpha: 0.55, color: [0.9, 0.93, 0.95], grav: 3 });
-            if (!horned && p.z < 690) { horned = true; tone({ dur: 3.2, f: 82, type: 'sawtooth', gain: 0.18, att: 0.15, wet: 0.7 }); tone({ dur: 3.2, f: 123, type: 'sawtooth', gain: 0.1, att: 0.15, wet: 0.7 }); } });
-          const dd = makeSejong('992', { speed: 8 }); dd.position.set(205, 0, 250); G.world.add(dd); dds.push(dd);
-          const ddShot = () => ygShipShot(dd.localToWorld(dd.userData.gun.clone()), ygShipAim(-470, -420, 140), 4.5);
-          G.updaters.push((dt) => { if (G.mode !== 'play') return true; const p = dd.position; if (p.z > -110) p.z -= 11 * dt; else if (dd.rotation.y > -Math.PI / 2) dd.rotation.y = Math.max(-Math.PI / 2, dd.rotation.y - dt * 0.15); });
+            if (!horned && p.z < 1262) { horned = true; tone({ dur: 3.2, f: 82, type: 'sawtooth', gain: 0.18, att: 0.15, wet: 0.7 }); tone({ dur: 3.2, f: 123, type: 'sawtooth', gain: 0.1, att: 0.15, wet: 0.7 }); } });
+          const dd = makeSejong('992', { speed: 8 }); dd.position.set(205, 0, 880); G.world.add(dd); dds.push(dd);
+          const ddShot = () => ygShipShot(dd.localToWorld(dd.userData.gun.clone()), ygShipAim(-470, -420, 140), 6.5);
+          G.updaters.push((dt) => { if (G.mode !== 'play') return true; const p = dd.position; if (p.z > 730) p.z -= (p.z > 790 ? 9 : Math.max(1.5, 9 * (p.z - 730) / 60)) * dt; else if (dd.rotation.y > -Math.PI / 2) dd.rotation.y = Math.max(-Math.PI / 2, dd.rotation.y - dt * 0.15); });
           G.ddFire = S.every(2.6, ddShot);
           S.fade(0, 0.6);
-          S.camFov(56); await S.cam(v3(-152, 3.2, 430), v3(-182, 20, 620), 0);
+          S.camFov(56); await S.cam(v3(-152, 3.2, 1030), v3(-182, 20, 1220), 0);
           S.later(0.6, () => S.say('상륙함 통제', '독도함, 증속. 제2제대 엄호 위치로.', { radio: true, dur: 2.8 }));
-          await S.cam(v3(-150, 3.6, 392), v3(-190, 28, 470), 6.5, (t) => t);
-          await S.cam(v3(292, 14, 236), v3(205, 10, 168), 0); S.camFov(50);
+          await S.cam(v3(-150, 3.6, 992), v3(-190, 28, 1070), 6.5, (t) => t);
+          await S.cam(v3(292, 14, 881), v3(205, 10, 813), 0); S.camFov(50);
           ddShot(); S.later(1.4, () => S.say('함포 통제', '전 상륙 제대, 함포 사격 개시. 해안선 모래언덕 진지에 떨어진다.', { radio: true, dur: 3.2 }));
-          await S.cam(v3(286, 11, 168), v3(200, 10, 96), 4.5, (t) => t);
+          await S.cam(v3(286, 11, 813), v3(200, 10, 741), 4.5, (t) => t);
           await S.cam(v3(40, 30, 205), v3(0, 0, 60), 0); S.camFov(58);
           S.later(1.2, () => { for (let i = 0; i < 3; i++) S.later(i * 0.45, () => jetPass([-90 + i * 30, 40, 520], [-60 + i * 30, 60, -900], { speed: 260 })); });
           await S.cam(v3(10, 16, 95), v3(0, 2, -120), 6, (t) => t);
@@ -20635,11 +20684,12 @@ defMission({
           tank(offDeck(hA, -3), [[46, -376], [39, -390], [39, -455], [6.5, -458], [ygCx(-490) + 6.5, -490], [ygCx(-515) + 6.5, -515]]),
           tank(offDeck(hC, 3), [[-30, -374], [-24, -388], [-24, -455], [-6.5, -458], [ygCx(-500) - 6.5, -500], [ygCx(-530) - 6.5, -530]]),
         ];
-        // the second tank on each craft follows it off and stays on the sand, firing up the beach
-        S.later(6, () => { for (const [h, lx, tx] of [[hA, 3, 74], [hC, -3, -58]]) { const d = offDeck(h, lx); const v = tank(d, [[tx, -382]]); v.o.anchor = true; } });
+        // the second tank on each craft follows it off and fires up the beach from the sand until we are over the dunes, then comes up behind the rest
+        const col2 = [];
+        S.later(6, () => { for (const [h, lx, tx] of [[hA, 3, 74], [hC, -3, -58]]) { const d = offDeck(h, lx); const v = tank(d, [[tx, -382]]); v.o.anchor = true; col2.push(v); } });
         for (const h of [hB, hD]) for (const t of h.userData.tanks) t.root.visible = false; /* these two brought the K808s: on deck from the start, they wait their turn */
         const kk = [k808(offDeck(hB, 0), [[100, -380], [100, -455], [6.5, -456], [ygCx(-490) + 6.5, -490]]), k808(offDeck(hD, 0), [[-80, -380], [-80, -455], [-6.5, -456], [ygCx(-480) - 6.5, -480]])]; for (const v of kk) v.speed = 0;
-        S.later(4, () => { for (const v of kk) { v.speed = 3.2; col.push(v); } S.later(3, () => { for (const v of col) v.speed = 6.5; }); G.ygCol = col; });
+        S.later(4, () => { for (const v of kk) { v.speed = 3.2; col.push(v); } S.later(3, () => { for (const v of col) v.speed = 6.5; }); G.ygCol = col; }); ygColRun(S, col, col2);
         S.later(1, () => S.radio('기갑 소대', '공기부양정 접안! 전차 하차, 모래언덕 틈으로 올라간다!', { dur: 3 }));
         // the dune MG keeps the beach pinned until the armour knocks the pillboxes out
         // mortars walking up and down the sand while we are on it: never right on top of us, often close enough to hurt, and they take our men
@@ -20681,7 +20731,7 @@ defMission({
           const v = kind === 'k808' || kind === 'k21' ? S.allyBMP(lx, z, 0, { k808: kind === 'k808', invuln: true, speed: 12, sam: false, rpg: false, armed: false, path }) : new Vehicle('tank', lx, z, { team: 'ally', armed: false, invuln: true, speed: kind === 'k9' ? 11 : 12, path, k9: kind === 'k9', color: 0x5c6046, yieldPeople: false });
           v.o.noDetour = true; v.o.yieldPeople = false; }); });
         // and over it all the helicopters, flight after flight, low
-        for (let f = 0; f < 5; f++) S.later(4 + f * 3, () => { for (let k = 0; k < 4; k++) S.later(rand(0, 1.2), () => { const x = -120 + f * 50 + k * 14 + rand(-6, 6), y = 55 + k * 5 + f * 4 + rand(-4, 4); new Vehicle('heli', x, -2150 - k * 18 - rand(0, 20), { team: 'ally', armed: false, invuln: true, y, path: [[x + rand(-15, 15), y + rand(-5, 5), -2700], [x * 0.6 + rand(-30, 30), y + 10 + rand(-8, 8), -4200]], speed: rand(39, 45) }); }); });
+        for (let f = 0; f < 5; f++) S.later(4 + f * 3, () => { for (let k = 0; k < 4; k++) S.later(rand(0, 1.2), () => { const x = -120 + f * 50 + k * 14 + rand(-6, 6), y = 55 + k * 5 + f * 4 + rand(-4, 4); const v = new Vehicle('heli', x, -2150 - k * 18 - rand(0, 20), { team: 'ally', armed: false, invuln: true, y, path: [[x + rand(-15, 15), y + rand(-5, 5), -2700], [x * 0.6 + rand(-30, 30), y + 10 + rand(-8, 8), -4200]], speed: rand(39, 45) }); ygFlyOn(v, 2600); }); });
         S.later(9, () => { for (let i = 0; i < 4; i++) S.later(i * 0.5, () => jetPass([-80 + i * 40, 110, -1900], [-40 + i * 40, 140, -4800], { speed: 260, noPlayer: true, dmg: 0 })); });
         await S.wait(26);
         await S.radio('인천상륙작전사령부', '전 제대 내륙 상륙 후 재정비하라. 다음 목표는 서울이다.', { dur: 4.4 });

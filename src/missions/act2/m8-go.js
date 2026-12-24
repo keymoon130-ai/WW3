@@ -33,7 +33,8 @@ const HBG = { a: 113.8, b: 126.2, x: -23, cross: -34 };
 /* with the doors shut on us nothing outside is drawn, nor its shadow thrown (2.2 million triangles of base behind four walls) */
 function hbSeal(on) { const Z = HBL.seal ??= { hid: new Map(), seen: new Set() }; if (!on) { if (!Z.on) return; Z.on = false; for (const [o, v] of Z.hid) o.visible = v; Z.hid.clear(); Z.seen.clear(); renderer.shadowMap.autoUpdate = true; return; }
   const box = new THREE.Box3(v3(-111, -3, 106), v3(-81.4, 7, 134)), b = new THREE.Box3(), m = new THREE.Matrix4(), p = v3(), inside = (o) => { if (o.isInstancedMesh) { o.geometry.boundingSphere || o.geometry.computeBoundingSphere(); const g = o.geometry.boundingSphere; for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, m); m.premultiply(o.matrixWorld); p.copy(g.center).applyMatrix4(m); if (box.distanceToPoint(p) < g.radius * m.getMaxScaleOnAxis()) return true; } return false; } return !b.setFromObject(o).isEmpty() && b.intersectsBox(box); };
-  const see = (o, deep) => { if (o.isLight || (o.isPoints && o.frustumCulled === false)) return; if (!inside(o)) { Z.hid.set(o, o.visible); return; } if (o.isGroup && deep < 3 && !HBL.room.all.some((a) => a.m.root === o)) for (const c of o.children) see(c, deep + 1); };
+  const man = new Set([...HBL.room.all, ...G.actors].map((a) => a.m.root)); /* never into a man: his joints carry no mesh of their own, and were taken for things outside (Yoon and Lee sat there without legs) */
+  const see = (o, deep) => { if (o.isLight || (o.isPoints && o.frustumCulled === false) || !o.isMesh && !o.children.length) return; if (!inside(o)) { Z.hid.set(o, o.visible); return; } if (o.isGroup && deep < 3 && !man.has(o)) for (const c of o.children) see(c, deep + 1); };
   for (const o of G.world.children) if (!Z.seen.has(o)) { Z.seen.add(o); if (o.children.length || o.isMesh) see(o, 0); }
   for (const o of Z.hid.keys()) o.visible = false; if (!Z.on) { Z.on = true; Z.n = 0; } if (++Z.n === 3) renderer.shadowMap.autoUpdate = false; }
 async function hbMuster(S) { const T = HBL.go = { V: {}, wave: [] }, V = T.V;
@@ -64,7 +65,13 @@ function hbOutTo(a, wait, v) { a.out = 1; const [r, s] = a.seat, w = a.wk, side 
     const L = v.m.root, at = (x, y, z) => v3(x, y, z).applyMatrix4(L.matrixWorld); v.k8n = (v.k8n || 0) + 1; const ft = at(0.15 + side * 0.5, 0, 6.6), t1 = HBL.go.V.t1; if (v === HBL.go.V.a1) { const c = () => t1.pi < 9 && t1.speed > 0 && t1.pos.z > 107; yield* hbGo(a, HBG.cross - 5.6 - side * 1.6, 122.4 + side * 3, { v: 3, through: 1, near: 0.6 }); if (c()) yield* hbWait(() => !c(), a, { hy: 0.6, L: [-0.2, 0, 0], R: [0.2, 0, 0] }); w.v = Math.min(w.v, 0.5); } yield* hbGo(a, ft.x + (v === HBL.go.V.a2 ? 0.2 : -3.5), 119.2 + side, { v: 3.2, through: 1, near: 0.5 }); yield* hbGo(a, ft.x, ft.z, { v: 2.4, through: 1, near: 0.3 });
     w.free = true; const Q = [[a.pos.x, 0, a.pos.z], [0.15, 0.08, 4.6], [0.15, 0.64, 3.5], [0.1, 0.64, 2.7]].map((p, i) => i ? at(...p) : v3(...p)); let t = 0; SFX.metal(a.pos); while (t < 1) { const dt = yield; t += dt / 1.5; const f = Math.min(t, 0.999) * 3, i = Math.floor(f); a.pos.lerpVectors(Q[i], Q[i + 1], f - i); a.yaw += angDiff(a.yaw, v.yaw) * Math.min(1, dt * 8); w.v = 2; w.q = { low: t > 0.4 ? 0.8 : 0.2 }; }
     v.k8n--; k808Rider(v, a.name, v3(0.1, 0.64, 2.7)); HBL.men = HBL.men.filter((q) => q !== a); a.remove(); })(); }
-HBS.siren = (dur) => { for (let t = 0; t < dur; t += 3.2) { tone({ t, dur: 1.7, f: 330, f2: 720, type: 'sawtooth', gain: 0.035, att: 0.2, wet: 0.7 }); tone({ t: t + 1.6, dur: 1.7, f: 720, f2: 330, type: 'sawtooth', gain: 0.035, att: 0.1, wet: 0.7 }); } };
+/* the scramble: two motor sirens on the roofs (tools/sfx/siren.py) winding up, wailing over the whole base, running down. Dull and low through the shut
+   doors, and it bursts in on us as they open. Without the file: a plain slow wail */
+HBS.siren = (dur) => {
+  const at = v3(-52, 17, 96), v = airVoice('base-siren', { ref: 170, wet: 0.35, gain: 0.8 }), tok = G.token;
+  if (!v) { for (let t = 0; t < dur; t += 6) { tone({ t, dur: 3.4, f: 300, f2: 455, type: 'triangle', gain: 0.09, att: 0.6, wet: 0.7 }); tone({ t: t + 3, dur: 3.4, f: 455, f2: 330, type: 'triangle', gain: 0.09, att: 0.4, wet: 0.7 }); } return; }
+  let op = 0; G.updaters.push((dt) => { if (v.dead) return true; if (G.token !== tok || G.mode === 'menu') { v.stop(0.2); return true; } const inn = P.pos.x < BRIEF.x + BRIEF.d / 2; op = damp(op, inn ? 0.75 * smooth(HBL.doors.k) : 1, 5, dt); v.open = 0.11 + 0.89 * op * op; v.at(at, 0.4 + 0.6 * op); });
+};
 /* ================= the briefing ================= */
 async function hbBrief(S) {
   const R = HBL.room, D = HBL.doors, M = G.opsMap, anim = (key, dur) => S.tween(dur, (k) => { M.S[key] = k; M.draw(); });

@@ -25,7 +25,7 @@ function ygWavesPark() {
         'float wE = clamp( wo / 26.0, 0.0, 1.0 ) * exp( -max( wo, 0.0 ) / 150.0 ) * clamp( ( ' + YGW.W.toFixed(1) + ' - wd ) / 70.0, 0.0, 1.0 ) * clamp( ( -2205.0 - wq.z ) / 70.0, 0.0, 1.0 ) * clamp( ( wq.z + 3232.0 ) / 70.0, 0.0, 1.0 ) * step( 0.5, wF - wd );',
         'float wK = 6.2831853 / ' + YGW.L.toFixed(1) + '; float wS = sin( wo * wK ); float wH = wA * wM * wE; wq.y = wH * wS - 0.12; vCr = smoothstep( 0.80, 1.0, wS + 0.16 * cos( wo * wK ) ) * smoothstep( 1.1, 3.4, wH );',
         'vec3 wN = normalize( vec3( wn.x * wH * wK * cos( wo * wK ), 1.0, wn.y * wH * wK * cos( wo * wK ) ) );', /* the slope: height falls with the distance behind the front */
-        '#include <uv_vertex>', 'vNormalMapUv = ( normalMapTransform * vec3( ( wq.x + 3000.0 ) / 6000.0, ( 1100.0 - wq.z ) / 5200.0, 1.0 ) ).xy;'].join('\n'))
+        '#include <uv_vertex>', 'vNormalMapUv = ( normalMapTransform * vec3( ( wq.x + 3000.0 ) / 6000.0, ( 2300.0 - wq.z ) / 6400.0, 1.0 ) ).xy;'].join('\n'))
         .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = wN;').replace('#include <begin_vertex>', 'vec3 transformed = wq;');
       sh.fragmentShader = 'varying float vCr;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n{ float fn = texture2D( normalMap, vNormalMapUv * 1.7 ).x * texture2D( normalMap, vNormalMapUv * 0.53 ).y; float fo = vCr * smoothstep( 0.26, 0.40, fn + vCr * 0.05 ); diffuseColor.rgb = mix( diffuseColor.rgb, vec3( 0.55, 0.62, 0.67 ), clamp( fo, 0.0, 0.6 ) ); }'); }, 'ygwave');
     const o = new THREE.Mesh(geo, m); o.frustumCulled = false; o.receiveShadow = true; o.visible = false; o.userData.keepFar = true; G.world.add(o); w.mesh = o; R.push(w); }

@@ -62,7 +62,7 @@ function icnMen(S, tag, y, list, o = {}) { ygHoldAlive(); list.forEach(([x, z, k
 /* ---------------- 3. 천둥: the call on the beach, the flight to 제2터미널 ---------------- */
 async function icnBoardBeach(S) {
   const A = G.ap, H = A.mine, [lx, lz] = AP_LZ.beach, gy = (x, z) => G.groundAt(x, z) + 1.65; P.bounds = [-170, -640, 180, 900];
-  for (const v of G.vehicles) if (v.alive && v.team === 'ally' && !v.air && !v.o.anchor && v.type !== 'acv') { const s = v.pos.x < ygCx(v.pos.z) ? -6.5 : 6.5, pts = []; if (v.pos.z > -462) for (const p of (v.path || []).slice(v.pi)) pts.push(p); for (let z = Math.min(v.pos.z, -470) - 14; z > YG.air1; z -= 14) pts.push(v3(ygCx(z) + s, 0, z)); v.path = pts; v.pi = 0; v.stopped = false; v.speed = 8; v.o.noDetour = true; v.o.yieldPeople = true; S.every(1, () => { if (!v.alive) return true; if (v.pos.z < -760 && v.pos.distanceTo(P.pos) > 280) { v.remove(); return true; } }); } /* our armour goes on by the south road; it is waiting at the bridge when we get there */
+  { let i = 0; for (const v of G.vehicles) if (v.alive && v.team === 'ally' && !v.air && v.type !== 'acv') S.later(1.5 * i++, () => ygColGo(S, v)); } /* our armour goes on by the south road, whatever of it is still here; it is waiting at the bridge when we get there */
   S.obj('해안도로에 집결');
   await S.radio('인천상륙작전사령부', '천둥 하나, 적이 인천공항에서 수송기로 병력을 빼고 있다. 제2터미널로 강습해 계류장을 장악하라, 이상.', { dur: 4.6 });
   await S.say('박도현 중위', '천둥 하나, 알았다.', { dur: 1.6 });

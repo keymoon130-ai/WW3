@@ -27,7 +27,7 @@ defMission({
   bounds: [-330, -300, 372, 184],
   nades: false, atEase: true, /* our own base: nobody takes a knee when he stops */
   build(S) {
-    buildBase();
+    buildBase(); airSfxLoad(['base-siren']);
     hbLife(S); chReady(); /* everyone at work: m8-life.js */
     squad(S, [
       { key: 'lee', name: '리선우 병장', x: 4.4, z: -178, yaw: Math.PI / 2 },
