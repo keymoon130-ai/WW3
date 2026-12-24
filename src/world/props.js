@@ -189,6 +189,7 @@ function flagPole(x, z, h = 8, colors = 'kr') {
 }
 function drawFlag(g, w, h, kind) {
   g.fillStyle = '#f4f4f0'; g.fillRect(0, 0, w, h);
+  if (kind === 'us') { g.drawImage(shipFlagMat().map.image, 0, 0, w, h); return; }
   if (kind === 'kr') {
     const cx = w / 2, cy = h / 2, r = h * 0.25;
     g.save(); g.translate(cx, cy); g.rotate(Math.atan2(2, 3));

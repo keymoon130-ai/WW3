@@ -93,6 +93,7 @@ missions/act1/m5.js
 missions/act2/00-shared.js
 missions/act2/m6.js
 missions/act2/m7.js
+missions/act2/m8-base.js
 missions/act2/m8.js
 missions/act2/m7-systems.js
 missions/act2/m7-noryangjin.js
