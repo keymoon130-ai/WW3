@@ -352,7 +352,7 @@ defMission({
 
         await S.say('윤하린 중사', '한 달 동안 밀리고 밀려서… 여기까지 왔습니다.');
         await S.radio('수도방위사령부', '3분대, 광화문역에 대피한 시민들이 있다. 버스에 다 태울 때까지 세종대로를 막아라.', { dur: 3.6 });
-        S.hint('K21 뒤쪽 열린 램프에서 <kbd>F</kbd> · 대공미사일과 판처파우스트를 꺼낼 수 있어요', 6);
+        S.hint('K808 뒤쪽 열린 램프에서 <kbd>F</kbd> · 대공미사일과 판처파우스트를 꺼낼 수 있어요', 6);
         m7War(S);
         m7RadioNet(S, [{ id: 'r2' }, { id: 'r5' }]).next = G.time + 22;
         /* 세종대로 as a battle zone (9-4 step 6): their line up the avenue toward 광화문, 수방사's other squads on our flanks, squads coming
@@ -431,7 +431,7 @@ defMission({
           if (Math.random() < 0.45) { const p2 = hgPath(q - rand(25, 45), -side * rand(19.5, 22)); m7Squad(v3(p2.x, 0, p2.z), randi(6, 8), { hold: true, tag: 'amb', spread: 3.2 }); }
           if (firstAmb) { firstAmb = false; S.later(2, () => S.say('윤하린 중사', `서한준! ${side < 0 ? '우측' : '좌측'} 인도에 적 분대! 쏴!`, { dur: 2.2 })); } });
         S.until(() => mine.q < HQ0 + RT.V[4] + 520).then(() => m7CityHallStation(S));
-        /* a K21 ahead of us takes a tank round: it skids out of its lane to the median and burns there; it does not turn on the spot */
+        /* a K808 ahead of us takes a tank round: it skids out of its lane to the median and burns there; it does not turn on the spot */
         S.later(42, () => { const v = G.bmps[3]; if (!v || !v.alive || G.m7hit) return; const i = conv.indexOf(v); if (i >= 0) conv.splice(i, 1); const md = hgPath(hgQ(v.pos, v.q), -1); m7Lose(v, 1, { toward: v3(md.x, 0, md.z), lat: 6.8 }); S.later(0.8, () => S.say('리선우 병장', '2호차 피격! 2호차가 당했습네다!', { dur: 2.2 })); });
         m7RadioNet(S, [{ id: 'r1', when: () => true }, { id: 'r3', when: () => Math.abs(mine.q - (HQ0 + RT.V[4] + 150)) < 260, gone: () => mine.q < HQ0 + RT.V[4] - 150 }, ...['r15', 'r16', 'r6', 'r8'].map((id) => ({ id, when: null }))]);
         G.m7radio.next = G.time + 3;

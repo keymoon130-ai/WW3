@@ -7315,6 +7315,7 @@ class Vehicle {
     this.speed = o.speed ?? (type === 'heli' || type === 'aheli' ? 22 : type === 'drone' ? 34 : 5);
     this.fireCd = rand(2, 4); this.mgCd = rand(1, 3); this.burst = 0; this.armed = o.armed ?? (this.team === 'enemy'); this.targetable = o.targetable ?? false;
     this.invuln = !!o.invuln; this.vel = v3();
+    if (type === 'bmp' && this.team === 'ally') o.k808 = true; /* every carrier of ours is a K808: the old K21 hull is not used any more */
     if (type === 'tank' && this.team === 'ally' && o.k2 === undefined) o.k2 = true; /* every tank of ours is a K2; k9: true for the howitzers */
     let far = null; if (o.k9) { o.k2 = false; o.scale ??= 1; }
     let mesh;
@@ -16499,7 +16500,7 @@ defMission({
 
         await S.say('윤하린 중사', '한 달 동안 밀리고 밀려서… 여기까지 왔습니다.');
         await S.radio('수도방위사령부', '3분대, 광화문역에 대피한 시민들이 있다. 버스에 다 태울 때까지 세종대로를 막아라.', { dur: 3.6 });
-        S.hint('K21 뒤쪽 열린 램프에서 <kbd>F</kbd> · 대공미사일과 판처파우스트를 꺼낼 수 있어요', 6);
+        S.hint('K808 뒤쪽 열린 램프에서 <kbd>F</kbd> · 대공미사일과 판처파우스트를 꺼낼 수 있어요', 6);
         m7War(S);
         m7RadioNet(S, [{ id: 'r2' }, { id: 'r5' }]).next = G.time + 22;
         /* 세종대로 as a battle zone (9-4 step 6): their line up the avenue toward 광화문, 수방사's other squads on our flanks, squads coming
@@ -16578,7 +16579,7 @@ defMission({
           if (Math.random() < 0.45) { const p2 = hgPath(q - rand(25, 45), -side * rand(19.5, 22)); m7Squad(v3(p2.x, 0, p2.z), randi(6, 8), { hold: true, tag: 'amb', spread: 3.2 }); }
           if (firstAmb) { firstAmb = false; S.later(2, () => S.say('윤하린 중사', `서한준! ${side < 0 ? '우측' : '좌측'} 인도에 적 분대! 쏴!`, { dur: 2.2 })); } });
         S.until(() => mine.q < HQ0 + RT.V[4] + 520).then(() => m7CityHallStation(S));
-        /* a K21 ahead of us takes a tank round: it skids out of its lane to the median and burns there; it does not turn on the spot */
+        /* a K808 ahead of us takes a tank round: it skids out of its lane to the median and burns there; it does not turn on the spot */
         S.later(42, () => { const v = G.bmps[3]; if (!v || !v.alive || G.m7hit) return; const i = conv.indexOf(v); if (i >= 0) conv.splice(i, 1); const md = hgPath(hgQ(v.pos, v.q), -1); m7Lose(v, 1, { toward: v3(md.x, 0, md.z), lat: 6.8 }); S.later(0.8, () => S.say('리선우 병장', '2호차 피격! 2호차가 당했습네다!', { dur: 2.2 })); });
         m7RadioNet(S, [{ id: 'r1', when: () => true }, { id: 'r3', when: () => Math.abs(mine.q - (HQ0 + RT.V[4] + 150)) < 260, gone: () => mine.q < HQ0 + RT.V[4] - 150 }, ...['r15', 'r16', 'r6', 'r8'].map((id) => ({ id, when: null }))]);
         G.m7radio.next = G.time + 3;
@@ -24328,7 +24329,7 @@ defMission({
         const pr = S.pressure({ from: [[-90, -330], [90, -330], [-90, -480], [90, -480], [0, -620]], to: () => [rand(-14, 14), P.pos.z - rand(35, 70)], tag: 'ave', max: 16, every: 0.9, heavy: 0.25, rush: 0.25 });
         S.later(6, () => S.sayBg('윤하린 중사', '고층 창가에 저격수! 표시합니다!', { dur: 2.4 }));
         // two gunships of theirs
-        S.later(46, async () => { await S.threat('heli', { x: -300, z: -700, path: [[-40, 54, -560], [40, 44, -420], [10, 46, -300], [-30, 48, -480]], line: '적 공격헬기 두 대! K21 뒤에서 대공미사일 꺼내십시오!' }); });
+        S.later(46, async () => { await S.threat('heli', { x: -300, z: -700, path: [[-40, 54, -560], [40, 44, -420], [10, 46, -300], [-30, 48, -480]], line: '적 공격헬기 두 대! K808 뒤에서 대공미사일 꺼내십시오!' }); });
         S.later(52, () => { const h = new Vehicle('aheli', 300, -760, { path: [[40, 44, -600], [-30, 38, -460], [20, 40, -360]], loop: true, speed: 22, armed: true, hp: 520 }); G.pyHeli2 = h; const mk = S.every(0.25, () => { if (!h.alive) { S.sayBg('윤하린 중사', '두 번째 헬기 격추!', { dur: 1.8 }); return true; } if (!G.threatV) G.objPos = h.pos.clone(); }); });
         await S.lead('park', [
           [4, -270, { run: true, say: ['박도현 중위', '멈추지 마라! 전차 뒤에 붙어서 쏘면서 간다!'], bg: true, until: pastTanks(-270) }],
@@ -24381,7 +24382,7 @@ defMission({
         // their counterattack: BMPs out of the station's flanks
         G.armorHold = false;
         await S.radio('윤하린 중사', '역 양쪽에서 BMP 세 대! 돌격해 옵니다!', { dur: 2.4 });
-        S.hint('K21 뒤에서 판처파우스트를 꺼내세요 — 아군 전차도 함께 사격해요', 5);
+        S.hint('K808 뒤에서 판처파우스트를 꺼내세요 — 아군 전차도 함께 사격해요', 5);
         const bmps = [[-80, PY.station + 30, -20], [80, PY.station + 30, 20], [0, PY.station + 26, 0]].map(([x, z, tx], i) => new Vehicle('bmp', x, z, { path: [[tx, SQ - 60], [tx * 0.5, SQ - 20]], speed: 4.2, hp: 380 }));
         S.obj('적 BMP 격파 (0/3)');
         const mk2 = S.every(0.25, () => { const t = bmps.find((v) => v.alive); G.objPos = t ? t.pos.clone().add(v3(0, 2.5, 0)) : null; S.obj(`적 BMP 격파 (${bmps.filter((v) => !v.alive).length}/3)`); });

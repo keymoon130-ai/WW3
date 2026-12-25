@@ -261,7 +261,7 @@ defMission({
         const pr = S.pressure({ from: [[-90, -330], [90, -330], [-90, -480], [90, -480], [0, -620]], to: () => [rand(-14, 14), P.pos.z - rand(35, 70)], tag: 'ave', max: 16, every: 0.9, heavy: 0.25, rush: 0.25 });
         S.later(6, () => S.sayBg('윤하린 중사', '고층 창가에 저격수! 표시합니다!', { dur: 2.4 }));
         // two gunships of theirs
-        S.later(46, async () => { await S.threat('heli', { x: -300, z: -700, path: [[-40, 54, -560], [40, 44, -420], [10, 46, -300], [-30, 48, -480]], line: '적 공격헬기 두 대! K21 뒤에서 대공미사일 꺼내십시오!' }); });
+        S.later(46, async () => { await S.threat('heli', { x: -300, z: -700, path: [[-40, 54, -560], [40, 44, -420], [10, 46, -300], [-30, 48, -480]], line: '적 공격헬기 두 대! K808 뒤에서 대공미사일 꺼내십시오!' }); });
         S.later(52, () => { const h = new Vehicle('aheli', 300, -760, { path: [[40, 44, -600], [-30, 38, -460], [20, 40, -360]], loop: true, speed: 22, armed: true, hp: 520 }); G.pyHeli2 = h; const mk = S.every(0.25, () => { if (!h.alive) { S.sayBg('윤하린 중사', '두 번째 헬기 격추!', { dur: 1.8 }); return true; } if (!G.threatV) G.objPos = h.pos.clone(); }); });
         await S.lead('park', [
           [4, -270, { run: true, say: ['박도현 중위', '멈추지 마라! 전차 뒤에 붙어서 쏘면서 간다!'], bg: true, until: pastTanks(-270) }],
@@ -314,7 +314,7 @@ defMission({
         // their counterattack: BMPs out of the station's flanks
         G.armorHold = false;
         await S.radio('윤하린 중사', '역 양쪽에서 BMP 세 대! 돌격해 옵니다!', { dur: 2.4 });
-        S.hint('K21 뒤에서 판처파우스트를 꺼내세요 — 아군 전차도 함께 사격해요', 5);
+        S.hint('K808 뒤에서 판처파우스트를 꺼내세요 — 아군 전차도 함께 사격해요', 5);
         const bmps = [[-80, PY.station + 30, -20], [80, PY.station + 30, 20], [0, PY.station + 26, 0]].map(([x, z, tx], i) => new Vehicle('bmp', x, z, { path: [[tx, SQ - 60], [tx * 0.5, SQ - 20]], speed: 4.2, hp: 380 }));
         S.obj('적 BMP 격파 (0/3)');
         const mk2 = S.every(0.25, () => { const t = bmps.find((v) => v.alive); G.objPos = t ? t.pos.clone().add(v3(0, 2.5, 0)) : null; S.obj(`적 BMP 격파 (${bmps.filter((v) => !v.alive).length}/3)`); });

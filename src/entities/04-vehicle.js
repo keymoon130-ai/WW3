@@ -25,6 +25,7 @@ class Vehicle {
     this.speed = o.speed ?? (type === 'heli' || type === 'aheli' ? 22 : type === 'drone' ? 34 : 5);
     this.fireCd = rand(2, 4); this.mgCd = rand(1, 3); this.burst = 0; this.armed = o.armed ?? (this.team === 'enemy'); this.targetable = o.targetable ?? false;
     this.invuln = !!o.invuln; this.vel = v3();
+    if (type === 'bmp' && this.team === 'ally') o.k808 = true; /* every carrier of ours is a K808: the old K21 hull is not used any more */
     if (type === 'tank' && this.team === 'ally' && o.k2 === undefined) o.k2 = true; /* every tank of ours is a K2; k9: true for the howitzers */
     let far = null; if (o.k9) { o.k2 = false; o.scale ??= 1; }
     let mesh;
