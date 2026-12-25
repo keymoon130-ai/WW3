@@ -2,8 +2,8 @@
    Three Marines, no radio, hands instead of voices. WF holds the whole of it for one run of the mission:
      mates   로페즈 and 레예스, moved and posed here (flat on the snow, at a crouch, down on a knee, signalling, choking, dragging)
      guards  their sentries: routes, cigarettes, torches; what they notice is worked out here (wfSee), not by the soldier AI
-     lights  the two searchlights       trucks  the KamAZ column we crawl under
-   One man noticing gives two seconds to stop him; after that it is over ("발각됐습니다."). */
+     lights  the searchlight       trucks  the KamAZ column we crawl under
+   One man noticing gives three seconds to stop him; what that looks like, and the endings, are in m4-caught.js */
 let WF = null;
 const WF_SAY = '로페즈 중위 (손짓)', WF_RU = '러시아 병사', wfReal = () => !G.testMode || window.__wfReal;
 function wfInit(S) {
@@ -30,7 +30,7 @@ function wfFree(w) { const m = w.a.m; w.a.puppet = null; m.root.rotation.set(0, 
 /* along these points; resolves when there. pts: [[x, z, { prone, sp }], ...] */
 function wfGo(w, pts, o = {}) { w.path = pts; w.i = 0; w.wait4 = o.wait ?? 8.5; w.hold = false; return WF.S.until(() => w.path === null || w.path !== pts); }
 /* a hand signal, with what it means in the caption (he says nothing). kind: fist, wait, point, two, go, drop */
-function wfSig(w, kind, text, o = {}) { w.sig = { kind, t: 0, dur: o.dur || 2.2, at: o.at ? v3(o.at[0], o.at[1] ?? 1, o.at[2]) : null }; if (text) subtitle(WF_SAY, text, (o.dur || 2.2) + 0.6); return WF.S.wait(o.dur || 2.2); }
+function wfSig(w, kind, text, o = {}) { if (WF.over) return WF.S.wait(o.dur || 2.2); w.sig = { kind, t: 0, dur: o.dur || 2.2, at: o.at ? v3(o.at[0], o.at[1] ?? 1, o.at[2]) : null }; if (text) subtitle(WF_SAY, text, (o.dur || 2.2) + 0.6); return WF.S.wait(o.dur || 2.2); }
 const _wA = v3(), _wB = v3();
 function wfMateTick(w, dt) {
   const a = w.a, m = a.m, f = w.f; let tgt = 0;
@@ -66,7 +66,15 @@ function wfPose(w, dt) {
       else if (sig.kind === 'go') f.L = Pz(-0.26, 0.55 + 0.16 * Math.sin(t * 5.5), -0.28 - 0.12 * Math.cos(t * 5.5)); else if (sig.kind === 'drop') f.L = t < 0.12 ? [-0.28, 0.8, -0.12] : [-0.3, 0.02, -0.4];
       else if (sig.kind === 'point' && sig.at) f.L = () => { m.torso.updateWorldMatrix(true, false); const sh = m.torso.localToWorld(_wA.set(-0.2, 0.45, 0)); return v3().copy(sh).addScaledVector(_wB.copy(sig.at).sub(sh).normalize(), 0.56); }; } }
   if (w.look) f.look = w.look; else if (sig && sig.kind === 'point') f.look = () => sig.at; else if (sig && sig.kind !== 'drop' && sig.t < 1.1) f.look = () => P.eyePos; /* he turns his face to us first, then does it */
-  f.p.set(bx, G.groundAt(bx, bz), bz); dlPose(f, dt);
+  f.p.set(bx, G.groundAt(bx, bz), bz); dlPose(f, dt); wfLevel(w, dt);
+}
+/* the barrel itself goes on to the man he has picked (whatever the back and the ground are doing), the hands with it; the laser is only the line of the barrel */
+const _wQ = new THREE.Quaternion(), _wR = new THREE.Quaternion(), _wM = new THREE.Matrix4(), _wU = new THREE.Vector3(0, 1, 0);
+function wfLevel(w, dt) {
+  const m = w.a.m, g = m.gun; if (!g || !g.parent) return; const t = w.aim && w.aim.a.alive ? w.aim.a : null; if (t) w.aimAt = t.chest(w.aimAt || v3()); w.lv = damp(w.lv || 0, t && !w.sig ? 1 : 0, t ? 5 : 7, dt); if (w.lv < 0.01 || !w.aimAt) { w.lv = 0; return; }
+  m.root.updateMatrixWorld(true); const p = g.getWorldPosition(_wA); _wB.copy(w.aimAt); _wB.x += Math.sin(G.time * 1.7) * 0.03; _wB.y += Math.sin(G.time * 2.3) * 0.03;
+  _wQ.setFromRotationMatrix(_wM.lookAt(p, _wB, _wU)).premultiply(g.parent.getWorldQuaternion(_wR).invert());
+  g.quaternion.slerp(_wQ, smooth(clamp(w.lv, 0, 1))); g.updateMatrix(); armIK(m.armR, m.elR, v3().copy(GRIP_R).applyMatrix4(g.matrix), 1); armIK(m.armL, m.elL, v3().copy(GRIP_L).applyMatrix4(g.matrix), -1); m.root.updateMatrixWorld(true);
 }
 /* ---- their sentries ---- */
 function wfGuard(x, z, o = {}) {
@@ -87,7 +95,7 @@ function wfGuardTick(g, dt) {
   a.yaw = wfLerpA(a.yaw, want, 1 - Math.exp(-3.2 * dt)); g.v = damp(g.v, tgt, tgt > g.v ? 2.6 : 5, dt); if (g.v < 0.03) g.v = 0;
   a.pos.x -= Math.sin(a.yaw) * g.v * dt; a.pos.z -= Math.cos(a.yaw) * g.v * dt; a.pos.y = g.o.y ?? G.groundAt(a.pos.x, a.pos.z); a.walk += g.v * dt * 2.1; g.stepD += g.v * dt; if (g.stepD > 0.72) { g.stepD = 0; wfStep(a.pos); }
   const br = Math.sin(G.time * 1.5 + g.ph); a.flinch = damp(a.flinch || 0, 0, 5, dt);
-  poseSoldier(m, { moving: g.v > 0.12, speed: g.v, crouch: g.o.sit ? 1 : 0, walk: a.walk, aim: WF.alarm && WF.alarm.g === g ? 1 : 0, pitch: 0, flinch: a.flinch }, dt);
+  poseSoldier(m, { moving: g.v > 0.12, speed: g.v, crouch: g.o.sit && !(WF.alarm && WF.alarm.g === g) ? 1 : 0, walk: a.walk, aim: WF.alarm && WF.alarm.g === g && G.time - WF.alarm.t > 0.4 ? 1 : 0, pitch: 0, flinch: a.flinch }, dt);
   m.root.position.copy(a.pos); m.root.rotation.set(0, a.yaw, 0); m.torso.rotation.x += br * 0.0015; if (g.o.sit) { m.hips.position.y = damp(m.hips.position.y, 0.52, 9, dt); }
   m.head.rotation.y = damp(m.head.rotation.y, Math.sin(G.time * 0.6 + g.ph * 2) * 0.35 * (g.v > 0.12 ? 0.6 : 1), 4, dt);
   if (!m.gun) { const t = (G.time + g.ph) % 6.5; let L = _wA.set(-0.2, 0.0 + br * 0.01, -0.14), R = _wB.set(0.2, 0.02 + br * 0.01, -0.16);
@@ -95,6 +103,7 @@ function wfGuardTick(g, dt) {
     else if (g.act === 'warm') { const j = Math.sin(G.time * 3.1 + g.ph) * 0.02; L.set(-0.13, 0.24 + j, -0.42); R.set(0.13, 0.24 - j, -0.42); }
     else if (g.act === 'talk') { const e = Math.max(0, Math.sin(G.time * 1.1 + g.ph)); R.set(0.2, 0.05 + e * 0.3, -0.18 - e * 0.18 + Math.sin(G.time * 5) * 0.03 * e); }
     if (g.v < 0.12 || g.act === 'smoke') { g.hl.lerp(L, 1 - Math.exp(-6 * dt)); g.hr.lerp(R, 1 - Math.exp(-6 * dt)); armIK(m.armL, m.elL, g.hl, -1); armIK(m.armR, m.elR, g.hr, 1); } }
+  if (WF.alarm && WF.alarm.g === g) { g.act = null; wfSpotPose(g, dt); }
   if (g.butt) { g.butt.visible = g.act === 'smoke'; if (g.butt.visible) { m.elR.updateWorldMatrix(true, false); g.butt.position.copy(m.elR.localToWorld(_wA.set(0, -0.35, -0.05))); } }
 }
 /* a body: out of the soldiers' list for good, moved by hand (dragged by the shoulders) and left where it is put */
@@ -109,7 +118,7 @@ function wfDrag(b, hx, hz, dt) { const L = 1.42; let dx = b.root.x - hx, dz = b.
 const wfUnder = (p) => WF.trucks.find((T) => Math.abs(p.x - T.v.pos.x) < 1.75 && Math.abs(p.z - T.v.pos.z) < 5.6 && Math.abs(Math.sin(T.v.yaw)) < 0.2);
 /* is it a moment to lie still at p: a searchlight about to pass, or a sentry close by */
 function wfHush(p) { for (const L of WF.lights) if (Math.hypot(L.c.x - p.x, L.c.z - p.z) < ((L.vx || 0) * (p.x - L.c.x) >= 0 ? 8.5 : 5.2)) return 'light'; /* coming on: down early. Going away: up as soon as it is past */ for (const g of WF.guards) if (g.a.alive && g.o.hush !== false && Math.hypot(g.a.pos.x - p.x, g.a.pos.z - p.z) < (g.o.hushR || 9)) return 'man'; return null; }
-function wfNotice(g, k, p) { const a = g.a; a.sus = clamp((a.sus || 0) + k, 0, 1); a.susT = G.time; (a.susPos = a.susPos || v3()).copy(p || P.pos); if (a.sus >= 1 && !WF.alarm && !WF.over && wfReal()) { WF.alarm = { g, t: G.time }; a.state = 'combat'; a.alertT = G.time; SFX.shout(a.pos); subtitle(WF_RU, WF.alarmLine || '거기 누구야!', 1.8); P.ghost = true; } }
+function wfNotice(g, k, p) { const a = g.a; a.sus = clamp((a.sus || 0) + k, 0, 1); a.susT = G.time; (a.susPos = a.susPos || v3()).copy(p || P.pos); if (a.sus >= 1 && !WF.alarm && !WF.over && wfReal()) { if (g.lamp) wfHunt(g.lamp); else wfSpot(g); } }
 function wfSee(dt) {
   const v = P.speed || 0, pr = P.prone > 0.6, und = wfUnder(P.pos), eye = _wA, dark = WF.dark.some((d) => Math.hypot(d[0] - P.pos.x, d[1] - P.pos.z) < d[2]), shot = G.time - (G.pShotT ?? -9) < dt * 1.5, loud = shot && !curW().quiet;
   WF.still = v < 0.3 ? WF.still + dt : 0; const move = v < 0.3 ? 0.1 : 0.45 + v * 0.36, pose = pr ? (WF.still > 0.4 ? 0.13 : 0.3) /* a clump of brush, as long as it lies still */ : P.crouch > 0.5 ? 0.7 : 1.5;
@@ -121,8 +130,8 @@ function wfSee(dt) {
     /* a man going down in front of him, near enough to see it in this weather; one already lying in the snow only from close by. It takes him a good two seconds to believe it */
     if (!g.o.deaf) for (const b of G.actors) { if (b.alive || b.team !== 'enemy' || b.o.old) continue; const fresh = G.time - (b.diedAt ?? -9) < 1, w = b === g.saw; if (Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) < (w ? 20 : fresh ? 15 : 7) * (WF.black ? 0.5 : 1) && Math.abs(angDiff(a.yaw, wfDir(b.pos.x - a.pos.x, b.pos.z - a.pos.z))) < g.cone && hasLOS(a.eye(eye), v3(b.pos.x, b.pos.y + 0.4, b.pos.z))) { g.saw = b; wfNotice(g, dt * 0.45, b.pos); r = -1; break; } }
     if (r > 0) wfNotice(g, r * dt); else if (r === 0) a.sus = Math.max(0, (a.sus || 0) - dt * 0.3); }
-  for (const L of WF.lights) { const g = L.op; if (!g.a.alive) continue; const d = Math.hypot(L.c.x - P.pos.x, L.c.z - P.pos.z); if (d < L.r && !und && !WF.busy && P.pos.z > 59) { if (v > 0.3 || !pr) wfNotice(g, dt * (pr ? 1.9 : 3)); } }
-  const A = WF.alarm; if (A) { if (!A.g.a.alive) { WF.alarm = null; } else if (!A.cov && G.time - A.t > 1 && !WF.failLine && G.time - (WF.covT ?? -99) > 14 && !A.g.o.blind) { A.cov = 1; const w = Object.values(WF.mates).find((q) => !q.fix && !q.aim && Math.hypot(q.a.pos.x - A.g.a.pos.x, q.a.pos.z - A.g.a.pos.z) < 32 && hasLOS(q.a.pos.clone().setY(q.a.pos.y + (q.prone ? 0.45 : 1.1)), A.g.a.chest(v3()))); if (w) { WF.covT = G.time; wfShoot(w, A.g); subtitle(w.key === 'lopez' ? '로페즈 중위' : '레예스 상병', '(속삭임) …내가 잡았다. 한 번뿐이야.', 2.2); } } else if (G.time - A.t > 2.4 && !WF.over) { WF.over = true; WF.S.fail(WF.failLine || '발각됐습니다.'); } }
+  for (const L of WF.lights) { const g = L.op; if (!g.a.alive) continue; const d = Math.hypot(L.c.x - P.pos.x, L.c.z - P.pos.z); if (d < L.r && !und && !WF.busy && P.pos.z > 59) { if (v > 0.3 || !pr) wfNotice(g, dt * (pr ? 1.9 : 3)); } if (WF.hunt || L.hk > 0.2) g.a.sus = Math.min(g.a.sus, 0.5); }
+  wfAlarmTick();
 }
 /* ---- the suppressed rifles ----
    ours says little past a few metres in this wind (nobody is roused by the shot, only by what he sees); wfShoot is one of our two firing once */
@@ -143,12 +152,12 @@ function wfLight(tower, o) {
   if (!MATS.wfBeam) MATS.wfBeam = new THREE.MeshBasicMaterial({ map: canvasTex(4, 128, (g) => { const q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.25, 'rgba(255,255,255,.42)'); q.addColorStop(1, 'rgba(255,255,255,.1)'); g.fillStyle = q; g.fillRect(0, 0, 4, 128); }), color: 0xbcd0f0, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const beam = new THREE.Mesh(vg('wfbeam', () => new THREE.CylinderGeometry(0.1, 1, 1, 24, 1, true).translate(0, -0.5, 0).rotateX(Math.PI / 2)), MATS.wfBeam); beam.renderOrder = 4; G.world.add(beam); (G.noAO = G.noAO || []).push(beam);
   const pool = new THREE.Mesh(vg('wfspot', () => new THREE.PlaneGeometry(1, 1, 6, 6).rotateX(-Math.PI / 2)), wfPoolMat().clone()); pool.material.color.set(0xb8c8ea); pool.material.opacity = 0.42; pool.renderOrder = 3; G.world.add(pool); G.noAO.push(pool); const flare = glow(0, 0, 0, 0xdfeaff, 3.2, head); flare.position.set(0, 0, -0.5);
-  const L = { head, op, beam, pool, flare, r: 4.3, c: v3(tower[0], 0, tower[1] + 30), o, t: o.t || 0, z: 84 }; L.lamp = new THREE.Object3D(); G.world.add(L.lamp); WF.lights.push(L); return L;
+  const L = { head, op, beam, pool, flare, r: 4.3, c: v3(tower[0], 0, tower[1] + 30), o, t: o.t || 0, z: 84, hk: 0, hunt: null }; op.lamp = L; L.lamp = new THREE.Object3D(); G.world.add(L.lamp); WF.lights.push(L); return L;
 }
 const op0 = (L) => L.op.a.alive; /* with nobody behind it the lamp stays where it was pointing */
-function wfLightTick(L, dt) { const o = L.o; if (op0(L)) L.t += dt; L.beam.visible = L.pool.visible = L.flare.visible = !WF.black; if (L.hl) L.hl.userData.I = WF.black ? 0 : 11; L.z = damp(L.z, clamp(P.pos.z + o.dz, 66, 100), 0.25, dt); const w = TAU / o.T, x = o.x + Math.sin(L.t * w + o.p) * o.A, z = clamp(L.z + Math.sin(L.t * w * 0.63 + o.p * 2) * 5, 63, 104), y = G.groundAt(x, z), h = L.head;
-  L.vx = x - L.c.x; L.c.set(x, y, z); const d = _wA.set(x, y + 0.2, z).sub(h.position), n = d.length(); h.rotation.y = wfDir(d.x, d.z); h.rotation.x = Math.atan2(d.y, Math.hypot(d.x, d.z)); L.beam.position.copy(h.position); L.beam.lookAt(x, y + 0.2, z); L.beam.scale.set(L.r * 0.85, L.r * 0.85, -n);
-  { const k = v3(-d.x, 0, -d.z).normalize(), P0 = L.pool.geometry; L.pool.position.set(x, y + 0.16, z); L.pool.rotation.y = h.rotation.y; L.pool.scale.set(L.r * 2.5, 1, L.r * 3.3); } L.lamp.position.set(x, y + 3.2, z); }
+function wfLightTick(L, dt) { const o = L.o; if (op0(L)) L.t += dt * (1 - (L.hk || 0)); wfHuntTick(L, dt); L.beam.visible = L.pool.visible = L.flare.visible = !WF.black; if (L.hl) L.hl.userData.I = WF.black ? 0 : 11 + 9 * L.hk; L.pool.material.opacity = 0.42 + 0.3 * L.hk; L.flare.scale.setScalar(3.2 + 5 * L.hk); L.z = damp(L.z, clamp(P.pos.z + o.dz, 66, 100), 0.25, dt); const w = TAU / o.T, hk = smooth(L.hk), H = L.hunt || L.was || L.c, x = lerp(o.x + Math.sin(L.t * w + o.p) * o.A, H.x + Math.sin(G.time * 1.9) * 0.25, hk), z = lerp(clamp(L.z + Math.sin(L.t * w * 0.63 + o.p * 2) * 5, 63, 104), H.z + Math.sin(G.time * 1.3) * 0.25, hk), y = G.groundAt(x, z), h = L.head;
+  if (L.hunt) L.was = L.hunt; L.vx = x - L.c.x; L.c.set(x, y, z); const d = _wA.set(x, y + 0.2, z).sub(h.position), n = d.length(); h.rotation.y = wfDir(d.x, d.z); h.rotation.x = Math.atan2(d.y, Math.hypot(d.x, d.z)); L.beam.position.copy(h.position); L.beam.lookAt(x, y + 0.2, z); L.beam.scale.set(L.r * 0.85, L.r * 0.85, -n);
+  { const k = v3(-d.x, 0, -d.z).normalize(), P0 = L.pool.geometry; L.pool.position.set(x, y + 0.16, z); L.pool.rotation.y = h.rotation.y; L.pool.scale.set(L.r * 2.5, 1, L.r * 3.3); } if (L.at) L.lamp.position.copy(L.at); else L.lamp.position.set(x, y + 3.2, z); }
 /* ---- the KamAZ column: driven along one line by hand, so that each stops exactly where we are to lie ---- */
 const WF_STOP = [38, 23.4, 8.8];
 function wfConvoy() {
@@ -161,7 +170,7 @@ function wfConvoy() {
 }
 function wfPlace(T) { const u = clamp(T.s / WF.len, 0, 1), k = 3.1 / WF.len, a = WF.curve.getPointAt(clamp(u + k, 0, 1)), b = WF.curve.getPointAt(clamp(u - k, 0, 1)), v = T.v; v.pos.set((a.x + b.x) / 2, 0, (a.z + b.z) / 2); v.pos.y = G.groundAt(v.pos.x, v.pos.z); v.yaw = wfDir(a.x - b.x, a.z - b.z); }
 function wfTruckTick(T, dt) {
-  if (T.gone) return; const v = T.v; if (T.goal !== null) { const rem = T.goal - T.s, ahead = WF.trucks[T.i - 1], gap = ahead && !ahead.gone ? ahead.s - T.s - 13.2 : 1e9, cap = Math.min(T.vmax, Math.sqrt(Math.max(0, 2 * 1.1 * rem)), Math.max(0, gap * 1.2)); T.u += clamp(cap - T.u, -3.2 * dt, 1.15 * dt); T.u = Math.max(0, T.u); T.s += T.u * dt; if (rem < 0.04) { T.s = T.goal; T.u = 0; T.goal = null; } } else T.u = 0;
+  if (T.gone || (WF.over && WF.busy)) return; const v = T.v; if (T.goal !== null) { const rem = T.goal - T.s, ahead = WF.trucks[T.i - 1], gap = ahead && !ahead.gone ? ahead.s - T.s - 13.2 : 1e9, cap = Math.min(T.vmax, Math.sqrt(Math.max(0, 2 * 1.1 * rem)), Math.max(0, gap * 1.2)); T.u += clamp(cap - T.u, -3.2 * dt, 1.15 * dt); T.u = Math.max(0, T.u); T.s += T.u * dt; if (rem < 0.04) { T.s = T.goal; T.u = 0; T.goal = null; } } else T.u = 0;
   wfPlace(T); v.cs = T.u; if (T.run !== undefined && T.goal === null) v.idle = T.run;
   const on = Math.abs(Math.sin(v.yaw)) < 0.08, y = v.pos.y, S = VSCALE; T.cols.forEach((c, i) => { if (!on) { setColliderFromBox(c, 0, -60, 0, 0.1, 0.1, 0.1); return; } if (i === 6) setColliderFromBox(c, v.pos.x, y + 2.95, v.pos.z, 1.8, 1.62, 5.5); else { const f = Math.cos(v.yaw) > 0 ? 1 : -1; setColliderFromBox(c, v.pos.x + (i % 2 ? 1 : -1) * 1.03 * S, y + 0.9, v.pos.z + f * KZA[i >> 1] * S, 0.26, 0.9, 0.86); } });
   if (T.s > WF.len - 4) { T.gone = true; T.v.remove(); T.cols.forEach(removeCollider); WF.trucks.splice(WF.trucks.indexOf(T), 1); return; }
@@ -177,12 +186,13 @@ function wfSelf(dt) {
   if (P.prone !== WF.prone || WF.flat || WF.prone > 0) { WF.prone = damp(WF.prone, WF.flat ? 1 : 0, 3.2, dt); if (!WF.flat && WF.prone < 0.02) WF.prone = 0; P.prone = WF.prone; }
   if (!WF.flat) { if (WF.slow) P.speedMul = WF.slow; return; } P.crouchOn = false;
   const mv = (P.speed || 0) > 0.25, press = K.KeyW || K.KeyS || K.KeyA || K.KeyD; P.speedMul = 0.36 * (1 + 0.32 * Math.sin((HANDS.t || 0) * 5.2)); WF.mvT = press || mv ? 0 : (WF.mvT || 0) + dt; /* the pull and slide of each reach */
-  if (!WF.busy) { if (press && HANDS.mode !== 'crawl') handsSet('crawl'); else if (!press && HANDS.mode === 'crawl' && WF.mvT > 0.5) handsSet(null); } if (HANDS.mode === 'crawl' && !press) HANDS.t -= dt; /* the arms stop where they are */
+  if (!WF.busy) { if (press && !WF.alarm && HANDS.mode !== 'crawl') handsSet('crawl'); else if (!press && HANDS.mode === 'crawl' && WF.mvT > 0.5) handsSet(null); } if (HANDS.mode === 'crawl' && !press) HANDS.t -= dt; /* the arms stop where they are */
   if (mv) { P.stepD = 0; WF.sd = (WF.sd || 0) + P.speed * dt; if (WF.sd > 0.62) { WF.sd = 0; WF.side = -(WF.side || 1); if (AU.ctx) { noiseBurst({ dur: 0.34, f: 900, f2: 500, type: 'bandpass', q: 0.6, gain: 0.3, att: 0.08, pan: WF.side * 0.3, wet: 0.02 }); noiseBurst({ t: 0.03, dur: 0.12, f: 3200, type: 'bandpass', q: 0.8, gain: 0.08, pan: WF.side * 0.3, wet: 0.02 }); } if (!wfUnder(P.pos)) for (let i = 0; i < 2; i++) particle({ x: P.pos.x + rand(-0.4, 0.4) - Math.sin(P.yaw) * 0.5, y: P.pos.y + 0.08, z: P.pos.z + rand(-0.4, 0.4) - Math.cos(P.yaw) * 0.5, vx: rand(-0.4, 0.4), vy: rand(0.2, 0.7), vz: rand(-0.4, 0.4), life: 0.7, size: 0.06, size1: 0.2, alpha: 0.4, grav: 3, color: [0.8, 0.84, 0.9] }); } }
 }
 /* through the goggles: the thin beam from a rifle that has picked its man */
+const WF_BACK = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 function wfLasers() { for (const w of Object.values(WF.mates)) { const on = !!(w.aim && G.nvg); if (!w.las) { if (!on) continue; w.las = new THREE.Mesh(vg('wflaser', () => new THREE.CylinderGeometry(0.006, 0.006, 1, 4, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2)), MATS.wfLaser || (MATS.wfLaser = new THREE.MeshBasicMaterial({ color: 0xd8ffe0, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); w.las.frustumCulled = false; G.world.add(w.las); (G.noAO = G.noAO || []).push(w.las); }
-  w.las.visible = on; if (on) { const m = w.a.m.muzzle, to = w.aim.a.chest(_wA); if (m) m.getWorldPosition(w.las.position); to.x += Math.sin(G.time * 1.7) * 0.03; to.y += Math.sin(G.time * 2.3) * 0.03; w.las.scale.set(1, 1, w.las.position.distanceTo(to)); w.las.lookAt(to); } } }
+  w.las.visible = on; if (on) { const m = w.a.m, to = w.aim.a.chest(_wA); m.muzzle.getWorldPosition(w.las.position); w.las.scale.set(1, 1, w.las.position.distanceTo(to)); m.gun.getWorldQuaternion(w.las.quaternion); w.las.quaternion.multiply(WF_BACK); /* out of the muzzle, along the barrel */ } } }
 /* the yard's electricity: lamps, windows and both searchlights hang on one old generator */
 function wfPower(on) { if (WF.black === !on) return; WF.black = !on; for (const o of WFM.lit) o.visible = on; const w = basicMat('wfWinL', 0xb98a48); w.color.set(on ? 0xb98a48 : 0x0e1318); const p = v3(WFM.gen[0], 1, WFM.gen[1]), s = spatial(p, 12); if (AU.ctx) { if (on) { for (let i = 0; i < 4; i++) noiseBurst({ t: i * 0.16, dur: 0.12, f: 240, f2: 120, type: 'bandpass', q: 2, gain: 1.0 * s.g, pan: s.pan }); } else noiseBurst({ dur: 1.5, f: 190, f2: 40, gain: 1.2 * s.g, pan: s.pan, brown: true }); } WF.genOn = on ? G.time + 0.6 : 1e9; }
 function wfGenSound() { WF.S.every(0.1, () => { if (!WF) return true; if (!AU.ctx || G.time < (WF.genOn || 0)) return; const s = spatial(_wA.set(WFM.gen[0], 1, WFM.gen[1]), 11); if (s.g > 0.02) noiseBurst({ dur: 0.13, f: 130 + Math.random() * 26, f2: 90, type: 'lowpass', gain: 0.55 * s.g, att: 0.02, pan: s.pan, wet: 0.02 }); }); }

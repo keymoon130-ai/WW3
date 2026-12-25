@@ -87,10 +87,10 @@ function updateHUD(dt) {
   /* two layers of red. The wound: how hurt we are, from a tinge at the very edge to dark blood closed in round the middle, beating with the
      heart when it is bad. The hit: a flash at the moment of it, as strong as that one hit was, gone in half a second */
   const k = clamp(1 - P.hp / 100, 0, 1); { const w = P.woundK = damp(P.woundK || 0, k, k > (P.woundK || 0) ? 14 : 5, dt), bad = clamp((w - 0.6) / 0.35, 0, 1), beat = bad * 0.14 * Math.pow(0.5 + 0.5 * Math.cos((G.hbT || 0) / 0.9 * TAU), 3);
-    const op = w < 0.004 ? 0 : clamp(w * 1.12 - bad * 0.1 + beat, 0, 1), f = P.hitK = (P.hitK || 0) < 0.01 ? 0 : P.hitK * Math.exp(-dt * 5.5);
-    hud.vig.style.opacity = op.toFixed(3); hud.vig.style.transform = `scale(${(1.9 - 0.9 * w * w * (1.6 - 0.6 * w) - beat * 0.3).toFixed(3)})`; hud.vhit.style.opacity = f.toFixed(3); }
+    const op = w < 0.004 ? 0.004 : clamp(w * 1.12 - bad * 0.1 + beat, 0, 1), f = P.hitK = (P.hitK || 0) < 0.01 ? 0 : P.hitK * Math.exp(-dt * 5.5);
+    hud.vig.style.opacity = op.toFixed(3); hud.vig.style.transform = `scale(${(1.9 - 0.9 * w * w * (1.6 - 0.6 * w) - beat * 0.3).toFixed(3)})`; hud.vhit.style.opacity = Math.max(0.004, f).toFixed(3); } /* never quite 0: at 0 the browser throws the layer away and the next hit stood still for 0.2 s while it was made again */
   if (P.hp < 35 && P.alive) { G.hbT = (G.hbT || 0) - dt; if (G.hbT <= 0) { G.hbT = 0.9; SFX.heartbeat(); } }
-  for (const D of dirEls) { if (D.t > 0) { D.t -= dt; D.e.style.opacity = clamp(D.t, 0, 1); } }
+  for (const D of dirEls) { if (D.t > 0) { D.t -= dt; D.e.style.opacity = clamp(D.t, 0.004, 1); } }
   // SAM seeker box
   { const lb = $('lockBox'); const t = P.lockSeek; if (t && t.alive && curId() === 'sam' && P.ads > 0.8) { const sc = projectToScreen(t.pos); lb.hidden = false; lb.style.transform = `translate(${sc.x}px,${sc.y}px)`; lb.classList.toggle('locked', !!P.lockTgt); lb.textContent = P.lockTgt ? 'LOCK' : ''; } else lb.hidden = true; }
   jvHud();

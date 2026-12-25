@@ -285,6 +285,8 @@ function buildViewmodel() {
     for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.14, 10), gm2); c.rotation.x = Math.PI / 2; c.position.set(s * 0.04, 0, -0.05); g.add(c); }
     add(0.04, 0.03, 0.05, gm, 0, 0, -0.04); VM.sy = 0; VM.sz = 0.04; rh = v3(0.05, -0.04, 0.0); lh = v3(-0.05, -0.04, 0.0);
     if (w.special === 'naval') add(0.05, 0.05, 0.12, mat('desigc', { color: 0x6b6250 }), 0, 0.05, -0.04);
+  } else if (id === 'rampgun') { /* the Chinook's ramp gun (m4-out.js): the same M240 that stands on the post */
+    wfM240(g); mergeLocal(g); VM.sy = -0.052; VM.sz = 0.07; VM.muzzle.position.set(0, -0.13, -1.27); rh = v3(0.09, -0.21, 0.06); lh = v3(-0.09, -0.21, 0.06);
   } else if (w.vm === 'pintle') {
     add(0.1, 0.1, 0.5, gm, 0, -0.07, -0.3); const br = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.9, 10), gm); br.rotation.x = Math.PI / 2; br.position.set(0, -0.03, -0.95); g.add(br);
     const jk = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 10), gm2); jk.rotation.x = Math.PI / 2; jk.position.set(0, -0.03, -0.75); g.add(jk);

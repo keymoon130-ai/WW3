@@ -90,7 +90,7 @@ kbd{font-family:var(--f-mono);font-size:.85em;border:1px solid var(--line);borde
 #cpmsg.on{animation:cp 2.4s ease}
 @keyframes cp{0%,100%{opacity:0}15%,70%{opacity:1}}
 #dmgdirs{position:absolute;left:50%;top:50%;width:0;height:0}
-#dmgdirs i{position:absolute;left:-60px;top:-150px;width:120px;height:40px;transform-origin:60px 150px;opacity:0;background:radial-gradient(ellipse at 50% 100%,rgba(200,30,20,.85),transparent 70%)}
+#dmgdirs i{position:absolute;left:-60px;top:-150px;width:120px;height:40px;transform-origin:60px 150px;opacity:.004;will-change:transform,opacity;background:radial-gradient(ellipse at 50% 100%,rgba(200,30,20,.85),transparent 70%)}
 #binoc{position:absolute;inset:0;display:none}
 #binoc.on{display:block}
 #binoc.binoc,#binoc.desig{background:#000;-webkit-mask-image:radial-gradient(circle at 39% 50%,transparent 30vh,#000 calc(30vh + 1px)),radial-gradient(circle at 61% 50%,transparent 30vh,#000 calc(30vh + 1px));mask-image:radial-gradient(circle at 39% 50%,transparent 30vh,#000 calc(30vh + 1px)),radial-gradient(circle at 61% 50%,transparent 30vh,#000 calc(30vh + 1px));-webkit-mask-composite:source-in;mask-composite:intersect}
@@ -178,6 +178,8 @@ body.cine #hud>*:not(#subs):not(#flash):not(#ringfx):not(#dmgvig){opacity:0!impo
 #gcam{position:fixed;inset:0;pointer-events:none;display:none;z-index:3;background:repeating-linear-gradient(0deg,rgba(0,0,0,.08) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
 body.guncam #gcam{display:block}
 body.read #xh,body.read #ammo,body.read #minimap,body.read #tut,body.read #marker{opacity:0!important}
+body.caught #hint{top:auto;bottom:4%;opacity:.55}
+body.caught :is(#xh,#ammo,#minimap,#tut,#marker,#tmark,#obj,#susIcons,#card){opacity:0!important}
 body.bench #xh,body.bench #ammo,body.bench #minimap,body.bench #tut,body.bench #hint,body.bench #marker{opacity:0!important}
 body.cling #xh,body.cling #ammo,body.cling #minimap,body.cling #tut{opacity:0!important}
 body.guncam #game{filter:grayscale(1) contrast(1.25) brightness(1.08)}
@@ -6838,7 +6840,8 @@ class Actor {
     if (truceOn() && !this.noTruce && !t.noTruce) return;
     if (this.reloadT > 0) return; /* changing magazines: no fire until it is in */
     this.rounds = (this.rounds ?? randi(0, 20)) + 1; if (this.rounds >= (this.kind === 'heavy' ? 90 : 30) && this.m.gun) { this.rounds = 0; this.reloadT = rand(2.1, 2.7); this.reloadDur = this.reloadT; if (this.team === 'ally' && this.name && Math.random() < 0.35 && this.pos.distanceTo(P.pos) < 25) bark(this.name, pick(['재장전!', '탄창 교체!', '장전 중!']), 1.2); }
-    const m = this.m; if (this._inst) bgMuzzle({ b: this._inst.b, yaw: this.yaw, p: this.pos, cr: this.crouch }, _sw); else m.muzzle.getWorldPosition(_sw); /* far: the muzzle of the baked body he is drawn as */
+    const m = this.m; if (!m.muzzle && !this._inst) return; /* an unarmed man */
+    if (this._inst) bgMuzzle({ b: this._inst.b, yaw: this.yaw, p: this.pos, cr: this.crouch }, _sw); else m.muzzle.getWorldPosition(_sw); /* far: the muzzle of the baked body he is drawn as */
     const tp = t.isPlayer ? (Math.random() < 0.2 ? P.eyePos.clone() : P.chestPos.clone()) : t.isVehicle ? t.pos.clone().setY(t.pos.y + 1) : t.chest(v3());
     if (t.isPlayer && P.ride && G.rideMiss) tp.add(v3(rand(-1, 1), rand(-0.2, 1), rand(-1, 1)).normalize().multiplyScalar(rand(2.2, 5))); /* G.rideMiss: they shoot at the aircraft and miss — the cracks and whizzes, never the hit */
     const dist = _sw.distanceTo(tp);
@@ -7466,9 +7469,11 @@ class Vehicle {
     this.swP = damp(this.swP || 0, tp, a < 0 ? 7 : 4, dt); this.swR = damp(this.swR || 0, tr, 3.5, dt);
     // per mission: the hull follows the slope under it (off a landing craft's ramp, up a beach), sampled nose and tail
     if (G.vehSlope) { const L = Math.max(1.5, this.size[2] * 0.8), fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), gy = (x, z) => this.o.yFn ? this.o.yFn(x, z) : G.groundAt(x, z);
-      const sl = clamp(Math.atan2(gy(this.pos.x + fx * L, this.pos.z + fz * L) - gy(this.pos.x - fx * L, this.pos.z - fz * L), 2 * L), -0.4, 0.4); this.swS = damp(this.swS ?? sl, sl, 5, dt); }
+      const sl = clamp(Math.atan2(gy(this.pos.x + fx * L, this.pos.z + fz * L) - gy(this.pos.x - fx * L, this.pos.z - fz * L), 2 * L), -(G.vehSlope === true ? 0.4 : G.vehSlope), G.vehSlope === true ? 0.4 : G.vehSlope); this.swS = damp(this.swS ?? sl, sl, 5, dt);
+      /* G.vehSlope as a number: real hills, up to that angle (rad), and it leans across the slope too */
+      if (G.vehSlope !== true) { const W = Math.max(1, this.size[0] * 0.8), sr = clamp(Math.atan2(gy(this.pos.x - fz * W, this.pos.z + fx * W) - gy(this.pos.x + fz * W, this.pos.z - fx * W), 2 * W), -0.3, 0.3); this.swL = damp(this.swL ?? sr, sr, 5, dt); } }
     const hum = Math.min(1, cs / 9) * Math.sqrt(K), t = G.time + (this.vid || this.pos.x * 0.37);
-    const p = this.swP + (this.swS || 0) + (Math.sin(t * 21.7) * 0.0016 + Math.sin(t * 13.1) * 0.0012) * hum * heavy, rl = this.swR + Math.sin(t * 17.3) * 0.0014 * hum * heavy;
+    const p = this.swP + (this.swS || 0) + (Math.sin(t * 21.7) * 0.0016 + Math.sin(t * 13.1) * 0.0012) * hum * heavy, rl = this.swR + (this.swL || 0) + Math.sin(t * 17.3) * 0.0014 * hum * heavy;
     r.rotation.x += p - (this.swAp || 0); r.rotation.z += rl - (this.swAr || 0); this.swAp = p; this.swAr = rl;
     if (moving || cs > 0.2) r.position.y += (Math.sin(t * 29) * 0.012 + Math.sin(t * 11.3) * 0.008) * hum;
   }
@@ -12056,6 +12061,8 @@ function buildViewmodel() {
     for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 0.14, 10), gm2); c.rotation.x = Math.PI / 2; c.position.set(s * 0.04, 0, -0.05); g.add(c); }
     add(0.04, 0.03, 0.05, gm, 0, 0, -0.04); VM.sy = 0; VM.sz = 0.04; rh = v3(0.05, -0.04, 0.0); lh = v3(-0.05, -0.04, 0.0);
     if (w.special === 'naval') add(0.05, 0.05, 0.12, mat('desigc', { color: 0x6b6250 }), 0, 0.05, -0.04);
+  } else if (id === 'rampgun') { /* the Chinook's ramp gun (m4-out.js): the same M240 that stands on the post */
+    wfM240(g); mergeLocal(g); VM.sy = -0.052; VM.sz = 0.07; VM.muzzle.position.set(0, -0.13, -1.27); rh = v3(0.09, -0.21, 0.06); lh = v3(-0.09, -0.21, 0.06);
   } else if (w.vm === 'pintle') {
     add(0.1, 0.1, 0.5, gm, 0, -0.07, -0.3); const br = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.9, 10), gm); br.rotation.x = Math.PI / 2; br.position.set(0, -0.03, -0.95); g.add(br);
     const jk = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.5, 10), gm2); jk.rotation.x = Math.PI / 2; jk.position.set(0, -0.03, -0.75); g.add(jk);
@@ -13035,10 +13042,10 @@ function updateHUD(dt) {
   /* two layers of red. The wound: how hurt we are, from a tinge at the very edge to dark blood closed in round the middle, beating with the
      heart when it is bad. The hit: a flash at the moment of it, as strong as that one hit was, gone in half a second */
   const k = clamp(1 - P.hp / 100, 0, 1); { const w = P.woundK = damp(P.woundK || 0, k, k > (P.woundK || 0) ? 14 : 5, dt), bad = clamp((w - 0.6) / 0.35, 0, 1), beat = bad * 0.14 * Math.pow(0.5 + 0.5 * Math.cos((G.hbT || 0) / 0.9 * TAU), 3);
-    const op = w < 0.004 ? 0 : clamp(w * 1.12 - bad * 0.1 + beat, 0, 1), f = P.hitK = (P.hitK || 0) < 0.01 ? 0 : P.hitK * Math.exp(-dt * 5.5);
-    hud.vig.style.opacity = op.toFixed(3); hud.vig.style.transform = `scale(${(1.9 - 0.9 * w * w * (1.6 - 0.6 * w) - beat * 0.3).toFixed(3)})`; hud.vhit.style.opacity = f.toFixed(3); }
+    const op = w < 0.004 ? 0.004 : clamp(w * 1.12 - bad * 0.1 + beat, 0, 1), f = P.hitK = (P.hitK || 0) < 0.01 ? 0 : P.hitK * Math.exp(-dt * 5.5);
+    hud.vig.style.opacity = op.toFixed(3); hud.vig.style.transform = `scale(${(1.9 - 0.9 * w * w * (1.6 - 0.6 * w) - beat * 0.3).toFixed(3)})`; hud.vhit.style.opacity = Math.max(0.004, f).toFixed(3); } /* never quite 0: at 0 the browser throws the layer away and the next hit stood still for 0.2 s while it was made again */
   if (P.hp < 35 && P.alive) { G.hbT = (G.hbT || 0) - dt; if (G.hbT <= 0) { G.hbT = 0.9; SFX.heartbeat(); } }
-  for (const D of dirEls) { if (D.t > 0) { D.t -= dt; D.e.style.opacity = clamp(D.t, 0, 1); } }
+  for (const D of dirEls) { if (D.t > 0) { D.t -= dt; D.e.style.opacity = clamp(D.t, 0.004, 1); } }
   // SAM seeker box
   { const lb = $('lockBox'); const t = P.lockSeek; if (t && t.alive && curId() === 'sam' && P.ads > 0.8) { const sc = projectToScreen(t.pos); lb.hidden = false; lb.style.transform = `translate(${sc.x}px,${sc.y}px)`; lb.classList.toggle('locked', !!P.lockTgt); lb.textContent = P.lockTgt ? 'LOCK' : ''; } else lb.hidden = true; }
   jvHud();
@@ -14539,7 +14546,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   if (!keepSub || !G.jumpCp || G.jumpCp.key !== idx + ':' + phase) G.jumpCp = null; /* the furthest in-phase checkpoint (phase.jumps) reached: a retry fast-forwards to it */
   G.mission = m; G.missionIdx = idx; G.phaseI = phase; G.saveT = 0; gfxOnLoad();
   if (G.ffwd) endFfwd(); if (G.onLeave) { G.onLeave(); G.onLeave = null; } if (G.envReset) { G.envReset(); G.envReset = null; } G.realism = false; G.skipHold = 0; G.sqMarks = null; G.gunCam = false; G.beatFov = 0; G.gunCamPod = null; G.gunCamCockpit = null; G.atBox = null; G.worryT = G.ammoT = G.praiseT = G.multiT = -99; G.killTimes = []; G.chats = 0; G.inCredits = false; { const cr = $('credits'); if (cr) { cr.hidden = true; cr.classList.remove('on'); } }
-  G.strikeMode = null; G.desigHook = null; G.strictDetour = false; G.m7war = null; G.camTilt = null; G.rideMiss = false; G.lookAt = null; G.lookK = 0; G.viewAir = null; G.camHook = null; G.m7radio = null; G.m7squads = null; G.m7sqOn = false; G.m7sky = false; G.smash = null; G.ridersName = null; G.armorFree = false; G.armorHold = false; G.vehWalls = false; G.swayMul = 1; G.vehSlope = false; G.seoulCollapse = null; G.crush = []; G.crushOn = false; G.crushers = [];
+  G.strikeMode = null; G.desigHook = null; G.strictDetour = false; G.m7war = null; G.camTilt = null; G.rideMiss = false; G.lookAt = null; G.lookK = 0; document.body.classList.remove('caught'); G.viewAir = null; G.camHook = null; G.m7radio = null; G.m7squads = null; G.m7sqOn = false; G.m7sky = false; G.smash = null; G.ridersName = null; G.armorFree = false; G.armorHold = false; G.vehWalls = false; G.swayMul = 1; G.vehSlope = false; G.seoulCollapse = null; G.crush = []; G.crushOn = false; G.crushers = [];
   for (const v of AU.jets || []) v.stop(); AU.jets = [];
   G.tutShown = {}; TUT.q = []; TUT.cur = null; G.tutPos = null; { const el = $('tut'); if (el) el.classList.remove('on'); }
   if (idx === 0 && phase === 0) setTimeout(() => tut('marker', '화면의 <b>노란 마름모 ◆</b>를 따라가세요! 지금 가야 할 곳, 노려야 할 목표를 항상 가리켜요. 처음 나오는 기능은 이 노란 창이 하나씩 알려 줄 거예요.', null, 9), 0);
@@ -14671,8 +14678,9 @@ const HUD_ON = ['tut', 'hint', 'cpmsg', 'blacktext', 'hgWarn', 'hitm', 'binoc', 
 async function warmHud() {
   const px = new Uint8Array(4), gl = renderer.getContext(), beat = async () => { renderFrame(true); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); await new Promise((r) => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); }); };
   const hud = $('hud'), hh = hud.hidden, mo = document.body.classList.contains('menuOn'); hud.hidden = false; document.body.classList.remove('menuOn');
-  for (const [ids, on] of [[HUD_ON, (e) => { if (e.classList.contains('on')) return null; e.classList.add('on'); return () => e.classList.remove('on'); }], [HUD_HID, (e) => { if (!e.hidden) return null; e.hidden = false; return () => { e.hidden = true; }; }], [HUD_OP, (e) => { const o = e.style.opacity, t = e.style.transition; e.style.transition = 'none'; e.style.opacity = 0.5; return () => { e.style.opacity = o; void e.offsetWidth; e.style.transition = t; }; }]])
-    for (const id of ids) { const e = $(id), un = e && on(e); if (!un) continue; try { await beat(); } finally { un(); } }
+  for (const [ids, on] of [[HUD_ON, (e) => { if (e.classList.contains('on')) return null; e.classList.add('on'); return () => e.classList.remove('on'); }], [HUD_HID, (e) => { if (!e.hidden) return null; e.hidden = false; return () => { e.hidden = true; }; }], [[...HUD_OP, ...dirEls.map((D) => D.e)], (e) => { const o = e.style.opacity, t = e.style.transition; e.style.transition = 'none'; e.style.opacity = 0.5; return () => { e.style.opacity = o; void e.offsetWidth; e.style.transition = t; }; }]])
+    for (const id of ids) { const e = id.style ? id : $(id), un = e && on(e); if (!un) continue; try { await beat(); } finally { un(); } }
+  { const e = $('dmgvig'), h = $('dmghit'), o = e.style.opacity, t = e.style.transform; for (const [q, z] of [[0.02, 1.9], [0.3, 1.7], [0.6, 1.4], [0.95, 1]]) { e.style.opacity = q; e.style.transform = `scale(${z})`; h.style.opacity = q; await beat(); } e.style.opacity = o; e.style.transform = t; h.style.opacity = 0; } /* the red of a first wound, as it is really shown: both layers at once, grown past the screen's edge (0.19 s) */
   hud.hidden = hh; if (mo) document.body.classList.add('menuOn'); await beat();
 }
 /* one frame with nothing left out (the loading screen is over it): every hidden part, every level of detail, behind us as well.
@@ -16177,8 +16185,10 @@ function wfNorth(x, z) {
   const hump = Math.sin(clamp((-z - 94) / 64, 0, 1) * Math.PI); return up * (WFO.top + side * (Math.sin(x * 0.061 + 1) * 4 + Math.sin(x * 0.17) * 1.1)) + hump * (Math.sin(x * 0.19 + z * 0.08) * 0.5 + Math.sin(z * 0.24 - x * 0.05) * 0.35) - cliff * (WFO.top + 36) + far * 28;
 }
 /* one lump of the snow cornice, its top flat, its underside drawn back to the cliff */
-function wfCornice(x, w, d, s) {
+function wfCornice(x, w, d, s, top) {
   const g = new THREE.BoxGeometry(w, 1.5, d, 5, 2, 4), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i) / w, y = p.getY(i), b = p.getZ(i) / d + 0.5; /* b 0 the outer edge */ if (y < 0.7) { p.setZ(i, p.getZ(i) + (0.75 - y) * 0.9 * (1 - b)); p.setY(i, y - 0.35 * Math.sin(a * 9 + s) - (b > 0.5 ? 0.8 : 0)); } else p.setY(i, y - 0.1 * Math.pow(1 - b, 6)); if (b < 0.05) p.setZ(i, p.getZ(i) + Math.sin(a * 7 + s * 3) * 0.35); }
+  for (let i = 0; i < p.count; i++) if (p.getZ(i) > d / 2 - 0.01) { p.setZ(i, d / 2 + 1.2); p.setY(i, Math.min(p.getY(i), 0.72)); } /* the inner edge runs in under the ridge's snow: no step to see */
+  if (top) for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) + top(x + p.getX(i)) - top(x)); /* it lies along the ridge, one lump level with the next */
   g.computeVertexNormals(); const m = new THREE.Mesh(g, MT.snowM()); m.castShadow = m.receiveShadow = true; return m;
 }
 const wfRockAt = (x, z, s, k = 0.7) => { const y = G.groundAt(x, z), m = addMesh(new THREE.DodecahedronGeometry(s, 1), MT.concreteD(), x, y + s * 0.12, z, { rot: [x, z * 0.7, s] }); m.scale.y = k; const w = addMesh(new THREE.SphereGeometry(s * 0.86, 14, 6, 0, TAU, 0, Math.PI / 2), MT.snowM(), x, y + s * k * 0.62, z, { cast: false }); w.scale.y = 0.42; addCollider(x - s * 0.82, y - 1, z - s * 0.82, x + s * 0.82, y + s * k * 0.98, z + s * 0.82, {}); G.covers.push(v3(x, 0, z - s - 0.6)); };
@@ -16192,7 +16202,8 @@ function wfOutside() {
   /* rock breaking through the cliff's snow */
   { const R = mulberry32(31), dk = mat('wfCrag', { map: 'concrete', color: 0x4b4f55, rough: 1 }); for (let i = 0; i < 46; i++) { const x = -60 + i * 2.7 + R() * 2, z = -178 - R() * 11, s = 1.2 + R() * 2.4; if (Math.abs(x) < 6 && z > -186) continue; const m = addMesh(new THREE.DodecahedronGeometry(s, 0), dk, x, G.groundAt(x, z) - s * 0.15, z, { rot: [R() * 6, R() * 6, R() * 6], cast: false }); m.scale.set(1, 1.5, 0.8); } }
   /* the cornice along the lip; the middle ones can go */
-  WFO.slabs = []; let s = 0; for (let x = -34; x < 34;) { const w = 4.2 + (s * 0.618 % 1) * 2.4, d = 5.4 + (s * 0.377 % 1) * 1.5, cx = x + w / 2, mid = Math.abs(cx) < 9.5, m = wfCornice(cx, w + 0.12, d, s++); m.position.set(cx, G.groundAt(cx, -171.6) - 0.72, -173.2 - d / 2 + 0.5); if (!mid) { G.staticRoot.add(m); if (Math.abs(cx) > 14) m.position.y -= 0.1; } else { G.world.add(m); m.position.y = WFO.top - 0.74; WFO.slabs.push({ m, w, d, col: addCollider(cx - w / 2, WFO.top - 2, m.position.z - d / 2 + 0.3, cx + w / 2, WFO.top + 0.01, m.position.z + d / 2, {}) }); } x += w; }
+  WFO.slabs = []; const ledge = [], rim = (x) => G.groundAt(x, -171.6); let s = 0; for (let x = -34; x < 34;) { const w = 4.2 + (s * 0.618 % 1) * 2.4, d = 5.4 + (s * 0.377 % 1) * 1.5, cx = x + w / 2, mid = Math.abs(cx) < 9.5, m = wfCornice(cx, w + 0.12, d, s++, mid ? null : rim); m.position.set(cx, G.groundAt(cx, -171.6) - 0.72, -173.2 - d / 2 + 0.5); if (!mid) { G.staticRoot.add(m); m.position.y = rim(cx) - 0.74; ledge.push([x, x + w, m.position.z - d / 2 + 0.25]); } else { G.world.add(m); m.position.y = WFO.top - 0.74; WFO.slabs.push({ m, w, d, col: addCollider(cx - w / 2, WFO.top - 2, m.position.z - d / 2 + 0.3, cx + w / 2, WFO.top + 0.01, m.position.z + d / 2, {}) }); } x += w; }
+  { const g0 = G.groundAt; G.groundAt = (x, z) => { if (z < -171.6 && z > -181) for (const e of ledge) if (x >= e[0] && x < e[1] && z > e[2]) return g0(x, -171.6); return g0(x, z); }; } /* out on the cornice: it bears us, as far as its edge */
   /* the hole's plug and the fuel drums stacked against it; the broken edge shows once it is blown */
   const [hx, hz] = WFO.hole, plug = addBox(hx, 0, hz, 2.6, 3, 0.25, MT.brick(), { dynamic: true, collide: false, tile: 3 }), pc = addCollider(hx - 1.3, 0, hz - 0.13, hx + 1.3, 3, hz + 0.13, {}), red = mat('wfFuel', { map: 'rust', color: 0xb8402c, rough: 0.7 }), dr = new THREE.Group(); G.world.add(dr);
   for (const [x, z, y, r] of [[-10.85, -51.35, 0, 0], [-10.1, -51.4, 0, 0], [-9.4, -51.3, 0, 0], [-10.45, -51.38, 0.92, 0]]) { mk(dr, new THREE.CylinderGeometry(0.31, 0.31, 0.9, 18), red, x, y + 0.46, z, r); for (const q of [0.16, 0.76]) mk(dr, new THREE.TorusGeometry(0.315, 0.016, 5, 20), red, x, y + q, z, Math.PI / 2); mk(dr, boxGeo(0.02, 0.26, 0.3), mat('wfHaz', { color: 0xe8c22a, rough: 0.7 }), x, y + 0.48, z + 0.305, 0, Math.PI / 2); } mergeLocal(dr);
@@ -16220,12 +16231,39 @@ function wfFlare(S, x, z, h = 62, dur = 26) {
 function wfBurst(from, at, n = 5) { for (let i = 0; i < n; i++) setGameTimeout(() => { if (G.mode !== 'play') return; const a = from(), b = at(i); tracer(a, b, [1, 0.6, 0.3], 260); FX.muzzle(a, b.clone().sub(a).normalize(), 1.5); flashLight(a, 0xffb060, 14, 20, 0.06); SFX.shot('mg', a); setGameTimeout(() => { FX.snowPuff(b); FX.dust(b, 6, [0.8, 0.82, 0.86], 0.4); SFX.impact(b); }, a.distanceTo(b) / 260); }, i * 0.2); }
 /* more of them, but never a crowd: past a dozen on their feet the next lot stays home */
 function wfWave(S, o) { const n = 13 - aliveEnemies().length; if (n > 0) S.wave(Object.assign({}, o, { n: Math.min(o.n, n) })); }
+/* how they come after us on the hill: each man on his own clock. A dash of his own length to a place nearer us, down on a knee for a few rounds, up
+   and on again; near enough, he shifts sideways instead of standing in the open. (Left to themselves they dropped their run the moment they saw us, all at once.) */
+function wfChase(S, near = 13) {
+  const goal = (a, x, z) => { const y = G.groundAt(x, z); a.goal = v3(x, y, z); };
+  return S.every(0, () => { for (const a of G.actors) { if (!a.alive || a.team !== 'enemy' || a.passive || a.puppet || a.pos.z > -58) continue; let q = a.wfp;
+    if (!q) { q = a.wfp = { t: 0, up: true, near: near + rand(-3, 9), sd: pick([-1, 1]) }; a.speed *= rand(0.9, 1.14); a.hold = true; a.goTo = null; a.state = 'combat'; a.knownPos = P.pos.clone(); }
+    if (a.o.lip) { if (q.up) { if (!q.lip) { q.lip = true; goal(a, a.o.lip[0], a.o.lip[1]); a.wantCrouch = false; } if (Math.hypot(a.goal.x - a.pos.x, a.goal.z - a.pos.z) < 1 || G.time > (q.lim ??= G.time + 7)) { q.up = false; q.t = G.time + rand(1.4, 3.6); a.wantCrouch = Math.random() < 0.6; } }
+      else if (G.time > q.t) { q.up = true; q.lim = G.time + 3; q.sd = Math.abs(a.pos.x) > 15 ? -Math.sign(a.pos.x) : -q.sd; goal(a, a.pos.x + q.sd * rand(2, 4.5), clamp(a.pos.z + rand(-1.2, 1.2), -170, -164)); a.wantCrouch = false; } continue; }
+    const dx = P.pos.x - a.pos.x, dz = P.pos.z - a.pos.z, d = Math.hypot(dx, dz) || 1;
+    if (q.up) { if (!a.goal || Math.hypot(a.goal.x - a.pos.x, a.goal.z - a.pos.z) < 1 || G.time > q.lim) { if (q.first) { q.up = false; q.t = G.time + rand(0.9, 2.8); a.wantCrouch = Math.random() < 0.75; } else { q.first = true; next(a, q, dx, dz, d); } } }
+    else if (G.time > q.t) next(a, q, dx, dz, d); } });
+  function next(a, q, dx, dz, d) { q.up = true; a.wantCrouch = false; q.sd = -q.sd; const far = d - q.near, L = far > 3 ? Math.min(far, rand(7, 15)) : rand(-2, 1), w = q.sd * (far > 3 ? rand(0, 3) : rand(2.5, 5)); let x = a.pos.x + dx / d * L - dz / d * w, z = a.pos.z + dz / d * L + dx / d * w; if (z < -90 && Math.abs(x) > 26) x = Math.sign(x) * 26;
+    if (a.pos.z > -88 && z < -88) { x = clamp(x, -12, -7.4); } /* through the gap in the wire */
+    for (const c of G.covers) if (Math.hypot(c.x - x, c.z - z) < 3 && Math.hypot(c.x - P.pos.x, c.z - P.pos.z) > 7) { x = c.x + rand(-0.6, 0.6); z = c.z + 1.8 + rand(0, 0.4); break; } /* behind a boulder, our way round */
+    q.lim = G.time + 1.2 + Math.abs(L) / 2.6 + Math.abs(w) / 3; goal(a, x, z); }
+}
+/* the BMP on our heels: it eases off as it closes and picks up again as we draw away, never a dead stop */
+function wfTrail(b, gap) { const d = b.pos.z - P.pos.z; b.speed = clamp((d - gap) * 0.55, 0, 5.5); b.stopped = b.stopped ? d < gap + 3.5 : d < gap + 0.6; }
 /* our two on this part: soldiers again, their rifles free */
 function wfPair(S) { for (const k of ['lopez', 'reyes']) { const a = S.sq[k]; if (!a) continue; a.noShoot = false; a.ignored = false; a.hold = true; a.passive = false; a.leadSpeed = 0; } return [S.sq.lopez, S.sq.reyes]; }
 function wfOpenRifle(S) { S.take('usrifleSD'); S.give('usrifle'); P.ammo.usrifle.mag = 30; P.ammo.usrifle.res = Math.max(P.ammo.usrifle.res || 0, 240); }
 
+/* over the edge: no walking down a cliff. The feet go, the sky turns over, and that is the end of it */
+function wfDrop(S) {
+  P.bounds = [-90, -215, 90, 172]; let on = false; const tok = G.token;
+  G.updaters.push(() => { if (G.token !== tok || on) return true; if (P.ride || G.cut || P.locked || !P.alive || G.testMode || P.pos.z > WFO.lip + 0.5 || P.pos.y > wfGround(P.pos.x, -171.6) - 1.8) return; on = true;
+    const o = new THREE.Object3D(), off = P.pos.toArray(), v = v3(clamp(P.vel.x, -2, 2), Math.min(P.vel.y, -4), -5.5), y0 = P.yaw, p0 = P.pitch, r = pick([-1, 1]); G.world.add(o); P.locked = true; P.noFire = true; P.hideVM = true; P.ride = { obj: o, off }; setObjective(''); G.objPos = null; SFX.hurt(20, false, null); if (AU.ctx) swell({ dur: 1.7, f: 300, f2: 1500, noise: true, q: 0.8, g0: 0.03, g1: 0.6 });
+    let t = 0; G.updaters.push((dt) => { if (G.token !== tok) return true; t += dt; v.y -= 13 * dt; off[0] += v.x * dt; off[1] += v.y * dt; off[2] += v.z * dt; const k = smooth(clamp(t / 1.5, 0, 1)); P.pitch = lerp(p0, -1.15, smooth(clamp(t / 0.5, 0, 1))) + Math.sin(t * 5) * 0.12; P.yaw = y0 + r * 1.3 * k; G.rideRoll = r * 0.9 * k; G.shake = Math.max(G.shake, 0.2 + 0.4 * k);
+      if (t < 1.65) return; const f = $('fade'); f.style.transition = 'opacity .05s'; f.style.opacity = 1; SFX.impact(P.eyePos); if (AU.ctx) noiseBurst({ dur: 0.4, f: 220, f2: 60, gain: 1.5, wet: 0.2 }); G.rideRoll = 0; S.later(0.6, () => S.fail('절벽 아래로 떨어졌어요.')); return true; }); });
+}
 /* ---- phase: the hall, the wall, the slope ---- */
 async function wfBreakout(S) {
+  G.vehSlope = 0.62; wfDrop(S);
   const cp = S.cpGet(); for (const o of WFM.hosts || []) if (o.parent) o.parent.remove(o); WFM.hosts = []; wfEnd(); const [lo, re] = wfPair(S); P.speedMul = 1; P.noSprint = false; P.crouchOn = false; G.hitMul = 0.55; const siren = wfSiren(S), W = WFO.wall, [hx, hz] = WFO.hole; WFO.siren = siren;
   WFO.bmps = [[24, -62, 0.1], [62, -78, Math.PI / 2]].map(([x, z, yaw]) => { const v = new Vehicle('bmp', x, z, { team: 'enemy', armed: false, yieldPeople: false, noDetour: true, yaw: x === 24 ? Math.PI : yaw, speed: 5.5, hp: 900 }); return v; }); const [b1, b2] = WFO.bmps, mz = (v) => () => v.m.muzzle.getWorldPosition(v3());
   if (!cp) {
@@ -16255,7 +16293,7 @@ async function wfBreakout(S) {
   wfWave(S, { n: 5, from: [[-20, -62], [4, -58], [-34, -70]], to: [[-9, -94], [-4, -97], [-14, -96]], tag: 'x', interval: 0.9, acc: 0.7 }); S.later(15, () => wfWave(S, { n: 5, from: [[0, -66], [-22, -74], [18, -76]], to: [[-8, -106], [-15, -110], [-2, -112]], tag: 'x', interval: 0.9, acc: 0.7, rush: 0.3 }));
   /* the first BMP turns in through the gap and climbs after us, never closer than this; the other keeps firing from below */
   b1.stopped = false; b1.path = [v3(4, 0, -84), v3(-9.6, 0, -87), v3(-9.2, 0, -96), v3(-8.6, 0, -104), v3(-7.8, 0, -114)]; b1.pi = 0; b2.path = [v3(30, 0, -82), v3(12, 0, -83)]; b2.pi = 0;
-  WFO.bmpT = S.every(0.2, () => { if (!b1.alive) return true; b1.stopped = b1.pos.z - P.pos.z < 24; }); let sh = 0; WFO.fire = S.every(1.5, () => { if (P.ride) return true; const v = sh++ % 2 ? b2 : b1; if (!v.alive || v.pos.distanceTo(P.pos) > 120) return; const s = sh % 3 ? 1 : -1; wfBurst(mz(v), (i) => { const x = P.pos.x + s * rand(2.4, 6), z = P.pos.z + rand(-3, 4); return v3(x, G.groundAt(x, z) + 0.05, z); }, 4); });
+  WFO.bmpT = S.every(0.2, () => { if (!b1.alive) return true; wfTrail(b1, 22); }); wfChase(S); let sh = 0; WFO.fire = S.every(1.5, () => { if (P.ride) return true; const v = sh++ % 2 ? b2 : b1; if (!v.alive || v.pos.distanceTo(P.pos) > 120) return; const s = sh % 3 ? 1 : -1; wfBurst(mz(v), (i) => { const x = P.pos.x + s * rand(2.4, 6), z = P.pos.z + rand(-3, 4); return v3(x, G.groundAt(x, z) + 0.05, z); }, 4); });
   const bound = async (who, pts, line, x, z, tMax) => { if (line) S.sayBg(who === lo ? WF_LO : WF_RE, line, { dur: 1.6 }); S.route(who, pts.map(([a, b]) => [a, b, { run: true }])); S.obj('엄호하며 능선으로 오르기', [x, z]); const t0 = G.time; await S.until(() => P.pos.z < z + 1.6 || G.time - t0 > tMax); const [gx, gz] = pts[pts.length - 1], t1 = G.time; await S.until(() => Math.hypot(who.pos.x - gx, who.pos.z - gz) < 2.5 || G.time - t1 > 6); };
   await bound(lo, [[-9.4, -109], [-13.4, -120.6]], '레예스, 엄호! 콜, 올라가!', -11, -107, 13); await S.wait(1.5); await bound(re, [[-3.6, -118], [-2.4, -129.4]], '이동합니다!', -8.6, -119.6, 13); S.sayBg(WF_RE, 'BMP가 올라옵니다!', { dur: 1.5 }); await S.wait(2.2);
   await bound(lo, [[-12.4, -128], [-11.4, -138.2]], '교대! 뛰어!', -4.4, -130, 13); S.sayBg('나이트 6-1', '스토커, 계곡으로 들어간다. 2분… 아니, 1분.', { dur: 2.6, radio: true }); await S.wait(2);
@@ -16271,6 +16309,7 @@ const WF_STAND = { hy: 0.93, tx: -0.08, lL: 0.2, lR: -0.16, kL: -0.24, kR: -0.2,
 /* running on up the ramp; f.cut breaks it off */
 async function wfRunIn(S, f, x, z) { let v = 3.4, t = G.time; await S.until(() => { if (f.cut) return true; const dt = Math.min(0.05, G.time - t); t = G.time; const dx = x - f.p.x, dz = z - f.p.z, d = Math.hypot(dx, dz); v = damp(v, Math.min(4, 0.4 + d * 2.6), 5, dt); const st = Math.min(d, v * dt); if (d > 1e-3) { f.p.x += dx / d * st; f.p.z += dz / d * st; } f.v = v; f.yaw += angDiff(f.yaw, dlYaw(dx, dz)) * Math.min(1, dt * 6); return d < 0.05; }); const v1 = f.v; S.tween(0.25, (k) => { f.v = v1 * (1 - k); }); }
 async function wfPickup(S) {
+  G.vehSlope = 0.62; wfDrop(S);
   const [lo, re] = wfPair(S), T = WFO.top, C = m7HeliObj(m7Chinook('US'), { yaw: 0, wob: [0.3, 0.22, 0.02, 0.014] }), r = C.root; r.userData.m7heli = true; r.userData.noGuard = true; WFO.C = C; C.gun = WFO.gun; C.paper = WFO.sheet; G.hitMul = 0.5; P.speedMul = 0.85;
   if (!WFO.bmps) { WFO.bmps = [[-5.8, -128, 0], [12, -83, 0]].map(([x, z]) => new Vehicle('bmp', x, z, { team: 'enemy', armed: false, yieldPeople: false, noDetour: true, yaw: 0, speed: 5.5, hp: 900 })); WFO.siren = wfSiren(S); wfOpenRifle(S); wfWallOpen(); wfFlare(S, -10, -140, 56, 30); }
   const [b1, b2] = WFO.bmps, mz = (v) => () => v.m.muzzle.getWorldPosition(v3()); S.stop(WFO.fire); S.stop(WFO.bmpT); b1.stopped = false; b1.path = [v3(-6.4, 0, -121), v3(-5.8, 0, -128), v3(-5.4, 0, -134)].filter((p) => p.z < b1.pos.z - 2); b1.pi = 0;
@@ -16282,13 +16321,15 @@ async function wfPickup(S) {
   let wash = 0; const fog0 = scene.fog.density, fc0 = scene.fog.color.clone(), fc1 = new THREE.Color(0x6a7482), sky = ['top', 'mid', 'bot'].map((k) => skyMat.uniforms[k].value), sk0 = sky.map((c) => c.clone()), white = (k) => { scene.fog.color.copy(fc0).lerp(fc1, k); sky.forEach((c, i) => c.copy(sk0[i]).lerp(fc1, k)); }; G.updaters.push((dt) => { if (!r.parent || C.gone) { wash = damp(wash, 0, 1.2, dt); white(wash * 0.85); return wash < 0.01; } const d = Math.hypot(r.position.x, r.position.z + 178), hi = Math.abs(r.position.y - T - 4), want = clamp(1.25 - d / 34 - hi / 26, 0, 1); wash = damp(wash, want, 1.6, dt); scene.fog.density = fog0 + wash * (P.ride ? 0.012 : 0.03); white(wash * 0.85); P.washK = wash;
     let n = wash * dt * 260; while (n > 0) { if (n < 1 && Math.random() > n) break; n--; const a = rand(0, TAU), q = rand(2, 13), x = r.position.x + Math.cos(a) * q, z = clamp(r.position.z + 6 + Math.sin(a) * q, -178, -150), v = rand(6, 15); particle({ x, y: G.groundAt(x, z) + rand(0.1, 0.7), z, vx: Math.cos(a) * v + rand(-1, 1), vy: rand(0.2, 2.6), vz: Math.sin(a) * v + 3, life: rand(0.7, 1.8), size: 0.5, size1: rand(2, 4.4), alpha: 0.42 * wash, color: [0.9, 0.93, 0.98], drag: 0.9 }); }
     if (wash > 0.2 && !P.ride) G.shake = Math.max(G.shake, 0.05 * wash); });
+  wfChase(S);
   /* the last few metres to the top */
   S.route(re, [[2.4, -161, { run: true }], [4.4, -166.6, { run: true }]]); S.later(0.7, () => S.route(lo, [[-4.8, -161, { run: true }], [-4.6, -167, { run: true }]])); S.obj('능선 위로', [0, -165]);
-  wfWave(S, { n: 5, from: [[-14, -112], [2.6, -111], [-20, -118]], to: [[-6, -139], [2, -136], [-12, -141]], tag: 'x', interval: 0.8, acc: 0.6 }); { const t0 = G.time; await S.until(() => P.pos.z < -160 || G.time - t0 > 12); }
-  await S.say(WF_LO, '나이트 6-1! 능선이다! 어디야!', { dur: 1.9, radio: true }); lit(); C.root.position.set(46, -14, -236); C.yaw = 1.1; C.sp = 14; const fl = m7Fly(C, [v3(46, -14, -236), v3(26, -6, -222), v3(11, 10, -212), v3(4, T - 2, -207), v3(1, T + 5, -205)], { speed: 15, acc: 4, dec: 3, endSpeed: 2.5 });
-  S.radio('나이트 6-1', '네 발밑.', { dur: 1.6 }); S.obj(''); await fl; let hov = m7Hover(C, v3(0, T + 5.4, -204), 0, {});
+  wfWave(S, { n: 5, from: [[-14, -112], [2.6, -111], [-20, -118]], to: [[-6, -139], [2, -136], [-12, -141]], tag: 'x', interval: 0.8, acc: 0.6 }); 
+  /* she is already in the valley: up the cliff while we take the last metres, turning her tail in as she comes, the ramp on its way down */
+  S.sayBg(WF_LO, '나이트 6-1! 능선이다! 어디야!', { dur: 1.7, radio: true }); lit(); C.root.position.set(46, -14, -236); C.yaw = 1.1; C.sp = 16; const fl = m7Fly(C, [v3(46, -14, -236), v3(26, -6, -222), v3(11, 10, -212), v3(4, T - 2, -207), v3(1, T + 5, -205)], { speed: 21, acc: 7, dec: 5, endSpeed: 3, faceEnd: 0, faceDist: 34, maxRate: 0.85 });
+  S.later(1.9, () => S.radio('나이트 6-1', '네 발밑.', { dur: 1.4 })); S.later(3, () => m7ChRamp(C, true, 2.6)); await fl; let hov = m7Hover(C, v3(0, T + 4, -190), 0, {});
   S.sayBg('나이트 6-1', '바퀴는 못 붙인다. 꽁무니만 걸칠 테니까 뛰어들어!', { dur: 3, radio: true }); S.later(2, () => wfWave(S, { n: 4, from: [[-16, -119.5], [9.4, -115], [-24, -124]], to: [[-7, -148], [3, -146], [-12, -150]], tag: 'x', interval: 0.7, acc: 0.6 }));
-  await S.until(() => Math.abs(angDiff(C.yaw, 0)) < 0.35); m7ChRamp(C, true, 3); hov.stop(); hov = m7Hover(C, v3(0, T + 5, -193), 0, {}); await S.wait(2.6); hov.stop(); const [lx, lz] = WFO.lz; hov = m7Hover(C, v3(lx, T + 2.5, lz), 0, { sink: 1.6, land: false }); await S.until(() => C.root.position.y < T + 2.8); C.calm = true; S.shake(0.2); SFX.impact(v3(0, T, -177));
+  await S.until(() => Math.abs(angDiff(C.yaw, 0)) < 0.3 && C.root.position.z > -194 && Math.abs(C.root.position.x) < 1.2); hov.stop(); const [lx, lz] = WFO.lz; hov = m7Hover(C, v3(lx, T + 2.5, lz), 0, { sink: 1.6, land: false }); await S.until(() => C.root.position.y < T + 2.8); { const t0 = G.time; await S.until(() => P.pos.z < -160 || G.time - t0 > 12); } C.calm = true; S.shake(0.2); SFX.impact(v3(0, T, -177));
   const toe = () => r.localToWorld(v3(0, -2.45, 9.2)); S.sayBg(WF_LO, '타! 타! 타!', { dur: 1.4 }); S.obj('치누크 램프로 뛰어들기', toe().add(v3(0, 1, 0)));
   /* they go first; where each runs onto the ramp, he walks on up it */
   const board = (a, f, x, z) => { S.route(a, [[x * 0.6, -169.4, { run: true }], [x * 0.5, -172.4, { run: true }]]).then(() => 0); return S.until(() => !a.alive || Math.hypot(a.pos.x - x * 0.5, a.pos.z + 172.4) < 1.2).then(async () => { const l = r.worldToLocal(a.pos.clone()); f.p.set(l.x, 0, l.z); f.yaw = 0; f.m.root.visible = true; Object.assign(f.q, WF_STAND); a.remove(); await wfRunIn(S, f, x, z); if (f.cut) return; f.turned = true; await dlTurn(S, f, Math.PI, 0.6); }); };
@@ -16328,15 +16369,33 @@ function wfInferno(S) {
   G.updaters.push((dt) => { if (G.token !== tok) return true; t += dt; const k = clamp(t / 1.2, 0, 1), fl = 0.88 + Math.sin(t * 9) * 0.05 + Math.sin(t * 23.7) * 0.05; for (const g of gl) g.scale.setScalar(g.userData.q * k * fl); bot.copy(b0).lerp(bw, k * fl); scene.fog.color.copy(f0).lerp(fw, k * fl * 0.8);
     n += dt * 44 * k; while (n > 1) { n--; const x = rand(-20, 40), h = rand(8, 16) * (1.2 - Math.abs(x - 10) / 46); particle({ add: true, x, y: rand(3, 12), z: rand(-56, -48), vx: rand(-1, 1.6), vy: rand(8, 15), life: rand(0.8, 1.7), size: h, size1: h * 0.35, alpha: 0.75, color: [1.7, 0.85, 0.28], color1: [0.9, 0.16, 0.02], drag: 0.5 }); } });
 }
+/* the M240H on its spade grips, in the hands' space; its trunnion (what the post holds) is WF_PIN. The same gun stands on the post and is drawn in our hands */
+const WF_PIN = [0, -0.27, -0.4], WF_GUNK = 0.75;
+function wfM240(g) {
+  const a = mat('vmgun', { color: 0x3b3e44, rough: 0.5, metal: 0.25 }), b = mat('vmgun2', { color: 0x4a4c44, rough: 0.75, metal: 0.1 }), od = mat('ammobox', { color: 0x4e5638 }), br = mat('wfLink', { color: 0x9a7a3c, rough: 0.45, metal: 0.4 }), cy = (r, l, m, x, y, z, k = r) => mk(g, new THREE.CylinderGeometry(r, k, l, 14), m, x, y, z, Math.PI / 2);
+  mk(g, boxGeo(0.07, 0.095, 0.46), a, 0, -0.15, -0.28); mk(g, boxGeo(0.078, 0.03, 0.27), b, 0, -0.09, -0.27); mk(g, boxGeo(0.05, 0.018, 0.1), a, -0.055, -0.115, -0.3); mk(g, boxGeo(0.012, 0.03, 0.06), a, 0.044, -0.135, -0.2); for (let i = 0; i < 4; i++) mk(g, boxGeo(0.074, 0.006, 0.012), a, 0, -0.074, -0.18 - i * 0.045);
+  cy(0.017, 0.24, a, 0, -0.13, -0.62); cy(0.0125, 0.52, a, 0, -0.13, -0.95); cy(0.011, 0.44, b, 0, -0.17, -0.7); cy(0.02, 0.04, a, 0, -0.17, -0.92); cy(0.019, 0.1, a, 0, -0.13, -1.2, 0.015); for (let i = 0; i < 6; i++) cy(0.021, 0.008, b, 0, -0.13, -0.53 - i * 0.03);
+  mk(g, boxGeo(0.02, 0.05, 0.016), a, 0, -0.098, -1.08); mk(g, boxGeo(0.004, 0.024, 0.004), a, 0, -0.064, -1.08); for (const s of [-1, 1]) mk(g, boxGeo(0.004, 0.026, 0.01), a, s * 0.012, -0.063, -0.15); mk(g, boxGeo(0.03, 0.01, 0.014), a, 0, -0.072, -0.15);
+  for (const s of [-1, 1]) { mk(g, new THREE.CylinderGeometry(0.014, 0.014, 0.12, 12), b, s * 0.09, -0.17, 0.02); for (const y of [-0.112, -0.228]) mk(g, boxGeo(0.09, 0.014, 0.018), a, s * 0.052, y, 0.015); mk(g, boxGeo(0.01, 0.1, 0.075), a, s * 0.052, -0.225, -0.4); }
+  mk(g, boxGeo(0.018, 0.13, 0.03), a, 0, -0.17, -0.035); mk(g, boxGeo(0.114, 0.014, 0.075), a, 0, -0.272, -0.4); mk(g, new THREE.CylinderGeometry(0.011, 0.011, 0.128, 10), b, 0, -0.205, -0.4, 0, 0, Math.PI / 2);
+  mk(g, boxGeo(0.1, 0.13, 0.19), od, -0.13, -0.235, -0.31); mk(g, boxGeo(0.104, 0.014, 0.194), a, -0.13, -0.168, -0.31); for (let i = 0; i < 6; i++) mk(g, boxGeo(0.055, 0.011, 0.014), br, -0.075 - i * 0.009, -0.118 - i * i * 0.0022, -0.3, 0, 0, 0.12 * i);
+}
+/* manning it: the gun stays on its post, we move round it. Each frame the eye is put where the trunnion of the gun in our hands lies on the post's head */
+function wfManGun(C) {
+  const r = C.root, off = P.ride.off, a0 = off.slice(), t0 = G.time, pin = v3(), o = v3(), q = new THREE.Quaternion(), qr = new THREE.Quaternion();
+  return () => { const a = smooth(P.ads), f = Math.tan(camera.fov * Math.PI / 360) / Math.tan(vmCam.fov * Math.PI / 360) * WF_GUNK, sy = VM.sy || 0, sz = VM.sz || 0;
+    o.set(0, (lerp(-0.2, -sy, a) + WF_PIN[1]) * f, (lerp(-0.05, -(VM.eye || 0.24) - sz, a) + WF_PIN[2]) * WF_GUNK); q.setFromEuler(new THREE.Euler(P.pitch, P.yaw, P.roll || 0, 'YXZ')); if (G.camTilt) q.premultiply(G.camTilt); r.updateMatrixWorld(); qr.copy(r.getWorldQuaternion(qr)).invert(); o.applyQuaternion(q).applyQuaternion(qr);
+    C.gun.userData.head.getWorldPosition(pin); r.worldToLocal(pin); const k = smooth(clamp((G.time - t0) / 0.45, 0, 1)), eh = P.eyePos.distanceTo(P.pos); off[0] = lerp(a0[0], pin.x - o.x, k); off[1] = lerp(a0[1], pin.y - o.y - eh, k); off[2] = lerp(a0[2], pin.z - o.z, k); };
+}
 async function wfRampGun(S, C, men, rey) {
   const r = C.root, off = P.ride.off, T = WFO.top; handsSet('brace'); const y0 = P.yaw; S.sayBg('나이트 6-1', '전원 탑승! 간다, 꽉 잡아!', { dur: 1.8, radio: true }); C.calm = false; if (WFO.hov) WFO.hov.stop();
   for (const a of aliveEnemies()) if (hiddenFromView(a.pos)) a.remove(); const jets = { on: false }; const Z = r.position.z;
   WFO.fly = m7Fly(C, [r.position.clone(), v3(0, T + 3, Z - 8), v3(-3, T - 7, -210), v3(-7, T - 11, -226), v3(-7, T + 4, -242), v3(-4, T + 25, -260), v3(0, T + 42, -290), v3(3, T + 56, -370), v3(2, T + 68, -500), v3(0, T + 90, -760)], { speed: 26, acc: 2.6, dec: 3, maxRate: 0.25, speedAt: (u, c) => (jets.done ? 30 : C.root.position.z > -232 ? 11 : C.root.position.z > -258 ? 9 : 2.6) }); S.until(() => r.position.z < -206).then(() => { r.userData.noGuard = false; });
-  { const o = C.m.ramp, a0 = o.rotation.x; S.tween(2, (k) => { o.rotation.x = lerp(a0, 0.3, smooth(k)); }); }
+  { const o = C.m.ramp, a0 = o.rotation.x; S.tween(2, (k) => { o.rotation.x = lerp(a0, 0, smooth(k)); /* level: a floor to stand and shoot from */ }); }
   await S.tween(1.7, (k) => { const u = smooth(k); off[0] = lerp(-0.3, 0, u); off[1] = lerp(-1.75, -1.66, u); off[2] = lerp(5.6, 6.35, u); HANDS.k = k; P.yaw = y0 + angDiff(y0, C.yaw + Math.PI) * u; P.pitch = lerp(-0.2, -0.05, u) - Math.sin(k * Math.PI) * 0.12; P.crouch = 1 - u; }, (k) => k); handsSet(null); P.crouchOn = false; P.ride.frame = true; P.ride.off = off;
-  const lim = S.every(0, () => { P.yawLim = [C.yaw + Math.PI, 0.85]; P.pitchLim = [-0.8, 0.45]; }); S.give('rampgun'); P.hideVM = false; P.locked = false; P.noFire = false; C.gun.visible = true; S.sayBg(WF_LO, '콜, 램프 기관총! 능선을 쓸어!', { dur: 2 }); S.obj('램프 기관총으로 능선의 적 사격'); C.gone = true; { let k = 0, k0 = 0; G.updaters.push((dt) => { k = Math.min(1, k + dt / 5); if (!k0) k0 = scene.fog.density; scene.fog.density = lerp(k0, 0.0026, k); G.env.fogD = scene.fog.density; return k >= 1; }); } G.env.viewDist = 320; wfFlare(S, 6, -160, 58, 40);
+  const man = wfManGun(C), lim = S.every(0, () => { P.yawLim = [C.yaw + Math.PI, 0.85]; P.pitchLim = [-0.8, 0.45]; man(); }); S.give('rampgun'); C.gun.userData.gun.visible = false; P.hideVM = false; P.locked = false; P.noFire = false; C.gun.visible = true; S.sayBg(WF_LO, '콜, 램프 기관총! 능선을 쓸어!', { dur: 2 }); S.obj('램프 기관총으로 능선의 적 사격'); C.gone = true; { let k = 0, k0 = 0; G.updaters.push((dt) => { k = Math.min(1, k + dt / 5); if (!k0) k0 = scene.fog.density; scene.fog.density = lerp(k0, 0.0026, k); G.env.fogD = scene.fog.density; return k >= 1; }); } G.env.viewDist = 320; wfFlare(S, 6, -160, 58, 40);
   /* they come over the top where we stood */
-  const line = () => { for (let i = 0; i < 7; i++) S.later(i * 0.35, () => { const x = -15 + i * 5 + rand(-1.5, 1.5), a = enemy(x, -158 + rand(-3, 3), { tag: 'r', view: 200, acc: 0.35, goTo: [x + rand(-2, 2), -169 + rand(-1.5, 1)] }); a.hold = false; }); }; S.later(1.6, line); S.later(12, () => { line(); }); const [b1] = WFO.bmps; b1.path = [v3(-5.4, 0, -136), v3(-4.2, 0, -146), v3(-3, 0, -159)]; b1.pi = 0; b1.speed = 7;
+  const line = () => { for (let i = 0; i < 7; i++) S.later(i * 0.35, () => { const x = -15 + i * 5 + rand(-1.5, 1.5), a = enemy(x, -156 + rand(-4, 3), { tag: 'r', view: 200, acc: 0.35, lip: [x + rand(-2.5, 2.5), -167.5 + rand(-2, 2.5)] }); }); }; S.later(1.6, line); S.later(12, () => { line(); }); const [b1] = WFO.bmps; b1.path = [v3(-5.4, 0, -136), v3(-4.2, 0, -146), v3(-3, 0, -159)]; b1.pi = 0; b1.speed = 7;
   const bf = S.every(1.6, () => { if (!b1.alive) return true; if (r.position.y > T + 1) wfBurst(() => b1.m.muzzle.getWorldPosition(v3()), () => r.localToWorld(v3(pick([-1, 1]) * rand(3.5, 7), rand(-3, 4), rand(4, 10))), 4); });
   await S.wait(9); await S.radio('나이트 6-1', '팰컨 편대, 표적 확인. 폐공장, 불빛 전부.', { dur: 2.6 }); await S.wait(3); await S.radio('팰컨 1', '팰컨 1, 투하 10초 전. 다들 눈 감아.', { dur: 2.6 }); S.obj('팰컨 편대 폭격까지 능선 견제'); await S.wait(3.4);
   /* two of them, low across the works, one after the other */
@@ -16347,13 +16406,14 @@ async function wfRampGun(S, C, men, rey) {
   for (const [x, z, q] of [[-6, -40, 3.4], [10, -38, 4.2], [26, -40, 3.6], [2, 6, 2.2], [50, -58, 2.8]]) addEmitter(v3(x, 30, z + 8), 'smoke', q, 1.6, 90);
   b1.alive && explode(b1.pos.clone().add(v3(0, 1, 0)), { size: 2, noPlayer: true, noAlly: true, dmg: 300, vdmg: 2000 }); for (const v of WFO.bmps) if (v.alive) v.hurt(9999, 'he', 'jet'); S.stop(bf); for (const a of aliveEnemies()) { a.hold = false; a.passive = true; a.goTo = v3(a.pos.x + rand(-20, 20), 0, -120); } S.stop(WFO.siren); S.obj(''); await S.wait(2.6); await S.say(WF_RE, '…와. 저 안에 우리가 있었어요.', { dur: 2.4 }); await S.radio('팰컨 1', '표적 소멸. 집에 가라, 스토커.', { dur: 2.2 }); await S.wait(1.6); jets.done = true;
   P.noFire = true; P.locked = true; S.stop(lim); S.take('rampgun'); P.hideVM = true;
+  { const q = C.gun.userData.gun, y0 = angDiff(0, P.yaw - C.yaw), y1 = y0 < 0 ? -Math.PI : Math.PI, p0 = P.pitch; q.rotation.set(p0, y0, 0, 'YXZ'); q.visible = true; S.later(0.8, () => S.tween(1.6, (k) => { q.rotation.y = lerp(y0, y1, k); q.rotation.x = lerp(p0, -0.45, k); })); } /* left where we let go of it, it swings back and hangs nose down, clear of the tail as the ramp shuts */
 }
 /* the ramp comes up; the paper; the first voice on the Korean net */
 async function wfCall(S, C, men, rey) {
-  const r = C.root, off = P.ride.off, y0 = P.yaw, p0 = P.pitch; m7ChRamp(C, false, 3.6); C.cab.userData.I = 9; C.cab.color.set(0xffc890);
+  const r = C.root, off = P.ride.off, o0 = off.slice(), y0 = P.yaw, p0 = P.pitch; S.later(2.5, () => m7ChRamp(C, false, 3.6)); /* once we are off it */ C.cab.userData.I = 9; C.cab.color.set(0xffc890);
   rey.q = { ...WF_STAND }; dlWalk(S, rey, -1.16, 2.6, 1.3).then(async () => { await dlTurn(S, rey, -Math.PI / 2, 0.6); rey.q = { hy: 0.5, tx: 0.06, lL: 1.42, lR: 1.4, kL: -1.4, kR: -1.36, hx: -0.2 }; rey.gunQ = [[0.05, 0.12, -0.3], [-1.2, 0, 0]]; }); dlWalk(S, men, 1.14, 3.7, 1.3).then(async () => { await dlTurn(S, men, Math.PI / 2, 0.6); men.q = { hy: 0.5, tx: -0.12, lL: 1.42, lR: 1.36, kL: -1.4, kR: -1.3 }; men.gunQ = [[0.22, 0.06, -0.08], [1.35, 0, 0.15]]; });
   /* off the gun, back along the floor, down on the red seat opposite him */
-  await S.tween(3.4, (k) => { const u = smooth(clamp(k / 0.72, 0, 1)), d = smooth(clamp((k - 0.7) / 0.3, 0, 1)); off[0] = lerp(0, -1.04, smooth(clamp((k - 0.35) / 0.4, 0, 1))); off[2] = lerp(6.35, 3.9, u); off[1] = -1.66 - d * 0.5; P.yaw = y0 + angDiff(y0, C.yaw - Math.PI / 2) * smooth(clamp((k - 0.2) / 0.7, 0, 1)); P.pitch = lerp(p0, -0.06, u); P.bob += k < 0.75 ? 0.09 : 0; }, (k) => k); P.yawLim = [C.yaw - Math.PI / 2, 1.1]; const lim = S.every(0, () => { P.yawLim[0] = C.yaw - Math.PI / 2; if (HANDS.mode === null) P.hideVM = true; }); P.pitchLim = [-0.7, 0.5]; if (C.snd) C.quiet = true;
+  await S.tween(1.2, (k) => { off[2] = lerp(o0[2], o0[2] - 0.75, k); off[1] = lerp(o0[1], -1.66, k); }); o0[1] = off[1]; o0[2] = off[2]; await S.tween(3.4, (k) => { const u = smooth(clamp(k / 0.72, 0, 1)), d = smooth(clamp((k - 0.7) / 0.3, 0, 1)); off[0] = lerp(o0[0], -1.04, smooth(clamp((k - 0.35) / 0.4, 0, 1))); off[2] = lerp(o0[2], 3.9, u); off[1] = lerp(o0[1], -1.66, smooth(clamp(k / 0.3, 0, 1))) - d * 0.5; P.yaw = y0 + angDiff(y0, C.yaw - Math.PI / 2) * smooth(clamp((k - 0.2) / 0.7, 0, 1)); P.pitch = lerp(p0, -0.06, u); P.bob += k < 0.75 ? 0.09 : 0; }, (k) => k); P.yawLim = [C.yaw - Math.PI / 2, 1.1]; const lim = S.every(0, () => { P.yawLim[0] = C.yaw - Math.PI / 2; if (HANDS.mode === null) P.hideVM = true; }); P.pitchLim = [-0.7, 0.5]; if (C.snd) C.quiet = true;
   await S.wait(1.2); await S.say(WF_LO, '콜. 그 종이.', { dur: 1.6 }); if (S.paper) { S.paper.raise(); await S.wait(1.5); S.paper.lower(); await S.wait(0.6); }
   /* in his hands now, under the cabin lamp */
   { const pp = C.paper; men.freeL = men.freeR = true; men.L = [-0.13, 0.12, -0.4]; men.R = [0.13, 0.12, -0.4]; men.hands = 7; men.m.torso.add(pp); pp.position.set(0, 0.17, -0.42); pp.rotation.set(-0.55, Math.PI, 0, 'YXZ'); pp.visible = true; pp.scale.setScalar(0.01); S.tween(0.6, (k) => pp.scale.set(1, 0.15 + 0.85 * k, 1)); men.look = () => pp.getWorldPosition(v3()); }
@@ -16362,7 +16422,7 @@ async function wfCall(S, C, men, rey) {
 }
 /* the ship made while the mission loads: the gun on its post at the ramp's edge and the sheet Lopez reads from are hers from the start */
 function wfChReady(map) {
-  chReady('US'); const m = CH_PRE, g = new THREE.Group(), dk = mat('hindDk', {}), st = mat('hindSteel', {}); m.root.add(g); g.position.set(0, -1.66, 7.12); mk(g, new THREE.CylinderGeometry(0.022, 0.03, 0.8, 12), dk, 0, 0.4, 0); mk(g, new THREE.CylinderGeometry(0.16, 0.18, 0.03, 18), dk, 0, 0.02, 0); for (const s of [-1, 1]) mk(g, new THREE.CylinderGeometry(0.012, 0.012, 0.62, 8), dk, s * 0.16, 0.27, -0.08, 0.28, 0, s * 0.56); mk(g, boxGeo(0.05, 0.16, 0.05), st, 0, 0.84, 0); mk(g, boxGeo(0.16, 0.2, 0.3), mat('ammobox', { color: 0x4e5638 }), 0.62, 0.1, -0.35); mergeLocal(g); WFO.gun = g;
+  chReady('US'); const m = CH_PRE, g = new THREE.Group(), dk = mat('hindDk', {}), st = mat('hindSteel', {}); m.ramp.add(g); g.position.set(0, 0.06, 1.62); mk(g, new THREE.CylinderGeometry(0.024, 0.032, 0.98, 14), dk, 0, 0.49, 0); for (let i = 0; i < 6; i++) mk(g, new THREE.CylinderGeometry(0.014, 0.014, 0.02, 6), st, Math.cos(i * TAU / 6) * 0.135, 0.045, Math.sin(i * TAU / 6) * 0.135); mk(g, new THREE.CylinderGeometry(0.04, 0.04, 0.05, 14), st, 0, 0.56, 0); mk(g, new THREE.CylinderGeometry(0.16, 0.18, 0.03, 18), dk, 0, 0.02, 0); for (const s of [-1, 1]) { const b = mk(g, new THREE.CylinderGeometry(0.013, 0.013, 0.66, 8), dk, s * 0.2, 0.29, -0.1); b.quaternion.setFromUnitVectors(v3(0, 1, 0), v3(-s * 0.36, 0.52, 0.2).normalize()); mk(g, boxGeo(0.1, 0.02, 0.1), st, s * 0.38, 0.01, -0.2); } mk(g, new THREE.CylinderGeometry(0.034, 0.03, 0.06, 14), st, 0, 0.99, 0); mk(g, boxGeo(0.16, 0.2, 0.3), mat('ammobox', { color: 0x4e5638 }), 0.62, 0.1, -0.35); mergeLocal(g); { const h = new THREE.Object3D(), w = new THREE.Group(); h.position.set(0, 1.02, 0); g.add(h); wfM240(w); mergeLocal(w); w.scale.setScalar(1.12); w.position.set(-WF_PIN[0], -WF_PIN[1], -WF_PIN[2]).multiplyScalar(1.12); const t = new THREE.Group(); t.rotation.set(-0.05, Math.PI, 0, 'YXZ'); t.add(w); h.add(t); g.userData.head = h; g.userData.gun = t; } WFO.gun = g;
   WFO.sheet = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.34), new THREE.MeshStandardMaterial({ map, roughness: 0.92, side: THREE.DoubleSide })); WFO.sheet.visible = false; G.world.add(WFO.sheet);
 }
 
@@ -16370,8 +16430,8 @@ function wfChReady(map) {
    Three Marines, no radio, hands instead of voices. WF holds the whole of it for one run of the mission:
      mates   로페즈 and 레예스, moved and posed here (flat on the snow, at a crouch, down on a knee, signalling, choking, dragging)
      guards  their sentries: routes, cigarettes, torches; what they notice is worked out here (wfSee), not by the soldier AI
-     lights  the two searchlights       trucks  the KamAZ column we crawl under
-   One man noticing gives two seconds to stop him; after that it is over ("발각됐습니다."). */
+     lights  the searchlight       trucks  the KamAZ column we crawl under
+   One man noticing gives three seconds to stop him; what that looks like, and the endings, are in m4-caught.js */
 let WF = null;
 const WF_SAY = '로페즈 중위 (손짓)', WF_RU = '러시아 병사', wfReal = () => !G.testMode || window.__wfReal;
 function wfInit(S) {
@@ -16398,7 +16458,7 @@ function wfFree(w) { const m = w.a.m; w.a.puppet = null; m.root.rotation.set(0, 
 /* along these points; resolves when there. pts: [[x, z, { prone, sp }], ...] */
 function wfGo(w, pts, o = {}) { w.path = pts; w.i = 0; w.wait4 = o.wait ?? 8.5; w.hold = false; return WF.S.until(() => w.path === null || w.path !== pts); }
 /* a hand signal, with what it means in the caption (he says nothing). kind: fist, wait, point, two, go, drop */
-function wfSig(w, kind, text, o = {}) { w.sig = { kind, t: 0, dur: o.dur || 2.2, at: o.at ? v3(o.at[0], o.at[1] ?? 1, o.at[2]) : null }; if (text) subtitle(WF_SAY, text, (o.dur || 2.2) + 0.6); return WF.S.wait(o.dur || 2.2); }
+function wfSig(w, kind, text, o = {}) { if (WF.over) return WF.S.wait(o.dur || 2.2); w.sig = { kind, t: 0, dur: o.dur || 2.2, at: o.at ? v3(o.at[0], o.at[1] ?? 1, o.at[2]) : null }; if (text) subtitle(WF_SAY, text, (o.dur || 2.2) + 0.6); return WF.S.wait(o.dur || 2.2); }
 const _wA = v3(), _wB = v3();
 function wfMateTick(w, dt) {
   const a = w.a, m = a.m, f = w.f; let tgt = 0;
@@ -16434,7 +16494,15 @@ function wfPose(w, dt) {
       else if (sig.kind === 'go') f.L = Pz(-0.26, 0.55 + 0.16 * Math.sin(t * 5.5), -0.28 - 0.12 * Math.cos(t * 5.5)); else if (sig.kind === 'drop') f.L = t < 0.12 ? [-0.28, 0.8, -0.12] : [-0.3, 0.02, -0.4];
       else if (sig.kind === 'point' && sig.at) f.L = () => { m.torso.updateWorldMatrix(true, false); const sh = m.torso.localToWorld(_wA.set(-0.2, 0.45, 0)); return v3().copy(sh).addScaledVector(_wB.copy(sig.at).sub(sh).normalize(), 0.56); }; } }
   if (w.look) f.look = w.look; else if (sig && sig.kind === 'point') f.look = () => sig.at; else if (sig && sig.kind !== 'drop' && sig.t < 1.1) f.look = () => P.eyePos; /* he turns his face to us first, then does it */
-  f.p.set(bx, G.groundAt(bx, bz), bz); dlPose(f, dt);
+  f.p.set(bx, G.groundAt(bx, bz), bz); dlPose(f, dt); wfLevel(w, dt);
+}
+/* the barrel itself goes on to the man he has picked (whatever the back and the ground are doing), the hands with it; the laser is only the line of the barrel */
+const _wQ = new THREE.Quaternion(), _wR = new THREE.Quaternion(), _wM = new THREE.Matrix4(), _wU = new THREE.Vector3(0, 1, 0);
+function wfLevel(w, dt) {
+  const m = w.a.m, g = m.gun; if (!g || !g.parent) return; const t = w.aim && w.aim.a.alive ? w.aim.a : null; if (t) w.aimAt = t.chest(w.aimAt || v3()); w.lv = damp(w.lv || 0, t && !w.sig ? 1 : 0, t ? 5 : 7, dt); if (w.lv < 0.01 || !w.aimAt) { w.lv = 0; return; }
+  m.root.updateMatrixWorld(true); const p = g.getWorldPosition(_wA); _wB.copy(w.aimAt); _wB.x += Math.sin(G.time * 1.7) * 0.03; _wB.y += Math.sin(G.time * 2.3) * 0.03;
+  _wQ.setFromRotationMatrix(_wM.lookAt(p, _wB, _wU)).premultiply(g.parent.getWorldQuaternion(_wR).invert());
+  g.quaternion.slerp(_wQ, smooth(clamp(w.lv, 0, 1))); g.updateMatrix(); armIK(m.armR, m.elR, v3().copy(GRIP_R).applyMatrix4(g.matrix), 1); armIK(m.armL, m.elL, v3().copy(GRIP_L).applyMatrix4(g.matrix), -1); m.root.updateMatrixWorld(true);
 }
 /* ---- their sentries ---- */
 function wfGuard(x, z, o = {}) {
@@ -16455,7 +16523,7 @@ function wfGuardTick(g, dt) {
   a.yaw = wfLerpA(a.yaw, want, 1 - Math.exp(-3.2 * dt)); g.v = damp(g.v, tgt, tgt > g.v ? 2.6 : 5, dt); if (g.v < 0.03) g.v = 0;
   a.pos.x -= Math.sin(a.yaw) * g.v * dt; a.pos.z -= Math.cos(a.yaw) * g.v * dt; a.pos.y = g.o.y ?? G.groundAt(a.pos.x, a.pos.z); a.walk += g.v * dt * 2.1; g.stepD += g.v * dt; if (g.stepD > 0.72) { g.stepD = 0; wfStep(a.pos); }
   const br = Math.sin(G.time * 1.5 + g.ph); a.flinch = damp(a.flinch || 0, 0, 5, dt);
-  poseSoldier(m, { moving: g.v > 0.12, speed: g.v, crouch: g.o.sit ? 1 : 0, walk: a.walk, aim: WF.alarm && WF.alarm.g === g ? 1 : 0, pitch: 0, flinch: a.flinch }, dt);
+  poseSoldier(m, { moving: g.v > 0.12, speed: g.v, crouch: g.o.sit && !(WF.alarm && WF.alarm.g === g) ? 1 : 0, walk: a.walk, aim: WF.alarm && WF.alarm.g === g && G.time - WF.alarm.t > 0.4 ? 1 : 0, pitch: 0, flinch: a.flinch }, dt);
   m.root.position.copy(a.pos); m.root.rotation.set(0, a.yaw, 0); m.torso.rotation.x += br * 0.0015; if (g.o.sit) { m.hips.position.y = damp(m.hips.position.y, 0.52, 9, dt); }
   m.head.rotation.y = damp(m.head.rotation.y, Math.sin(G.time * 0.6 + g.ph * 2) * 0.35 * (g.v > 0.12 ? 0.6 : 1), 4, dt);
   if (!m.gun) { const t = (G.time + g.ph) % 6.5; let L = _wA.set(-0.2, 0.0 + br * 0.01, -0.14), R = _wB.set(0.2, 0.02 + br * 0.01, -0.16);
@@ -16463,6 +16531,7 @@ function wfGuardTick(g, dt) {
     else if (g.act === 'warm') { const j = Math.sin(G.time * 3.1 + g.ph) * 0.02; L.set(-0.13, 0.24 + j, -0.42); R.set(0.13, 0.24 - j, -0.42); }
     else if (g.act === 'talk') { const e = Math.max(0, Math.sin(G.time * 1.1 + g.ph)); R.set(0.2, 0.05 + e * 0.3, -0.18 - e * 0.18 + Math.sin(G.time * 5) * 0.03 * e); }
     if (g.v < 0.12 || g.act === 'smoke') { g.hl.lerp(L, 1 - Math.exp(-6 * dt)); g.hr.lerp(R, 1 - Math.exp(-6 * dt)); armIK(m.armL, m.elL, g.hl, -1); armIK(m.armR, m.elR, g.hr, 1); } }
+  if (WF.alarm && WF.alarm.g === g) { g.act = null; wfSpotPose(g, dt); }
   if (g.butt) { g.butt.visible = g.act === 'smoke'; if (g.butt.visible) { m.elR.updateWorldMatrix(true, false); g.butt.position.copy(m.elR.localToWorld(_wA.set(0, -0.35, -0.05))); } }
 }
 /* a body: out of the soldiers' list for good, moved by hand (dragged by the shoulders) and left where it is put */
@@ -16477,7 +16546,7 @@ function wfDrag(b, hx, hz, dt) { const L = 1.42; let dx = b.root.x - hx, dz = b.
 const wfUnder = (p) => WF.trucks.find((T) => Math.abs(p.x - T.v.pos.x) < 1.75 && Math.abs(p.z - T.v.pos.z) < 5.6 && Math.abs(Math.sin(T.v.yaw)) < 0.2);
 /* is it a moment to lie still at p: a searchlight about to pass, or a sentry close by */
 function wfHush(p) { for (const L of WF.lights) if (Math.hypot(L.c.x - p.x, L.c.z - p.z) < ((L.vx || 0) * (p.x - L.c.x) >= 0 ? 8.5 : 5.2)) return 'light'; /* coming on: down early. Going away: up as soon as it is past */ for (const g of WF.guards) if (g.a.alive && g.o.hush !== false && Math.hypot(g.a.pos.x - p.x, g.a.pos.z - p.z) < (g.o.hushR || 9)) return 'man'; return null; }
-function wfNotice(g, k, p) { const a = g.a; a.sus = clamp((a.sus || 0) + k, 0, 1); a.susT = G.time; (a.susPos = a.susPos || v3()).copy(p || P.pos); if (a.sus >= 1 && !WF.alarm && !WF.over && wfReal()) { WF.alarm = { g, t: G.time }; a.state = 'combat'; a.alertT = G.time; SFX.shout(a.pos); subtitle(WF_RU, WF.alarmLine || '거기 누구야!', 1.8); P.ghost = true; } }
+function wfNotice(g, k, p) { const a = g.a; a.sus = clamp((a.sus || 0) + k, 0, 1); a.susT = G.time; (a.susPos = a.susPos || v3()).copy(p || P.pos); if (a.sus >= 1 && !WF.alarm && !WF.over && wfReal()) { if (g.lamp) wfHunt(g.lamp); else wfSpot(g); } }
 function wfSee(dt) {
   const v = P.speed || 0, pr = P.prone > 0.6, und = wfUnder(P.pos), eye = _wA, dark = WF.dark.some((d) => Math.hypot(d[0] - P.pos.x, d[1] - P.pos.z) < d[2]), shot = G.time - (G.pShotT ?? -9) < dt * 1.5, loud = shot && !curW().quiet;
   WF.still = v < 0.3 ? WF.still + dt : 0; const move = v < 0.3 ? 0.1 : 0.45 + v * 0.36, pose = pr ? (WF.still > 0.4 ? 0.13 : 0.3) /* a clump of brush, as long as it lies still */ : P.crouch > 0.5 ? 0.7 : 1.5;
@@ -16489,8 +16558,8 @@ function wfSee(dt) {
     /* a man going down in front of him, near enough to see it in this weather; one already lying in the snow only from close by. It takes him a good two seconds to believe it */
     if (!g.o.deaf) for (const b of G.actors) { if (b.alive || b.team !== 'enemy' || b.o.old) continue; const fresh = G.time - (b.diedAt ?? -9) < 1, w = b === g.saw; if (Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) < (w ? 20 : fresh ? 15 : 7) * (WF.black ? 0.5 : 1) && Math.abs(angDiff(a.yaw, wfDir(b.pos.x - a.pos.x, b.pos.z - a.pos.z))) < g.cone && hasLOS(a.eye(eye), v3(b.pos.x, b.pos.y + 0.4, b.pos.z))) { g.saw = b; wfNotice(g, dt * 0.45, b.pos); r = -1; break; } }
     if (r > 0) wfNotice(g, r * dt); else if (r === 0) a.sus = Math.max(0, (a.sus || 0) - dt * 0.3); }
-  for (const L of WF.lights) { const g = L.op; if (!g.a.alive) continue; const d = Math.hypot(L.c.x - P.pos.x, L.c.z - P.pos.z); if (d < L.r && !und && !WF.busy && P.pos.z > 59) { if (v > 0.3 || !pr) wfNotice(g, dt * (pr ? 1.9 : 3)); } }
-  const A = WF.alarm; if (A) { if (!A.g.a.alive) { WF.alarm = null; } else if (!A.cov && G.time - A.t > 1 && !WF.failLine && G.time - (WF.covT ?? -99) > 14 && !A.g.o.blind) { A.cov = 1; const w = Object.values(WF.mates).find((q) => !q.fix && !q.aim && Math.hypot(q.a.pos.x - A.g.a.pos.x, q.a.pos.z - A.g.a.pos.z) < 32 && hasLOS(q.a.pos.clone().setY(q.a.pos.y + (q.prone ? 0.45 : 1.1)), A.g.a.chest(v3()))); if (w) { WF.covT = G.time; wfShoot(w, A.g); subtitle(w.key === 'lopez' ? '로페즈 중위' : '레예스 상병', '(속삭임) …내가 잡았다. 한 번뿐이야.', 2.2); } } else if (G.time - A.t > 2.4 && !WF.over) { WF.over = true; WF.S.fail(WF.failLine || '발각됐습니다.'); } }
+  for (const L of WF.lights) { const g = L.op; if (!g.a.alive) continue; const d = Math.hypot(L.c.x - P.pos.x, L.c.z - P.pos.z); if (d < L.r && !und && !WF.busy && P.pos.z > 59) { if (v > 0.3 || !pr) wfNotice(g, dt * (pr ? 1.9 : 3)); } if (WF.hunt || L.hk > 0.2) g.a.sus = Math.min(g.a.sus, 0.5); }
+  wfAlarmTick();
 }
 /* ---- the suppressed rifles ----
    ours says little past a few metres in this wind (nobody is roused by the shot, only by what he sees); wfShoot is one of our two firing once */
@@ -16511,12 +16580,12 @@ function wfLight(tower, o) {
   if (!MATS.wfBeam) MATS.wfBeam = new THREE.MeshBasicMaterial({ map: canvasTex(4, 128, (g) => { const q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.25, 'rgba(255,255,255,.42)'); q.addColorStop(1, 'rgba(255,255,255,.1)'); g.fillStyle = q; g.fillRect(0, 0, 4, 128); }), color: 0xbcd0f0, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const beam = new THREE.Mesh(vg('wfbeam', () => new THREE.CylinderGeometry(0.1, 1, 1, 24, 1, true).translate(0, -0.5, 0).rotateX(Math.PI / 2)), MATS.wfBeam); beam.renderOrder = 4; G.world.add(beam); (G.noAO = G.noAO || []).push(beam);
   const pool = new THREE.Mesh(vg('wfspot', () => new THREE.PlaneGeometry(1, 1, 6, 6).rotateX(-Math.PI / 2)), wfPoolMat().clone()); pool.material.color.set(0xb8c8ea); pool.material.opacity = 0.42; pool.renderOrder = 3; G.world.add(pool); G.noAO.push(pool); const flare = glow(0, 0, 0, 0xdfeaff, 3.2, head); flare.position.set(0, 0, -0.5);
-  const L = { head, op, beam, pool, flare, r: 4.3, c: v3(tower[0], 0, tower[1] + 30), o, t: o.t || 0, z: 84 }; L.lamp = new THREE.Object3D(); G.world.add(L.lamp); WF.lights.push(L); return L;
+  const L = { head, op, beam, pool, flare, r: 4.3, c: v3(tower[0], 0, tower[1] + 30), o, t: o.t || 0, z: 84, hk: 0, hunt: null }; op.lamp = L; L.lamp = new THREE.Object3D(); G.world.add(L.lamp); WF.lights.push(L); return L;
 }
 const op0 = (L) => L.op.a.alive; /* with nobody behind it the lamp stays where it was pointing */
-function wfLightTick(L, dt) { const o = L.o; if (op0(L)) L.t += dt; L.beam.visible = L.pool.visible = L.flare.visible = !WF.black; if (L.hl) L.hl.userData.I = WF.black ? 0 : 11; L.z = damp(L.z, clamp(P.pos.z + o.dz, 66, 100), 0.25, dt); const w = TAU / o.T, x = o.x + Math.sin(L.t * w + o.p) * o.A, z = clamp(L.z + Math.sin(L.t * w * 0.63 + o.p * 2) * 5, 63, 104), y = G.groundAt(x, z), h = L.head;
-  L.vx = x - L.c.x; L.c.set(x, y, z); const d = _wA.set(x, y + 0.2, z).sub(h.position), n = d.length(); h.rotation.y = wfDir(d.x, d.z); h.rotation.x = Math.atan2(d.y, Math.hypot(d.x, d.z)); L.beam.position.copy(h.position); L.beam.lookAt(x, y + 0.2, z); L.beam.scale.set(L.r * 0.85, L.r * 0.85, -n);
-  { const k = v3(-d.x, 0, -d.z).normalize(), P0 = L.pool.geometry; L.pool.position.set(x, y + 0.16, z); L.pool.rotation.y = h.rotation.y; L.pool.scale.set(L.r * 2.5, 1, L.r * 3.3); } L.lamp.position.set(x, y + 3.2, z); }
+function wfLightTick(L, dt) { const o = L.o; if (op0(L)) L.t += dt * (1 - (L.hk || 0)); wfHuntTick(L, dt); L.beam.visible = L.pool.visible = L.flare.visible = !WF.black; if (L.hl) L.hl.userData.I = WF.black ? 0 : 11 + 9 * L.hk; L.pool.material.opacity = 0.42 + 0.3 * L.hk; L.flare.scale.setScalar(3.2 + 5 * L.hk); L.z = damp(L.z, clamp(P.pos.z + o.dz, 66, 100), 0.25, dt); const w = TAU / o.T, hk = smooth(L.hk), H = L.hunt || L.was || L.c, x = lerp(o.x + Math.sin(L.t * w + o.p) * o.A, H.x + Math.sin(G.time * 1.9) * 0.25, hk), z = lerp(clamp(L.z + Math.sin(L.t * w * 0.63 + o.p * 2) * 5, 63, 104), H.z + Math.sin(G.time * 1.3) * 0.25, hk), y = G.groundAt(x, z), h = L.head;
+  if (L.hunt) L.was = L.hunt; L.vx = x - L.c.x; L.c.set(x, y, z); const d = _wA.set(x, y + 0.2, z).sub(h.position), n = d.length(); h.rotation.y = wfDir(d.x, d.z); h.rotation.x = Math.atan2(d.y, Math.hypot(d.x, d.z)); L.beam.position.copy(h.position); L.beam.lookAt(x, y + 0.2, z); L.beam.scale.set(L.r * 0.85, L.r * 0.85, -n);
+  { const k = v3(-d.x, 0, -d.z).normalize(), P0 = L.pool.geometry; L.pool.position.set(x, y + 0.16, z); L.pool.rotation.y = h.rotation.y; L.pool.scale.set(L.r * 2.5, 1, L.r * 3.3); } if (L.at) L.lamp.position.copy(L.at); else L.lamp.position.set(x, y + 3.2, z); }
 /* ---- the KamAZ column: driven along one line by hand, so that each stops exactly where we are to lie ---- */
 const WF_STOP = [38, 23.4, 8.8];
 function wfConvoy() {
@@ -16529,7 +16598,7 @@ function wfConvoy() {
 }
 function wfPlace(T) { const u = clamp(T.s / WF.len, 0, 1), k = 3.1 / WF.len, a = WF.curve.getPointAt(clamp(u + k, 0, 1)), b = WF.curve.getPointAt(clamp(u - k, 0, 1)), v = T.v; v.pos.set((a.x + b.x) / 2, 0, (a.z + b.z) / 2); v.pos.y = G.groundAt(v.pos.x, v.pos.z); v.yaw = wfDir(a.x - b.x, a.z - b.z); }
 function wfTruckTick(T, dt) {
-  if (T.gone) return; const v = T.v; if (T.goal !== null) { const rem = T.goal - T.s, ahead = WF.trucks[T.i - 1], gap = ahead && !ahead.gone ? ahead.s - T.s - 13.2 : 1e9, cap = Math.min(T.vmax, Math.sqrt(Math.max(0, 2 * 1.1 * rem)), Math.max(0, gap * 1.2)); T.u += clamp(cap - T.u, -3.2 * dt, 1.15 * dt); T.u = Math.max(0, T.u); T.s += T.u * dt; if (rem < 0.04) { T.s = T.goal; T.u = 0; T.goal = null; } } else T.u = 0;
+  if (T.gone || (WF.over && WF.busy)) return; const v = T.v; if (T.goal !== null) { const rem = T.goal - T.s, ahead = WF.trucks[T.i - 1], gap = ahead && !ahead.gone ? ahead.s - T.s - 13.2 : 1e9, cap = Math.min(T.vmax, Math.sqrt(Math.max(0, 2 * 1.1 * rem)), Math.max(0, gap * 1.2)); T.u += clamp(cap - T.u, -3.2 * dt, 1.15 * dt); T.u = Math.max(0, T.u); T.s += T.u * dt; if (rem < 0.04) { T.s = T.goal; T.u = 0; T.goal = null; } } else T.u = 0;
   wfPlace(T); v.cs = T.u; if (T.run !== undefined && T.goal === null) v.idle = T.run;
   const on = Math.abs(Math.sin(v.yaw)) < 0.08, y = v.pos.y, S = VSCALE; T.cols.forEach((c, i) => { if (!on) { setColliderFromBox(c, 0, -60, 0, 0.1, 0.1, 0.1); return; } if (i === 6) setColliderFromBox(c, v.pos.x, y + 2.95, v.pos.z, 1.8, 1.62, 5.5); else { const f = Math.cos(v.yaw) > 0 ? 1 : -1; setColliderFromBox(c, v.pos.x + (i % 2 ? 1 : -1) * 1.03 * S, y + 0.9, v.pos.z + f * KZA[i >> 1] * S, 0.26, 0.9, 0.86); } });
   if (T.s > WF.len - 4) { T.gone = true; T.v.remove(); T.cols.forEach(removeCollider); WF.trucks.splice(WF.trucks.indexOf(T), 1); return; }
@@ -16545,18 +16614,119 @@ function wfSelf(dt) {
   if (P.prone !== WF.prone || WF.flat || WF.prone > 0) { WF.prone = damp(WF.prone, WF.flat ? 1 : 0, 3.2, dt); if (!WF.flat && WF.prone < 0.02) WF.prone = 0; P.prone = WF.prone; }
   if (!WF.flat) { if (WF.slow) P.speedMul = WF.slow; return; } P.crouchOn = false;
   const mv = (P.speed || 0) > 0.25, press = K.KeyW || K.KeyS || K.KeyA || K.KeyD; P.speedMul = 0.36 * (1 + 0.32 * Math.sin((HANDS.t || 0) * 5.2)); WF.mvT = press || mv ? 0 : (WF.mvT || 0) + dt; /* the pull and slide of each reach */
-  if (!WF.busy) { if (press && HANDS.mode !== 'crawl') handsSet('crawl'); else if (!press && HANDS.mode === 'crawl' && WF.mvT > 0.5) handsSet(null); } if (HANDS.mode === 'crawl' && !press) HANDS.t -= dt; /* the arms stop where they are */
+  if (!WF.busy) { if (press && !WF.alarm && HANDS.mode !== 'crawl') handsSet('crawl'); else if (!press && HANDS.mode === 'crawl' && WF.mvT > 0.5) handsSet(null); } if (HANDS.mode === 'crawl' && !press) HANDS.t -= dt; /* the arms stop where they are */
   if (mv) { P.stepD = 0; WF.sd = (WF.sd || 0) + P.speed * dt; if (WF.sd > 0.62) { WF.sd = 0; WF.side = -(WF.side || 1); if (AU.ctx) { noiseBurst({ dur: 0.34, f: 900, f2: 500, type: 'bandpass', q: 0.6, gain: 0.3, att: 0.08, pan: WF.side * 0.3, wet: 0.02 }); noiseBurst({ t: 0.03, dur: 0.12, f: 3200, type: 'bandpass', q: 0.8, gain: 0.08, pan: WF.side * 0.3, wet: 0.02 }); } if (!wfUnder(P.pos)) for (let i = 0; i < 2; i++) particle({ x: P.pos.x + rand(-0.4, 0.4) - Math.sin(P.yaw) * 0.5, y: P.pos.y + 0.08, z: P.pos.z + rand(-0.4, 0.4) - Math.cos(P.yaw) * 0.5, vx: rand(-0.4, 0.4), vy: rand(0.2, 0.7), vz: rand(-0.4, 0.4), life: 0.7, size: 0.06, size1: 0.2, alpha: 0.4, grav: 3, color: [0.8, 0.84, 0.9] }); } }
 }
 /* through the goggles: the thin beam from a rifle that has picked its man */
+const WF_BACK = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 function wfLasers() { for (const w of Object.values(WF.mates)) { const on = !!(w.aim && G.nvg); if (!w.las) { if (!on) continue; w.las = new THREE.Mesh(vg('wflaser', () => new THREE.CylinderGeometry(0.006, 0.006, 1, 4, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2)), MATS.wfLaser || (MATS.wfLaser = new THREE.MeshBasicMaterial({ color: 0xd8ffe0, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); w.las.frustumCulled = false; G.world.add(w.las); (G.noAO = G.noAO || []).push(w.las); }
-  w.las.visible = on; if (on) { const m = w.a.m.muzzle, to = w.aim.a.chest(_wA); if (m) m.getWorldPosition(w.las.position); to.x += Math.sin(G.time * 1.7) * 0.03; to.y += Math.sin(G.time * 2.3) * 0.03; w.las.scale.set(1, 1, w.las.position.distanceTo(to)); w.las.lookAt(to); } } }
+  w.las.visible = on; if (on) { const m = w.a.m, to = w.aim.a.chest(_wA); m.muzzle.getWorldPosition(w.las.position); w.las.scale.set(1, 1, w.las.position.distanceTo(to)); m.gun.getWorldQuaternion(w.las.quaternion); w.las.quaternion.multiply(WF_BACK); /* out of the muzzle, along the barrel */ } } }
 /* the yard's electricity: lamps, windows and both searchlights hang on one old generator */
 function wfPower(on) { if (WF.black === !on) return; WF.black = !on; for (const o of WFM.lit) o.visible = on; const w = basicMat('wfWinL', 0xb98a48); w.color.set(on ? 0xb98a48 : 0x0e1318); const p = v3(WFM.gen[0], 1, WFM.gen[1]), s = spatial(p, 12); if (AU.ctx) { if (on) { for (let i = 0; i < 4; i++) noiseBurst({ t: i * 0.16, dur: 0.12, f: 240, f2: 120, type: 'bandpass', q: 2, gain: 1.0 * s.g, pan: s.pan }); } else noiseBurst({ dur: 1.5, f: 190, f2: 40, gain: 1.2 * s.g, pan: s.pan, brown: true }); } WF.genOn = on ? G.time + 0.6 : 1e9; }
 function wfGenSound() { WF.S.every(0.1, () => { if (!WF) return true; if (!AU.ctx || G.time < (WF.genOn || 0)) return; const s = spatial(_wA.set(WFM.gen[0], 1, WFM.gen[1]), 11); if (s.g > 0.02) noiseBurst({ dur: 0.13, f: 130 + Math.random() * 26, f2: 90, type: 'lowpass', gain: 0.55 * s.g, att: 0.02, pan: s.pan, wet: 0.02 }); }); }
 function wfTick(dt) { P.ghost = true; for (const T of [...WF.trucks]) wfTruckTick(T, dt); for (const L of WF.lights) wfLightTick(L, dt); wfSelf(dt); wfReach(dt); wfSee(dt); wfLasers(); for (const b of WF.bodies) if (!b.done) { b.f.p.copy(b.root); dlPose(b.f, dt); } if (WF.each) WF.each(dt); }
 /* over to the ordinary soldiers: the watch ends, what is left of the sentries stays where it is */
 function wfEnd() { if (!WF) return; if (WF.black) wfPower(true); { const i = G.interactables.indexOf(WF.it); if (i >= 0) G.interactables.splice(i, 1); } for (const w of Object.values(WF.mates)) wfFree(w); for (const g of [...WF.guards]) { const a = g.a; for (const q of g.fx || []) q.visible = false; if (a.alive && hiddenFromView(a.pos)) a.remove(); else { a.puppet = null; a.passive = false; a.lastPos.copy(a.pos); } } /* the yard's men are off behind the walls by now */ P.ghost = false; P.speedMul = 1; P.prone = 0; P.noSprint = false; P.noFire = false; P.locked = false; P.yawLim = null; if (HANDS.mode) handsSet(null); WF = null; }
+
+/* ================= 「늑대의 이름」: noticed =================
+   A sentry who has made us out does not shout at once. He starts, brings his weapon up, and one hand goes for the radio: WF_WIN seconds
+   to put him down before he keys it. A searchlight that has caught something moving stops, comes back and stands on us: lie still and it
+   goes on, move and that is that. Too late, and the place decides how it ends (wfBust): machine-gun fire walking in over the snow, or a
+   hand round the ankle under the truck. The second time at the same place it is cut to a couple of seconds; Space ends it at once. */
+const WF_WIN = 3.0, WF_SEEN = {};
+/* the rest of the world goes away and there is only the heart */
+function wfHeart(on) { if (WF.deaf === on) return; WF.deaf = on; duckSfx(on ? 0.3 : 1, on ? 0.35 : 0.5); if (!on) return; const w = WF; let t = 0;
+  if (AU.ctx) { tone({ dur: 1.1, f: 70, f2: 38, gain: 0.55, att: 0.01, wet: 0.2, dest: AU.out }); noiseBurst({ dur: 0.5, f: 2400, f2: 300, type: 'bandpass', q: 1.2, gain: 0.25, att: 0.01, wet: 0.2 }); }
+  G.updaters.push((dt) => { if (WF !== w || !w.deaf) return true; if ((t -= dt) > 0) return; t = 0.52; if (AU.ctx) { tone({ dur: 0.13, f: 58, f2: 40, gain: 0.6, wet: 0, dest: AU.out }); tone({ t: 0.17, dur: 0.12, f: 50, f2: 36, gain: 0.42, wet: 0, dest: AU.out }); } }); }
+/* ---- a man ---- */
+function wfSpot(g) {
+  const a = g.a, first = !WF.told; WF.told = true; WF.alarm = { g, t: G.time, win: WF_WIN }; a.state = 'combat'; a.alertT = G.time; a.flinch = 1; P.ghost = true; wfHeart(true);
+  if (HANDS.mode === 'crawl' && !WF.busy) handsSet(null);
+  hint(first ? '<b>들켰어요!</b> 무전기를 켜기 전에 쏘세요' : '무전기를 켜기 전에 쏘세요', 2.6);
+  /* our eyes go to him, half of the way; the aiming is ours */
+  const c = a.chest(v3()), dy = angDiff(P.yaw, wfDir(c.x - P.pos.x, c.z - P.pos.z)), dp = Math.atan2(c.y - P.eyePos.y, Math.hypot(c.x - P.pos.x, c.z - P.pos.z)) - P.pitch; let k0 = 0;
+  if (!P.locked && !P.yawLim) WF.S.tween(0.45, (k) => { P.yaw += dy * 0.75 * (k - k0); P.pitch += dp * 0.75 * (k - k0); k0 = k; });
+}
+const WF_RAD = new THREE.Vector3();
+/* called after the ordinary standing pose: the start, the weapon, the hand fumbling at the strap, the set at his mouth */
+function wfSpotPose(g, dt) {
+  const A = WF.alarm, a = g.a, m = a.m, t = G.time - A.t, st = Math.exp(-t * 5) * Math.min(1, t * 14); m.torso.rotation.x += 0.2 * st; m.head.rotation.x += -0.12 * st;
+  if (!g.rad) { g.rad = new THREE.Mesh(vg('wfradio', () => new THREE.BoxGeometry(0.055, 0.15, 0.035)), mat('wfRadio', { color: 0x15181a, rough: 0.6 })); const an = new THREE.Mesh(vg('wfradioA', () => new THREE.CylinderGeometry(0.005, 0.005, 0.14, 5)), g.rad.material); an.position.set(0.016, 0.14, 0); g.rad.add(an); g.led = glow(0, 0.05, -0.03, 0xff3020, 0.09, g.rad); m.torso.add(g.rad); g.rad.position.set(-0.17, 0.4, -0.17); g.fx.push(g.rad); g.radAt = v3(-0.24, 0.1, -0.2); }
+  const fum = clamp((t - 0.55) / 0.45, 0, 1), up = smooth(clamp((t - A.win + 0.75) / 0.6, 0, 1)); g.led.visible = t > A.win - 0.2;
+  WF_RAD.set(-0.17, 0.38, -0.2); if (fum < 1) WF_RAD.lerp(_wB.set(-0.26, 0.05, -0.24), 1 - smooth(fum)); WF_RAD.x += Math.sin(t * 17) * 0.012 * fum * (1 - up); WF_RAD.y += Math.sin(t * 13.3) * 0.02 * fum * (1 - up); WF_RAD.lerp(_wB.set(-0.075, 0.57, -0.23), up);
+  if (t > 0.3) { g.radAt.lerp(WF_RAD, 1 - Math.exp(-14 * dt)); armIK(m.armL, m.elL, g.radAt, -1); if (up > 0) { g.rad.position.set(g.radAt.x, g.radAt.y + 0.02, g.radAt.z - 0.03); m.head.rotation.y = damp(m.head.rotation.y, 0.2, 9, dt); } }
+  if (t > A.win - 0.75 && !A.click) { A.click = 1; const s = spatial(a.pos, 9); if (AU.ctx) { noiseBurst({ dur: 0.05, f: 2600, type: 'bandpass', q: 3, gain: 0.5 * Math.max(0.25, s.g), pan: s.pan, wet: 0 }); noiseBurst({ t: 0.12, dur: 0.5, f: 1900, type: 'bandpass', q: 1.6, gain: 0.16, pan: s.pan, att: 0.02, wet: 0 }); } }
+}
+function wfAlarmTick() {
+  const A = WF.alarm; if (!A || WF.over) return;
+  if (!A.g.a.alive) { WF.alarm = null; wfHeart(false); hud.hint.classList.remove('on'); return; }
+  if (!A.cov && G.time - A.t > 1.7 && G.time - (WF.covT ?? -99) > 25) { A.cov = 1; const w = Object.values(WF.mates).find((q) => !q.fix && !q.aim && Math.hypot(q.a.pos.x - A.g.a.pos.x, q.a.pos.z - A.g.a.pos.z) < 32 && hasLOS(q.a.pos.clone().setY(q.a.pos.y + (q.prone ? 0.45 : 1.1)), A.g.a.chest(v3()))); if (w) { WF.covT = G.time; wfShoot(w, A.g); subtitle(w.key === 'lopez' ? '로페즈 중위' : '레예스 상병', '(속삭임) …내가 잡았다. 한 번뿐이야.', 2.2); return; } }
+  if (G.time - A.t > A.win) wfBust(A.g);
+}
+/* ---- a light ---- */
+function wfHunt(L) { if (WF.hunt || WF.over || L.hk > 0.2) return; WF.hunt = L; L.hunt = { t: 0, mv: 0, on: 0, x: P.pos.x, z: P.pos.z }; wfHeart(true); hint('빛이 돌아와요 — <b>완전히 멈추세요</b>', 3); const lo = WF.mates.lopez; if (lo && !lo.fix) wfSig(lo, 'fist', '움직이지 마!', { dur: 1.6 }); }
+/* where the lamp points while it hunts: it runs on a little, checks, swings back; then it stands on us, breathing */
+function wfHuntTick(L, dt) {
+  const H = L.hunt; if (!H) { L.hk = Math.max(0, (L.hk || 0) - dt / 1.7); return; }
+  H.t += dt; if (H.t > 0.35) L.hk = Math.min(1, (L.hk || 0) + dt / 0.85); if (WF.over) { H.x = damp(H.x, P.pos.x, 5, dt); H.z = damp(H.z, P.pos.z, 5, dt); return; }
+  if (!op0(L) || WF.black || P.pos.z < 58) { wfHuntEnd(L); return; }
+  if (L.hk < 0.9) { H.x = P.pos.x; H.z = P.pos.z; return; } H.on += dt; const mv = P.speed > 0.3 || P.prone < 0.6 || G.time - (G.pShotT ?? -9) < 0.1; if (mv) { H.mv += dt; H.x = damp(H.x, P.pos.x, 3, dt); H.z = damp(H.z, P.pos.z, 3, dt); }
+  if (H.mv > 0.35 && wfReal()) { wfBust(null, L); return; }
+  if (H.on > 2.5) { subtitle(WF_RU, '…또 덤불이야!', 1.8); wfHuntEnd(L); }
+}
+function wfHuntEnd(L) { L.hunt = null; WF.hunt = null; L.op.a.sus = 0; if (!WF.alarm && !WF.over) wfHeart(false); }
+/* ================= too late ================= */
+async function wfBust(g, L) {
+  if (WF.over) return; const S = WF.S, w = WF; WF.over = true; S.obj(''); G.objPos = null; S.obj = S.hint = () => {}; /* the run goes on under it for these seconds: it says nothing more */ document.body.classList.add('caught'); P.noFire = true; K.Space = false; const T = g && wfUnder(P.pos), kind = T && T.u < 0.1 && Math.hypot(g.a.pos.x - P.pos.x, g.a.pos.z - P.pos.z) < 8 ? 'truck' : P.pos.z > 57 && G.phaseI === 0 ? 'snow' : 'shout';
+  const key = kind + G.phaseI, short = !!WF_SEEN[key]; WF_SEEN[key] = true; const E = { S, short, done: false };
+  if (kind !== 'shout') { hint('<kbd>Space</kbd> 넘기기', 6); G.updaters.push(() => { if (WF !== w || E.done) return true; if (K.Space) { E.done = true; wfBustEnd(E); return true; } }); }
+  if (kind === 'snow') await wfEndSnow(E, g, L || w.lights[0]); else if (kind === 'truck') await wfEndTruck(E, g, T); else { wfHeart(false); SFX.shout(g.a.pos); subtitle(WF_RU, WF.alarmLine || '침입자다! 침입자!', 1.8); await S.wait(1.4); }
+  if (!E.done) { E.done = true; wfBustEnd(E); }
+}
+function wfBustEnd(E) { document.body.classList.remove('caught'); duckSfx(1, 0.3); if (WF) WF.deaf = false; hud.hint.classList.remove('on'); G.lookAt = null; G.rideRoll = 0; if (E.v) E.v.stop(0.4); E.S.fail(WF && WF.failLine || '발각됐습니다.'); }
+const wfBlack = (sec) => { const f = $('fade'); f.style.transition = `opacity ${sec}s`; f.style.opacity = 1; };
+/* the snow: the light on us, the siren, and a belt of tracer from the tower that walks in over the field */
+async function wfEndSnow(E, g, L) {
+  const S = E.S, w = WF, H = L.head.position, from = v3(), live = () => WF === w && !E.done; if (!L.hunt) { L.hunt = { t: 0.4, mv: 0, on: 0, x: P.pos.x, z: P.pos.z }; WF.hunt = L; } if (E.short) L.hk = Math.max(L.hk || 0, 0.8);
+  L.hot = 1; wfHeart(false); subtitle(WF_RU, g ? '눈밭에 침입자! 비춰! 쏴!' : '움직였다! 사람이다! 쏴!', 1.8); if (g) SFX.shout(g.a.pos); await S.wait(E.short ? 0.1 : 0.75); if (!live()) return;
+  { const at = v3(20, 12, -36), v = E.v = airVoice('base-siren', { ref: 60, wet: 0.4, gain: 0.9 }); if (v) G.updaters.push(() => { if (v.dead) return true; if (WF !== w || G.mode === 'menu') { v.stop(0.2); return true; } v.at(at); }); else if (AU.ctx) for (let t = 0; t < 6; t += 3) tone({ t, dur: 3, f: 300, f2: 450, type: 'triangle', gain: 0.1, att: 0.5, wet: 0.6 }); }
+  if (!E.short) { await S.wait(0.55); if (!live()) return; subtitle('로페즈 중위', '들켰다! 흩어져!', 1.6); } for (const q of Object.values(w.mates)) { q.sig = null; const s = q.a.pos.x < P.pos.x ? -1 : 1; wfGo(q, [[q.a.pos.x + s * 5, q.a.pos.z + 5, { prone: false, sp: 4 }], [q.a.pos.x + s * 14, q.a.pos.z + 20, { sp: 4.4 }]], { wait: 99 }); }
+  /* ten rounds a second; every one falls a little nearer, the last ones do not fall short */
+  const N = E.short ? 13 : 27, dir = v3(H.x - P.pos.x, 0, H.z - P.pos.z).normalize(), side = v3(dir.z, 0, -dir.x), d0 = E.short ? 6 : 15; from.copy(H).add(v3(0.5, -0.45, 0.3)); let n = 0;
+  await new Promise((res) => { S.every(0.1, () => { if (!live()) { res(); return true; } const k = n / (N - 1), hit = n >= N - 2, d = d0 * (1 - smooth(k)) + 1.5, o = rand(-1, 1) * (0.5 + d * 0.07), x = P.pos.x + dir.x * d + side.x * o, z = P.pos.z + dir.z * d + side.z * o, p = hit ? P.eyePos.clone().add(v3(rand(-0.2, 0.2), -0.1, 0)) : v3(x, G.groundAt(x, z) + 0.03, z);
+    tracer(from, p, [1, 0.5, 0.3], 150); { const v = p.clone().sub(from), far = v.length(), len = hit ? far - 1.2 : far; v.multiplyScalar(150 / far); for (let i = 0; i < 6; i++) { const u = i * 0.7 / far; particle({ add: true, x: lerp(from.x, p.x, u), y: lerp(from.y, p.y, u), z: lerp(from.z, p.z, u), vx: v.x, vy: v.y, vz: v.z, life: Math.max(0.05, (len - i * 0.7) / 150), size: 0.3 - i * 0.03, size1: 0.24 - i * 0.03, alpha: 0.95 - i * 0.1, color: [1, 0.42, 0.16] }); } } FX.muzzle(from, p.clone().sub(from).normalize(), 1.5); SFX.shot('mg', from);
+    if (!hit) for (let i = 0; i < 9; i++) particle({ x: p.x + rand(-0.1, 0.1), y: p.y, z: p.z + rand(-0.1, 0.1), vx: rand(-0.7, 0.7) + dir.x * 1.2, vy: rand(1.6, 4.4), vz: rand(-0.7, 0.7) + dir.z * 1.2, life: rand(0.5, 0.9), size: 0.12, size1: 0.55, alpha: 0.6, grav: 7, color: [0.82, 0.86, 0.94] });
+    if (d < 6) { SFX.impact(p); G.shake = Math.max(G.shake, 0.55 - d * 0.07); }
+    if (hit) { P.hp = Math.max(42, P.hp - 28); P.lastHit = G.time; SFX.hurt(45, false, from); dmgIndicator(from); P.punchP += 0.12; P.punchY += rand(-0.1, 0.1); G.shake = 0.8; scrFx(7, 0.35, 0.6, 0.15); }
+    if (++n >= N) { res(); return true; } }); });
+  if (!live()) return; wfBlack(0.35); await S.wait(E.short ? 0.45 : 0.9);
+}
+/* under the truck: boots, a knee in the snow, a torch in our eyes; and while we stare at it somebody has us by the ankle from the other side */
+async function wfEndTruck(E, g, T) {
+  const S = E.S, w = WF, live = () => WF === w && !E.done, tx = T.v.pos.x, sd = Math.sign(g.a.pos.x - tx) || 1, f = Math.cos(T.v.yaw) > 0 ? 1 : -1, L = w.lights[0], a = g.a, m = a.m; WF.busy = true; P.locked = true;
+  /* the gap between two wheels nearest to us: that is where we go out */
+  const zs = [-4.1, -0.83, 3.7].map((q) => T.v.pos.z + f * q * VSCALE), zg = zs.reduce((b, q) => Math.abs(q - P.pos.z) < Math.abs(b - P.pos.z) ? q : b), kz = P.pos.z, gy = G.groundAt(tx, zg);
+  const Q = { k: 0, on: false, x: tx + sd * 2.15 }, B = { k: 0, butt: 0 };
+  const lamp = glow(-0.5, 0.5, -0.72, 0xfff4dc, 0.01, m.root); g.fx.push(lamp); if (g.rad) g.rad.visible = false; if (g.torch) g.torch.visible = false; if (E.short) { a.pos.x = Q.x; a.pos.z = kz; Q.on = true; }
+  g.fix = (q, dt) => { const dx = Q.x - a.pos.x, dz = (Math.abs(dx) > 0.5 && Math.abs(a.pos.x - tx) < 1.8 ? a.pos.z : kz + 0.1) - a.pos.z, d = Math.hypot(dx, dz), mv = d > 0.12 && !Q.on; if (mv) { const s = Math.min(3, 0.8 + d * 2); a.pos.x += dx / d * s * dt; a.pos.z += dz / d * s * dt; a.walk += s * dt * 2.1; g.stepD += s * dt; if (g.stepD > 0.72) { g.stepD = 0; wfStep(a.pos, 1.4); } }
+    a.yaw = wfLerpA(a.yaw, mv && d > 0.8 ? wfDir(dx, dz) : wfDir(P.pos.x - a.pos.x, P.pos.z - a.pos.z), 1 - Math.exp(-7 * dt)); Q.k = damp(Q.k, Q.on ? 1 : 0, 5.5, dt); a.crouch = Q.k; a.pos.y = G.groundAt(a.pos.x, a.pos.z);
+    poseSoldier(m, { moving: mv, speed: 2, crouch: Q.k, walk: a.walk, aim: 0, pitch: 0 }, dt); m.root.position.copy(a.pos); m.root.rotation.set(0, a.yaw, 0); if (Q.k > 0.01) { const u = Q.k; m.hips.position.y = lerp(0.95, 0.46, u); m.legL.rotation.x = 1.5 * u; m.kneeL.rotation.x = -1.5 * u; m.legR.rotation.x = 0.05 * u; m.kneeR.rotation.x = -1.62 * u; m.torso.rotation.x = -1.12 * u; m.torso.rotation.z = 0.24 * u; m.head.rotation.x = 0.95 * u; } m.head.rotation.y = 0;
+    if (Q.k > 0.05) armIK(m.armL, m.elL, _wA.set(-0.34, 0.3 + 0.12 * Q.k, -0.4), -1); lamp.scale.setScalar(0.01 + 0.95 * smooth(clamp((Q.k - 0.55) / 0.35, 0, 1))); if (Q.k > 0.6) { m.root.updateMatrixWorld(true); L.at = L.at || v3(); lamp.getWorldPosition(L.at); L.at.x -= sd * 0.7; if (B.k > 0) L.at.set(P.pos.x - sd * 0.3, gy + 1.0, P.pos.z + 0.7); } };
+  /* our eyes go where he comes from */
+  G.lookK = 6; G.lookAt = () => v3(a.pos.x, a.pos.y + lerp(0.25, 0.72, Q.k), a.pos.z); if (!E.short) { wfHeart(true); await S.until(() => !live() || Math.hypot(Q.x - a.pos.x, kz + 0.1 - a.pos.z) < 0.2 || G.time - w.alarm.t > w.alarm.win + 2.2); if (!live()) return; await S.wait(0.35); Q.on = true; SFX.impact(a.pos); await S.wait(0.62); if (!live()) return; scrFx(1.5, 0.9, 1.35, 0.2); await S.wait(0.5); if (!live()) return; }
+  wfHeart(false); subtitle(WF_RU, '여기 있다! 끌어내!', 1.7); SFX.shout(a.pos);
+  /* the other one, behind us: we never saw him come */
+  const h = wfGuard(tx - sd * 3.6, zg, { hush: false, blind: true, yaw: wfDir(sd, 0) }), hm = h.a.m, root = new THREE.Object3D(); G.world.add(root); const off = [P.pos.x, P.pos.y, P.pos.z], x0 = off[0], x1 = tx - sd * 3.3;
+  h.fix = (q, dt) => { const b = h.a, fx = P.pos.x - sd * lerp(1.45, 1.25, B.k); b.pos.x = B.k > 0 ? damp(b.pos.x, fx, 9, dt) : Math.abs(fx - tx) > 2.4 ? fx : tx - sd * 2.4; b.pos.z = P.pos.z; b.pos.y = G.groundAt(b.pos.x, b.pos.z); b.yaw = wfDir(sd, 0); b.walk += dt * 6 * (1 - B.k); poseSoldier(hm, { moving: B.k === 0, speed: 1.4, crouch: 0.35 * (1 - B.k), walk: b.walk, aim: B.k, pitch: -0.4 }, dt); hm.root.position.copy(b.pos); hm.root.rotation.set(0, b.yaw, 0); hm.torso.rotation.x = damp(hm.torso.rotation.x, lerp(-0.8, -0.18 - 0.5 * B.butt, B.k), 25, dt); hm.head.rotation.set(lerp(0.2, -0.45, B.k), 0, 0);
+    if (hm.gun && B.k > 0) { const u = smooth(B.k); hm.gun.position.set(0.05, lerp(0.34, 0.5, u) - 0.34 * B.butt, lerp(-0.26, -0.36, u) - 0.38 * B.butt); hm.gun.rotation.set(lerp(-0.5, 1.6, u) + 0.55 * B.butt, 0, 0.25 * u); hm.gun.updateMatrix(); armIK(hm.armR, hm.elR, _wA.copy(GRIP_R).applyMatrix4(hm.gun.matrix), 1); armIK(hm.armL, hm.elL, _wA.copy(GRIP_L).applyMatrix4(hm.gun.matrix), -1); } };
+  await S.wait(0.3); if (!live()) return; handsSet('crawl'); P.ride = { obj: root, off }; SFX.impact(P.pos); G.shake = 0.7; const pull = (k) => { const q = Math.min(k * 3, 2.9999), i = Math.floor(q); return (i + smooth(clamp((q - i) / 0.72, 0, 1))) / 3; }; let last = 0, n = -1;
+  await S.tween(E.short ? 1.0 : 1.5, (k) => { if (!live()) return; const u = pull(k), i = Math.min(2, Math.floor(k * 3)); if (i !== n) { n = i; G.shake = Math.max(G.shake, 0.55); P.punchP += 0.09; if (AU.ctx) { noiseBurst({ dur: 0.38, f: 900, f2: 380, type: 'bandpass', q: 0.6, gain: 0.8, att: 0.03, wet: 0.03 }); noiseBurst({ dur: 0.12, f: 240, gain: 0.6, wet: 0.02 }); } } off[0] = lerp(x0, x1, u); off[2] = lerp(kz, zg, smooth(clamp(k * 2.4, 0, 1))); off[1] = damp(off[1], gy, 8, 1 / 60); HANDS.t += (k - last) * 5; last = k;
+    for (let j = 0; j < 1; j++) particle({ x: P.pos.x + sd * rand(0.2, 0.7), y: P.pos.y + 0.08, z: P.pos.z + rand(-0.4, 0.4), vx: rand(-0.4, 0.4), vy: rand(0.4, 1.2), vz: rand(-0.4, 0.4), life: 0.7, size: 0.07, size1: 0.25, alpha: 0.45, grav: 4, color: [0.8, 0.84, 0.9] }); }, (k) => k); if (!live()) return;
+  /* turned over on to our back: a man against the sky, and the butt of his rifle */
+  G.lookAt = null; handsSet(null); P.hideVM = true; scrFx(0, 1, 1, 0.3); const y0 = P.yaw, dy = angDiff(y0, wfDir(-sd, 0)) || Math.PI, p0 = P.pitch; h.a.pos.x = P.pos.x - sd * 1.45; B.k = 0.001; SFX.step(true);
+  await S.tween(0.55, (k) => { if (!live()) return; const u = smooth(k); P.yaw = y0 + dy * u; P.pitch = lerp(p0, 0.62, u); G.rideRoll = Math.sin(k * Math.PI) * 0.7; B.k = Math.max(0.001, u); }, (k) => k); if (!live()) return; G.rideRoll = 0.06; await S.wait(0.22);
+  await S.tween(0.13, (k) => { B.butt = k * k; }, (k) => k); if (!live()) return; SFX.impact(P.eyePos); if (AU.ctx) noiseBurst({ dur: 0.2, f: 320, f2: 90, gain: 1.4, wet: 0.05 }); G.shake = 1; scrFx(9, 0.3, 0.5, 0.08); wfBlack(0.07); await S.wait(E.short ? 0.4 : 0.8);
+}
 
 /* 「늑대의 이름」: three men taken at once, and dragged into the dark; and the paper on Volkov's desk */
 const WF_HELD = { hy: 0.9, tx: 0.16, hx: 0.3, lL: 0.25, lR: -0.1, kL: -0.45, kR: -0.3, sL: -0.1, sR: 0.12 }, WF_SAG = { hy: 0.62, tx: 0.2, hx: 0.25, lL: 0.95, lR: 0.7, kL: -1.0, kR: -0.8, sL: -0.12, sR: 0.12 }, WF_LAIN = { hy: 0.95, rx: 1.3, up: 0.15, tx: 0.04, hx: 0.1, lL: 0.06, lR: 0.0, kL: -0.12, kR: -0.2, sL: -0.08, sR: 0.1 }, WF_REST = { ...WF_LAIN, rx: 1.5, up: 0.17, hx: -0.1, hh: 0.5 };
@@ -16642,7 +16812,7 @@ function wfPaper() {
 /* ========== MISSION 4 「늑대의 이름」: three Marines (에단 콜, 로페즈, 레예스) ==========
    stage 1 of the remake (2026-12-25): the ridge, the snow under the searchlights, under the KamAZ column, three men at once.
    stage 2: the hall, the colonel through the boards, his desk (m4-hall.js). stage 3: the way out (m4-out.js);
-   the map is in m4-world.js, the sneaking in m4-sneak.js, the take and the paper in m4-take.js */
+   the map is in m4-world.js, the sneaking in m4-sneak.js, being caught in m4-caught.js, the take and the paper in m4-take.js */
 const WF_LO = '로페즈 중위', WF_RE = '레예스 상병';
 /* where everybody is when a phase (and its checkpoint) begins: used for a retry; played through, they walk there */
 function wfSet(S) {
@@ -16672,7 +16842,7 @@ defMission({
   env: Object.assign({}, ENV.nightSnow, { snow: 1.5, wind: 6, stars: false, exposure: 1.1, viewDist: 28, fogD: 0.0072, fog: 0x141a23, hemi: [0x6b7c9c, 0x232a36, 0.62], sun: [0x8494b8, 0.34], windSnd: 0.9 }),
   loadout: { weapons: ['usrifleSD', 'pistol'], nades: 2 }, bounds: [-90, -178, 90, 172], nades: false,
   build(S) {
-    buildFactory(); ghSelf(); if (G.phaseI < 4) wfSet(S);
+    buildFactory(); ghSelf(); if (G.phaseI < 1) airSfxLoad(['base-siren']); if (G.phaseI < 4) wfSet(S);
     for (const p of [[[-20, -58], [30, -58]], [[56, -28], [56, -46]]]) enemy(p[0][0], p[0][1], { patrol: p, tag: 'g', view: 20 }).o.old = true;
     if (G.phaseI > 3) { const c = [23, -34]; for (const [key, name, dx, dz, kind] of [['lopez', WF_LO, 0.4, 0.9], ['reyes', WF_RE, -0.5, -0.4, 'heavy']]) { const a = ally(c[0] + dx, c[1] + dz, { hero: true, style: 'usmc', kind }); a.name = name; ghWear(a.m); S.sq[key] = a; } }
     S.paper = wfPaper(); wfChReady(S.paper.map); WFM.hosts = []; WFO.bmps = null;

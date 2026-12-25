@@ -162,9 +162,11 @@ class Vehicle {
     this.swP = damp(this.swP || 0, tp, a < 0 ? 7 : 4, dt); this.swR = damp(this.swR || 0, tr, 3.5, dt);
     // per mission: the hull follows the slope under it (off a landing craft's ramp, up a beach), sampled nose and tail
     if (G.vehSlope) { const L = Math.max(1.5, this.size[2] * 0.8), fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), gy = (x, z) => this.o.yFn ? this.o.yFn(x, z) : G.groundAt(x, z);
-      const sl = clamp(Math.atan2(gy(this.pos.x + fx * L, this.pos.z + fz * L) - gy(this.pos.x - fx * L, this.pos.z - fz * L), 2 * L), -0.4, 0.4); this.swS = damp(this.swS ?? sl, sl, 5, dt); }
+      const sl = clamp(Math.atan2(gy(this.pos.x + fx * L, this.pos.z + fz * L) - gy(this.pos.x - fx * L, this.pos.z - fz * L), 2 * L), -(G.vehSlope === true ? 0.4 : G.vehSlope), G.vehSlope === true ? 0.4 : G.vehSlope); this.swS = damp(this.swS ?? sl, sl, 5, dt);
+      /* G.vehSlope as a number: real hills, up to that angle (rad), and it leans across the slope too */
+      if (G.vehSlope !== true) { const W = Math.max(1, this.size[0] * 0.8), sr = clamp(Math.atan2(gy(this.pos.x - fz * W, this.pos.z + fx * W) - gy(this.pos.x + fz * W, this.pos.z - fx * W), 2 * W), -0.3, 0.3); this.swL = damp(this.swL ?? sr, sr, 5, dt); } }
     const hum = Math.min(1, cs / 9) * Math.sqrt(K), t = G.time + (this.vid || this.pos.x * 0.37);
-    const p = this.swP + (this.swS || 0) + (Math.sin(t * 21.7) * 0.0016 + Math.sin(t * 13.1) * 0.0012) * hum * heavy, rl = this.swR + Math.sin(t * 17.3) * 0.0014 * hum * heavy;
+    const p = this.swP + (this.swS || 0) + (Math.sin(t * 21.7) * 0.0016 + Math.sin(t * 13.1) * 0.0012) * hum * heavy, rl = this.swR + (this.swL || 0) + Math.sin(t * 17.3) * 0.0014 * hum * heavy;
     r.rotation.x += p - (this.swAp || 0); r.rotation.z += rl - (this.swAr || 0); this.swAp = p; this.swAr = rl;
     if (moving || cs > 0.2) r.position.y += (Math.sin(t * 29) * 0.012 + Math.sin(t * 11.3) * 0.008) * hum;
   }

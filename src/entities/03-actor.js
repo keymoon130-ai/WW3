@@ -331,7 +331,8 @@ class Actor {
     if (truceOn() && !this.noTruce && !t.noTruce) return;
     if (this.reloadT > 0) return; /* changing magazines: no fire until it is in */
     this.rounds = (this.rounds ?? randi(0, 20)) + 1; if (this.rounds >= (this.kind === 'heavy' ? 90 : 30) && this.m.gun) { this.rounds = 0; this.reloadT = rand(2.1, 2.7); this.reloadDur = this.reloadT; if (this.team === 'ally' && this.name && Math.random() < 0.35 && this.pos.distanceTo(P.pos) < 25) bark(this.name, pick(['재장전!', '탄창 교체!', '장전 중!']), 1.2); }
-    const m = this.m; if (this._inst) bgMuzzle({ b: this._inst.b, yaw: this.yaw, p: this.pos, cr: this.crouch }, _sw); else m.muzzle.getWorldPosition(_sw); /* far: the muzzle of the baked body he is drawn as */
+    const m = this.m; if (!m.muzzle && !this._inst) return; /* an unarmed man */
+    if (this._inst) bgMuzzle({ b: this._inst.b, yaw: this.yaw, p: this.pos, cr: this.crouch }, _sw); else m.muzzle.getWorldPosition(_sw); /* far: the muzzle of the baked body he is drawn as */
     const tp = t.isPlayer ? (Math.random() < 0.2 ? P.eyePos.clone() : P.chestPos.clone()) : t.isVehicle ? t.pos.clone().setY(t.pos.y + 1) : t.chest(v3());
     if (t.isPlayer && P.ride && G.rideMiss) tp.add(v3(rand(-1, 1), rand(-0.2, 1), rand(-1, 1)).normalize().multiplyScalar(rand(2.2, 5))); /* G.rideMiss: they shoot at the aircraft and miss — the cracks and whizzes, never the hit */
     const dist = _sw.distanceTo(tp);

@@ -1,7 +1,7 @@
 /* ========== MISSION 4 「늑대의 이름」: three Marines (에단 콜, 로페즈, 레예스) ==========
    stage 1 of the remake (2026-12-25): the ridge, the snow under the searchlights, under the KamAZ column, three men at once.
    stage 2: the hall, the colonel through the boards, his desk (m4-hall.js). stage 3: the way out (m4-out.js);
-   the map is in m4-world.js, the sneaking in m4-sneak.js, the take and the paper in m4-take.js */
+   the map is in m4-world.js, the sneaking in m4-sneak.js, being caught in m4-caught.js, the take and the paper in m4-take.js */
 const WF_LO = '로페즈 중위', WF_RE = '레예스 상병';
 /* where everybody is when a phase (and its checkpoint) begins: used for a retry; played through, they walk there */
 function wfSet(S) {
@@ -31,7 +31,7 @@ defMission({
   env: Object.assign({}, ENV.nightSnow, { snow: 1.5, wind: 6, stars: false, exposure: 1.1, viewDist: 28, fogD: 0.0072, fog: 0x141a23, hemi: [0x6b7c9c, 0x232a36, 0.62], sun: [0x8494b8, 0.34], windSnd: 0.9 }),
   loadout: { weapons: ['usrifleSD', 'pistol'], nades: 2 }, bounds: [-90, -178, 90, 172], nades: false,
   build(S) {
-    buildFactory(); ghSelf(); if (G.phaseI < 4) wfSet(S);
+    buildFactory(); ghSelf(); if (G.phaseI < 1) airSfxLoad(['base-siren']); if (G.phaseI < 4) wfSet(S);
     for (const p of [[[-20, -58], [30, -58]], [[56, -28], [56, -46]]]) enemy(p[0][0], p[0][1], { patrol: p, tag: 'g', view: 20 }).o.old = true;
     if (G.phaseI > 3) { const c = [23, -34]; for (const [key, name, dx, dz, kind] of [['lopez', WF_LO, 0.4, 0.9], ['reyes', WF_RE, -0.5, -0.4, 'heavy']]) { const a = ally(c[0] + dx, c[1] + dz, { hero: true, style: 'usmc', kind }); a.name = name; ghWear(a.m); S.sq[key] = a; } }
     S.paper = wfPaper(); wfChReady(S.paper.map); WFM.hosts = []; WFO.bmps = null;

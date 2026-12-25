@@ -85,7 +85,7 @@ kbd{font-family:var(--f-mono);font-size:.85em;border:1px solid var(--line);borde
 #cpmsg.on{animation:cp 2.4s ease}
 @keyframes cp{0%,100%{opacity:0}15%,70%{opacity:1}}
 #dmgdirs{position:absolute;left:50%;top:50%;width:0;height:0}
-#dmgdirs i{position:absolute;left:-60px;top:-150px;width:120px;height:40px;transform-origin:60px 150px;opacity:0;background:radial-gradient(ellipse at 50% 100%,rgba(200,30,20,.85),transparent 70%)}
+#dmgdirs i{position:absolute;left:-60px;top:-150px;width:120px;height:40px;transform-origin:60px 150px;opacity:.004;will-change:transform,opacity;background:radial-gradient(ellipse at 50% 100%,rgba(200,30,20,.85),transparent 70%)}
 #binoc{position:absolute;inset:0;display:none}
 #binoc.on{display:block}
 #binoc.binoc,#binoc.desig{background:#000;-webkit-mask-image:radial-gradient(circle at 39% 50%,transparent 30vh,#000 calc(30vh + 1px)),radial-gradient(circle at 61% 50%,transparent 30vh,#000 calc(30vh + 1px));mask-image:radial-gradient(circle at 39% 50%,transparent 30vh,#000 calc(30vh + 1px)),radial-gradient(circle at 61% 50%,transparent 30vh,#000 calc(30vh + 1px));-webkit-mask-composite:source-in;mask-composite:intersect}
@@ -173,6 +173,8 @@ body.cine #hud>*:not(#subs):not(#flash):not(#ringfx):not(#dmgvig){opacity:0!impo
 #gcam{position:fixed;inset:0;pointer-events:none;display:none;z-index:3;background:repeating-linear-gradient(0deg,rgba(0,0,0,.08) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
 body.guncam #gcam{display:block}
 body.read #xh,body.read #ammo,body.read #minimap,body.read #tut,body.read #marker{opacity:0!important}
+body.caught #hint{top:auto;bottom:4%;opacity:.55}
+body.caught :is(#xh,#ammo,#minimap,#tut,#marker,#tmark,#obj,#susIcons,#card){opacity:0!important}
 body.bench #xh,body.bench #ammo,body.bench #minimap,body.bench #tut,body.bench #hint,body.bench #marker{opacity:0!important}
 body.cling #xh,body.cling #ammo,body.cling #minimap,body.cling #tut{opacity:0!important}
 body.guncam #game{filter:grayscale(1) contrast(1.25) brightness(1.08)}
