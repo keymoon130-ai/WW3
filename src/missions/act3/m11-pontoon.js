@@ -127,9 +127,18 @@ async function pbDunk(S) {
 function pbUnder(on) { let e = document.getElementById('pbUnder'); if (!on) { if (e) { e.style.opacity = 0; setTimeout(() => e.remove(), 260); } return; } if (!e) { e = document.createElement('div'); e.id = 'pbUnder'; e.style.cssText = 'position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 20%,rgba(58,92,92,.55),rgba(6,18,22,.94));transition:opacity .2s'; $('hud').before(e); } e.style.opacity = 1; }
 
 /* ================= the chase ================= */
+function pbFar() { for (const [x, z] of [[145.5, -107], [148, -109.5], [153, -108], [156, -106.5]]) { const a = enemy(x, z, { tag: 'far', view: 80, acc: 0.25 }); a.hold = true; a.home = a.pos.clone(); } }
+/* shot at the hatch: back on the turret roof, the bridge gone behind us and the raft adrift, as it was */
+async function pbAgain(S) {
+  const B = PB, T = pbTankMake(), R = B.r; pbFar(); T.stage = 'raft'; T.z = -79.7; T.vz = 0; T.up = T.upTo = 0; T.lidTo = 0; T.lid.rotation.x = 0; T.ty = T.tto = Math.PI * 2; T.grab = T.go = true; R.on = true; R.cap = 0.45; R.d = 1.6;
+  for (const i of [2, 3, 4]) { const b = B.bays[i]; b.t = { x: 0, y: -4.2, z: 0, rx: 0, ry: 0, rz: 0 }; b.p.y = -4.2; b.going = b.sunk = true; b.gt = 9; b.g.visible = false; }
+  { const b = B.bays[7]; if (b.torn) { b.whole.visible = false; b.torn.visible = true; b.s1 = 1.55; b.t = { x: -0.55, y: -0.1, z: -0.12, rx: -0.03, ry: -0.07, rz: -0.06 }; Object.assign(b.p, b.t); } }
+  for (const [k, x, z] of [['park', 152.2, -47.6], ['han', 147.7, -45.6], ['lee', 145.6, -36.5], ['yoon', 154.6, -36.2], ['cole', 141.5, -38], ['reyes', 158.5, -37.5]]) { const a = S.sq[k]; if (!a) continue; a.pos.set(x, floorAt(x, z, 1.2), z); a.m.root.position.copy(a.pos); a.lastPos.copy(a.pos); a.home = a.pos.clone(); a.hold = true; a.wantCrouch = true; a.yaw = 0; }
+  pbTick(1 / 60); T.v.m.root.updateMatrixWorld(true); await pbCling(S, true);
+}
 async function pbChase(S) {
   const B = PB, T = pbTankMake(); pbRiders(T); P.crouchOn = false; const A = S.sq, tail = v3(), tok = G.token; T.v.m.root.updateMatrixWorld(true);
-  const far = []; for (const [x, z] of [[145.5, -107], [148, -109.5], [153, -108], [156, -106.5]]) { const a = enemy(x, z, { tag: 'far', view: 80, acc: 0.25 }); a.hold = true; a.home = a.pos.clone(); far.push(a); }
+  pbFar();
   /* the section goes first; the private runs after them */
   const go = (k, pts, sp) => { const a = A[k]; if (!a || !a.alive) return; a.speed = sp; S.route(k, pts).then(() => { if (a.alive && G.token === tok) { a.home = a.pos.clone(); a.hold = true; a.wantCrouch = true; } }); };
   go('park', [[146.5, -27, { run: true }], [149.4, -34, { run: true }], [150.9, -41, { run: true }], [152.2, -47.6, { run: true }]], 6.2); S.later(0.5, () => go('han', [[144.5, -26, { run: true }], [148.2, -33, { run: true }], [148.4, -40, { run: true }], [147.7, -45.6, { run: true }]], 6.0));
@@ -163,7 +172,7 @@ async function pbChase(S) {
 
 /* ================= on the tank ================= */
 const PBE = { hang: [0.02, 2.12, 4.02], deck: [-0.15, 2.36, 2.95], low: [-0.15, 1.72, 2.98], step: [-0.42, 2.72, 2.2], roof: [-0.43, 1.27, 1.22] }; /* the eye: hull space, the last in the turret's */
-async function pbCling(S) {
+async function pbCling(S, again) {
   const B = PB, T = B.tank, root = T.v.m.root, tur = T.v.m.turret, E = B.eye; B.cling = true; G.objPos = null; for (const r of T.riders) if (r.a.alive) r.a.hurt(999, null);
   P.noFire = true; P.crouchOn = false; P.speedMul = 1; G.rideMiss = true; document.body.classList.add('cling'); if (TUT.cur) TUT.cur.t = 0; P.locked = true; const C = { from: v3(), at: v3(), low: 0, sway: 0, sv: 0, mode: 'hang', yaw: root.rotation.y }; B.C = C; const L = (p) => v3(...p);
   C.from.copy(root.worldToLocal(P.eyePos.clone())); root.add(E); E.position.copy(C.from); E.quaternion.identity(); E.scale.setScalar(1); P.ride = { obj: E, off: [0, -0.42 / 1.05, 0], frame: true }; P.prone = 1; P.vel.set(0, 0, 0); handsSet('cling'); HANDS.k = 0;
@@ -172,6 +181,8 @@ async function pbCling(S) {
   const seat = (dt) => { if (B.C !== C) return true; C.sv += (-C.sway * 34 - C.sv * 4.2) * dt; C.sway += C.sv * dt; E.position.copy(C.at); E.position.x += C.sway; root.updateMatrixWorld(true); const y = root.rotation.y + (E.parent === tur ? tur.rotation.y : 0), d = angDiff(C.yaw, y); if (Math.abs(d) < 0.5) P.yaw += d; C.yaw = y; if (P.yawLim) P.yawLim[0] = y + (C.yo || 0);
     q.copy(root.quaternion); qy.setFromAxisAngle(UP, root.rotation.y).invert(); q.multiply(qy); G.camTilt = (G.camTilt || new THREE.Quaternion()).copy(idq).slerp(q, 0.8); G.rideRoll = -C.sway * 0.35; };
   C.at.copy(C.from); G.updaters.push(seat); /* set before the player each frame: the tank is posed by an updater pushed earlier, which runs after; one frame of its own motion is all it lags */
+  T.lookP = false; T.off.head.scale.setScalar(0.001); T.off.root.rotation.y = Math.PI; /* from here on he is only ever an arm out of the dark */
+  if (again) { tur.add(E); C.at.copy(L(PBE.roof)); E.position.copy(C.at); C.yaw = root.rotation.y + tur.rotation.y; P.yaw = C.yaw; P.pitch = -0.3; P.yawLim = [C.yaw, 1.15]; C.yo = 0; HANDS.strain = 1; return pbHatch(S, C); }
   /* the leap: a crouch, up, and the arms take the weight */
   const hang = L(PBE.hang); SFX.step(false); await S.tween(0.5, (k) => { C.at.lerpVectors(C.from, hang, k); C.at.y += Math.sin(k * Math.PI) * 0.35 - Math.sin(Math.min(1, k * 4) * Math.PI) * 0.08; }, (k) => k * k * (3 - 2 * k)); SFX.metal(P.pos); SFX.impact(P.pos); G.shake = Math.max(G.shake, 0.35); C.sv = 0.9; HANDS.strain = 1; C.yo = 0; P.yawLim = [root.rotation.y, 1.15]; P.yaw = root.rotation.y + clamp(angDiff(root.rotation.y, P.yaw), -1.1, 1.1);
   T.grab = true; S.obj('전차 위로 기어올라라'); S.tween(0.6, () => { C.at.y = Math.max(C.at.y, hang.y - 0.05); });
@@ -201,20 +212,23 @@ async function pbSweep(S, C, hang, climb) {
     const a = C.at.clone(); await S.tween(0.45, (u) => { C.at.lerpVectors(a, hang, u); C.at.y += Math.sin(u * Math.PI) * 0.12; }, (u) => u * u); SFX.metal(P.pos); C.sv += 0.8; await S.until(() => Math.abs(to - T.ty) < 0.06); hint('<kbd>W</kbd> 다시 올라가서 <kbd>C</kbd> 엎드리기', 5); await climb([hang, v3(0, 2.4, 3.6), hi], 1.3, 2); C.low = 0; on = true; await S.wait(0.6); }
   end = true; if (T.tto < Math.PI) { T.ty += Math.PI * 2; T.tto += Math.PI * 2; } const a = C.at.clone(); await S.tween(0.5, (k) => C.at.lerpVectors(a, hi, k)); C.low = 0;
 }
-/* face to face over his hatch */
+/* his hatch: the lid starts up under our hands. The grenade goes in before the pistol comes out, or we are dead and try again from here */
+const PB_WIN = 2.3; /* seconds to press F */
 async function pbHatch(S, C) {
   const B = PB, T = B.tank, tur = T.v.m.turret, hatch = () => tur.localToWorld(v3(-0.48, 0.82, 0.12)), Lk = (u, f, r = 0) => () => tur.localToWorld(v3(-0.48 + r, 0.82 + u, 0.12 + f));
-  S.obj('해치에 수류탄을 넣어라'); T.tmax = 0.9; G.lookAt = hatch; G.lookK = 4; await S.wait(0.6); SFX.metal(P.pos); await S.wait(0.35);
-  T.lookP = true; T.off.root.rotation.y = Math.PI; T.upTo = 0.86; T.lidTo = 1.15; SFX.impact(P.pos); await S.wait(0.35); T.arm = Lk(0.3, 0.3, -0.12); S.sayBg('볼코프 대령', '…또 너냐, 꼬마.', { dur: 1.8 }); await S.wait(0.9);
-  let live = true; const shot = () => { if (!live) return; const p = T.pistol.getWorldPosition(v3()); T.arm = Lk(0.42, 0.24, -0.14); S.later(0.1, () => { if (live) T.arm = Lk(0.3, 0.3, -0.12); }); flashLight(p, 0xffc070, 26, 9, 0.09); SFX.shot('pistol', p); FX.muzzle(p, v3().subVectors(P.eyePos, p).normalize(), 0.7); SFX.whiz(0.5); G.shake = Math.max(G.shake, 0.4); P.punchY += rand(-0.05, 0.05); P.punchP += 0.03; SFX.ring(1.1); if (P.hp > 34 && !P.god) { P.hp -= 9; P.hitK = 0.7; P.lastHit = G.time; } };
-  shot(); S.later(0.5, shot); let n = 0; const more = S.every(1.7, () => { if (!live || n++ > 7) return true; shot(); });
-  const at = hatch(); S.every(0.02, () => { if (!live) return true; at.copy(hatch()); }); G.objPos = null; if (G.testMode) await S.wait(0.7); else await S.use(at, '수류탄 밀어 넣기', 2.6, { mark: false }); live = false; S.stop(more); { const i = G.interactables.findIndex((q) => q.pos === at); if (i >= 0) G.interactables.splice(i, 1); }
-  /* left hand knocks the pistol aside, the right brings the grenade up, pin already out, and it goes in past him */
+  S.cp(1); S.obj('해치에 수류탄을 넣어라'); T.tmax = 0.9; G.lookAt = hatch; G.lookK = 5; await S.wait(0.55);
+  /* the bolts go back under the lid; it jumps, and lifts by a hand's breadth */
+  SFX.metal(hatch()); T.lv = 1.2; await S.wait(0.35); SFX.metal(hatch()); SFX.impact(P.pos); T.lidTo = 0.3; G.shake = Math.max(G.shake, 0.2); S.sayBg('서한준', '열린다…!', { dur: 1.1 });
+  const at = hatch(); let done = false, late = false; S.every(0.02, () => { if (done) return true; at.copy(hatch()); }); G.objPos = null; hint('<kbd>F</kbd> — 권총이 나오기 전에 수류탄!', PB_WIN);
+  S.later(PB_WIN * 0.45, () => { if (!done) { T.lidTo = 0.5; SFX.metal(hatch()); } });
+  S.later(PB_WIN, () => { if (done) return; done = late = true; const i = G.interactables.findIndex((q) => q.pos === at); if (i >= 0) G.interactables.splice(i, 1); pbLate(S, T, Lk); });
+  if (G.testMode) await S.wait(0.7); else await S.use(at, '수류탄 밀어 넣기', 2.8, { mark: false }); if (late) return S.until(() => false); done = true;
+  /* the left hand heaves the lid, the right brings the grenade up, pin already out, and drops it into the dark */
   handsSet('drop'); handsLook(); if (!NADE) NADE = nadeParts(); HANDS.arms[1].h.g.add(NADE.g); NADE.g.position.set(-0.004, -0.046, -0.024); NADE.g.rotation.set(-0.35, 0, 1.25); NADE.g.visible = true; NADE.lever.visible = true; NADE.ring.visible = false; if (P.nades > 0) P.nades--; let a = 0;
-  await S.tween(1.75, (k) => { HANDS.k = k;
-    if (a < 1 && k > 0.2) { a = 1; T.arm = Lk(0.08, 0.1, 0.45); SFX.melee(); G.shake = Math.max(G.shake, 0.2); const g = T.pistol, w = g.getWorldPosition(v3()), gq = g.getWorldQuaternion(new THREE.Quaternion()); G.world.add(g); g.position.copy(w); g.quaternion.copy(gq); g.scale.setScalar(1); const v = v3(2.6, 1.5, 0.9); G.updaters.push((dt) => { v.y -= 11 * dt; g.position.addScaledVector(v, dt); g.rotation.x += dt * 9; if (g.position.y < T.v.pos.y + 1.55) { SFX.metal(g.position); G.world.remove(g); return true; } }); }
-    if (a < 2 && k > 0.4) { a = 2; SFX.pin(); T.arm = Lk(-0.2, 0.05, 0.2); }
-    if (a < 3 && k > 0.64) { a = 3; NADE.g.visible = false; const g = NADE.g.clone(true); g.visible = true; g.position.set(-0.5, 1.02, 0.18); g.scale.setScalar(1); tur.add(g); let vy = -0.4; G.updaters.push((dt) => { vy -= 9.8 * dt; g.position.y += vy * dt; g.rotation.x += dt * 6; if (g.position.y < 0.7) { SFX.metal(g.getWorldPosition(v3())); tur.remove(g); return true; } }); T.upTo = 0; }
+  await S.tween(1.45, (k) => { HANDS.k = k;
+    if (a < 1 && k > 0.2) { a = 1; T.pistol.visible = false; T.lidTo = 1.0; SFX.metal(hatch()); G.shake = Math.max(G.shake, 0.2); }
+    if (a < 2 && k > 0.4) { a = 2; SFX.pin(); }
+    if (a < 3 && k > 0.64) { a = 3; NADE.g.visible = false; const g = NADE.g.clone(true); g.visible = true; g.position.set(-0.5, 1.02, 0.18); g.scale.setScalar(1); tur.add(g); let vy = -0.4; G.updaters.push((dt) => { vy -= 9.8 * dt; g.position.y += vy * dt; g.rotation.x += dt * 6; if (g.position.y < 0.7) { SFX.metal(g.getWorldPosition(v3())); tur.remove(g); return true; } }); }
     if (a < 4 && k > 0.78) { a = 4; T.lidTo = 0; T.lv = -7; } }, (k) => k);
   G.lookAt = null; S.sayBg('볼코프 대령', '(러시아어) 수류탄—!', { dur: 1.2 }); T.arm = null; HANDS.strain = 1; for (let i = 0; i < 3; i++) { await S.wait(0.24); T.lv = 1.6; G.shake = Math.max(G.shake, 0.12); SFX.impact(P.pos); } /* he heaves at the lid from below, we lie on it */
   await S.wait(0.25);
@@ -225,6 +239,12 @@ async function pbHatch(S, C) {
   handsSet('floor'); HANDS.k = 0.3; const c0 = C.at.clone(), back = v3(-0.2, 1.12, 1.75); T.tto = Math.PI * 2 + 0.3; await S.tween(0.5, (k) => { C.at.lerpVectors(c0, back, k); C.at.y += Math.sin(k * Math.PI) * 0.3; }, (k) => 1 - (1 - k) * (1 - k)); SFX.metal(P.pos); G.shake = 0.7;
   await pbGoDown(S, C);
 }
+/* too slow: a gloved hand and a pistol over the rim, and that is that */
+function pbLate(S, T, Lk) {
+  T.lidTo = 1.1; T.upTo = 0.74; T.arm = Lk(0.27, 0.2, -0.1); G.lookK = 7; SFX.impact(P.pos); S.sayBg('볼코프 대령', '늦었다, 꼬마.', { dur: 1.4 });
+  const shot = (n) => { const p = T.pistol.getWorldPosition(v3()); T.arm = Lk(0.36, 0.14, -0.12); S.later(0.1, () => { T.arm = Lk(0.27, 0.2, -0.1); }); flashLight(p, 0xffc070, 26, 9, 0.09); SFX.shot('pistol', p); FX.muzzle(p, v3().subVectors(P.eyePos, p).normalize(), 0.7); G.shake = Math.max(G.shake, 0.8); P.punchP += 0.1; P.punchY += rand(-0.08, 0.08); SFX.hurt(30, false, p); SFX.ring(1.5); P.hp = [40, 8][n]; P.hitK = 1; P.lastHit = G.time; scrFx(4 + n * 4, 0.6, 0.7, 0.05); };
+  S.later(0.62, () => shot(0)); S.later(0.95, () => shot(1)); S.later(1.5, () => { scrFx(); S.fail('늦었습니다.'); });
+}
 /* the raft fetches up on the wreck; the current drives its upstream edge under, and everything on it goes that way */
 async function pbGoDown(S, C) {
   const B = PB, T = B.tank, R = B.r, tur = T.v.m.turret; let hit = false; S.obj('버텨라');
@@ -233,7 +253,7 @@ async function pbGoDown(S, C) {
   await S.wait(1.1); R.tip = 0.3; T.slip = true; HANDS.strain = 1; const g = S.every(0.55, () => { if (T.sink > 1.4) return true; pbGroan(T.v.pos, 1.5); G.shake = Math.max(G.shake, 0.3); const s = B.raft.localToWorld(v3(-4.2, 0, rand(-5, 5))); pbSpray(s.x, s.z, 8, 5, 1.2); });
   await S.until(() => T.sx < -1.35);
   /* a hand out of the smoke: he is not going down alone */
-  T.upTo = 0.95; T.lookP = true; const grab = () => P.eyePos.clone().add(v3(-Math.sin(P.yaw) * 0.42, -0.2, -Math.cos(P.yaw) * 0.42)); await S.wait(0.25); T.arm = grab; G.lookAt = () => tur.localToWorld(v3(-0.48, 1.05, 0.12)); G.lookK = 6; await S.wait(0.28); SFX.melee(); G.shake = Math.max(G.shake, 0.6); S.sayBg('볼코프 대령', '같이 가자… 꼬마.', { dur: 1.8 }); const c0 = C.at.clone(), pull = v3(-0.44, 1.14, 0.78); S.tween(0.5, (k) => C.at.lerpVectors(c0, pull, k));
+  T.upTo = 0.74; const grab = () => P.eyePos.clone().add(v3(-Math.sin(P.yaw) * 0.42, -0.2, -Math.cos(P.yaw) * 0.42)); await S.wait(0.25); T.arm = grab; G.lookAt = () => tur.localToWorld(v3(-0.48, 0.9, 0.2)); G.lookK = 6; await S.wait(0.28); SFX.melee(); G.shake = Math.max(G.shake, 0.6); S.sayBg('볼코프 대령', '같이 가자… 꼬마.', { dur: 1.8 }); const c0 = C.at.clone(), pull = v3(-0.44, 1.14, 0.78); S.tween(0.5, (k) => C.at.lerpVectors(c0, pull, k));
   await S.until(() => T.sink > 0.15); FX.splash(T.v.pos.clone().setY(PB_W), 9); pbSpray(T.v.pos.x, T.v.pos.z, 60, 11, 3.5); SFX.explosion(T.v.pos, 0.9, false); R.tip = -0.05; T.ex.rate = 0;
   const t1 = G.time; await S.until(() => P.eyePos.y < PB_W + 0.05 || G.time - t1 > 4); FX.splash(P.eyePos.clone(), 3); pbUnder(true); scrFx(8, 0.5, 0.35, 0.15); noiseBurst({ dur: 3.2, f: 260, f2: 90, gain: 0.9, brown: true, att: 0.05 }); tone({ dur: 3, f: 52, f2: 34, gain: 0.4, att: 0.2 }); if (T.smoke) T.smoke.life = 0;
   await S.fade(1, 0.9); await S.wait(1.5); S.sayBg('볼코프 대령', '……', { dur: 1 }); await S.wait(0.6);

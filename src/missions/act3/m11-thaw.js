@@ -36,7 +36,7 @@ defMission({
     {
       setup(S) { S.player(130.5, -22, -Math.PI / 2); for (const [k, x, z] of [['park', 135, -24.5], ['han', 134.4, -21.6], ['lee', 137.5, -26.5], ['yoon', 137.8, -20], ['cole', 140.2, -24], ['reyes', 140, -18.4]]) { const a = S.sq[k]; if (!a) continue; a.pos.set(x, floorAt(x, z, 1.2), z); a.m.root.position.copy(a.pos); a.home = a.pos.clone(); a.lastPos.copy(a.pos); a.yaw = -Math.PI / 2; } }, /* restarted here: the section stands round us, as it does coming out of the ruin */
       async run(S) {
-        await pbChase(S); await pbAshore(S);
+        await (S.cpGet() ? pbAgain(S) : pbChase(S)); await pbAshore(S);
       },
     },
     {

@@ -16,6 +16,12 @@ function engineRoom(d2) {
   const L = (AU.loops || []).filter((l) => l.diesel); if (L.length < 4) return true; let w = null, wd = 0; for (const l of L) { const v = l.own; if (!v) continue; const d = v.pos.distanceToSquared(camera.position); if (d > wd) { wd = d; w = v; } }
   if (!w || wd < d2 * 1.7 || wd < 15 * 15) return false; w.snd.stop(); w.snd = null; return true;
 }
+/* the turret of a vehicle that blows up: thrown off its ring, it comes down askew with one edge on the deck (never hanging over it) and rocks to rest */
+function turretToss(m) {
+  const t = m.turret, y0 = t.position.y, x0 = t.position.x, z0 = t.position.z, r0 = t.rotation.y, b0 = m.barrel ? m.barrel.rotation.x : 0, tilt = rand(0.07, 0.17) * pick([-1, 1]), turn = rand(-0.55, 0.55), dx = -Math.sign(tilt) * rand(0.05, 0.22), dz = rand(-0.1, 0.3), rest = Math.sin(Math.abs(tilt)) * (m.ringR || 1.25) * 0.82, h = rand(0.7, 1.3), T = 0.95; let u = 0;
+  G.updaters.push((dt) => { u += dt; const k = Math.min(1, u / T), rock = u > T ? Math.exp(-(u - T) * 5) * Math.sin((u - T) * 17) * 0.035 : 0;
+    t.position.set(x0 + dx * k, y0 + rest * k + 4 * h * k * (1 - k), z0 + dz * k); t.rotation.y = r0 + turn * k; t.rotation.z = tilt * k + Math.sin(k * Math.PI) * tilt * 1.6 + rock; if (m.barrel) m.barrel.rotation.x = lerp(b0, -0.05, k); return u > T + 1.2; });
+}
 class Vehicle {
   constructor(type, x, z, o = {}) {
     this.type = type; this.o = o; this.isVehicle = true; this.team = o.team || 'enemy';
@@ -34,7 +40,7 @@ class Vehicle {
     else if (type === 'tank' && this.team === 'enemy' && !o.spg && hindFoe()) { mesh = makeT90Mesh({ dark: !!o.command }); far = 't90' + (o.command ? 1 : 0); this.size = [1.85, 1.35, 3.43]; } /* Russians drive the T-90M; an all-Chinese mission keeps the older hull */
     else if (type === 'tank') { mesh = makeTankMesh(o.color ?? (this.team === 'enemy' ? 0x6a6e66 : 0x4f5539), false, { command: o.command, style: this.team === 'ally' ? 'ally' : undefined }); this.size = [1.9, 1.4, 3.5]; }
     else if (type === 'apc') { mesh = makeTankMesh(o.color ?? (this.team === 'enemy' ? 0x6d716a : 0x4f5539), true); this.size = [1.5, 1.4, 3.3]; }
-    else if (type === 'bmp') { mesh = this.team === 'ally' ? (o.k808 ? makeK808Mesh(undefined, !!o.real) : makeK21Mesh()) : makeBMPMesh(o.color ?? 0x6a6e5c); this.size = o.k808 ? (o.real ? [1.45, 1.1, 3.7] : [1.45, 1.4, 3.55]) : [1.6, 1.25, 3.45]; }
+    else if (type === 'bmp') { mesh = this.team === 'ally' ? (o.k808 ? makeK808Mesh(undefined, !!o.real) : makeK21Mesh()) : makeBMP3Mesh(); if (this.team !== 'ally') far = 'bmp3'; this.size = o.k808 ? (o.real ? [1.45, 1.1, 3.7] : [1.45, 1.4, 3.55]) : [1.6, 1.25, 3.45]; }
     else if (type === 'acv') { mesh = o.acvMesh || makeACV(o.color ?? 0x5b6150, o.num || ''); this.size = [1.55 / VSCALE, 1.3 / VSCALE, 4.6 / VSCALE]; }
     else if (type === 'truck' && this.team === 'ally') { mesh = makeKiaTruck({ canvas: o.canvas }); far = 'kia' + (o.canvas === false ? 0 : 1); this.size = [1.25, 1.55, 3.72]; }
     else if (type === 'truck') { mesh = makeTruckMesh(o.color ?? (this.team === 'enemy' ? 0x5c6156 : 0x4d5340)); this.size = [1.25, 1.5, 3.2]; }
@@ -49,11 +55,11 @@ class Vehicle {
     if (o.scale && mesh.root) { mesh.root.scale.setScalar(o.scale); if (this.size) this.size = this.size.map((v) => v * o.scale); }
     else if (!this.air && this.size && type !== 'drone' && !o.k2 && !o.real) this.size = this.size.map((v) => v * VSCALE);
     if (this.team === 'enemy' && !mesh.gun && type !== 'drone' && type !== 'car' && type !== 'bus' && !o.noMark) { // national markings on both flanks (the Mi-24 carries its own)
-      const ru = (far || '').startsWith('t90') || (type === 'aheli') || foeStyle() === 'enemy2'; const sc = mesh.root.scale.x || 1; const bb = new THREE.Box3(), tb = new THREE.Box3(); mesh.root.updateMatrixWorld(true);
+      const ru = (far || '').startsWith('t90') || far === 'bmp3' || (type === 'aheli') || foeStyle() === 'enemy2'; const sc = mesh.root.scale.x || 1; const bb = new THREE.Box3(), tb = new THREE.Box3(); mesh.root.updateMatrixWorld(true);
       mesh.root.traverse((c) => { if (!c.isMesh) return; tb.setFromObject(c); const sx = tb.max.x - tb.min.x, sz = tb.max.z - tb.min.z; if (sx < 0.35 && sz < 0.35) return; bb.union(tb); }); // ignore antennas and other thin bits
       const H = (bb.max.y - bb.min.y) / sc, lowX = []; mesh.root.traverse((c) => { if (!c.isMesh) return; tb.setFromObject(c); if ((tb.min.y + tb.max.y) / 2 < bb.min.y + (bb.max.y - bb.min.y) * 0.5) lowX.push(Math.max(Math.abs(tb.max.x), Math.abs(tb.min.x))); });
-      const hx = (this.air && lowX.length ? Math.max(...lowX) : Math.max(Math.abs(bb.max.x), Math.abs(bb.min.x))) / sc + 0.04, y = bb.min.y / sc + H * (this.air ? 0.5 : 0.36), s0 = Math.min(0.85, H * 0.24);
-      for (const sx of [-1, 1]) { const d = new THREE.Mesh(INSIG.plane, ru ? INSIG.ru() : INSIG.star()); d.position.set(sx * (this.air ? hx * 1.02 : hx), y, this.air ? 0.4 : 0.6); d.rotation.y = sx * Math.PI / 2; d.scale.set(ru ? s0 * 1.05 : s0, ru ? s0 * 0.7 : s0, 1); mesh.root.add(d); } }
+      const hx = (this.air && lowX.length ? Math.max(...lowX) : Math.max(Math.abs(bb.max.x), Math.abs(bb.min.x))) / sc + 0.04, y = bb.min.y / sc + H * (this.air ? 0.5 : 0.36), s0 = Math.min(0.85, H * 0.24), at = mesh.mark; /* mark: [x, y, z, size], a flat place of its own */
+      for (const sx of [-1, 1]) { const d = new THREE.Mesh(INSIG.plane, ru ? INSIG.ru() : INSIG.star()); d.position.set(sx * (at ? at[0] : this.air ? hx * 1.02 : hx), at ? at[1] : y, at ? at[2] : this.air ? 0.4 : 0.6); d.rotation.y = sx * Math.PI / 2; { const q = at ? at[3] : s0; d.scale.set(ru ? q * 1.05 : q, ru ? q * 0.7 : q, 1); } mesh.root.add(d); } }
     if (far) { vehFar(mesh, far); if (o.command) t90Command(mesh); } this.m = mesh; mesh.root.position.copy(this.pos); mesh.root.rotation.y = this.yaw; G.world.add(mesh.root);
     mesh.root.traverse((c) => { if (c.isMesh) c.castShadow = !(c.material && c.material.transparent); }); /* see-through parts (the rotor disc) threw a solid round shadow */
     if (!this.air && o.collide !== false) this.col = addCollider(0, 0, 0, 0, 0, 0, { dyn: true, ref: this });
@@ -179,7 +185,7 @@ class Vehicle {
     if (this.type !== 'drone' && !this.air) addEmitter(this.pos.clone().add(v3(0, 2.5, 0)), 'smoke', 0.8, 3, 120);
     const burnt = mat('burnt', { color: 0x1d1b19, rough: 1 });
     this.m.root.traverse((c) => { if (!c.isMesh) return; if (c.material.transparent) { c.visible = false; return; } if (c.material !== basicMat('dronelight', 0xff3020)) c.material = burnt; });
-    if (this.m.turret && (this.type === 'tank' || this.type === 'bmp')) { this.m.turret.position.y += 0.4; this.m.turret.rotation.z = rand(-0.3, 0.3); this.m.turret.rotation.y += rand(-0.5, 0.5); }
+    if (this.m.turret && (this.type === 'tank' || this.type === 'bmp')) turretToss(this.m);
     if (this.snd) this.snd.stop();
     if (this.air && this.m) this.m.root.userData.noGuard = true; /* going down: meant to hit */
     if (this.air && this.type !== 'drone') { /* a helicopter hit: a fireball, and it goes on flying the way it was going while it falls, spinning up as the tail goes,
@@ -362,9 +368,9 @@ class Vehicle {
         const miss = t.isPlayer ? 2.6 : 1.5; dir.x += rand(-1, 1) * miss / L; dir.y += rand(-0.4, 0.8) * miss / L; dir.z += rand(-1, 1) * miss / L; dir.normalize();
         new Proj('ac', mz, dir.multiplyScalar(220), { team: this.team, owner: this });
         FX.muzzle(mz, dir.clone().normalize(), 1.6); flashLight(mz, 0xffb060, 14, 20, 0.06); SFX.shot('mg', mz); tracer(mz, mz.clone().addScaledVector(dir, 6), [1, 0.6, 0.3], 220);
-        if (this.type === 'bmp' && !this.o.k808) { m.barrel.position.z = -0.85; this.kick = 0.12; }
+        if (this.type === 'bmp' && !this.o.k808) { if (!m.tube) m.barrel.position.z = -0.85; this.kick = 0.12; }
       }
-      if (this.kick > 0 && this.type !== 'acv') { this.kick -= dt; if (m.tube) m.tube.position.z = 0.42 * smooth(clamp(this.kick / 0.36, 0, 1)); else m.barrel.position.z = this.type === 'bmp' ? lerp(-0.95, -0.85, this.kick / 0.12) : lerp(-1.4, -1.0, this.kick / 0.4); }
+      if (this.kick > 0 && this.type !== 'acv') { this.kick -= dt; if (m.tube) m.tube.position.z = (this.type === 'bmp' ? 0.2 : 0.42) * smooth(clamp(this.kick / 0.36, 0, 1)); else m.barrel.position.z = this.type === 'bmp' ? lerp(-0.95, -0.85, this.kick / 0.12) : lerp(-1.4, -1.0, this.kick / 0.4); }
     }
     // machine gun
     if (this.type !== 'truck' && this.type !== 'drone' && this.o.mg !== false && !this.tgtBlind) {
