@@ -93,6 +93,7 @@ missions/act1/m2.js
 missions/act1/m4-world.js
 missions/act1/m4-ghillie.js
 missions/act1/m4-hall.js
+missions/act1/m4-out.js
 missions/act1/m4-sneak.js
 missions/act1/m4-take.js
 missions/act1/m4.js

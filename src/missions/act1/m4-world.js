@@ -11,7 +11,7 @@ function wfGround(x, z) {
   y -= Math.exp(-(((z - 143) / 6) ** 2)) * 1.5 * Math.exp(-(((x + 9) / 14) ** 2)); y += up * (15 + Math.sin(x * 0.045 + 0.6) * 2.4 + Math.sin(x * 0.11) * 0.9) - back * 7;
   y -= up * (1 - clamp((z - 140) / 12, 0, 1)) * 1.6 * Math.exp(-((x + 11) / 5) * ((x + 11) / 5)); /* the gully we go down by */
   { const road = Math.exp(-(((z - 98) / 5) ** 2)) * clamp(x / 14, 0, 1); y *= 1 - road; }
-  return y;
+  return y + wfNorth(x, z);
 }
 /* a rubbish container of the flat-lidded kind: pressed sides, two lids, wheels, a skirt of snow */
 function wfBin(x, z, rot, col) {
@@ -54,15 +54,15 @@ function wfGen(x, z) {
 }
 function buildFactory() {
   WFM.lit.length = 0;
-  G.groundAt = wfGround; buildTerrain(520, 200, 'snowdirt', 8); buildMountains(600, 30, 0x5a626c, 60, 140); const g0 = (x, z) => G.groundAt(x, z);
+  G.groundAt = wfGround; { const t = buildTerrain(520, 200, 'snowdirt', 8).geometry.attributes; for (let i = 0; i < t.uv.count; i++) if (t.position.getZ(i) < WFO.lip) t.uv.setY(i, (t.position.getZ(i) - (WFO.top - t.position.getY(i))) / 8); } /* down the cliff the snow is laid along its face, not stretched */ buildMountains(600, 30, 0x5a626c, 60, 140, true, 0, 0, (x, z) => z < -300 && Math.abs(x) < 290); const g0 = (x, z) => G.groundAt(x, z);
   /* the wire: gates south (x 0), west (z 10) and east (z -12); the hole at x -14 with its cut flap folded back */
-  fence(-70, 58, -15, 58, 3); fence(-13, 58, -5, 58, 3); fence(5, 58, 70, 58, 3); fence(70, -6, 70, 58, 3); fence(70, -90, 70, -18, 3); fence(-70, -90, 70, -90, 3); fence(-70, -90, -70, 4, 3); fence(-70, 16, -70, 58, 3);
+  fence(-70, 58, -15, 58, 3); fence(-13, 58, -5, 58, 3); fence(5, 58, 70, 58, 3); fence(70, -6, 70, 58, 3); fence(70, -90, 70, -18, 3); fence(-70, -90, WFO.gap[0], -90, 3); fence(WFO.gap[1], -90, 70, -90, 3); fence(-70, -90, -70, 4, 3); fence(-70, 16, -70, 58, 3);
   for (let i = 0; i < 4; i++) addMesh(boxGeo(1.9, 0.025, 0.025), MT.metal(), -14, g0(-14, 58) + 1.25 + i * 0.5, 58, { cast: false }); for (let i = 0; i < 4; i++) addMesh(boxGeo(0.02, 0.02, 1.2), MT.metal(), -15 + i * 0.06, g0(-15, 57) + 0.3 + i * 0.26, 57.45, { rot: [0.2, 0.25, 0], cast: false });
   for (const [x, z, a] of [[-5, 58, 0], [5, 58, 0], [70, -6, 1], [70, -18, 1], [-70, 4, 1], [-70, 16, 1]]) addBox(x, g0(x, z), z, 0.45, 3.4, 0.45, MT.concrete(), { tile: 1.5 });
   /* the hall and its lit room at the east end */
-  const [hx, hz, hw, hd] = WFM.hall; room(hx, hz, hw, hd, 9, [{ side: 's', at: -12, w: 4, y1: 4 }, { side: 'w', at: 6, w: 3, y1: 3.2 }, { side: 'n', at: 14, w: 3, y1: 3.2 }], { mat: MT.brick(), roofMat: MT.rust(), floor: true, tile: 3 });
+  const [hx, hz, hw, hd] = WFM.hall; room(hx, hz, hw, hd, 9, [{ side: 's', at: -12, w: 4, y1: 4 }, { side: 'w', at: 6, w: 3, y1: 3.2 }, { side: 'n', at: WFO.hole[0] - hx, w: 2.6, y1: 3 }, { side: 'n', at: 14, w: 3, y1: 3.2 }], { mat: MT.brick(), roofMat: MT.rust(), floor: true, tile: 3 });
   for (let i = 0; i < 8; i++) { const x = -9 + i * 5.4; if (Math.abs(x + 2) < 2.6) continue; addMesh(boxGeo(2.6, 1.5, 0.06), basicMat(i % 3 === 1 ? 'wfWinL' : 'wfWinD', i % 3 === 1 ? 0xb98a48 : 0x0e1318), x, 6.6, hz + hd / 2 + 0.15, { cast: false }); addMesh(boxGeo(2.8, 0.12, 0.3), MT.snowM(), x, 5.82, hz + hd / 2 + 0.2, { cast: false }); for (const s of [-0.65, 0, 0.65]) addMesh(boxGeo(0.06, 1.5, 0.08), MT.metal(), x + s, 6.6, hz + hd / 2 + 0.17, { cast: false }); }
-  wfHall();
+  wfHall(); wfOutside();
   /* round it: two brick sheds, a store, the office block, the chimney, a gantry crane over the yard's east side */
   room(-42, -52, 18, 14, 6, [{ side: 'e', at: 0, w: 3, y1: 3.4 }, { side: 'n', at: 0, w: 2, y1: 2.6 }], { mat: MT.brick(), roofMat: MT.rust(), tile: 3 }); room(-44, 28, 16, 12, 6, [{ side: 'e', at: 0, w: 3, y1: 3.4 }], { mat: MT.brick(), roofMat: MT.rust(), tile: 3 }); room(48, 28, 14, 12, 5, [{ side: 'w', at: 0, w: 3, y1: 3.4 }], { mat: MT.concrete(), roofMat: MT.rust() });
   fixedDice('wolfFactory', () => building(52, -60, 16, 14, 14, { hue: 30, lit: 0, broken: 0.6 })); addMesh(new THREE.CylinderGeometry(1.4, 2, 34, 14), MT.brick(), -55, 17, -70); addCollider(-57, 0, -72, -53, 34, -68, {}); for (const y of [30, 32.4]) addMesh(new THREE.CylinderGeometry(1.62, 1.66, 0.4, 14), MT.concreteD(), -55, y, -70);

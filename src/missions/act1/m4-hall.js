@@ -76,7 +76,7 @@ function wfCrew(cp) {
 }
 /* the welder's arc: on for a couple of seconds, off for a breath; the light in the whole hall jumps with it */
 function wfWeld() {
-  const at = v3(8.62, 0.72, -30.6), h = new THREE.Object3D(); h.position.set(8.9, 1.1, -30.9); G.world.add(h); const l = hostLamp(h, 0x9fc4ff, 0, 24, 1.3, 0, 0, 0), gl = glow(at.x, at.y, at.z, 0xbfd8ff, 1.5); let t = 1.2, on = false; WF.weldOn = false;
+  const at = v3(8.62, 0.72, -30.6), h = new THREE.Object3D(); h.position.set(8.9, 1.1, -30.9); G.world.add(h); (WFM.hosts = WFM.hosts || []).push(h); const l = hostLamp(h, 0x9fc4ff, 0, 24, 1.3, 0, 0, 0), gl = glow(at.x, at.y, at.z, 0xbfd8ff, 1.5); let t = 1.2, on = false; WF.weldOn = false;
   G.updaters.push((dt) => { if (!WF || !WF.hall) { l.userData.I = 0; gl.visible = false; return true; } const live = WF.hall.weld.a.alive; if ((t -= dt) < 0) { on = !on && live; t = on ? rand(2.4, 3.1) : rand(1.3, 1.9); } WF.weldOn = on; const f = on ? 0.55 + Math.random() * 0.75 : 0; l.userData.I = 30 * f; gl.visible = on; gl.scale.setScalar(0.9 + f * 1.2); if (!on) return;
     if (Math.random() < dt * 40) particle({ add: true, x: at.x, y: at.y, z: at.z, vx: rand(-0.4, 2.2), vy: rand(0.2, 2.4), vz: rand(-1.4, 1.4), life: rand(0.3, 0.8), size: 0.035, size1: 0.01, alpha: 1, grav: 7, color: [1, 0.8, 0.45] });
     if (AU.ctx && G.time - (WF.wsT || 0) > 0.09) { WF.wsT = G.time; const s = spatial(at, 9); noiseBurst({ dur: 0.12, f: rand(1700, 2600), type: 'bandpass', q: 0.7, gain: 0.34 * s.g, pan: s.pan, wet: 0.12 }); tone({ dur: 0.12, f: 100, type: 'sawtooth', gain: 0.03 * s.g, pan: s.pan }); } });

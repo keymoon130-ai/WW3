@@ -1,6 +1,6 @@
 /* ========== MISSION 4 「늑대의 이름」: three Marines (에단 콜, 로페즈, 레예스) ==========
    stage 1 of the remake (2026-12-25): the ridge, the snow under the searchlights, under the KamAZ column, three men at once.
-   stage 2: the hall, the colonel through the boards, his desk (m4-hall.js). The way out (phase 4) still waits for stage 3;
+   stage 2: the hall, the colonel through the boards, his desk (m4-hall.js). stage 3: the way out (m4-out.js);
    the map is in m4-world.js, the sneaking in m4-sneak.js, the take and the paper in m4-take.js */
 const WF_LO = '로페즈 중위', WF_RE = '레예스 상병';
 /* where everybody is when a phase (and its checkpoint) begins: used for a retry; played through, they walk there */
@@ -29,13 +29,12 @@ defMission({
   id: 'm4', act: '1막 · 국경 붕괴', num: '미션 3', title: '늑대의 이름', stealth: true, allyStyle: 'usmc', foe: 'ru', noChatter: true,
   dateText: '2032년 1월 5일 02:10', dateShort: '2032.01.05', place: '무산 인근 · 적 전방 지휘소 (폐공장)', placeShort: '적 전방 지휘소', who: '에단 콜 하사 · 미 해병대 선발대', whoShort: '에단 콜',
   env: Object.assign({}, ENV.nightSnow, { snow: 1.5, wind: 6, stars: false, exposure: 1.1, viewDist: 28, fogD: 0.0072, fog: 0x141a23, hemi: [0x6b7c9c, 0x232a36, 0.62], sun: [0x8494b8, 0.34], windSnd: 0.9 }),
-  loadout: { weapons: ['usrifleSD', 'pistol'], nades: 2 }, bounds: [-90, -100, 90, 172], nades: false,
+  loadout: { weapons: ['usrifleSD', 'pistol'], nades: 2 }, bounds: [-90, -178, 90, 172], nades: false,
   build(S) {
-    buildFactory(); ghSelf(); if (G.phaseI < 4) wfSet(S); else truckProp(0, 8.8, Math.PI, 0x5c6156);
-    if (G.phaseI > 3) for (const [x, z, k, y] of [[2, -47.4, 0, 0.3], [14, -41.4, 1, 1.2], [20.6, -30.2, 0, 0.6], [28, -33, 2, 1.4]]) enemy(x, z, { tag: 'g', view: 16, kind: k === 1 ? 'heavy' : k === 2 ? 'officer' : 'rifle', yaw: y }).o.old = true;
+    buildFactory(); ghSelf(); if (G.phaseI < 4) wfSet(S);
     for (const p of [[[-20, -58], [30, -58]], [[56, -28], [56, -46]]]) enemy(p[0][0], p[0][1], { patrol: p, tag: 'g', view: 20 }).o.old = true;
-    if (G.phaseI > 3) { const c = [21, -34]; for (const [key, name, dx, dz, kind] of [['lopez', WF_LO, 0.6, -1.4], ['reyes', WF_RE, -1.2, 1.3, 'heavy']]) { const a = ally(c[0] + dx, c[1] + dz, { hero: true, style: 'usmc', kind }); a.name = name; ghWear(a.m); S.sq[key] = a; } }
-    S.paper = G.phaseI < 4 ? wfPaper() : null;
+    if (G.phaseI > 3) { const c = [23, -34]; for (const [key, name, dx, dz, kind] of [['lopez', WF_LO, 0.4, 0.9], ['reyes', WF_RE, -0.5, -0.4, 'heavy']]) { const a = ally(c[0] + dx, c[1] + dz, { hero: true, style: 'usmc', kind }); a.name = name; ghWear(a.m); S.sq[key] = a; } }
+    S.paper = wfPaper(); wfChReady(S.paper.map); WFM.hosts = []; WFO.bmps = null;
     /* the division's banner over the hall door: a grey wolf's head on red */
     { const t = canvasTex(256, 256, (g, w, h) => { g.fillStyle = '#7a1414'; g.fillRect(0, 0, w, h); g.fillStyle = '#d8d4c8'; g.beginPath(); g.moveTo(70, 70); g.lineTo(100, 120); g.lineTo(156, 120); g.lineTo(186, 70); g.lineTo(175, 150); g.lineTo(128, 210); g.lineTo(81, 150); g.closePath(); g.fill(); g.fillStyle = '#7a1414'; g.fillRect(104, 140, 14, 8); g.fillRect(138, 140, 14, 8); g.fillStyle = '#d8d4c8'; g.font = 'bold 24px serif'; g.fillText('III', 112, 245); });
       const pl = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.7), new THREE.MeshStandardMaterial({ map: t, side: THREE.DoubleSide, roughness: 0.9 })); pl.position.set(-6.2, G.groundAt(-6, -26) + 3.4, -25.84); G.world.add(pl); }
@@ -115,7 +114,7 @@ defMission({
       setup(S) { S.player(S.wfAt[0], S.wfAt[1], S.cpGet() ? 0 : -Math.PI / 2); P.crouchOn = true; P.crouch = 1; G.beatFov = 0; wfLamps(true); S.nvg(true); WF.slow = 0.95; },
       async run(S) {
         const lo = WF.mates.lopez, re = WF.mates.reyes, H = WF.hall, cp = S.cpGet(), alive = (g) => g && g.a.alive && !g.body && WF.guards.includes(g); P.noSprint = true; WF.flat = false; WF.auto = false; WF.keen = 1; WF.dark.push([-10.8, -40.4, 3.4], [-12, -34, 2.6]); lo.stand = re.stand = false;
-        for (const L of WF.lights) if (L.hl) G.world.remove(L.lamp); G.world.remove(WF.drumAt); await S.until(() => (G.spareLamps || []).length >= 3); wfWeld(); { const o = WF.bulkO = new THREE.Object3D(); o.position.set(WFH.bulk[0], WFH.bulk[1] - 0.3, -50.9); G.world.add(o); WF.bulkL = hostLamp(o, 0xffd29a, 15, 27, 1.25, 0, 0, 0); } { const o = new THREE.Object3D(); o.position.set(26.3, 2.3, -35.4); G.world.add(o); hostLamp(o, 0xffd09a, 11, 10, 1.4, 0, 0, 0); }
+        for (const L of WF.lights) if (L.hl) G.world.remove(L.lamp); G.world.remove(WF.drumAt); await S.until(() => (G.spareLamps || []).length >= 3); wfWeld(); { const o = WF.bulkO = new THREE.Object3D(); o.position.set(WFH.bulk[0], WFH.bulk[1] - 0.3, -50.9); G.world.add(o); WFM.hosts.push(o); WF.bulkL = hostLamp(o, 0xffd29a, 15, 27, 1.25, 0, 0, 0); } { const o = new THREE.Object3D(); o.position.set(26.3, 2.3, -35.4); G.world.add(o); WFM.hosts.push(o); hostLamp(o, 0xffd09a, 11, 10, 1.4, 0, 0, 0); }
         if (!cp) {
           let un = wfFollow(S, '로페즈 중위를 따라 공장 안으로'); wfGo(re, [[-13.4, -33, { sp: 2 }], [-11.2, -34.2], [-10.9, -37.2]], { wait: 99 }); await wfGo(lo, [[-12.8, -33.2, { sp: 2 }], [-10.8, -34.6], [-11.2, -40.4]], { wait: 7 }); await S.until(() => wfNear(lo, 4.5)); un();
           /* one shot, up at the catwalk, and the arc covers the fall */
@@ -141,19 +140,14 @@ defMission({
       },
     },
     {
-      /* out (stage 3 rebuilds this) */
-      setup(S) { S.player(24, -35, Math.PI / 2); S.nvg(true); },
-      async run(S) {
-        wfEnd(); for (const k of ['lopez', 'reyes']) { S.sq[k].noShoot = false; S.sq[k].ignored = false; S.sq[k].hold = false; } P.speedMul = 1; P.noSprint = false; await S.wait(0.5);
-        const alarm = S.every(1.2, () => { tone({ dur: 0.6, f: 620, f2: 880, type: 'square', gain: 0.05, wet: 0.5 }); });
-        for (let i = 0; i < 4; i++) S.later(i * 2, () => { const p = v3([-30, 24, -6, 36][i], 50, [10, -4, 30, 20][i]); let t = 0; G.updaters.push((dt) => { t += dt; p.y -= dt * 1.5; FX.flare(p); flashLight(p, 0xff4030, 40, 90, 0.08); return t > 14; }); });
-        S.hint('조명탄 아래에서는 야간투시경을 끄는 게 좋아요', 5); alertEnemies(300); await S.say(WF_LO, '레예스, 아까 그 트럭! 콜은 나랑 서쪽 문으로!', { dur: 2.8 });
-        const re = S.sq.reyes; re.follow = null; re.leading = false; re.leadSpeed = 5.5; re.hold = true; re.goal = v3(-2, 0, -22); S.later(6, () => { if (hiddenFromView(re.pos)) re.remove(); else S.later(3, () => re.remove()); });
-        S.later(3, () => S.wave({ n: 6, from: [[0, 56], [40, 56]], to: [[-20, 0], [-40, 10]], tag: 'x', interval: 0.8 })); S.later(14, () => S.wave({ n: 5, from: [[60, -80], [-40, -85]], to: [[-50, 10]], tag: 'x', interval: 0.8, heavy: 0.2 }));
-        await S.lead('lopez', [[17, -34, { run: true }], [4, -36.6, { run: true }], [-9, -34, { run: true }], [-15, -32.5, { run: true }], [-26, -16, { run: true }], [-44, 8, { run: true }], [-61, 10, { say: [WF_LO, '문이 잠겼다! 레예스, 어디야!'], bg: true }]], { label: '로페즈 중위를 따라 서쪽 문으로', call: '콜! 이쪽이다!', waitDist: 16 });
-        S.stop(alarm); await S.radio(WF_RE, '비켜요! 문 뚫습니다!'); const tr = new Vehicle('truck', -110, 10, { team: 'enemy', armed: false, invuln: true, yieldPeople: false, yaw: -Math.PI / 2, path: [[-72, 10], [-66, 10]].map(([x, z]) => v3(x, 0, z)), speed: 14 }); tr.hurt = () => {};
-        S.later(0.4, () => { explode(v3(-70, 1, 10), { noPlayer: true, dmg: 0, size: 0.6 }); }); await S.until(() => tr.pi >= 2 || tr.pos.x > -68); await S.wait(0.6); tr.path = null; tr.speed = 0; tr.vel && tr.vel.set && tr.vel.set(0, 0, 0); S.obj('트럭에 탑승', [-66, 10]); await S.reach(tr.pos, 8); await S.fade(1, 0.8); await S.say(WF_LO, '문서는? …좋아. 밟아!', { dur: 2 }); S.nvg(false);
-      },
+      /* the alarm, the wall, the slope (m4-out.js) */
+      setup(S) { if (!WF || Math.hypot(P.pos.x - 25, P.pos.z + 34.5) > 12) S.player(24, -34.4, Math.PI / 2); S.nvg(true); },
+      run: wfBreakout,
+    },
+    {
+      /* the CH-47 on the ridge */
+      setup(S) { if (!WFO.bmps) { S.player(-3, -157, 0); [[S.sq.lopez, -7.2, -155.4], [S.sq.reyes, 0.4, -147.6]].forEach(([a, x, z]) => { a.pos.set(x, G.groundAt(x, z), z); a.home = a.pos.clone(); a.lastPos.copy(a.pos); }); } S.nvg(true); G.nvg = false; },
+      run: wfPickup,
     },
   ],
 });
