@@ -11,9 +11,9 @@ function wfHeart(on) { if (WF.deaf === on) return; WF.deaf = on; duckSfx(on ? 0.
   G.updaters.push((dt) => { if (WF !== w || !w.deaf) return true; if ((t -= dt) > 0) return; t = 0.52; if (AU.ctx) { tone({ dur: 0.13, f: 58, f2: 40, gain: 0.6, wet: 0, dest: AU.out }); tone({ t: 0.17, dur: 0.12, f: 50, f2: 36, gain: 0.42, wet: 0, dest: AU.out }); } }); }
 /* ---- a man ---- */
 function wfSpot(g) {
-  const a = g.a, first = !WF.told; WF.told = true; WF.alarm = { g, t: G.time, win: WF_WIN }; a.state = 'combat'; a.alertT = G.time; a.flinch = 1; P.ghost = true; wfHeart(true);
+  const a = g.a, first = !WF.told, late = WF.watched && WF.luck; WF.told = true; WF.alarm = { g, t: G.time, win: late ? 1.4 : WF_WIN }; a.state = 'combat'; a.alertT = G.time; a.flinch = 1; P.ghost = true; wfHeart(true);
   if (HANDS.mode === 'crawl' && !WF.busy) handsSet(null);
-  hint(first ? '<b>들켰어요!</b> 무전기를 켜기 전에 쏘세요' : '무전기를 켜기 전에 쏘세요', 2.6);
+  hint(late ? '<b>들켰어요!</b>' : first ? '<b>들켰어요!</b> 무전기를 켜기 전에 쏘세요' : '무전기를 켜기 전에 쏘세요', 2.6);
   /* our eyes go to him, half of the way; the aiming is ours */
   const c = a.chest(v3()), dy = angDiff(P.yaw, wfDir(c.x - P.pos.x, c.z - P.pos.z)), dp = Math.atan2(c.y - P.eyePos.y, Math.hypot(c.x - P.pos.x, c.z - P.pos.z)) - P.pitch; let k0 = 0;
   if (!P.locked && !P.yawLim) WF.S.tween(0.45, (k) => { P.yaw += dy * 0.75 * (k - k0); P.pitch += dp * 0.75 * (k - k0); k0 = k; });
@@ -31,8 +31,33 @@ function wfSpotPose(g, dt) {
 function wfAlarmTick() {
   const A = WF.alarm; if (!A || WF.over) return;
   if (!A.g.a.alive) { WF.alarm = null; wfHeart(false); hud.hint.classList.remove('on'); return; }
-  if (!A.cov && G.time - A.t > 1.7 && G.time - (WF.covT ?? -99) > 25) { A.cov = 1; const w = Object.values(WF.mates).find((q) => !q.fix && !q.aim && Math.hypot(q.a.pos.x - A.g.a.pos.x, q.a.pos.z - A.g.a.pos.z) < 32 && hasLOS(q.a.pos.clone().setY(q.a.pos.y + (q.prone ? 0.45 : 1.1)), A.g.a.chest(v3()))); if (w) { WF.covT = G.time; wfShoot(w, A.g); subtitle(w.key === 'lopez' ? '로페즈 중위' : '레예스 상병', '(속삭임) …내가 잡았다. 한 번뿐이야.', 2.2); return; } }
+  if (!A.cov && !(WF.watched && WF.luck) && G.time - A.t > 1.7 && G.time - (WF.covT ?? -99) > 25) { A.cov = 1; const w = Object.values(WF.mates).find((q) => !q.fix && !q.aim && Math.hypot(q.a.pos.x - A.g.a.pos.x, q.a.pos.z - A.g.a.pos.z) < 32 && hasLOS(q.a.pos.clone().setY(q.a.pos.y + (q.prone ? 0.45 : 1.1)), A.g.a.chest(v3()))); if (w) { WF.covT = G.time; wfShoot(w, A.g); subtitle(w.key === 'lopez' ? '로페즈 중위' : '레예스 상병', '(속삭임) …내가 잡았다. 한 번뿐이야.', 2.2); return; } }
   if (G.time - A.t > A.win) wfBust(A.g);
+}
+/* ---- the drivers ----
+   while the column stands in the yard (WF.watched) there is a man in every cab with the whole lane in front of him and in his mirrors: a
+   sentry who drops is seen, however quiet the rifle was. Once, and only for a man who had already made us out, the driver is looking elsewhere. */
+function wfDown(g) {
+  const w = WF; if (w.over || w.downSeen || !wfReal() || g.lamp || g === w.pa || g === w.pb) return;
+  if (w.alarm && w.alarm.g === g && !w.luck) { w.luck = true; g.a.o.old = true; w.S.later(1.1, () => WF === w && !w.over && subtitle('로페즈 중위', '(속삭임) …운전병이 딴 데를 보고 있었다. 두 번은 없어.', 2.8)); return; }
+  wfCabSees(g.a.pos, '어이! 저기 사람이 쓰러졌다! 경보!', '쓰러진 병사를 트럭 운전병이 봤어요. 여기서는 쏘지 말고 트럭 밑에 숨어 지나가세요.');
+}
+function wfCabSees(at, cry, why) {
+  const w = WF, S = w.S; if (w.downSeen || w.over) return; w.downSeen = true; w.failLine = why;
+  const T = w.trucks.filter((t) => !t.gone).sort((p, q) => p.v.pos.distanceTo(at) - q.v.pos.distanceTo(at))[0], p = T ? T.v.pos : at; wfHeart(true);
+  S.later(0.55, () => { if (WF !== w || w.over) return; if (T) for (const i of [0, 1, 4]) T.gl[i].visible = true; subtitle('러시아 운전병', cry, 2); SFX.shout(p);
+    if (AU.ctx) { const s = spatial(p, 26), k = Math.max(0.3, s.g); for (const [t, d] of [[0.1, 0.28], [0.5, 1.5]]) for (const f of [233, 294, 349]) tone({ t, dur: d, f, type: 'sawtooth', gain: 0.13 * k, att: 0.03, pan: s.pan, wet: 0.35 }); } });
+  S.later(1.7, () => { if (WF !== w || w.over) return; const U = wfUnder(P.pos), d = (g) => Math.hypot(g.a.pos.x - P.pos.x, g.a.pos.z - P.pos.z); let g = null;
+    if (U && U.u < 0.1) { g = [w.k, w.n, w.d].filter((q) => q.a.alive && d(q) < 16).sort((q, r) => d(q) - d(r))[0]; if (!g) { const q = wfPosts(1, 8, 13, 1)[0]; if (q && Math.hypot(q.s.x - P.pos.x, q.s.z - P.pos.z) < 17) g = wfGuard(q.s.x, q.s.z, { hush: false, blind: true }); } if (g) w.alarm = { g, t: G.time, win: WF_WIN }; }
+    wfBust(g); });
+}
+/* and we ourselves, out in the lane beside the trucks instead of under them */
+function wfCabs(dt) {
+  const w = WF, p = P.pos; if (!w.watched || w.busy || w.downSeen || !wfReal() || w.trucks.some((T) => T.i === 2 && T.goal !== null)) return;
+  if (!w.checked) { w.checked = true; const b = [w.k, w.n, w.d].find((g) => !g.a.alive && !g.a.o.old); if (b) { wfDown(b); return; } } /* put down before the column came in: the drivers find him */
+  const out = p.z > 2 && p.z < 43.5 && Math.abs(p.x) > 2.3 && Math.abs(p.x) < 16; w.out = clamp((w.out || 0) + (out ? dt * (P.prone > 0.6 ? 1 : 1.8) : -dt), 0, 9);
+  if (w.out > 1.2 && G.time - (w.outT ?? -9) > 6) { w.outT = G.time; hint('운전병 거울에 보여요 — <b>트럭 밑으로</b>', 3); }
+  if (w.out > 4.5) wfCabSees(p, '저기 바닥에 뭐가 기어간다! 경보!', '트럭 운전병이 봤어요. 트럭 밑으로 숨어서 지나가세요.');
 }
 /* ---- a light ---- */
 function wfHunt(L) { if (WF.hunt || WF.over || L.hk > 0.2) return; WF.hunt = L; L.hunt = { t: 0, mv: 0, on: 0, x: P.pos.x, z: P.pos.z }; wfHeart(true); hint('빛이 돌아와요 — <b>완전히 멈추세요</b>', 3); const lo = WF.mates.lopez; if (lo && !lo.fix) wfSig(lo, 'fist', '움직이지 마!', { dur: 1.6 }); }
@@ -48,7 +73,7 @@ function wfHuntTick(L, dt) {
 function wfHuntEnd(L) { L.hunt = null; WF.hunt = null; L.op.a.sus = 0; if (!WF.alarm && !WF.over) wfHeart(false); }
 /* ================= too late ================= */
 async function wfBust(g, L) {
-  if (WF.over) return; const S = WF.S, w = WF; WF.over = true; S.obj(''); G.objPos = null; S.obj = S.hint = () => {}; /* the run goes on under it for these seconds: it says nothing more */ document.body.classList.add('caught'); P.noFire = true; K.Space = false; const T = g && wfUnder(P.pos), at = P.pos, kind = T && T.u < 0.1 && Math.hypot(g.a.pos.x - at.x, g.a.pos.z - at.z) < 8 ? 'truck' : at.z > 57 && G.phaseI === 0 ? 'snow' : G.phaseI < 3 || at.x < -12.3 ? 'yard' : at.x > 21.6 && at.z > -47.2 && at.z < -30.8 ? 'door' : 'hall';
+  if (WF.over) return; const S = WF.S, w = WF; WF.over = true; S.obj(''); G.objPos = null; S.obj = S.hint = () => {}; /* the run goes on under it for these seconds: it says nothing more */ document.body.classList.add('caught'); P.noFire = true; K.Space = false; const T = g && wfUnder(P.pos), at = P.pos, kind = T && T.u < 0.1 && Math.hypot(g.a.pos.x - at.x, g.a.pos.z - at.z) < (WF.downSeen ? 18 : 8) ? 'truck' : at.z > 57 && G.phaseI === 0 ? 'snow' : G.phaseI < 3 || at.x < -12.3 ? 'yard' : at.x > 21.6 && at.z > -47.2 && at.z < -30.8 ? 'door' : 'hall';
   const key = kind + G.phaseI, short = !!WF_SEEN[key]; WF_SEEN[key] = true; const E = { S: { ...S }, short, done: false }; S.wait = S.until = S.say = S.use = S.reach = S.tween = () => new Promise(() => {}); /* and it goes no further: whoever was in the middle of a line stops there */
   hint('<kbd>Space</kbd> 넘기기', 6); G.updaters.push(() => { if (WF !== w || E.done) return true; if (K.Space) { E.done = true; wfBustEnd(E); return true; } });
   if (kind === 'snow') await wfEndSnow(E, g, L || w.lights[0]); else if (kind === 'truck') await wfEndTruck(E, g, T); else await (kind === 'yard' ? wfEndYard : kind === 'hall' ? wfEndHall : wfEndDoor)(E, g);

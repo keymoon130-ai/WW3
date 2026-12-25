@@ -32,15 +32,17 @@ function wfGo(w, pts, o = {}) { w.path = pts; w.i = 0; w.wait4 = o.wait ?? 8.5; 
 /* a hand signal, with what it means in the caption (he says nothing). kind: fist, wait, point, two, go, drop */
 function wfSig(w, kind, text, o = {}) { if (WF.over) return WF.S.wait(o.dur || 2.2); w.sig = { kind, t: 0, dur: o.dur || 2.2, at: o.at ? v3(o.at[0], o.at[1] ?? 1, o.at[2]) : null }; if (text) subtitle(WF_SAY, text, (o.dur || 2.2) + 0.6); return WF.S.wait(o.dur || 2.2); }
 const _wA = v3(), _wB = v3();
+/* how far along what is left of his way we are (metres from where he is now): 0 = behind him, more = we have gone on ahead */
+function wfAhead(w) { let x = w.a.pos.x, z = w.a.pos.z, s = 0, best = 1e9, at = 0, end = false; for (let i = w.i; i < w.path.length; i++) { const [qx, qz] = w.path[i], ex = qx - x, ez = qz - z, l = Math.hypot(ex, ez) || 1e-6, k = clamp(((P.pos.x - x) * ex + (P.pos.z - z) * ez) / (l * l), 0, 1), d = Math.hypot(x + ex * k - P.pos.x, z + ez * k - P.pos.z); if (d < best - 0.05) { best = d; at = s + k * l; end = k === 1 && i === w.path.length - 1; } s += l; x = qx; z = qz; } return end ? at + best : at; /* past the end of it counts as well */ }
 function wfMateTick(w, dt) {
   const a = w.a, m = a.m, f = w.f; let tgt = 0;
   if (w.fix) { w.fix(w, dt); return; } /* a scene has him by the hands (choke, drag) */
   if (w.path) { const p = w.path[w.i]; if (!p) w.path = null; else {
     const o = p[2] || {}, dx = p[0] - a.pos.x, dz = p[1] - a.pos.z, d = Math.hypot(dx, dz); if (o.prone !== undefined) w.prone = o.prone;
-    const pd = Math.hypot(P.pos.x - a.pos.x, P.pos.z - a.pos.z), nx = (p[0] - P.pos.x), nz = (p[1] - P.pos.z), behind = pd > w.wait4 && Math.hypot(nx, nz) > d;
+    const pd = Math.hypot(P.pos.x - a.pos.x, P.pos.z - a.pos.z), ah = pd > 4 ? wfAhead(w) : 0, behind = pd > w.wait4 && ah < 1; w.haste = damp(w.haste || 1, ah > 3.5 ? 1.45 : 1, 2, dt); /* we are on ahead: he hurries after us */
     if (d < 0.35) { w.i++; if (w.i >= w.path.length) w.path = null; }
     else { const want = wfDir(dx, dz), off = Math.abs(angDiff(a.yaw, want)); a.yaw = wfLerpA(a.yaw, want, 1 - Math.exp(-(w.prone ? 2.6 : 5) * dt)); const setting = w.prone ? f.c.rx > -1.2 : f.c.rx < -0.25;
-      if (!behind && !w.hold && !(WF.auto && wfHush(a.pos)) && off < 0.8 && !setting) tgt = Math.min(w.prone ? o.sp || 1.5 : o.sp || 2.5, 0.5 + d * 1.6); } } }
+      if (!behind && !w.hold && !(WF.auto && wfHush(a.pos)) && off < 0.8 && !setting) tgt = Math.min((w.prone ? o.sp || 1.5 : o.sp || 2.5) * w.haste, 0.5 + d * 1.6); } } }
   else if (w.aim) { const q = w.aim.a.pos; a.yaw = wfLerpA(a.yaw, wfDir(q.x - a.pos.x, q.z - a.pos.z), 1 - Math.exp(-4 * dt)); if (!w.aim.a.alive) w.aim = null; }
   else if (w.yaw !== undefined) a.yaw = wfLerpA(a.yaw, w.yaw, 1 - Math.exp(-3 * dt));
   w.v = damp(w.v, tgt, tgt > w.v ? 3.5 : 6, dt); if (w.v < 0.03) w.v = 0; a.pos.x -= Math.sin(a.yaw) * w.v * dt; a.pos.z -= Math.cos(a.yaw) * w.v * dt; a.pos.y = damp(a.pos.y, G.groundAt(a.pos.x, a.pos.z), 14, dt);
@@ -81,7 +83,7 @@ function wfGuard(x, z, o = {}) {
   const a = enemy(x, z, { yaw: o.yaw || 0, tag: 'wf', passive: true, unarmed: !!o.unarmed, hp: 30, view: 26 }), g = { a, o, pts: o.pts || null, i: 0, wait: 0, v: 0, sp: o.sp || 1.3, act: o.act || null, yaw0: o.yaw || 0, R: o.R || 24, cone: o.cone || 1.05, ph: rand(0, 6), hl: v3(-0.24, 0, -0.06), hr: v3(0.24, 0, -0.06), stepD: 0, fx: [] };
   a.puppet = (q, dt) => wfGuardTick(g, dt); a.tier = 'wf';
   if (o.torch) { const l = glow(0.16, 1.12, -0.42, 0xfff2d0, 0.7, a.m.root), p = new THREE.Mesh(vg('wftorch', () => new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 2)), wfPoolMat().clone()); p.material.color.set(0xe8dcc0); p.material.opacity = 0.62; p.position.set(0, 0.07, -4.6); a.m.root.add(p); (G.noAO = G.noAO || []).push(p); g.torch = p; g.fx.push(l, p); }
-  a.o.onDeath = () => { for (const q of g.fx) q.visible = false; if (g.butt) g.butt.visible = false; if (WF && g.limp) WF.S.later(0, () => { if (WF) wfFall(g); }); };
+  a.o.onDeath = () => { for (const q of g.fx) q.visible = false; if (g.butt) g.butt.visible = false; if (WF && WF.watched) wfDown(g); if (WF && g.limp) WF.S.later(0, () => { if (WF) wfFall(g); }); };
   if (o.y !== undefined) a.pos.y = o.y; WF.guards.push(g); return g;
 }
 function wfRoute(g, pts, o = {}) { g.pts = pts; g.i = 0; g.wait = 0; g.loop = !!o.loop; if (o.sp) g.sp = o.sp; return WF.S.until(() => g.pts !== pts || !g.a.alive); }
@@ -117,7 +119,7 @@ function wfDrag(b, hx, hz, dt) { const L = 1.42; let dx = b.root.x - hx, dz = b.
 /* ---- what they notice ---- */
 const wfUnder = (p) => WF.trucks.find((T) => Math.abs(p.x - T.v.pos.x) < 1.75 && Math.abs(p.z - T.v.pos.z) < 5.6 && Math.abs(Math.sin(T.v.yaw)) < 0.2);
 /* is it a moment to lie still at p: a searchlight about to pass, or a sentry close by */
-function wfHush(p) { for (const L of WF.lights) if (Math.hypot(L.c.x - p.x, L.c.z - p.z) < ((L.vx || 0) * (p.x - L.c.x) >= 0 ? 8.5 : 5.2)) return 'light'; /* coming on: down early. Going away: up as soon as it is past */ for (const g of WF.guards) if (g.a.alive && g.o.hush !== false && Math.hypot(g.a.pos.x - p.x, g.a.pos.z - p.z) < (g.o.hushR || 9)) return 'man'; return null; }
+function wfHush(p) { for (const L of WF.lights) if (op0(L) && Math.hypot(L.c.x - p.x, L.c.z - p.z) < ((L.vx || 0) * (p.x - L.c.x) >= 0 ? 8.5 : 5.2)) return 'light'; /* coming on: down early. Going away: up as soon as it is past */ for (const g of WF.guards) if (g.a.alive && g.o.hush !== false && Math.hypot(g.a.pos.x - p.x, g.a.pos.z - p.z) < (g.o.hushR || 9)) return 'man'; return null; }
 function wfNotice(g, k, p) { const a = g.a; a.sus = clamp((a.sus || 0) + k, 0, 1); a.susT = G.time; (a.susPos = a.susPos || v3()).copy(p || P.pos); if (a.sus >= 1 && !WF.alarm && !WF.over && wfReal()) { if (g.lamp) wfHunt(g.lamp); else wfSpot(g); } }
 function wfSee(dt) {
   const v = P.speed || 0, pr = P.prone > 0.6, und = wfUnder(P.pos), eye = _wA, dark = WF.dark.some((d) => Math.hypot(d[0] - P.pos.x, d[1] - P.pos.z) < d[2]), shot = G.time - (G.pShotT ?? -9) < dt * 1.5, loud = shot && !curW().quiet;
@@ -131,7 +133,7 @@ function wfSee(dt) {
     if (!g.o.deaf) for (const b of G.actors) { if (b.alive || b.team !== 'enemy' || b.o.old) continue; const fresh = G.time - (b.diedAt ?? -9) < 1, w = b === g.saw; if (Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) < (w ? 20 : fresh ? 15 : 7) * (WF.black ? 0.5 : 1) && Math.abs(angDiff(a.yaw, wfDir(b.pos.x - a.pos.x, b.pos.z - a.pos.z))) < g.cone && hasLOS(a.eye(eye), v3(b.pos.x, b.pos.y + 0.4, b.pos.z))) { g.saw = b; wfNotice(g, dt * 0.45, b.pos); r = -1; break; } }
     if (r > 0) wfNotice(g, r * dt); else if (r === 0) a.sus = Math.max(0, (a.sus || 0) - dt * 0.3); }
   for (const L of WF.lights) { const g = L.op; if (!g.a.alive) continue; const d = Math.hypot(L.c.x - P.pos.x, L.c.z - P.pos.z); if (d < L.r && !und && !WF.busy && P.pos.z > 59) { if (v > 0.3 || !pr) wfNotice(g, dt * (pr ? 1.9 : 3)); } if (WF.hunt || L.hk > 0.2) g.a.sus = Math.min(g.a.sus, 0.5); }
-  wfAlarmTick();
+  wfCabs(dt); wfAlarmTick();
 }
 /* ---- the suppressed rifles ----
    ours says little past a few metres in this wind (nobody is roused by the shot, only by what he sees); wfShoot is one of our two firing once */
