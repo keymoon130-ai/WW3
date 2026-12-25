@@ -128,7 +128,8 @@ function updateHUD(dt) {
   // ally name under crosshair
   G.aimAlly = null;
   G.aimDead = null;
-  if (!G.cut) { camera.getWorldDirection(_d); for (const a of G.actors) { if (a.team !== 'ally') continue; if (!a.alive) { if (G.aimDead || !a.name) continue; const c = v3(a.pos.x, a.pos.y + 0.25, a.pos.z); const dv = c.sub(P.eyePos); const d = dv.length(); if (d < 9 && dv.normalize().dot(_d) > 1 - 0.35 / d) G.aimDead = a; continue; } const c = a.chest(v3()); const dv = c.sub(P.eyePos); const d = dv.length(); if (d > 40) continue; if (dv.normalize().dot(_d) > 1 - 0.18 / d) { G.aimAlly = a; break; } } }
+  if (!G.cut) { camera.getWorldDirection(_d); let best = 40; for (const a of G.actors) { if (a.team !== 'ally') continue; if (!a.alive) { if (G.aimDead || !a.name) continue; const c = v3(a.pos.x, a.pos.y + 0.25, a.pos.z); const dv = c.sub(P.eyePos); const d = dv.length(); if (d < 9 && dv.normalize().dot(_d) > 1 - 0.35 / d) G.aimDead = a; continue; } const c = a.chest(v3()); const dv = c.sub(P.eyePos); const d = dv.length(); if (d > 40) continue; const c0 = dv.normalize().dot(_d), q = d * 0.1 + d * Math.sqrt(Math.max(0, 1 - c0 * c0)); if (q < best && c0 > 1 - 0.18 / d) { best = q; G.aimAlly = a; } } /* the one in front and nearest the sight, not the first on the list */
+    for (const f of G.figs || []) { if (!f.m.root.visible || !f.m.root.parent) continue; const dv = f.m.torso.getWorldPosition(v3()).add(v3(0, 0.3, 0)).sub(P.eyePos), d = dv.length(), c0 = dv.normalize().dot(_d), q = d * 0.1 + d * Math.sqrt(Math.max(0, 1 - c0 * c0)); if (q < best && c0 > 1 - 0.18 / d) { best = q; G.aimAlly = f; } } } /* people a scene poses by hand: { m, name } */
   hud.ally.textContent = G.aimAlly ? (G.aimAlly.name || (G.allyStyle === 'usmc' ? '미 해병' : '아군')) : G.aimDead ? G.aimDead.name + ' (전사)' : '';
   hud.ally.classList.toggle('dead', !G.aimAlly && !!G.aimDead);
   // waypoint

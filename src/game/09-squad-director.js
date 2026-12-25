@@ -126,7 +126,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   document.body.classList.remove('cine');
   resetPlayer(m.loadout || {});
   P.bounds = m.bounds || null; P.yawLim = null; P.pitchLim = null; P.locked = false; P.hideVM = false; handsSet(null);
-  G.time = 0; G.timeScale = 1; G.airMode = false; G.navalShip = null; G.navalGun = null; G.bossMusic = null; G.musicMin = 0; G.noMusic = false; G.crowds = null; G.noChatter = !!m.noChatter; G.mInt = 0;
+  G.time = 0; G.timeScale = 1; G.airMode = false; G.navalShip = null; G.navalGun = null; G.bossMusic = null; G.musicMin = 0; G.noMusic = false; G.crowds = null; G.noChatter = !!m.noChatter; G.figs = null; G.mInt = 0;
   if (phase === 0) G.stats = { kills: 0, heads: 0, shots: 0, hits: 0, t0: 0 };
   const S = makeS(); G.S = S; S.missionCard = (delay = 0) => S.later(delay, () => { missionCard(S, m); }); // a mission's own moment for the title card
   const wkey = m.phases[phase].world || 'A'; G.worldKey = wkey;
