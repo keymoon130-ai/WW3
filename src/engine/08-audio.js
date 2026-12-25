@@ -2,20 +2,20 @@
 const AU = { ctx: null };
 function initAudio() {
   if (AU.ctx) { if (AU.ctx.state !== 'running') AU.ctx.resume(); return; }
-  const c = new (window.AudioContext || window.webkitAudioContext)(); AU.ctx = c;
+  const AC = window.AudioContext || window.webkitAudioContext; let c; try { c = new AC({ latencyHint: 0.035 }); } catch (e) { c = new AC(); } AU.ctx = c; /* a little slack: at the shortest buffer (0.01 s) a busy frame left real holes in the sound */
   AU.master = c.createGain(); AU.master.gain.value = SET.vol; AU.master.connect(c.destination);
   /* AU.hold: everything (effects and music) passes through it, so pausing can silence the whole game at once and un-pausing bring it back */
   AU.hold = c.createGain();
   /* the last stop before the speakers: peaks are held just under full scale (a beach full of blasts went 5 dB over and crackled). The trim takes back the make-up gain the node adds by itself */
   const lim = c.createDynamicsCompressor(), trim = c.createGain(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12; trim.gain.value = 0.77; AU.hold.connect(lim); lim.connect(trim); trim.connect(AU.master); AU.lim = trim;
-  const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.connect(AU.hold);
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -9; comp.knee.value = 10; comp.ratio.value = 2.5; comp.attack.value = 0.004; comp.release.value = 0.16; comp.connect(AU.hold); /* only a light hand on the sum: what is too loud is dealt with on its own bus (sfxBuses) */
   AU.out = comp;
-  AU.sfx = c.createGain(); AU.sfx.connect(comp);
+  AU.sfx = c.createGain(); AU.sfx.connect(comp); sfxBuses();
   AU.music = c.createGain(); AU.music.gain.value = SET.music * 0.5; AU.music.connect(AU.hold);
   // reverb
   const len = c.sampleRate * 2.2, ir = c.createBuffer(2, len, c.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
-  AU.rev = c.createConvolver(); AU.rev.buffer = ir; AU.revIn = c.createGain(); AU.revIn.gain.value = 0.35; AU.revIn.connect(AU.rev); AU.rev.connect(comp);
+  AU.rev = c.createConvolver(); AU.rev.buffer = ir; AU.revIn = c.createGain(); AU.revIn.gain.value = 0.35; AU.revIn.connect(AU.rev); AU.rev.connect(softTop(0.5, comp));
   // noise
   const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; AU.noise = nb;
   const bb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const bd = bb.getChannelData(0); let last = 0; for (let i = 0; i < bd.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = last * 3.5; } AU.brown = bb;
@@ -23,6 +23,15 @@ function initAudio() {
   gunSfxBuffers(); hurtSfxBuffers();
   startAmbience();
 }
+/* a ceiling without a clock: straight up to 60% of `top`, then bent over so it never passes it. A compressor turned everything down by 15 dB for a
+   quarter of a second at each blast, and the fight seemed to cut out; this only rounds the blast itself */
+function softTop(top, dest) {
+  const c = AU.ctx, i = c.createGain(), s = c.createWaveShaper(), R = 8, N = 4097, v = new Float32Array(N), a = top * 0.6; i.gain.value = 1 / R;
+  for (let k = 0; k < N; k++) { const x = (k / (N - 1) * 2 - 1) * R, m = Math.abs(x); v[k] = Math.sign(x) * (m < a ? m : a + (top - a) * Math.tanh((m - a) / (top - a) * 0.6)); }
+  s.curve = v; i.connect(s); s.connect(dest); return i;
+}
+/* blasts and other people's guns each have a bus with its own ceiling, both under the effects volume; our own gun, engines and the rest go straight in */
+function sfxBuses() { AU.boom = softTop(0.7, AU.sfx); AU.guns = softTop(0.5, AU.sfx); }
 function setVolumes() { if (!AU.ctx) return; AU.master.gain.value = SET.vol; AU.music.gain.value = SET.music * 0.5; }
 const _ad = v3();
 /* spatial params from world pos */
@@ -33,10 +42,14 @@ function spatial(pos, ref = 18) {
   const pan = d > 0.5 ? clamp((_ad.x * rx + _ad.z * rz) / d, -1, 1) * 0.85 : 0;
   return { g: 1 / (1 + Math.pow(d / ref, 1.4)), pan, lp: clamp(18000 / (1 + d / 40), 500, 18000), d };
 }
+/* the echo sends: one gain for each tenth of wetness, shared by every voice (each voice had its own) */
+function wetBus(wet) { const k = Math.max(1, Math.round(wet * 10)), W = AU.wets && AU.wets.to === AU.revIn ? AU.wets : (AU.wets = { to: AU.revIn }); if (!W[k]) { W[k] = AU.ctx.createGain(); W[k].gain.value = k / 10; W[k].connect(AU.revIn); } return W[k]; }
+/* a voice that has ended is unplugged at once. Left to the collector, the filters, gains and panners of finished shots stayed in the graph by the
+   thousand: the audio thread went on computing their silence, ran out of time in a long fight, and the sound broke up */
+function voiceFree(s, g) { try { s.disconnect(); if (s._fl) s._fl.disconnect(); g.disconnect(); if (g._pan) g._pan.disconnect(); } catch (e) {} }
 function voiceOut(g, pan, wet = 0.3, dest) {
-  const c = AU.ctx; const p = c.createStereoPanner ? c.createStereoPanner() : null;
-  if (p) { p.pan.value = pan; g.connect(p); p.connect(dest || AU.sfx); if (wet > 0) { const w = c.createGain(); w.gain.value = wet; p.connect(w); w.connect(AU.revIn); } }
-  else { g.connect(dest || AU.sfx); }
+  const c = AU.ctx; const p = c.createStereoPanner && Math.abs(pan) > 0.02 ? c.createStereoPanner() : null, to = dest || AU.dst || AU.sfx;
+  const o = p || g; if (p) { p.pan.value = pan; g.connect(p); g._pan = p; } o.connect(to); if (wet > 0) o.connect(wetBus(wet));
 }
 /* a sound that must play even when the voice cap is full (our own launches): set for the calls made right now, cleared after */
 function mustNow() { AU.must = true; queueMicrotask(() => { AU.must = false; }); }
@@ -49,30 +62,32 @@ function voiceRoom(gain, t = 0) {
   if (!(gain > 0.002)) return false; const L = AU.vl, now = AU.ctx.currentTime, T = now + t + 0.004; let n = 0, w = -1, wl = Infinity;
   for (let i = L.length - 1; i >= 0; i--) { const v = L[i]; if (v.t0 + v.dur + 0.3 < now) { L.splice(i, 1); if (w > i) w--; continue; } const l = voiceLevel(v, T); if (l < 0.002) continue; n++; if (l < wl) { wl = l; w = i; } }
   if (n < VOICE_CAP) return true; if (wl >= gain && !AU.must) return false;
-  try { L.splice(w, 1)[0].s.stop(T); } catch (e) {} return true;
+  const o = L.splice(w, 1)[0]; try { if (o.g && o.g.gain.cancelAndHoldAtTime && T > o.t0) { o.g.gain.cancelAndHoldAtTime(T); o.g.gain.setTargetAtTime(0, T, 0.012); o.s.stop(T + 0.07); } else o.s.stop(T); } catch (e) {} return true; /* let down, not chopped: a chop clicks */
 }
-function voiceIn(s, gain, t0, dur, grow) { const v = { s, gain, t0, dur, grow }; AU.vl.push(v); s.onended = () => { const i = AU.vl.indexOf(v); if (i >= 0) AU.vl.splice(i, 1); }; }
+function voiceIn(s, gain, t0, dur, grow, g) { const v = { s, g, gain, t0, dur, grow }; AU.vl.push(v); s.onended = () => { const i = AU.vl.indexOf(v); if (i >= 0) AU.vl.splice(i, 1); if (g) voiceFree(s, g); }; }
+/* a sliding filter worked out once a block (3 ms) instead of once a sample: sounds the same, costs a fraction */
+function kRate(p) { try { p.automationRate = 'k-rate'; } catch (e) {} }
 function noiseBurst({ t = 0, dur = 0.2, f = 1000, f2 = null, type = 'lowpass', q = 0.7, gain = 1, att = 0.002, pan = 0, wet = 0.3, brown = false, rate = 1 }) {
   const c = AU.ctx; if (!c || !voiceRoom(gain, t)) return; const t0 = c.currentTime + t;
   const s = c.createBufferSource(); s.buffer = brown ? AU.brown : AU.noise; s.playbackRate.value = rate;
-  const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t0); fl.Q.value = q; if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+  const fl = c.createBiquadFilter(); fl.type = type; kRate(fl.frequency); fl.frequency.setValueAtTime(f, t0); fl.Q.value = q; if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  s.connect(fl); fl.connect(g); voiceOut(g, pan, wet);
-  s.start(t0, rand(0, 1)); s.stop(t0 + dur + 0.05); voiceIn(s, gain, t0, dur);
+  s.connect(fl); s._fl = fl; fl.connect(g); voiceOut(g, pan, wet);
+  s.start(t0, rand(0, 1)); s.stop(t0 + dur + 0.05); voiceIn(s, gain, t0, dur, false, g);
 }
 function tone({ t = 0, dur = 0.2, f = 440, f2 = null, type = 'sine', gain = 0.3, att = 0.003, pan = 0, wet = 0.15, dest }) {
   const c = AU.ctx; if (!c || !voiceRoom(gain, t)) return; const t0 = c.currentTime + t;
   const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g); voiceOut(g, pan, wet, dest); o.start(t0); o.stop(t0 + dur + 0.05); voiceIn(o, gain, t0, dur);
+  o.connect(g); voiceOut(g, pan, wet, dest); o.start(t0); o.stop(t0 + dur + 0.05); voiceIn(o, gain, t0, dur, false, g);
 }
 /* a sweep whose loudness grows towards the end (incoming shells): osc or noise, frequency glide, swelling gain, cut off at the end */
 function swell({ t = 0, dur = 1.5, f = 1200, f2 = 300, type = 'sine', noise = false, q = 4, g0 = 0.005, g1 = 0.3, pan = 0, wet = 0.2 }) {
   const c = AU.ctx; if (!c || !voiceRoom(g1, t)) return; const t0 = c.currentTime + t;
   let src; if (noise) { src = c.createBufferSource(); src.buffer = AU.noise; src.loop = true; } else { src = c.createOscillator(); src.type = type; src.frequency.setValueAtTime(f, t0); src.frequency.exponentialRampToValueAtTime(f2, t0 + dur); }
-  let node = src; if (noise) { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q; bp.frequency.setValueAtTime(f, t0); bp.frequency.exponentialRampToValueAtTime(f2, t0 + dur); src.connect(bp); node = bp; }
+  let node = src; if (noise) { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q; kRate(bp.frequency); bp.frequency.setValueAtTime(f, t0); bp.frequency.exponentialRampToValueAtTime(f2, t0 + dur); src.connect(bp); src._fl = bp; node = bp; }
   const g = c.createGain(); g.gain.setValueAtTime(g0, t0); g.gain.exponentialRampToValueAtTime(g1, t0 + dur * 0.97); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.04);
-  node.connect(g); voiceOut(g, pan, wet); src.start(t0); src.stop(t0 + dur + 0.08); voiceIn(src, g1, t0, dur, true);
+  node.connect(g); voiceOut(g, pan, wet); src.start(t0); src.stop(t0 + dur + 0.08); voiceIn(src, g1, t0, dur, true, g);
 }
 /* a jet going over: one roaring voice that follows the aircraft — doppler pitch, distance filter, and the tearing hiss right overhead */
 function jetVoice() {
@@ -177,12 +192,14 @@ const SFX = {
   ring(dur = 6) { tone({ dur, f: 3800, type: 'sine', gain: 0.06, att: 0.05, wet: 0 }); },
   melee() { noiseBurst({ dur: 0.15, f: 700, gain: 0.5, wet: 0 }); },
 };
+/* each kind to its bus (sfxBuses) */
+for (const k of ['explosion', 'boomFar', 'incoming', 'farFire', 'shot']) { const f = SFX[k]; SFX[k] = (...a) => { const d = AU.dst; AU.dst = k === 'farFire' ? AU.guns : k !== 'shot' ? AU.boom : !a[1] ? null : a[0] === 'cannon' || a[0] === 'rpg' || a[0] === 'rocket' ? AU.boom : AU.guns; try { return f.apply(SFX, a); } finally { AU.dst = d; } }; }
 /* loops (engine, rotor, wind) */
 function makeLoop(kind) {
   if (!AU.ctx) return { set() {}, stop() {} };
   const c = AU.ctx; const out = c.createGain(); out.gain.value = 0; const pan = c.createStereoPanner ? c.createStereoPanner() : null;
   let nodes = [];
-  if (kind === 'wind') { const s = c.createBufferSource(); s.buffer = AU.brown; s.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 0.5; const l = c.createOscillator(); l.frequency.value = 0.13; const lg = c.createGain(); lg.gain.value = 250; l.connect(lg); lg.connect(f.frequency); s.connect(f); f.connect(out); s.start(); l.start(); nodes = [s, l]; }
+  if (kind === 'wind') { const s = c.createBufferSource(); s.buffer = AU.brown; s.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 500; kRate(f.frequency); f.Q.value = 0.5; const l = c.createOscillator(); l.frequency.value = 0.13; const lg = c.createGain(); lg.gain.value = 250; l.connect(lg); lg.connect(f.frequency); s.connect(f); f.connect(out); s.start(); l.start(); nodes = [s, l]; }
   else if (kind === 'engine') { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 38; const s = c.createBufferSource(); s.buffer = AU.brown; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; const g2 = c.createGain(); g2.gain.value = 0.4; o.connect(g2); g2.connect(f); s.connect(f); f.connect(out); o.start(); s.start(); nodes = [o, s]; out._o = o; }
   else if (kind === 'tilt') { // tiltrotor: slow heavy proprotor beat, a deep hum under it, turbine whine on top
     const s = c.createBufferSource(); s.buffer = AU.brown; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; const am = c.createGain(); am.gain.value = 0.55; const l = c.createOscillator(); l.type = 'sine'; l.frequency.value = 8.5; const lg = c.createGain(); lg.gain.value = 0.45; l.connect(lg); lg.connect(am.gain); s.connect(f); f.connect(am); am.connect(out);
@@ -283,7 +300,7 @@ function stopAllSounds() {
   const c = AU.ctx, t = c.currentTime, oldS = AU.sfx, oldR = AU.revIn;
   oldS.gain.cancelScheduledValues(t); oldS.gain.setTargetAtTime(0, t, 0.04); oldR.gain.setTargetAtTime(0, t, 0.04);
   setTimeout(() => { try { oldS.disconnect(); oldR.disconnect(); } catch (e) {} }, 400);
-  AU.sfx = c.createGain(); AU.sfx.connect(AU.out); AU.revIn = c.createGain(); AU.revIn.gain.value = 0.35; AU.revIn.connect(AU.rev);
+  AU.sfx = c.createGain(); AU.sfx.connect(AU.out); sfxBuses(); AU.revIn = c.createGain(); AU.revIn.gain.value = 0.35; AU.revIn.connect(AU.rev);
   if (AU.wind) { AU.wind.stop && AU.wind.stop(); } AU.wind = makeLoop('wind'); audioHold(false);
 }
 /* pause: the whole mix fades out (loops would otherwise drone on, their last sound held, while the game stands still) and comes back on resume */

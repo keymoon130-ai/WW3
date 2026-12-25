@@ -48,8 +48,8 @@ function gunPlay(kind, pos, wid) {
   const rate = 0.97 + 0.06 * GUNSYN.rnd(), v = d.i = (d.i + 1) % 3;
   const ge = g * (1 - kf + kf * 1.5); if (ge < 0.004 || !gunRoom(id, ge, t0, !pos)) return true; const L = { id, g: ge, t0, end: t0, mine: !pos, parts: [] }; GUN_VL.push(L);
   const play = (b, gain, lp) => { if (gain < 0.004) return; const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
-    const gn = c.createGain(); gn.gain.value = gain; let head = s; if (lp < 17000) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; s.connect(fl); head = fl; } head.connect(gn);
-    voiceOut(gn, sp.pan, pos ? 0.22 : 0.1); s.start(t0); /* (not in AU.vl: a street fight held that count at its cap, so a launch or a blast went silent) */ L.parts.push({ s, gn }); L.end = Math.max(L.end, t0 + b.duration / rate); s.onended = () => { const i = GUN_VL.indexOf(L); if (i >= 0) GUN_VL.splice(i, 1); }; };
+    const gn = c.createGain(); gn.gain.value = gain; let head = s; if (lp < 17000) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; s.connect(fl); s._fl = fl; head = fl; } head.connect(gn);
+    voiceOut(gn, sp.pan, pos ? 0.22 : 0.1); s.start(t0); /* (not in AU.vl: a street fight held that count at its cap, so a launch or a blast went silent) */ L.parts.push({ s, gn }); L.end = Math.max(L.end, t0 + b.duration / rate); s.onended = () => { voiceFree(s, gn); const i = GUN_VL.indexOf(L); if (i >= 0) GUN_VL.splice(i, 1); }; };
   play(near[v], g * (1 - kf), Math.max(sp.lp, GUN_NOFAR[id] ? 600 : 2500)); if (kf > 0) play(far[v], g * kf * 1.5, 18000);
   return true;
 }

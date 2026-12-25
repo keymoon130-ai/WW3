@@ -147,7 +147,7 @@ function hgTwigGeo(r) {
   return (HGTWG[k] = geo);
 }
 /* normal + roughness maps derived from a canvas texture's own pattern (dark = recessed / glossy joints etc.), cached per canvas */
-const HGNM = new Map();
+const HGNM = new WeakMap(); /* goes with the picture it was made from (it kept those of every mission played) */
 function hgDerive(img, strength, kind) {
   const key = img; if (HGNM.has(key)) return HGNM.get(key);
   const w = Math.min(img.width, 512), h = Math.min(img.height, 512); const src = document.createElement('canvas'); src.width = w; src.height = h; const sc = src.getContext('2d'); sc.drawImage(img, 0, 0, w, h);
@@ -170,6 +170,8 @@ function hgDetailMaterial(m) {
   if (m.userData.hgDone || !m.isMeshStandardMaterial) return; m.userData.hgDone = true;
   const glass = m.metalness >= 0.3; m.envMapIntensity = glass ? 1.15 : 0.55;
   const map = m.map; if (!map || !map.image || !(map.image instanceof HTMLCanvasElement) || m.normalMap || m.alphaTest > 0) return;
+  /* a painted sign or a line of lettering is flat: no relief for it (on the Incheon map 370 of them took two more pictures each, a quarter of a gigabyte) */
+  { const w = map.image.width, h = map.image.height; if (m.transparent || m.emissiveMap === map || (w * h <= 66000 && Math.max(w, h) >= 2 * Math.min(w, h))) return; }
   const soft = ['snow', 'snowdirt', 'dirt', 'grass', 'sand', 'ice'].some((k) => TX[k] && TX[k].image === map.image); // natural ground: a gentle relief, not engraved
   const dv = hgDerive(map.image, glass ? 2.2 : soft ? 0.8 : 3.2, glass ? 'glass' : 'solid');
   const mk = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.repeat.copy(map.repeat); t.offset.copy(map.offset); t.rotation = map.rotation; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };

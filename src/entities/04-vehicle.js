@@ -10,6 +10,12 @@ function makeDroneMesh() {
 }
 
 const _vwL = []; /* grid query scratch for wallOn / unwall */
+/* four engines sound at a time, the nearest ones: each is a small synthesizer, and eight of them took a third of the audio thread. A clearly nearer
+   engine takes the place of the farthest; its voice fades out over a tenth of a second */
+function engineRoom(d2) {
+  const L = (AU.loops || []).filter((l) => l.diesel); if (L.length < 4) return true; let w = null, wd = 0; for (const l of L) { const v = l.own; if (!v) continue; const d = v.pos.distanceToSquared(camera.position); if (d > wd) { wd = d; w = v; } }
+  if (!w || wd < d2 * 1.7 || wd < 15 * 15) return false; w.snd.stop(); w.snd = null; return true;
+}
 class Vehicle {
   constructor(type, x, z, o = {}) {
     this.type = type; this.o = o; this.isVehicle = true; this.team = o.team || 'enemy';
@@ -320,7 +326,7 @@ class Vehicle {
         } } /* its roll and nose wallow are in heliAtt now */
     this.syncCol();
     if (this.sndKind && !this.air && this.type !== 'drone') { const E = engineTick(this, dt), rid = P.ride && P.ride.obj === m.root; const d2 = this.pos.distanceToSquared(camera.position);
-      if (!this.snd && d2 < 280 * 280 && this.alive && (d2 < 60 * 60 || (AU.loops || []).filter((l) => l.diesel).length < 8)) this.snd = makeLoop(this.sndKind); /* at most 8 engines at once (any within 60 m always) */ else if (this.snd && (d2 > 330 * 330 || !this.alive)) { this.snd.stop(); this.snd = null; }
+      if (!this.snd && d2 < 280 * 280 && this.alive && (d2 < 12 * 12 || engineRoom(d2))) { this.snd = makeLoop(this.sndKind); this.snd.own = this; } /* the nearest four engines (any within 12 m always) */ else if (this.snd && (d2 > 330 * 330 || !this.alive)) { this.snd.stop(); this.snd = null; }
       if (!this.snd) {} else if (d2 < 260 * 260) { this.snd.at(this.pos, rid ? 10 : 16, (0.55 + 0.45 * E.l) * (0.75 + 0.35 * E.r) * (rid ? 0.45 : 0.5)); /* quieter (2026-12-16 user: too loud) */ this.snd.eng(E.r, E.l, E.sp); } else this.snd.set(0, 0); }
     else if (this.snd) this.snd.at(this.pos, this.air ? 70 : 30, this.type === 'drone' ? 0.25 : this.air ? 1.2 : 0.7, this.type === 'drone' ? 140 : moving ? 46 : 34);
     // drone kamikaze

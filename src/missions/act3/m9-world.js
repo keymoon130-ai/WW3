@@ -105,7 +105,9 @@ function ygParadise(x, z) {
    or a lit brand sign), sometimes a two-storey glass shop podium at the foot */
 const YG_BRANDS = ['하늘채움', '오션시티', '센트럴힐', '바다마을', '스카이뷰', '리버포레', '하늘도시', '청라마루'];
 const YG_NUMT = {};
-const YG_NUMMAT = {}; function ygNumMat(n) { return YG_NUMMAT[n] ||= new THREE.MeshStandardMaterial({ map: ygNumTex(n), transparent: true, roughness: 0.8 }); }
+/* the block numbers 101-128 on one sheet, so the whole town's numbers are one draw */
+function ygNumMat() { return MATS.ygnum ||= new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.8, map: canvasTex(1024, 1024, (c, W, H) => { c.clearRect(0, 0, W, H); c.fillStyle = '#4a5a6a'; c.font = signFont(96, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; for (let i = 0; i < 28; i++) c.fillText(String(101 + i), (i % 4) * 256 + 128, (i >> 2) * 128 + 68); }) }); }
+function ygNumPlane(n) { const g = new THREE.PlaneGeometry(7, 3.5), u = g.attributes.uv, i = n - 101; for (let k = 0; k < 4; k++) u.setXY(k, ((i % 4) + u.getX(k)) / 4, 1 - ((i >> 2) + 1 - u.getY(k)) / 8); return g; }
 function ygNumTex(n) { return YG_NUMT[n] ||= canvasTex(256, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#4a5a6a'; c.font = signFont(96, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), w / 2, h / 2 + 4); }); }
 let ygAptN = 0;
 function ygApt(x, z, h, rot = 0, o = {}) {
@@ -120,7 +122,7 @@ function ygApt(x, z, h, rot = 0, o = {}) {
   const n = 101 + (ygAptN++ % 28), hw = shape === 'plus' ? Math.max(20, Math.min(w, 26)) / 2 : w / 2; crown ||= [x, hw];
   // the block number on both end walls, and the stripe of colour up the middle of each end
   const stripe = mat('ygstripe' + (n % 4), { color: [0x2f6aa8, 0x3a8a5a, 0xd07a2a, 0xa83a3a][n % 4], rough: 0.7 });
-  for (const s of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.5), ygNumMat(n)); pl.position.set(x + s * (hw + 0.06), y0 + endH[s] - 6, z); pl.rotation.y = s * Math.PI / 2; G.staticRoot.add(pl); /* one material per number, merged with the static world */
+  for (const s of [-1, 1]) { const pl = new THREE.Mesh(ygNumPlane(n), ygNumMat()); pl.position.set(x + s * (hw + 0.06), y0 + endH[s] - 6, z); pl.rotation.y = s * Math.PI / 2; G.staticRoot.add(pl); /* merged with the static world */
     if (shape !== 'plus') addBox(x + s * (hw + 0.05), y0, z, 0.1, endH[s] - 9, 2.2, stripe, { collide: false, cast: false }); }
   // the crown (crown: the middle and half the width of the part it stands on)
   const cr = Math.random(), cx = crown[0], cw = crown[1], roofY = y0 + (shape === 'step' ? h : top);
@@ -313,6 +315,16 @@ function ygVertTex(name, col, fi = 0) {
   const ch = name.replace(/\s/g, '').slice(0, 5);
   return canvasTex(128, 512, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = col; c.fillRect(8, 8, w - 16, h - 16); c.fillStyle = '#ffffff'; c.font = signFont(88, fi); c.textAlign = 'center'; c.textBaseline = 'middle'; const n = ch.length; for (let i = 0; i < n; i++) c.fillText(ch[i], w / 2, 20 + (h - 40) * (i + 0.5) / n); });
 }
+/* all the shop signs of the street on one sheet, one material, one draw (each had its own three). ygSignPut keeps the mesh and its picture; ygSignSheet, once
+   the street is built, draws the sheet and points every sign at its place on it */
+function ygSignPut(mesh, tex, parent) { (G.ygSigns ||= []).push({ mesh, tex }); parent.add(mesh); }
+function ygSignSheet() {
+  const L = G.ygSigns; G.ygSigns = null; if (!L) return; const T = [...new Set(L.map((s) => s.tex))].sort((a, b) => a.image.height - b.image.height || b.image.width - a.image.width), at = new Map(), W = 2048; let x = 0, y = 0, h = 0;
+  for (const t of T) { const i = t.image; if (x + i.width > W || (h && i.height !== h)) { x = 0; y += h; } h = i.height; at.set(t, [x, y]); x += i.width; } const H = y + h;
+  const sheet = canvasTex(W, H, (c) => { for (const [t, [a, b]] of at) c.drawImage(t.image, a, b); }), m = new THREE.MeshStandardMaterial({ map: sheet, emissive: 0xffffff, emissiveMap: sheet, emissiveIntensity: 0.42, roughness: 0.5 });
+  for (const { mesh, tex } of L) { const [a, b] = at.get(tex), i = tex.image, u = mesh.geometry.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, (a + 1 + u.getX(k) * (i.width - 2)) / W, 1 - (b + 1 + (1 - u.getY(k)) * (i.height - 2)) / H); mesh.material = m; }
+  for (const t of T) t.dispose();
+}
 function ygShop(x, z, o = {}) {
   const kind = pick(YG_SEA), name = ygUniq([kind[0]]) || ygUniq(YG_SEA.map((k) => k[0])) || '횟집', sub = kind[1], col = pick(YG_SIGNC); ygShopN++;
   const w = o.w ?? rand(11, 15), d = o.d ?? rand(9, 11.5), fl = o.fl ?? (Math.random() < 0.6 ? 3 : 2), h = fl * 3.3, y = G.groundAt(x, z), fz = z + d / 2;
@@ -320,20 +332,20 @@ function ygShop(x, z, o = {}) {
   // roof: a parapet and the water tank, maybe a rooftop billboard
   addBox(x, y + h, z, w + 0.3, 0.7, d + 0.3, MT.concreteD(), { collide: false, tile: 2 });
   addBox(x - w / 4, y + h + 0.7, z - d / 5, 1.6, 1.3, 1.6, mat('ygtank', { color: 0x3b7fb0, rough: 0.6 }), { collide: false });
-  const fi = randi(0, 2), signT = ygSignTex(name, sub, col, fi), signM = new THREE.MeshStandardMaterial({ map: signT, emissive: 0xffffff, emissiveMap: signT, emissiveIntensity: 0.45, roughness: 0.5 });
-  if (Math.random() < 0.5) { const bw = Math.min(w - 1, 9), bb = new THREE.Mesh(new THREE.PlaneGeometry(bw, bw * 0.1875), signM); bb.position.set(x, y + h + 1.9, z + d / 4); G.world.add(bb); for (const s of [-1, 1]) addBox(x + s * bw * 0.4, y + h + 0.35, z + d / 4 - 0.3, 0.12, 1.6, 0.12, MT.metal(), { collide: false }); }
+  const fi = randi(0, 2), signT = ygSignTex(name, sub, col, fi);
+  if (Math.random() < 0.5) { const bw = Math.min(w - 1, 9), bb = new THREE.Mesh(new THREE.PlaneGeometry(bw, bw * 0.1875)); bb.position.set(x, y + h + 1.9, z + d / 4); ygSignPut(bb, signT, G.staticRoot); for (const s of [-1, 1]) addBox(x + s * bw * 0.4, y + h + 0.35, z + d / 4 - 0.3, 0.12, 1.6, 0.12, MT.metal(), { collide: false }); }
   // the big sign across the front over the ground floor, sticking out from the wall; one in four hangs off a bracket
-  const sw = w - 0.4, sh = Math.min(1.9, sw * 0.1875 * 1.25), sign = new THREE.Group(); sign.position.set(x, y + 3.75, fz + 0.3); G.world.add(sign);
+  const sw = w - 0.4, sh = Math.min(1.9, sw * 0.1875 * 1.25), sign = new THREE.Group(); sign.position.set(x, y + 3.75, fz + 0.3); G.staticRoot.add(sign);
   const box = new THREE.Mesh(boxGeo(sw, sh, 0.45), mat('ygsignbox', { color: 0xf4f4f2, rough: 0.6 })); sign.add(box);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(sw - 0.1, sh - 0.1), signM); face.position.z = 0.235; sign.add(face);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(sw - 0.1, sh - 0.1)); face.position.z = 0.235; ygSignPut(face, signT, sign);
   if (Math.random() < 0.25) { sign.rotation.z = pick([-1, 1]) * rand(0.12, 0.3); sign.position.y -= 0.5; }
   // a striped awning under it
   const awC = pick([col, '#d42a2a', '#1f5fb8']); ygAwningEdge(x, y, fz, sw, awC);
-  const awT = canvasTex(256, 64, (c, aw, ah) => { const a = awC; for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#ffffff' : a; c.fillRect(i * 16, 0, 16, ah); } c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, ah - 10, aw, 10); });
-  const aw = new THREE.Mesh(boxGeo(sw, 0.06, 2.2), new THREE.MeshStandardMaterial({ map: awT, roughness: 0.8 })); aw.position.set(x, y + 2.65, fz + 1.15); aw.rotation.x = 0.32; aw.castShadow = true; G.world.add(aw);
+  const awM = MATS['ygaw' + awC] ||= new THREE.MeshStandardMaterial({ roughness: 0.8, map: canvasTex(256, 64, (c, aw, ah) => { const a = awC; for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#ffffff' : a; c.fillRect(i * 16, 0, 16, ah); } c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, ah - 10, aw, 10); }) });
+  const aw = new THREE.Mesh(boxGeo(sw, 0.06, 2.2), awM); aw.position.set(x, y + 2.65, fz + 1.15); aw.rotation.x = 0.32; aw.castShadow = true; G.staticRoot.add(aw);
   // the tall vertical sign on the corner
-  const vT = ygVertTex(name, col, fi), vM = new THREE.MeshStandardMaterial({ map: vT, emissive: 0xffffff, emissiveMap: vT, emissiveIntensity: 0.35, roughness: 0.5 });
-  const vx = x + (Math.random() < 0.5 ? -1 : 1) * (w / 2 - 0.2), vs = new THREE.Mesh(boxGeo(0.35, Math.min(h - 1, 6), 1.3), [vM, vM, MT.metal(), MT.metal(), MT.metal(), MT.metal()]); vs.position.set(vx, y + 1 + Math.min(h - 1, 6) / 2 + 0.6, fz + 0.75); /* sticks straight out from the wall: read from along the street */ G.world.add(vs);
+  const vx = x + (Math.random() < 0.5 ? -1 : 1) * (w / 2 - 0.2), vh = Math.min(h - 1, 6), vT = ygVertTex(name, col, fi), vs = new THREE.Mesh(boxGeo(0.35, vh, 1.3), MT.metal()); vs.position.set(vx, y + 1 + Math.min(h - 1, 6) / 2 + 0.6, fz + 0.75); /* sticks straight out from the wall: read from along the street */ G.staticRoot.add(vs);
+  for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(1.3, vh)); f.position.copy(vs.position); f.position.x += s * 0.182; f.rotation.y = s * Math.PI / 2; ygSignPut(f, vT, G.staticRoot); }
   // fish tanks out on the pavement, red parasols and plastic tables
   const tankM = mat('ygaqua', { color: 0x7fd4e0, rough: 0.05, metal: 0.1, transparent: true, opacity: 0.55 }), frameM = mat('ygaquaf', { color: 0x8a9296, rough: 0.4, metal: 0.6 });
   for (let k = 0; k < randi(1, 2); k++) { const tx = x - w / 2 + 1.4 + k * 2.1; addBox(tx, y, fz + 0.7, 1.9, 0.5, 1, frameM, { collide: false }); addBox(tx, y + 0.5, fz + 0.7, 1.8, 0.95, 0.9, tankM, { collide: false }); }
@@ -544,6 +556,7 @@ function buildYongyu() {
   // the restaurant row facing the beach across the coast road (the gap at x 64..98 is the pension that comes down in the fight)
   for (let x = -150; x < 160; x += rand(17, 22)) { if (Math.abs(x) < 16 || (x > 64 && x < 98)) continue; const d = rand(9, 11.5); ygShop(x, YG.road0 - 15 - d / 2 - rand(0, 2), { d });
     if (Math.random() < 0.55) carProp(x + rand(-4, 4), YG.road0 - 9.8, rand(-0.12, 0.12), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94, 0x6e1e1e, 0xf2f2f2]), Math.random() < 0.25, Math.random() < 0.1); } // nose-in at the kerb
+  ygSignSheet();
   // behind them a white condo hotel either side of the road, balconies all the way up; the wooded hills round the bay
   for (const [x, w] of [[-92, 50], [96, 56]]) { ygApt(x, -522, 27, 0, { w, d: 14 }); }
   for (let i = 0; i < 90; i++) { const s = Math.random() < 0.5 ? -1 : 1, x = s * rand(222, 420), z = rand(-380, -740); if (s < 0 && z < -500) continue; /* the airport's ground */ pine(x, z, rand(1.1, 1.7), false); }

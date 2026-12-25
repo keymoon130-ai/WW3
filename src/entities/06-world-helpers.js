@@ -57,14 +57,18 @@ function civilianShot() { if (G.mode !== 'play' || !P.alive || G.cut) return; if
 
 /* ---- what happens around a death: blood, fire, someone noticing ---- */
 const POOLG = new THREE.CircleGeometry(1, 14); POOLG.rotateX(-Math.PI / 2); POOLG.userData.keep = true;
+const POOLM = new THREE.MeshStandardMaterial({ color: 0x3a0806, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }); POOLM.userData.keep = true;
+/* every pool on the map in one draw: 70 places, the oldest given up first */
+function bloodPools() {
+  if (G.pools && G.pools.parent === G.world) return G.pools; const m = new THREE.InstancedMesh(POOLG, POOLM, 70); m.count = 0; m.frustumCulled = false; m.userData.next = 0; m.userData.shSkip = true; m.userData.live = []; G.world.add(m); return (G.pools = m);
+}
 function onActorDeath(a, src) {
   if (a.team === 'civ' && !a.o.blood) return;
   setGameTimeout(() => {
     if (!a.m || !a.m.root.parent) return;
-    const m = new THREE.Mesh(POOLG, new THREE.MeshStandardMaterial({ color: 0x3a0806, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }));
-    const y = floorAt(a.pos.x, a.pos.z, a.pos.y + 0.5) + 0.02; m.position.set(a.pos.x + rand(-0.3, 0.3), y, a.pos.z + rand(-0.3, 0.3)); m.scale.setScalar(0.05); G.world.add(m);
-    G.pools = G.pools || []; G.pools.push(m); if (G.pools.length > 70) { const o = G.pools.shift(); G.world.remove(o); o.material.dispose(); }
-    let t = 0; const R = rand(0.55, 0.95); G.updaters.push((dt) => { t += dt; m.scale.setScalar(Math.min(R, 0.05 + t * 0.12)); return t > 9; });
+    const m = bloodPools(), i = m.userData.next, id = {}; m.userData.next = (i + 1) % 70; m.userData.live[i] = id; m.count = Math.max(m.count, i + 1);
+    const x = a.pos.x + rand(-0.3, 0.3), y = floorAt(a.pos.x, a.pos.z, a.pos.y + 0.5) + 0.02, z = a.pos.z + rand(-0.3, 0.3), M = new THREE.Matrix4(), put = (s) => { m.setMatrixAt(i, M.makeScale(s, s, s).setPosition(x, y, z)); m.instanceMatrix.needsUpdate = true; }; put(0.05);
+    let t = 0; const R = rand(0.55, 0.95); G.updaters.push((dt) => { if (m.userData.live[i] !== id) return true; t += dt; put(Math.min(R, 0.05 + t * 0.12)); return t > 9; });
   }, 0.7);
   if (a.team === 'ally' && !a.hero && a.name && G.mode === 'play') { try { const L = store.get('tumen_fallen', []); if (L.length < 400 && !L.includes(a.name)) { L.push(a.name); store.set('tumen_fallen', L); } } catch (e) {} }
   if (a.team === 'ally' && !a.hero && G.mode === 'play' && !G.cut) allyDownLine(a);

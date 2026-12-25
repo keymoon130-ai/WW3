@@ -4994,6 +4994,7 @@ function viewFarOf(d) { return clamp(2.63 / Math.max(d, 1e-5), 60, 3000); }
 { const r0 = renderer.render.bind(renderer); renderer.render = (sc, cam) => { const p = VIEW.rc; VIEW.rc = sc === scene ? cam : null; try { r0(sc, cam); } finally { VIEW.rc = p; } }; }
 { const F = THREE.Frustum.prototype, io = F.intersectsObject;
   F.intersectsObject = function (o) {
+    if (o.userData.shOnly && this !== sun.shadow._frustum) return false; /* a shape that only casts (shProxy) */
     if (!io.call(this, o)) return false; if (VIEW.rc !== camera || o.isInstancedMesh || o.isBatchedMesh || o.isSprite) return true; /* only in a render through the main camera (not the gun's own camera, not other scenes) */
     const s = VIEW._s; if (o.boundingSphere !== undefined && o.boundingSphere) s.copy(o.boundingSphere).applyMatrix4(o.matrixWorld); else { const g = o.geometry; if (!g) return true; if (g.boundingSphere === null) g.computeBoundingSphere(); s.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); }
     if (s.center.distanceTo(camera.position) - s.radius < VIEW.cull) return true;
@@ -5060,6 +5061,26 @@ function viewTick(dt) {
    on foot only those within ~34 m (high; ~24 m medium) plus their size cast; aboard an aircraft soldiers cast none (a few texels
    at that box) and vehicles cast over the whole box. Building-sized groups always cast. Each object's casting meshes are
    remembered when turned off and given back when it comes near again. */
+/* the shadow map does not care what a part is made of: the merged parts of one rigid group (a hull, a turret) cast as one shape, for the sun's camera
+   only (a tank was some thirty draws there). The shapes stand in a group of their own and follow their originals: nothing is added to the model
+   itself, which other code reads part by part (first tried inside mergeLocal: the low-detail builder read the shape as a part and the mission never loaded) */
+const SHP = new WeakMap(), SHPG = new WeakMap(), SHPM = [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide].map((side) => new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false }));
+function shRoot() {
+  if (G.shRoot && G.shRoot.parent === G.world) return G.shRoot; const R = new THREE.Group(); R.userData.shSkip = true; R.matrixAutoUpdate = false; G.world.add(R); G.shRoot = R;
+  R.updateMatrixWorld = function () { for (let i = R.children.length - 1; i >= 0; i--) { const p = R.children[i], q = p.shOf; if (q.o.parent !== G.world || q.L.some((c) => !c.visible || c.parent !== q.g)) { shUnproxy(q.o); i = Math.min(i, R.children.length); continue; }
+    let v = true; for (let n = q.g; n && n !== G.world; n = n.parent) if (!n.visible) { v = false; break; } p.visible = v; if (v) { q.g.updateWorldMatrix(true, false); p.matrixWorld.copy(q.g.matrixWorld); } } };
+  return R;
+}
+function shProxy(o) {
+  const P = []; SHP.set(o, P); o.traverse((g) => { const by = {}; for (const c of g.children) if (c.isMesh && c.castShadow && c.visible && c.userData.merged && !c.isInstancedMesh && !c.isSkinnedMesh && !Array.isArray(c.material) && !c.customDepthMaterial && !c.material.alphaTest) (by[c.material.side] ||= []).push(c);
+    for (const side in by) { const L = by[side]; if (L.length < 2) continue; const key = L.map((c) => c.geometry.uuid).join(); let e = SHPG.get(L[0].geometry);
+      if (!e || e.key !== key) { let n = 0, k = 0; for (const c of L) n += (c.geometry.index || c.geometry.attributes.position).count; const pos = new Float32Array(n * 3), v = new THREE.Vector3();
+        for (const c of L) { c.updateMatrix(); const a = c.geometry.attributes.position, ix = c.geometry.index, m = ix ? ix.count : a.count; for (let i = 0; i < m; i++) { v.fromBufferAttribute(a, ix ? ix.getX(i) : i).applyMatrix4(c.matrix); pos[k++] = v.x; pos[k++] = v.y; pos[k++] = v.z; } }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.computeBoundingSphere(); SHPG.set(L[0].geometry, e = { key, geo }); }
+      const p = new THREE.Mesh(e.geo, SHPM[side]); p.castShadow = true; p.matrixAutoUpdate = false; p.userData.shOnly = true; p.shOf = { o, g, L }; for (const c of L) c.castShadow = false; P.push(p); } });
+  if (P.length) shRoot().add(...P);
+}
+function shUnproxy(o) { const P = SHP.get(o); if (!P) return; SHP.delete(o); for (const p of P) { if (p.parent) p.parent.remove(p); for (const c of p.shOf.L) c.castShadow = true; } }
 const SHLOD = { v: new THREE.Vector3(), b: new THREE.Box3(), s: new THREE.Sphere() };
 function shadowLOD(air, c) {
   if (!renderer.shadowMap.enabled || !G.world) return;
@@ -5070,7 +5091,7 @@ function shadowLOD(air, c) {
       u.shR = SHLOD.s.radius + SHLOD.s.center.distanceTo(SHLOD.v); if (u.shR > 40) { u.shSkip = true; continue; } u.shSt = 'on'; }
     const p = o.getWorldPosition ? SHLOD.v.setFromMatrixPosition(o.matrixWorld) : o.position, r = u.shR;
     let want; if (air) want = r >= 2 && Math.hypot(p.x - c.x, p.z - c.z) < VIEW.box * 1.4 + r; else { const d = p.distanceTo(cam), thr = base + 2.5 * r; want = u.shSt !== 'off' ? d < thr + 4 : d < thr; }
-    const st = !want ? 'off' : air ? 'air' : 'on'; if (st === u.shSt) continue; u.shSt = st;
+    const st = !want ? 'off' : air ? 'air' : 'on'; if (st === u.shSt) { if (st === 'on' && !SHP.has(o)) shProxy(o); continue; } u.shSt = st; shUnproxy(o);
     if (u.shM) { for (const m of u.shM) m.castShadow = true; u.shM = null; }
     if (st === 'off') { u.shM = []; o.traverse((m) => { if (m.isMesh && m.castShadow) { m.castShadow = false; u.shM.push(m); } }); }
     else if (st === 'air') { u.shM = []; const walk = (n, inS) => { inS = inS || (n !== o && n.userData.soldier); if (inS && n.isMesh && n.castShadow) { n.castShadow = false; u.shM.push(n); } for (const ch of n.children) walk(ch, inS); }; walk(o, false); } }
@@ -5101,7 +5122,7 @@ function lateMerge() {
    its build: farCull(). Lights, glows, instanced sets and whatever is marked userData.keepFar are left alone */
 function farCull() {
   const tok = G.token; let L = [], i = 0, tL = 0, f0 = 0; const c = new THREE.Vector3();
-  const collect = () => { L = []; G.world.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.frustumCulled || o.userData.keepFar || Array.isArray(o.material) || o.material.isShaderMaterial || o.material.blending === THREE.AdditiveBlending || (o.layers.mask !== 1 && !o.userData.farOff)) return; L.push(o); }); };
+  const collect = () => { L = []; G.world.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.frustumCulled || o.userData.keepFar || o.userData.shOnly || Array.isArray(o.material) || o.material.isShaderMaterial || o.material.blending === THREE.AdditiveBlending || (o.layers.mask !== 1 && !o.userData.farOff)) return; L.push(o); }); };
   const test = (o) => { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const e = o.matrixWorld.elements, s = g.boundingSphere; c.copy(s.center).applyMatrix4(o.matrixWorld);
     const k = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])), r = s.radius * k, d = c.distanceTo(camera.position) - r, lim = f0 * (o.userData.farOff ? 0.0032 : 0.0028), off = d > 60 && r < d * lim;
     if (off !== !!o.userData.farOff) { o.userData.farOff = off; o.layers.mask = off ? 0 : 1; } };
@@ -5114,20 +5135,20 @@ function farCull() {
 const AU = { ctx: null };
 function initAudio() {
   if (AU.ctx) { if (AU.ctx.state !== 'running') AU.ctx.resume(); return; }
-  const c = new (window.AudioContext || window.webkitAudioContext)(); AU.ctx = c;
+  const AC = window.AudioContext || window.webkitAudioContext; let c; try { c = new AC({ latencyHint: 0.035 }); } catch (e) { c = new AC(); } AU.ctx = c; /* a little slack: at the shortest buffer (0.01 s) a busy frame left real holes in the sound */
   AU.master = c.createGain(); AU.master.gain.value = SET.vol; AU.master.connect(c.destination);
   /* AU.hold: everything (effects and music) passes through it, so pausing can silence the whole game at once and un-pausing bring it back */
   AU.hold = c.createGain();
   /* the last stop before the speakers: peaks are held just under full scale (a beach full of blasts went 5 dB over and crackled). The trim takes back the make-up gain the node adds by itself */
   const lim = c.createDynamicsCompressor(), trim = c.createGain(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12; trim.gain.value = 0.77; AU.hold.connect(lim); lim.connect(trim); trim.connect(AU.master); AU.lim = trim;
-  const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 6; comp.connect(AU.hold);
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -9; comp.knee.value = 10; comp.ratio.value = 2.5; comp.attack.value = 0.004; comp.release.value = 0.16; comp.connect(AU.hold); /* only a light hand on the sum: what is too loud is dealt with on its own bus (sfxBuses) */
   AU.out = comp;
-  AU.sfx = c.createGain(); AU.sfx.connect(comp);
+  AU.sfx = c.createGain(); AU.sfx.connect(comp); sfxBuses();
   AU.music = c.createGain(); AU.music.gain.value = SET.music * 0.5; AU.music.connect(AU.hold);
   // reverb
   const len = c.sampleRate * 2.2, ir = c.createBuffer(2, len, c.sampleRate);
   for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2); }
-  AU.rev = c.createConvolver(); AU.rev.buffer = ir; AU.revIn = c.createGain(); AU.revIn.gain.value = 0.35; AU.revIn.connect(AU.rev); AU.rev.connect(comp);
+  AU.rev = c.createConvolver(); AU.rev.buffer = ir; AU.revIn = c.createGain(); AU.revIn.gain.value = 0.35; AU.revIn.connect(AU.rev); AU.rev.connect(softTop(0.5, comp));
   // noise
   const nb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1; AU.noise = nb;
   const bb = c.createBuffer(1, c.sampleRate * 2, c.sampleRate); const bd = bb.getChannelData(0); let last = 0; for (let i = 0; i < bd.length; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; bd[i] = last * 3.5; } AU.brown = bb;
@@ -5135,6 +5156,15 @@ function initAudio() {
   gunSfxBuffers(); hurtSfxBuffers();
   startAmbience();
 }
+/* a ceiling without a clock: straight up to 60% of `top`, then bent over so it never passes it. A compressor turned everything down by 15 dB for a
+   quarter of a second at each blast, and the fight seemed to cut out; this only rounds the blast itself */
+function softTop(top, dest) {
+  const c = AU.ctx, i = c.createGain(), s = c.createWaveShaper(), R = 8, N = 4097, v = new Float32Array(N), a = top * 0.6; i.gain.value = 1 / R;
+  for (let k = 0; k < N; k++) { const x = (k / (N - 1) * 2 - 1) * R, m = Math.abs(x); v[k] = Math.sign(x) * (m < a ? m : a + (top - a) * Math.tanh((m - a) / (top - a) * 0.6)); }
+  s.curve = v; i.connect(s); s.connect(dest); return i;
+}
+/* blasts and other people's guns each have a bus with its own ceiling, both under the effects volume; our own gun, engines and the rest go straight in */
+function sfxBuses() { AU.boom = softTop(0.7, AU.sfx); AU.guns = softTop(0.5, AU.sfx); }
 function setVolumes() { if (!AU.ctx) return; AU.master.gain.value = SET.vol; AU.music.gain.value = SET.music * 0.5; }
 const _ad = v3();
 /* spatial params from world pos */
@@ -5145,10 +5175,14 @@ function spatial(pos, ref = 18) {
   const pan = d > 0.5 ? clamp((_ad.x * rx + _ad.z * rz) / d, -1, 1) * 0.85 : 0;
   return { g: 1 / (1 + Math.pow(d / ref, 1.4)), pan, lp: clamp(18000 / (1 + d / 40), 500, 18000), d };
 }
+/* the echo sends: one gain for each tenth of wetness, shared by every voice (each voice had its own) */
+function wetBus(wet) { const k = Math.max(1, Math.round(wet * 10)), W = AU.wets && AU.wets.to === AU.revIn ? AU.wets : (AU.wets = { to: AU.revIn }); if (!W[k]) { W[k] = AU.ctx.createGain(); W[k].gain.value = k / 10; W[k].connect(AU.revIn); } return W[k]; }
+/* a voice that has ended is unplugged at once. Left to the collector, the filters, gains and panners of finished shots stayed in the graph by the
+   thousand: the audio thread went on computing their silence, ran out of time in a long fight, and the sound broke up */
+function voiceFree(s, g) { try { s.disconnect(); if (s._fl) s._fl.disconnect(); g.disconnect(); if (g._pan) g._pan.disconnect(); } catch (e) {} }
 function voiceOut(g, pan, wet = 0.3, dest) {
-  const c = AU.ctx; const p = c.createStereoPanner ? c.createStereoPanner() : null;
-  if (p) { p.pan.value = pan; g.connect(p); p.connect(dest || AU.sfx); if (wet > 0) { const w = c.createGain(); w.gain.value = wet; p.connect(w); w.connect(AU.revIn); } }
-  else { g.connect(dest || AU.sfx); }
+  const c = AU.ctx; const p = c.createStereoPanner && Math.abs(pan) > 0.02 ? c.createStereoPanner() : null, to = dest || AU.dst || AU.sfx;
+  const o = p || g; if (p) { p.pan.value = pan; g.connect(p); g._pan = p; } o.connect(to); if (wet > 0) o.connect(wetBus(wet));
 }
 /* a sound that must play even when the voice cap is full (our own launches): set for the calls made right now, cleared after */
 function mustNow() { AU.must = true; queueMicrotask(() => { AU.must = false; }); }
@@ -5161,30 +5195,32 @@ function voiceRoom(gain, t = 0) {
   if (!(gain > 0.002)) return false; const L = AU.vl, now = AU.ctx.currentTime, T = now + t + 0.004; let n = 0, w = -1, wl = Infinity;
   for (let i = L.length - 1; i >= 0; i--) { const v = L[i]; if (v.t0 + v.dur + 0.3 < now) { L.splice(i, 1); if (w > i) w--; continue; } const l = voiceLevel(v, T); if (l < 0.002) continue; n++; if (l < wl) { wl = l; w = i; } }
   if (n < VOICE_CAP) return true; if (wl >= gain && !AU.must) return false;
-  try { L.splice(w, 1)[0].s.stop(T); } catch (e) {} return true;
+  const o = L.splice(w, 1)[0]; try { if (o.g && o.g.gain.cancelAndHoldAtTime && T > o.t0) { o.g.gain.cancelAndHoldAtTime(T); o.g.gain.setTargetAtTime(0, T, 0.012); o.s.stop(T + 0.07); } else o.s.stop(T); } catch (e) {} return true; /* let down, not chopped: a chop clicks */
 }
-function voiceIn(s, gain, t0, dur, grow) { const v = { s, gain, t0, dur, grow }; AU.vl.push(v); s.onended = () => { const i = AU.vl.indexOf(v); if (i >= 0) AU.vl.splice(i, 1); }; }
+function voiceIn(s, gain, t0, dur, grow, g) { const v = { s, g, gain, t0, dur, grow }; AU.vl.push(v); s.onended = () => { const i = AU.vl.indexOf(v); if (i >= 0) AU.vl.splice(i, 1); if (g) voiceFree(s, g); }; }
+/* a sliding filter worked out once a block (3 ms) instead of once a sample: sounds the same, costs a fraction */
+function kRate(p) { try { p.automationRate = 'k-rate'; } catch (e) {} }
 function noiseBurst({ t = 0, dur = 0.2, f = 1000, f2 = null, type = 'lowpass', q = 0.7, gain = 1, att = 0.002, pan = 0, wet = 0.3, brown = false, rate = 1 }) {
   const c = AU.ctx; if (!c || !voiceRoom(gain, t)) return; const t0 = c.currentTime + t;
   const s = c.createBufferSource(); s.buffer = brown ? AU.brown : AU.noise; s.playbackRate.value = rate;
-  const fl = c.createBiquadFilter(); fl.type = type; fl.frequency.setValueAtTime(f, t0); fl.Q.value = q; if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+  const fl = c.createBiquadFilter(); fl.type = type; kRate(fl.frequency); fl.frequency.setValueAtTime(f, t0); fl.Q.value = q; if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  s.connect(fl); fl.connect(g); voiceOut(g, pan, wet);
-  s.start(t0, rand(0, 1)); s.stop(t0 + dur + 0.05); voiceIn(s, gain, t0, dur);
+  s.connect(fl); s._fl = fl; fl.connect(g); voiceOut(g, pan, wet);
+  s.start(t0, rand(0, 1)); s.stop(t0 + dur + 0.05); voiceIn(s, gain, t0, dur, false, g);
 }
 function tone({ t = 0, dur = 0.2, f = 440, f2 = null, type = 'sine', gain = 0.3, att = 0.003, pan = 0, wet = 0.15, dest }) {
   const c = AU.ctx; if (!c || !voiceRoom(gain, t)) return; const t0 = c.currentTime + t;
   const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t0); if (f2) o.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
   const g = c.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(gain, t0 + att); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
-  o.connect(g); voiceOut(g, pan, wet, dest); o.start(t0); o.stop(t0 + dur + 0.05); voiceIn(o, gain, t0, dur);
+  o.connect(g); voiceOut(g, pan, wet, dest); o.start(t0); o.stop(t0 + dur + 0.05); voiceIn(o, gain, t0, dur, false, g);
 }
 /* a sweep whose loudness grows towards the end (incoming shells): osc or noise, frequency glide, swelling gain, cut off at the end */
 function swell({ t = 0, dur = 1.5, f = 1200, f2 = 300, type = 'sine', noise = false, q = 4, g0 = 0.005, g1 = 0.3, pan = 0, wet = 0.2 }) {
   const c = AU.ctx; if (!c || !voiceRoom(g1, t)) return; const t0 = c.currentTime + t;
   let src; if (noise) { src = c.createBufferSource(); src.buffer = AU.noise; src.loop = true; } else { src = c.createOscillator(); src.type = type; src.frequency.setValueAtTime(f, t0); src.frequency.exponentialRampToValueAtTime(f2, t0 + dur); }
-  let node = src; if (noise) { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q; bp.frequency.setValueAtTime(f, t0); bp.frequency.exponentialRampToValueAtTime(f2, t0 + dur); src.connect(bp); node = bp; }
+  let node = src; if (noise) { const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = q; kRate(bp.frequency); bp.frequency.setValueAtTime(f, t0); bp.frequency.exponentialRampToValueAtTime(f2, t0 + dur); src.connect(bp); src._fl = bp; node = bp; }
   const g = c.createGain(); g.gain.setValueAtTime(g0, t0); g.gain.exponentialRampToValueAtTime(g1, t0 + dur * 0.97); g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur + 0.04);
-  node.connect(g); voiceOut(g, pan, wet); src.start(t0); src.stop(t0 + dur + 0.08); voiceIn(src, g1, t0, dur, true);
+  node.connect(g); voiceOut(g, pan, wet); src.start(t0); src.stop(t0 + dur + 0.08); voiceIn(src, g1, t0, dur, true, g);
 }
 /* a jet going over: one roaring voice that follows the aircraft — doppler pitch, distance filter, and the tearing hiss right overhead */
 function jetVoice() {
@@ -5289,12 +5325,14 @@ const SFX = {
   ring(dur = 6) { tone({ dur, f: 3800, type: 'sine', gain: 0.06, att: 0.05, wet: 0 }); },
   melee() { noiseBurst({ dur: 0.15, f: 700, gain: 0.5, wet: 0 }); },
 };
+/* each kind to its bus (sfxBuses) */
+for (const k of ['explosion', 'boomFar', 'incoming', 'farFire', 'shot']) { const f = SFX[k]; SFX[k] = (...a) => { const d = AU.dst; AU.dst = k === 'farFire' ? AU.guns : k !== 'shot' ? AU.boom : !a[1] ? null : a[0] === 'cannon' || a[0] === 'rpg' || a[0] === 'rocket' ? AU.boom : AU.guns; try { return f.apply(SFX, a); } finally { AU.dst = d; } }; }
 /* loops (engine, rotor, wind) */
 function makeLoop(kind) {
   if (!AU.ctx) return { set() {}, stop() {} };
   const c = AU.ctx; const out = c.createGain(); out.gain.value = 0; const pan = c.createStereoPanner ? c.createStereoPanner() : null;
   let nodes = [];
-  if (kind === 'wind') { const s = c.createBufferSource(); s.buffer = AU.brown; s.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 500; f.Q.value = 0.5; const l = c.createOscillator(); l.frequency.value = 0.13; const lg = c.createGain(); lg.gain.value = 250; l.connect(lg); lg.connect(f.frequency); s.connect(f); f.connect(out); s.start(); l.start(); nodes = [s, l]; }
+  if (kind === 'wind') { const s = c.createBufferSource(); s.buffer = AU.brown; s.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 500; kRate(f.frequency); f.Q.value = 0.5; const l = c.createOscillator(); l.frequency.value = 0.13; const lg = c.createGain(); lg.gain.value = 250; l.connect(lg); lg.connect(f.frequency); s.connect(f); f.connect(out); s.start(); l.start(); nodes = [s, l]; }
   else if (kind === 'engine') { const o = c.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 38; const s = c.createBufferSource(); s.buffer = AU.brown; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; const g2 = c.createGain(); g2.gain.value = 0.4; o.connect(g2); g2.connect(f); s.connect(f); f.connect(out); o.start(); s.start(); nodes = [o, s]; out._o = o; }
   else if (kind === 'tilt') { // tiltrotor: slow heavy proprotor beat, a deep hum under it, turbine whine on top
     const s = c.createBufferSource(); s.buffer = AU.brown; s.loop = true; const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 260; const am = c.createGain(); am.gain.value = 0.55; const l = c.createOscillator(); l.type = 'sine'; l.frequency.value = 8.5; const lg = c.createGain(); lg.gain.value = 0.45; l.connect(lg); lg.connect(am.gain); s.connect(f); f.connect(am); am.connect(out);
@@ -5395,7 +5433,7 @@ function stopAllSounds() {
   const c = AU.ctx, t = c.currentTime, oldS = AU.sfx, oldR = AU.revIn;
   oldS.gain.cancelScheduledValues(t); oldS.gain.setTargetAtTime(0, t, 0.04); oldR.gain.setTargetAtTime(0, t, 0.04);
   setTimeout(() => { try { oldS.disconnect(); oldR.disconnect(); } catch (e) {} }, 400);
-  AU.sfx = c.createGain(); AU.sfx.connect(AU.out); AU.revIn = c.createGain(); AU.revIn.gain.value = 0.35; AU.revIn.connect(AU.rev);
+  AU.sfx = c.createGain(); AU.sfx.connect(AU.out); sfxBuses(); AU.revIn = c.createGain(); AU.revIn.gain.value = 0.35; AU.revIn.connect(AU.rev);
   if (AU.wind) { AU.wind.stop && AU.wind.stop(); } AU.wind = makeLoop('wind'); audioHold(false);
 }
 /* pause: the whole mix fades out (loops would otherwise drone on, their last sound held, while the game stands still) and comes back on resume */
@@ -5697,8 +5735,8 @@ function gunPlay(kind, pos, wid) {
   const rate = 0.97 + 0.06 * GUNSYN.rnd(), v = d.i = (d.i + 1) % 3;
   const ge = g * (1 - kf + kf * 1.5); if (ge < 0.004 || !gunRoom(id, ge, t0, !pos)) return true; const L = { id, g: ge, t0, end: t0, mine: !pos, parts: [] }; GUN_VL.push(L);
   const play = (b, gain, lp) => { if (gain < 0.004) return; const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;
-    const gn = c.createGain(); gn.gain.value = gain; let head = s; if (lp < 17000) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; s.connect(fl); head = fl; } head.connect(gn);
-    voiceOut(gn, sp.pan, pos ? 0.22 : 0.1); s.start(t0); /* (not in AU.vl: a street fight held that count at its cap, so a launch or a blast went silent) */ L.parts.push({ s, gn }); L.end = Math.max(L.end, t0 + b.duration / rate); s.onended = () => { const i = GUN_VL.indexOf(L); if (i >= 0) GUN_VL.splice(i, 1); }; };
+    const gn = c.createGain(); gn.gain.value = gain; let head = s; if (lp < 17000) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = lp; s.connect(fl); s._fl = fl; head = fl; } head.connect(gn);
+    voiceOut(gn, sp.pan, pos ? 0.22 : 0.1); s.start(t0); /* (not in AU.vl: a street fight held that count at its cap, so a launch or a blast went silent) */ L.parts.push({ s, gn }); L.end = Math.max(L.end, t0 + b.duration / rate); s.onended = () => { voiceFree(s, gn); const i = GUN_VL.indexOf(L); if (i >= 0) GUN_VL.splice(i, 1); }; };
   play(near[v], g * (1 - kf), Math.max(sp.lp, GUN_NOFAR[id] ? 600 : 2500)); if (kf > 0) play(far[v], g * kf * 1.5, 18000);
   return true;
 }
@@ -7262,6 +7300,12 @@ function makeDroneMesh() {
 }
 
 const _vwL = []; /* grid query scratch for wallOn / unwall */
+/* four engines sound at a time, the nearest ones: each is a small synthesizer, and eight of them took a third of the audio thread. A clearly nearer
+   engine takes the place of the farthest; its voice fades out over a tenth of a second */
+function engineRoom(d2) {
+  const L = (AU.loops || []).filter((l) => l.diesel); if (L.length < 4) return true; let w = null, wd = 0; for (const l of L) { const v = l.own; if (!v) continue; const d = v.pos.distanceToSquared(camera.position); if (d > wd) { wd = d; w = v; } }
+  if (!w || wd < d2 * 1.7 || wd < 15 * 15) return false; w.snd.stop(); w.snd = null; return true;
+}
 class Vehicle {
   constructor(type, x, z, o = {}) {
     this.type = type; this.o = o; this.isVehicle = true; this.team = o.team || 'enemy';
@@ -7572,7 +7616,7 @@ class Vehicle {
         } } /* its roll and nose wallow are in heliAtt now */
     this.syncCol();
     if (this.sndKind && !this.air && this.type !== 'drone') { const E = engineTick(this, dt), rid = P.ride && P.ride.obj === m.root; const d2 = this.pos.distanceToSquared(camera.position);
-      if (!this.snd && d2 < 280 * 280 && this.alive && (d2 < 60 * 60 || (AU.loops || []).filter((l) => l.diesel).length < 8)) this.snd = makeLoop(this.sndKind); /* at most 8 engines at once (any within 60 m always) */ else if (this.snd && (d2 > 330 * 330 || !this.alive)) { this.snd.stop(); this.snd = null; }
+      if (!this.snd && d2 < 280 * 280 && this.alive && (d2 < 12 * 12 || engineRoom(d2))) { this.snd = makeLoop(this.sndKind); this.snd.own = this; } /* the nearest four engines (any within 12 m always) */ else if (this.snd && (d2 > 330 * 330 || !this.alive)) { this.snd.stop(); this.snd = null; }
       if (!this.snd) {} else if (d2 < 260 * 260) { this.snd.at(this.pos, rid ? 10 : 16, (0.55 + 0.45 * E.l) * (0.75 + 0.35 * E.r) * (rid ? 0.45 : 0.5)); /* quieter (2026-12-16 user: too loud) */ this.snd.eng(E.r, E.l, E.sp); } else this.snd.set(0, 0); }
     else if (this.snd) this.snd.at(this.pos, this.air ? 70 : 30, this.type === 'drone' ? 0.25 : this.air ? 1.2 : 0.7, this.type === 'drone' ? 140 : moving ? 46 : 34);
     // drone kamikaze
@@ -7855,14 +7899,18 @@ function civilianShot() { if (G.mode !== 'play' || !P.alive || G.cut) return; if
 
 /* ---- what happens around a death: blood, fire, someone noticing ---- */
 const POOLG = new THREE.CircleGeometry(1, 14); POOLG.rotateX(-Math.PI / 2); POOLG.userData.keep = true;
+const POOLM = new THREE.MeshStandardMaterial({ color: 0x3a0806, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }); POOLM.userData.keep = true;
+/* every pool on the map in one draw: 70 places, the oldest given up first */
+function bloodPools() {
+  if (G.pools && G.pools.parent === G.world) return G.pools; const m = new THREE.InstancedMesh(POOLG, POOLM, 70); m.count = 0; m.frustumCulled = false; m.userData.next = 0; m.userData.shSkip = true; m.userData.live = []; G.world.add(m); return (G.pools = m);
+}
 function onActorDeath(a, src) {
   if (a.team === 'civ' && !a.o.blood) return;
   setGameTimeout(() => {
     if (!a.m || !a.m.root.parent) return;
-    const m = new THREE.Mesh(POOLG, new THREE.MeshStandardMaterial({ color: 0x3a0806, roughness: 0.25, metalness: 0.1, transparent: true, opacity: 0.85, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false }));
-    const y = floorAt(a.pos.x, a.pos.z, a.pos.y + 0.5) + 0.02; m.position.set(a.pos.x + rand(-0.3, 0.3), y, a.pos.z + rand(-0.3, 0.3)); m.scale.setScalar(0.05); G.world.add(m);
-    G.pools = G.pools || []; G.pools.push(m); if (G.pools.length > 70) { const o = G.pools.shift(); G.world.remove(o); o.material.dispose(); }
-    let t = 0; const R = rand(0.55, 0.95); G.updaters.push((dt) => { t += dt; m.scale.setScalar(Math.min(R, 0.05 + t * 0.12)); return t > 9; });
+    const m = bloodPools(), i = m.userData.next, id = {}; m.userData.next = (i + 1) % 70; m.userData.live[i] = id; m.count = Math.max(m.count, i + 1);
+    const x = a.pos.x + rand(-0.3, 0.3), y = floorAt(a.pos.x, a.pos.z, a.pos.y + 0.5) + 0.02, z = a.pos.z + rand(-0.3, 0.3), M = new THREE.Matrix4(), put = (s) => { m.setMatrixAt(i, M.makeScale(s, s, s).setPosition(x, y, z)); m.instanceMatrix.needsUpdate = true; }; put(0.05);
+    let t = 0; const R = rand(0.55, 0.95); G.updaters.push((dt) => { if (m.userData.live[i] !== id) return true; t += dt; put(Math.min(R, 0.05 + t * 0.12)); return t > 9; });
   }, 0.7);
   if (a.team === 'ally' && !a.hero && a.name && G.mode === 'play') { try { const L = store.get('tumen_fallen', []); if (L.length < 400 && !L.includes(a.name)) { L.push(a.name); store.set('tumen_fallen', L); } } catch (e) {} }
   if (a.team === 'ally' && !a.hero && G.mode === 'play' && !G.cut) allyDownLine(a);
@@ -14354,7 +14402,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   const wkey = m.phases[phase].world || 'A'; G.worldKey = wkey;
   if (wkey !== 'A') { const W = m.worlds[wkey]; G.allyStyle = W.allyStyle || G.allyStyle; applyEnv(W.env || m.env); resetPlayer(W.loadout || m.loadout || {}); W.build(S); }
   else m.build(S);
-  reserveLamps(LAMPS[m.id] || 0); mergeStatic(); applyRealism();
+  reserveLamps(LAMPS[m.id] || 0); mergeStatic(); bloodPools(); applyRealism();
   flashlight.intensity = 0; scrFx(); SCR.hud = 0; eyesOff(); hud.white.style.opacity = 0;
   setObjective(''); hud.subs.innerHTML = ''; $('fade').style.transition = 'none'; $('fade').style.opacity = phase === 0 && m.card !== false ? 1 : 0;
   if (AU.wind) AU.wind.set((G.env.windSnd ?? 0.4) * 0.35);
@@ -14535,7 +14583,7 @@ async function rebuildWorld(m, key, S) {
   newWorld(); G.worldKey = key; G.allyStyle = W.allyStyle || m.allyStyle || 'rok';
   applyEnv(W.env || m.env); resetPlayer(W.loadout || m.loadout || {}); P.bounds = W.bounds || null;
   G.markAll = false; G.mmExtra = null; G.objPos = null; G.onExplode = null; G.onDeck = null; G.navalShip = null; G.navalGun = null; flashlight.intensity = 0;
-  W.build(S); reserveLamps(LAMPS[G.mission.id] || 0); mergeStatic(); applyRealism();
+  W.build(S); reserveLamps(LAMPS[G.mission.id] || 0); mergeStatic(); bloodPools(); applyRealism();
 }
 function failMission(reason) {
   if (G.mode !== 'play' || !P.alive) return;
@@ -19104,7 +19152,9 @@ function ygParadise(x, z) {
    or a lit brand sign), sometimes a two-storey glass shop podium at the foot */
 const YG_BRANDS = ['하늘채움', '오션시티', '센트럴힐', '바다마을', '스카이뷰', '리버포레', '하늘도시', '청라마루'];
 const YG_NUMT = {};
-const YG_NUMMAT = {}; function ygNumMat(n) { return YG_NUMMAT[n] ||= new THREE.MeshStandardMaterial({ map: ygNumTex(n), transparent: true, roughness: 0.8 }); }
+/* the block numbers 101-128 on one sheet, so the whole town's numbers are one draw */
+function ygNumMat() { return MATS.ygnum ||= new THREE.MeshStandardMaterial({ transparent: true, roughness: 0.8, map: canvasTex(1024, 1024, (c, W, H) => { c.clearRect(0, 0, W, H); c.fillStyle = '#4a5a6a'; c.font = signFont(96, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; for (let i = 0; i < 28; i++) c.fillText(String(101 + i), (i % 4) * 256 + 128, (i >> 2) * 128 + 68); }) }); }
+function ygNumPlane(n) { const g = new THREE.PlaneGeometry(7, 3.5), u = g.attributes.uv, i = n - 101; for (let k = 0; k < 4; k++) u.setXY(k, ((i % 4) + u.getX(k)) / 4, 1 - ((i >> 2) + 1 - u.getY(k)) / 8); return g; }
 function ygNumTex(n) { return YG_NUMT[n] ||= canvasTex(256, 128, (c, w, h) => { c.clearRect(0, 0, w, h); c.fillStyle = '#4a5a6a'; c.font = signFont(96, 0); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(n), w / 2, h / 2 + 4); }); }
 let ygAptN = 0;
 function ygApt(x, z, h, rot = 0, o = {}) {
@@ -19119,7 +19169,7 @@ function ygApt(x, z, h, rot = 0, o = {}) {
   const n = 101 + (ygAptN++ % 28), hw = shape === 'plus' ? Math.max(20, Math.min(w, 26)) / 2 : w / 2; crown ||= [x, hw];
   // the block number on both end walls, and the stripe of colour up the middle of each end
   const stripe = mat('ygstripe' + (n % 4), { color: [0x2f6aa8, 0x3a8a5a, 0xd07a2a, 0xa83a3a][n % 4], rough: 0.7 });
-  for (const s of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(7, 3.5), ygNumMat(n)); pl.position.set(x + s * (hw + 0.06), y0 + endH[s] - 6, z); pl.rotation.y = s * Math.PI / 2; G.staticRoot.add(pl); /* one material per number, merged with the static world */
+  for (const s of [-1, 1]) { const pl = new THREE.Mesh(ygNumPlane(n), ygNumMat()); pl.position.set(x + s * (hw + 0.06), y0 + endH[s] - 6, z); pl.rotation.y = s * Math.PI / 2; G.staticRoot.add(pl); /* merged with the static world */
     if (shape !== 'plus') addBox(x + s * (hw + 0.05), y0, z, 0.1, endH[s] - 9, 2.2, stripe, { collide: false, cast: false }); }
   // the crown (crown: the middle and half the width of the part it stands on)
   const cr = Math.random(), cx = crown[0], cw = crown[1], roofY = y0 + (shape === 'step' ? h : top);
@@ -19312,6 +19362,16 @@ function ygVertTex(name, col, fi = 0) {
   const ch = name.replace(/\s/g, '').slice(0, 5);
   return canvasTex(128, 512, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); c.fillStyle = col; c.fillRect(8, 8, w - 16, h - 16); c.fillStyle = '#ffffff'; c.font = signFont(88, fi); c.textAlign = 'center'; c.textBaseline = 'middle'; const n = ch.length; for (let i = 0; i < n; i++) c.fillText(ch[i], w / 2, 20 + (h - 40) * (i + 0.5) / n); });
 }
+/* all the shop signs of the street on one sheet, one material, one draw (each had its own three). ygSignPut keeps the mesh and its picture; ygSignSheet, once
+   the street is built, draws the sheet and points every sign at its place on it */
+function ygSignPut(mesh, tex, parent) { (G.ygSigns ||= []).push({ mesh, tex }); parent.add(mesh); }
+function ygSignSheet() {
+  const L = G.ygSigns; G.ygSigns = null; if (!L) return; const T = [...new Set(L.map((s) => s.tex))].sort((a, b) => a.image.height - b.image.height || b.image.width - a.image.width), at = new Map(), W = 2048; let x = 0, y = 0, h = 0;
+  for (const t of T) { const i = t.image; if (x + i.width > W || (h && i.height !== h)) { x = 0; y += h; } h = i.height; at.set(t, [x, y]); x += i.width; } const H = y + h;
+  const sheet = canvasTex(W, H, (c) => { for (const [t, [a, b]] of at) c.drawImage(t.image, a, b); }), m = new THREE.MeshStandardMaterial({ map: sheet, emissive: 0xffffff, emissiveMap: sheet, emissiveIntensity: 0.42, roughness: 0.5 });
+  for (const { mesh, tex } of L) { const [a, b] = at.get(tex), i = tex.image, u = mesh.geometry.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, (a + 1 + u.getX(k) * (i.width - 2)) / W, 1 - (b + 1 + (1 - u.getY(k)) * (i.height - 2)) / H); mesh.material = m; }
+  for (const t of T) t.dispose();
+}
 function ygShop(x, z, o = {}) {
   const kind = pick(YG_SEA), name = ygUniq([kind[0]]) || ygUniq(YG_SEA.map((k) => k[0])) || '횟집', sub = kind[1], col = pick(YG_SIGNC); ygShopN++;
   const w = o.w ?? rand(11, 15), d = o.d ?? rand(9, 11.5), fl = o.fl ?? (Math.random() < 0.6 ? 3 : 2), h = fl * 3.3, y = G.groundAt(x, z), fz = z + d / 2;
@@ -19319,20 +19379,20 @@ function ygShop(x, z, o = {}) {
   // roof: a parapet and the water tank, maybe a rooftop billboard
   addBox(x, y + h, z, w + 0.3, 0.7, d + 0.3, MT.concreteD(), { collide: false, tile: 2 });
   addBox(x - w / 4, y + h + 0.7, z - d / 5, 1.6, 1.3, 1.6, mat('ygtank', { color: 0x3b7fb0, rough: 0.6 }), { collide: false });
-  const fi = randi(0, 2), signT = ygSignTex(name, sub, col, fi), signM = new THREE.MeshStandardMaterial({ map: signT, emissive: 0xffffff, emissiveMap: signT, emissiveIntensity: 0.45, roughness: 0.5 });
-  if (Math.random() < 0.5) { const bw = Math.min(w - 1, 9), bb = new THREE.Mesh(new THREE.PlaneGeometry(bw, bw * 0.1875), signM); bb.position.set(x, y + h + 1.9, z + d / 4); G.world.add(bb); for (const s of [-1, 1]) addBox(x + s * bw * 0.4, y + h + 0.35, z + d / 4 - 0.3, 0.12, 1.6, 0.12, MT.metal(), { collide: false }); }
+  const fi = randi(0, 2), signT = ygSignTex(name, sub, col, fi);
+  if (Math.random() < 0.5) { const bw = Math.min(w - 1, 9), bb = new THREE.Mesh(new THREE.PlaneGeometry(bw, bw * 0.1875)); bb.position.set(x, y + h + 1.9, z + d / 4); ygSignPut(bb, signT, G.staticRoot); for (const s of [-1, 1]) addBox(x + s * bw * 0.4, y + h + 0.35, z + d / 4 - 0.3, 0.12, 1.6, 0.12, MT.metal(), { collide: false }); }
   // the big sign across the front over the ground floor, sticking out from the wall; one in four hangs off a bracket
-  const sw = w - 0.4, sh = Math.min(1.9, sw * 0.1875 * 1.25), sign = new THREE.Group(); sign.position.set(x, y + 3.75, fz + 0.3); G.world.add(sign);
+  const sw = w - 0.4, sh = Math.min(1.9, sw * 0.1875 * 1.25), sign = new THREE.Group(); sign.position.set(x, y + 3.75, fz + 0.3); G.staticRoot.add(sign);
   const box = new THREE.Mesh(boxGeo(sw, sh, 0.45), mat('ygsignbox', { color: 0xf4f4f2, rough: 0.6 })); sign.add(box);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(sw - 0.1, sh - 0.1), signM); face.position.z = 0.235; sign.add(face);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(sw - 0.1, sh - 0.1)); face.position.z = 0.235; ygSignPut(face, signT, sign);
   if (Math.random() < 0.25) { sign.rotation.z = pick([-1, 1]) * rand(0.12, 0.3); sign.position.y -= 0.5; }
   // a striped awning under it
   const awC = pick([col, '#d42a2a', '#1f5fb8']); ygAwningEdge(x, y, fz, sw, awC);
-  const awT = canvasTex(256, 64, (c, aw, ah) => { const a = awC; for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#ffffff' : a; c.fillRect(i * 16, 0, 16, ah); } c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, ah - 10, aw, 10); });
-  const aw = new THREE.Mesh(boxGeo(sw, 0.06, 2.2), new THREE.MeshStandardMaterial({ map: awT, roughness: 0.8 })); aw.position.set(x, y + 2.65, fz + 1.15); aw.rotation.x = 0.32; aw.castShadow = true; G.world.add(aw);
+  const awM = MATS['ygaw' + awC] ||= new THREE.MeshStandardMaterial({ roughness: 0.8, map: canvasTex(256, 64, (c, aw, ah) => { const a = awC; for (let i = 0; i < 16; i++) { c.fillStyle = i % 2 ? '#ffffff' : a; c.fillRect(i * 16, 0, 16, ah); } c.fillStyle = 'rgba(0,0,0,.18)'; c.fillRect(0, ah - 10, aw, 10); }) });
+  const aw = new THREE.Mesh(boxGeo(sw, 0.06, 2.2), awM); aw.position.set(x, y + 2.65, fz + 1.15); aw.rotation.x = 0.32; aw.castShadow = true; G.staticRoot.add(aw);
   // the tall vertical sign on the corner
-  const vT = ygVertTex(name, col, fi), vM = new THREE.MeshStandardMaterial({ map: vT, emissive: 0xffffff, emissiveMap: vT, emissiveIntensity: 0.35, roughness: 0.5 });
-  const vx = x + (Math.random() < 0.5 ? -1 : 1) * (w / 2 - 0.2), vs = new THREE.Mesh(boxGeo(0.35, Math.min(h - 1, 6), 1.3), [vM, vM, MT.metal(), MT.metal(), MT.metal(), MT.metal()]); vs.position.set(vx, y + 1 + Math.min(h - 1, 6) / 2 + 0.6, fz + 0.75); /* sticks straight out from the wall: read from along the street */ G.world.add(vs);
+  const vx = x + (Math.random() < 0.5 ? -1 : 1) * (w / 2 - 0.2), vh = Math.min(h - 1, 6), vT = ygVertTex(name, col, fi), vs = new THREE.Mesh(boxGeo(0.35, vh, 1.3), MT.metal()); vs.position.set(vx, y + 1 + Math.min(h - 1, 6) / 2 + 0.6, fz + 0.75); /* sticks straight out from the wall: read from along the street */ G.staticRoot.add(vs);
+  for (const s of [-1, 1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(1.3, vh)); f.position.copy(vs.position); f.position.x += s * 0.182; f.rotation.y = s * Math.PI / 2; ygSignPut(f, vT, G.staticRoot); }
   // fish tanks out on the pavement, red parasols and plastic tables
   const tankM = mat('ygaqua', { color: 0x7fd4e0, rough: 0.05, metal: 0.1, transparent: true, opacity: 0.55 }), frameM = mat('ygaquaf', { color: 0x8a9296, rough: 0.4, metal: 0.6 });
   for (let k = 0; k < randi(1, 2); k++) { const tx = x - w / 2 + 1.4 + k * 2.1; addBox(tx, y, fz + 0.7, 1.9, 0.5, 1, frameM, { collide: false }); addBox(tx, y + 0.5, fz + 0.7, 1.8, 0.95, 0.9, tankM, { collide: false }); }
@@ -19543,6 +19603,7 @@ function buildYongyu() {
   // the restaurant row facing the beach across the coast road (the gap at x 64..98 is the pension that comes down in the fight)
   for (let x = -150; x < 160; x += rand(17, 22)) { if (Math.abs(x) < 16 || (x > 64 && x < 98)) continue; const d = rand(9, 11.5); ygShop(x, YG.road0 - 15 - d / 2 - rand(0, 2), { d });
     if (Math.random() < 0.55) carProp(x + rand(-4, 4), YG.road0 - 9.8, rand(-0.12, 0.12), pick([0xe8e8e8, 0x2a2a2e, 0x8a8e94, 0x6e1e1e, 0xf2f2f2]), Math.random() < 0.25, Math.random() < 0.1); } // nose-in at the kerb
+  ygSignSheet();
   // behind them a white condo hotel either side of the road, balconies all the way up; the wooded hills round the bay
   for (const [x, w] of [[-92, 50], [96, 56]]) { ygApt(x, -522, 27, 0, { w, d: 14 }); }
   for (let i = 0; i < 90; i++) { const s = Math.random() < 0.5 ? -1 : 1, x = s * rand(222, 420), z = rand(-380, -740); if (s < 0 && z < -500) continue; /* the airport's ground */ pine(x, z, rand(1.1, 1.7), false); }
@@ -24965,7 +25026,7 @@ function hgTwigGeo(r) {
   return (HGTWG[k] = geo);
 }
 /* normal + roughness maps derived from a canvas texture's own pattern (dark = recessed / glossy joints etc.), cached per canvas */
-const HGNM = new Map();
+const HGNM = new WeakMap(); /* goes with the picture it was made from (it kept those of every mission played) */
 function hgDerive(img, strength, kind) {
   const key = img; if (HGNM.has(key)) return HGNM.get(key);
   const w = Math.min(img.width, 512), h = Math.min(img.height, 512); const src = document.createElement('canvas'); src.width = w; src.height = h; const sc = src.getContext('2d'); sc.drawImage(img, 0, 0, w, h);
@@ -24988,6 +25049,8 @@ function hgDetailMaterial(m) {
   if (m.userData.hgDone || !m.isMeshStandardMaterial) return; m.userData.hgDone = true;
   const glass = m.metalness >= 0.3; m.envMapIntensity = glass ? 1.15 : 0.55;
   const map = m.map; if (!map || !map.image || !(map.image instanceof HTMLCanvasElement) || m.normalMap || m.alphaTest > 0) return;
+  /* a painted sign or a line of lettering is flat: no relief for it (on the Incheon map 370 of them took two more pictures each, a quarter of a gigabyte) */
+  { const w = map.image.width, h = map.image.height; if (m.transparent || m.emissiveMap === map || (w * h <= 66000 && Math.max(w, h) >= 2 * Math.min(w, h))) return; }
   const soft = ['snow', 'snowdirt', 'dirt', 'grass', 'sand', 'ice'].some((k) => TX[k] && TX[k].image === map.image); // natural ground: a gentle relief, not engraved
   const dv = hgDerive(map.image, glass ? 2.2 : soft ? 0.8 : 3.2, glass ? 'glass' : 'solid');
   const mk = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.wrapS = map.wrapS; t.wrapT = map.wrapT; t.repeat.copy(map.repeat); t.offset.copy(map.offset); t.rotation = map.rotation; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };

@@ -11,7 +11,7 @@ async function rebuildWorld(m, key, S) {
   newWorld(); G.worldKey = key; G.allyStyle = W.allyStyle || m.allyStyle || 'rok';
   applyEnv(W.env || m.env); resetPlayer(W.loadout || m.loadout || {}); P.bounds = W.bounds || null;
   G.markAll = false; G.mmExtra = null; G.objPos = null; G.onExplode = null; G.onDeck = null; G.navalShip = null; G.navalGun = null; flashlight.intensity = 0;
-  W.build(S); reserveLamps(LAMPS[G.mission.id] || 0); mergeStatic(); applyRealism();
+  W.build(S); reserveLamps(LAMPS[G.mission.id] || 0); mergeStatic(); bloodPools(); applyRealism();
 }
 function failMission(reason) {
   if (G.mode !== 'play' || !P.alive) return;

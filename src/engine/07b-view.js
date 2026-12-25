@@ -18,6 +18,7 @@ function viewFarOf(d) { return clamp(2.63 / Math.max(d, 1e-5), 60, 3000); }
 { const r0 = renderer.render.bind(renderer); renderer.render = (sc, cam) => { const p = VIEW.rc; VIEW.rc = sc === scene ? cam : null; try { r0(sc, cam); } finally { VIEW.rc = p; } }; }
 { const F = THREE.Frustum.prototype, io = F.intersectsObject;
   F.intersectsObject = function (o) {
+    if (o.userData.shOnly && this !== sun.shadow._frustum) return false; /* a shape that only casts (shProxy) */
     if (!io.call(this, o)) return false; if (VIEW.rc !== camera || o.isInstancedMesh || o.isBatchedMesh || o.isSprite) return true; /* only in a render through the main camera (not the gun's own camera, not other scenes) */
     const s = VIEW._s; if (o.boundingSphere !== undefined && o.boundingSphere) s.copy(o.boundingSphere).applyMatrix4(o.matrixWorld); else { const g = o.geometry; if (!g) return true; if (g.boundingSphere === null) g.computeBoundingSphere(); s.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); }
     if (s.center.distanceTo(camera.position) - s.radius < VIEW.cull) return true;
@@ -84,6 +85,26 @@ function viewTick(dt) {
    on foot only those within ~34 m (high; ~24 m medium) plus their size cast; aboard an aircraft soldiers cast none (a few texels
    at that box) and vehicles cast over the whole box. Building-sized groups always cast. Each object's casting meshes are
    remembered when turned off and given back when it comes near again. */
+/* the shadow map does not care what a part is made of: the merged parts of one rigid group (a hull, a turret) cast as one shape, for the sun's camera
+   only (a tank was some thirty draws there). The shapes stand in a group of their own and follow their originals: nothing is added to the model
+   itself, which other code reads part by part (first tried inside mergeLocal: the low-detail builder read the shape as a part and the mission never loaded) */
+const SHP = new WeakMap(), SHPG = new WeakMap(), SHPM = [THREE.FrontSide, THREE.BackSide, THREE.DoubleSide].map((side) => new THREE.MeshBasicMaterial({ side, colorWrite: false, depthWrite: false }));
+function shRoot() {
+  if (G.shRoot && G.shRoot.parent === G.world) return G.shRoot; const R = new THREE.Group(); R.userData.shSkip = true; R.matrixAutoUpdate = false; G.world.add(R); G.shRoot = R;
+  R.updateMatrixWorld = function () { for (let i = R.children.length - 1; i >= 0; i--) { const p = R.children[i], q = p.shOf; if (q.o.parent !== G.world || q.L.some((c) => !c.visible || c.parent !== q.g)) { shUnproxy(q.o); i = Math.min(i, R.children.length); continue; }
+    let v = true; for (let n = q.g; n && n !== G.world; n = n.parent) if (!n.visible) { v = false; break; } p.visible = v; if (v) { q.g.updateWorldMatrix(true, false); p.matrixWorld.copy(q.g.matrixWorld); } } };
+  return R;
+}
+function shProxy(o) {
+  const P = []; SHP.set(o, P); o.traverse((g) => { const by = {}; for (const c of g.children) if (c.isMesh && c.castShadow && c.visible && c.userData.merged && !c.isInstancedMesh && !c.isSkinnedMesh && !Array.isArray(c.material) && !c.customDepthMaterial && !c.material.alphaTest) (by[c.material.side] ||= []).push(c);
+    for (const side in by) { const L = by[side]; if (L.length < 2) continue; const key = L.map((c) => c.geometry.uuid).join(); let e = SHPG.get(L[0].geometry);
+      if (!e || e.key !== key) { let n = 0, k = 0; for (const c of L) n += (c.geometry.index || c.geometry.attributes.position).count; const pos = new Float32Array(n * 3), v = new THREE.Vector3();
+        for (const c of L) { c.updateMatrix(); const a = c.geometry.attributes.position, ix = c.geometry.index, m = ix ? ix.count : a.count; for (let i = 0; i < m; i++) { v.fromBufferAttribute(a, ix ? ix.getX(i) : i).applyMatrix4(c.matrix); pos[k++] = v.x; pos[k++] = v.y; pos[k++] = v.z; } }
+        const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.computeBoundingSphere(); SHPG.set(L[0].geometry, e = { key, geo }); }
+      const p = new THREE.Mesh(e.geo, SHPM[side]); p.castShadow = true; p.matrixAutoUpdate = false; p.userData.shOnly = true; p.shOf = { o, g, L }; for (const c of L) c.castShadow = false; P.push(p); } });
+  if (P.length) shRoot().add(...P);
+}
+function shUnproxy(o) { const P = SHP.get(o); if (!P) return; SHP.delete(o); for (const p of P) { if (p.parent) p.parent.remove(p); for (const c of p.shOf.L) c.castShadow = true; } }
 const SHLOD = { v: new THREE.Vector3(), b: new THREE.Box3(), s: new THREE.Sphere() };
 function shadowLOD(air, c) {
   if (!renderer.shadowMap.enabled || !G.world) return;
@@ -94,7 +115,7 @@ function shadowLOD(air, c) {
       u.shR = SHLOD.s.radius + SHLOD.s.center.distanceTo(SHLOD.v); if (u.shR > 40) { u.shSkip = true; continue; } u.shSt = 'on'; }
     const p = o.getWorldPosition ? SHLOD.v.setFromMatrixPosition(o.matrixWorld) : o.position, r = u.shR;
     let want; if (air) want = r >= 2 && Math.hypot(p.x - c.x, p.z - c.z) < VIEW.box * 1.4 + r; else { const d = p.distanceTo(cam), thr = base + 2.5 * r; want = u.shSt !== 'off' ? d < thr + 4 : d < thr; }
-    const st = !want ? 'off' : air ? 'air' : 'on'; if (st === u.shSt) continue; u.shSt = st;
+    const st = !want ? 'off' : air ? 'air' : 'on'; if (st === u.shSt) { if (st === 'on' && !SHP.has(o)) shProxy(o); continue; } u.shSt = st; shUnproxy(o);
     if (u.shM) { for (const m of u.shM) m.castShadow = true; u.shM = null; }
     if (st === 'off') { u.shM = []; o.traverse((m) => { if (m.isMesh && m.castShadow) { m.castShadow = false; u.shM.push(m); } }); }
     else if (st === 'air') { u.shM = []; const walk = (n, inS) => { inS = inS || (n !== o && n.userData.soldier); if (inS && n.isMesh && n.castShadow) { n.castShadow = false; u.shM.push(n); } for (const ch of n.children) walk(ch, inS); }; walk(o, false); } }
@@ -125,7 +146,7 @@ function lateMerge() {
    its build: farCull(). Lights, glows, instanced sets and whatever is marked userData.keepFar are left alone */
 function farCull() {
   const tok = G.token; let L = [], i = 0, tL = 0, f0 = 0; const c = new THREE.Vector3();
-  const collect = () => { L = []; G.world.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.frustumCulled || o.userData.keepFar || Array.isArray(o.material) || o.material.isShaderMaterial || o.material.blending === THREE.AdditiveBlending || (o.layers.mask !== 1 && !o.userData.farOff)) return; L.push(o); }); };
+  const collect = () => { L = []; G.world.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.frustumCulled || o.userData.keepFar || o.userData.shOnly || Array.isArray(o.material) || o.material.isShaderMaterial || o.material.blending === THREE.AdditiveBlending || (o.layers.mask !== 1 && !o.userData.farOff)) return; L.push(o); }); };
   const test = (o) => { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const e = o.matrixWorld.elements, s = g.boundingSphere; c.copy(s.center).applyMatrix4(o.matrixWorld);
     const k = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])), r = s.radius * k, d = c.distanceTo(camera.position) - r, lim = f0 * (o.userData.farOff ? 0.0032 : 0.0028), off = d > 60 && r < d * lim;
     if (off !== !!o.userData.farOff) { o.userData.farOff = off; o.layers.mask = off ? 0 : 1; } };
