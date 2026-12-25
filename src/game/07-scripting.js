@@ -202,7 +202,7 @@ function makeS() {
         v.yaw = d.yaw ?? (dir < 0 ? 0 : Math.PI); v.m.root.rotation.y = v.yaw; if (d.type === 'k21') { v.o.yieldPeople = false; v.o.reload = 3; }
         const cov = [v3(), v3(), v3()]; G.covers.push(...cov); v.covers = cov; v.pushBy = owner; out.push(v);
       }
-      S.every(0.3, () => { for (const v of out) { if (!v.alive || v.pushBy !== owner) continue; const ahead = (v.pos.z - P.pos.z) * dir; v.stopped = !G.armorFree && (ahead > lead || !!G.armorHold); const bx = Math.sin(v.yaw), bz = Math.cos(v.yaw); v.covers[0].set(v.pos.x + bx * 6.5, 0, v.pos.z + bz * 6.5); v.covers[1].set(v.pos.x + bx * 5.5 + bz * 2.6, 0, v.pos.z + bz * 5.5 - bx * 2.6); v.covers[2].set(v.pos.x + bx * 5.5 - bz * 2.6, 0, v.pos.z + bz * 5.5 + bx * 2.6); } });
+      S.every(0.3, () => { for (const v of out) { if (!v.alive || v.pushBy !== owner) continue; const ax = o.axis || 'z', ahead = (v.pos[ax] - P.pos[ax]) * dir; /* axis: which way the push goes (x: along a river bank) */ v.stopped = !G.armorFree && (ahead > lead || !!G.armorHold); const bx = Math.sin(v.yaw), bz = Math.cos(v.yaw); v.covers[0].set(v.pos.x + bx * 6.5, 0, v.pos.z + bz * 6.5); v.covers[1].set(v.pos.x + bx * 5.5 + bz * 2.6, 0, v.pos.z + bz * 5.5 - bx * 2.6); v.covers[2].set(v.pos.x + bx * 5.5 - bz * 2.6, 0, v.pos.z + bz * 5.5 + bx * 2.6); } });
       return out;
     },
     /* friendly IFV with launchers stowed in the back */
