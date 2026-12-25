@@ -103,7 +103,7 @@ function buildViewmodel() {
     VM.recip = ch; VM.travel = 0.08; VM.rackP = v3(0.056, 0.04, -0.07); VM.rackDz = 0.08; VM.port = v3(0.031, 0.03, -0.02); VM.ejK = 'r762'; VM.ejV = [1.8, 0.8, -0.6]; /* no hold-open on an AK; it throws its brass forward and right */
     VM.mag = mg; VM.sy = AK; VM.sz = -0.105; VM.eye = 0.36; VM.muzzle.position.set(0, 0.0, -0.75); lh = v3(0, -0.05, -0.3);
     mergeLocal(g);
-  } else if (w.vm === 'rifle' && id === 'usrifle') {
+  } else if (w.vm === 'rifle' && (id === 'usrifle' || id === 'usrifleSD')) {
     /* M-27 (the Marines' HK416 lineage): piston upper with the forward assist and the rear T-handle (VM.charge), the HK quad rail
        running to the gas block with rail covers in coyote, the folded flip-up sights, ambidextrous selector, the HK grip, the E-stock
        with its two battery tubes, a short barrel and the four-prong flash hider. On top, a 4x prismatic combat sight of the RCO kind:
@@ -129,6 +129,7 @@ function buildViewmodel() {
     for (const sx of [-1, 1]) { add(0.006, 0.03, 0.14, fde, sx * 0.043, 0.022, -0.29); for (let z = -0.355; z < -0.225; z += 0.016) add(0.008, 0.032, 0.004, fde, sx * 0.044, 0.022, z); }
     add(0.03, 0.006, 0.12, fde, 0, -0.021, -0.3); add(0.068, 0.068, 0.014, gm, 0, 0.022, -0.2); add(0.022, 0.016, 0.03, rail, 0, 0.068, -0.5);
     cyl(0.0105, 0.11, gm, 0, 0.012, -0.575); cyl(0.0125, 0.055, gm, 0, 0.012, -0.655, 'z', 12);
+    if (w.sup) { cyl(0.023, 0.19, mat('vmk34can', { color: 0x232426, rough: 0.7, metal: 0.2 }), 0, 0.012, -0.735, 'z', 16); cyl(0.019, 0.012, rail, 0, 0.012, -0.835, 'z', 16); }
     for (let k = 0; k < 4; k++) { const an = k / 4 * TAU + Math.PI / 4; addR(0.004, 0.004, 0.034, port, Math.cos(an) * 0.0115, 0.012 + Math.sin(an) * 0.0115, -0.664, 0, 0, an); }
     VM.mag = add(0.05, 0.17, 0.08, gm, 0, -0.13, -0.045, 0.18); VM.mag.userData.nomerge = true;
     /* the sight: a holographic sight of the EOTech kind on the rail: the battery body under a hooded rectangular window, two glass
@@ -151,7 +152,7 @@ function buildViewmodel() {
     for (const [x, y] of [[0, 0.0029], [0, -0.0029], [0.0029, 0], [-0.0029, 0]]) { const t = new THREE.Mesh(boxGeo(x ? 0.0005 : 0.00028, x ? 0.00028 : 0.0005, 0.0001), hm); t.position.set(x * 1.05, y * 1.05, 0); ret.add(t); } /* the ring's tick marks */
     VM.dotK = 1.6; ret.scale.setScalar((0.25 + 1.25 * (SET.rdot ?? 0.3)) * VM.dotK); VM.dot = ret;
     VM.holdOpen = true; VM.rackP = v3(-0.042, -0.025, 0.0); VM.rackDz = 0; VM.port = v3(0.035, 0.022, 0.005); VM.ejK = 'r556'; VM.ejV = [1.6, 1.0, 0.25]; /* the HK's handle does not reciprocate; empty, the palm hits the bolt catch */
-    VM.sy = A; VM.sz = zr; VM.eye = 0.17; VM.muzzle.position.set(0, 0.012, -0.69); /* the eye a little closer: the window reads wide */
+    VM.sy = A; VM.sz = zr; VM.eye = 0.17; VM.muzzle.position.set(0, 0.012, -0.69); if (w.sup) VM.muzzle.position.z = -0.85; /* the eye a little closer: the window reads wide */
     mergeLocal(g);
   } else if (w.vm === 'rifle') {
     /* K-34 (K2C1 lineage): flat-top upper with a full-length Picatinny rail, lower with the flared magazine well, quad-rail handguard

@@ -97,11 +97,11 @@ function updatePlayer(dt) {
     if (R.free) { R.lx = clamp((R.lx || 0) + P.vel.x * dt * 0.3, -R.free[0], R.free[0]); R.lz = clamp((R.lz || 0) + P.vel.z * dt * 0.3, -R.free[1], R.free[1]); }
     P.pos.copy(wp); P.onGround = true; P.speed = Math.hypot(P.vel.x, P.vel.z) * 0.3;
   } else {
-    const h = lerp(1.8, 1.2, P.crouch);
+    const h = P.prone > 0.5 ? 0.7 : lerp(1.8, 1.2, P.crouch); /* flat on his belly he fits under a truck */
     const wx = P.pos.x, wz = P.pos.z; moveCircle(P.pos, P.vel.x * dt, P.vel.z * dt, 0.35, P.pos.y, h); if (typeof G.noWade === 'function' ? G.noWade(wx, wz) : G.noWade) shoreStop(wx, wz);
     if (P.bounds) { const b = P.bounds; P.pos.x = clamp(P.pos.x, b[0], b[2]); P.pos.z = clamp(P.pos.z, b[1], b[3]); }
     const fl = floorAt(P.pos.x, P.pos.z, P.pos.y);
-    if (ctl && K.Space && P.onGround && P.crouch < 0.5 && !P.locked) { P.vel.y = 3.4; P.onGround = false; }
+    if (ctl && K.Space && P.onGround && P.crouch < 0.5 && !(P.prone > 0.2) && !P.locked) { P.vel.y = 3.4; P.onGround = false; }
     P.vel.y -= 15 * dt; P.pos.y += P.vel.y * dt;
     if (P.pos.y <= fl) { if (!P.onGround && P.vel.y < -2.5) { P.landV = (P.landV || 0) - Math.min(2.6, -P.vel.y * 0.32); if (P.vel.y < -6) G.shake += 0.08; SFX.step(G.env.snow); } P.pos.y = fl; P.vel.y = 0; P.onGround = true; }
     else if (P.pos.y - fl > 0.4) P.onGround = false;

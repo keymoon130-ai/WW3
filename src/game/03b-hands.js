@@ -64,6 +64,12 @@ function handsUpdate(dt) {
       const k = HANDS.k || 0, j = k > 0.9 ? (HANDS.strain || 0) * 0.006 * Math.sin(t * 34 + s) : 0; nadeKey(s > 0 ? DROP_R : DROP_L, k, at, r); at.y += j; at.x += j * 0.6; po = s > 0 ? (k < 0.62 ? FPP.nade : fpMix(FPP.nade, FPP.flat, smooth(clamp((k - 0.62) / 0.08, 0, 1)))) : k < 0.12 ? FPP.open : k < 0.55 ? fpMix(FPP.open, FPP.rung, clamp((k - 0.12) / 0.08, 0, 1)) : fpMix(FPP.rung, FPP.flat, clamp((k - 0.55) / 0.15, 0, 1)); }
     else if (m === 'grapple') { // his hands are on our collar: ours round his wrists, prising them off (HANDS.k); HANDS.strain shakes them
       const k = HANDS.k || 0, j = 0.004 * Math.sin(t * 29 + s * 2); at.set(s * (0.13 + k * 0.05) + j, -0.17 + k * 0.03 + j, -0.3); r.set(0.95, s * 0.35, s * -0.75); po = FPP.rung; }
+    else if (m === 'choke') { // from behind: the left forearm across his throat, the right hand over his mouth; HANDS.k closes them, HANDS.strain is his struggle
+      const k = HANDS.k || 0, j = (HANDS.strain || 0) * 0.008; if (s < 0) { at.set(lerp(-0.26, 0.035, k) + Math.sin(t * 27) * j, lerp(-0.3, -0.155, k) + Math.sin(t * 21) * j, -0.42); r.set(0.25, -0.75 * k, -0.9 * k); po = fpMix(FPP.open, FPP.fist, k * 0.8); } else { at.set(lerp(0.26, 0.05, k) + Math.sin(t * 25 + 1) * j, lerp(-0.25, -0.06, k) + Math.sin(t * 19) * j, -0.43); r.set(0.6, 0.35 * k, 0.75 * k); po = fpMix(FPP.open, FPP.rung, k * 0.55); } }
+    else if (m === 'haul') { // bent over him, a fist in each shoulder strap, going backwards; the arms take the weight at every step
+      const k = HANDS.k || 0, j = (HANDS.strain || 0); at.set(s * 0.13, -0.3 + k * 0.1 + Math.sin(t * 5.2 + (s > 0 ? 0.6 : 0)) * 0.012 * j, -0.43 - Math.sin(t * 5.2) * 0.012 * j); r.set(0.15, s * 0.22, s * -0.35); po = FPP.rung; }
+    else if (m === 'paper') { // a sheet held up to read, a hand at each lower edge, the thumbs on its face
+      const F = HANDS.paper, q = F ? F.hand.position : null; if (!q) { at.set(s * 0.2, -0.5, -0.24); r.set(0, 0, 0); } else { at.set(q.x + s * 0.112, q.y - 0.085, q.z + 0.012); r.set(0.95, s * 0.15, s * 0.55); } po = FPP.phone; }
     else if (m === 'guard') { // forearms up in front of the face
       at.set(s * 0.115 + Math.sin(t * 2.3 + s) * 0.006, -0.12 + Math.sin(t * 3.1 + s * 2) * 0.008, -0.34 - (s > 0 ? 0.03 : 0)); r.set(0.95, s * 0.25, s * 0.5); po = fpMix(FPP.fist, FPP.open, 0.25); }
     else if (m === 'fight') { // fists; HANDS.punch = { s: which one, t: 0..1 out (0.5) and back }
