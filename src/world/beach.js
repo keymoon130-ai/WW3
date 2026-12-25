@@ -95,3 +95,5 @@ function shoreStop(x0, z0) {
   if (P.pos.y > lim + 1.5 || !deeper(P.pos.x, P.pos.z)) return; /* (on a deck or a ramp over the water: not wading) */
   if (!deeper(P.pos.x, z0)) { P.pos.z = z0; P.vel.z = 0; } else if (!deeper(x0, P.pos.z)) { P.pos.x = x0; P.vel.x = 0; } else { P.pos.x = x0; P.pos.z = z0; P.vel.x = P.vel.z = 0; }
 }
+/* the same for everyone else on a river bank: ground under the water is no place to stand */
+function riverStop(a, x0, z0) { const lim = G.waterY - 0.05, g0 = G.groundAt(x0, z0), g = G.groundAt(a.pos.x, a.pos.z); if (g < lim && g < g0 - 1e-5) { a.pos.x = x0; a.pos.z = z0; a.mvx = a.mvz = 0; } }

@@ -228,7 +228,7 @@ python build.py                  # (Windows) / python3 build.py
 - `14-workshop.js`에서 모든 빌더를 `artWrapModel`로 감싼다. 빌드 중 추가되는 모든 객체에 순서대로 부품 번호(pid)가 붙고, 합쳐지기 직전 작업실 오버라이드가 적용된다.
 
 ### 게임 상태 플래그 (자주 쓰는 것)
-`G.mode`('menu'/'play'), `G.paused`, `G.cut`(컷신 중), `G.ffwd`(건너뛰기 빨리감기), `G.testMode`(자동 플레이), `G.admin`, `G.phaseI`, `G.time`, `G.hitMul`(받는 피해 배수), `G.menMul`, `G.armorHold`, `G.strikeMode`('air'/'arty'), `G.airMode`, `G.navalShip`/`G.navalGun`, `G.navalCd`, `G.wsNoMerge`, `G.updaters`(매 프레임 함수 목록, `true` 반환 시 제거), `G.actors`, `G.vehicles`, `G.colliders`.
+`G.mode`('menu'/'play'), `G.paused`, `G.cut`(컷신 중), `G.ffwd`(건너뛰기 빨리감기), `G.testMode`(자동 플레이), `G.admin`, `G.phaseI`, `G.time`, `G.hitMul`(받는 피해 배수), `G.menMul`, `G.armorHold`, `G.strikeMode`('air'/'arty'), `G.airMode`, `G.navalShip`/`G.navalGun`, `G.navalCd`, `G.wsNoMerge`, `G.noWade`(물에 못 들어가게: `true`나 `(x, z) => 막을지`), `G.updaters`(매 프레임 함수 목록, `true` 반환 시 제거), `G.actors`, `G.vehicles`, `G.colliders`.
 
 ---
 

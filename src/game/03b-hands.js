@@ -62,6 +62,18 @@ function handsUpdate(dt) {
       const c = Math.cos((HANDS.k || 0) * TAU + (s > 0 ? 0 : Math.PI)), lift = (HANDS.k || 0) % 1 > 0.02 ? Math.max(0, -c) : 0, j = (HANDS.strain || 0) * 0.003; at.set(s * 0.2 + Math.sin(t * 27 + s) * j, -0.15 + lift * 0.075 + Math.sin(t * 31 + s * 2) * j, -0.4 - lift * 0.13); r.set(0.75 + lift * 0.3, s * 0.12, s * -0.12); po = fpMix(FPP.rung, FPP.open, clamp(lift * 1.3, 0, 0.8)); }
     else if (m === 'drop') { // over a hatch: the left hand knocks an arm aside, the right brings a grenade up and lets it go into the hole; then both on the lid. HANDS.k 0..1
       const k = HANDS.k || 0, j = k > 0.9 ? (HANDS.strain || 0) * 0.006 * Math.sin(t * 34 + s) : 0; nadeKey(s > 0 ? DROP_R : DROP_L, k, at, r); at.y += j; at.x += j * 0.6; po = s > 0 ? (k < 0.62 ? FPP.nade : fpMix(FPP.nade, FPP.flat, smooth(clamp((k - 0.62) / 0.08, 0, 1)))) : k < 0.12 ? FPP.open : k < 0.55 ? fpMix(FPP.open, FPP.rung, clamp((k - 0.12) / 0.08, 0, 1)) : fpMix(FPP.rung, FPP.flat, clamp((k - 0.55) / 0.15, 0, 1)); }
+    else if (m === 'grapple') { // his hands are on our collar: ours round his wrists, prising them off (HANDS.k); HANDS.strain shakes them
+      const k = HANDS.k || 0, j = 0.004 * Math.sin(t * 29 + s * 2); at.set(s * (0.13 + k * 0.05) + j, -0.17 + k * 0.03 + j, -0.3); r.set(0.95, s * 0.35, s * -0.75); po = FPP.rung; }
+    else if (m === 'guard') { // forearms up in front of the face
+      at.set(s * 0.115 + Math.sin(t * 2.3 + s) * 0.006, -0.12 + Math.sin(t * 3.1 + s * 2) * 0.008, -0.34 - (s > 0 ? 0.03 : 0)); r.set(0.95, s * 0.25, s * 0.5); po = fpMix(FPP.fist, FPP.open, 0.25); }
+    else if (m === 'fight') { // fists; HANDS.punch = { s: which one, t: 0..1 out (0.5) and back }
+      const q = HANDS.punch, k = q && q.s === s ? Math.sin(clamp(q.t, 0, 1) * Math.PI) : 0, w = q && q.s === -s ? Math.sin(clamp(q.t, 0, 1) * Math.PI) * 0.4 : 0; at.set(s * lerp(0.15, 0.015, k), lerp(-0.19, -0.05, k) - w * 0.03, lerp(-0.33, -0.6, k) + w * 0.06); r.set(lerp(0.35, 0.05, k), s * lerp(0.2, 0.05, k), s * lerp(0.9, 0.1, k)); po = FPP.fist; }
+    else if (m === 'collar') { // both hands on him: HANDS.k lifts, and lets go down
+      const k = HANDS.k || 0; at.set(s * 0.1, -0.15 + k * 0.1, -0.46 + k * 0.04); r.set(0.55 - k * 0.2, s * 0.3, s * -0.5); po = FPP.rung; }
+    else if (m === 'shaking') { // palms up in front of us, and they will not keep still
+      const j = 0.0055, e = smooth(clamp((t - 0.2) / 0.8, 0, 1)); at.set(s * 0.12 + Math.sin(t * 27 + s) * j, -0.3 + e * 0.13 + Math.sin(t * 23 + s * 3) * j, -0.36); r.set(0.5, s * 0.2, s * lerp(0.2, 2.5, e)); po = fpMix(FPP.relax, FPP.open, 0.3 + 0.2 * Math.sin(t * 19)); }
+    else if (m === 'swim') { // reaching up through the water, one hand after the other
+      const c = Math.sin((HANDS.k || 0) * TAU + (s > 0 ? 0 : Math.PI)); at.set(s * 0.15, -0.08 + c * 0.14, -0.4 - c * 0.08); r.set(1.0 + c * 0.2, s * 0.15, s * -0.1); po = fpMix(FPP.open, FPP.reach, 0.5 + c * 0.4); }
     else if (m === 'brace') { // after a blast: a hand on the ground, the other brushing dust off the sleeve, then pushing up
       if (s < 0) { at.set(-0.15, -0.2 + HANDS.k * 0.06, -0.38); r.set(0.4, 0.15, 0.1); po = FPP.flat; } else { const b = Math.sin(t * 9) * 0.06 * (1 - HANDS.k); at.set(0.06 + b, -0.15, -0.34); r.set(0.2, 0.6, 0.35); po = fpMix(FPP.open, FPP.relax, 0.4); } }
     // place the hand, its sleeve running back to the shoulder; it eases over from where the last scene left it, or comes up from below

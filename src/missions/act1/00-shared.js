@@ -77,7 +77,7 @@ function buildTumen(o = {}) {
   G.groundAt = tumenGround(o);
   const land = buildTerrain(900, 200, o.thaw ? 'snowdirt' : 'snow', 8, 0xffffff, 60, -60);
   if (o.thaw) {
-    waterPlane(60, -70, 900, 60, -5.6, 0x26343a); G.waterY = -5.6;
+    waterPlane(60, -70, 900, 60, -5.6, 0x26343a); G.waterY = -5.6; G.noWade = () => P.onGround && !P.ride; /* nobody walks out into the river */
     const floes = [];
     for (let i = 0; i < 40; i++) { const f = addMesh(boxGeo(rand(2, 7), 0.4, rand(2, 6), 2), mat('floe', { map: 'ice', color: 0xdfe8ee }), rand(-250, 350), -5.55, rand(-92, -48), { dynamic: true, rot: [0, rand(0, 3), 0], cast: false }); f.userData.sp = rand(0.8, 1.6); floes.push(f); } G.floes = floes; G.floeStop = null;
     G.updaters.push((dt) => { for (const f of floes) { if (!(G.floeStop && G.floeStop(f))) { f.position.x += f.userData.sp * dt; f.rotation.y += dt * 0.02; } if (f.position.x > 360) f.position.x = -260; f.position.y = -5.55 + Math.sin(G.time + f.position.x) * 0.04; } });

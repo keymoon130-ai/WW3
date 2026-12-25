@@ -37,6 +37,7 @@ function pbBuild() {
   B.bed = g0; B.deck = (x, z) => { let y = -99; for (const b of bays) { if (b.sunk) continue; const dx = x - b.c.x, dz = z - b.c.z; if (dx * dx + dz * dz > 32) continue; const h = b.c.y - (b.n.x * dx + b.n.z * dz) / b.n.y, e = b.inv.elements, lx = e[0] * x + e[4] * h + e[8] * z + e[12], lz = e[2] * x + e[6] * h + e[10] * z + e[14]; if (Math.abs(lx) < 4.05 && lz > -3.32 && lz < b.s1 && h > y) y = h; }
     if (y < -90 && Math.abs(x - 150) < 3) for (const r of ramps) if (z <= r.z0 && z >= r.z1) y = lerp(r.ya, r.yb, (z - r.a) / (r.b - r.a)); return y; };
   G.groundAt = (x, z) => { const y = g0(x, z); return Math.abs(x - 150) < 18 && z < -36 && z > -105 ? Math.max(y, B.deck(x, z)) : y; };
+  G.noWade = (x, z) => P.onGround && !P.ride && B.deck(x, z) < -90; /* off the bank the river is as far as he goes; off the bridge he falls in (pbDunk) */
   G.floeStop = pbFloe; for (const f of G.floes || []) if (f.position.x > 140 && f.position.x < 159) f.position.x -= 19;
   G.updaters.push((dt) => { if (PB !== B) return true; pbTick(dt); });
   pbTick(1 / 60);
@@ -241,7 +242,7 @@ async function pbHatch(S, C) {
 }
 /* too slow: a gloved hand and a pistol over the rim, and that is that */
 function pbLate(S, T, Lk) {
-  T.lidTo = 1.1; T.upTo = 0.74; T.arm = Lk(0.27, 0.2, -0.1); G.lookK = 7; SFX.impact(P.pos); S.sayBg('볼코프 대령', '늦었다, 꼬마.', { dur: 1.4 });
+  T.lidTo = 1.1; T.upTo = 0.74; T.arm = Lk(0.27, 0.2, -0.1); G.lookK = 7; SFX.impact(P.pos); S.sayBg('볼코프 대령', '늦었다.', { dur: 1.4 });
   const shot = (n) => { const p = T.pistol.getWorldPosition(v3()); T.arm = Lk(0.36, 0.14, -0.12); S.later(0.1, () => { T.arm = Lk(0.27, 0.2, -0.1); }); flashLight(p, 0xffc070, 26, 9, 0.09); SFX.shot('pistol', p); FX.muzzle(p, v3().subVectors(P.eyePos, p).normalize(), 0.7); G.shake = Math.max(G.shake, 0.8); P.punchP += 0.1; P.punchY += rand(-0.08, 0.08); SFX.hurt(30, false, p); SFX.ring(1.5); P.hp = [40, 8][n]; P.hitK = 1; P.lastHit = G.time; scrFx(4 + n * 4, 0.6, 0.7, 0.05); };
   S.later(0.62, () => shot(0)); S.later(0.95, () => shot(1)); S.later(1.5, () => { scrFx(); S.fail('늦었습니다.'); });
 }
@@ -253,18 +254,8 @@ async function pbGoDown(S, C) {
   await S.wait(1.1); R.tip = 0.3; T.slip = true; HANDS.strain = 1; const g = S.every(0.55, () => { if (T.sink > 1.4) return true; pbGroan(T.v.pos, 1.5); G.shake = Math.max(G.shake, 0.3); const s = B.raft.localToWorld(v3(-4.2, 0, rand(-5, 5))); pbSpray(s.x, s.z, 8, 5, 1.2); });
   await S.until(() => T.sx < -1.35);
   /* a hand out of the smoke: he is not going down alone */
-  T.upTo = 0.74; const grab = () => P.eyePos.clone().add(v3(-Math.sin(P.yaw) * 0.42, -0.2, -Math.cos(P.yaw) * 0.42)); await S.wait(0.25); T.arm = grab; G.lookAt = () => tur.localToWorld(v3(-0.48, 0.9, 0.2)); G.lookK = 6; await S.wait(0.28); SFX.melee(); G.shake = Math.max(G.shake, 0.6); S.sayBg('볼코프 대령', '같이 가자… 꼬마.', { dur: 1.8 }); const c0 = C.at.clone(), pull = v3(-0.44, 1.14, 0.78); S.tween(0.5, (k) => C.at.lerpVectors(c0, pull, k));
+  T.upTo = 0.74; const grab = () => P.eyePos.clone().add(v3(-Math.sin(P.yaw) * 0.42, -0.2, -Math.cos(P.yaw) * 0.42)); await S.wait(0.25); T.arm = grab; G.lookAt = () => tur.localToWorld(v3(-0.48, 0.9, 0.2)); G.lookK = 6; await S.wait(0.28); SFX.melee(); G.shake = Math.max(G.shake, 0.6); S.sayBg('볼코프 대령', '같이 가자…!', { dur: 1.8 }); const c0 = C.at.clone(), pull = v3(-0.44, 1.14, 0.78); S.tween(0.5, (k) => C.at.lerpVectors(c0, pull, k));
   await S.until(() => T.sink > 0.15); FX.splash(T.v.pos.clone().setY(PB_W), 9); pbSpray(T.v.pos.x, T.v.pos.z, 60, 11, 3.5); SFX.explosion(T.v.pos, 0.9, false); R.tip = -0.05; T.ex.rate = 0;
   const t1 = G.time; await S.until(() => P.eyePos.y < PB_W + 0.05 || G.time - t1 > 4); FX.splash(P.eyePos.clone(), 3); pbUnder(true); scrFx(8, 0.5, 0.35, 0.15); noiseBurst({ dur: 3.2, f: 260, f2: 90, gain: 0.9, brown: true, att: 0.05 }); tone({ dur: 3, f: 52, f2: 34, gain: 0.4, att: 0.2 }); if (T.smoke) T.smoke.life = 0;
-  await S.fade(1, 0.9); await S.wait(1.5); S.sayBg('볼코프 대령', '……', { dur: 1 }); await S.wait(0.6);
+  await S.fade(1, 0.8); await S.wait(0.5);
 }
-/* until the fight on the raft is built (stage 3): we come to on the bank, the bridge whole again for the ending as it stood */
-async function pbAshore(S) {
-  const B = PB, T = B.tank; T.gone = true; document.body.classList.remove('cling'); B.C = null; B.off = true; P.ride = null; G.camTilt = null; G.rideRoll = 0; G.lookAt = null; G.rideMiss = false; P.prone = 0; P.crouch = 1; P.yawLim = null; P.locked = false; handsSet(null); pbUnder(false); scrFx(); G.world.attach(B.eye); T.v.remove(); if (T.ex) T.ex.life = 0; B.tank = null;
-  for (const r of T.riders) r.a.remove && r.a.remove(); pbWhole(); for (const a of aliveEnemies('far')) a.remove();
-  S.player(142, -31, Math.PI + 0.3); const pl = [['park', 140.6, -29.6], ['han', 144.6, -30], ['lee', 138.5, -33], ['yoon', 146.4, -27.5], ['cole', 137, -27], ['reyes', 149, -24.5]]; for (const [k, x, z] of pl) { const a = S.sq[k]; if (!a) continue; a.route = null; a.follow = null; a.goal = null; a.puppet = null; a.pos.set(x, G.groundAt(x, z), z); a.home = a.pos.clone(); a.hold = true; a.wantCrouch = true; a.faceYaw = Math.atan2(-(P.pos.x - x), -(P.pos.z - z)); }
-  P.crouchOn = false; handsSet('brace'); HANDS.k = 0; P.pitch = -0.35; await S.wait(0.4); S.fade(0, 1.6); scrFx(4, 0.7, 0.9, 0); S.later(0.3, () => scrFx(0, 1, 1, 2.2)); S.tween(2.4, (k) => { HANDS.k = k; P.pitch = lerp(-0.35, 0, k); P.crouch = 1 - k; });
-  await S.say('박도현 중위', '숨 쉬어, 서한준! …됐다. 건져 냈다.', { dur: 2.6 }); handsSet(null); P.hideVM = false; P.noFire = false; P.switchT = 0.6; for (const [k] of pl) if (S.sq[k]) { S.sq[k].faceYaw = null; S.sq[k].wantCrouch = false; S.sq[k].speed = 3.7; }
-  await S.say('한지운 하사', '전차는 가라앉았다. …그놈도 같이.', { dur: 2.4 });
-}
-function pbWhole() { const B = PB; B.off = true; B.r.on = false; for (const b of B.bays) { b.sunk = b.going = false; b.t = null; b.s1 = 3.32; b.g.visible = true; b.whole.visible = true; if (b.torn) b.torn.visible = false; for (const q in b.p) b.p[q] = b.v[q] = 0; } pbTick(1 / 60); }

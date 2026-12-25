@@ -288,7 +288,7 @@ class Actor {
       { const vx = this.mvx || 0, vz = this.mvz || 0, cv = Math.hypot(vx, vz); let tsp = sp;
         if (cv > 0.6) { const cosA = (vx * moveDir.x + vz * moveDir.z) / cv; tsp = sp * clamp(0.45 + 0.55 * cosA, 0.3, 1); }
         const k = Math.min(1, dt * (tsp > cv ? 5.5 : 8)); this.mvx = vx + (moveDir.x * tsp - vx) * k; this.mvz = vz + (moveDir.z * tsp - vz) * k; }
-      moveCircle(this.pos, this.mvx * dt, this.mvz * dt, 0.32, this.pos.y, 1.7, 0.12);
+      const wx = this.pos.x, wz = this.pos.z; moveCircle(this.pos, this.mvx * dt, this.mvz * dt, 0.32, this.pos.y, 1.7, 0.12); if (typeof G.noWade === 'function') riverStop(this, wx, wz);
       moving = true;
       const moved = this.pos.distanceTo(this.lastPos);
       this.stuck += dt; if (this.stuck > 1) { if (moved < 0.35) { if (this.leading && this.routeGoal) { const d = _w.subVectors(this.routeGoal, this.pos).setY(0).normalize(); this.detSide = -(this.detSide || 1); this.goal = this.pos.clone().add(v3(-d.z * this.detSide * 3 + d.x * 1.2, 0, d.x * this.detSide * 3 + d.z * 1.2)); } else { const a = rand(0, TAU); this.goal = this.pos.clone().add(v3(Math.cos(a) * 4, 0, Math.sin(a) * 4)); } if (this.goTo && this.team === 'civ') { if (this.pos.distanceTo(this.goTo) < 6.5) this.forceArrive = true; } else if (this.goTo && Math.random() < 0.3) this.goTo = null; } this.stuck = 0; this.lastPos.copy(this.pos); }

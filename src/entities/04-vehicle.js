@@ -39,6 +39,7 @@ class Vehicle {
     else if (type === 'tank' && o.k9) { mesh = makeK9Mesh(o); far = 'k9'; this.size = [1.7, 1.6, 3.55]; }
     else if (type === 'tank' && this.team === 'enemy' && !o.spg && hindFoe()) { mesh = makeT90Mesh({ dark: !!o.command }); far = 't90' + (o.command ? 1 : 0); this.size = [1.85, 1.35, 3.43]; } /* Russians drive the T-90M; an all-Chinese mission keeps the older hull */
     else if (type === 'tank') { mesh = makeTankMesh(o.color ?? (this.team === 'enemy' ? 0x6a6e66 : 0x4f5539), false, { command: o.command, style: this.team === 'ally' ? 'ally' : undefined }); this.size = [1.9, 1.4, 3.5]; }
+    else if (type === 'apc' && this.team === 'enemy') { mesh = makeBMP3Mesh(); far = 'bmp3'; this.size = [1.6, 1.25, 3.45]; } /* the old wheeled hull is gone: their carriers are all BMP-3s */
     else if (type === 'apc') { mesh = makeTankMesh(o.color ?? (this.team === 'enemy' ? 0x6d716a : 0x4f5539), true); this.size = [1.5, 1.4, 3.3]; }
     else if (type === 'bmp') { mesh = this.team === 'ally' ? (o.k808 ? makeK808Mesh(undefined, !!o.real) : makeK21Mesh()) : makeBMP3Mesh(); if (this.team !== 'ally') far = 'bmp3'; this.size = o.k808 ? (o.real ? [1.45, 1.1, 3.7] : [1.45, 1.4, 3.55]) : [1.6, 1.25, 3.45]; }
     else if (type === 'acv') { mesh = o.acvMesh || makeACV(o.color ?? 0x5b6150, o.num || ''); this.size = [1.55 / VSCALE, 1.3 / VSCALE, 4.6 / VSCALE]; }
