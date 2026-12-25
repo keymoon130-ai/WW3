@@ -65,7 +65,7 @@ function bloodPools() {
 function onActorDeath(a, src) {
   if (a.team === 'civ' && !a.o.blood) return;
   setGameTimeout(() => {
-    if (!a.m || !a.m.root.parent) return;
+    if (!a.m || !a.m.root.parent || a.noPool) return; /* noPool: fell into water */
     const m = bloodPools(), i = m.userData.next, id = {}; m.userData.next = (i + 1) % 70; m.userData.live[i] = id; m.count = Math.max(m.count, i + 1);
     const x = a.pos.x + rand(-0.3, 0.3), y = floorAt(a.pos.x, a.pos.z, a.pos.y + 0.5) + 0.02, z = a.pos.z + rand(-0.3, 0.3), M = new THREE.Matrix4(), put = (s) => { m.setMatrixAt(i, M.makeScale(s, s, s).setPosition(x, y, z)); m.instanceMatrix.needsUpdate = true; }; put(0.05);
     let t = 0; const R = rand(0.55, 0.95); G.updaters.push((dt) => { if (m.userData.live[i] !== id) return true; t += dt; put(Math.min(R, 0.05 + t * 0.12)); return t > 9; });

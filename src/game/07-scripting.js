@@ -234,7 +234,7 @@ function makeS() {
 }
 /* ---- knocked out and coming round: what the eyes see. K: [seconds, lids open 0..1, blur px, colour 0..1, brightness, head roll, head droop] in order;
    the values ease from one to the next, the lids fast. eyes(…) can be called alone for a dimming of the edges. Cleared when a mission starts */
-function eyesOff() { const e = document.getElementById('eyes'); if (e) e.remove(); document.body.classList.remove('dazed'); G.dazeHead = null; }
+function eyesOff() { const e = document.getElementById('eyes'); if (e) e.remove(); document.body.classList.remove('dazed', 'cling'); G.dazeHead = null; }
 function eyesSet(open, blur, sat, bri) {
   let e = document.getElementById('eyes'); if (!e) { e = document.createElement('div'); e.id = 'eyes'; $('hud').before(e); }
   const h = open * open * 118, w = 78 + open * 60, soft = 8 + open * 26; e.style.background = open >= 0.995 ? 'none' : open <= 0.01 ? '#000' : `radial-gradient(ellipse ${w}vw ${h}vh at 50% ${52 + (1 - open) * 5}%, transparent ${100 - soft * 1.7}%, rgba(8,2,1,.78) ${100 - soft * 0.6}%, #000 100%)`;

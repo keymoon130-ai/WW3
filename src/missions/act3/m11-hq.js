@@ -126,5 +126,5 @@ async function hqDig(S) {
   handsSet(null); P.hideVM = false; P.switchT = 0.6; P.yawLim = null; P.locked = false; P.noFire = false; P.prone = 0; P.crouch = 0; G.swayMul = 1.4; S.later(14, () => { G.swayMul = 1; });
   await S.wait(0.5); a.puppet = null; if (m.gun && gp) { m.gun.position.copy(gp[0]); m.gun.rotation.copy(gp[1]); m.gun.visible = true; } a.home = a.pos.clone();
   for (const k of ['park', 'han', 'lee', 'yoon', 'cole', 'reyes']) { const s = S.sq[k]; s.noShoot = false; s.hold = false; s.wantCrouch = false; }
-  await S.say('윤하린 중사', '부교! 볼코프가 지휘 전차로 강을 건너려 합니다!', { dur: 2.6 });
+  await S.say('윤하린 중사', '부교! 볼코프의 전차가 벌써 부교에 올라탔습니다!', { dur: 2.6 });
 }

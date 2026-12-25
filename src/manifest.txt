@@ -117,6 +117,7 @@ missions/act3/m10-door.js
 missions/act3/m10b-pyongyang.js
 missions/act3/m11-charge.js
 missions/act3/m11-hq.js
+missions/act3/m11-pontoon.js
 missions/act3/m11-thaw.js
 missions/act3/ep-epilogue.js
 missions/act3/ep-phone.js

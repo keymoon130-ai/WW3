@@ -2,6 +2,8 @@
    climbing a ladder hand over hand, working a detonator's wiring with cutters, shoving a jammed hatch open, crawling on the
    forearms, bracing on the ground after a blast and brushing the dust off. They live in the viewmodel scene beside the gun,
    which is hidden while they are up. handsSet(mode) shows them (null hides them); HANDS.k is a 0..1 progress some modes use */
+const DROP_R = [[0, 0.24, -0.52, -0.2, 0.2, 0.1, -0.5], [0.3, 0.22, -0.4, -0.24, 0.3, 0.1, -0.6], [0.48, 0.13, -0.1, -0.34, 0.5, 0.15, -0.9], [0.62, 0.05, -0.15, -0.52, 0.15, 0.1, -0.5], [0.72, 0.1, -0.08, -0.44, 0.5, 0, -0.1], [0.84, 0.11, -0.2, -0.46, 0.15, 0.1, 0], [1, 0.11, -0.21, -0.46, 0.15, 0.1, 0]];
+const DROP_L = [[0, -0.2, -0.3, -0.3, 0.4, 0, 0.3], [0.14, -0.16, -0.05, -0.36, 0.7, 0.1, 0.6], [0.24, 0.05, -0.1, -0.5, 0.5, -0.5, 0.7], [0.55, 0.09, -0.13, -0.5, 0.5, -0.6, 0.6], [0.72, -0.12, -0.08, -0.42, 0.6, 0, 0.2], [0.84, -0.12, -0.2, -0.45, 0.15, 0, 0], [1, -0.12, -0.21, -0.45, 0.15, 0, 0]];
 const _hE = new THREE.Euler(), _hP = v3();
 const HANDS_PH_SH = v3(0.13, -0.5, -0.16);
 const HANDS = { g: new THREE.Group(), mode: null, t: 0, k: 0, arms: [], sets: {}, look: null };
@@ -56,6 +58,10 @@ function handsUpdate(dt) {
       at.set(sp + tr, -0.27 + k * 0.07 + tr * 0.5, -0.36 - k * 0.04 + (s > 0 ? 0.03 : 0)); r.set(0.55 - k * 0.1, s * 0.18, s * 0.08); po = FPP.flat; }
     else if (m === 'phone') { /* a phone held up to read: the right hand behind it, the left forefinger tapping (epPhone fills HANDS.phone) */
       const F = HANDS.phone; if (!F) { at.set(s * 0.2, -0.6, -0.2); r.set(0, 0, 0); } else if (s > 0) { at.copy(F.grip); r.copy(F.gripR); po = FPP.phone; } else if (F.tap) { at.copy(F.tap); r.copy(F.tapR); po = FPP.point; } else { at.set(-0.16, -0.36, -0.22); r.set(0.6, 0, 0.4); } }
+    else if (m === 'cling') { // hanging on to the back of a moving tank: both hands on an edge; HANDS.k counts the pulls (one hand lets go, reaches on, takes hold), HANDS.strain shakes them
+      const c = Math.cos((HANDS.k || 0) * TAU + (s > 0 ? 0 : Math.PI)), lift = (HANDS.k || 0) % 1 > 0.02 ? Math.max(0, -c) : 0, j = (HANDS.strain || 0) * 0.003; at.set(s * 0.2 + Math.sin(t * 27 + s) * j, -0.15 + lift * 0.075 + Math.sin(t * 31 + s * 2) * j, -0.4 - lift * 0.13); r.set(0.75 + lift * 0.3, s * 0.12, s * -0.12); po = fpMix(FPP.rung, FPP.open, clamp(lift * 1.3, 0, 0.8)); }
+    else if (m === 'drop') { // over a hatch: the left hand knocks an arm aside, the right brings a grenade up and lets it go into the hole; then both on the lid. HANDS.k 0..1
+      const k = HANDS.k || 0, j = k > 0.9 ? (HANDS.strain || 0) * 0.006 * Math.sin(t * 34 + s) : 0; nadeKey(s > 0 ? DROP_R : DROP_L, k, at, r); at.y += j; at.x += j * 0.6; po = s > 0 ? (k < 0.62 ? FPP.nade : fpMix(FPP.nade, FPP.flat, smooth(clamp((k - 0.62) / 0.08, 0, 1)))) : k < 0.12 ? FPP.open : k < 0.55 ? fpMix(FPP.open, FPP.rung, clamp((k - 0.12) / 0.08, 0, 1)) : fpMix(FPP.rung, FPP.flat, clamp((k - 0.55) / 0.15, 0, 1)); }
     else if (m === 'brace') { // after a blast: a hand on the ground, the other brushing dust off the sleeve, then pushing up
       if (s < 0) { at.set(-0.15, -0.2 + HANDS.k * 0.06, -0.38); r.set(0.4, 0.15, 0.1); po = FPP.flat; } else { const b = Math.sin(t * 9) * 0.06 * (1 - HANDS.k); at.set(0.06 + b, -0.15, -0.34); r.set(0.2, 0.6, 0.35); po = fpMix(FPP.open, FPP.relax, 0.4); } }
     // place the hand, its sleeve running back to the shoulder; it eases over from where the last scene left it, or comes up from below
