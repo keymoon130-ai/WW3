@@ -4,7 +4,7 @@
    while the mission loads. Without them (the page opened as a bare file) the callers keep the old engine loop and explosions. */
 const AIRSFX = { raw: {}, buf: {}, asked: {} }, AIR_PARTS = ['roar', 'takeoff', 'inbound', 'hit', 'fall', 'crash', 'blast', 'navy-gun', 'navy-launch', 'navy-hwa', 'navy-hoo'];
 function airSfxLoad(parts = AIR_PARTS) {
-  { for (const n of parts) { if (AIRSFX.asked[n]) continue; AIRSFX.asked[n] = true; const f = (/^(navy|base)-/.test(n) ? n : 'il-' + n) + '.mp3', d = window.__MEDIA && window.__MEDIA[f];
+  { for (const n of parts) { if (AIRSFX.asked[n]) continue; AIRSFX.asked[n] = true; const f = (/^(navy|base|fight)-/.test(n) ? n : 'il-' + n) + '.mp3', d = window.__MEDIA && window.__MEDIA[f];
     if (d) { const s = atob(d.slice(d.indexOf(',') + 1)), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); AIRSFX.raw[n] = a.buffer; }
     else fetch('media/' + f).then((r) => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then((b) => { AIRSFX.raw[n] = b; airSfxDecode(); }).catch(() => { AIRSFX.asked[n] = false; }); } }
   airSfxDecode();
@@ -22,6 +22,15 @@ function airVoice(name, o = {}) {
     sync(x) { if (!V.dead && Math.abs(off + (c.currentTime - t0) * rate - x) > 0.4) V.play(x); },
     stop(fade = 0.05) { if (V.dead) return; V.dead = true; const i = (AU.loops || []).indexOf(V); if (i >= 0) AU.loops.splice(i, 1); g.gain.setTargetAtTime(0, c.currentTime, fade); setTimeout(() => { try { s.onended = null; s.stop(); } catch (e) {} g.disconnect(); wet.disconnect(); if (pn) pn.disconnect(); }, fade * 6000 + 200); } };
   V.play(o.from || 0, o.delay || 0); (AU.loops = AU.loops || []).push(V); return V;
+}
+/* the fist fight (tools/sfx/fight.py): one strip, a take every 1.6 s; where each really starts is looked up once, so a blow sounds on its frame.
+   Straight to the output: duckSfx turns the battle down under it. false = not there, make the old one */
+const FIGHT = { names: 'punch0 punch1 punch2 punch3 punch4 punch5 kick0 kick1 slam0 slam1 slam2 fall0 fall1 swish0 swish1 swish2 grab0 grab1 pain0 pain1 pain2 pain3 pain4 effort0 effort1 effort2 effort3 effort4 choke0'.split(' '), at: {} };
+function fightHit(name, gain = 1, o = {}) {
+  const c = AU.ctx, b = AIRSFX.buf['fight-hits'], i = FIGHT.names.indexOf(name); if (!c || !b || i < 0) { airSfxDecode(); return false; }
+  if (FIGHT.at[name] === undefined) { const x = b.getChannelData(0), r = b.sampleRate; let k = Math.floor(i * 1.6 * r); const e = k + Math.floor(0.3 * r); while (k < e && Math.abs(x[k]) < 0.02) k++; FIGHT.at[name] = Math.max(0, k / r - 0.002); }
+  const s = c.createBufferSource(), g = c.createGain(), lp = c.createBiquadFilter(), pn = c.createStereoPanner(), t = c.currentTime + (o.delay || 0); s.buffer = b; s.playbackRate.value = (o.rate || 1) * rand(0.96, 1.05); lp.type = 'lowpass'; lp.frequency.value = o.cut || 18000; g.gain.value = gain; pn.pan.value = clamp((o.pan || 0) + rand(-0.06, 0.06), -1, 1);
+  s.connect(lp); lp.connect(g); g.connect(pn); pn.connect(AU.out); const w = c.createGain(); w.gain.value = 0.12; g.connect(w); w.connect(AU.revIn); s.start(t, FIGHT.at[name], 1.42); s.onended = () => { pn.disconnect(); w.disconnect(); g.disconnect(); }; return true;
 }
 /* the fighting around us holds its fire (rifles, vehicles, the far battle) while something else has to be heard and seen: G.truce = G.token
    starts it, 0 ends it; it dies with the mission run. The private can still shoot; men marked noTruce, and those fighting them, do too */

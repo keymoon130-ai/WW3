@@ -11,7 +11,7 @@ defMission({
     // the old bridge's piers stand a little downstream of the pontoon line, clear of it
     addBox(136, -6, -58, 6, 5, 2.4, MT.concrete(), { tile: 2 }); addBox(136, -6, -86, 6, 4, 2.4, MT.concrete(), { tile: 2 });
     addBox(136, -0.8, -36, 10, 0.8, 4, MT.concreteD(), { tile: 2, collide: false });
-    pbBuild(); /* the pontoon bridge: m11-pontoon.js */ dlBuild(); /* the boat, the inside of his turret: m11-duel.js */
+    pbBuild(); /* the pontoon bridge: m11-pontoon.js */ dlBuild(); airSfxLoad(['fight-hits']); /* the boat, the inside of his turret: m11-duel.js */
     hqBuild(); /* m11-hq.js */
     for (const [x, z] of [[100, -6], [145, -6], [168, -34]]) sandbagRing(x, z, 2.6, Math.PI); /* (clear of where the command tank waits and drives out) */
     truckProp(160, 0, 0.3, 0x5c6156); tdDress(); /* m11-charge.js */
