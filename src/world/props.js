@@ -47,9 +47,9 @@ function busProp(x, z, rot = 0, col = 0x2f6a46, burnt = false) {
   const y = G.groundAt(x, z), c = new THREE.Color(col), k = c.g > c.b ? 0x3f9a45 : 0x2f63b8, open = pfDice(x, z) < 0.5 ? 1 : 0;
   const it = pfModel('bus' + (burnt ? 'B' : k + ':' + open), () => { const b = makeElecCity(k, { burnt }); if (burnt || open) b.doors.forEach((d, i) => d.set(burnt && i ? 0.5 : 1)); return b; }, x, y, z, rot, { cell: 0.24, scorch: burnt ? 2.1 : 0 }); if (it) { it.col = pfSolid(it.def, it.x, it.y, it.z, rot); pfShot(it, it.def); }
 }
-/* ours are the new Kia; theirs (0x5c6156) the Ural */
+/* ours are the new Kia; theirs (0x5c6156) the KamAZ */
 function truckProp(x, z, rot = 0, col = 0x4d5340, burnt = false) {
-  const y = G.groundAt(x, z), foe = col === 0x5c6156; const it = pfModel((foe ? 'ural' : 'kia') + (burnt ? 'B' : ''), () => (foe ? makeTruckMesh(col) : makeKiaTruck({ canvas: !burnt })), x, y, z, rot, { cell: 0.2, burnt, scorch: burnt ? 1.6 : 0 }); if (it) { it.col = pfSolid(it.def, it.x, it.y, it.z, rot); pfShot(it, it.def); }
+  const y = G.groundAt(x, z), foe = col === 0x5c6156; const it = pfModel((foe ? 'kamaz' : 'kia') + (burnt ? 'B' : ''), () => (foe ? makeKamaz({ canvas: !burnt }) : makeKiaTruck({ canvas: !burnt })), x, y, z, rot, { cell: 0.2, burnt, scorch: burnt ? 1.6 : 0 }); if (it) { it.col = pfSolid(it.def, it.x, it.y, it.z, rot); pfShot(it, it.def); }
 }
 /* a dead tank: turret knocked askew (three ways), the ground black round it. ours: a K2 */
 function tankWreck(x, z, rot = 0, fire = true, ours = false) {

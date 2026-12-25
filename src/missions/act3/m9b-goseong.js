@@ -455,7 +455,7 @@ defMission({
         for (let i = 0; i < 4; i++) enemy(rand(180, 240), GS.VZ + 8.5, { y: GS.deck + 0.02, tag: 'r7', hold: true, view: 160, kind: 'rifle', acc: 0.8 });
         // their supply on the viaduct: trucks running south over our heads the whole time
         const sup = []; const truck = (x, kind = 'truck') => { const v = new Vehicle(kind, x, GS.VZ + 4.5, { team: 'enemy', armed: kind !== 'truck', hp: kind === 'truck' ? 220 : 500, yaw: Math.PI / 2, path: [[GS.vx0 + 40, GS.VZ + 4.5]], speed: rand(8, 10), yFn: gsDeckY, noDetour: true, range: 120 }); v.pos.y = GS.deck; sup.push(v); return v; };
-        const supRun = S.every(7, () => { if (G.gsBlowing) return true; truck(GS.vx1 - 5); for (const v of sup) if (v.alive && v.pos.x < GS.vx0 + 60) v.remove(); });
+        const supRun = S.every(7, () => { if (G.gsBlowing) return true; if (!sup.some((v) => v.m.root.parent && v.pos.x > GS.vx1 - 24)) truck(GS.vx1 - 5); /* never on top of one still standing there */ for (const v of sup) if (v.alive && v.pos.x < GS.vx0 + 60) v.remove(); });
         S.later(1, () => truck(GS.vx1 - 5));
         await S.say('로페즈 중위', '저게 놈들 보급선이다. 7번 국도. 교각 하나 날리면 끝이야.', { dur: 3.2 });
         await S.lead('lopez', [

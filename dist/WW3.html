@@ -7344,7 +7344,7 @@ class Vehicle {
     else if (type === 'bmp') { mesh = this.team === 'ally' ? (o.k808 ? makeK808Mesh(undefined, !!o.real) : makeK21Mesh()) : makeBMP3Mesh(); if (this.team !== 'ally') far = 'bmp3'; this.size = o.k808 ? (o.real ? [1.45, 1.1, 3.7] : [1.45, 1.4, 3.55]) : [1.6, 1.25, 3.45]; }
     else if (type === 'acv') { mesh = o.acvMesh || makeACV(o.color ?? 0x5b6150, o.num || ''); this.size = [1.55 / VSCALE, 1.3 / VSCALE, 4.6 / VSCALE]; }
     else if (type === 'truck' && this.team === 'ally') { mesh = makeKiaTruck({ canvas: o.canvas }); far = 'kia' + (o.canvas === false ? 0 : 1); this.size = [1.25, 1.55, 3.72]; }
-    else if (type === 'truck') { mesh = makeTruckMesh(o.color ?? (this.team === 'enemy' ? 0x5c6156 : 0x4d5340)); this.size = [1.25, 1.5, 3.2]; }
+    else if (type === 'truck') { mesh = makeKamaz({ canvas: o.canvas, rocket: o.rocket, lay: o.lay, train: o.train }); far = 'kamaz' + (o.rocket ? 'r' + (o.lay || 0) + ':' + (o.train || 0) : o.canvas === false ? 0 : 1); this.size = [1.28, 1.6, 3.92]; }
     else if (type === 'aheli' && this.team === 'enemy') { mesh = airPool('hind').pop() || makeHindMesh(); this.size = mesh.size.slice(); this.air = true; } /* every gunship of theirs is the Mi-24 */
     else if (type === 'aheli' && this.team === 'ally') { mesh = usCobra() ? makeSuperCobra() : makeApache(); this.size = mesh.size.slice(); this.air = true; }
     else if (type === 'heli' && this.team === 'ally') { mesh = makeBlackHawkMesh(o.livery || 'rok', o.men); this.size = mesh.size.slice(); this.air = true; }
@@ -7356,7 +7356,7 @@ class Vehicle {
     if (o.scale && mesh.root) { mesh.root.scale.setScalar(o.scale); if (this.size) this.size = this.size.map((v) => v * o.scale); }
     else if (!this.air && this.size && type !== 'drone' && !o.k2 && !o.real) this.size = this.size.map((v) => v * VSCALE);
     if (this.team === 'enemy' && !mesh.gun && type !== 'drone' && type !== 'car' && type !== 'bus' && !o.noMark) { // national markings on both flanks (the Mi-24 carries its own)
-      const ru = (far || '').startsWith('t90') || far === 'bmp3' || (type === 'aheli') || foeStyle() === 'enemy2'; const sc = mesh.root.scale.x || 1; const bb = new THREE.Box3(), tb = new THREE.Box3(); mesh.root.updateMatrixWorld(true);
+      const ru = (far || '').startsWith('t90') || far === 'bmp3' || ((far || '').startsWith('kamaz') && hindFoe()) || (type === 'aheli') || foeStyle() === 'enemy2'; const sc = mesh.root.scale.x || 1; const bb = new THREE.Box3(), tb = new THREE.Box3(); mesh.root.updateMatrixWorld(true);
       mesh.root.traverse((c) => { if (!c.isMesh) return; tb.setFromObject(c); const sx = tb.max.x - tb.min.x, sz = tb.max.z - tb.min.z; if (sx < 0.35 && sz < 0.35) return; bb.union(tb); }); // ignore antennas and other thin bits
       const H = (bb.max.y - bb.min.y) / sc, lowX = []; mesh.root.traverse((c) => { if (!c.isMesh) return; tb.setFromObject(c); if ((tb.min.y + tb.max.y) / 2 < bb.min.y + (bb.max.y - bb.min.y) * 0.5) lowX.push(Math.max(Math.abs(tb.max.x), Math.abs(tb.min.x))); });
       const hx = (this.air && lowX.length ? Math.max(...lowX) : Math.max(Math.abs(bb.max.x), Math.abs(bb.min.x))) / sc + 0.04, y = bb.min.y / sc + H * (this.air ? 0.5 : 0.36), s0 = Math.min(0.85, H * 0.24), at = mesh.mark; /* mark: [x, y, z, size], a flat place of its own */
@@ -8245,40 +8245,6 @@ function makeAPCMesh(col, o = {}) {
   return { root, turret: tur, barrel: bar, muzzle, wheels, details: [det, tdet] };
 }
 
-/* ---------------- cargo truck ---------------- */
-function makeTruckMesh(col = 0x4d5340) {
-  const M = vmats(col);
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body); const wheels = [];
-  mk(body, VB(1.1, 0.25, 6.4), M.dk, 0, 0.78, -0.2);
-  // cab + hood
-  mk(body, VB(2.25, 1.35, 1.55), M.m, 0, 1.7, -2.15);
-  mk(body, VB(2.0, 0.9, 1.25), M.m, 0, 1.25, -3.5);
-  mk(body, VB(1.6, 0.6, 0.05), M.dk, 0, 1.25, -4.14);
-  for (let i = 0; i < 6; i++) mk(body, VB(1.5, 0.04, 0.06), M.steel, 0, 1.0 + i * 0.1, -4.17);
-  mk(body, VB(2.3, 0.22, 0.2), M.steel, 0, 0.82, -4.25);
-  for (const s of [-1, 1]) { mk(body, VB(0.3, 0.16, 0.06), M.lamp, s * 0.82, 1.45, -4.15); mk(body, VB(0.62, 0.32, 1.5), M.m2, s * 0.95, 0.95, -3.4); }
-  mk(body, VB(1.95, 0.72, 0.05), M.gl, 0, 2.02, -2.95, -0.18);
-  for (const s of [-1, 1]) { mk(body, VB(0.05, 0.55, 0.85), M.gl, s * 1.13, 2.0, -2.1); mk(body, VB(0.04, 0.3, 0.18), M.gl, s * 1.38, 2.05, -2.85); mk(body, VB(0.3, 0.03, 0.03), M.steel, s * 1.25, 2.0, -2.85); }
-  mk(body, VC(0.28, 0.28, 1.0, 12), M.steel, 1.15, 1.02, -1.05, Math.PI / 2);
-  mk(body, VC(0.07, 0.07, 1.4, 8), M.dk, -1.0, 2.6, -1.45);
-  // cargo bed with canvas
-  mk(body, VB(2.45, 0.14, 3.9), M.m2, 0, 1.15, 0.95);
-  for (const s of [-1, 1]) mk(body, VB(0.08, 0.6, 3.9), M.m, s * 1.2, 1.5, 0.95);
-  mk(body, VB(2.45, 0.6, 0.08), M.m, 0, 1.5, 2.88);
-  const cm = mat('canvas' + col, { color: new THREE.Color(col).offsetHSL(0, -0.05, 0.06).getHex(), side: THREE.DoubleSide, rough: 1 });
-  mk(body, vg('canvasTop', () => { const g = new THREE.CylinderGeometry(1.2, 1.2, 3.9, 16, 1, true, -Math.PI / 2, Math.PI); g.rotateX(-Math.PI / 2); return g; }), cm, 0, 1.8, 0.95);
-  for (const s of [-1, 1]) mk(body, VB(0.04, 0.6, 3.9), cm, s * 1.2, 1.5, 0.95);
-  for (let i = 0; i < 4; i++) mk(body, vg('rib', () => new THREE.TorusGeometry(1.22, 0.03, 4, 14, Math.PI)), M.dk, 0, 1.8, -0.9 + i * 1.25);
-  // wheels: front single, rear dual
-  for (const s of [-1, 1]) {
-    wheels.push(wheelPivot(body, s * 1.05, 0.52, -3.35, 0.52, 0.34, M));
-    for (const z of [0.25, 1.65]) { wheels.push(wheelPivot(body, s * 1.0, 0.52, z, 0.52, 0.55, M)); }
-    mk(body, VB(0.62, 0.06, 2.8), M.m2, s * 1.0, 1.1, 0.95);
-  }
-  mergeLocal(body);
-  root.scale.setScalar(VSCALE);
-  return { root, wheels, details: [] };
-}
 
 /* ---------------- helicopters ---------------- */
 function rotorAssembly(parent, y, r, blades, M, z = 0) {
@@ -10267,7 +10233,7 @@ function meshOnce(fn, when = null) {
     return cp(Object.assign({}, t));
   };
 }
-makeTankMesh = meshOnce(makeTankMesh, (c, apc, o) => !o || o.style !== 'ally'); makeBMPMesh = meshOnce(makeBMPMesh); makeK21Mesh = meshOnce(makeK21Mesh); makeTruckMesh = meshOnce(makeTruckMesh); makeJetMesh = meshOnce(makeJetMesh);
+makeTankMesh = meshOnce(makeTankMesh, (c, apc, o) => !o || o.style !== 'ally'); makeBMPMesh = meshOnce(makeBMPMesh); makeK21Mesh = meshOnce(makeK21Mesh); makeJetMesh = meshOnce(makeJetMesh);
 
 /* ---------------- civilian cars, in real metres ----------------
    From the user's photographs (2026-12-23): 그랜저, 아이오닉 5, 싼타페 and the 포터 pickup. Nose to -z, ground at y 0. A body is a skin
@@ -10701,6 +10667,79 @@ function makeBMP3Mesh() { const T = B3.hull && !G.wsNoMerge ? B3 : Object.assign
   const tur = new THREE.Group(); tur.position.set(0, 1.67, -0.1); root.add(tur); put(tur, T.tur[0]); const tdet = put(tur, T.tur[1]), barrel = new THREE.Group(); barrel.position.set(0, 0.29, -0.86); tur.add(barrel); put(barrel, T.gun[0]); const tube = put(barrel, T.gun[1]), muzzle = new THREE.Object3D(); muzzle.position.set(0.19, -0.02, -2.75); tube.add(muzzle);
   { const n = ['514', '527', '603', '618', '542', '631'][(T.no = (T.no || 0) + 1) % 6], key = 't9no' + n, m = MATS[key] || (MATS[key] = surText(key, n, 128, 64, 'bold 60px "Arial Narrow", Arial', 'rgba(226,224,212,0.9)')); for (const s of [-1, 1]) { const p = new THREE.Mesh(T.ng || (T.ng = Object.assign(new THREE.PlaneGeometry(0.6, 0.3), { userData: { keep: true } })), m); p.position.set(s * 1.588, 1.36, 1.55); p.rotation.set(s * -0.0, s * Math.PI / 2, 0); det.add(p); } }
   root.scale.setScalar(VSCALE); return { root, turret: tur, barrel, tube, muzzle, wheels, details: [det, tdet], mark: [1.6, 1.36, 2.12, 0.36], ringR: 1.15 }; }
+
+/* ---------------- KamAZ-5350: the enemy's truck ----------------
+   From the user's photographs (2026-12-25), in real metres: 7.85 m long, 2.5 m wide, 2.95 m to the cab roof, 3.3 m over the canvas.
+   A square cab with a flat face: upright windscreen under a visor, three wipers, a slotted grille with a round lamp either side, a deep
+   steel bumper with two small lamps in it; a blind panel behind the door, the spare wheel standing behind the cab; ribbed steel drop
+   sides, and a canvas with straight walls, sloping shoulders and a flat crown. Three axles on big tyres. The underside is built too:
+   somebody crawls under it */
+const KZ = {}, KZA = [-2.52, 0.86, 2.18], KZR = 0.63;
+const kzMats = () => { const M = ktMats(); vmats(0x4b5530); return { ...M, C: mat('kzpaint', { map: 'steel', color: 0x90967a, rough: 0.72, metal: 0.08 }), gn: mat('kzgn', { color: 0x555a47, rough: 0.76, metal: 0.08 }), bl: mat('kzbl', { color: 0x1d1f1f, rough: 0.8, metal: 0.1 }), ax: mat('kzax', { color: 0x45473d, rough: 0.9, metal: 0.1 }), cv: mat('kzcanvas', { map: 'tent', color: 0xa6a692, rough: 1, side: THREE.DoubleSide }), tan: mat('kzflap', { color: 0x6e6350, rough: 1 }), lamp: mat('ktwh', {}) }; };
+function kzBody(rocket) { const g = new THREE.Group(), d = new THREE.Group(), K = airKit(g), D = airKit(d), { C, gn, bl, dk, dg, st, gl, red, am, lamp, wd, tan, ax, glass } = kzMats(), rod = (r, m, ...q) => { for (let i = 1; i < q.length; i++) airRod(D.add, r, m, v3(...q[i - 1]), v3(...q[i]), 6); }, rb = (k, w, h, dd, r, m, x, y, z, rx, ry, rz) => k.add(carRound(w, h, dd, r), m, x, y, z, rx, ry, rz);
+  /* the cab: front face at F, its back at B */
+  const F = -3.74, B = -1.62, f = (L) => L.map(([a, v]) => [F + a, v]), zs = [0, 0.01, 0.03, 0.06, 0.09, 0.12, 0.15, 0.18, 0.22, 0.27, 0.34, 0.45, 0.7, 1.0, 1.4, 1.8, 2.0, 2.06, 2.12].map((a) => F + a), one = (v) => [[F, v], [B, v]], W = f([[0, 1.13], [0.04, 1.185], [0.16, 1.215], [0.4, 1.22], [2.02, 1.22], [2.12, 1.18]]), m = (q) => W.map(([z, v]) => [z, v * q]);
+  const S = carSkin([[0, one(1.2)], [m(0.9), one(1.2)], [m(0.99), one(1.23)], [m(1), one(1.55)], [m(1), one(1.8)], [m(1), f([[0, 1.86], [0.04, 1.9], [2.12, 1.93]])], [f([[0, 1.1], [0.12, 1.14], [0.3, 1.145], [2.12, 1.13]]), f([[0, 1.92], [0.03, 2.08], [0.15, 2.74], [0.26, 2.83], [2.12, 2.85]])], [m(0.6), f([[0, 1.93], [0.03, 2.1], [0.15, 2.82], [0.28, 2.91], [2.12, 2.92]])], [0, f([[0, 1.94], [0.03, 2.12], [0.15, 2.84], [0.28, 2.93], [2.12, 2.94]])]], zs, [0, 0.4, 0.8, 1, 1, 1, 0.5, 0.6, 0]);
+  const Y = (L) => L.map(([a, y]) => S.Y(F + a, y)), X = (a, x) => (x < 0 ? airMir([S.X(F + a, -x)])[0] : S.X(F + a, x)), ws = airOutline(S, [X(0.025, 0), X(0.03, 1.02), X(0.125, 1.0), X(0.12, 0), X(0.125, -1.0), X(0.03, -1.02)], 0.06, 4), wd1 = airOutline(S, Y([[0.36, 1.98], [1.14, 1.98], [1.14, 2.66], [0.42, 2.66]]), 0.07, 4), R = [wd1, airMir(wd1), ws], sh = airShell(S, R, { rs: 52 });
+  K.add(sh.skin, C); sh.panes.forEach((p) => K.add(p, glass)); R.forEach((w) => K.add(airFrame(S, w, -0.03, 0.028, 0.01), dk));
+  /* inside: bulkhead, floor, dash, two seats, the wheel */
+  K.box(2.2, 1.55, 0.03, dk, 0, 2.05, B + 0.05); K.box(2.2, 0.05, 1.95, dk, 0, 1.36, F + 1.08); K.box(2.1, 0.42, 0.34, bl, 0, 1.76, F + 0.26); for (const x of [-0.62, 0.62]) { rb(K, 0.5, 0.72, 0.14, 0.05, bl, x, 2.05, F + 1.32, -0.12); K.box(0.5, 0.14, 0.5, bl, x, 1.68, F + 1.06); } { const t = new THREE.TorusGeometry(0.24, 0.02, 6, 18); t.rotateX(-0.75); D.add(t, dk, -0.62, 2.06, F + 0.55); }
+  /* the visor and its three markers, wipers, the name over the grille */
+  rb(K, 2.16, 0.045, 0.24, 0.02, bl, 0, 2.86, F + 0.06, -0.3); for (const x of [-0.95, 0.95]) K.box(0.03, 0.09, 0.14, bl, x, 2.84, F + 0.13); for (const x of [-0.18, 0, 0.18]) { D.box(0.09, 0.05, 0.07, am, x, 2.97, F + 0.42); } for (const x of [-0.8, -0.1, 0.6]) { rod(0.012, dk, [x, 1.95, F - 0.01], [x + 0.3, 2.13, F + 0.025]); rod(0.011, dk, [x - 0.02, 2.05, F + 0.005], [x + 0.56, 2.19, F + 0.035]); }
+  D.add(new THREE.PlaneGeometry(0.62, 0.1), MATS.kzName || (MATS.kzName = new THREE.MeshStandardMaterial({ roughness: 0.6, transparent: true, polygonOffset: true, polygonOffsetFactor: -2, map: canvasTex(256, 40, (c) => { c.clearRect(0, 0, 256, 40); c.fillStyle = '#23261f'; c.font = '900 40px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('К А М А З', 128, 22, 250); }) })), 0, 1.79, F - 0.012, 0, Math.PI);
+  /* the face: the grille's frame proud of it, two rows of upright slots; round lamps in square surrounds */
+  rb(K, 1.42, 0.4, 0.07, 0.03, gn, 0, 1.5, F - 0.015); K.box(1.3, 0.3, 0.02, dk, 0, 1.5, F - 0.05); for (const y of [1.36, 1.5, 1.64]) K.box(1.32, 0.022, 0.045, gn, 0, y, F - 0.05); for (let i = 0; i < 17; i++) K.box(0.022, 0.29, 0.035, gn, -0.64 + i * 0.08, 1.5, F - 0.048);
+  for (const s of [-1, 1]) { rb(K, 0.3, 0.3, 0.06, 0.04, gn, s * 0.92, 1.47, F - 0.02); D.cyl(0.115, 0.115, 0.05, st, s * 0.92, 1.47, F - 0.05, Math.PI / 2, 0, 0, 22); D.cyl(0.1, 0.1, 0.02, lamp, s * 0.92, 1.47, F - 0.072, Math.PI / 2, 0, 0, 22); D.box(0.05, 0.08, 0.1, am, s * 1.17, 1.47, F + 0.06); }
+  /* the bumper: a deep pressed channel, folded back at the ends, tow eyes and the two small lamps in it, the number plate */
+  rb(K, 2.46, 0.36, 0.2, 0.03, gn, 0, 1.0, F - 0.1); K.box(2.3, 0.2, 0.02, bl, 0, 1.0, F - 0.198); for (const s of [-1, 1]) { rb(K, 0.1, 0.36, 0.5, 0.03, gn, s * 1.19, 1.0, F + 0.1); D.cyl(0.07, 0.07, 0.03, dk, s * 0.86, 1.0, F - 0.21, Math.PI / 2, 0, 0, 16); D.cyl(0.055, 0.055, 0.02, s < 0 ? am : lamp, s * 0.86, 1.0, F - 0.226, Math.PI / 2, 0, 0, 16); D.box(0.1, 0.13, 0.1, ax, s * 0.52, 0.98, F - 0.22); D.add(new THREE.TorusGeometry(0.055, 0.018, 6, 12), ax, s * 0.52, 0.94, F - 0.3, 0.5); } D.box(0.5, 0.11, 0.012, lamp, 0, 0.99, F - 0.214); D.box(0.44, 0.06, 0.006, bl, 0, 0.99, F - 0.222); K.box(1.9, 0.12, 0.05, bl, 0, 0.78, F + 0.02);
+  for (const s of [-1, 1]) { /* doors: seams, handle, hinges, the blind panel behind them with its pressed frame, mirrors, steps */
+    for (const L of [[[0.28, 1.27], [0.28, 1.95], [0.36, 2.73]], [[1.24, 1.27], [1.24, 2.0], [1.24, 2.73]], [[0.36, 2.73], [0.8, 2.74], [1.24, 2.73]], [[1.4, 1.5], [1.4, 2.0], [1.4, 2.62]], [[1.94, 1.5], [1.94, 2.0], [1.94, 2.62]], [[1.4, 2.62], [1.7, 2.63], [1.94, 2.62]], [[1.4, 1.5], [1.7, 1.5], [1.94, 1.5]]]) D.add(carSeam(S, s > 0 ? Y(L) : airMir(Y(L)), 0.013), dk);
+    D.box(0.03, 0.05, 0.18, dk, s * 1.232, 1.76, F + 1.08); for (const y of [1.42, 1.86]) D.box(0.03, 0.09, 0.06, gn, s * 1.225, y, F + 0.26); D.box(0.03, 0.06, 0.09, am, s * 1.235, 1.62, F + 1.32); rod(0.014, dk, [s * 1.21, 1.95, F + 1.3], [s * 1.27, 1.97, F + 1.3], [s * 1.27, 2.5, F + 1.3], [s * 1.18, 2.52, F + 1.3]);
+    rod(0.016, dk, [s * 1.12, 2.68, F + 0.14], [s * 1.42, 2.66, F - 0.06], [s * 1.42, 1.98, F - 0.06], [s * 1.18, 1.96, F + 0.08]); rb(D, 0.2, 0.4, 0.08, 0.035, dk, s * 1.44, 2.42, F - 0.07, 0, s * -0.12); D.box(0.165, 0.34, 0.01, gl, s * 1.438, 2.42, F - 0.027, 0, s * -0.12); rb(D, 0.18, 0.17, 0.08, 0.035, dk, s * 1.44, 2.1, F - 0.07, 0, s * -0.12);
+    /* the wheel arch under the cab: a thick black lip out past the doors; its flap; the step in front of it */
+    { const n = 14, z0 = KZA[0], y0 = 0.7, r0 = 0.76, r1 = 0.83, o = []; for (let i = 0; i <= n; i++) { const a = lerp(-0.12, Math.PI + 0.3, i / n); o.push([z0 - Math.cos(a) * r1, Math.min(y0 + Math.sin(a) * r1, 1.42)]); } for (let i = n; i >= 0; i--) { const a = lerp(-0.12, Math.PI + 0.3, i / n); o.push([z0 - Math.cos(a) * r0, Math.min(y0 + Math.sin(a) * r0, 1.36)]); } K.add(sideExtrude(o, 0.5, 0.012), bl, s * 1.06, 0, 0); } K.box(0.44, 0.5, 0.02, tan, s * 1.04, 0.62, KZA[0] + 0.88); K.box(0.12, 0.03, 0.3, bl, s * 1.17, 0.68, F + 0.16); for (const a of [0.03, 0.29]) K.box(0.03, 0.2, 0.03, bl, s * 1.17, 0.78, F + a); }
+  D.box(0.36, 0.05, 0.3, gn, 0.35, 2.965, F + 1.0); rod(0.008, dk, [-1.0, 2.9, B - 0.2], [-1.02, 3.32, B - 0.12], [-1.03, 3.42, B + 0.16], [-1.03, 3.4, B + 1.0]);
+  /* behind the cab: the spare standing across it, its cradle, the air cleaner's trunk and the exhaust */
+  for (const x of [-0.42, 0.42]) K.box(0.06, 1.0, 0.06, gn, x, 1.55, B + 0.1); K.box(0.95, 0.06, 0.5, gn, 0, 1.12, B + 0.28); D.box(0.12, 0.7, 0.05, st, 0, 1.75, B + 0.5); rb(K, 0.3, 1.5, 0.26, 0.05, bl, 0.98, 2.0, B + 0.18); D.cyl(0.13, 0.15, 0.2, bl, 0.98, 2.86, B + 0.18, 0, 0, 0, 14); D.cyl(0.055, 0.055, 0.5, ax, -1.0, 0.98, B + 0.18, 0, 0, Math.PI / 2, 10);
+  /* the frame: two channels with their lips, crossmembers; engine and gearbox, the transfer case, shafts to every axle */
+  for (const s of [-1, 1]) { K.box(0.02, 0.27, 7.1, bl, s * 0.44, 1.0, 0.18); for (const y of [0.875, 1.125]) K.box(0.09, 0.02, 7.1, bl, s * 0.4, y, 0.18); } for (const z of [-3.3, -1.3, -0.2, 1.0, 2.05, 3.4]) K.box(0.84, 0.16, 0.1, bl, 0, 1.0, z);
+  K.box(0.66, 0.62, 1.15, ax, 0, 1.06, -2.75); K.box(0.42, 0.14, 0.95, ax, 0, 0.7, -2.62); K.cyl(0.2, 0.16, 0.75, ax, 0, 0.98, -1.8, Math.PI / 2, 0, 0, 14); K.box(0.5, 0.42, 0.46, ax, 0, 0.86, -0.62); K.cyl(0.13, 0.13, 0.12, ax, -0.1, 0.7, -0.9, Math.PI / 2, 0, 0, 12); const sh2 = (a, b, x = 0) => { airRod(K.add, 0.045, st, v3(x, 0.74, a), v3(0.06, KZR + 0.02, b), 10); for (const [q, y, x2] of [[a, 0.74, x], [b, KZR + 0.02, 0.06]]) K.ball(0.07, ax, x2, y, q); }; sh2(-1.42, -0.84, 0); sh2(-0.95, KZA[0] + 0.24, -0.08); sh2(-0.36, KZA[1] - 0.24, 0); sh2(KZA[1] + 0.22, KZA[2] - 0.24, 0.06);
+  KZA.forEach((z, i) => { K.cyl(0.095, 0.095, 1.7, ax, 0, KZR, z, 0, 0, Math.PI / 2, 14); K.ball(0.25, ax, 0.06, KZR + 0.01, z, 1, 1, 0.95); K.cyl(0.17, 0.17, 0.08, ax, 0.06, KZR, z + 0.22, Math.PI / 2, 0, 0, 14); for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4; D.cyl(0.014, 0.014, 0.03, st, 0.06 + Math.cos(a) * 0.14, KZR + Math.sin(a) * 0.14, z + 0.265, Math.PI / 2, 0, 0, 6); } for (const s of [-1, 1]) { K.cyl(0.15, 0.15, 0.16, ax, s * 0.76, KZR, z, 0, 0, Math.PI / 2, 16); if (!i) for (let j = 0; j < 5; j++) K.box(0.09, 0.018, 1.25 - j * 0.2, ax, s * 0.52, 0.84 - j * 0.021, z); D.cyl(0.06, 0.06, 0.24, bl, s * 0.6, KZR + 0.05, z - 0.22, Math.PI / 2, 0, 0, 10); } });
+  for (const s of [-1, 1]) { const z = (KZA[1] + KZA[2]) / 2; for (let j = 0; j < 7; j++) K.box(0.1, 0.02, 1.5 - j * 0.19, ax, s * 0.55, 0.78 + j * 0.022, z); K.cyl(0.11, 0.11, 0.2, ax, s * 0.55, 0.9, z, 0, 0, Math.PI / 2, 14); }
+  /* hung on the frame: the tank and battery box, air bottles, tool chest; black mudguards over the two rear axles, the tan flaps */
+  for (const s of [-1, 1]) { rb(K, 0.56, 0.56, s < 0 ? 1.1 : 0.7, 0.09, s < 0 ? gn : bl, s * 0.88, 0.9, s < 0 ? -0.52 : -0.92); if (s < 0) { for (const a of [-0.36, 0.36]) K.box(0.585, 0.585, 0.05, dk, -0.88, 0.9, -0.52 + a); D.cyl(0.055, 0.055, 0.05, st, -0.95, 1.2, -0.3); } else { for (const y of [0.76, 1.03]) for (const z of [-0.32]) { const c = new THREE.CapsuleGeometry(0.12, 0.5, 4, 12); c.rotateX(Math.PI / 2); K.add(c, ax, 0.98, y, z); } D.box(0.02, 0.4, 0.55, gn, 1.165, 0.9, -0.92); }
+    K.box(0.03, 0.22, 1.0, bl, s * 1.19, 1.24, 1.52); K.box(0.42, 0.55, 0.02, tan, s * 1.03, 0.76, KZA[1] - 0.74, 0.12); K.box(0.42, 0.62, 0.02, tan, s * 1.03, 0.74, KZA[2] + 0.76, -0.06); }
+  /* the bed: floor on its beams, the board behind the cab, drop sides pressed in long ribs, posts between them */
+  if (rocket) { kzDeck(K, D); return [tintBake(k2Bake(g, true)), tintBake(k2Bake(d, true))]; }
+  const za = -0.98, zb = 3.88, L = zb - za, zc = (za + zb) / 2, y0 = 1.44; K.box(2.42, 0.06, L, gn, 0, y0 - 0.03, zc); for (let i = 0; i < 9; i++) K.box(2.38, 0.12, 0.07, bl, 0, y0 - 0.12, za + 0.25 + i * 0.545); for (const s of [-1, 1]) K.box(0.1, 0.2, L - 0.1, bl, s * 0.42, y0 - 0.22, zc); K.box(2.36, 0.015, L - 0.1, wd, 0, y0 + 0.01, zc); K.box(2.46, 0.66, 0.05, C, 0, y0 + 0.3, za + 0.02); K.box(2.46, 0.64, 0.05, C, 0, y0 + 0.29, zb); for (const y of [0.1, 0.3, 0.5]) K.box(2.3, 0.07, 0.03, C, 0, y0 + y, zb + 0.035);
+  for (const s of [-1, 1]) { for (const [a, b] of [[za + 0.07, zc - 0.04], [zc + 0.04, zb - 0.05]]) { const zz = (a + b) / 2, l = b - a; K.box(0.04, 0.62, l, C, s * 1.215, y0 + 0.28, zz); for (const y of [0.0, 0.19, 0.38, 0.56]) K.box(0.035, 0.07, l - 0.02, C, s * 1.242, y0 + y, zz); for (let i = 0; i < 4; i++) { const z = a + 0.14 + i * (l - 0.28) / 3; K.box(0.04, 0.6, 0.06, C, s * 1.247, y0 + 0.28, z); D.box(0.05, 0.09, 0.08, gn, s * 1.25, y0 - 0.06, z); D.cyl(0.014, 0.014, 0.1, dk, s * 1.272, y0 - 0.05, z, Math.PI / 2, 0, 0, 6); } for (const x of [0.96]) K.box(0.34, 0.035, l - 0.1, wd, s * x, y0 + 0.44, zz); for (const z of [a + 0.4, b - 0.4]) D.box(0.03, 0.42, 0.04, gn, s * 0.86, y0 + 0.21, z); }
+    for (const z of [za + 0.03, zc, zb - 0.01]) K.box(0.08, 0.72, 0.08, C, s * 1.235, y0 + 0.28, z); for (const [z, q] of [[za + 0.1, am], [zc, am], [zb - 0.2, red]]) D.box(0.03, 0.05, 0.1, q, s * 1.262, y0 - 0.16, z);
+    /* the tail: lamps under the board, latches, the bar and hook */
+    rb(D, 0.34, 0.14, 0.06, 0.02, dk, s * 0.92, 1.18, zb + 0.02); D.box(0.12, 0.1, 0.02, red, s * 1.0, 1.18, zb + 0.055); D.box(0.1, 0.1, 0.02, am, s * 0.86, 1.18, zb + 0.055); D.box(0.05, 0.16, 0.05, dk, s * 1.17, y0 + 0.5, zb + 0.05); D.add(new THREE.TorusGeometry(0.05, 0.016, 6, 12), ax, s * 0.44, 0.96, 3.8); }
+  K.box(2.2, 0.1, 0.08, bl, 0, 0.78, 3.74); for (const s of [-1, 1]) K.box(0.07, 0.24, 0.07, bl, s * 0.6, 0.9, 3.72); D.box(0.2, 0.2, 0.14, ax, 0, 0.98, 3.78); D.add(new THREE.TorusGeometry(0.07, 0.025, 8, 14), ax, 0, 0.93, 3.88);
+  return [tintBake(k2Bake(g, true)), tintBake(k2Bake(d, true))]; }
+/* the rocket launcher on the same chassis: a bare plated deck, lockers along it, two jacks down behind, the ring the launcher turns on */
+function kzDeck(K, D) { const { C, gn, bl, dk, ax, st, red, am } = kzMats(); K.box(2.3, 0.07, 4.7, C, 0, 1.3, 1.4); for (const s of [-1, 1]) { K.box(0.1, 0.16, 4.7, bl, s * 0.44, 1.2, 1.4); K.box(0.05, 0.12, 4.7, gn, s * 1.15, 1.29, 1.4); for (const [z, l] of [[-0.45, 0.8], [0.45, 0.8]]) { K.add(carRound(0.42, 0.4, l, 0.03), C, s * 0.92, 1.54, z); D.box(0.02, 0.05, 0.12, dk, s * 1.14, 1.58, z); } K.cyl(0.07, 0.07, 0.75, gn, s * 0.86, 0.8, 3.45, 0, 0, 0, 14); K.cyl(0.05, 0.05, 0.4, st, s * 0.86, 0.34, 3.45, 0, 0, 0, 12); K.cyl(0.2, 0.24, 0.05, ax, s * 0.86, 0.12, 3.45, 0, 0, 0, 18); K.box(0.3, 0.2, 0.25, gn, s * 0.86, 1.12, 3.45); D.box(0.2, 0.09, 0.04, dk, s * 0.98, 1.2, 3.76); D.box(0.07, 0.07, 0.02, red, s * 1.02, 1.2, 3.785); D.box(0.06, 0.07, 0.02, am, s * 0.94, 1.2, 3.785); }
+  K.cyl(0.72, 0.76, 0.12, ax, 0, 1.39, 2.0, 0, 0, 0, 32); K.cyl(0.6, 0.66, 0.14, gn, 0, 1.51, 2.0, 0, 0, 0, 32); K.box(1.9, 0.08, 0.08, bl, 0, 0.8, 3.7); }
+/* forty tubes in four rows of ten, banded together, on two cheeks with the layer's seat and sight to the left */
+function kzRockets() { const g = new THREE.Group(), K = airKit(g), { C, gn, dk, ax, st, gl } = kzMats(); K.box(1.0, 0.1, 1.1, gn, 0, 0.05, 0); for (const s of [-1, 1]) { K.add(sideExtrude([[-0.45, 0.08], [0.45, 0.08], [0.26, 0.62], [-0.02, 0.7], [-0.22, 0.6]], 0.07, 0.01), C, s * 0.5, 0, 0); K.cyl(0.09, 0.09, 0.1, st, s * 0.55, 0.55, 0.05, 0, 0, Math.PI / 2, 14); } K.box(0.32, 0.06, 0.3, dk, -0.95, 0.16, 0.2); K.box(0.32, 0.36, 0.05, dk, -0.95, 0.36, 0.36, 0.1); K.box(0.5, 0.05, 0.08, gn, -0.72, 0.1, 0.2); K.cyl(0.05, 0.05, 0.3, ax, -0.8, 0.66, -0.16, 0, 0, 0, 10); K.box(0.12, 0.14, 0.12, ax, -0.8, 0.86, -0.16); K.box(0.07, 0.07, 0.01, gl, -0.8, 0.87, -0.225);
+  const t = new THREE.Group(), T = airKit(t), rx = 0.157, w = rx * 10; for (let r = 0; r < 4; r++) for (let c = 0; c < 10; c++) { const x = (c - 4.5) * rx, y = 0.12 + r * rx; T.add(new THREE.CylinderGeometry(0.07, 0.07, 3.0, 10, 1, true), C, x, y, -0.25, Math.PI / 2); T.cyl(0.062, 0.062, 0.02, dk, x, y, -1.73, Math.PI / 2, 0, 0, 10); T.cyl(0.062, 0.062, 0.02, dk, x, y, 1.23, Math.PI / 2, 0, 0, 10); }
+  for (const z of [-1.68, -0.95, 0.1, 0.95]) for (const [bw, bh, x, y] of [[w + 0.08, 0.03, 0, 0.03], [w + 0.08, 0.03, 0, 0.69], [0.03, 0.68, -w / 2 - 0.03, 0.36], [0.03, 0.68, w / 2 + 0.03, 0.36]]) T.box(bw, bh, 0.07, gn, x, y, z); T.box(0.9, 0.08, 1.5, gn, 0, -0.03, 0);
+  const a = tintBake(k2Bake(g, true)), b = tintBake(k2Bake(t, true)); return [a, b]; }
+/* bows, and the canvas over them: straight walls, sloping shoulders, a nearly flat crown; it sags between the bows and is lashed below */
+const KZT = [[-1.29, 1.93], [-1.27, 2.25], [-1.265, 2.6], [-1.22, 2.7], [-0.98, 2.92], [-0.74, 3.12], [-0.66, 3.16], [-0.33, 3.2], [0, 3.22], [0.33, 3.2], [0.66, 3.16], [0.74, 3.12], [0.98, 2.92], [1.22, 2.7], [1.265, 2.6], [1.27, 2.25], [1.29, 1.93]];
+function kzTop(cover) { const g = new THREE.Group(), K = airKit(g), { gn, cv, strap } = kzMats(), za = -0.98, zb = 3.9, nb = 6, step = (zb - za - 0.1) / (nb - 1);
+  for (let i = 0; i < nb; i++) for (let j = 1; j < KZT.length; j++) if (cover ? j % 1 === 0 : true) airRod(K.add, 0.02, gn, v3(KZT[j - 1][0] * 0.965, KZT[j - 1][1] - 0.035, za + 0.05 + i * step), v3(KZT[j][0] * 0.965, KZT[j][1] - 0.035, za + 0.05 + i * step), 5); for (const [x, y] of [[-0.7, 3.09], [0.7, 3.09], [0, 3.18]]) airRod(K.add, 0.016, gn, v3(x, y, za + 0.05), v3(x, y, zb - 0.05), 5);
+  if (!cover) return tintBake(shipBake(g));
+  const n = 50, c = KZT.length, p = [], u = [], ix = []; for (let i = 0; i <= n; i++) { const z = lerp(za, zb, i / n), q = Math.abs(Math.sin((z - za - 0.05) / step * Math.PI)); KZT.forEach(([x, y], j) => { const top = y > 2.8, w = Math.sin(z * 9.1 + j * 1.7) * 0.006 + Math.sin(z * 4.3 - j) * 0.006, k = 0.03 * q; p.push(x * (1 - (top || y < 2.3 ? 0 : k * 0.8)) + (top ? 0 : w), y - (top ? k * 0.55 : 0) + w + (j === 0 || j === c - 1 ? q * 0.03 : 0), z); u.push(z / 1.7, j / 4.2); }); }
+  for (let i = 0; i < n; i++) for (let j = 0; j < c - 1; j++) { const a = i * c + j; ix.push(a, a + 1, a + c, a + c, a + 1, a + c + 1); } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); q.setIndex(ix); q.computeVertexNormals(); K.add(q, cv);
+  { const s = new THREE.Shape(); KZT.forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y))); K.add(new THREE.ShapeGeometry(s), cv, 0, 0, za); } /* the front wall; behind, the flaps tied back and the roll over the opening */
+  for (const s of [-1, 1]) { { const q = new THREE.CapsuleGeometry(0.06, 0.62, 4, 9); K.add(q, cv, s * 1.17, 2.32, zb - 0.07); K.box(0.15, 0.04, 0.15, strap, s * 1.17, 2.3, zb - 0.07); }; for (let i = 0; i < 14; i++) { const z = za + 0.18 + i * 0.355; K.box(0.012, 0.2, 0.018, strap, s * 1.29, 1.86, z); } } { const r = new THREE.CapsuleGeometry(0.075, 1.35, 4, 10); r.rotateZ(Math.PI / 2); K.add(r, cv, 0, 3.06, zb); } for (const x of [-0.5, 0.5]) K.box(0.04, 0.2, 0.18, strap, x, 3.06, zb);
+  return shipBake(g); }
+function makeKamaz(o = {}) { const T = (KZ[o.rocket ? 'r' : 'b'] ||= kzBody(!!o.rocket)), W = k8Parts(), root = new THREE.Group(), wheels = []; root.add(shipCopy(T[0])); const det = shipCopy(T[1]); root.add(det); let top; if (o.rocket) { const Q = (KZ.q ||= kzRockets()); top = new THREE.Group(); top.position.set(0, 1.57, 2.0); top.rotation.y = o.train ?? 0; top.add(shipCopy(Q[0])); const t = shipCopy(Q[1]); t.position.set(0, 0.62, 0.05); t.rotation.x = o.lay ?? 0; top.add(t); top.tubes = t; } else top = shipCopy(KZ[o.canvas === false ? 't0' : 't1'] ||= kzTop(o.canvas !== false)); root.add(top);
+  const wm = MATS.kzWheel || (MATS.kzWheel = Object.assign(W.wm.clone(), { color: new THREE.Color(0x8f8a78) })), k = KZR / 0.519, add = (s, x, y, z) => { const w = new THREE.Mesh(W.wheel[s > 0 ? 1 : 0], wm); w.scale.setScalar(k); w.position.set(x, y, z); w.castShadow = w.receiveShadow = true; w.userData.r = KZR * VSCALE; root.add(w); return w; };
+  for (const s of [-1, 1]) for (const z of KZA) { const w = add(s, s * 1.03, KZR, z); w.rotation.x = rand(0, TAU); wheels.push(w); } { const w = add(1, 0, 1.78, -1.33); w.rotation.y = -Math.PI / 2; }
+  root.scale.setScalar(o.scale ?? VSCALE); return { root, wheels, details: [det], top, mark: [1.236, 1.56, -2.98, 0.3] }; }
 
 /* ---------------- fittings the Korean navy's ships share ----------------
    Bow to -z, waterline y 0, metres. navyKit(g, lo): shapes and the things bolted on a deck; navyGun: a gun house that trains and lifts, its
@@ -11259,9 +11298,9 @@ function busProp(x, z, rot = 0, col = 0x2f6a46, burnt = false) {
   const y = G.groundAt(x, z), c = new THREE.Color(col), k = c.g > c.b ? 0x3f9a45 : 0x2f63b8, open = pfDice(x, z) < 0.5 ? 1 : 0;
   const it = pfModel('bus' + (burnt ? 'B' : k + ':' + open), () => { const b = makeElecCity(k, { burnt }); if (burnt || open) b.doors.forEach((d, i) => d.set(burnt && i ? 0.5 : 1)); return b; }, x, y, z, rot, { cell: 0.24, scorch: burnt ? 2.1 : 0 }); if (it) { it.col = pfSolid(it.def, it.x, it.y, it.z, rot); pfShot(it, it.def); }
 }
-/* ours are the new Kia; theirs (0x5c6156) the Ural */
+/* ours are the new Kia; theirs (0x5c6156) the KamAZ */
 function truckProp(x, z, rot = 0, col = 0x4d5340, burnt = false) {
-  const y = G.groundAt(x, z), foe = col === 0x5c6156; const it = pfModel((foe ? 'ural' : 'kia') + (burnt ? 'B' : ''), () => (foe ? makeTruckMesh(col) : makeKiaTruck({ canvas: !burnt })), x, y, z, rot, { cell: 0.2, burnt, scorch: burnt ? 1.6 : 0 }); if (it) { it.col = pfSolid(it.def, it.x, it.y, it.z, rot); pfShot(it, it.def); }
+  const y = G.groundAt(x, z), foe = col === 0x5c6156; const it = pfModel((foe ? 'kamaz' : 'kia') + (burnt ? 'B' : ''), () => (foe ? makeKamaz({ canvas: !burnt }) : makeKiaTruck({ canvas: !burnt })), x, y, z, rot, { cell: 0.2, burnt, scorch: burnt ? 1.6 : 0 }); if (it) { it.col = pfSolid(it.def, it.x, it.y, it.z, rot); pfShot(it, it.def); }
 }
 /* a dead tank: turret knocked askew (three ways), the ground black round it. ours: a K2 */
 function tankWreck(x, z, rot = 0, fire = true, ours = false) {
@@ -14534,7 +14573,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
       if (['m9', 'm9b', 'm9h'].includes(m.id)) for (const r of [makeACV(0x5b6150, '3-01').root, makeHover()]) { r.position.set(P.pos.x, -80, P.pos.z); r.userData.noGuard = true; G.world.add(r); tmp.push(r); } /* the landing craft, and the tanks on the hovercraft */
       { /* the driving vehicles and ships that come on later, their far bodies with them */
         const id = m.id, W = []; if (hindFoe() && ['m1', 'm2', 'm5', 'm7', 'm10a', 'm10', 'm10b', 'm11'].includes(id)) W.push([() => makeT90Mesh({}), 't900']); if (id === 'm5' || id === 'm11') W.push([() => makeT90Mesh({ dark: true }), 't901']); if (['m2', 'm5', 'm7', 'm9', 'm9b', 'm9h', 'm10a', 'm10', 'm10b', 'm11'].includes(id)) W.push([() => makeBMP3Mesh(), 'bmp3']);
-        if (['m2', 'm4', 'm7', 'm9b', 'm9h', 'm11'].includes(id)) W.push([() => makeKiaTruck({}), 'kia1']); if (id === 'm9') W.push([() => makeT90Mesh({}), 't900'], [() => makeTruckMesh(0x5c6156)]); if (id === 'm7') W.push([() => makeElecCity(0xc8b030), 'bus' + 0xc8b030]); if (id === 'm9') W.push([() => makeK9Mesh({ scale: 1 }), 'k9'], [() => ({ root: makeSejong('991', { speed: 9 }) })], [() => ({ root: makeDaegu('818') })], [() => ({ root: makePKMR('211') })]);
+        if (['m2', 'm4', 'm7', 'm9b', 'm9h', 'm11'].includes(id)) W.push([() => makeKiaTruck({}), 'kia1']); if (id === 'm9') W.push([() => makeT90Mesh({}), 't900']); if (['m7', 'm9', 'm9b', 'm9h', 'm10', 'm10b', 'm11'].includes(id)) W.push([() => makeKamaz({}), 'kamaz1']); if (id === 'm7') W.push([() => makeElecCity(0xc8b030), 'bus' + 0xc8b030]); if (id === 'm9') W.push([() => makeK9Mesh({ scale: 1 }), 'k9'], [() => ({ root: makeSejong('991', { speed: 9 }) })], [() => ({ root: makeDaegu('818') })], [() => ({ root: makePKMR('211') })]);
         if (['m2', 'm7', 'm9', 'm9b', 'm9h', 'm10a', 'm10', 'm10b', 'm11'].includes(id)) W.push([() => makeK2Mesh(), 'k2']);
         for (const [mk, far] of W) { const h = mk(); if (far) vehFar(h, far); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } }
       tmp.push(...warmZoo(), ...warmHands(m.id), ...lnWarm());
@@ -15874,7 +15913,8 @@ function buildFactory() {
   // chimney
   addMesh(new THREE.CylinderGeometry(1.4, 2, 34, 10), MT.brick(), -55, 17, -60);
   for (let i = 0; i < 10; i++) container(rand(-60, 60), rand(-60, 50), pick([0, Math.PI / 2]), pick([0x5a3a2a, 0x3a4a5a, 0x4a4a3a]));
-  for (let i = 0; i < 8; i++) truckProp(rand(-50, 50), rand(0, 45), rand(0, 3), 0x5c6156);
+  /* parked trucks: only where the whole length is clear of walls, boxes and each other */
+  for (let i = 0, n = 0; i < 200 && n < 8; i++) { const x = rand(-50, 50), z = rand(0, 45), r = rand(0, 3), s = Math.abs(Math.sin(r)), c = Math.abs(Math.cos(r)), hx = 1.9 * c + 5 * s, hz = 1.9 * s + 5 * c; if (Math.abs(x) + hx > 66 || G.colliders.some((q) => q.max.x > x - hx && q.min.x < x + hx && q.max.z > z - hz && q.min.z < z + hz && q.max.y > 0.8)) continue; truckProp(x, z, r, 0x5c6156); n++; }
   for (let i = 0; i < 6; i++) barrel(rand(-30, 30), rand(10, 50));
   for (let i = 0; i < 10; i++) glow(rand(-60, 60), 3, rand(-60, 50), 0xffb060, 1.2);
 }
@@ -21869,7 +21909,7 @@ defMission({
         for (let i = 0; i < 4; i++) enemy(rand(180, 240), GS.VZ + 8.5, { y: GS.deck + 0.02, tag: 'r7', hold: true, view: 160, kind: 'rifle', acc: 0.8 });
         // their supply on the viaduct: trucks running south over our heads the whole time
         const sup = []; const truck = (x, kind = 'truck') => { const v = new Vehicle(kind, x, GS.VZ + 4.5, { team: 'enemy', armed: kind !== 'truck', hp: kind === 'truck' ? 220 : 500, yaw: Math.PI / 2, path: [[GS.vx0 + 40, GS.VZ + 4.5]], speed: rand(8, 10), yFn: gsDeckY, noDetour: true, range: 120 }); v.pos.y = GS.deck; sup.push(v); return v; };
-        const supRun = S.every(7, () => { if (G.gsBlowing) return true; truck(GS.vx1 - 5); for (const v of sup) if (v.alive && v.pos.x < GS.vx0 + 60) v.remove(); });
+        const supRun = S.every(7, () => { if (G.gsBlowing) return true; if (!sup.some((v) => v.m.root.parent && v.pos.x > GS.vx1 - 24)) truck(GS.vx1 - 5); /* never on top of one still standing there */ for (const v of sup) if (v.alive && v.pos.x < GS.vx0 + 60) v.remove(); });
         S.later(1, () => truck(GS.vx1 - 5));
         await S.say('로페즈 중위', '저게 놈들 보급선이다. 7번 국도. 교각 하나 날리면 끝이야.', { dur: 3.2 });
         await S.lead('lopez', [
@@ -24233,12 +24273,8 @@ function mlrsBarrage(S, n = 10, o = {}) {
   SFX.incoming && SFX.incoming(P.pos);
   for (let i = 0; i < n; i++) { const a = rand(0, Math.PI * 2), r = rand(o.rmin ?? 10, o.rmax ?? 32); S.arty(P.pos.x + Math.cos(a) * r, P.pos.z + Math.sin(a) * r, { delay: 1.6 + i * 0.22, dmg: o.dmg ?? 55 }); }
 }
-function makeMLRS(x, z, yaw = 0) {
-  const v = new Vehicle('truck', x, z, { armed: false, speed: 0, hp: 320, color: 0x5a5a40 }); v.yaw = yaw; v.m.root.rotation.y = yaw;
-  const L = new THREE.Group(); L.position.set(0, 2.2, 1.6); L.rotation.x = -0.45; v.m.root.add(L);
-  const tm = mat('mlrs', { color: 0x4a4c38, rough: 0.7 }); for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.2, 8), tm); t.rotation.x = Math.PI / 2; t.position.set(-0.5 + c * 0.33, r * 0.3, 0); L.add(t); }
-  return v;
-}
+/* their rocket launcher: the KamAZ chassis with forty tubes, laid back over its tail at the bridgehead */
+function makeMLRS(x, z, yaw = 0, train = -2.09) { return new Vehicle('truck', x, z, { armed: false, speed: 0, hp: 320, yaw, rocket: true, lay: 0.62, train }); }
 
 /* air cover over the armoured push: pairs of jets work ahead of the tanks, and anyone the tanks have rolled past is bombed where he stands.
    front() = z of the leading tank (the push runs toward -z). no bomb ever touches our men, our vehicles or an objective vehicle */
@@ -30980,17 +31016,17 @@ function ghBladesOff(D, live) {
 /* every model builder, wrapped so its parts are numbered and the overrides applied (the index lists say which arguments change the build) */
 makeTankMesh = artWrapModel('makeTankMesh', makeTankMesh, [1, 2]); makeBMPMesh = artWrapModel('makeBMPMesh', makeBMPMesh); makeK21Mesh = artWrapModel('makeK21Mesh', makeK21Mesh);
 makeK808Mesh = artWrapModel('makeK808Mesh', makeK808Mesh, [1]); makeK2Mesh = artWrapModel('makeK2Mesh', makeK2Mesh); makeJetMesh = artWrapModel('makeJetMesh', makeJetMesh);
-makeAPCMesh = artWrapModel('makeAPCMesh', makeAPCMesh, [1]); makeTruckMesh = artWrapModel('makeTruckMesh', makeTruckMesh); makeHeliMesh = artWrapModel('makeHeliMesh', makeHeliMesh, [1, 2]);
+makeAPCMesh = artWrapModel('makeAPCMesh', makeAPCMesh, [1]); makeHeliMesh = artWrapModel('makeHeliMesh', makeHeliMesh, [1, 2]);
 makeBoat = artWrapModel('makeBoat', makeBoat); makeHover = artWrapModel('makeHover', makeHover); makeAAV = artWrapModel('makeAAV', makeAAV); makeShip = artWrapModel('makeShip', makeShip, [0, 1, 2]);
 makeDestroyer = artWrapModel('makeDestroyer', makeDestroyer); makeLHD = artWrapModel('makeLHD', makeLHD); makeACV = artWrapModel('makeACV', makeACV);
 makeTransportMesh = artWrapModel('makeTransportMesh', makeTransportMesh); makeLocoMesh = artWrapModel('makeLocoMesh', makeLocoMesh); makeCoachMesh = artWrapModel('makeCoachMesh', makeCoachMesh, [0]);
 makeDroneMesh = artWrapModel('makeDroneMesh', makeDroneMesh); makeBusMesh = artWrapModel('makeBusMesh', makeBusMesh); makeSoldierMesh = artWrapModel('makeSoldierMesh', makeSoldierMesh, [0, 1]);
 makeOsprey = artWrapModel('makeOsprey', makeOsprey); makeBurke = artWrapModel('makeBurke', makeBurke); makeApache = artWrapModel('makeApache', makeApache, [0]); makeSuperCobra = artWrapModel('makeSuperCobra', makeSuperCobra); makeMakinIsland = artWrapModel('makeMakinIsland', makeMakinIsland); makeHindMesh = artWrapModel('makeHindMesh', makeHindMesh); makeBlackHawkMesh = artWrapModel('makeBlackHawkMesh', makeBlackHawkMesh, [0]); makeTrainCar = artWrapModel('makeTrainCar', makeTrainCar, [0]);
-const WS_FN = { makeCar, makeElecCity, makeKiaTruck, makeK9Mesh, makeT90Mesh, makeBMP3Mesh, makeSejong, makeDaegu, makeDokdo, makePKMR, makeTankMesh, makeBMPMesh, makeK21Mesh, makeK808Mesh, makeK2Mesh, makeJetMesh, makeAPCMesh, makeTruckMesh, makeHeliMesh, makeBoat, makeHover, makeAAV, makeShip, makeDestroyer, makeLHD, makeACV, makeTransportMesh, makeLocoMesh, makeCoachMesh, makeDroneMesh, makeBusMesh, makeSoldierMesh, makeOsprey, makeHindMesh, makeBlackHawkMesh, makeTrainCar, makeSuperCobra, makeApache, makeBurke, makeMakinIsland };
+const WS_FN = { makeCar, makeElecCity, makeKiaTruck, makeK9Mesh, makeT90Mesh, makeBMP3Mesh, makeSejong, makeDaegu, makeDokdo, makePKMR, makeTankMesh, makeBMPMesh, makeK21Mesh, makeK808Mesh, makeK2Mesh, makeJetMesh, makeAPCMesh, makeKamaz, makeHeliMesh, makeBoat, makeHover, makeAAV, makeShip, makeDestroyer, makeLHD, makeACV, makeTransportMesh, makeLocoMesh, makeCoachMesh, makeDroneMesh, makeBusMesh, makeSoldierMesh, makeOsprey, makeHindMesh, makeBlackHawkMesh, makeTrainCar, makeSuperCobra, makeApache, makeBurke, makeMakinIsland };
 const WS_MODELS = [
   ['그랜저', 'makeCar', ['gr']], ['아이오닉 5', 'makeCar', ['iq']], ['싼타페', 'makeCar', ['sf']], ['포터', 'makeCar', ['pt']], ['일렉시티 버스', 'makeElecCity', []], ['기아 군용트럭', 'makeKiaTruck', []], ['K9 자주포', 'makeK9Mesh', []], ['T-90M', 'makeT90Mesh', []], ['BMP-3', 'makeBMP3Mesh', []], ['세종대왕함 (신형)', 'makeSejong', ['991']], ['대구함', 'makeDaegu', ['818']], ['독도함', 'makeDokdo', ['6111']], ['참수리 211', 'makePKMR', ['211']],
   ['K2 전차', 'makeK2Mesh', []], ['아군 전차', 'makeTankMesh', [0x4f5539, false, { style: 'ally' }]], ['적 전차', 'makeTankMesh', [0x6a6e66]], ['적 장갑차 (궤도)', 'makeTankMesh', [0x6d716a, true]],
-  ['적 BMP', 'makeBMPMesh', [0x6a6e5c]], ['K21 보병전투차', 'makeK21Mesh', []], ['K808 차륜형', 'makeK808Mesh', []], ['K808 (실사형)', 'makeK808Mesh', [undefined, true]], ['트럭', 'makeTruckMesh', []], ['버스', 'makeBusMesh', [0x2f6a46]],
+  ['적 BMP', 'makeBMPMesh', [0x6a6e5c]], ['K21 보병전투차', 'makeK21Mesh', []], ['K808 차륜형', 'makeK808Mesh', []], ['K808 (실사형)', 'makeK808Mesh', [undefined, true]], ['카마즈 트럭 (적)', 'makeKamaz', []], ['버스', 'makeBusMesh', [0x2f6a46]],
   ['수송 헬기', 'makeHeliMesh', [0x3e4336]], ['수송 헬기 (문 열림)', 'makeHeliMesh', [0x3e4336, false, true]], ['공격 헬기', 'makeHeliMesh', [0x3e4336, true]], ['아파치 (국군)', 'makeApache', ['rok']], ['아파치 (미군)', 'makeApache', ['us']], ['하인드 (러시아)', 'makeHindMesh', []], ['블랙호크 (미군)', 'makeBlackHawkMesh', ['us']], ['블랙호크 (국군)', 'makeBlackHawkMesh', ['rok']], ['전투기', 'makeJetMesh', []], ['수송기', 'makeTransportMesh', []], ['오스프리', 'makeOsprey', []], ['드론', 'makeDroneMesh', []],
   ['상륙 보트', 'makeBoat', []], ['공기부양정', 'makeHover', []], ['AAV', 'makeAAV', []], ['ACV 상륙장갑차', 'makeACV', [0x5b6150, 'B-24']], ['상륙함 (150m)', 'makeShip', [150, 18, 12]], ['소형 함정 (60m)', 'makeShip', [60, 10, 6]], ['세종대왕함', 'makeDestroyer', ['991']], ['강습상륙함', 'makeLHD', []], ['공격헬기 슈퍼코브라 (미 해병대)', 'makeSuperCobra', []], ['구축함 잭 H. 루커스 (미군)', 'makeBurke', ['125']], ['강습상륙함 마킨 아일랜드 (미군)', 'makeMakinIsland', []], ['공기부양정 LCAC (미군)', 'makeHover', [{ us: 1 }]], ['ACV 30mm 포탑 (미군)', 'makeACV', [0x5b6150, 'C-12', { us: 1, gun30: 1 }]],
   ['기관차', 'makeLocoMesh', []], ['객차', 'makeCoachMesh', []], ['전동차', 'makeTrainCar', [20, 0x2a5a8a]],

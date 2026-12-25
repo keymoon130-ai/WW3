@@ -57,6 +57,7 @@ models/12c-ktruck.js
 models/12d-k9.js
 models/12e-t90.js
 models/12f-bmp3.js
+models/12g-kamaz.js
 models/13-roknavy.js
 models/13b-sejong.js
 models/13c-daegu.js

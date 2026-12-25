@@ -44,7 +44,7 @@ class Vehicle {
     else if (type === 'bmp') { mesh = this.team === 'ally' ? (o.k808 ? makeK808Mesh(undefined, !!o.real) : makeK21Mesh()) : makeBMP3Mesh(); if (this.team !== 'ally') far = 'bmp3'; this.size = o.k808 ? (o.real ? [1.45, 1.1, 3.7] : [1.45, 1.4, 3.55]) : [1.6, 1.25, 3.45]; }
     else if (type === 'acv') { mesh = o.acvMesh || makeACV(o.color ?? 0x5b6150, o.num || ''); this.size = [1.55 / VSCALE, 1.3 / VSCALE, 4.6 / VSCALE]; }
     else if (type === 'truck' && this.team === 'ally') { mesh = makeKiaTruck({ canvas: o.canvas }); far = 'kia' + (o.canvas === false ? 0 : 1); this.size = [1.25, 1.55, 3.72]; }
-    else if (type === 'truck') { mesh = makeTruckMesh(o.color ?? (this.team === 'enemy' ? 0x5c6156 : 0x4d5340)); this.size = [1.25, 1.5, 3.2]; }
+    else if (type === 'truck') { mesh = makeKamaz({ canvas: o.canvas, rocket: o.rocket, lay: o.lay, train: o.train }); far = 'kamaz' + (o.rocket ? 'r' + (o.lay || 0) + ':' + (o.train || 0) : o.canvas === false ? 0 : 1); this.size = [1.28, 1.6, 3.92]; }
     else if (type === 'aheli' && this.team === 'enemy') { mesh = airPool('hind').pop() || makeHindMesh(); this.size = mesh.size.slice(); this.air = true; } /* every gunship of theirs is the Mi-24 */
     else if (type === 'aheli' && this.team === 'ally') { mesh = usCobra() ? makeSuperCobra() : makeApache(); this.size = mesh.size.slice(); this.air = true; }
     else if (type === 'heli' && this.team === 'ally') { mesh = makeBlackHawkMesh(o.livery || 'rok', o.men); this.size = mesh.size.slice(); this.air = true; }
@@ -56,7 +56,7 @@ class Vehicle {
     if (o.scale && mesh.root) { mesh.root.scale.setScalar(o.scale); if (this.size) this.size = this.size.map((v) => v * o.scale); }
     else if (!this.air && this.size && type !== 'drone' && !o.k2 && !o.real) this.size = this.size.map((v) => v * VSCALE);
     if (this.team === 'enemy' && !mesh.gun && type !== 'drone' && type !== 'car' && type !== 'bus' && !o.noMark) { // national markings on both flanks (the Mi-24 carries its own)
-      const ru = (far || '').startsWith('t90') || far === 'bmp3' || (type === 'aheli') || foeStyle() === 'enemy2'; const sc = mesh.root.scale.x || 1; const bb = new THREE.Box3(), tb = new THREE.Box3(); mesh.root.updateMatrixWorld(true);
+      const ru = (far || '').startsWith('t90') || far === 'bmp3' || ((far || '').startsWith('kamaz') && hindFoe()) || (type === 'aheli') || foeStyle() === 'enemy2'; const sc = mesh.root.scale.x || 1; const bb = new THREE.Box3(), tb = new THREE.Box3(); mesh.root.updateMatrixWorld(true);
       mesh.root.traverse((c) => { if (!c.isMesh) return; tb.setFromObject(c); const sx = tb.max.x - tb.min.x, sz = tb.max.z - tb.min.z; if (sx < 0.35 && sz < 0.35) return; bb.union(tb); }); // ignore antennas and other thin bits
       const H = (bb.max.y - bb.min.y) / sc, lowX = []; mesh.root.traverse((c) => { if (!c.isMesh) return; tb.setFromObject(c); if ((tb.min.y + tb.max.y) / 2 < bb.min.y + (bb.max.y - bb.min.y) * 0.5) lowX.push(Math.max(Math.abs(tb.max.x), Math.abs(tb.min.x))); });
       const hx = (this.air && lowX.length ? Math.max(...lowX) : Math.max(Math.abs(bb.max.x), Math.abs(bb.min.x))) / sc + 0.04, y = bb.min.y / sc + H * (this.air ? 0.5 : 0.36), s0 = Math.min(0.85, H * 0.24), at = mesh.mark; /* mark: [x, y, z, size], a flat place of its own */

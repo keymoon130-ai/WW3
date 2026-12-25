@@ -63,12 +63,8 @@ function mlrsBarrage(S, n = 10, o = {}) {
   SFX.incoming && SFX.incoming(P.pos);
   for (let i = 0; i < n; i++) { const a = rand(0, Math.PI * 2), r = rand(o.rmin ?? 10, o.rmax ?? 32); S.arty(P.pos.x + Math.cos(a) * r, P.pos.z + Math.sin(a) * r, { delay: 1.6 + i * 0.22, dmg: o.dmg ?? 55 }); }
 }
-function makeMLRS(x, z, yaw = 0) {
-  const v = new Vehicle('truck', x, z, { armed: false, speed: 0, hp: 320, color: 0x5a5a40 }); v.yaw = yaw; v.m.root.rotation.y = yaw;
-  const L = new THREE.Group(); L.position.set(0, 2.2, 1.6); L.rotation.x = -0.45; v.m.root.add(L);
-  const tm = mat('mlrs', { color: 0x4a4c38, rough: 0.7 }); for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.2, 8), tm); t.rotation.x = Math.PI / 2; t.position.set(-0.5 + c * 0.33, r * 0.3, 0); L.add(t); }
-  return v;
-}
+/* their rocket launcher: the KamAZ chassis with forty tubes, laid back over its tail at the bridgehead */
+function makeMLRS(x, z, yaw = 0, train = -2.09) { return new Vehicle('truck', x, z, { armed: false, speed: 0, hp: 320, yaw, rocket: true, lay: 0.62, train }); }
 
 /* air cover over the armoured push: pairs of jets work ahead of the tanks, and anyone the tanks have rolled past is bombed where he stands.
    front() = z of the leading tank (the push runs toward -z). no bomb ever touches our men, our vehicles or an objective vehicle */

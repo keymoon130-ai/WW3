@@ -22,7 +22,8 @@ function buildFactory() {
   // chimney
   addMesh(new THREE.CylinderGeometry(1.4, 2, 34, 10), MT.brick(), -55, 17, -60);
   for (let i = 0; i < 10; i++) container(rand(-60, 60), rand(-60, 50), pick([0, Math.PI / 2]), pick([0x5a3a2a, 0x3a4a5a, 0x4a4a3a]));
-  for (let i = 0; i < 8; i++) truckProp(rand(-50, 50), rand(0, 45), rand(0, 3), 0x5c6156);
+  /* parked trucks: only where the whole length is clear of walls, boxes and each other */
+  for (let i = 0, n = 0; i < 200 && n < 8; i++) { const x = rand(-50, 50), z = rand(0, 45), r = rand(0, 3), s = Math.abs(Math.sin(r)), c = Math.abs(Math.cos(r)), hx = 1.9 * c + 5 * s, hz = 1.9 * s + 5 * c; if (Math.abs(x) + hx > 66 || G.colliders.some((q) => q.max.x > x - hx && q.min.x < x + hx && q.max.z > z - hz && q.min.z < z + hz && q.max.y > 0.8)) continue; truckProp(x, z, r, 0x5c6156); n++; }
   for (let i = 0; i < 6; i++) barrel(rand(-30, 30), rand(10, 50));
   for (let i = 0; i < 10; i++) glow(rand(-60, 60), 3, rand(-60, 50), 0xffb060, 1.2);
 }

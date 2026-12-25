@@ -13,4 +13,4 @@ function meshOnce(fn, when = null) {
     return cp(Object.assign({}, t));
   };
 }
-makeTankMesh = meshOnce(makeTankMesh, (c, apc, o) => !o || o.style !== 'ally'); makeBMPMesh = meshOnce(makeBMPMesh); makeK21Mesh = meshOnce(makeK21Mesh); makeTruckMesh = meshOnce(makeTruckMesh); makeJetMesh = meshOnce(makeJetMesh);
+makeTankMesh = meshOnce(makeTankMesh, (c, apc, o) => !o || o.style !== 'ally'); makeBMPMesh = meshOnce(makeBMPMesh); makeK21Mesh = meshOnce(makeK21Mesh); makeJetMesh = meshOnce(makeJetMesh);
