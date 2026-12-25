@@ -190,10 +190,10 @@ async function pbCling(S, again) {
   S.later(0.5, () => S.sayBg('박도현 중위', '서한준! 놓지 마!', { dur: 1.6, radio: true }));
   /* the last couplings: the two bays under the tank come away with it */
   let loose = false; const lw = S.every(0.02, () => { if (T.z > -79.7) return; T.stage = 'raft'; B.r.on = true; B.r.cap = 0.16; B.r.rv = 0.22; loose = true; T.vz = 0; pbCut(6); S.later(0.55, () => { pbCut(4); const b = B.bays[5]; S.later(0.6, () => pbSink(B.bays[4])); C.sv += 1.2; }); S.later(1.5, () => S.sayBg('윤하린 중사', '부교가 끊겼습니다! 전차째 떠내려갑니다!', { dur: 2.2, radio: true })); return true; });
-  await S.wait(0.9); hint('<kbd>W</kbd> 누르고 있기 — 기어오르기', 6);
+  await S.wait(0.9); hint('<kbd>W</kbd> 누르고 있기 — 기어오르기<br>올라가면 <kbd>C</kbd> 엎드리기 — 포신이 머리 위를 지나가요', 8);
   /* W: arm over arm; it keeps what it has gained and only sags a little when we let go */
   const climb = (path, sec, step) => { let u = 0, w = 0; const t0 = G.time; return S.until(() => { const now = G.time, dt = Math.min(0.05, now - (climb.t ?? now)); climb.t = now; const on = K.KeyW || G.testMode || now - t0 > 14; w = damp(w, on ? 1 : 0, 7, dt); u = Math.min(1, u + dt / sec * w * (0.65 + 0.35 * Math.sin(u * step * Math.PI * 2 - 1.2))); HANDS.k = u * step; const n = path.length - 1, f = Math.min(n - 1e-4, u * n), i = Math.floor(f), e = f - i; C.at.lerpVectors(path[i], path[i + 1], e * e * (3 - 2 * e)); C.at.y += Math.sin(u * step * Math.PI * 2) * 0.03; if (Math.floor(u * step * 2) !== climb.st) { climb.st = Math.floor(u * step * 2); C.sv += (climb.st % 2 ? 1 : -1) * 0.28; if (u > 0) SFX.impact(P.pos); } if (u >= 1) { climb.t = undefined; return true; } }); };
-  await climb([hang, v3(0, 2.4, 3.6), L(PBE.deck)], 1.5, 2);
+  await climb([hang, v3(0, 2.4, 3.6), L(PBE.deck)], 1.5, 2); hint('곧 포신이 돌아와요 · <kbd>C</kbd> 엎드리기', 6);
   await S.until(() => loose); await pbSweep(S, C, hang, climb);
   /* the gun is past: up over the bin at the back of the turret and on to its roof */
   T.tto = Math.PI * 2; T.tmax = 1.5; T.elTo = 0.02; hint('<kbd>W</kbd> 누르고 있기 — 포탑 위로', 6); S.obj('포탑 위 해치로 기어가라'); P.crouchOn = false; const c0 = C.at.clone(); await S.until(() => Math.abs(T.ty - Math.PI * 2) < 0.35); B.r.cap = 0.45;
@@ -205,7 +205,7 @@ async function pbCling(S, again) {
 async function pbSweep(S, C, hang, climb) {
   const B = PB, T = B.tank, hi = v3(...PBE.deck), lo = v3(...PBE.low); let hits = 0, on = true, end = false, side = 1, good = 0;
   G.updaters.push((dt) => { if (end || B.C !== C) return true; if (!on) return; C.low = damp(C.low, P.crouchOn || K.ControlLeft || G.testMode || hits > 1 ? 1 : 0, 9, dt); C.at.lerpVectors(hi, lo, C.low); HANDS.k = 0.015 * Math.sin(G.time); });
-  S.sayBg('서한준', '포신…!', { dur: 1.2 }); hint('<kbd>C</kbd> — 엎드려! 포신이 돌아온다', 5); await S.wait(0.75);
+  S.sayBg('서한준', '포신…!', { dur: 1.2 }); hint(P.crouchOn ? '그대로 엎드려 있으세요! 포신이 돌아온다' : '<kbd>C</kbd> — 엎드려! 포신이 돌아온다', 5); await S.wait(0.75);
   for (let pass = 0; pass < 4 && good < 2; pass++) { let seen = false, hit = false; const to = Math.PI + side * 1.35; T.elTo = 0.13; T.tmax = good ? 1.7 : 1.2; T.tto = to; side = -side; noiseBurst({ dur: 1.6, f: 300, f2: 700, type: 'bandpass', q: 5, gain: 0.35, att: 0.2 });
     await S.until(() => { if (!seen && Math.abs(T.ty - Math.PI) < 0.13) { seen = true; if (C.low < 0.6) hit = true; else { noiseBurst({ dur: 0.5, f: 420, f2: 180, gain: 0.5, att: 0.12 }); G.shake = Math.max(G.shake, 0.14); } } return hit || Math.abs(to - T.ty) < 0.06; });
     if (!hit) { good++; if (good < 2) await S.wait(0.5); continue; }

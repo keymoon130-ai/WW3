@@ -108,7 +108,7 @@ function wfDrag(b, hx, hz, dt) { const L = 1.42; let dx = b.root.x - hx, dz = b.
 /* ---- what they notice ---- */
 const wfUnder = (p) => WF.trucks.find((T) => Math.abs(p.x - T.v.pos.x) < 1.75 && Math.abs(p.z - T.v.pos.z) < 5.6 && Math.abs(Math.sin(T.v.yaw)) < 0.2);
 /* is it a moment to lie still at p: a searchlight about to pass, or a sentry close by */
-function wfHush(p) { for (const L of WF.lights) if (Math.hypot(L.c.x - p.x, L.c.z - p.z) < 8.5) return 'light'; for (const g of WF.guards) if (g.a.alive && g.o.hush !== false && Math.hypot(g.a.pos.x - p.x, g.a.pos.z - p.z) < (g.o.hushR || 9)) return 'man'; return null; }
+function wfHush(p) { for (const L of WF.lights) if (Math.hypot(L.c.x - p.x, L.c.z - p.z) < ((L.vx || 0) * (p.x - L.c.x) >= 0 ? 8.5 : 5.2)) return 'light'; /* coming on: down early. Going away: up as soon as it is past */ for (const g of WF.guards) if (g.a.alive && g.o.hush !== false && Math.hypot(g.a.pos.x - p.x, g.a.pos.z - p.z) < (g.o.hushR || 9)) return 'man'; return null; }
 function wfNotice(g, k, p) { const a = g.a; a.sus = clamp((a.sus || 0) + k, 0, 1); a.susT = G.time; (a.susPos = a.susPos || v3()).copy(p || P.pos); if (a.sus >= 1 && !WF.alarm && !WF.over && wfReal()) { WF.alarm = { g, t: G.time }; a.state = 'combat'; a.alertT = G.time; SFX.shout(a.pos); subtitle(WF_RU, WF.alarmLine || '거기 누구야!', 1.8); P.ghost = true; } }
 function wfSee(dt) {
   const v = P.speed || 0, pr = P.prone > 0.6, und = wfUnder(P.pos), eye = _wA, dark = WF.dark.some((d) => Math.hypot(d[0] - P.pos.x, d[1] - P.pos.z) < d[2]), shot = G.time - (G.pShotT ?? -9) < dt * 1.5, loud = shot && !curW().quiet;
@@ -147,7 +147,7 @@ function wfLight(tower, o) {
 }
 const op0 = (L) => L.op.a.alive; /* with nobody behind it the lamp stays where it was pointing */
 function wfLightTick(L, dt) { const o = L.o; if (op0(L)) L.t += dt; L.beam.visible = L.pool.visible = L.flare.visible = !WF.black; if (L.hl) L.hl.userData.I = WF.black ? 0 : 11; L.z = damp(L.z, clamp(P.pos.z + o.dz, 66, 100), 0.25, dt); const w = TAU / o.T, x = o.x + Math.sin(L.t * w + o.p) * o.A, z = clamp(L.z + Math.sin(L.t * w * 0.63 + o.p * 2) * 5, 63, 104), y = G.groundAt(x, z), h = L.head;
-  L.c.set(x, y, z); const d = _wA.set(x, y + 0.2, z).sub(h.position), n = d.length(); h.rotation.y = wfDir(d.x, d.z); h.rotation.x = Math.atan2(d.y, Math.hypot(d.x, d.z)); L.beam.position.copy(h.position); L.beam.lookAt(x, y + 0.2, z); L.beam.scale.set(L.r * 0.85, L.r * 0.85, -n);
+  L.vx = x - L.c.x; L.c.set(x, y, z); const d = _wA.set(x, y + 0.2, z).sub(h.position), n = d.length(); h.rotation.y = wfDir(d.x, d.z); h.rotation.x = Math.atan2(d.y, Math.hypot(d.x, d.z)); L.beam.position.copy(h.position); L.beam.lookAt(x, y + 0.2, z); L.beam.scale.set(L.r * 0.85, L.r * 0.85, -n);
   { const k = v3(-d.x, 0, -d.z).normalize(), P0 = L.pool.geometry; L.pool.position.set(x, y + 0.16, z); L.pool.rotation.y = h.rotation.y; L.pool.scale.set(L.r * 2.5, 1, L.r * 3.3); } L.lamp.position.set(x, y + 3.2, z); }
 /* ---- the KamAZ column: driven along one line by hand, so that each stops exactly where we are to lie ---- */
 const WF_STOP = [38, 23.4, 8.8];

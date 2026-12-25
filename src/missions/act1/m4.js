@@ -10,7 +10,7 @@ function wfSet(S) {
   if (ph === 2) at.splice(0, 3, [-7.9, -10.4], [-4.3, -10.9], [-9.6, -8.6]);
   if (ph === 3) at.splice(0, 3, ...(cp >= 2 ? [[22.9, -40.6], [22.6, -44.6], [24.4, -41.4]] : cp ? [[22.9, -42.6], [23.4, -44.8], [24.4, -43.2]] : [[-14.4, -34.4], [-16.4, -31.4], [-15.4, -32.6]]));
   wfMate(S, 'lopez', WF_LO, at[0][0], at[0][1], { prone: ph < 2 }); wfMate(S, 'reyes', WF_RE, at[1][0], at[1][1], { prone: ph < 2, kind: 'heavy' }); S.wfAt = at[2];
-  WF.lights.length = 0; wfLight(WFM.towers[0], { x: -4, A: 24, T: 17, p: 0.4, dz: 1, t: 0 }); wfLight(WFM.towers[1], { x: -1, A: 25, T: 23, p: 2.6, dz: -3, t: 0 }); if (ph < 1 || cp >= 0) wfConvoy();
+  WF.lights.length = 0; wfLight(WFM.towers[0], { x: 2, A: 26, T: 24, p: 0.4, dz: 1, t: 0 }); /* one light only: a short wait, then a long crawl */ if (ph < 1 || cp >= 0) wfConvoy();
   if (ph >= 2) { for (const T of [...WF.trucks]) if (T.i < 2) { T.gone = true; T.v.remove(); T.cols.forEach(removeCollider); WF.trucks.splice(WF.trucks.indexOf(T), 1); } else { T.s = T.stop; T.left = true; } }
   const pal = [[17, 79.4], [6, 79.4]]; WF.pa = wfGuard(ph ? 60 : 15, ph ? 40 : 79.4, { torch: true, pts: ph ? [[60, 40, 8], [60, 20, 8]] : pal, hushR: 11, R: 22 }); WF.pb = wfGuard(ph ? 60 : 16.8, ph ? 42 : 80.5, { pts: ph ? [[61, 42, 8], [61, 22, 8]] : pal.map(([x, z]) => [x + 1.7, z + 1.1]), hushR: 11, R: 22 }); WF.pa.loop = WF.pb.loop = true;
   WF.k = wfGuard(7.2, 33.5, { unarmed: true, act: 'smoke', yaw: -Math.PI / 2, sway: 0.3, R: 17, hush: false }); WF.k.butt = glow(0, 0, 0, 0xff7a30, 0.09); WF.n = wfGuard(8.6, 34.4, { unarmed: true, act: 'talk', yaw: Math.PI / 2 - 0.6, sway: 0.2, R: 15, hush: false }); WF.d = wfGuard(6.6, 9.8, { yaw: Math.PI / 2 + 0.2, sway: 0.35, R: 15, hush: false });
@@ -52,11 +52,12 @@ defMission({
           re.look = () => lo.a.pos.clone().add(v3(0, 0.5, 0)); await S.say(WF_RE, '한국군 정찰대가 두 번 실패한 곳을, 셋이서요?', { dur: 2.8 });
           await S.say(WF_RE, '이 누더기만 믿고요?', { dur: 1.8 }); await S.say(WF_LO, '길리슈트가 너를 덤불로 만들어 준다. 가만있을 때만. 움직이면 그냥 표적이야.', { dur: 3.6 });
           await S.say(WF_LO, '셋이라서 되는 거야. 여기서부터 말은 없다. 내 손만 봐.', { dur: 3 }); re.look = null; lo.look = null;
-          await wfSig(lo, 'two', '둘. 탐조등.', { dur: 2 }); await wfSig(lo, 'point', '저쪽. 철조망에 구멍.', { at: [-14, 1, 58], dur: 2.4 }); await wfSig(lo, 'wait', '기다려…', { dur: 2 });
+          await wfSig(lo, 'point', '탐조등 하나. 지나간 다음에만 움직인다.', { at: [WFM.towers[0][0], 9, WFM.towers[0][1]], dur: 2.4 }); await wfSig(lo, 'point', '저쪽. 철조망에 구멍.', { at: [-14, 1, 58], dur: 2.4 }); await wfSig(lo, 'wait', '기다려…', { dur: 2 });
           await S.until(() => WF.lights.every((L) => L.c.z < 104)); await wfSig(lo, 'go', '가자.', { dur: 1.1 });
-          P.locked = false; wfFlat(false); WF.slow = 0.95; un = wfFollow(S, '로페즈 중위를 따라 비탈 아래로'); S.hint('소리 내지 말고 로페즈 중위 뒤에 붙으세요', 4);
+          P.locked = false; wfFlat(false); WF.slow = 0.95; un = wfFollow(S, '로페즈 중위를 따라 비탈 아래로'); S.hint('소리 내지 말고 로페즈 중위 뒤에 붙으세요', 4); S.later(4.5, () => WF && !WF.flat && S.hint('로페즈가 <b>“엎드려”</b> 하면 <kbd>C</kbd> 엎드리기', 7)); /* the key is told before it is needed */
           wfGo(re, [[-13, 147, { prone: false, sp: 2.6 }], [-13.4, 136], [-13.2, 122], [-14.6, 110], [-15.4, 105.4, { prone: true }]]); await wfGo(lo, [[-10.4, 146.5, { prone: false, sp: 2.7 }], [-11, 134], [-11, 121], [-12.2, 109], [-12.6, 104.6, { prone: true }]]);
-          lo.yaw = re.yaw = 0; await S.until(() => wfNear(lo, 5) || P.pos.z < 109); wfSig(lo, 'wait', '엎드려.', { dur: 1.6 }); un(); S.cp(1);
+          lo.yaw = re.yaw = 0; await S.until(() => wfNear(lo, 5) || P.pos.z < 109); wfSig(lo, 'wait', '엎드려.', { dur: 1.6 }); un(); S.obj('엎드리기'); S.hint('<kbd>C</kbd> 엎드리기', 5); /* down on our own key; he pulls us down if we are slow */
+          { const t0 = G.time; K.KeyC = false; await S.until(() => K.KeyC || G.testMode || G.time - t0 > 4); if (!K.KeyC && !G.testMode) await wfSig(lo, 'wait', '엎드리라고.', { dur: 1 }); } S.obj(''); S.cp(1);
         }
         WF.slow = 0; wfFlat(true); WF.auto = true; S.hint('탐조등이 지나갈 땐 <b>완전히 멈추세요</b> · 지나가면 다시 기어가요', 7); await S.wait(1.2); un = wfFollow(S, '로페즈 중위를 따라 포복');
         /* he raises a fist whenever one of us should lie still, and says why the first times */
@@ -94,7 +95,7 @@ defMission({
       setup(S) { S.player(S.wfAt[0], S.wfAt[1], 0.1); P.crouchOn = true; P.crouch = 1; wfLamps(); S.nvg(true); WF.slow = 0.95; },
       async run(S) {
         const lo = WF.mates.lopez, re = WF.mates.reyes, { A, B, C, tech } = WF, [gx, gz] = WFM.gen; P.noSprint = true; await S.wait(0.5); lo.yaw = 0.1; const hot = () => [A, B, C].some((g) => !g.a.alive || g.body); let set = false; S.every(0.1, () => { if (!WF || set) return true; if (hot()) { set = true; subtitle(WF_SAY, '…성급하긴.', 1.4); wfTogether([A, B, C], lo, 0); return true; } }); /* he fires before the dark: Lopez cannot leave the others standing */
-        /* one generator feeds the yard and both searchlights: Reyes goes round to it, we take a man each in the dark he makes */
+        /* one generator feeds the yard and the searchlight: Reyes goes round to it, we take a man each in the dark he makes */
         await wfSig(lo, 'two', '셋. 서로 보고 있다. 그냥 쏘면 들킨다.', { dur: 2.3 }); const rg = wfGo(re, [[-10.5, -11.2, { prone: false, sp: 3.4 }], [-18.6, -11.4], [-22, -15.5], [gx - 0.4, gz + 1.25]], { wait: 99 }); await wfSig(lo, 'point', '레예스가 발전기를 끈다.', { at: [gx, 1, gz], dur: 2 }); lo.yaw = 0; await wfSig(lo, 'point', '넌 담배 피우는 놈. 나머지 둘은 내가.', { at: [A.a.pos.x, 1.2, A.a.pos.z], dur: 2.4 });
         S.obj('담배 피우는 병사를 조준하고, 불이 꺼지면 사격', A.a.pos.clone()); S.hint('불이 꺼지면 <kbd>N</kbd> 야간투시경이 켜져요', 5); lo.aim = C; { const sp = v3(-9.4, 0, -10.8), s0 = G.time; S.obj('로페즈 옆 사격 위치로', sp); await S.until(() => Math.hypot(P.pos.x - sp.x, P.pos.z - sp.z) < 1.6 || G.time - s0 > 12); S.obj('담배 피우는 병사를 조준하고, 불이 꺼지면 사격', A.a.pos.clone()); } const t0 = G.time, early = () => (G.pShotT ?? -9) > t0 || hot(); await S.until(() => early() || (!re.path && G.time - t0 > 1.5)); if (!early()) { await S.wait(0.8); }
         if (!early()) { wfPower(false); await S.wait(0.07); wfPower(true); WF.genOn = 1e9; await S.wait(0.09); } set = true; if (hot()) await S.until(() => !re.path); wfPower(false); if (!G.nvg && G.nvgAvail) { G.nvg = true; SFX.click(); } if (B.a.alive) subtitle(WF_RU, '또 나갔네. 저 고물 발전기.', 2.2); S.obj('지금 — 소음기로 사격!', A.a.pos.clone()); await wfTogether([A, B, C], lo, 6, { his: A }); S.obj(''); await S.wait(1);

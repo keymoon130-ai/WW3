@@ -4,7 +4,7 @@
      z 58   the wire, a hole cut in it at x -14  z 50..0    the truck yard, its lane along x 0
      z -26  the hall's south wall, its rubbish containers and a fire drum in front of it
    The lane: in at the east gate (70, -12), round to face south along x 0, out at the south gate (0, 58) and away east at z 98. */
-const WFM = { hole: [-14, 58], hall: [10, -39, 44, 26], docs: [27, -36.5], towers: [[-34, 53], [27, 53]], gateW: [-70, 10], bins: [[-11.6, -24.3], [-8.2, -24.3]], drum: [4, -20.4], dark: [-13.6, -22.6], gen: [-19.4, -24], lit: [] };
+const WFM = { hole: [-14, 58], hall: [10, -39, 44, 26], docs: [27, -36.5], towers: [[-34, 53]], gateW: [-70, 10], bins: [[-11.6, -24.3], [-8.2, -24.3]], drum: [4, -20.4], dark: [-13.6, -22.6], gen: [-19.4, -24], lit: [] };
 function wfGround(x, z) {
   const field = clamp((z - 62) / 8, 0, 1), up = smooth(clamp((z - 110) / 40, 0, 1)), back = smooth(clamp((z - 153) / 26, 0, 1));
   let y = field * (Math.sin(x * 0.21 + z * 0.09) * 0.16 + Math.sin(z * 0.27 - x * 0.06) * 0.12) * (1 - up * 0.5);
