@@ -4,7 +4,9 @@
      z 58   the wire, a hole cut in it at x -14  z 50..0    the truck yard, its lane along x 0
      z -26  the hall's south wall, its rubbish containers and a fire drum in front of it
    The lane: in at the east gate (70, -12), round to face south along x 0, out at the south gate (0, 58) and away east at z 98. */
-const WFM = { hole: [-14, 58], hall: [10, -39, 44, 26], docs: [27, -36.5], towers: [[-34, 53]], gateW: [-70, 10], bins: [[-11.6, -24.3], [-8.2, -24.3]], drum: [4, -20.4], dark: [-13.6, -22.6], gen: [-19.4, -24], lit: [] };
+const WFM = { hole: [-14, 58], hall: [10, -39, 44, 26], docs: [27, -36.5], towers: [[-34, 53]], gateW: [-70, 10], bins: [[-11.6, -24.3], [-8.2, -24.3]], drum: [4, -20.4], dark: [-13.6, -22.6], gen: [-19.4, -24], lit: [],
+  /* work lights nobody has switched on yet: under the hall's eaves, on the gantry, over the gates */
+  flood: [[-9, 8.3, -25.5], [1, 8.3, -25.5], [14, 8.3, -25.5], [27, 8.3, -25.5], [19, 9.9, 6.6], [37, 9.9, 6.6], [19, 9.9, 43.4], [28, 9.9, 43.4], [-5, 3.7, 57.6], [5, 3.7, 57.6], [-35.6, 5.6, 28], [-18, 5.7, 38], [8.5, 5.7, 44], [9, 5.7, 6]] };
 function wfGround(x, z) {
   const field = clamp((z - 62) / 8, 0, 1), up = smooth(clamp((z - 110) / 40, 0, 1)), back = smooth(clamp((z - 153) / 26, 0, 1));
   let y = field * (Math.sin(x * 0.21 + z * 0.09) * 0.16 + Math.sin(z * 0.27 - x * 0.06) * 0.12) * (1 - up * 0.5);
@@ -77,6 +79,7 @@ function buildFactory() {
   /* the ridge: pines either side of the place we lie, rocks at its lip */
   for (const [x, z, h, k] of [[-17.5, 151, 9, 1], [-21, 146, 7.5, 2], [-24, 155, 10, 3], [6, 153, 8.5, 4], [11, 148, 10, 5], [16, 154, 9, 6], [-31, 149, 9, 7], [24, 150, 8, 8], [-20, 134, 7, 9], [4, 136, 8, 10], [13, 131, 7, 11], [-28, 128, 8, 12], [22, 139, 9, 13], [-40, 141, 10, 14], [36, 146, 9, 15], [-34, 116, 7, 16], [30, 121, 8, 17], [-13, 158, 9, 18], [0, 160, 10, 19]]) wfPine(x, z, h, k);
   for (const [x, z, s] of [[-14.2, 148.6, 0.9], [2.6, 149.2, 1.1], [-15.6, 149.4, 0.6], [3.9, 148.2, 0.7]]) { const m = addMesh(new THREE.DodecahedronGeometry(s, 0), MT.concreteD(), x, g0(x, z) + s * 0.2, z, { rot: [x, z, s] }); m.scale.y = 0.6; const w = addMesh(new THREE.SphereGeometry(s * 0.85, 10, 5, 0, TAU, 0, Math.PI / 2), MT.snowM(), x, g0(x, z) + s * 0.45, z, { cast: false }); w.scale.y = 0.4; addCollider(x - s * 0.8, g0(x, z), z - s * 0.8, x + s * 0.8, g0(x, z) + s * 0.75, z + s * 0.8, {}); }
+  WFM.flood.forEach(([x, y, z], i) => { if (i > 10) return; addBox(x, y - 0.16, z + (i > 7 && i < 10 ? 0.12 : -0.1), 0.62, 0.36, 0.16, mat('wfBinD', {}), { collide: false }); addBox(x, y - 0.12, z + (i > 7 && i < 10 ? 0.03 : -0.01), 0.52, 0.27, 0.03, mat('wfGlassD', { color: 0x59636b, rough: 0.25 }), { collide: false, cast: false }); });
   wfGen(...WFM.gen); ghBrush();
   /* light: few lamps, so the dark between them is somewhere to be */
   for (const [x, y, z, s] of [[8.5, 5.5, 44, 7], [9, 5.5, 6, 8], [-18, 5.5, 38, 5], [40, 5.5, -4, 8], [-36, 5, 18, 6], [56, 5, 20, 7]]) wfLamp(x, y, z, s); wfLamp(-2, 4.8, -25.5, 4.5, false); wfLamp(22, 4.8, -25.5, 5, false); for (const [x, z] of [[-5, 58], [5, 58]]) glow(x, g0(x, z) + 3.6, z, 0xff5030, 0.9);
