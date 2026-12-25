@@ -22,7 +22,7 @@ function wfGun(f, p, r, dt) { const g = f.m.gun; if (!g) return; for (let i = 0;
 const wfGrip = (f, G0) => { const v = v3().copy(G0).applyMatrix4(f.m.gun.matrix); return [v.x, v.y, v.z]; };
 /* ---- our two ---- */
 function wfMate(S, key, name, x, z, o = {}) {
-  const a = ally(x, z, { hero: true, style: 'usmc', yaw: o.yaw || 0, kind: o.kind }); a.name = name; S.sq[key] = a; a.ignored = true; a.noShoot = true; a.hold = true;
+  const a = ally(x, z, { hero: true, style: 'usmc', yaw: o.yaw || 0, kind: o.kind }); a.name = name; S.sq[key] = a; a.ignored = true; a.noShoot = true; a.hold = true; ghWear(a.m);
   const w = { key, a, f: wfFig(a), prone: !!o.prone, v: 0, path: null, i: 0, sp: 1.5, sig: null, hold: false, dl: false, look: null, stepD: 0, back: false }; if (o.prone) { w.dl = true; Object.assign(w.f.c, { rx: -1.47, up: 0.19, hx: 0.75 }); }
   a.puppet = (q, dt) => wfMateTick(w, dt); WF.mates[key] = w; return w;
 }
@@ -41,6 +41,7 @@ function wfMateTick(w, dt) {
     if (d < 0.35) { w.i++; if (w.i >= w.path.length) w.path = null; }
     else { const want = wfDir(dx, dz), off = Math.abs(angDiff(a.yaw, want)); a.yaw = wfLerpA(a.yaw, want, 1 - Math.exp(-(w.prone ? 2.6 : 5) * dt)); const setting = w.prone ? f.c.rx > -1.2 : f.c.rx < -0.25;
       if (!behind && !w.hold && !(WF.auto && wfHush(a.pos)) && off < 0.8 && !setting) tgt = Math.min(w.prone ? o.sp || 1.5 : o.sp || 2.5, 0.5 + d * 1.6); } } }
+  else if (w.aim) { const q = w.aim.a.pos; a.yaw = wfLerpA(a.yaw, wfDir(q.x - a.pos.x, q.z - a.pos.z), 1 - Math.exp(-4 * dt)); if (!w.aim.a.alive) w.aim = null; }
   else if (w.yaw !== undefined) a.yaw = wfLerpA(a.yaw, w.yaw, 1 - Math.exp(-3 * dt));
   w.v = damp(w.v, tgt, tgt > w.v ? 3.5 : 6, dt); if (w.v < 0.03) w.v = 0; a.pos.x -= Math.sin(a.yaw) * w.v * dt; a.pos.z -= Math.cos(a.yaw) * w.v * dt; a.pos.y = damp(a.pos.y, G.groundAt(a.pos.x, a.pos.z), 14, dt);
   w.stepD += w.v * dt; if (w.stepD > (w.prone ? 0.9 : 0.75)) { w.stepD = 0; wfStep(a.pos, w.prone ? 0.5 : 0.8); }
@@ -56,8 +57,8 @@ function wfPose(w, dt) {
   if (w.prone) { /* flat: elbows and the insides of the knees, one side then the other; the head up under the helmet's rim */
     f.ph += w.v * dt * 3.3; const s = Math.sin(f.ph), k = clamp(w.v / 1.2, 0, 1), up = v3(bx + fx * 1.9, 0, bz + fz * 1.9), slope = Math.atan2(G.groundAt(up.x, up.z) - G.groundAt(bx, bz), 1.9);
     f.q = { rx: -1.47 + slope, up: 0.19 + 0.02 * k * Math.abs(s), hy: 0.95, tx: 0.13, ty: 0.12 * s * k, tz: 0.1 * s * k, hx: 0.72, hh: w.head || 0, sL: -0.16 - 0.34 * k * Math.max(0, s), sR: 0.16 + 0.34 * k * Math.max(0, -s), lL: 0.02, lR: 0.02, kL: -0.12 - 0.5 * k * Math.max(0, s), kR: -0.12 - 0.5 * k * Math.max(0, -s) };
-    wfGun(f, [0.17, 0.42 + 0.06 * s * k, -0.17], [1.5, -0.25, 0], dt); f.R = wfGrip(f, GRIP_R); f.L = [-0.2, 0.5 + 0.13 * s * k, -0.17];
-  } else { f.q = { ...DLP.knee, ty: 0, tx: -0.22, hh: w.head || 0, hx: 0.05 }; if (w.stand) f.q = { hy: 0.88, tx: -0.18, lL: 0.35, lR: -0.15, kL: -0.4, kR: -0.3 }; wfGun(f, [0.07, 0.32, -0.24], [-0.5, 0.12, 0], dt); f.R = wfGrip(f, GRIP_R); f.L = wfGrip(f, GRIP_L); }
+    wfGun(f, [0.17, 0.42 + 0.06 * s * k, -0.17], [1.5, -0.25, 0], dt); f.R = wfGrip(f, GRIP_R); f.L = w.aim ? wfGrip(f, GRIP_L) : [-0.2, 0.5 + 0.13 * s * k, -0.17];
+  } else { f.q = { ...DLP.knee, ty: 0, tx: -0.22, hh: w.head || 0, hx: 0.05 }; if (w.stand) f.q = { hy: 0.88, tx: -0.18, lL: 0.35, lR: -0.15, kL: -0.4, kR: -0.3 }; if (w.aim) { f.q.tx = -0.1; f.q.hx = -0.02; f.q.hh = -0.12; wfGun(f, [0.1, 0.5, -0.26 + (w.kick || 0) * 0.05], [0.1 + (w.kick || 0) * 0.05, 0, 0], dt); } else wfGun(f, [0.07, 0.32, -0.24], [-0.5, 0.12, 0], dt); f.R = wfGrip(f, GRIP_R); f.L = wfGrip(f, GRIP_L); } w.kick = Math.max(0, (w.kick || 0) - dt * 6);
   f.hands = 9; f.look = null;
   if (sig) { sig.t += dt; const t = sig.t, out = t > sig.dur; if (out) w.sig = null; else { f.hands = 11; const lift = w.prone ? 0.3 : 0; /* on his belly the arm goes up behind the chest's plane: up is +z there */
       const Pz = (x, y, z) => w.prone ? [x, y - 0.18, 0.12 + lift * (z < -0.3 ? 0.4 : 0.9)] : [x, y, z];
@@ -69,9 +70,10 @@ function wfPose(w, dt) {
 }
 /* ---- their sentries ---- */
 function wfGuard(x, z, o = {}) {
-  const a = enemy(x, z, { yaw: o.yaw || 0, tag: 'wf', passive: true, unarmed: !!o.unarmed, hp: 55, view: 26 }), g = { a, o, pts: o.pts || null, i: 0, wait: 0, v: 0, sp: o.sp || 1.3, act: o.act || null, yaw0: o.yaw || 0, R: o.R || 24, cone: o.cone || 1.05, ph: rand(0, 6), hl: v3(-0.24, 0, -0.06), hr: v3(0.24, 0, -0.06), stepD: 0, fx: [] };
+  const a = enemy(x, z, { yaw: o.yaw || 0, tag: 'wf', passive: true, unarmed: !!o.unarmed, hp: 30, view: 26 }), g = { a, o, pts: o.pts || null, i: 0, wait: 0, v: 0, sp: o.sp || 1.3, act: o.act || null, yaw0: o.yaw || 0, R: o.R || 24, cone: o.cone || 1.05, ph: rand(0, 6), hl: v3(-0.24, 0, -0.06), hr: v3(0.24, 0, -0.06), stepD: 0, fx: [] };
   a.puppet = (q, dt) => wfGuardTick(g, dt); a.tier = 'wf';
   if (o.torch) { const l = glow(0.16, 1.12, -0.42, 0xfff2d0, 0.7, a.m.root), p = new THREE.Mesh(vg('wftorch', () => new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 2)), wfPoolMat().clone()); p.material.color.set(0xe8dcc0); p.material.opacity = 0.62; p.position.set(0, 0.07, -4.6); a.m.root.add(p); (G.noAO = G.noAO || []).push(p); g.torch = p; g.fx.push(l, p); }
+  a.o.onDeath = () => { for (const q of g.fx) q.visible = false; if (g.butt) g.butt.visible = false; if (WF && g.limp) WF.S.later(0, () => { if (WF) wfFall(g); }); };
   WF.guards.push(g); return g;
 }
 function wfRoute(g, pts, o = {}) { g.pts = pts; g.i = 0; g.wait = 0; g.loop = !!o.loop; if (o.sp) g.sp = o.sp; return WF.S.until(() => g.pts !== pts || !g.a.alive); }
@@ -98,6 +100,9 @@ function wfGuardTick(g, dt) {
 /* a body: out of the soldiers' list for good, moved by hand (dragged by the shoulders) and left where it is put */
 function wfBody(g) { const a = g.a; a.alive = true; a.sus = 0; a.puppet = null; const i = G.actors.indexOf(a); if (i >= 0) G.actors.splice(i, 1); WF.guards.splice(WF.guards.indexOf(g), 1); for (const q of g.fx) q.visible = false; if (g.butt) g.butt.visible = false;
   const b = { a, f: wfFig(a), root: a.pos.clone(), drag: false, hid: false }; b.f.yaw = a.yaw; wfTake(b.f); if (a.m.gun) a.m.gun.visible = false; b.f.gunAt = null; WF.bodies.push(b); return b; }
+/* shot where he stands: the knees go, then the back; from then on he can be dragged (a seated man only sinks forward over his knees) */
+function wfFall(g) { const b = g.body = wfBody(g), yb = b.f.yaw; b.yaw = yb; b.f.rate = 8; wfArms(b, false); if (g.o.sit) { b.f.q = { hy: 0.5, tx: -0.62, hx: -0.75, hh: 0.3, tz: 0.12, lL: 1.45, lR: 1.25, kL: -1.5, kR: -1.2, sL: -0.1, sR: 0.12 }; b.f.rate = 4.5; b.f.L = [-0.16, -0.02, -0.3]; b.f.R = [0.2, -0.12, -0.2]; WF.S.later(3, () => { b.done = true; }); return b; }
+  b.f.q = WF_SAG; WF.S.later(0.28, () => { b.f.q = WF_LAIN; b.f.rate = 5.2; }); WF.S.later(0.75, () => { wfThud(b.root, 0.7); b.f.q = WF_REST; }); return b; }
 /* dragged: his shoulders are at the hands (hx, hz), the heels trail on their own line behind */
 function wfDrag(b, hx, hz, dt) { const L = 1.42; let dx = b.root.x - hx, dz = b.root.z - hz, d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d; b.root.x = hx + dx * L; b.root.z = hz + dz * L; b.root.y = G.groundAt(b.root.x, b.root.z); b.f.yaw = wfDir(dx, dz); /* his back to the ground, his feet away from us */ }
 /* ---- what they notice ---- */
@@ -107,26 +112,41 @@ function wfHush(p) { for (const L of WF.lights) if (Math.hypot(L.c.x - p.x, L.c.
 function wfNotice(g, k, p) { const a = g.a; a.sus = clamp((a.sus || 0) + k, 0, 1); a.susT = G.time; (a.susPos = a.susPos || v3()).copy(p || P.pos); if (a.sus >= 1 && !WF.alarm && !WF.over && wfReal()) { WF.alarm = { g, t: G.time }; a.state = 'combat'; a.alertT = G.time; SFX.shout(a.pos); subtitle(WF_RU, WF.alarmLine || '거기 누구야!', 1.8); P.ghost = true; } }
 function wfSee(dt) {
   const v = P.speed || 0, pr = P.prone > 0.6, und = wfUnder(P.pos), eye = _wA, dark = WF.dark.some((d) => Math.hypot(d[0] - P.pos.x, d[1] - P.pos.z) < d[2]), shot = G.time - (G.pShotT ?? -9) < dt * 1.5, loud = shot && !curW().quiet;
-  WF.still = v < 0.3 ? WF.still + dt : 0; const move = v < 0.3 ? 0.1 : 0.45 + v * 0.36, pose = pr ? 0.36 : P.crouch > 0.5 ? 0.7 : 1.5;
-  for (const g of WF.guards) { const a = g.a; if (!a.alive || a.state === 'combat' || g.o.blind) continue; const d = Math.hypot(P.pos.x - a.pos.x, P.pos.z - a.pos.z), off = Math.abs(angDiff(a.yaw, wfDir(P.pos.x - a.pos.x, P.pos.z - a.pos.z)));
+  WF.still = v < 0.3 ? WF.still + dt : 0; const move = v < 0.3 ? 0.1 : 0.45 + v * 0.36, pose = pr ? (WF.still > 0.4 ? 0.13 : 0.3) /* a clump of brush, as long as it lies still */ : P.crouch > 0.5 ? 0.7 : 1.5;
+  for (const g of WF.guards) { const a = g.a; if (!a.alive || (WF.alarm && WF.alarm.g === g) || g.o.blind) continue; if (a.state === 'combat') a.state = 'idle'; const d = Math.hypot(P.pos.x - a.pos.x, P.pos.z - a.pos.z), off = Math.abs(angDiff(a.yaw, wfDir(P.pos.x - a.pos.x, P.pos.z - a.pos.z)));
     if (loud && d < 90) { wfNotice(g, 1); continue; }
     let r = 0;
-    if (!WF.busy && d < g.R && (off < g.cone || (d < 1.4 && v > 0.9))) { if (und && Math.abs(P.pos.z - a.pos.z) < 40) { if (d < 4.6 && v > 0.45) r = 0.75 * (1.4 - d / 4.6) * v; } else if (!(dark && v < 0.6) && hasLOS(a.eye(eye), P.eyePos)) r = clamp(1.3 - d / g.R, 0, 1.2) * pose * move * (dark ? 0.3 : 1) * (d < 4 && !pr && off < g.cone ? 2.2 : 1) * (WF.keen || 1); }
+    if (!WF.busy && d < g.R * (WF.black ? 0.4 : 1) && (off < g.cone || (d < 1.4 && v > 0.9))) { if (und && Math.abs(P.pos.z - a.pos.z) < 40) { if (d < 4.6 && v > 0.45) r = 0.75 * (1.4 - d / 4.6) * v; } else if (!(dark && v < 0.6) && hasLOS(a.eye(eye), P.eyePos)) r = clamp(1.3 - d / g.R, 0, 1.2) * pose * move * (dark ? 0.3 : 1) * (d < 4 && !pr && off < g.cone ? 2.2 : 1) * (WF.keen || 1); }
     if (d < 5 && v > 2.4 && !pr) r += 0.5; /* boots behind him */
-    for (const b of G.actors) if (!b.alive && b.team === 'enemy' && !b.o.old && Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) < 18 && Math.abs(angDiff(a.yaw, wfDir(b.pos.x - a.pos.x, b.pos.z - a.pos.z))) < g.cone && hasLOS(a.eye(eye), v3(b.pos.x, b.pos.y + 0.4, b.pos.z))) { wfNotice(g, dt * 0.9, b.pos); r = -1; break; }
+    /* a man going down in front of him, near enough to see it in this weather; one already lying in the snow only from close by. It takes him a good two seconds to believe it */
+    if (!g.o.deaf) for (const b of G.actors) { if (b.alive || b.team !== 'enemy' || b.o.old) continue; const fresh = G.time - (b.diedAt ?? -9) < 1, w = b === g.saw; if (Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) < (w ? 20 : fresh ? 15 : 7) * (WF.black ? 0.5 : 1) && Math.abs(angDiff(a.yaw, wfDir(b.pos.x - a.pos.x, b.pos.z - a.pos.z))) < g.cone && hasLOS(a.eye(eye), v3(b.pos.x, b.pos.y + 0.4, b.pos.z))) { g.saw = b; wfNotice(g, dt * 0.45, b.pos); r = -1; break; } }
     if (r > 0) wfNotice(g, r * dt); else if (r === 0) a.sus = Math.max(0, (a.sus || 0) - dt * 0.3); }
   for (const L of WF.lights) { const g = L.op; if (!g.a.alive) continue; const d = Math.hypot(L.c.x - P.pos.x, L.c.z - P.pos.z); if (d < L.r && !und && !WF.busy && P.pos.z > 59) { if (v > 0.3 || !pr) wfNotice(g, dt * (pr ? 1.9 : 3)); } }
-  const A = WF.alarm; if (A) { if (!A.g.a.alive) { WF.alarm = null; P.ghost = false; P.ghost = true; } else if (G.time - A.t > 2 && !WF.over) { WF.over = true; WF.S.fail(WF.failLine || '발각됐습니다.'); } }
+  const A = WF.alarm; if (A) { if (!A.g.a.alive) { WF.alarm = null; } else if (!A.cov && G.time - A.t > 1 && !WF.failLine && G.time - (WF.covT ?? -99) > 14 && !A.g.o.blind) { A.cov = 1; const w = Object.values(WF.mates).find((q) => !q.fix && !q.aim && Math.hypot(q.a.pos.x - A.g.a.pos.x, q.a.pos.z - A.g.a.pos.z) < 32 && hasLOS(q.a.pos.clone().setY(q.a.pos.y + (q.prone ? 0.45 : 1.1)), A.g.a.chest(v3()))); if (w) { WF.covT = G.time; wfShoot(w, A.g); subtitle(w.key === 'lopez' ? '로페즈 중위' : '레예스 상병', '(속삭임) …내가 잡았다. 한 번뿐이야.', 2.2); } } else if (G.time - A.t > 2.4 && !WF.over) { WF.over = true; WF.S.fail(WF.failLine || '발각됐습니다.'); } }
 }
+/* ---- the suppressed rifles ----
+   ours says little past a few metres in this wind (nobody is roused by the shot, only by what he sees); wfShoot is one of our two firing once */
+function wfShoot(w, g) { const a = w.a, m = a.m, to = g.a.chest(v3()), from = v3(); m.root.updateWorldMatrix(true, true); if (m.muzzle) m.muzzle.getWorldPosition(from); else from.copy(a.pos).setY(a.pos.y + 0.6); a.yaw = wfDir(to.x - a.pos.x, to.z - a.pos.z); w.kick = 1; tracer(from, to, [1, 0.8, 0.45], 500); FX.muzzle(from, to.clone().sub(from).normalize(), 0.3); SFX.shot('sd', from); FX.blood(to); g.a.hurt(999, a, false); }
+/* together: we wait with the others until he fires (or somebody drops, or the time is up); then every man still up is taken within a breath */
+async function wfTogether(gs, w, max, o = {}) {
+  const S = WF.S, t0 = G.time, up = () => gs.filter((g) => g.a.alive && !g.body && WF.guards.includes(g)); if (!up().length) return false; WF.coverOff = true; w.aim = up().find((g) => g !== o.his) || up()[0];
+  await S.until(() => (G.pShotT ?? -9) > t0 || up().length < gs.length || WF.alarm || G.time - t0 > max); const own = (G.pShotT ?? -9) > t0; let n = 0;
+  await S.wait(own ? 0.14 : 0.05); for (const g of up().sort((a, b) => (a === o.his) - (b === o.his))) { if (g === o.his && own) { await S.wait(0.75); if (!g.a.alive || g.body) continue; } w.aim = g; wfShoot(w, g); n++; await S.wait(rand(0.34, 0.46)); } w.aim = null; return own; }
+/* close behind a man who has not noticed: F takes him (any of them, any time we are on our feet) */
+function wfReach(dt) {
+  if (!WF.it) { WF.it = { pos: v3(0, -99, 0), label: '뒤에서 제압', r: 2.5, once: false, disabled: true, onUse: () => { const g = WF.itG; if (g && !WF.busy) { WF.it.disabled = true; wfOwnTake(g, { leave: true }); } } }; G.interactables.push(WF.it); }
+  let best = null, bd = 2.3; if (!WF.busy && !WF.haul && !P.locked && wfReal() && (P.prone || 0) < 0.3) for (const g of WF.guards) { const a = g.a; if (!a.alive || g.o.blind || g.body || Math.abs(a.pos.y - P.pos.y) > 1) continue; const d = Math.hypot(P.pos.x - a.pos.x, P.pos.z - a.pos.z); if (d < bd && Math.abs(angDiff(a.yaw, wfDir(P.pos.x - a.pos.x, P.pos.z - a.pos.z))) > 1.25) { bd = d; best = g; } }
+  WF.itG = best; WF.it.disabled = !best; if (best) best.a.chest(WF.it.pos); }
 /* ---- searchlights ---- */
 function wfLight(tower, o) {
   const head = wfTower(...tower), op = wfGuard(tower[0] + 0.1, tower[1] - 0.6, { hush: false, R: 0.1, blind: true }); op.a.pos.y += 8.32; op.fix = (g, dt) => { const a = g.a; a.yaw = wfLerpA(a.yaw, head.rotation.y, 1 - Math.exp(-3 * dt)); poseSoldier(a.m, { moving: false, speed: 0, crouch: 0, walk: 0, aim: 0, pitch: 0 }, dt); a.m.root.position.copy(a.pos); a.m.root.rotation.set(0, a.yaw, 0); a.sus = Math.max(0, (a.sus || 0) - dt * 0.35 * (G.time - (a.susT || 0) > 0.3 ? 1 : 0)); };
   if (!MATS.wfBeam) MATS.wfBeam = new THREE.MeshBasicMaterial({ map: canvasTex(4, 128, (g) => { const q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, 'rgba(255,255,255,1)'); q.addColorStop(0.25, 'rgba(255,255,255,.42)'); q.addColorStop(1, 'rgba(255,255,255,.1)'); g.fillStyle = q; g.fillRect(0, 0, 4, 128); }), color: 0xbcd0f0, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
   const beam = new THREE.Mesh(vg('wfbeam', () => new THREE.CylinderGeometry(0.1, 1, 1, 24, 1, true).translate(0, -0.5, 0).rotateX(Math.PI / 2)), MATS.wfBeam); beam.renderOrder = 4; G.world.add(beam); (G.noAO = G.noAO || []).push(beam);
   const pool = new THREE.Mesh(vg('wfspot', () => new THREE.PlaneGeometry(1, 1, 6, 6).rotateX(-Math.PI / 2)), wfPoolMat().clone()); pool.material.color.set(0xb8c8ea); pool.material.opacity = 0.42; pool.renderOrder = 3; G.world.add(pool); G.noAO.push(pool); const flare = glow(0, 0, 0, 0xdfeaff, 3.2, head); flare.position.set(0, 0, -0.5);
-  const L = { head, op, beam, pool, r: 4.3, c: v3(tower[0], 0, tower[1] + 30), o, t: o.t || 0, z: 84 }; L.lamp = new THREE.Object3D(); G.world.add(L.lamp); WF.lights.push(L); return L;
+  const L = { head, op, beam, pool, flare, r: 4.3, c: v3(tower[0], 0, tower[1] + 30), o, t: o.t || 0, z: 84 }; L.lamp = new THREE.Object3D(); G.world.add(L.lamp); WF.lights.push(L); return L;
 }
-function wfLightTick(L, dt) { const o = L.o; L.t += dt; L.z = damp(L.z, clamp(P.pos.z + o.dz, 66, 100), 0.25, dt); const w = TAU / o.T, x = o.x + Math.sin(L.t * w + o.p) * o.A, z = clamp(L.z + Math.sin(L.t * w * 0.63 + o.p * 2) * 5, 63, 104), y = G.groundAt(x, z), h = L.head;
+const op0 = (L) => L.op.a.alive; /* with nobody behind it the lamp stays where it was pointing */
+function wfLightTick(L, dt) { const o = L.o; if (op0(L)) L.t += dt; L.beam.visible = L.pool.visible = L.flare.visible = !WF.black; if (L.hl) L.hl.userData.I = WF.black ? 0 : 11; L.z = damp(L.z, clamp(P.pos.z + o.dz, 66, 100), 0.25, dt); const w = TAU / o.T, x = o.x + Math.sin(L.t * w + o.p) * o.A, z = clamp(L.z + Math.sin(L.t * w * 0.63 + o.p * 2) * 5, 63, 104), y = G.groundAt(x, z), h = L.head;
   L.c.set(x, y, z); const d = _wA.set(x, y + 0.2, z).sub(h.position), n = d.length(); h.rotation.y = wfDir(d.x, d.z); h.rotation.x = Math.atan2(d.y, Math.hypot(d.x, d.z)); L.beam.position.copy(h.position); L.beam.lookAt(x, y + 0.2, z); L.beam.scale.set(L.r * 0.85, L.r * 0.85, -n);
   { const k = v3(-d.x, 0, -d.z).normalize(), P0 = L.pool.geometry; L.pool.position.set(x, y + 0.16, z); L.pool.rotation.y = h.rotation.y; L.pool.scale.set(L.r * 2.5, 1, L.r * 3.3); } L.lamp.position.set(x, y + 3.2, z); }
 /* ---- the KamAZ column: driven along one line by hand, so that each stops exactly where we are to lie ---- */
@@ -160,6 +180,12 @@ function wfSelf(dt) {
   if (!WF.busy) { if (press && HANDS.mode !== 'crawl') handsSet('crawl'); else if (!press && HANDS.mode === 'crawl' && WF.mvT > 0.5) handsSet(null); } if (HANDS.mode === 'crawl' && !press) HANDS.t -= dt; /* the arms stop where they are */
   if (mv) { P.stepD = 0; WF.sd = (WF.sd || 0) + P.speed * dt; if (WF.sd > 0.62) { WF.sd = 0; WF.side = -(WF.side || 1); if (AU.ctx) { noiseBurst({ dur: 0.34, f: 900, f2: 500, type: 'bandpass', q: 0.6, gain: 0.3, att: 0.08, pan: WF.side * 0.3, wet: 0.02 }); noiseBurst({ t: 0.03, dur: 0.12, f: 3200, type: 'bandpass', q: 0.8, gain: 0.08, pan: WF.side * 0.3, wet: 0.02 }); } if (!wfUnder(P.pos)) for (let i = 0; i < 2; i++) particle({ x: P.pos.x + rand(-0.4, 0.4) - Math.sin(P.yaw) * 0.5, y: P.pos.y + 0.08, z: P.pos.z + rand(-0.4, 0.4) - Math.cos(P.yaw) * 0.5, vx: rand(-0.4, 0.4), vy: rand(0.2, 0.7), vz: rand(-0.4, 0.4), life: 0.7, size: 0.06, size1: 0.2, alpha: 0.4, grav: 3, color: [0.8, 0.84, 0.9] }); } }
 }
-function wfTick(dt) { P.ghost = true; for (const T of [...WF.trucks]) wfTruckTick(T, dt); for (const L of WF.lights) wfLightTick(L, dt); wfSelf(dt); wfSee(dt); for (const b of WF.bodies) if (!b.done) { b.f.p.copy(b.root); dlPose(b.f, dt); } if (WF.each) WF.each(dt); }
+/* through the goggles: the thin beam from a rifle that has picked its man */
+function wfLasers() { for (const w of Object.values(WF.mates)) { const on = !!(w.aim && G.nvg); if (!w.las) { if (!on) continue; w.las = new THREE.Mesh(vg('wflaser', () => new THREE.CylinderGeometry(0.006, 0.006, 1, 4, 1, true).translate(0, 0.5, 0).rotateX(Math.PI / 2)), MATS.wfLaser || (MATS.wfLaser = new THREE.MeshBasicMaterial({ color: 0xd8ffe0, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }))); w.las.frustumCulled = false; G.world.add(w.las); (G.noAO = G.noAO || []).push(w.las); }
+  w.las.visible = on; if (on) { const m = w.a.m.muzzle, to = w.aim.a.chest(_wA); if (m) m.getWorldPosition(w.las.position); to.x += Math.sin(G.time * 1.7) * 0.03; to.y += Math.sin(G.time * 2.3) * 0.03; w.las.scale.set(1, 1, w.las.position.distanceTo(to)); w.las.lookAt(to); } } }
+/* the yard's electricity: lamps, windows and both searchlights hang on one old generator */
+function wfPower(on) { if (WF.black === !on) return; WF.black = !on; for (const o of WFM.lit) o.visible = on; const w = basicMat('wfWinL', 0xb98a48); w.color.set(on ? 0xb98a48 : 0x0e1318); const p = v3(WFM.gen[0], 1, WFM.gen[1]), s = spatial(p, 12); if (AU.ctx) { if (on) { for (let i = 0; i < 4; i++) noiseBurst({ t: i * 0.16, dur: 0.12, f: 240, f2: 120, type: 'bandpass', q: 2, gain: 1.0 * s.g, pan: s.pan }); } else noiseBurst({ dur: 1.5, f: 190, f2: 40, gain: 1.2 * s.g, pan: s.pan, brown: true }); } WF.genOn = on ? G.time + 0.6 : 1e9; }
+function wfGenSound() { WF.S.every(0.1, () => { if (!WF) return true; if (!AU.ctx || G.time < (WF.genOn || 0)) return; const s = spatial(_wA.set(WFM.gen[0], 1, WFM.gen[1]), 11); if (s.g > 0.02) noiseBurst({ dur: 0.13, f: 130 + Math.random() * 26, f2: 90, type: 'lowpass', gain: 0.55 * s.g, att: 0.02, pan: s.pan, wet: 0.02 }); }); }
+function wfTick(dt) { P.ghost = true; for (const T of [...WF.trucks]) wfTruckTick(T, dt); for (const L of WF.lights) wfLightTick(L, dt); wfSelf(dt); wfReach(dt); wfSee(dt); wfLasers(); for (const b of WF.bodies) if (!b.done) { b.f.p.copy(b.root); dlPose(b.f, dt); } if (WF.each) WF.each(dt); }
 /* over to the ordinary soldiers: the watch ends, what is left of the sentries stays where it is */
-function wfEnd() { if (!WF) return; for (const w of Object.values(WF.mates)) wfFree(w); for (const g of [...WF.guards]) { const a = g.a; for (const q of g.fx || []) q.visible = false; if (a.alive && hiddenFromView(a.pos)) a.remove(); else { a.puppet = null; a.lastPos.copy(a.pos); } } /* the yard's men are off behind the walls by now */ P.ghost = false; P.speedMul = 1; P.prone = 0; P.noSprint = false; P.noFire = false; P.locked = false; P.yawLim = null; if (HANDS.mode) handsSet(null); WF = null; }
+function wfEnd() { if (!WF) return; if (WF.black) wfPower(true); { const i = G.interactables.indexOf(WF.it); if (i >= 0) G.interactables.splice(i, 1); } for (const w of Object.values(WF.mates)) wfFree(w); for (const g of [...WF.guards]) { const a = g.a; for (const q of g.fx || []) q.visible = false; if (a.alive && hiddenFromView(a.pos)) a.remove(); else { a.puppet = null; a.lastPos.copy(a.pos); } } /* the yard's men are off behind the walls by now */ P.ghost = false; P.speedMul = 1; P.prone = 0; P.noSprint = false; P.noFire = false; P.locked = false; P.yawLim = null; if (HANDS.mode) handsSet(null); WF = null; }

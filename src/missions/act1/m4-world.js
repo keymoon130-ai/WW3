@@ -4,7 +4,7 @@
      z 58   the wire, a hole cut in it at x -14  z 50..0    the truck yard, its lane along x 0
      z -26  the hall's south wall, its rubbish containers and a fire drum in front of it
    The lane: in at the east gate (70, -12), round to face south along x 0, out at the south gate (0, 58) and away east at z 98. */
-const WFM = { hole: [-14, 58], hall: [10, -39, 44, 26], docs: [27, -36.5], towers: [[-34, 53], [27, 53]], gateW: [-70, 10], bins: [[-11.6, -24.3], [-8.2, -24.3]], drum: [4, -20.4], dark: [-13.6, -22.6] };
+const WFM = { hole: [-14, 58], hall: [10, -39, 44, 26], docs: [27, -36.5], towers: [[-34, 53], [27, 53]], gateW: [-70, 10], bins: [[-11.6, -24.3], [-8.2, -24.3]], drum: [4, -20.4], dark: [-13.6, -22.6], gen: [-19.4, -24], lit: [] };
 function wfGround(x, z) {
   const field = clamp((z - 62) / 8, 0, 1), up = smooth(clamp((z - 110) / 40, 0, 1)), back = smooth(clamp((z - 153) / 26, 0, 1));
   let y = field * (Math.sin(x * 0.21 + z * 0.09) * 0.16 + Math.sin(z * 0.27 - x * 0.06) * 0.12) * (1 - up * 0.5);
@@ -36,8 +36,8 @@ function wfTower(x, z) {
 /* a lamp on a post or a wall: the shade, a warm glow under it, and a patch of light lying on the snow */
 function wfLamp(x, y, z, size = 7, post = true, col = 0xffb868) {
   const gy = G.groundAt(x, z); if (post) { addMesh(new THREE.CylinderGeometry(0.06, 0.09, y, 7), MT.metal(), x, gy + y / 2, z); addCollider(x - 0.12, gy, z - 0.12, x + 0.12, gy + y, z + 0.12, {}); }
-  addMesh(new THREE.ConeGeometry(0.34, 0.24, 14, 1, true), MT.metal(), x, gy + y + 0.08, z, { cast: false }); glow(x, gy + y - 0.06, z, col, 2.1);
-  const p = new THREE.Mesh(vg('wfpool', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), wfPoolMat()); p.position.set(x, gy + 0.06, z); p.scale.set(size * 2, 1, size * 2); G.world.add(p); (G.noAO = G.noAO || []).push(p);
+  addMesh(new THREE.ConeGeometry(0.34, 0.24, 14, 1, true), MT.metal(), x, gy + y + 0.08, z, { cast: false }); WFM.lit.push(glow(x, gy + y - 0.06, z, col, 2.1));
+  const p = new THREE.Mesh(vg('wfpool', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), wfPoolMat()); p.position.set(x, gy + 0.06, z); p.scale.set(size * 2, 1, size * 2); G.world.add(p); WFM.lit.push(p); (G.noAO = G.noAO || []).push(p);
 }
 const wfPoolMat = () => MATS.wfPool || (MATS.wfPool = new THREE.MeshBasicMaterial({ map: (GLOWTEX || glow(0, -50, 0).material.map), color: 0xc98a4a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
 function wfPallet(x, z, n, rot = 0) { const y = G.groundAt(x, z); for (let i = 0; i < n; i++) addBox(x + Math.sin(i * 5.1) * 0.05, y + i * 0.15, z, 1.25, 0.13, 1.05, MT.wood(), { rotY: rot + Math.sin(i * 3.7) * 0.05, collide: false, tile: 1 }); addCollider(x - 0.62, y, z - 0.55, x + 0.62, y + n * 0.15, z + 0.55, {}); }
@@ -45,7 +45,15 @@ function wfPallet(x, z, n, rot = 0) { const y = G.groundAt(x, z); for (let i = 0
 function wfBank(x, z, L, h, rot = 0) { const y = G.groundAt(x, z), g = new THREE.SphereGeometry(1, 18, 8, 0, TAU, 0, Math.PI / 2); addMesh(g, MT.snowM(), x, y - 0.12, z, { rot: [0, rot, 0], cast: false }).scale.set(L / 2, h + 0.12, Math.min(1.5, 0.7 + h)); const c = Math.abs(Math.cos(rot)), s = Math.abs(Math.sin(rot)), a = L * 0.4, b = 0.55; addCollider(x - a * c - b * s, y - 0.2, z - b * c - a * s, x + a * c + b * s, y + h * 0.8, z + b * c + a * s, {}); }
 function wfPine(x, z, h, k) { const y = G.groundAt(x, z), bark = mat('wfBark', { color: 0x2b231c, rough: 1 }), nd = mat('wfNeedle', { color: 0x1c2a22, rough: 1 }), sn = MT.snowM(); addMesh(new THREE.CylinderGeometry(0.06, 0.2, h, 6), bark, x, y + h / 2, z); for (let i = 0; i < 6; i++) { const a = i / 6, r = (1 - a) * h * 0.26 + 0.18, yy = y + h * (0.2 + a * 0.76); addMesh(new THREE.ConeGeometry(r, h * 0.24, 8, 1), nd, x, yy, z, { rot: [0.05 * Math.sin(k + i), k + i * 1.3, 0.05 * Math.cos(k * 2 + i)] }); if (i % 2) addMesh(new THREE.ConeGeometry(r * 0.72, h * 0.13, 8, 1), sn, x, yy + h * 0.05, z, { rot: [0, k + i, 0], cast: false }); } addCollider(x - 0.2, y, z - 0.2, x + 0.2, y + h, z + 0.2, {}); }
 
+/* the yard's diesel generator on its skid: housing with louvres, a panel on the end we come to, exhaust, cable to the hall */
+function wfGen(x, z) {
+  const y = G.groundAt(x, z), g = new THREE.Group(), C = mat('wfGenC', { map: 'metal', color: 0x59634e, rough: 0.8, metal: 0.1 }), D = mat('wfBinD', { color: 0x1b1d1c, rough: 0.9 }); g.position.set(x, y, z); G.staticRoot.add(g);
+  mk(g, boxGeo(2.7, 0.18, 1.15), D, 0, 0.12, 0); mk(g, boxGeo(2.5, 1.15, 1.05, 1.4), C, 0, 0.8, 0); mk(g, boxGeo(2.6, 0.07, 1.15), C, 0, 1.4, 0); mk(g, boxGeo(2.3, 0.09, 0.95), MT.snowM(), -0.1, 1.46, 0); for (const s of [-1, 1]) for (let i = 0; i < 7; i++) mk(g, boxGeo(0.95, 0.03, 0.05), D, -0.55, 0.55 + i * 0.1, s * 0.53, 0.5 * s);
+  mk(g, new THREE.CylinderGeometry(0.05, 0.05, 0.7, 10), MT.rust(), -0.85, 1.75, 0.25); mk(g, boxGeo(0.05, 0.6, 0.7), D, 1.27, 0.95, 0); for (let i = 0; i < 3; i++) mk(g, new THREE.CylinderGeometry(0.05, 0.05, 0.03, 12), mat('wfDial', { color: 0xc8c8bc, rough: 0.6 }), 1.3, 1.08, -0.2 + i * 0.2, 0, 0, Math.PI / 2); mk(g, boxGeo(0.05, 0.16, 0.06), mat('wfRed', { color: 0x9a2018, rough: 0.6 }), 1.32, 0.82, 0.1);
+  for (let i = 0; i < 6; i++) addMesh(new THREE.CylinderGeometry(0.03, 0.03, 1.32, 6), D, x + 1.8 + i * 1.02, G.groundAt(x + 1.8 + i, z) + 0.03, z - 1.0 - i * 0.12 + Math.sin(i * 2) * 0.05, { rot: [0, 0.1 * Math.sin(i * 2.3), Math.PI / 2], cast: false }); addCollider(x - 1.36, y, z - 0.6, x + 1.36, y + 1.5, z + 0.6, {});
+}
 function buildFactory() {
+  WFM.lit.length = 0;
   G.groundAt = wfGround; buildTerrain(520, 200, 'snowdirt', 8); buildMountains(600, 30, 0x5a626c, 60, 140); const g0 = (x, z) => G.groundAt(x, z);
   /* the wire: gates south (x 0), west (z 10) and east (z -12); the hole at x -14 with its cut flap folded back */
   fence(-70, 58, -15, 58, 3); fence(-13, 58, -5, 58, 3); fence(5, 58, 70, 58, 3); fence(70, -6, 70, 58, 3); fence(70, -90, 70, -18, 3); fence(-70, -90, 70, -90, 3); fence(-70, -90, -70, 4, 3); fence(-70, 16, -70, 58, 3);
@@ -71,6 +79,7 @@ function buildFactory() {
   /* the ridge: pines either side of the place we lie, rocks at its lip */
   for (const [x, z, h, k] of [[-17.5, 151, 9, 1], [-21, 146, 7.5, 2], [-24, 155, 10, 3], [6, 153, 8.5, 4], [11, 148, 10, 5], [16, 154, 9, 6], [-31, 149, 9, 7], [24, 150, 8, 8], [-20, 134, 7, 9], [4, 136, 8, 10], [13, 131, 7, 11], [-28, 128, 8, 12], [22, 139, 9, 13], [-40, 141, 10, 14], [36, 146, 9, 15], [-34, 116, 7, 16], [30, 121, 8, 17], [-13, 158, 9, 18], [0, 160, 10, 19]]) wfPine(x, z, h, k);
   for (const [x, z, s] of [[-14.2, 148.6, 0.9], [2.6, 149.2, 1.1], [-15.6, 149.4, 0.6], [3.9, 148.2, 0.7]]) { const m = addMesh(new THREE.DodecahedronGeometry(s, 0), MT.concreteD(), x, g0(x, z) + s * 0.2, z, { rot: [x, z, s] }); m.scale.y = 0.6; const w = addMesh(new THREE.SphereGeometry(s * 0.85, 10, 5, 0, TAU, 0, Math.PI / 2), MT.snowM(), x, g0(x, z) + s * 0.45, z, { cast: false }); w.scale.y = 0.4; addCollider(x - s * 0.8, g0(x, z), z - s * 0.8, x + s * 0.8, g0(x, z) + s * 0.75, z + s * 0.8, {}); }
+  wfGen(...WFM.gen); ghBrush();
   /* light: few lamps, so the dark between them is somewhere to be */
   for (const [x, y, z, s] of [[8.5, 5.5, 44, 7], [9, 5.5, 6, 8], [-18, 5.5, 38, 5], [40, 5.5, -4, 8], [-36, 5, 18, 6], [56, 5, 20, 7]]) wfLamp(x, y, z, s); wfLamp(-2, 4.8, -25.5, 4.5, false); wfLamp(22, 4.8, -25.5, 5, false); for (const [x, z] of [[-5, 58], [5, 58]]) glow(x, g0(x, z) + 3.6, z, 0xff5030, 0.9);
   /* the fire drum and what the men sit on */
