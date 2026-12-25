@@ -16514,7 +16514,7 @@ function wfGuard(x, z, o = {}) {
   const a = enemy(x, z, { yaw: o.yaw || 0, tag: 'wf', passive: true, unarmed: !!o.unarmed, hp: 30, view: 26 }), g = { a, o, pts: o.pts || null, i: 0, wait: 0, v: 0, sp: o.sp || 1.3, act: o.act || null, yaw0: o.yaw || 0, R: o.R || 24, cone: o.cone || 1.05, ph: rand(0, 6), hl: v3(-0.24, 0, -0.06), hr: v3(0.24, 0, -0.06), stepD: 0, fx: [] };
   a.puppet = (q, dt) => wfGuardTick(g, dt); a.tier = 'wf';
   if (o.torch) { const l = glow(0.16, 1.12, -0.42, 0xfff2d0, 0.7, a.m.root), p = new THREE.Mesh(vg('wftorch', () => new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 2)), wfPoolMat().clone()); p.material.color.set(0xe8dcc0); p.material.opacity = 0.62; p.position.set(0, 0.07, -4.6); a.m.root.add(p); (G.noAO = G.noAO || []).push(p); g.torch = p; g.fx.push(l, p); }
-  a.o.onDeath = () => { for (const q of g.fx) q.visible = false; if (g.butt) g.butt.visible = false; if (WF && WF.watched) wfDown(g); if (WF && g.limp) WF.S.later(0, () => { if (WF) wfFall(g); }); };
+  a.o.onDeath = () => { for (const q of g.fx) q.visible = false; if (g.butt) g.butt.visible = false; if (WF && (g === WF.pa || g === WF.pb)) wfInSnow(g); if (WF && WF.watched) wfDown(g); if (WF && g.limp) WF.S.later(0, () => { if (WF) wfFall(g); }); };
   if (o.y !== undefined) a.pos.y = o.y; WF.guards.push(g); return g;
 }
 function wfRoute(g, pts, o = {}) { g.pts = pts; g.i = 0; g.wait = 0; g.loop = !!o.loop; if (o.sp) g.sp = o.sp; return WF.S.until(() => g.pts !== pts || !g.a.alive); }
@@ -16588,7 +16588,7 @@ function wfLight(tower, o) {
   const L = { head, op, beam, pool, flare, r: 4.3, c: v3(tower[0], 0, tower[1] + 30), o, t: o.t || 0, z: 84, hk: 0, hunt: null }; op.lamp = L; L.lamp = new THREE.Object3D(); G.world.add(L.lamp); WF.lights.push(L); return L;
 }
 const op0 = (L) => L.op.a.alive; /* with nobody behind it the lamp stays where it was pointing */
-function wfLightTick(L, dt) { const o = L.o; if (op0(L)) L.t += dt * (1 - (L.hk || 0)); wfHuntTick(L, dt); L.beam.visible = L.pool.visible = L.flare.visible = !WF.black; if (L.hl) L.hl.userData.I = WF.black ? 0 : (11 + 9 * L.hk) * (WF.dim ?? 1); L.pool.material.opacity = 0.42 + 0.3 * L.hk; L.flare.scale.setScalar(3.2 + 5 * L.hk); L.z = damp(L.z, clamp(P.pos.z + o.dz, 66, 100), 0.25, dt); const w = TAU / o.T, hk = smooth(L.hk), H = L.hunt || L.was || L.c, x = lerp(o.x + Math.sin(L.t * w + o.p) * o.A, H.x + Math.sin(G.time * 1.9) * 0.25, hk), z = lerp(clamp(L.z + Math.sin(L.t * w * 0.63 + o.p * 2) * 5, 63, 104), H.z + Math.sin(G.time * 1.3) * 0.25, hk), y = G.groundAt(x, z), h = L.head;
+function wfLightTick(L, dt) { const o = L.o; if (op0(L)) L.t += dt * (1 - (L.hk || 0)); wfHuntTick(L, dt); L.beam.visible = L.pool.visible = L.flare.visible = !WF.black; if (L.hl) L.hl.userData.I = WF.black ? 0 : (11 + 9 * L.hk) * (WF.dim ?? 1); L.pool.material.opacity = 0.42 + 0.3 * L.hk; L.flare.scale.setScalar(3.2 + 5 * L.hk); L.z = damp(L.z, clamp(L.lure ?? P.pos.z + o.dz, 66, 100), L.lure ? 0.5 : 0.25, dt); const w = TAU / o.T, hk = smooth(L.hk), H = L.hunt || L.was || L.c, x = lerp(o.x + Math.sin(L.t * w + o.p) * o.A, H.x + Math.sin(G.time * 1.9) * 0.25, hk), z = lerp(clamp(L.z + Math.sin(L.t * w * 0.63 + o.p * 2) * 5, 63, 104), H.z + Math.sin(G.time * 1.3) * 0.25, hk), y = G.groundAt(x, z), h = L.head;
   if (L.hunt) L.was = L.hunt; L.vx = x - L.c.x; L.c.set(x, y, z); const d = _wA.set(x, y + 0.2, z).sub(h.position), n = d.length(); h.rotation.y = wfDir(d.x, d.z); h.rotation.x = Math.atan2(d.y, Math.hypot(d.x, d.z)); L.beam.position.copy(h.position); L.beam.lookAt(x, y + 0.2, z); L.beam.scale.set(L.r * 0.85, L.r * 0.85, -n);
   { const k = v3(-d.x, 0, -d.z).normalize(), P0 = L.pool.geometry; L.pool.position.set(x, y + 0.16, z); L.pool.rotation.y = h.rotation.y; L.pool.scale.set(L.r * 2.5, 1, L.r * 3.3); } if (L.at) L.lamp.position.copy(L.at); else L.lamp.position.set(x, y + 3.2, z); }
 /* ---- the KamAZ column: driven along one line by hand, so that each stops exactly where we are to lie ---- */
@@ -16694,11 +16694,28 @@ function wfCabs(dt) {
   if (w.out > 1.2 && G.time - (w.outT ?? -9) > 6) { w.outT = G.time; hint('운전병 거울에 보여요 — <b>트럭 밑으로</b>', 3); }
   if (w.out > 4.5) wfCabSees(p, '저기 바닥에 뭐가 기어간다! 경보!', '트럭 운전병이 봤어요. 트럭 밑으로 숨어서 지나가세요.');
 }
+/* ---- the two on their round, put down where the light comes by ----
+   the lamp is worked along the field as before, only its line drifts to where he lies: within a sweep or so it runs over him. Off by the
+   fence, where they go to smoke, it does not reach. A man who had already made us out is let off (the snow is quick). */
+function wfInSnow(g) {
+  const w = WF, L = w.lights[0], o = L && L.o; if (!L || w.over || !wfReal() || G.phaseI > 0 || Math.abs(g.a.pos.x - o.x) > o.A + L.r - 0.6) return; w.lain = w.lain || [];
+  if (w.alarm && w.alarm.g === g && !w.lain.length) { w.S.later(1.1, () => WF === w && !w.over && subtitle('로페즈 중위', '(속삭임) …눈이 덮어 주길 빌어. 다음은 없어.', 2.6)); return; }
+  w.lain.push(g.a.pos.clone()); if (w.lain.length > 1) return; let on = 0;
+  w.S.later(1.2, () => WF === w && !w.over && op0(L) && subtitle('로페즈 중위', '(속삭임) 빛이 오면 시체가 보여. 탐조등부터 꺼!', 3));
+  G.updaters.push((dt) => { if (WF !== w || w.over || w.downSeen || !op0(L) || G.phaseI > 1) { L.lure = undefined; return true; } L.lure = w.lain[0].z; if (w.hunt || w.black) return;
+    const b = w.lain.find((q) => Math.hypot(L.c.x - q.x, L.c.z - q.z) < L.r * 0.95); on = b ? on + dt : 0; if (on > 0.3) wfLit(L, b); });
+}
+function wfLit(L, b) {
+  const w = WF, S = w.S; w.downSeen = true; w.failLine = '탐조등이 쓰러진 순찰병을 비췄어요. 빛이 안 닿는 곳에 갈 때까지 기다렸다가 쏘세요.'; L.hunt = { t: 0, mv: 0, on: 0, x: b.x, z: b.z, body: true }; w.hunt = L; wfHeart(true);
+  S.later(1.1, () => { if (WF !== w || w.over) return; subtitle(WF_RU, '저기 누가 쓰러져 있다! 순찰이 당했다!', 2.2); SFX.shout(L.head.position); });
+  S.later(3.1, () => { if (WF === w && !w.over) wfBust(null, L); });
+}
 /* ---- a light ---- */
 function wfHunt(L) { if (WF.hunt || WF.over || L.hk > 0.2) return; WF.hunt = L; L.hunt = { t: 0, mv: 0, on: 0, x: P.pos.x, z: P.pos.z }; wfHeart(true); hint('빛이 돌아와요 — <b>완전히 멈추세요</b>', 3); const lo = WF.mates.lopez; if (lo && !lo.fix) wfSig(lo, 'fist', '움직이지 마!', { dur: 1.6 }); }
 /* where the lamp points while it hunts: it runs on a little, checks, swings back; then it stands on us, breathing */
 function wfHuntTick(L, dt) {
   const H = L.hunt; if (!H) { L.hk = Math.max(0, (L.hk || 0) - dt / 1.7); return; }
+  if (H.body && !WF.over) { H.t += dt; L.hk = Math.min(1, (L.hk || 0) + dt / 0.7); return; } /* it has found the man lying there and stays on him */
   H.t += dt; if (H.t > 0.35) L.hk = Math.min(1, (L.hk || 0) + dt / 0.85); if (WF.over) { H.x = damp(H.x, P.pos.x, 5, dt); H.z = damp(H.z, P.pos.z, 5, dt); return; }
   if (!op0(L) || WF.black || P.pos.z < 58) { wfHuntEnd(L); return; }
   if (L.hk < 0.9) { H.x = P.pos.x; H.z = P.pos.z; return; } H.on += dt; const mv = P.speed > 0.3 || P.prone < 0.6 || G.time - (G.pShotT ?? -9) < 0.1; if (mv) { H.mv += dt; H.x = damp(H.x, P.pos.x, 3, dt); H.z = damp(H.z, P.pos.z, 3, dt); }
@@ -16719,7 +16736,7 @@ const wfBlack = (sec) => { const f = $('fade'); f.style.transition = `opacity ${
 /* the snow: the light on us, the siren, and a belt of tracer from the tower that walks in over the field */
 async function wfEndSnow(E, g, L) {
   const S = E.S, w = WF, H = L.head.position, from = v3(), live = () => WF === w && !E.done; if (!L.hunt) { L.hunt = { t: 0.4, mv: 0, on: 0, x: P.pos.x, z: P.pos.z }; WF.hunt = L; } if (E.short) L.hk = Math.max(L.hk || 0, 0.8);
-  L.hot = 1; wfHeart(false); subtitle(WF_RU, g ? '눈밭에 침입자! 비춰! 쏴!' : '움직였다! 사람이다! 쏴!', 1.8); if (g) SFX.shout(g.a.pos); await S.wait(E.short ? 0.1 : 0.75); if (!live()) return;
+  L.hot = 1; wfHeart(false); subtitle(WF_RU, g ? '눈밭에 침입자! 비춰! 쏴!' : w.downSeen ? '저기 또 있다! 움직인다! 쏴!' : '움직였다! 사람이다! 쏴!', 1.8); if (g) SFX.shout(g.a.pos); await S.wait(E.short ? 0.1 : 0.75); if (!live()) return;
   { const at = v3(20, 12, -36), v = E.v = airVoice('base-siren', { ref: 60, wet: 0.4, gain: 0.9 }); if (v) G.updaters.push(() => { if (v.dead) return true; if (WF !== w || G.mode === 'menu') { v.stop(0.2); return true; } v.at(at); }); else if (AU.ctx) for (let t = 0; t < 6; t += 3) tone({ t, dur: 3, f: 300, f2: 450, type: 'triangle', gain: 0.1, att: 0.5, wet: 0.6 }); }
   if (!E.short) { await S.wait(0.55); if (!live()) return; subtitle('로페즈 중위', '들켰다! 흩어져!', 1.6); } for (const q of Object.values(w.mates)) { q.sig = null; const s = q.a.pos.x < P.pos.x ? -1 : 1; wfGo(q, [[q.a.pos.x + s * 5, q.a.pos.z + 5, { prone: false, sp: 4 }], [q.a.pos.x + s * 14, q.a.pos.z + 20, { sp: 4.4 }]], { wait: 99 }); }
   /* ten rounds a second; every one falls a little nearer, the last ones do not fall short */
@@ -16992,12 +17009,13 @@ defMission({
         WF.slow = 0; wfFlat(true); WF.auto = true; S.hint('탐조등이 지나갈 땐 <b>완전히 멈추세요</b> · 지나가면 다시 기어가요', 7); await S.wait(1.2); un = wfFollow(S, '로페즈 중위를 따라 포복');
         /* he raises a fist whenever one of us should lie still, and says why the first times */
         let told = { light: 0, man: 0 }, last = -9; const watch = S.every(0.15, () => { if (!WF) return true; const h = wfHush(P.pos) || wfHush(lo.a.pos); if (h && G.time - last > 5 && !lo.sig) { last = G.time; wfSig(lo, 'fist', told[h]++ < 2 ? (h === 'light' ? '멈춰. 빛이 온다.' : '멈춰. 숨도 쉬지 마.') : null, { dur: 1.8 }); } });
+        if (WF.pa.a.alive && WF.pb.a.alive) await wfSig(lo, 'two', '순찰 둘. 아직 쏘지 마. 빛이 닿는 데선 시체가 보인다.', { dur: 2.6 });
         wfGo(re, [[-15.8, 96, { prone: true }], [-16.6, 88], [-15.6, 83.2]]); const w1 = wfGo(lo, [[-12.8, 97, { prone: true }], [-13.6, 90], [-13.0, 83.4]]); await S.until(() => lo.a.pos.z < 92);
         /* the two on their round pass within a couple of metres of our faces */
         const look = wfDir(-3.4, 6.6), rest = [-30, 77.0, 16, Math.PI / 2 + 0.1]; wfRoute(WF.pb, [[1.5, 78.4], [-11.6, 77.6, 6.2, wfDir(-2, 7)], [-24, 77.4], [rest[0], rest[1] + 1.5, 16, rest[3] - 0.2], [-64, 80]], { sp: 1.8 }); wfRoute(WF.pa, [[0, 77], [-10, 76.9, 6.4, look], [-24, 76.2], rest, [-64, 78]], { sp: 1.8 }); await w1; un(); un = () => {}; S.obj('순찰이 지나갈 때까지 꼼짝 말 것');
-        const pa = WF.pa.a, pb = WF.pb.a, gone = () => !pa.alive && !pb.alive; await S.until(() => gone() || pa.pos.x < -9.4); if (!gone()) { S.later(0.9, () => WF && pa.alive && subtitle(WF_RU, '…야. 저기 뭐 있지 않아?', 2.2)); S.later(3.3, () => WF && pb.alive && subtitle(WF_RU, '덤불이잖아. 눈 맞은 덤불. 사방이 다 저래.', 2.6)); S.later(6.2, () => WF && pa.alive && subtitle(WF_RU, '…그래. 얼어 죽기 전에 한 대 피우자.', 2.4)); }
+        const pa = WF.pa.a, pb = WF.pb.a, gone = () => !pa.alive && !pb.alive; const past = (a, x) => !a.alive || a.pos.x < x; /* one of them may be down already */ await S.until(() => gone() || (past(pa, -9.4) && past(pb, -9.4))); if (!gone()) { S.later(0.9, () => WF && pa.alive && subtitle(WF_RU, '…야. 저기 뭐 있지 않아?', 2.2)); S.later(3.3, () => WF && pb.alive && subtitle(WF_RU, '덤불이잖아. 눈 맞은 덤불. 사방이 다 저래.', 2.6)); S.later(6.2, () => WF && pa.alive && subtitle(WF_RU, '…그래. 얼어 죽기 전에 한 대 피우자.', 2.4)); }
         /* they stop with their backs to us, out of the searchlights' reach: two rifles, one breath */
-        await S.until(() => gone() || (pa.pos.x < -29.2 && pb.pos.x < -29.2)); if (!gone()) { await S.wait(0.8); lo.aim = WF.pa; await wfSig(lo, 'two', '돌아오면 곤란해. 둘 다 재운다.', { dur: 1.8 }); subtitle(WF_SAY, '난 왼쪽. 네가 쏘면 나도 쏜다.', 3); S.obj('등을 보인 순찰병을 소음기로 사격 — 로페즈가 함께 쏨', pb.pos.clone()); S.hint('<b>우클릭</b> 조준 · 바람 소리가 총성을 덮어 줘요', 5); await wfTogether([WF.pa, WF.pb], lo, 11, { his: WF.pb }); S.obj(''); await S.wait(0.7); await wfSig(lo, 'fist', '깨끗해. 눈이 금방 덮어 준다.', { dur: 1.6 }); }
+        await S.until(() => gone() || (past(pa, -29.2) && past(pb, -29.2))); if (!gone()) { const two = pa.alive && pb.alive; await S.wait(0.8); lo.aim = pa.alive ? WF.pa : WF.pb; await wfSig(lo, 'two', two ? '돌아오면 곤란해. 둘 다 재운다.' : '하나 남았다. 돌아오면 곤란해.', { dur: 1.8 }); subtitle(WF_SAY, two ? '난 왼쪽. 네가 쏘면 나도 쏜다.' : '네가 해. 놓치면 내가 쏜다.', 3); S.obj('등을 보인 순찰병을 소음기로 사격 — 로페즈가 함께 쏨', (pb.alive ? pb : pa).pos.clone()); S.hint('<b>우클릭</b> 조준 · 바람 소리가 총성을 덮어 줘요', 5); await wfTogether([WF.pa, WF.pb], lo, 11, { his: WF.pb }); S.obj(''); await S.wait(0.7); await wfSig(lo, 'fist', '깨끗해. 눈이 금방 덮어 준다.', { dur: 1.6 }); }
         await wfSig(lo, 'go', '지금.', { dur: 1 }); un = wfFollow(S, '철조망 구멍까지 포복'); for (const T of WF.trucks) { T.goal = WF.gateS - T.i * 18; T.vmax = 5; }
         wfGo(re, [[-15.4, 76, { prone: true }], [-14.6, 66], [-14, 60.4], [-14, 56.6], [-15.2, 52.6]], { wait: 9 }); await wfGo(lo, [[-12.8, 75, { prone: true }], [-12.6, 66], [-14, 60.6], [-14, 56.4], [-13.6, 53], [-12.9, 49.6]], { wait: 9 }); lo.yaw = -0.8; await S.until(() => P.pos.z < 55.6); un(); S.stop(watch); WF.auto = false;
       },

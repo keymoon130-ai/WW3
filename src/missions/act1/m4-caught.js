@@ -59,11 +59,28 @@ function wfCabs(dt) {
   if (w.out > 1.2 && G.time - (w.outT ?? -9) > 6) { w.outT = G.time; hint('운전병 거울에 보여요 — <b>트럭 밑으로</b>', 3); }
   if (w.out > 4.5) wfCabSees(p, '저기 바닥에 뭐가 기어간다! 경보!', '트럭 운전병이 봤어요. 트럭 밑으로 숨어서 지나가세요.');
 }
+/* ---- the two on their round, put down where the light comes by ----
+   the lamp is worked along the field as before, only its line drifts to where he lies: within a sweep or so it runs over him. Off by the
+   fence, where they go to smoke, it does not reach. A man who had already made us out is let off (the snow is quick). */
+function wfInSnow(g) {
+  const w = WF, L = w.lights[0], o = L && L.o; if (!L || w.over || !wfReal() || G.phaseI > 0 || Math.abs(g.a.pos.x - o.x) > o.A + L.r - 0.6) return; w.lain = w.lain || [];
+  if (w.alarm && w.alarm.g === g && !w.lain.length) { w.S.later(1.1, () => WF === w && !w.over && subtitle('로페즈 중위', '(속삭임) …눈이 덮어 주길 빌어. 다음은 없어.', 2.6)); return; }
+  w.lain.push(g.a.pos.clone()); if (w.lain.length > 1) return; let on = 0;
+  w.S.later(1.2, () => WF === w && !w.over && op0(L) && subtitle('로페즈 중위', '(속삭임) 빛이 오면 시체가 보여. 탐조등부터 꺼!', 3));
+  G.updaters.push((dt) => { if (WF !== w || w.over || w.downSeen || !op0(L) || G.phaseI > 1) { L.lure = undefined; return true; } L.lure = w.lain[0].z; if (w.hunt || w.black) return;
+    const b = w.lain.find((q) => Math.hypot(L.c.x - q.x, L.c.z - q.z) < L.r * 0.95); on = b ? on + dt : 0; if (on > 0.3) wfLit(L, b); });
+}
+function wfLit(L, b) {
+  const w = WF, S = w.S; w.downSeen = true; w.failLine = '탐조등이 쓰러진 순찰병을 비췄어요. 빛이 안 닿는 곳에 갈 때까지 기다렸다가 쏘세요.'; L.hunt = { t: 0, mv: 0, on: 0, x: b.x, z: b.z, body: true }; w.hunt = L; wfHeart(true);
+  S.later(1.1, () => { if (WF !== w || w.over) return; subtitle(WF_RU, '저기 누가 쓰러져 있다! 순찰이 당했다!', 2.2); SFX.shout(L.head.position); });
+  S.later(3.1, () => { if (WF === w && !w.over) wfBust(null, L); });
+}
 /* ---- a light ---- */
 function wfHunt(L) { if (WF.hunt || WF.over || L.hk > 0.2) return; WF.hunt = L; L.hunt = { t: 0, mv: 0, on: 0, x: P.pos.x, z: P.pos.z }; wfHeart(true); hint('빛이 돌아와요 — <b>완전히 멈추세요</b>', 3); const lo = WF.mates.lopez; if (lo && !lo.fix) wfSig(lo, 'fist', '움직이지 마!', { dur: 1.6 }); }
 /* where the lamp points while it hunts: it runs on a little, checks, swings back; then it stands on us, breathing */
 function wfHuntTick(L, dt) {
   const H = L.hunt; if (!H) { L.hk = Math.max(0, (L.hk || 0) - dt / 1.7); return; }
+  if (H.body && !WF.over) { H.t += dt; L.hk = Math.min(1, (L.hk || 0) + dt / 0.7); return; } /* it has found the man lying there and stays on him */
   H.t += dt; if (H.t > 0.35) L.hk = Math.min(1, (L.hk || 0) + dt / 0.85); if (WF.over) { H.x = damp(H.x, P.pos.x, 5, dt); H.z = damp(H.z, P.pos.z, 5, dt); return; }
   if (!op0(L) || WF.black || P.pos.z < 58) { wfHuntEnd(L); return; }
   if (L.hk < 0.9) { H.x = P.pos.x; H.z = P.pos.z; return; } H.on += dt; const mv = P.speed > 0.3 || P.prone < 0.6 || G.time - (G.pShotT ?? -9) < 0.1; if (mv) { H.mv += dt; H.x = damp(H.x, P.pos.x, 3, dt); H.z = damp(H.z, P.pos.z, 3, dt); }
@@ -84,7 +101,7 @@ const wfBlack = (sec) => { const f = $('fade'); f.style.transition = `opacity ${
 /* the snow: the light on us, the siren, and a belt of tracer from the tower that walks in over the field */
 async function wfEndSnow(E, g, L) {
   const S = E.S, w = WF, H = L.head.position, from = v3(), live = () => WF === w && !E.done; if (!L.hunt) { L.hunt = { t: 0.4, mv: 0, on: 0, x: P.pos.x, z: P.pos.z }; WF.hunt = L; } if (E.short) L.hk = Math.max(L.hk || 0, 0.8);
-  L.hot = 1; wfHeart(false); subtitle(WF_RU, g ? '눈밭에 침입자! 비춰! 쏴!' : '움직였다! 사람이다! 쏴!', 1.8); if (g) SFX.shout(g.a.pos); await S.wait(E.short ? 0.1 : 0.75); if (!live()) return;
+  L.hot = 1; wfHeart(false); subtitle(WF_RU, g ? '눈밭에 침입자! 비춰! 쏴!' : w.downSeen ? '저기 또 있다! 움직인다! 쏴!' : '움직였다! 사람이다! 쏴!', 1.8); if (g) SFX.shout(g.a.pos); await S.wait(E.short ? 0.1 : 0.75); if (!live()) return;
   { const at = v3(20, 12, -36), v = E.v = airVoice('base-siren', { ref: 60, wet: 0.4, gain: 0.9 }); if (v) G.updaters.push(() => { if (v.dead) return true; if (WF !== w || G.mode === 'menu') { v.stop(0.2); return true; } v.at(at); }); else if (AU.ctx) for (let t = 0; t < 6; t += 3) tone({ t, dur: 3, f: 300, f2: 450, type: 'triangle', gain: 0.1, att: 0.5, wet: 0.6 }); }
   if (!E.short) { await S.wait(0.55); if (!live()) return; subtitle('로페즈 중위', '들켰다! 흩어져!', 1.6); } for (const q of Object.values(w.mates)) { q.sig = null; const s = q.a.pos.x < P.pos.x ? -1 : 1; wfGo(q, [[q.a.pos.x + s * 5, q.a.pos.z + 5, { prone: false, sp: 4 }], [q.a.pos.x + s * 14, q.a.pos.z + 20, { sp: 4.4 }]], { wait: 99 }); }
   /* ten rounds a second; every one falls a little nearer, the last ones do not fall short */
