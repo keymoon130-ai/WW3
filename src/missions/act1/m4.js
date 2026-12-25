@@ -53,7 +53,7 @@ defMission({
           await S.say(WF_RE, '이 누더기만 믿고요?', { dur: 1.8 }); await S.say(WF_LO, '길리슈트가 너를 덤불로 만들어 준다. 가만있을 때만. 움직이면 그냥 표적이야.', { dur: 3.6 });
           await S.say(WF_LO, '셋이라서 되는 거야. 여기서부터 말은 없다. 내 손만 봐.', { dur: 3 }); re.look = null; lo.look = null;
           await wfSig(lo, 'point', '탐조등 하나. 지나간 다음에만 움직인다.', { at: [WFM.towers[0][0], 9, WFM.towers[0][1]], dur: 2.4 }); await wfSig(lo, 'point', '저쪽. 철조망에 구멍.', { at: [-14, 1, 58], dur: 2.4 }); await wfSig(lo, 'wait', '기다려…', { dur: 2 });
-          await S.until(() => WF.lights.every((L) => L.c.z < 104)); await wfSig(lo, 'go', '가자.', { dur: 1.1 });
+          await S.until(() => WF.lights.every((L) => !op0(L) || L.c.z < 104)); await wfSig(lo, 'go', '가자.', { dur: 1.1 });
           P.locked = false; wfFlat(false); WF.slow = 0.95; un = wfFollow(S, '로페즈 중위를 따라 비탈 아래로'); S.hint('소리 내지 말고 로페즈 중위 뒤에 붙으세요', 4); S.later(4.5, () => WF && !WF.flat && S.hint('로페즈가 <b>“엎드려”</b> 하면 <kbd>C</kbd> 엎드리기', 7)); /* the key is told before it is needed */
           wfGo(re, [[-13, 147, { prone: false, sp: 2.6 }], [-13.4, 136], [-13.2, 122], [-14.6, 110], [-15.4, 105.4, { prone: true }]]); await wfGo(lo, [[-10.4, 146.5, { prone: false, sp: 2.7 }], [-11, 134], [-11, 121], [-12.2, 109], [-12.6, 104.6, { prone: true }]]);
           lo.yaw = re.yaw = 0; await S.until(() => wfNear(lo, 5) || P.pos.z < 109); wfSig(lo, 'wait', '엎드려.', { dur: 1.6 }); un(); S.obj('엎드리기'); S.hint('<kbd>C</kbd> 엎드리기', 5); /* down on our own key; he pulls us down if we are slow */

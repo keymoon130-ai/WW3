@@ -124,7 +124,7 @@ function wfNotice(g, k, p) { const a = g.a; a.sus = clamp((a.sus || 0) + k, 0, 1
 function wfSee(dt) {
   const v = P.speed || 0, pr = P.prone > 0.6, und = wfUnder(P.pos), eye = _wA, dark = WF.dark.some((d) => Math.hypot(d[0] - P.pos.x, d[1] - P.pos.z) < d[2]), shot = G.time - (G.pShotT ?? -9) < dt * 1.5, loud = shot && !curW().quiet;
   WF.still = v < 0.3 ? WF.still + dt : 0; const move = v < 0.3 ? 0.1 : 0.45 + v * 0.36, pose = pr ? (WF.still > 0.4 ? 0.13 : 0.3) /* a clump of brush, as long as it lies still */ : P.crouch > 0.5 ? 0.7 : 1.5;
-  for (const g of WF.guards) { const a = g.a; if (!a.alive || (WF.alarm && WF.alarm.g === g) || g.o.blind) continue; if (a.state === 'combat') a.state = 'idle'; const d = Math.hypot(P.pos.x - a.pos.x, P.pos.z - a.pos.z), off = Math.abs(angDiff(a.yaw, wfDir(P.pos.x - a.pos.x, P.pos.z - a.pos.z)));
+  for (const g of WF.guards) { const a = g.a; if (!a.alive || (WF.alarm && WF.alarm.g === g) || g.o.blind || (G.phaseI < 2 && WF.hall && WF.hall.all.includes(g)) /* behind the hall's walls: none of the yard's business yet */) continue; if (a.state === 'combat') a.state = 'idle'; const d = Math.hypot(P.pos.x - a.pos.x, P.pos.z - a.pos.z), off = Math.abs(angDiff(a.yaw, wfDir(P.pos.x - a.pos.x, P.pos.z - a.pos.z)));
     if (loud && d < 90) { wfNotice(g, 1); continue; }
     let r = 0;
     if (!WF.busy && d < g.R * (WF.black ? 0.4 : 1) && (off < g.cone || (d < 1.4 && v > 0.9))) { if (und && Math.abs(P.pos.z - a.pos.z) < 40) { if (d < 4.6 && v > 0.45) r = 0.75 * (1.4 - d / 4.6) * v; } else if (!(dark && v < 0.6) && hasLOS(a.eye(eye), P.eyePos)) r = clamp(1.3 - d / g.R, 0, 1.2) * pose * move * (dark ? 0.3 : 1) * (d < 4 && !pr && off < g.cone ? 2.2 : 1) * (WF.keen || 1); }

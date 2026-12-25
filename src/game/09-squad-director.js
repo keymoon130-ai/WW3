@@ -104,7 +104,7 @@ function setGameEvery(sec, fn) { const t = { dead: false }; const run = () => { 
 async function startMission(idx, phase = 0, keepSub = false) {
   const m = MISSIONS[idx]; if (!m) return;
   lockPointer(); initAudio(); stopMusic();
-  abortScripts(); G.token++; const tok = G.token;
+  abortScripts(); ghBare(); G.token++; const tok = G.token;
   for (const c of [...camera.children]) if (c.userData.missionView) camera.remove(c); /* a mission's own view model (북쪽으로 door K4): its cleanup ran from an updater, which a restart wipes first, so every F3/retry left one more on screen */
   G.pShotT = -9; P.spin = 0; MS.l = MS.r = false; /* the last mission's shot time outlived it: a new clock read it as firing right now (the door gun roared at the start) */
   if (m.id === 'p' && phase === 0) { try { store.set('tumen_fallen', []); } catch (e) {} }
