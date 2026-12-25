@@ -15,7 +15,7 @@ const DLP = {
 };
 /* a figure posed joint by joint: q the pose it is going to, L / R where its hands are (chest space, or a function giving a world point) */
 function dlFig(style, face, o = {}) {
-  const m = makeSoldierMesh(style, { unarmed: !o.gun, face: faceOf(face) || undefined }), f = { m, p: v3(...(o.at || [0, 0, 0])), yaw: o.yaw || 0, q: {}, c: { ...DLQ }, rate: 9, L: null, R: null, hl: v3(-0.24, 0, -0.08), hr: v3(0.24, 0, -0.08), v: 0, ph: 0, look: null, br: rand(1.4, 1.8), hands: 12 };
+  const m = makeSoldierMesh(style, { unarmed: !o.gun, bare: o.bare, face: faceOf(face) || undefined }), f = { m, p: v3(...(o.at || [0, 0, 0])), yaw: o.yaw || 0, q: {}, c: { ...DLQ }, rate: 9, L: null, R: null, hl: v3(-0.24, 0, -0.08), hr: v3(0.24, 0, -0.08), v: 0, ph: 0, look: null, br: rand(1.4, 1.8), hands: 12 };
   m.root.rotation.order = 'YXZ'; m.head.rotation.order = 'YXZ'; (o.on || G.world).add(m.root); return f;
 }
 function dlPose(f, dt) {

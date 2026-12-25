@@ -122,10 +122,12 @@ function updateSnow(dt) {
   const amt = G.env.snow || 0; snow.visible = amt > 0; if (!snow.visible) return;
   const n = Math.floor(SNOWN * Math.min(1, amt)); snowGeo.setDrawRange(0, n);
   const fall = G.env.snowFall || 1.3, wind = G.env.wind || 0.5; const cx = camera.position.x, cy = camera.position.y, cz = camera.position.z;
+  const R = G.world.userData.roof; /* [x0, x1, z0, z1, top] */
   for (let i = 0; i < n; i++) {
     let x = snowPos[i * 3] + (wind + Math.sin(G.time * 0.7 + i) * 0.3) * dt, y = snowPos[i * 3 + 1] - fall * dt * (0.7 + (i % 7) * 0.08), z = snowPos[i * 3 + 2] + Math.cos(G.time * 0.5 + i) * 0.2 * dt;
     if (y < cy - 6) y += 34; if (y > cy + 28) y -= 34;
     if (x < cx - 45) x += 90; if (x > cx + 45) x -= 90; if (z < cz - 45) z += 90; if (z > cz + 45) z -= 90;
+    if (R && y < R[4] && x > R[0] && x < R[1] && z > R[2] && z < R[3]) y = cy - 6.1; /* it does not snow under a roof: the flake goes round to the top again */
     snowPos[i * 3] = x; snowPos[i * 3 + 1] = y; snowPos[i * 3 + 2] = z;
   }
   snowGeo.attributes.position.needsUpdate = true;

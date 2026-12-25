@@ -62,9 +62,7 @@ function buildFactory() {
   /* the hall and its lit room at the east end */
   const [hx, hz, hw, hd] = WFM.hall; room(hx, hz, hw, hd, 9, [{ side: 's', at: -12, w: 4, y1: 4 }, { side: 'w', at: 6, w: 3, y1: 3.2 }, { side: 'n', at: 14, w: 3, y1: 3.2 }], { mat: MT.brick(), roofMat: MT.rust(), floor: true, tile: 3 });
   for (let i = 0; i < 8; i++) { const x = -9 + i * 5.4; if (Math.abs(x + 2) < 2.6) continue; addMesh(boxGeo(2.6, 1.5, 0.06), basicMat(i % 3 === 1 ? 'wfWinL' : 'wfWinD', i % 3 === 1 ? 0xb98a48 : 0x0e1318), x, 6.6, hz + hd / 2 + 0.15, { cast: false }); addMesh(boxGeo(2.8, 0.12, 0.3), MT.snowM(), x, 5.82, hz + hd / 2 + 0.2, { cast: false }); for (const s of [-0.65, 0, 0.65]) addMesh(boxGeo(0.06, 1.5, 0.08), MT.metal(), x + s, 6.6, hz + hd / 2 + 0.17, { cast: false }); }
-  for (let i = 0; i < 5; i++) { addBox(-6 + i * 7, g0(0, -45), -45, 4, 2.5, 3, MT.rust(), { tile: 2 }); G.covers.push(v3(-6 + i * 7, 0, -42)); } for (let i = 0; i < 4; i++) crate(-4 + i * 8, -31 + (i % 2 ? 0.8 : -0.7), 1.2, i * 0.27);
-  room(26, -35, 9, 8, 3, [{ side: 'w', at: 1, w: 1.2 }, { side: 's', at: 0, w: 2, y0: 1, y1: 2 }], { floor: true, mat: MT.concrete() }); addBox(27, g0(27, -36), -36.5, 3, 0.85, 1.4, MT.wood(), { dynamic: true }); for (let i = 0; i < 3; i++) glow(25 + i * 2, g0(26, -35) + 2.8, -35, 0xffe0a0, 1.2);
-  addBox(29.8, g0(30, -35) + 1, -35, 0.1, 1.4, 2.6, mat('mapboard', { color: 0x9a9888 }), { dynamic: true, collide: false });
+  wfHall();
   /* round it: two brick sheds, a store, the office block, the chimney, a gantry crane over the yard's east side */
   room(-42, -52, 18, 14, 6, [{ side: 'e', at: 0, w: 3, y1: 3.4 }, { side: 'n', at: 0, w: 2, y1: 2.6 }], { mat: MT.brick(), roofMat: MT.rust(), tile: 3 }); room(-44, 28, 16, 12, 6, [{ side: 'e', at: 0, w: 3, y1: 3.4 }], { mat: MT.brick(), roofMat: MT.rust(), tile: 3 }); room(48, 28, 14, 12, 5, [{ side: 'w', at: 0, w: 3, y1: 3.4 }], { mat: MT.concrete(), roofMat: MT.rust() });
   fixedDice('wolfFactory', () => building(52, -60, 16, 14, 14, { hue: 30, lit: 0, broken: 0.6 })); addMesh(new THREE.CylinderGeometry(1.4, 2, 34, 14), MT.brick(), -55, 17, -70); addCollider(-57, 0, -72, -53, 34, -68, {}); for (const y of [30, 32.4]) addMesh(new THREE.CylinderGeometry(1.62, 1.66, 0.4, 14), MT.concreteD(), -55, y, -70);
@@ -85,3 +83,4 @@ function buildFactory() {
   /* the fire drum and what the men sit on */
   { const [x, z] = WFM.drum, y = g0(x, z); addMesh(new THREE.CylinderGeometry(0.3, 0.3, 0.88, 16, 1, true), mat('wfDrum', { map: 'rust', color: 0x8a6a54, rough: 0.95, side: THREE.DoubleSide }), x, y + 0.44, z); addMesh(new THREE.CircleGeometry(0.28, 14), basicMat('wfEmber', 0xff6a20), x, y + 0.7, z, { rot: [-Math.PI / 2, 0, 0], cast: false }); addCollider(x - 0.3, y, z - 0.3, x + 0.3, y + 0.9, z + 0.3, {}); addBox(5.4, y, -18.9, 0.7, 0.45, 0.45, MT.wood(), { rotY: 0.7, collide: false, tile: 1 }); }
 }
+

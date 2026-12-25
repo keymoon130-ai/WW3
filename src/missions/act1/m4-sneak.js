@@ -74,7 +74,7 @@ function wfGuard(x, z, o = {}) {
   a.puppet = (q, dt) => wfGuardTick(g, dt); a.tier = 'wf';
   if (o.torch) { const l = glow(0.16, 1.12, -0.42, 0xfff2d0, 0.7, a.m.root), p = new THREE.Mesh(vg('wftorch', () => new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 2)), wfPoolMat().clone()); p.material.color.set(0xe8dcc0); p.material.opacity = 0.62; p.position.set(0, 0.07, -4.6); a.m.root.add(p); (G.noAO = G.noAO || []).push(p); g.torch = p; g.fx.push(l, p); }
   a.o.onDeath = () => { for (const q of g.fx) q.visible = false; if (g.butt) g.butt.visible = false; if (WF && g.limp) WF.S.later(0, () => { if (WF) wfFall(g); }); };
-  WF.guards.push(g); return g;
+  if (o.y !== undefined) a.pos.y = o.y; WF.guards.push(g); return g;
 }
 function wfRoute(g, pts, o = {}) { g.pts = pts; g.i = 0; g.wait = 0; g.loop = !!o.loop; if (o.sp) g.sp = o.sp; return WF.S.until(() => g.pts !== pts || !g.a.alive); }
 function wfGuardTick(g, dt) {
@@ -85,7 +85,7 @@ function wfGuardTick(g, dt) {
   else if (g.o.sway) want = g.yaw0 + Math.sin(G.time * 0.37 + g.ph) * g.o.sway;
   if (a.sus > 0.35 && !WF.alarm && a.susPos) want = wfLerpA(want, wfDir(a.susPos.x - a.pos.x, a.susPos.z - a.pos.z), clamp((a.sus - 0.35) * 2, 0, 1)), tgt *= 0.3; /* something there? he slows and turns his head to it */
   a.yaw = wfLerpA(a.yaw, want, 1 - Math.exp(-3.2 * dt)); g.v = damp(g.v, tgt, tgt > g.v ? 2.6 : 5, dt); if (g.v < 0.03) g.v = 0;
-  a.pos.x -= Math.sin(a.yaw) * g.v * dt; a.pos.z -= Math.cos(a.yaw) * g.v * dt; a.pos.y = G.groundAt(a.pos.x, a.pos.z); a.walk += g.v * dt * 2.1; g.stepD += g.v * dt; if (g.stepD > 0.72) { g.stepD = 0; wfStep(a.pos); }
+  a.pos.x -= Math.sin(a.yaw) * g.v * dt; a.pos.z -= Math.cos(a.yaw) * g.v * dt; a.pos.y = g.o.y ?? G.groundAt(a.pos.x, a.pos.z); a.walk += g.v * dt * 2.1; g.stepD += g.v * dt; if (g.stepD > 0.72) { g.stepD = 0; wfStep(a.pos); }
   const br = Math.sin(G.time * 1.5 + g.ph); a.flinch = damp(a.flinch || 0, 0, 5, dt);
   poseSoldier(m, { moving: g.v > 0.12, speed: g.v, crouch: g.o.sit ? 1 : 0, walk: a.walk, aim: WF.alarm && WF.alarm.g === g ? 1 : 0, pitch: 0, flinch: a.flinch }, dt);
   m.root.position.copy(a.pos); m.root.rotation.set(0, a.yaw, 0); m.torso.rotation.x += br * 0.0015; if (g.o.sit) { m.hips.position.y = damp(m.hips.position.y, 0.52, 9, dt); }
@@ -117,7 +117,7 @@ function wfSee(dt) {
     if (loud && d < 90) { wfNotice(g, 1); continue; }
     let r = 0;
     if (!WF.busy && d < g.R * (WF.black ? 0.4 : 1) && (off < g.cone || (d < 1.4 && v > 0.9))) { if (und && Math.abs(P.pos.z - a.pos.z) < 40) { if (d < 4.6 && v > 0.45) r = 0.75 * (1.4 - d / 4.6) * v; } else if (!(dark && v < 0.6) && hasLOS(a.eye(eye), P.eyePos)) r = clamp(1.3 - d / g.R, 0, 1.2) * pose * move * (dark ? 0.3 : 1) * (d < 4 && !pr && off < g.cone ? 2.2 : 1) * (WF.keen || 1); }
-    if (d < 5 && v > 2.4 && !pr) r += 0.5; /* boots behind him */
+    if (d < 5 && v > 2.4 && !pr && !g.o.deaf) r += 0.5; /* boots behind him */
     /* a man going down in front of him, near enough to see it in this weather; one already lying in the snow only from close by. It takes him a good two seconds to believe it */
     if (!g.o.deaf) for (const b of G.actors) { if (b.alive || b.team !== 'enemy' || b.o.old) continue; const fresh = G.time - (b.diedAt ?? -9) < 1, w = b === g.saw; if (Math.hypot(b.pos.x - a.pos.x, b.pos.z - a.pos.z) < (w ? 20 : fresh ? 15 : 7) * (WF.black ? 0.5 : 1) && Math.abs(angDiff(a.yaw, wfDir(b.pos.x - a.pos.x, b.pos.z - a.pos.z))) < g.cone && hasLOS(a.eye(eye), v3(b.pos.x, b.pos.y + 0.4, b.pos.z))) { g.saw = b; wfNotice(g, dt * 0.45, b.pos); r = -1; break; } }
     if (r > 0) wfNotice(g, r * dt); else if (r === 0) a.sus = Math.max(0, (a.sus || 0) - dt * 0.3); }
@@ -188,4 +188,4 @@ function wfPower(on) { if (WF.black === !on) return; WF.black = !on; for (const 
 function wfGenSound() { WF.S.every(0.1, () => { if (!WF) return true; if (!AU.ctx || G.time < (WF.genOn || 0)) return; const s = spatial(_wA.set(WFM.gen[0], 1, WFM.gen[1]), 11); if (s.g > 0.02) noiseBurst({ dur: 0.13, f: 130 + Math.random() * 26, f2: 90, type: 'lowpass', gain: 0.55 * s.g, att: 0.02, pan: s.pan, wet: 0.02 }); }); }
 function wfTick(dt) { P.ghost = true; for (const T of [...WF.trucks]) wfTruckTick(T, dt); for (const L of WF.lights) wfLightTick(L, dt); wfSelf(dt); wfReach(dt); wfSee(dt); wfLasers(); for (const b of WF.bodies) if (!b.done) { b.f.p.copy(b.root); dlPose(b.f, dt); } if (WF.each) WF.each(dt); }
 /* over to the ordinary soldiers: the watch ends, what is left of the sentries stays where it is */
-function wfEnd() { if (!WF) return; if (WF.black) wfPower(true); { const i = G.interactables.indexOf(WF.it); if (i >= 0) G.interactables.splice(i, 1); } for (const w of Object.values(WF.mates)) wfFree(w); for (const g of [...WF.guards]) { const a = g.a; for (const q of g.fx || []) q.visible = false; if (a.alive && hiddenFromView(a.pos)) a.remove(); else { a.puppet = null; a.lastPos.copy(a.pos); } } /* the yard's men are off behind the walls by now */ P.ghost = false; P.speedMul = 1; P.prone = 0; P.noSprint = false; P.noFire = false; P.locked = false; P.yawLim = null; if (HANDS.mode) handsSet(null); WF = null; }
+function wfEnd() { if (!WF) return; if (WF.black) wfPower(true); { const i = G.interactables.indexOf(WF.it); if (i >= 0) G.interactables.splice(i, 1); } for (const w of Object.values(WF.mates)) wfFree(w); for (const g of [...WF.guards]) { const a = g.a; for (const q of g.fx || []) q.visible = false; if (a.alive && hiddenFromView(a.pos)) a.remove(); else { a.puppet = null; a.passive = false; a.lastPos.copy(a.pos); } } /* the yard's men are off behind the walls by now */ P.ghost = false; P.speedMul = 1; P.prone = 0; P.noSprint = false; P.noFire = false; P.locked = false; P.yawLim = null; if (HANDS.mode) handsSet(null); WF = null; }

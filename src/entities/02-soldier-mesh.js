@@ -119,7 +119,7 @@ const SOLT = {}, SOLK = ['hips', 'legL', 'legR', 'kneeL', 'kneeR', 'torso', 'hea
 function makeSoldierMesh(styleName, o = {}) {
   const fc = o.face || randomFace(faceKind(styleName, o.civ)); o = Object.assign({}, o, { face: fc }); if (!o.skin && fc.tone) o.skin = FTONE[fc.tone];
   if (G.wsNoMerge) return buildSoldierMesh(styleName, o);
-  const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || '', o.ak ? 1 : 0, o.look || ''].join('|'); let t = SOLT[key];
+  const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || '', o.ak ? 1 : 0, o.look || '', o.bare ? 1 : 0].join('|'); let t = SOLT[key];
   if (!t || t.tok !== G.token) { const m0 = buildSoldierMesh(styleName, Object.assign({}, o, { _tpl: true })); for (const k of SOLK) if (m0[k]) m0[k].userData.sk = k;
     solSkin(m0); for (const c of m0.det) c.userData.solDet = true;
     /* the smallest parts (buckles, grip, chin strap: under 7 cm) cast no shadow of their own: it falls inside the body's, a draw each in the shadow pass for nothing */
@@ -214,8 +214,9 @@ function buildSoldierMesh(styleName, o = {}) {
   if (o.armband) add(torso, sboxG(0.001, 0.001, 0.001), mat('armband', { color: 0x9a2a22 }), true).visible = false;
 
   /* ---- head: the far skull (the sculpted one covers it close up) and what is worn on it ---- */
-  if (!o.raw || o.lite) add(head, farHeadGeo(civ || off), skin); /* (a background man wears his face all the time) */
+  if (!o.raw || o.lite) add(head, farHeadGeo(civ || off || !!o.bare), skin); /* (a background man wears his face all the time) */
   if (off) { add(head, lfGeo(lfRings([[0.172, 0, 0.004, 0.083, 0.096, 2, 0, 0.7], [0.19, 0, 0.004, 0.088, 0.101], [0.2, 0.004, 0.004, 0.103, 0.112, 2, 0.002], [0.222, 0.016, 0.006, 0.112, 0.116, 2, 0.003], [0.243, 0.022, 0.008, 0.088, 0.092, 2, 0.002], [0.25, 0.022, 0.008, 0.03, 0.03]], 2), { seg: sg(20), cap1: 1 }), helm); add(head, lfBand(lfRings([[0.16, 0, 0.004, 0.084, 0.097], [0.2, 0, 0.004, 0.088, 0.101]], 1), 0.178, 0.016, 0.004, 18), strap, true); S(head, 0.03, 0.034, 0.008, mat('badge', { color: 0xb08a30, metal: 0.6 }), -0.03, 0.208, -0.104); }
+  else if (o.bare) { /* an officer indoors: no hat, his own hair (soldierFace) */ }
   else if (st.fur && !civ) { const fm = mat('fur', { color: 0x4a4a42, rough: 1 }), fc = mat('furT', { color: 0x565a48, rough: 0.95 }); add(head, lfGeo(lfRings([[0.16, 0, 0.006, 0.088, 0.1, 2.1, 0, 0.6], [0.165, 0, 0.006, 0.1, 0.112, 2.2, 0.002], [0.2, 0, 0.006, 0.104, 0.117, 2.3, 0.003], [0.25, 0, 0.006, 0.1, 0.113, 2.3, 0.002], [0.272, 0, 0.006, 0.08, 0.09, 2.2], [0.278, 0, 0.006, 0.02, 0.02]], 2), { seg: sg(18), cap1: 1 }), fc);
     add(head, lfGeo(lfRings([[0.162, 0, 0.006, 0.1, 0.112, 2.2, 0, 0.7], [0.168, 0, 0.004, 0.116, 0.132, 2.3, 0.003], [0.205, 0, 0.002, 0.121, 0.138, 2.3, 0.004], [0.235, 0, 0.002, 0.115, 0.13, 2.3, 0.004], [0.243, 0, 0.004, 0.098, 0.112, 2.2, 0, 0.6]], 2), { seg: sg(20) }), fm); S(head, 0.05, 0.014, 0.05, strap, 0, 0.286, 0.006); }
   else if (!civ) { const cover = rok || us; add(head, helmGeo(kpa ? 'pot' : 'ach', 0, 1, 0, k < 1 ? 16 : 26), cover ? cloth : helm);
@@ -224,7 +225,7 @@ function buildSoldierMesh(styleName, o = {}) {
       for (const s of [-1, 1]) { S(head, 0.026, 0.066, 0.052, gunM2, s * 0.1, 0.108, 0.008); bar(head, [s * 0.1, 0.14, -0.028], [s * 0.058, 0.014, -0.05], 0.012, 0.004, strap); bar(head, [s * 0.1, 0.1, 0.05], [s * 0.066, 0.02, -0.032], 0.012, 0.004, strap); } S(head, 0.066, 0.02, 0.026, strap, 0, 0.006, -0.079); bar(head, [-0.102, 0.088, -0.015], [-0.052, 0.05, -0.095], 0.005, 0.005, strap); S(head, 0.016, 0.014, 0.012, strap, -0.047, 0.048, -0.098); } }
   /* insignia: the star on the helmet or the fur hat; the flag on the sleeve */
   const plq = (p, m, x, y, z, rx, ry, w, h) => { const b = add(p, INSIG.plane, m, true); b.castShadow = false; b.position.set(x, y, z); b.rotation.set(rx, ry, 0); b.scale.set(w, h, 1); };
-  if (ru && !civ) plq(head, INSIG.star(), 0, 0.206, -0.1405, 0, Math.PI, 0.05, 0.05); if (kpa && !civ) plq(head, INSIG.star(), 0, 0.205, -0.146, -0.2, Math.PI, 0.05, 0.05);
+  if (ru && !civ && !o.bare) plq(head, INSIG.star(), 0, 0.206, -0.1405, 0, Math.PI, 0.05, 0.05); if (kpa && !civ) plq(head, INSIG.star(), 0, 0.205, -0.146, -0.2, Math.PI, 0.05, 0.05);
 
   /* ---- arms: one sleeve from the shoulder to the cuff, a glove closed on the rifle (or a hand at ease) ---- */
   const arms = [];
@@ -253,7 +254,7 @@ function buildSoldierMesh(styleName, o = {}) {
     if (o.heavy) { part(gun, 0.1, 0.1, 0.16, gunM, 0, -0.08, -0.22); part(gun, 0.04, 0.04, 0.2, gunM, 0, -0.1, -0.55); for (const sx of [-1, 1]) rot(part(gun, 0.012, 0.16, 0.012, gunM, sx * 0.04, -0.08, -0.5), 0, 0, sx * 0.4); }
     muzzle.position.set(0, 0, -0.72); gun.add(muzzle);
   }
-  const m = { hat: off ? 'beret' : st.fur && !civ ? 'fur' : civ ? 'none' : 'helm', root, hips, legL: legs[0].thigh, legR: legs[1].thigh, kneeL: legs[0].knee, kneeR: legs[1].knee, torso, head, armR: arms[0].sh, armL: arms[1].sh, elR: arms[0].el, elL: arms[1].el, gun, muzzle, civ, det: [], lod: 0 };
+  const m = { hat: o.bare ? 'none' : off ? 'beret' : st.fur && !civ ? 'fur' : civ ? 'none' : 'helm', root, hips, legL: legs[0].thigh, legR: legs[1].thigh, kneeL: legs[0].knee, kneeR: legs[1].knee, torso, head, armR: arms[0].sh, armL: arms[1].sh, elR: arms[0].el, elL: arms[1].el, gun, muzzle, civ, det: [], lod: 0 };
   root.traverse((c) => { if (c.isMesh && c.userData.det) m.det.push(c); });
   if (o._tpl) return m;
   soldierFace(m, o.face || randomFace(faceKind(styleName, civ)));

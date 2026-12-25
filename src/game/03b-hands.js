@@ -24,7 +24,7 @@ function fpCutters() {
 }
 function handsSet(mode) { const was = HANDS.mode; if (mode || was) handsLook(); if (mode) for (const a of HANDS.arms) { if (was) { a.p0.copy(a.h.g.position); a.q0.copy(a.h.g.quaternion); a.f0 = a.h.cur; } else a.f0 = null; }
   if (NADE) NADE.g.visible = NADE.ring.visible = false; if (CLACK) CLACK.g.visible = false; if (was && !mode && was !== 'nade') P.switchT = Math.max(P.switchT || 0, 0.22); /* the rifle comes up again, it does not just appear */
-  document.body.classList.toggle('bench', mode === 'bench'); /* close work: only the hands, the clock and what is said */
+  document.body.classList.toggle('bench', mode === 'bench' || mode === 'peek'); document.body.classList.toggle('read', mode === 'paper'); /* close work: only the hands, the clock and what is said */
   HANDS.mode = mode; HANDS.t = 0; HANDS.k = 0; HANDS.strain = 0; HANDS.target = null; HANDS.g.visible = !!mode; P.hideVM = !!mode; for (const a of HANDS.arms) if (a.tool) a.tool.g.visible = mode === 'defuse'; }
 function handsUpdate(dt) {
   nadeTick(); if (!HANDS.mode) return; const t = (HANDS.t += dt), m = HANDS.mode; if (m === 'bench') bnFrame();
@@ -51,6 +51,8 @@ function handsUpdate(dt) {
       if (s < 0) { at.set(-0.17, -0.05 + st * 0.5, -0.42); r.set(1.45, 0, 0.12); po = FPP.flat; } else { po = FPP.rung; if (HANDS.target) at.copy(HANDS.target).add(v3(st, 0, 0)); else at.set(0.1 + st, -0.12 - k * 0.13, -0.37 + k * 0.08); r.set(0.15 + k * 0.35, 0, -1.45); } } /* HANDS.target: where the grip is in the viewmodel's space (a mission puts it on a lever in the world) */
     else if (m === 'shove') { // both palms flat on a door in front, shoving: HANDS.k is how far it has gone
       const k = HANDS.k || 0, j = Math.max(0, Math.sin(t * 8)) * 0.02 * (1 - k); at.set(s * 0.16, -0.09 + Math.sin(t * 2 + s) * 0.004, -0.4 - k * 0.14 - j); r.set(1.42, 0, s * -0.12); po = FPP.flat; }
+    else if (m === 'peek') { // at a gap in a partition: the left palm flat on the boards out to the side, the right kept low
+      if (s < 0) { at.set(-0.27, -0.13 + Math.sin(t * 1.2) * 0.003, -0.31); r.set(1.42, 0.1, 0.25); po = FPP.flat; } else { at.set(0.2, -0.46, -0.24); r.set(0.4, 0, -0.3); } }
     else if (m === 'reach') { // one hand out for someone to grab, the other on the floor
       if (s < 0) { at.set(-0.15, -0.2, -0.38); r.set(0.35, 0.15, 0.1); po = FPP.flat; } else { const k = HANDS.k || 0; at.set(0.05, -0.06 + k * 0.03, -0.46 - k * 0.06 + Math.sin(t * 5) * 0.006); r.set(0.4, 0, -0.75); po = fpMix(FPP.relax, FPP.reach, k); } }
     else if (m === 'floor') { // knocked flat: both palms planted wide on the floor; HANDS.k pushes up (elbows lock, the arms tremble with the effort), HANDS.strain shakes them
