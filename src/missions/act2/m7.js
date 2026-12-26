@@ -760,7 +760,7 @@ const M7 = {};
 /* the CH-47: in low over 한강철교 from the north-west, a flare, the nose up, down on the road beyond the column, her ramp coming down over
    the last metres. Called on the bridge, or (starting at 노량진) as that phase begins */
 function m7ChCome(LZ, CY, near) { /* near: a start from the checkpoint, she is already over the bank */
-  if (G.m7ch && G.m7ch.root.parent) return G.m7ch; const C = m7HeliObj(m7Chinook(), { yaw: Math.PI, wob: [0.35, 0.2, 0.02, 0.015] }); C.root.userData.m7heli = true; G.m7ch = C; const P0 = near ? [v3(-18, 25, 368)] : [v3(-330, 80, -300), v3(-170, 62, -60), v3(-50, 40, 230)]; C.root.position.copy(P0[0]); C.yaw = Math.PI * 0.85; if (near) C.sp = 17;
+  if (G.m7ch && G.m7ch.root.parent) return G.m7ch; const C = m7HeliObj(m7Chinook(), { yaw: Math.PI }); C.root.userData.m7heli = true; G.m7ch = C; const P0 = near ? [v3(-18, 25, 368)] : [v3(-330, 80, -300), v3(-170, 62, -60), v3(-50, 40, 230)]; C.root.position.copy(P0[0]); C.yaw = Math.PI * 0.85; if (near) C.sp = 17;
   C.come = m7Fly(C, [...P0, v3(-8, 20, 400), v3(LZ.x, CY + 6, LZ.z), v3(LZ.x, CY, LZ.z)], { speed: 52, acc: 7, dec: 4.2, faceEnd: Math.PI, faceDist: 120, endSpeed: 0.8 });
   C.rampDown = new Promise((res) => G.updaters.push(() => { if (C.root.position.y > CY + 7 || C.root.position.z < 440) return; m7ChRamp(C, true, 2.4).then(res); return true; })); return C; }
 function m7ChWalls(C, tail) { C.root.updateMatrixWorld(true); const gy = G.groundAt(C.root.position.x, C.root.position.z), top = gy + 4.6, out = [];

@@ -132,8 +132,7 @@ async function m7RpgEscape(S, v) {
 
 /* ---------------- helicopters of our own: we fly them by hand (path, speed, heading, bank), not through Vehicle ---------------- */
 function m7HeliObj(mesh, o = {}) {
-  const H = { m: mesh, root: mesh.root, pos: mesh.root.position, yaw: o.yaw || 0, roll: 0, pitch: 0, vel: v3(), sp: 0, yawRate: 0, spin: 1, alive: true,
-    wob: { f: [rand(0.25, 0.5), rand(0.6, 1.1), rand(0.3, 0.6), rand(0.4, 0.8)], p: [rand(0, 6.3), rand(0, 6.3), rand(0, 6.3), rand(0, 6.3)], a: o.wob || [0.5, 0.25, 0.035, 0.025] } };
+  const H = { m: mesh, root: mesh.root, pos: mesh.root.position, yaw: o.yaw || 0, roll: 0, pitch: 0, vel: v3(), sp: 0, yawRate: 0, spin: 1, alive: true };
   mesh.root.rotation.order = 'YXZ'; G.world.add(mesh.root); if (mesh.rotor) mesh.rotor.traverse((o) => { if (o.isMesh) o.castShadow = false; }); /* blades turning at speed leave no crisp cross on the ground */ H.snd = makeLoop('rotor');
   G.updaters.push((dt) => { if (!H.alive || G.mode !== 'play' || !H.root.parent) { H.snd.stop(); return true; }
     const rs = dt * 28 * H.spin; if (mesh.rotor) mesh.rotor.rotation.y += rs; if (mesh.tail) mesh.tail.rotation.x += dt * 40 * H.spin; if (mesh.rotors) mesh.rotors.forEach((ro, i) => { ro.rotation.y += rs * (i ? -1 : 1) * 0.8; });
@@ -144,48 +143,42 @@ function m7HeliObj(mesh, o = {}) {
    body rolls into the turn after it, the nose dips as she accelerates and comes up to slow; each airframe drifts and bobs on its own */
 function m7Fly(H, pts, o = {}) {
   const cur = new THREE.CatmullRomCurve3(pts.map((p) => p.clone()), false, 'centripetal', 0.5), L = cur.getLength(), cruise = o.speed || 38, acc = o.acc || 5, dec = o.dec || 4;
-  let u = 0, sp = H.sp || 0, done = false; H.flying = true; const tok = G.token;
+  let u = 0, sp = H.sp || 0, done = false, age = 0; const t0 = cur.getTangentAt(0), e0 = H.cp && H.cp.distanceTo(pts[0]) < 8 ? H.cp.clone().sub(pts[0]) : v3(); if (!sp && H.fl) sp = Math.max(0, H.fl.v.dot(t0)); /* from where she is, at the speed she has */ H.flying = true; const tok = G.token;
   return new Promise((res) => G.updaters.push((dt) => {
     if (G.token !== tok || G.mode !== 'play') { res(); return true; }
     const left = L - u, slow = o.slow ? Math.sqrt(o.slow[1] * o.slow[1] + 2 * dec * 0.75 * Math.max(0, left - o.slow[0])) : 1e9, vmax = Math.min(o.speedAt ? o.speedAt(u / L, cruise) : cruise, slow, Math.sqrt(Math.max(0, 2 * dec * 0.75 * Math.max(0, left - sp * 0.6))) + (o.endSpeed || 0.6));
     /* the pull itself builds and eases off (no step from coasting to full power): she gathers speed slowly, then harder, and settles onto cruise; braking comes in the same way, a little later than the stopping distance allows so she has room to ease it */
     const aCmd = clamp((vmax - sp) * 0.9, -dec, acc); H.acc = damp(H.acc || 0, aCmd, 1.8, dt); const a = H.acc; /* what the pilot asks for leads what she does: the attitude follows aCmd, the speed follows a */
     sp = Math.max(0.4, sp + a * dt); u = Math.min(L, u + sp * dt); H.sp = sp;
-    const p = cur.getPointAt(u / L), tn = cur.getTangentAt(Math.min(0.999, u / L)), hl = Math.hypot(tn.x, tn.z), want = o.faceEnd !== undefined && left < (o.faceDist || 40) ? o.faceEnd : hl < 0.4 ? H.yaw : Math.atan2(-tn.x, -tn.z); /* going straight up or down she keeps her heading: the flat part of the tangent is too short to steer by */
+    age += dt; const p = cur.getPointAt(u / L).addScaledVector(e0, Math.exp(-age / 0.9)), tn = cur.getTangentAt(Math.min(0.999, u / L)), hl = Math.hypot(tn.x, tn.z), want = o.faceEnd !== undefined && left < (o.faceDist || 40) ? o.faceEnd : hl < 0.4 ? H.yaw : Math.atan2(-tn.x, -tn.z); /* going straight up or down she keeps her heading: the flat part of the tangent is too short to steer by */
     const rate = clamp(angDiff(H.yaw, want) * (o.turn || 1.3), -(o.maxRate || 0.7), o.maxRate || 0.7); H.yawRate = damp(H.yawRate, rate, 3.2, dt); H.yaw += H.yawRate * dt;
-    /* the attitude reads the path a quarter second ahead (the bend she is about to fly), so she leans before she moves into it */
-    { const la = Math.min(L, u + sp * 0.25), u2 = Math.min(L, la + 5), t1 = cur.getTangentAt(Math.min(0.999, la / L)), t2 = cur.getTangentAt(Math.min(0.999, u2 / L));
-      const k = u2 - la > 0.5 && Math.hypot(t1.x, t1.z) > 0.4 && Math.hypot(t2.x, t2.z) > 0.4 ? angDiff(Math.atan2(-t1.x, -t1.z), Math.atan2(-t2.x, -t2.z)) / (u2 - la) : 0;
-      { const fl = clamp(hl * 1.4, 0, 1); H.attIn = { aF: aCmd * fl, aR: -sp * sp * k, vF: sp * fl }; } /* going straight up her power is not a pull forward: the nose stays level */ H.pitchBias = damp(H.pitchBias || 0, 0, 2, dt); }
+    H.pitchBias = damp(H.pitchBias || 0, 0, 2, dt);
     H.vel.subVectors(p, H.pos).divideScalar(Math.max(dt, 1e-4)); m7HeliPose(H, p, dt);
     if (u >= L - 0.05 && !done) { done = true; H.flying = false; res(); return !o.hold; }
     if (done) return true;
   }));
 }
 function m7HeliPose(H, p, dt) {
-  const aboard = !!(P.ride && P.ride.obj === H.root), w = H.wob, t = G.time, kT = (H.calm ? 0.35 : 1) * (aboard ? 0.3 : 1) * (H.landed ? 0 : 1), k = H.swayK = dt > 0 && H.swayK !== undefined ? damp(H.swayK, kT, H.landed ? 5 : 0.9, dt) : kT, /* comes in as she leaves the ground, not all at once */ lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k, up = Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
+  const aboard = !!(P.ride && P.ride.obj === H.root);
   H.cp = (H.cp || v3()).copy(p); /* the clean position, before the drift and bob: hovering starts from it each frame (starting from the shaken one piled the shake up frame on frame) */
-  /* her attitude (heliAtt): from the flight's look-ahead when she is flying; hovering, she leans against what drift she has left as she settles onto the spot */
-  { const fx = -Math.sin(H.yaw), fz = -Math.cos(H.yaw), inp = H.attIn; H.attIn = null; let aF, aR, vF;
-    if (inp) ({ aF, aR, vF } = inp); else { const v = H.pv && dt > 0 ? p.clone().sub(H.pv).divideScalar(dt) : v3(); vF = v.x * fx + v.z * fz; aF = -vF * 1.2; aR = -(v.x * -fz + v.z * fx) * 1.2; }
-    H.pv = (H.pv || v3()).copy(p); const att = heliAtt(H.att || (H.att = {}), dt, aF, aR, vF, { calm: H.landed ? 0 : aboard ? 0.5 : 1, vib: aboard ? 0 : 1 /* the airframe's buzz, seen from inside, shook the whole world outside */ });
-    H.pitch = att.pitch + (H.pitchBias || 0); H.roll = att.roll + (H.rollAdd || 0); H.dyK = dt > 0 && H.dyK !== undefined ? damp(H.dyK, H.landed ? 0 : 1, H.landed ? 5 : 0.9, dt) : H.landed ? 0 : 1; H.dy = att.dy * H.dyK; }
-  H.root.position.set(p.x + Math.cos(H.yaw) * lat, p.y + up + H.dy, p.z - Math.sin(H.yaw) * lat);
+  const A = heliFeel(H, p, dt, { calm: H.calm ? 0.3 : aboard ? 0.75 : 1, down: H.landed }); H.pitch = A.pitch + (H.pitchBias || 0); H.roll = A.roll + (H.rollAdd || 0); H.dy = A.dy;
+  H.root.position.set(p.x + Math.cos(H.yaw) * A.lat, p.y + A.dy, p.z - Math.sin(H.yaw) * A.lat);
   H.root.rotation.set(H.pitch, H.yaw, H.roll); /* roll: positive is the left side down */
-  /* sat inside her: the view leans only with part of her smoothed bank and nose (turns, speeding up, slowing); her drift and bob stay out of it, and are damped while we ride */
+  /* sat inside her: the view leans with her bank and nose, as at Goseong */
   /* sat in her, the head turns with her: a turn of the airframe turns the view by as much, so the door stays where it was in it */
   if (aboard && H.lastYaw !== undefined) P.yaw += angDiff(H.lastYaw, H.yaw); H.lastYaw = H.yaw;
-  if (aboard) { const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(H.pitch * 0.5, 0, H.roll * 0.4, 'YXZ')), qy = new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), H.yaw); G.camTilt = qy.clone().multiply(q).multiply(qy.invert()); }
+  if (aboard) heliView(H.pitch, H.yaw, H.roll);
   else if (G.camTilt && (!P.ride || !P.ride.obj || !P.ride.obj.userData.m7heli)) G.camTilt = null;
 }
 /* hold her in a hover over a spot (settling onto it when low), until stop() */
 function m7Hover(H, at, yaw, o = {}) {
-  let on = true; const tok = G.token;
+  let on = true; const tok = G.token, land = at.y < 4 || o.land; const hv = H.fl && H.fl.v.length() < 60 ? H.fl.v.clone() : v3(), pull = v3(); /* she arrives with the speed she has: braked and brought over the spot by a pull she can make, never a jump to it */
   G.updaters.push((dt) => { if (!on || G.token !== tok || G.mode !== 'play') return true; H.yawRate = damp(H.yawRate, clamp(angDiff(H.yaw, yaw) * 0.8, -0.4, 0.4), 3, dt); H.yaw += H.yawRate * dt; H.pitchBias = damp(H.pitchBias || 0, o.pitch || 0, 2, dt); H.sp = 0; H.acc = 0;
-    const p = (H.cp || H.pos).clone(); p.x = damp(p.x, at.x, 1.5, dt); p.z = damp(p.z, at.z, 1.5, dt); if (o.sink) { H.sinkV = damp(H.sinkV || 0, clamp((at.y - p.y) * 1.3, -o.sink, o.sink), 2.2, dt); p.y += H.sinkV * dt; } else p.y = damp(p.y, at.y, 1.2, dt);
-    H.landed = (at.y < 4 || o.land) && Math.abs(p.y - at.y) < 0.12 && Math.hypot(p.x - at.x, p.z - at.z) < 0.3; /* skids down: she sits still, only the rotor turns */
+    const p = (H.cp || H.pos).clone(); pull.set(at.x - p.x, 0, at.z - p.z).clampLength(0, 7).sub(hv).setY(0).multiplyScalar(3).clampLength(0, 4.5); hv.x += pull.x * dt; hv.z += pull.z * dt;
+    { const cap = o.sink || 5, dy = at.y - p.y; hv.y += clamp((clamp(land && dy < 0 ? dy * 0.8 - 0.25 : dy * 0.8, -cap, cap) - hv.y) * 3, -4.5, 4.5) * dt; } p.addScaledVector(hv, dt); H.root.userData.landing = land && Math.hypot(p.x - at.x, p.z - at.z) < 12; if (land && p.y < at.y) { p.y = at.y; hv.y = Math.max(0, hv.y); }
+    H.landed = land && Math.abs(p.y - at.y) < 0.12 && Math.hypot(p.x - at.x, p.z - at.z) < 0.3; /* skids down: she sits still, only the rotor turns */
     m7HeliPose(H, p, dt); });
-  return { stop() { on = false; H.landed = false; } };
+  return { stop() { on = false; H.landed = false; H.root.userData.landing = false; } };
 }
 /* our Black Hawk (2026-12-23 user: not the 수리온), at its real size; mine: the one we ride, seen from inside, with the K4 bolted to her door (05i) */
 const M7UH = { y: 1.87, /* the square's paving is laid 0.22 over the ground */ roof: 35.66, seat: [-0.5, -1.31, 0.13], men: [['han', '한지운 하사', [-0.45, -0.91, 2.0], 0], ['lee', '리선우 병장', [0.42, -0.91, 2.0], 0], ['yoon', '윤하린 중사', [0.62, -0.91, -0.4], Math.PI]] };

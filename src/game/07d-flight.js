@@ -59,7 +59,7 @@ function flyGuardTick(dt, late) {
     if (f.pbase) { const vx = (f.base.x - f.pbase.x) / dt, vy = (f.base.y - f.pbase.y) / dt, vz = (f.base.z - f.pbase.z) / dt; if (vx * vx + vy * vy + vz * vz < 400 * 400) { const k = 1 - Math.exp(-dt / 0.25); f.vel.x += (vx - f.vel.x) * k; f.vel.y += (vy - f.vel.y) * k; f.vel.z += (vz - f.vel.z) * k; } } else f.vel.set(0, 0, 0); (f.pbase ||= v3()).copy(f.base);
     const vyP = clamp(f.vel.y, f.jet ? -60 : -15, f.jet ? 60 : 15); /* what it can really do in the next second */
     const sp = f.vel.length(), bot = flyBottom(f), gy = skyG(f.base.x, f.base.z, 0), slow = sp < 4 && f.base.y + bot - gy < 4;
-    if (r.userData.noGuard || slow) { f.off = Math.max(0, f.off - dt * 4); f.ov = 0; r.position.y = f.base.y + f.off; (f.out ||= v3()).copy(r.position); continue; }
+    if (r.userData.noGuard || slow || r.userData.landing) { /* landing: she is meant to come down onto it (held up by 11 m, she used to hang there and drop in late) */ f.off = Math.max(0, f.off - dt * 4); f.ov = 0; r.position.y = f.base.y + f.off; (f.out ||= v3()).copy(r.position); continue; }
     /* what the next seconds ask for */
     const T = clamp(2 + sp / 15, 3, 8), up = f.jet ? 40 : 12, acc = f.jet ? 18 : 6; let want = 0, now = 0, hard = 0; f.hx = null;
     for (let t = 0; t <= T + 1e-6; t += 0.25) { const x = f.base.x + f.vel.x * t, z = f.base.z + f.vel.z * t, y = f.base.y + vyP * t, need = flyNeed(f, x, z, bot, false) - y; if (need > want) want = need; if (t <= 1) { if (need > now) now = need; const h = flyHard(f, x, z, bot) - y; if (h > hard) { hard = h; f.hx = [x, z]; } } }
@@ -119,7 +119,7 @@ makeOsprey = flyWrap(makeOsprey, 'osprey'); makeJetMesh = flyWrap(makeJetMesh, '
      ahead for bends and for the end with the deceleration it has; power and braking come in gradually (no step in the pull).
    - o.at: seconds to arrival. The cruise is worked out again every half second from the time left, so it lands within ±2 s
      (the radio and the scenes on the way are timed on it); PROBE FLYARR says by how much.
-   - Bank: from the turn it is about to fly (a quarter second ahead), limited to the bank limit and to a roll rate (o.rollRate, 20°/s).
+   - Bank and nose: from the pull she really feels on the way (heliFeel, 04-vehicle).
    - Heading: along its flight path (a helicopter in forward flight points where it goes); slow, the nose may come round so the door
      faces what it should (S.doorView / see), up to 180° in the hover, 35° at 20 m/s and over.
    - Clear of buildings and ground: it reads the height map along the curve ahead (8 s of flight, 100 m at least) and climbs early
@@ -130,7 +130,7 @@ function flyPath(H, pts, o = {}) {
   for (let i = 0; i < N; i++) { const u = Math.min(1, (i * ST) / L), p = cur.getPointAt(u), t = cur.getTangentAt(Math.min(0.999, u)); X[i] = p.x; Y[i] = p.y; Z[i] = p.z; HD[i] = Math.hypot(t.x, t.z) < 0.4 ? NaN : Math.atan2(-t.x, -t.z); }
   for (let i = 0; i < N; i++) { const a = HD[Math.max(0, i - 2)], b = HD[Math.min(N - 1, i + 2)]; K[i] = isNaN(a) || isNaN(b) ? 0 : angDiff(a, b) / (ST * (Math.min(N - 1, i + 2) - Math.max(0, i - 2)) || 1); }
   { let see = null, j = 0; for (let i = 0; i < pts.length; i++) { const q = pts[i]; let bi = 0, bd = 1e18; for (let s = j; s < N; s++) { const d = (X[s] - P0[i].x) ** 2 + (Z[s] - P0[i].z) ** 2 + (Y[s] - P0[i].y) ** 2; if (d < bd) { bd = d; bi = s; } } j = bi; if (!q.isVector3 && 'see' in q) see = q.see; for (let s = bi; s < N; s++) SEE[s] = see; } }
-  const g = 9.8, bank = (o.bank ?? 30) * Math.PI / 180, aLat = g * Math.tan(bank), acc = o.acc || 5, dec = o.dec || 4, rollRate = (o.rollRate ?? 20) * Math.PI / 180, endV = o.endSpeed || 0.6;
+  const g = 9.8, bank = (o.bank ?? 30) * Math.PI / 180, aLat = g * Math.tan(bank), acc = o.acc || 5, dec = o.dec || 4, endV = o.endSpeed || 0.6;
   /* the fastest it may be at each sample: bends at the bank limit, and every bend and the end braked for ahead of time */
   const prof = (cruise) => { for (let i = 0; i < N; i++) VL[i] = Math.min(cruise, K[i] > 1e-5 ? Math.sqrt(aLat / K[i]) : 1e9); VL[N - 1] = Math.min(VL[N - 1], endV);
     if (o.slow) for (let i = 0; i < N; i++) if (L - i * ST < o.slow[0]) VL[i] = Math.min(VL[i], o.slow[1]);
@@ -138,9 +138,11 @@ function flyPath(H, pts, o = {}) {
   const tGo = (i0, sp0) => { let t = 0, v = sp0; for (let i = i0; i < N - 1; i++) { const vt = VL[i + 1]; const vn = vt > v ? Math.min(vt, Math.sqrt(v * v + 2 * acc * 0.7 * ST)) : vt; t += ST / Math.max(0.5, (v + vn) / 2); v = vn; } return t; };
   let cruise = o.speed || 38; prof(cruise);
   const f = H.root.userData.fly; if (f) flyBoxes(f);
-  let u = 0, sp = H.sp || 0, done = false, retime = 0, lift = H.lift || 0, liftV = H.liftV || 0, clearT = H.liftClr || 0, aR = 0, y0off = null, x0off = 0, z0off = 0, vCap = 1e9; const t0 = G.time, tArr = o.at ? t0 + o.at : null; H.flying = true;
+  let u = 0, sp = H.sp || 0, done = false, retime = 0, lift = H.lift || 0, liftV = H.liftV || 0, clearT = H.liftClr || 0, y0off = null, x0off = 0, z0off = 0, vCap = 1e9; const t0 = G.time, tArr = o.at ? t0 + o.at : null; H.flying = true;
   const fid = H.flyId = (H.flyId || 0) + 1; /* a newer route for the same aircraft takes over from this one (flyAuto replans) */
   const at = (s) => Math.min(N - 1, Math.max(0, s / ST)), lerpA = (A, s) => { const x = at(s), i = Math.floor(x), k = x - i; return i >= N - 1 ? A[N - 1] : A[i] + (A[i + 1] - A[i]) * k; };
+  /* along the samples without a kink at each (what she feels is measured off this: a kink every 3 m is a kick) */
+  const bendA = (A, s) => { const x = at(s), i = Math.min(N - 2, Math.floor(x)), k = x - i, a = A[Math.max(0, i - 1)], b = A[i], c = A[i + 1], d = A[Math.min(N - 1, i + 2)]; return b + 0.5 * k * (c - a + k * (2 * a - 5 * b + 4 * c - d + k * (3 * (b - c) + d - a))); };
   /* the height it flies: the route's height averaged over a stretch that grows with speed (2.5 s of flight, up to 120 m either side),
      so the faster it goes the longer and gentler every climb and descent is (2026-12-17 user) */
   const ySm = (s) => { const D = Math.min(120, sp * 2.5); if (D < 3) return lerpA(Y, s); let a = 0; for (const [k, w] of FLY_YW) a += w * lerpA(Y, clamp(s + k * D, 0, L)); return a; };
@@ -153,8 +155,6 @@ function flyPath(H, pts, o = {}) {
     if (tArr && (retime -= dt) <= 0) { retime = 0.5; const R = tArr - G.time; if (R > 1) { let lo = 8, hi = o.maxSpeed || 60; for (let it = 0; it < 14; it++) { const c = (lo + hi) / 2; prof(c); if (tGo(i0, sp) > R) lo = c; else hi = c; } cruise = hi; prof(cruise); } }
     const vmax = Math.min(lerpA(VL, u), Math.sqrt(Math.max(0, 2 * dec * 0.75 * Math.max(0, left - sp * 0.6))) + endV, H.vCap || 1e9);
     const aCmd = clamp((vmax - sp) * 0.9, -dec, acc); H.acc = damp(H.acc || 0, aCmd, 1.8, dt); sp = Math.max(0.4, sp + H.acc * dt); u = Math.min(L, u + sp * dt); H.sp = sp;
-    /* the bank it should have for the bend a quarter second ahead, held to the bank limit and the roll rate */
-    { const k = lerpA(K, Math.min(L, u + sp * 0.25)), want = clamp(-sp * sp * k, -aLat, aLat), lim = g * rollRate * dt; aR += clamp(want - aR, -lim, lim); }
     /* clear of what stands ahead on the curve */
     H.vCap = damp(H.vCap || 60, vCap, vCap < (H.vCap || 60) ? 6 : 0.5, dt); vCap = 1e9;
     if (f && o.free && left < o.free) { lift = Math.max(0, lift - 2.5 * dt); H.lift = lift; H.liftV = liftV = 0; } /* the last stretch down to a spot among buildings: flown by the route as laid */
@@ -162,7 +162,7 @@ function flyPath(H, pts, o = {}) {
       if (need > lift + 0.01) { clearT = 0; const vT = Math.min(10, Math.sqrt(2 * 4 * (need - lift)) + 0.3); liftV = Math.min(vT, liftV + 4 * dt); }
       else { clearT += dt; liftV = clearT > 4 && lift > need ? Math.max(-3, liftV - 2 * dt) : Math.max(0, liftV - 4 * dt); }
       lift = Math.max(need > lift ? lift : 0, lift + liftV * dt); if (lift < 0) lift = 0; H.lift = lift; H.liftV = liftV; H.liftClr = clearT; } /* carried on to the next route (flyAuto replans every second or so) */
-    const e0 = Math.exp(-(G.time - t0) / 0.9), p = v3(lerpA(X, u) + x0off * e0, ySm(u) + lift + y0off * e0, lerpA(Z, u) + z0off * e0);
+    const e0 = Math.exp(-(G.time - t0) / 0.9), p = v3(bendA(X, u) + x0off * e0, ySm(u) + lift + y0off * e0, bendA(Z, u) + z0off * e0);
     /* heading: where it flies; slow, it may come round toward what the door should face */
     let want = lerpA(HD, u); if (isNaN(want)) want = H.yaw; const see = H.doorT !== undefined && H.doorT !== null ? H.doorT : SEE[Math.min(N - 1, Math.round(at(u)))];
     if (see) { const q = typeof see === 'function' ? see() : see; if (q) { const dy = angDiff(want, Math.atan2(-(q.x - p.x), -(q.z - p.z)) - Math.PI / 2), mx = lerp(Math.PI, 0.6, clamp(sp / 20, 0, 1)); want += clamp(dy, -mx, mx); } }
@@ -177,7 +177,7 @@ function flyPath(H, pts, o = {}) {
       H.rollAdd = U.roll * Math.sin(k * Math.PI * 3) * (1 - k); let dr = U.drop * Math.sin(Math.PI * Math.min(1, k * 1.15)); if (f) dr = Math.min(dr, Math.max(0, p.y - flyHard(f, p.x, p.z, flyBottom(f)) - 2)); p.y -= dr;
       if (k >= 1) { H.upset = null; H.rollAdd = 0; } }
     else { H.yawRate = damp(H.yawRate, rate, 3.2, dt); H.yaw += H.yawRate * dt; }
-    H.attIn = { aF: H.acc, aR: aR + wv.ac, vF: sp }; H.pitchBias = damp(H.pitchBias || 0, clamp(liftV * 0.012, 0, 0.1), 2, dt);
+    H.pitchBias = damp(H.pitchBias || 0, clamp(liftV * 0.012, 0, 0.1), 2, dt);
     H.vel.subVectors(p, H.cp || H.pos).divideScalar(Math.max(dt, 1e-4)); (H.pose || m7HeliPose)(H, p, dt);
     if (u >= L - 0.05) { done = true; H.flying = false; if (tArr) console.log('PROBE FLYARR ' + (G.mission ? G.mission.id : '?') + ' asked ' + o.at.toFixed(1) + ' s, took ' + (G.time - t0).toFixed(1) + ' s (' + (G.time - tArr >= 0 ? '+' : '') + (G.time - tArr).toFixed(1) + ')'); res(); return !o.hold; }
   }));
@@ -247,9 +247,8 @@ function flyAuto(H, F, o = {}) {
     let wy = H.yaw; if (F.face) wy = Math.atan2(-(F.face.x - hp.x), -(F.face.z - hp.z)) - Math.PI / 2; else if (F.yaw != null) wy = F.yaw; else if (hs > 6) wy = Math.atan2(-hv.x, -hv.z);
     if (kT > 0 && dd > 2) wy += angDiff(wy, Math.atan2(-gx, -gz)) * kT;
     const tr = Math.min(F.turn || 0.9, 0.45); yawRate = haSpring(F.ys || (F.ys = { x: yawRate, v: 0 }), clamp(angDiff(H.yaw, wy) * 1.8, -tr, tr), 3.0, 0.8, dt); H.yaw += yawRate * dt; H.yawRate = yawRate;
-    const p = tmp.copy(hp), wv = flyWeave(H, dt, hs, hs > 3 ? Math.atan2(-hv.x, -hv.z) : H.yaw, p, f, 1);
-    const fx = -Math.sin(H.yaw), fz = -Math.cos(H.yaw), rx = Math.cos(H.yaw), rz = -Math.sin(H.yaw), vF = hv.x * fx + hv.z * fz;
-    H.attIn = { aF: aS.x * fx + aS.z * fz, aR: aS.x * rx + aS.z * rz - vF * yawRate * 0.3 + wv.ac, vF }; H.sp = hs; H.acc = H.attIn.aF; H.vel.set(hv.x, vy, hv.z);
+    const p = tmp.copy(hp); flyWeave(H, dt, hs, hs > 3 ? Math.atan2(-hv.x, -hv.z) : H.yaw, p, f, 1);
+    H.sp = hs; H.acc = -aS.x * Math.sin(H.yaw) - aS.z * Math.cos(H.yaw); H.vel.set(hv.x, vy, hv.z);
     pose(H, p.clone(), dt); };
   G.updaters.push((dt) => {
     if (G.token !== tok || !H.alive) { H.flyId = (H.flyId || 0) + 1; return true; } if (dt <= 0 || G.mode !== 'play') return;
@@ -266,15 +265,11 @@ function flyAuto(H, F, o = {}) {
   });
 }
 /* the pose of a hand-flown Vehicle helicopter (flyPath / flyAuto give it the point and what it is doing): its heavy-airframe attitude
-   (heliAtt), its own small drift and bob (H.fwA), set on the model; H.onPose runs after (the ride's view) */
+   (heliFeel), set on the model; H.onPose runs after (the ride's view) */
 function flyVehPose(H, p, dt) {
-  const r = H.m.root; H.cp = (H.cp || v3()).copy(p); const fx = -Math.sin(H.yaw), fz = -Math.cos(H.yaw), inp = H.attIn; H.attIn = null; let aF = 0, aR = 0, vF = 0;
-  if (inp) ({ aF, aR, vF } = inp); else if (H.pv0 && dt > 0) { const v = p.clone().sub(H.pv0).divideScalar(dt); vF = v.x * fx + v.z * fz; aF = -vF * 1.2; aR = -(v.x * -fz + v.z * fx) * 1.2; } (H.pv0 || (H.pv0 = v3())).copy(p);
-  const aboard = !!(P.ride && P.ride.obj === r), firing = aboard && G.time - (G.pShotT ?? -9) < 0.5, dn = !!H.down;
-  const att = heliAtt(H.att || (H.att = {}), dt, dn ? 0 : aF, dn ? 0 : aR, dn ? 0 : vF, { rcap: firing ? 25 : 35, calm: dn ? 0 : aboard ? 0.5 : 1 });
-  H.pitch = att.pitch + (H.pitchBias || 0); H.roll = att.roll + (H.rollAdd || 0);
-  const w = H.fw || (H.fw = { f: [rand(0.25, 0.5), rand(0.6, 1.1)], p: [rand(0, 6.3), rand(0, 6.3)], a: H.fwA || [0.6, 0.35] }), k = dn ? 0 : aboard ? 0.3 : 1, t = G.time, lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k, up = Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
-  H.pos.copy(p); r.position.set(p.x + Math.cos(H.yaw) * lat, p.y + up + (dn ? 0 : att.dy), p.z - Math.sin(H.yaw) * lat); r.rotation.set(H.pitch, H.yaw, H.roll);
+  const r = H.m.root; H.cp = (H.cp || v3()).copy(p); const aboard = !!(P.ride && P.ride.obj === r), firing = aboard && G.time - (G.pShotT ?? -9) < 0.5, dn = !!H.down;
+  const A = heliFeel(H, p, dt, { calm: aboard ? 0.75 : 1, down: dn, rcap: firing ? 25 : 28 }); H.pitch = A.pitch + (H.pitchBias || 0); H.roll = A.roll + (H.rollAdd || 0);
+  H.pos.copy(p); r.position.set(p.x + Math.cos(H.yaw) * A.lat, p.y + A.dy, p.z - Math.sin(H.yaw) * A.lat); r.rotation.set(H.pitch, H.yaw, H.roll);
   if (H.onPose) H.onPose(dt);
 }
 /* a way between a and b at height alt among what stands as high (9-4 step 7-2): a search over a 15 m grid (cells whose tallest

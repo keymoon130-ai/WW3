@@ -66,12 +66,12 @@ function wfInSnow(g) {
   const w = WF, L = w.lights[0], o = L && L.o; if (!L || w.over || !wfReal() || G.phaseI > 0 || Math.abs(g.a.pos.x - o.x) > o.A + L.r - 0.6) return; w.lain = w.lain || [];
   if (w.alarm && w.alarm.g === g && !w.lain.length) { w.S.later(1.1, () => WF === w && !w.over && subtitle('로페즈 중위', '(속삭임) …눈이 덮어 주길 빌어. 다음은 없어.', 2.6)); return; }
   w.lain.push(g.a.pos.clone()); if (w.lain.length > 1) return; let on = 0;
-  w.S.later(1.2, () => WF === w && !w.over && op0(L) && subtitle('로페즈 중위', '(속삭임) 빛이 오면 시체가 보여. 탐조등부터 꺼!', 3));
+  w.S.later(1.2, () => WF === w && !w.over && op0(L) && subtitle('로페즈 중위', '(속삭임) 교신 중이던 놈들이야…! 빛까지 오면 끝이다.', 3));
   G.updaters.push((dt) => { if (WF !== w || w.over || w.downSeen || !op0(L) || G.phaseI > 1) { L.lure = undefined; return true; } L.lure = w.lain[0].z; if (w.hunt || w.black) return;
     const b = w.lain.find((q) => Math.hypot(L.c.x - q.x, L.c.z - q.z) < L.r * 0.95); on = b ? on + dt : 0; if (on > 0.3) wfLit(L, b); });
 }
 function wfLit(L, b) {
-  const w = WF, S = w.S; w.downSeen = true; w.failLine = '탐조등이 쓰러진 순찰병을 비췄어요. 빛이 안 닿는 곳에 갈 때까지 기다렸다가 쏘세요.'; L.hunt = { t: 0, mv: 0, on: 0, x: b.x, z: b.z, body: true }; w.hunt = L; wfHeart(true);
+  const w = WF, S = w.S; w.downSeen = true; w.failLine = '탐조등이 쓰러진 순찰병을 비췄어요. “교신 끝”이라고 하고 담배를 피우러 갈 때까지 기다렸다가 쏘세요.'; L.hunt = { t: 0, mv: 0, on: 0, x: b.x, z: b.z, body: true }; w.hunt = L; wfHeart(true);
   S.later(1.1, () => { if (WF !== w || w.over) return; subtitle(WF_RU, '저기 누가 쓰러져 있다! 순찰이 당했다!', 2.2); SFX.shout(L.head.position); });
   S.later(3.1, () => { if (WF === w && !w.over) wfBust(null, L); });
 }
@@ -89,20 +89,21 @@ function wfHuntTick(L, dt) {
 }
 function wfHuntEnd(L) { L.hunt = null; WF.hunt = null; L.op.a.sus = 0; if (!WF.alarm && !WF.over) wfHeart(false); }
 /* ================= too late ================= */
-async function wfBust(g, L) {
-  if (WF.over) return; const S = WF.S, w = WF; WF.over = true; S.obj(''); G.objPos = null; S.obj = S.hint = () => {}; /* the run goes on under it for these seconds: it says nothing more */ document.body.classList.add('caught'); P.noFire = true; K.Space = false; const T = g && wfUnder(P.pos), at = P.pos, kind = T && T.u < 0.1 && Math.hypot(g.a.pos.x - at.x, g.a.pos.z - at.z) < (WF.downSeen ? 18 : 8) ? 'truck' : at.z > 57 && G.phaseI === 0 ? 'snow' : G.phaseI < 3 || at.x < -12.3 ? 'yard' : at.x > 21.6 && at.z > -47.2 && at.z < -30.8 ? 'door' : 'hall';
+async function wfBust(g, L, how) {
+  if (WF.over) return; const S = WF.S, w = WF; WF.over = true; S.obj(''); G.objPos = null; S.obj = S.hint = () => {}; /* the run goes on under it for these seconds: it says nothing more */ document.body.classList.add('caught'); P.noFire = true; K.Space = false; const T = g && wfUnder(P.pos), at = P.pos, kind = how || (T && T.u < 0.1 && Math.hypot(g.a.pos.x - at.x, g.a.pos.z - at.z) < (WF.downSeen ? 18 : 8) ? 'truck' : at.z > 57 && G.phaseI === 0 ? 'snow' : G.phaseI < 3 || at.x < -12.3 ? 'yard' : at.x > 21.6 && at.z > -47.2 && at.z < -30.8 ? 'door' : 'hall');
   const key = kind + G.phaseI, short = !!WF_SEEN[key]; WF_SEEN[key] = true; const E = { S: { ...S }, short, done: false }; S.wait = S.until = S.say = S.use = S.reach = S.tween = () => new Promise(() => {}); /* and it goes no further: whoever was in the middle of a line stops there */
   hint('<kbd>Space</kbd> 넘기기', 6); G.updaters.push(() => { if (WF !== w || E.done) return true; if (K.Space) { E.done = true; wfBustEnd(E); return true; } });
-  if (kind === 'snow') await wfEndSnow(E, g, L || w.lights[0]); else if (kind === 'truck') await wfEndTruck(E, g, T); else await (kind === 'yard' ? wfEndYard : kind === 'hall' ? wfEndHall : wfEndDoor)(E, g);
+  if (kind === 'rush') await wfEndRush(E); else if (kind === 'snow') await wfEndSnow(E, g, L || w.lights[0]); else if (kind === 'truck') await wfEndTruck(E, g, T); else await (kind === 'yard' ? wfEndYard : kind === 'hall' ? wfEndHall : wfEndDoor)(E, g);
   if (!E.done) { E.done = true; wfBustEnd(E); }
 }
 function wfBustEnd(E) { document.body.classList.remove('caught'); duckSfx(1, 0.3); if (WF) WF.deaf = false; hud.hint.classList.remove('on'); G.lookAt = null; G.rideRoll = 0; { const q = hud.white; q.style.transition = 'opacity .5s'; q.style.opacity = 0; } if (E.v) E.v.stop(0.4); E.S.fail(WF && WF.failLine || '발각됐습니다.'); }
 const wfBlack = (sec) => { const f = $('fade'); f.style.transition = `opacity ${sec}s`; f.style.opacity = 1; };
+function wfWail(E) { const w = WF; const at = v3(20, 12, -36), v = E.v = airVoice('base-siren', { ref: 60, wet: 0.4, gain: 0.9 }); if (v) G.updaters.push(() => { if (v.dead) return true; if (WF !== w || G.mode === 'menu') { v.stop(0.2); return true; } v.at(at); }); else if (AU.ctx) for (let t = 0; t < 6; t += 3) tone({ t, dur: 3, f: 300, f2: 450, type: 'triangle', gain: 0.1, att: 0.5, wet: 0.6 }); }
 /* the snow: the light on us, the siren, and a belt of tracer from the tower that walks in over the field */
 async function wfEndSnow(E, g, L) {
   const S = E.S, w = WF, H = L.head.position, from = v3(), live = () => WF === w && !E.done; if (!L.hunt) { L.hunt = { t: 0.4, mv: 0, on: 0, x: P.pos.x, z: P.pos.z }; WF.hunt = L; } if (E.short) L.hk = Math.max(L.hk || 0, 0.8);
   L.hot = 1; wfHeart(false); subtitle(WF_RU, g ? '눈밭에 침입자! 비춰! 쏴!' : w.downSeen ? '저기 또 있다! 움직인다! 쏴!' : '움직였다! 사람이다! 쏴!', 1.8); if (g) SFX.shout(g.a.pos); await S.wait(E.short ? 0.1 : 0.75); if (!live()) return;
-  { const at = v3(20, 12, -36), v = E.v = airVoice('base-siren', { ref: 60, wet: 0.4, gain: 0.9 }); if (v) G.updaters.push(() => { if (v.dead) return true; if (WF !== w || G.mode === 'menu') { v.stop(0.2); return true; } v.at(at); }); else if (AU.ctx) for (let t = 0; t < 6; t += 3) tone({ t, dur: 3, f: 300, f2: 450, type: 'triangle', gain: 0.1, att: 0.5, wet: 0.6 }); }
+  wfWail(E);
   if (!E.short) { await S.wait(0.55); if (!live()) return; subtitle('로페즈 중위', '들켰다! 흩어져!', 1.6); } for (const q of Object.values(w.mates)) { q.sig = null; const s = q.a.pos.x < P.pos.x ? -1 : 1; wfGo(q, [[q.a.pos.x + s * 5, q.a.pos.z + 5, { prone: false, sp: 4 }], [q.a.pos.x + s * 14, q.a.pos.z + 20, { sp: 4.4 }]], { wait: 99 }); }
   /* ten rounds a second; every one falls a little nearer, the last ones do not fall short */
   const N = E.short ? 13 : 27, dir = v3(H.x - P.pos.x, 0, H.z - P.pos.z).normalize(), side = v3(dir.z, 0, -dir.x), d0 = E.short ? 6 : 15; from.copy(H).add(v3(0.5, -0.45, 0.3)); let n = 0;
@@ -166,6 +167,12 @@ function wfGunman(x, z, pts, o = {}) {
 function wfClick(p, g = 1) { if (!AU.ctx) return; const s = spatial(p, 12); noiseBurst({ dur: 0.03, f: 3400, type: 'bandpass', q: 4, gain: 0.55 * g * Math.max(0.3, s.g), pan: s.pan, wet: 0.35 }); }
 /* our two: nothing to be done; the muzzles go down, the hands come up */
 function wfYield(w) { const a = w.a; w.path = null; w.sig = null; w.aim = null; let t = 0; w.fix = (q, dt) => { const f = w.f; t += dt; if (!w.dl) { w.dl = true; wfTake(f); } f.v = 0; f.rate = 4; f.hands = 5; f.yaw = a.yaw; f.p.copy(a.pos); f.q = w.prone ? { rx: -1.47, up: 0.19, hx: 0.7 } : { ...DLP.knee, tx: -0.02, hx: -0.05 }; if (!w.prone) { f.L = t > 0.45 ? [-0.34, 0.72, -0.12] : [-0.24, 0.2, -0.3]; f.R = t > 0.6 ? [0.35, 0.7, -0.1] : [0.24, 0.2, -0.3]; wfGun(f, [0.05, 0.05, -0.2], [-1.35, 0, 0.35], dt); } dlPose(f, dt); }; }
+/* everybody who has us in his sights fires at once; who(): the men doing it. We go down over T seconds */
+async function wfVolley(E, who, T, live) {
+  let n = 0, tn = 0; const t1 = G.time; let sees = who(); wfPin(); await new Promise((res) => { G.updaters.push((dt) => { if (!live()) { res(); return true; } const u = (G.time - t1) / T; if (u >= 1) { res(); return true; } P.crouchOn = u > 0.35; G.rideRoll = 0.3 * smooth(clamp((u - 0.3) / 0.7, 0, 1)); if ((tn -= dt) > 0 || !sees.length) return; tn = 0.028; if (n % 8 === 7) { const q = who(); if (q.length) sees = q; } const m = sees[n % sees.length], from = v3(); (m.a.m.muzzle || m.a.m.root).getWorldPosition(from); const e = P.eyePos, hit = n % 8 === 5, to = hit ? e.clone().add(v3(0, -0.25, 0)) : v3(e.x + rand(-0.9, 0.9), e.y + rand(-0.8, 0.4), e.z + rand(-0.9, 0.9)); m.kick = 1;
+      const d = to.clone().sub(from).normalize(); tracer(from, hit ? to : to.clone().addScaledVector(d, 5), [1, 0.6, 0.32], 190); FX.muzzle(from, d, 1.2); SFX.shot(n % 3 ? 'enemy' : 'mg', from); if (!hit) { const q = v3(to.x + d.x * 1.4, 0, to.z + d.z * 1.4); q.y = G.groundAt(q.x, q.z); for (let i = 0; i < 4; i++) particle({ x: q.x, y: q.y + 0.04, z: q.z, vx: rand(-0.8, 0.8), vy: rand(1.4, 3.6), vz: rand(-0.8, 0.8), life: 0.6, size: 0.1, size1: 0.5, alpha: 0.55, grav: 7, color: [0.82, 0.86, 0.94] }); }
+      else { P.hp = Math.max(42, P.hp - 16); P.lastHit = G.time; SFX.hurt(40, false, from); dmgIndicator(from); P.punchP += rand(-0.02, 0.12); P.punchY += rand(-0.14, 0.14); G.shake = 0.9; if (u > 0.45) scrFx(9 * u, 0.4, 0.75, 0.1); } n++; if (u > 0.72 && !E.blk) { E.blk = 1; wfBlack(0.3); } }); });
+}
 /* the yard: the lamps come on bank after bank until there is no dark left to be in, boots from every side, one breath, and the whole ring fires */
 async function wfEndYard(E, g) {
   const S = E.S, w = WF, sh = E.short, live = () => WF === w && !E.done, L = w.lights[0], p0 = P.pos.clone(); P.locked = true; const back = w.black;
@@ -181,9 +188,7 @@ async function wfEndYard(E, g) {
   /* they arrive one by one: a lamp in the face, a voice from another side each time */
   const cry = ['움직이지 마!', '손 들어! 손!', '셋이다! 세 놈이야!', '총 버려!']; let c = 0; const t0 = G.time; for (const m of men) m.said = false; await S.until(() => { if (!live()) return true; for (const m of men) if (!m.said && m.there()) { m.said = true; m.on = true; wfClick(m.a.pos); SFX.shout(m.a.pos); if (c < cry.length && !(c % 2 && sh)) subtitle(WF_RU, cry[c], 1.3); c++; } return men.every((m) => m.said) || G.time - t0 > (sh ? 0.3 : 3.4); }); if (!live()) return; for (const q of mates) wfYield(q);
   if (!sh) { await S.wait(0.5); if (!live()) return; wfHeart(true); await S.wait(1.35); if (!live()) return; subtitle('러시아 장교', '…쏴.', 1); await S.wait(0.75); if (!live()) return; wfHeart(false); }
-  let n = 0, tn = 0; const T = sh ? 0.7 : 1.35, t1 = G.time, sees = men.filter((m) => m.there() || hasLOS(m.a.chest(v3()), P.eyePos)); wfPin(); await new Promise((res) => { G.updaters.push((dt) => { if (!live()) { res(); return true; } const u = (G.time - t1) / T; if (u >= 1) { res(); return true; } P.crouchOn = u > 0.35; G.rideRoll = 0.3 * smooth(clamp((u - 0.3) / 0.7, 0, 1)); if ((tn -= dt) > 0 || !sees.length) return; tn = 0.028; const m = sees[n % sees.length], from = v3(); (m.a.m.muzzle || m.a.m.root).getWorldPosition(from); const e = P.eyePos, hit = n % 8 === 5, to = hit ? e.clone().add(v3(0, -0.25, 0)) : v3(e.x + rand(-0.9, 0.9), e.y + rand(-0.8, 0.4), e.z + rand(-0.9, 0.9)); m.kick = 1;
-      const d = to.clone().sub(from).normalize(); tracer(from, hit ? to : to.clone().addScaledVector(d, 5), [1, 0.6, 0.32], 190); FX.muzzle(from, d, 1.2); SFX.shot(n % 3 ? 'enemy' : 'mg', from); if (!hit) { const q = v3(to.x + d.x * 1.4, 0, to.z + d.z * 1.4); q.y = G.groundAt(q.x, q.z); for (let i = 0; i < 4; i++) particle({ x: q.x, y: q.y + 0.04, z: q.z, vx: rand(-0.8, 0.8), vy: rand(1.4, 3.6), vz: rand(-0.8, 0.8), life: 0.6, size: 0.1, size1: 0.5, alpha: 0.55, grav: 7, color: [0.82, 0.86, 0.94] }); }
-      else { P.hp = Math.max(42, P.hp - 16); P.lastHit = G.time; SFX.hurt(40, false, from); dmgIndicator(from); P.punchP += rand(-0.02, 0.12); P.punchY += rand(-0.14, 0.14); G.shake = 0.9; if (u > 0.45) scrFx(9 * u, 0.4, 0.75, 0.1); } n++; if (u > 0.72 && !E.blk) { E.blk = 1; wfBlack(0.3); } }); });
+  const gs = men.filter((m) => m.there() || hasLOS(m.a.chest(v3()), P.eyePos)); await wfVolley(E, () => gs, sh ? 0.7 : 1.35, live);
   if (!live()) return; if (!E.blk) wfBlack(0.2); wfHeart(false); if (AU.ctx) for (let i = 0; i < 3; i++) S.later(0.25 + i * 0.16, () => SFX.shot('enemy', p0.clone().add(v3(6, 1, 5)))); await S.wait(sh ? 0.4 : 1.1);
 }
 /* a shaft from a torch to our face */

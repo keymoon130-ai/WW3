@@ -181,9 +181,9 @@ function m10Air(S, z0) {
   const C = m10DoorCabin(H); let GUN = null;
   const F = G.m10Fly = { mode: 'follow', side: 28, alt: 30, /* 2026-12-17: 16 m / 26 m was too close over the column to see anything (user); the old place, only nearer the bridge over the river (below) */ tgt: H.pos.clone().setY(0), face: null, yaw: null, vmax: 24, acc: 6, turn: 0.9, land: false };
   /* flown by the shared autopilot (07d-flight flyAuto, 9-4 step 7-2): this script only says where to be, how high, how fast and what the door looks at */
-  H.root = H.m.root; H.pose = flyVehPose; H.fwA = [0, 0]; H.cp = H.pos.clone();
+  H.root = H.m.root; H.pose = flyVehPose; H.cp = H.pos.clone();
   G.heliT = { z: z0, follow: true, alt: 30, x: 0 }; G.m11H = H; G.m10C = C;
-  let rivS = 0, rivLook = 0; const rivFace = v3(); let lastYaw = H.yaw, lastRoll = 0, lastPitch = 0, voice = null; const tok = G.token;
+  let rivS = 0, rivLook = 0; const rivFace = v3(); let lastYaw = H.yaw, voice = null; const tok = G.token;
   G.updaters.push((dt) => {
     if (G.token !== tok || G.mode === 'menu') { if (voice) voice.stop(); G.rideRoll = 0; G.rideFar = 0; G.rideMiss = false; return true; }
     if (!H.alive || dt <= 0 || G.mode !== 'play') return;
@@ -195,13 +195,9 @@ function m10Air(S, z0) {
     if (rivS > 0.3 && !rivLook && P.ride && P.ride.obj === H.m.root) rivLook = G.time; if (rivLook && G.time - rivLook < 2.4) P.pitch = damp(P.pitch, -0.05, 1.8, dt); /* the gunner lifts his eyes to the river as it opens up */
     H.rollAdd = (T.roll || 0) * 0.5; const riding = P.ride && P.ride.obj === H.m.root;
   });
-  /* the view goes round with the cabin: yaw, and the aircraft's roll and pitch as the gunner feels them where he is looking */
-  H.onPose = () => { const riding = P.ride && P.ride.obj === H.m.root;
-    if (riding) { const rel = angDiff(H.yaw, P.yaw), s = Math.sin(rel), c = Math.cos(rel);
-      P.yaw += angDiff(lastYaw, H.yaw); P.pitch += -(H.roll - lastRoll) * s * 0.4 + (H.pitch - lastPitch) * c * 0.5; /* the gunner's eye holds the horizon: about 40% of the cabin's roll and half its nose reach the view */
-      P.yawLim = [H.yaw + Math.PI / 2, 1.0]; P.pitch = clamp(P.pitch, -1.25, 0.4); G.rideRoll = H.roll * c * 0.4 + H.pitch * s * 0.5;
-      G.extMuzzle = () => GUN.muz.getWorldPosition(v3()); } else G.rideRoll = 0;
-    lastYaw = H.yaw; lastRoll = H.roll; lastPitch = H.pitch; };
+  /* the view goes round and leans with the cabin, as at Goseong */
+  H.root.userData.m7heli = true;
+  H.onPose = () => { if (P.ride && P.ride.obj === H.m.root) { P.yaw += angDiff(lastYaw, H.yaw); P.yawLim = [H.yaw + Math.PI / 2, 1.0]; P.pitch = clamp(P.pitch, -1.25, 0.4); heliView(H.pitch, H.yaw, H.roll); G.extMuzzle = () => GUN.muz.getWorldPosition(v3()); } else if (G.camTilt && !P.ride) G.camTilt = null; lastYaw = H.yaw; };
   flyAuto(H, F, { around: true });
   P.ride = { obj: H.m.root, off: C.seat, frame: true, vel: H.vel }; /* vel: the grenade's sight allows for our own speed */ P.yaw = H.yaw + Math.PI / 2; P.pitch = -0.12; P.noFire = false;
   GUN = doorAGL(H.m.root); /* the K4 on its door mount (shared with 남쪽으로's 수리온) */
@@ -624,7 +620,7 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of �
 function m10Escorts(z0) {
   const tok = G.token, E = [[-62, 23, 18, 0.9, 0.31], [-104, 33, -26, 0.6, 0.23]].map(([d, alt, lead, lag, f], i) => {
     const v = new Vehicle('heli', d, z0 + 40 + lead, { team: 'ally', armed: false, invuln: true, speed: 0, manual: true, bob: false }); v.m.root.rotation.order = 'YXZ';
-    v.pos.y = alt; v.root = v.m.root; v.root.userData.role = 'escort'; v.pose = flyVehPose; v.cp = v.pos.clone(); v.fwA = [rand(0.8, 2), rand(0.4, 0.9)]; /* flown by the shared autopilot like ours, each with its own drift */
+    v.pos.y = alt; v.root = v.m.root; v.root.userData.role = 'escort'; v.pose = flyVehPose; v.cp = v.pos.clone(); /* flown by the shared autopilot like ours, each with its own drift */
     const F = { tgt: v.pos.clone().setY(0), alt, vmax: 30, acc: 4, turn: 0.7, face: null, yaw: null }; flyAuto(v, F, { around: true });
     return { v, F, d, alt, lead, lag, f, ph: rand(0, TAU), i }; });
   G.updaters.push(() => {

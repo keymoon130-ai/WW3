@@ -827,14 +827,14 @@ defMission({
         for (const [x, z, r] of [[-13.6, -1870, 0.2], [13.6, -1890, -0.2], [-13.6, -1910, 2.95], [13.6, -1920, 2.95]] /* on the shoulders: a car is life-size, and its box must stay out of the way of the column after us */) carProp(x, z, r, 0x4a5560, true, Math.random() < 0.5);
         for (const [x, z] of [[-13.8, -1884], [13.9, -1858], [-14.2, -1918]]) sandbags(x, z, 3.4, Math.PI / 2);
         for (let i = 0; i < 14; i++) { const s = i % 2 ? 1 : -1, z = rand(-1855, -1935); enemy(i % 5 === 4 ? s * rand(0.8, 1.6) : s * rand(11.6, 15.2), z, { tag: 'tz', view: 150, crouch: Math.random() < 0.6, hold: true, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' }); }
-        const heli = new Vehicle('aheli', 60, -1990, { y: 40, armed: true, target: 'veh', hp: 99999 }); heli.invuln = true; heli.stopped = true;
-        const hv = { to: v3(14, 26, -1858), look: v3(0, 0, -1745), sp: 14 }; /* flown by hand: it goes where we tell it, nose on what we tell it */
-        G.updaters.push((dt) => { if (!heli.alive || hv.off) return true; const d = v3().subVectors(hv.to, heli.pos), L = d.length(); if (L > 0.3) heli.pos.addScaledVector(d, Math.min(1, hv.sp * dt / L)); heli.pos.y += Math.sin(G.time * 1.3) * 0.01;
-          const want = Math.atan2(-(hv.look.x - heli.pos.x), -(hv.look.z - heli.pos.z)); heli.yaw += angDiff(heli.yaw, want) * Math.min(1, dt * 1.5); heli.m.root.position.copy(heli.pos); heli.m.root.rotation.y = heli.yaw; });
+        const heli = new Vehicle('aheli', 24, -1996, { y: 40, /* in the open over the road: from 60 its way in went through the corner of the 52 m block */ armed: true, target: 'veh', hp: 99999 }); heli.invuln = true; heli.stopped = true;
+        const hv = { to: v3(14, 26, -1858), look: v3(0, 0, -1745), sp: 14, v: v3() }; /* flown by hand: it goes where we tell it, nose on what we tell it */
+        G.updaters.push((dt) => { if (!heli.alive || hv.off) return true; heliGo(heli.pos, hv.v, hv.to, hv.sp, dt, 8);
+          const want = Math.atan2(-(hv.look.x - heli.pos.x), -(hv.look.z - heli.pos.z)); heli.yaw += angDiff(heli.yaw, want) * Math.min(1, dt * 1.5); });
         /* two more of their gunships working over the road ahead, each on its own lazy circuit, nose round onto us now and then */
-        const escorts = [[-26, 34, -1886, 22, 0.35, 0], [32, 42, -1924, 28, -0.27, 2.1]].map(([cx, cy, cz, r, w, ph]) => { const v = new Vehicle('aheli', cx + r, cz, { y: cy, armed: true, target: 'veh', hp: 99999 }); v.invuln = true; v.stopped = true; const o = { v, cx, cy, cz, r, w, ph, on: true };
+        const escorts = [[-26, 34, -1886, 22, 0.35, 0], [16, 42, -1928, 20, -0.27, 2.1]] /* clear of the 52 m block at x 47 */.map(([cx, cy, cz, r, w, ph]) => { const v = new Vehicle('aheli', cx + r, cz, { y: cy, armed: true, target: 'veh', hp: 99999 }); v.invuln = true; v.stopped = true; const o = { v, cx, cy, cz, r, w, ph, on: true };
           G.updaters.push((dt) => { if (!v.alive || !o.on) return true; o.ph += o.w * dt; const x = o.cx + Math.cos(o.ph) * o.r, z = o.cz + Math.sin(o.ph) * o.r * 0.7, y = o.cy + Math.sin(o.ph * 1.7) * 3, want = Math.atan2(-(x - v.pos.x), -(z - v.pos.z));
-            v.pos.set(x, y, z); v.yaw += angDiff(v.yaw, want) * Math.min(1, dt * 2); v.m.root.position.copy(v.pos); v.m.root.rotation.set(0, v.yaw, Math.sign(o.w) * 0.18); }); return o; });
+            v.pos.set(x, y, z); v.yaw += angDiff(v.yaw, want) * Math.min(1, dt * 2); }); return o; });
         await S.reach(GT.crawl[GT.crawl.length - 1], 1.8, '잔해 틈으로 기어 나가라');
         // out at the mouth: still flat on the ground, and that is where we stay while it plays out in front of us
         G.tunStep = 'exit'; crawl.finish(); S.stop(dust); handsSet(null); P.speedMul = 0; P.noFire = false;
@@ -885,7 +885,7 @@ defMission({
         await S.say('한지운 하사', '...뭐야. 누가 쐈어?', { dur: 1.8 });
         // the answer comes over the tunnel behind us: the music, and the army's helicopters in a wave, low over our heads and on up the road
         G.tunStep = 'wave'; const wave = []; duckSfx(0.2, 3); /* the fight goes quiet under what is coming */
-        for (let f = 0; f < 4; f++) S.later(1.4 + f * 0.9, () => { for (let k = 0; k < 4; k++) { const x = -54 + f * 28 + (k % 2) * 7 + rand(-3, 3), y = 20 + k * 5 + (f % 2) * 4 + (f === 3 && k > 1 ? 14 : 0) /* over the 42 m block on that side, not into its wall */, z0 = -1640 - k * 16 - rand(0, 12), attack = (f === 1 || f === 3) && k < 2;
+        for (let f = 0; f < 4; f++) S.later(1.4 + f * 0.9, () => { for (let k = 0; k < 4; k++) { const x = -54 + f * 28 + (k % 2) * 7 + rand(-3, 3), y0 = 20 + k * 5 + (f % 2) * 4 + (f === 3 && k > 1 ? 14 : 0) /* over the 42 m block on that side, not into its wall */, z0 = -1640 - k * 16 - rand(0, 12), attack = (f === 1 || f === 3) && k < 2, top = skyTop(x, z0, 14) + 6; let y = Math.max(y0, top); /* never begun inside a block */
           wave.push(new Vehicle(attack ? 'aheli' : 'heli', x, z0, { team: 'ally', armed: false, invuln: true, y, path: [[x + rand(-6, 6), y, -1900], [x * 0.6 + 70, y + 30, -2500]], speed: rand(20, 25), onArrive: (v) => { if (v.pi >= v.path.length) v.remove(); } })); wave[wave.length - 1].cs = 22; /* slow enough to be seen going over */ /* already at speed: they come over flying, not from a hover */ } });
         /* the music comes in the moment the first of them comes over the wreck into sight above us */
         S.until(() => wave.some((v) => v.pos.z < P.pos.z + 6)).then(() => { const fg = MUSIC.fileGain; MUSIC.fileGain = 1.2; S.music(GI.bgm); MUSIC.fileGain = fg; G.bossMusic = true; G.musicMin = 0.9; S.later(11, () => duckSfx(0.7, 4)); S.later(24, () => duckSfx(1, 4)); /* the music up over a hushed fight, then the guns come back under it */

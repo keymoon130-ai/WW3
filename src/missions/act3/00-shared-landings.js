@@ -68,9 +68,9 @@ function airPass(kind, from, to, o = {}) {
   /* heading and nose attitude set apart (YXZ): lookAt gave an Euler with x = pi on east-west and northbound legs, and overwriting x every frame then flew those upside down */
   const yaw = Math.atan2(-(b.x - a.x), -(b.z - a.z)); m.root.rotation.order = 'YXZ'; m.root.rotation.set(kind === 'osprey' ? 0 : -0.12, yaw, 0); m.root.position.copy(a); G.world.add(m.root); m.root.userData.airPass = true; skyDress(m.root, kind === 'osprey' ? 'big' : 'heli');
   /* flown, not slid along a ruler: each pass weaves gently off the line and back (the ends stay where they were asked for; a gunship on a
-     rocket run holds it straighter), comes in a little slow and opens up to cruise, and its attitude is the heavy airframe's (heliAtt):
-     banked into each bend as it is about to fly it, nose down as it opens up, a dip as it rolls in, never quite still */
-  const rx = Math.cos(yaw), rz = -Math.sin(yaw), A = Math.min(L * 0.02, o.weave ?? rand(3, 7) * (o.rockets ? 0.45 : 1)), lam = rand(650, 1000), phi = rand(0, TAU), att = {}, base = v3();
+     rocket run holds it straighter), comes in a little slow and opens up to cruise, and its attitude is the one all helicopters share (heliFeel):
+     banked by the bend it flies, nose down as it opens up, never quite still */
+  const rx = Math.cos(yaw), rz = -Math.sin(yaw), A = Math.min(L * 0.02, o.weave ?? rand(3, 7) * (o.rockets ? 0.45 : 1)), lam = rand(650, 1000), phi = rand(0, TAU), H = { yaw }, base = v3(), at = v3();
   const off = (s) => { const k = clamp(s / L, 0, 1); return A * Math.sin(Math.PI * k) * Math.sin(TAU * s / lam + phi); }; /* metres to the right of the line, s metres along it */
   /* lifted once, as a whole, clear of what is under it - the width of the weave counted, and 60 m past its end (where it is still
      heading as it leaves; the guard reading ahead there used to shove it up in the last second) */
@@ -83,11 +83,11 @@ function airPass(kind, from, to, o = {}) {
     if (D && D.phase === 0 && s > L * 0.22 && G.mode === 'play') { const pv = m.root.position.clone().project(camera), mp = m.root.position, dc = mp.distanceTo(camera.position), seen = pv.z < 1 && Math.abs(pv.x) < 0.65 && Math.abs(pv.y) < 0.7;
       /* o.beach = [z0, z1]: the missile goes up while she is over that strip on her way in (the surf), so it meets her over the sand; only while we are on the beach */
       if (o.beach ? mp.z > o.beach[0] && mp.z < o.beach[1] && P.pos.z > -60 && dc < 700 : seen && dc < 900) { D.phase = 1; (o.flak ? airFlak : airManpads)(m, D, o, () => { D.phase = 2; D.vel = v3(-Math.sin(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2)), 0, -Math.cos(yaw - Math.atan((off(s + 1) - off(s - 1)) / 2))).multiplyScalar(v); if (o.onHit) o.onHit(); }); } }
-    t += dt; const vc = sp * (0.85 + 0.15 * smooth(clamp(s / (L * 0.25), 0, 1))), aF = dt > 0 ? (vc - v) / dt : 0; v = vc; s += v * dt; const k = Math.min(1, s / L);
-    const la = s + v * 0.25, h = 6, y1 = (off(la + h) - off(la - h)) / (2 * h), y2 = (off(la + h) - 2 * off(la) + off(la - h)) / (h * h), d1 = (off(s + 1) - off(s - 1)) / 2; /* the bend a quarter second ahead, and the heading now */
-    base.lerpVectors(a, b, k); const o2 = heliAtt(att, dt, aF, v * v * y2, v, { calm: 0.8 }), w = off(s);
-    m.root.position.set(base.x + rx * w, base.y + o2.dy + Math.sin(G.time * 1.1 + a.x) * 0.3, base.z + rz * w);
-    m.root.rotation.set((kind === 'osprey' ? 0 : -0.05) + o2.pitch * (kind === 'osprey' ? 0.6 : 1), yaw - Math.atan(d1), o2.roll); spin(dt); /* roll: positive is the left side down */
+    t += dt; const vc = sp * (0.85 + 0.15 * smooth(clamp(s / (L * 0.25), 0, 1))); v = vc; s += v * dt; const k = Math.min(1, s / L);
+    const d1 = (off(s + 1) - off(s - 1)) / 2; /* the heading now */
+    base.lerpVectors(a, b, k); const w = off(s); H.yaw = yaw - Math.atan(d1); const o2 = heliFeel(H, at.set(base.x + rx * w, base.y, base.z + rz * w), dt);
+    m.root.position.set(at.x + rx * o2.lat, at.y + o2.dy, at.z + rz * o2.lat);
+    m.root.rotation.set((kind === 'osprey' ? 0 : -0.05) + o2.pitch * (kind === 'osprey' ? 0.6 : 1), H.yaw, o2.roll); spin(dt); /* roll: positive is the left side down */
     snd.at(m.root.position, 60, kind === 'osprey' ? 1.2 : 0.9);
     (o.rockets || []).forEach((r, i) => { if (fired.has(i)) return; if (r.pos && !r.alive) return; const [rx, rz] = r.pos ? [r.pos.x, r.pos.z] : r; const d = Math.hypot(m.root.position.x - rx, m.root.position.z - rz); if (d > 150) return; fired.add(i);
       for (let n = 0; n < 4; n++) setGameTimeout(() => { const from = m.root.position.clone().add(v3(n % 2 ? 1.4 : -1.4, -0.8, 0)); const tgt = v3(rx + rand(-5, 5), G.groundAt(rx, rz) + 0.4, rz + rand(-5, 5)); SFX.shot('rocket', from); tracer(from, tgt, [1, 0.7, 0.4], 160);

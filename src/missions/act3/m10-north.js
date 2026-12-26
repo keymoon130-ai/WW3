@@ -1,8 +1,8 @@
 function gunship(S) {
   const h = new Vehicle('aheli', 0, 700, { team: 'ally', armed: false, invuln: true, y: 40, speed: 20 });
-  let t = 0, cd = 2; const rotor = h.snd;
+  let t = 0, cd = 2; const gv = v3();
   G.updaters.push((dt) => { if (!h.alive || G.mode !== 'play') return true; t += dt; const L = G.actors.find((a) => a.leading) || { pos: P.pos };
-    const want = v3(Math.sin(t * 0.25) * 18, 32 + Math.sin(t * 0.4) * 3, L.pos.z - 55); h.pos.lerp(want, Math.min(1, dt * 0.6)); h.yaw = Math.PI * 0 + Math.sin(t * 0.3) * 0.2; h.m.root.position.copy(h.pos); h.m.root.rotation.y = h.yaw;
+    const want = v3(Math.sin(t * 0.25) * 18, 32 + Math.sin(t * 0.4) * 3, L.pos.z - 55); heliGo(h.pos, gv, want, h.pos.distanceTo(want) > 90 ? 55 : 18, dt, 6); h.yaw = Math.sin(t * 0.3) * 0.2;
     cd -= dt; if (cd > 0) return; cd = rand(2.2, 3.5);
     const tg = G.actors.filter((a) => a.alive && a.team === 'enemy' && a.pos.distanceTo(h.pos) < 90 && a.pos.z < L.pos.z - 10); if (!tg.length) return; const a = pick(tg);
     for (let i = 0; i < 12; i++) setGameTimeout(() => { const to = a.pos.clone().add(v3(rand(-2.5, 2.5), rand(0, 1), rand(-2.5, 2.5))); tracer(h.pos.clone().add(v3(0, -1.5, -2)), to, [1, 0.6, 0.3], 300); FX.dust(to, 4, [0.6, 0.58, 0.55], 0.4); SFX.shot('mg', h.pos); if (i === 11 && a.alive && rnd() < 0.6) a.hurt(999, null); }, i * 0.07);

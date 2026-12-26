@@ -83,7 +83,7 @@ function wfGuard(x, z, o = {}) {
   const a = enemy(x, z, { yaw: o.yaw || 0, tag: 'wf', passive: true, unarmed: !!o.unarmed, hp: 30, view: 26 }), g = { a, o, pts: o.pts || null, i: 0, wait: 0, v: 0, sp: o.sp || 1.3, act: o.act || null, yaw0: o.yaw || 0, R: o.R || 24, cone: o.cone || 1.05, ph: rand(0, 6), hl: v3(-0.24, 0, -0.06), hr: v3(0.24, 0, -0.06), stepD: 0, fx: [] };
   a.puppet = (q, dt) => wfGuardTick(g, dt); a.tier = 'wf';
   if (o.torch) { const l = glow(0.16, 1.12, -0.42, 0xfff2d0, 0.7, a.m.root), p = new THREE.Mesh(vg('wftorch', () => new THREE.PlaneGeometry(3.4, 6).rotateX(-Math.PI / 2)), wfPoolMat().clone()); p.material.color.set(0xe8dcc0); p.material.opacity = 0.62; p.position.set(0, 0.07, -4.6); a.m.root.add(p); (G.noAO = G.noAO || []).push(p); g.torch = p; g.fx.push(l, p); }
-  a.o.onDeath = () => { for (const q of g.fx) q.visible = false; if (g.butt) g.butt.visible = false; if (WF && (g === WF.pa || g === WF.pb)) wfInSnow(g); if (WF && WF.watched) wfDown(g); if (WF && g.limp) WF.S.later(0, () => { if (WF) wfFall(g); }); };
+  a.o.onDeath = () => { for (const q of g.fx) q.visible = false; if (g.butt) g.butt.visible = false; if (WF && (g === WF.pa || g === WF.pb)) wfInSnow(g); if (WF) wfCut(g); if (WF && WF.watched) wfDown(g); if (WF && g.limp) WF.S.later(0, () => { if (WF) wfFall(g); }); };
   if (o.y !== undefined) a.pos.y = o.y; WF.guards.push(g); return g;
 }
 function wfRoute(g, pts, o = {}) { g.pts = pts; g.i = 0; g.wait = 0; g.loop = !!o.loop; if (o.sp) g.sp = o.sp; return WF.S.until(() => g.pts !== pts || !g.a.alive); }

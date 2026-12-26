@@ -37,7 +37,7 @@ class Vehicle {
     let mesh;
     if (type === 'tank' && o.k2) { mesh = makeK2Mesh(); far = 'k2'; this.size = [1.8, 1.25, 3.75]; }
     else if (type === 'tank' && o.k9) { mesh = makeK9Mesh(o); far = 'k9'; this.size = [1.7, 1.6, 3.55]; }
-    else if (type === 'tank' && this.team === 'enemy' && !o.spg && hindFoe()) { mesh = makeT90Mesh({ dark: !!o.command }); far = 't90' + (o.command ? 1 : 0); this.size = [1.85, 1.35, 3.43]; } /* Russians drive the T-90M; an all-Chinese mission keeps the older hull */
+    else if (type === 'tank' && this.team === 'enemy' && !o.spg && t90Foe()) { mesh = makeT90Mesh({ dark: !!o.command }); far = 't90' + (o.command ? 1 : 0); this.size = [1.85, 1.35, 3.43]; } /* the Russians' and the Chinese missions' tanks are all T-90Ms; only the 2031 Pyongyang guard keeps the older hull */
     else if (type === 'tank') { mesh = makeTankMesh(o.color ?? (this.team === 'enemy' ? 0x6a6e66 : 0x4f5539), false, { command: o.command, style: this.team === 'ally' ? 'ally' : undefined }); this.size = [1.9, 1.4, 3.5]; }
     else if (type === 'apc' && this.team === 'enemy') { mesh = makeBMP3Mesh(); far = 'bmp3'; this.size = [1.6, 1.25, 3.45]; } /* the old wheeled hull is gone: their carriers are all BMP-3s */
     else if (type === 'apc') { mesh = makeTankMesh(o.color ?? (this.team === 'enemy' ? 0x6d716a : 0x4f5539), true); this.size = [1.5, 1.4, 3.3]; }
@@ -193,7 +193,7 @@ class Vehicle {
     if (this.air && this.m) this.m.root.userData.noGuard = true; /* going down: meant to hit */
     if (this.air && this.type !== 'drone') { /* a helicopter hit: a fireball, and it goes on flying the way it was going while it falls, spinning up as the tail goes,
          trailing fire and black smoke all the way down, so it can be followed from far off */
-      this.falling = true; const fv = (this.ovel && this.ovel.lengthSq() > 1 ? this.ovel : this.vel).clone(); fv.y = Math.min(fv.y, 0) - 1; this.vel.copy(fv.clampLength(0, 45)); this.spinR = rand(0.6, 1.2) * pick([-1, 1]); this.fallT = 0;
+      this.falling = true; const fv = (this.fl && this.fl.v.lengthSq() > 1 ? this.fl.v : this.vel).clone(); fv.y = Math.min(fv.y, 0) - 1; this.vel.copy(fv.clampLength(0, 45)); this.spinR = rand(0.6, 1.2) * pick([-1, 1]); this.fallT = 0;
       explode(this.pos.clone().add(v3(0, 1, 0)), { noPlayer: true, size: 3.2, dmg: 0, vdmg: 0, radius: 1 }); flashLight(this.pos.clone(), 0xffa050, 120, 90, 0.4);
       this.trail = [addEmitter(this.pos.clone(), 'smoke', 1.6, 14, 30), addEmitter(this.pos.clone(), 'fire', 1.2, 30, 30)]; }
     else if (this.air) { this.falling = true; this.vel.set(rand(-4, 4), -2, rand(-4, 4)); }
@@ -306,7 +306,7 @@ class Vehicle {
         else { this.pos.x -= Math.sin(this.yaw) * sp * dt; this.pos.z -= Math.cos(this.yaw) * sp * dt; }
         moving = true; }
       }
-    } else if (this.air) { this.vel.multiplyScalar(0.95); this.noPath = true; /* no path: a script may be flying it by hand; its attitude then reads how it really moves */ }
+    } else if (this.air) { this.vel.multiplyScalar(0.95); /* no path: a script may be flying it by hand; its attitude then reads how it really moves */ }
     if (!moving) this.cs = Math.max(0, (this.cs || 0) - (this.air ? 3.5 : 3) * dt);
     if (!this.air && this.size && this.type !== 'drone') { this.unoverlap(); if (G.vehWalls && !this.o.ghost) this.unwall(); } // per mission: some maps drive armour up rubble over a wall on purpose
     if (!this.air) { const gy = this.o.yFn ? this.o.yFn(this.pos.x, this.pos.z) : (this.o.y ?? G.groundAt(this.pos.x, this.pos.z)); this.pos.y = gy; }
@@ -324,16 +324,9 @@ class Vehicle {
           for (const [f, sd] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) { const x = this.pos.x + fx * L * f + -fz * W * sd, z = this.pos.z + fz * L * f + fx * W * sd; particle({ x, y: this.pos.y + 0.3, z, vx: rand(-1.5, 1.5) - fz * sd * sg * 2, vy: rand(0.6, 2), vz: rand(-1.5, 1.5) + fx * sd * sg * 2, life: rand(0.8, 1.6), size: 0.6, size1: 2.4, alpha: 0.35, color: G.env.snowGround ? [0.85, 0.87, 0.9] : [0.5, 0.46, 0.4], drag: 1.5 }); }
           if (Math.random() < 0.12) SFX.metal(this.pos); } } }
     if (this.air && this.type !== 'drone') { m.rotor.rotation.y += dt * 28; m.tail.rotation.x += dt * 40;
-      /* how it really moves (a script may set its position by hand): measured velocity and a smoothed acceleration */
-      const op = this.opos || (this.opos = this.pos.clone()), ov = this.ovel || (this.ovel = v3()), oa = this.oacc || (this.oacc = v3());
-      if (dt > 0) { const nv = this.pos.clone().sub(op).divideScalar(dt); if (nv.length() > 400) nv.set(0, 0, 0); oa.lerp(nv.clone().sub(ov).divideScalar(dt).clampLength(0, 25), 1 - Math.exp(-dt / 0.3)); ov.copy(nv); op.copy(this.pos); }
-      const scripted = this.noPath; this.noPath = false;
-      if (!this.o.manual && this.alive && !this.falling) { const rid = P.ride && P.ride.obj === m.root, fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), ac = scripted ? oa : this.acmd || v3(), vv = scripted ? ov : this.vel, o2 = heliAtt(this.att || (this.att = {}), dt, ac.x * fx + ac.z * fz, ac.x * -fz + ac.z * fx, vv.x * fx + vv.z * fz, { calm: rid ? 0.4 : 1 });
-        m.root.rotation.order = 'YXZ'; m.root.rotation.x = o2.pitch; m.root.rotation.z += o2.roll - (this.attR || 0); this.attR = o2.roll; /* the bank as a change, so a scripted roll on top of it survives */ if (this.o.bob !== false) m.root.position.y += o2.dy; }
-      if (this.o.bob !== false) { /* every airframe its own pilot: its own slow drift off the line, rise and fall, roll and nose, so a flight never moves as one block */
-        const w = this.wob || (this.wob = { f: [rand(0.25, 0.5), rand(0.6, 1.1), rand(0.3, 0.6), rand(0.4, 0.8)], p: [rand(0, 6.3), rand(0, 6.3), rand(0, 6.3), rand(0, 6.3)], a: [rand(0.8, 2.6), rand(0.4, 1.1), rand(0.03, 0.08), rand(0.02, 0.05)] }), t = G.time, k = P.ride && P.ride.obj === m.root ? 0.25 : 1;
-        const lat = Math.sin(t * w.f[0] + w.p[0]) * w.a[0] * k; m.root.position.x += Math.cos(this.yaw) * lat; m.root.position.z -= Math.sin(this.yaw) * lat; m.root.position.y += Math.sin(t * w.f[1] + w.p[1]) * w.a[1] * k;
-        } } /* its roll and nose wallow are in heliAtt now */
+      if (!this.o.manual) { const fly = this.alive && !this.falling, A = heliFeel(this, this.pos, dt, { calm: P.ride && P.ride.obj === m.root ? 0.75 : 1 });
+        if (fly) { m.root.rotation.order = 'YXZ'; m.root.rotation.x = A.pitch; m.root.rotation.z += A.roll - (this.attR || 0); this.attR = A.roll; /* the bank as a change, so a scripted roll on top of it survives */ }
+        if (this.o.bob !== false) { m.root.position.x += Math.cos(this.yaw) * A.lat; m.root.position.z -= Math.sin(this.yaw) * A.lat; m.root.position.y += A.dy; } } }
     this.syncCol();
     if (this.sndKind && !this.air && this.type !== 'drone') { const E = engineTick(this, dt), rid = P.ride && P.ride.obj === m.root; const d2 = this.pos.distanceToSquared(camera.position);
       if (!this.snd && d2 < 280 * 280 && this.alive && (d2 < 12 * 12 || engineRoom(d2))) { this.snd = makeLoop(this.sndKind); this.snd.own = this; } /* the nearest four engines (any within 12 m always) */ else if (this.snd && (d2 > 330 * 330 || !this.alive)) { this.snd.stop(); this.snd = null; }
@@ -436,6 +429,22 @@ function makeBusMesh(col) {
 const HA_D = Math.PI / 180;
 function haSoft(x, cap) { return cap * Math.tanh(x / cap); }
 function haSpring(s, tgt, w, z, dt) { const n = Math.max(1, Math.ceil(dt / 0.02)), h = dt / n; for (let i = 0; i < n; i++) { const a = w * w * (tgt - s.x) - 2 * z * w * s.v; s.v += a * h; s.x += s.v * h; } return s.x; }
+/* THE way every helicopter flies (2026-12-26 user: the one of the Goseong landing, for all of them). p is where the flight wants her this
+   frame; the airframe leans by the pull she really feels on that way (measured, over a third of a second), never by what a pilot might be
+   asking for, and drifts and bobs on beats of her own. calm: 0.75 with us aboard. down: on her wheels, all of it dies away.
+   Gives { pitch, roll, dy, lat }, and H.fl.v her measured speed. */
+function heliFeel(H, p, dt, o = {}) {
+  const F = H.fl || (H.fl = { lp: p.clone(), v: v3(), a: v3(), k: null, warm: false, w: [rand(0.3, 0.6), rand(0.5, 1), rand(0, 6), rand(0, 6), rand(0.3, 0.9)], out: {} });
+  if (dt > 0) { const v = p.clone().sub(F.lp).divideScalar(dt); if (v.length() > 130) { F.warm = false; F.v.set(0, 0, 0); F.a.set(0, 0, 0); } /* put somewhere else, not flown there */ else { if (F.warm) F.a.lerp(v.clone().sub(F.v).divideScalar(dt).clampLength(0, 12), 1 - Math.exp(-dt / 0.3)); F.v.copy(v); F.warm = true; } } F.lp.copy(p);
+  const dn = !!o.down, c = dn ? 0 : (o.calm ?? 1) * clamp((p.y - G.groundAt(p.x, p.z) - 1) / 7, 0.15, 1) /* held steady close to the ground */, fx = -Math.sin(H.yaw), fz = -Math.cos(H.yaw), a = F.a, v = F.v, A = heliAtt(H.att || (H.att = {}), dt, dn ? 0 : a.x * fx + a.z * fz, dn ? 0 : a.x * -fz + a.z * fx, dn ? 0 : v.x * fx + v.z * fz, { rcap: o.rcap ?? 28, calm: c });
+  F.k = F.k == null ? c : damp(F.k, c, 2.2, dt); /* the bob dies away as she comes in to land, never in one frame */ const w = F.w, t = G.time, R = F.out;
+  R.pitch = A.pitch; R.roll = A.roll; R.dy = (A.dy + Math.sin(t * w[1] + w[2]) * 0.35) * F.k; R.lat = Math.sin(t * w[0] + w[3]) * w[4] * F.k; return R;
+}
+/* one she flies by script toward a point: gathers way and brakes with a pull she can make, never at full speed or dead still in one frame */
+function heliGo(pos, v, to, sp, dt, a = 5) { const d = v3().subVectors(to, pos), L = d.length(); if (L > 0.01) d.multiplyScalar(Math.min(sp, Math.sqrt(2 * a * 0.55 * L), L * 1.2) / L); d.sub(v).multiplyScalar(2.2).clampLength(0, a); v.addScaledVector(d, dt); pos.addScaledVector(v, dt); }
+/* sat in her: the view leans with the airframe (k: how much of it) */
+const _hvQ = new THREE.Quaternion(), _hvY = new THREE.Quaternion(), _hvE = new THREE.Euler(), _hvU = new THREE.Vector3(0, 1, 0);
+function heliView(pitch, yaw, roll, k = 0.8) { _hvE.set(pitch * k, 0, roll * k, 'YXZ'); _hvQ.setFromEuler(_hvE); _hvY.setFromAxisAngle(_hvU, yaw); G.camTilt = _hvY.clone().multiply(_hvQ).multiply(_hvY.clone().invert()); }
 function heliAtt(st, dt, aF, aR, vF, o = {}) {
   st.p = st.p || { x: 0, v: 0 }; st.r = st.r || { x: 0, v: 0 }; st.d = st.d || { x: 0, v: 0 }; const ph = st.ph ?? (st.ph = Math.random() * 60);
   if (dt <= 0) return st.out || (st.out = { pitch: 0, roll: 0, dy: 0 });

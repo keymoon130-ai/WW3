@@ -21,13 +21,9 @@ function ghCurve(K, o = {}) {
 }
 /* one aircraft set on its curve: heading eased toward where it is going (or wantYaw when slow), the heavy airframe's attitude on top */
 function ghPose(H, p, dt, o = {}) {
-  if (!H.lp) { H.lp = p.clone(); H.v = v3(); H.a = v3(); H.att = {}; H.sp = 0; }
-  if (dt > 0) { const v = p.clone().sub(H.lp).divideScalar(dt); if (H.warm) H.a.lerp(v.clone().sub(H.v).divideScalar(dt).clampLength(0, 12), 1 - Math.exp(-dt / 0.3)); H.v.copy(v); H.warm = true; }
-  H.lp.copy(p); const sp = Math.hypot(H.v.x, H.v.z), wy = sp > 7 && !o.hold ? Math.atan2(-H.v.x, -H.v.z) : o.yaw ?? H.yaw ?? 0; if (H.yaw == null) H.yaw = wy;
+  const F0 = H.fl; if (H.yaw == null) { const n = o.yaw ?? 0; H.yaw = n; H.yaw0 = true; } const pv = F0 ? F0.lp : p, vx = dt > 0 ? (p.x - pv.x) / dt : 0, vz = dt > 0 ? (p.z - pv.z) / dt : 0, sp = Math.hypot(vx, vz), wy = sp > 7 && !o.hold ? Math.atan2(-vx, -vz) : o.yaw ?? H.yaw; if (H.yaw0 && sp > 0) { H.yaw = wy; H.yaw0 = false; } /* the first frame that moves says which way she points */
   const tr = o.turn ?? 0.55; H.yr = damp(H.yr || 0, clamp(angDiff(H.yaw, wy) * 1.6, -tr, tr), 3, dt); H.yaw += H.yr * dt;
-  const fx = -Math.sin(H.yaw), fz = -Math.cos(H.yaw), dn = !!o.down, A = heliAtt(H.att, dt, dn ? 0 : H.a.x * fx + H.a.z * fz, dn ? 0 : H.a.x * -fz + H.a.z * fx, dn ? 0 : H.v.x * fx + H.v.z * fz, { rcap: 28, calm: dn ? 0 : o.calm ?? 1 });
-  const w = H.w || (H.w = [rand(0.3, 0.6), rand(0.5, 1), rand(0, 6), rand(0, 6), rand(0.3, 0.9)]), k = dn ? 0 : o.calm ?? 1, t = G.time; H.k = H.k == null ? k : damp(H.k, k, 2.2, dt); /* the bob dies away as she comes in to land, never in one frame */
-  H.root.position.set(p.x, p.y + (A.dy + Math.sin(t * w[1] + w[2]) * 0.35) * H.k, p.z + Math.sin(t * w[0] + w[3]) * w[4] * H.k); H.root.rotation.order = 'YXZ'; H.root.rotation.set(A.pitch, H.yaw, A.roll);
+  const A = heliFeel(H, p, dt, o); H.v = H.fl.v; H.root.position.set(p.x, p.y + A.dy, p.z + A.lat); H.root.rotation.order = 'YXZ'; H.root.rotation.set(A.pitch, H.yaw, A.roll);
 }
 /* the colours of the air run fading into the beach's own as we come down through the smoke */
 function ghEnv(a, b, k) {

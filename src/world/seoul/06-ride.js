@@ -3,7 +3,7 @@ function hgAir(S, z0, gun = 'km19') {
   const H = new Vehicle('heli', -30, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false, men: 'crew' }); bhRide(H.m);
   heliCabin(H); H.pos.y = 20; H.q = -(z0 + 50); H.d = -8; H.m.root.position.copy(H.pos);
   G.heliT = { z: z0, follow: true, alt: 20, x: 0 }; let clrT = 0, clr = 20, weave = 0, vy = 0;
-  let vd = 0, vq = 0, roll = 0; H.yaw = 0;
+  let vd = 0, vq = 0; H.yaw = 0;
   G.extMuzzle = () => H.gunPod ? H.gunPod.localToWorld(v3(0, 0, -1.3)) : H.pos.clone();
   G.updaters.push((dt) => { if (!H.alive || G.mode !== 'play') return true; const T = G.heliT;
     // along the road (q), swinging gently across it (d), never more than 8 m off the middle, so the rotor stays over the carriageway
@@ -14,7 +14,6 @@ function hgAir(S, z0, gun = 'km19') {
     vy = lerp(vy, clamp((alt - H.pos.y) * 0.35, -1.6, 2.4), Math.min(1, dt * 0.7));
     H.q += vq * dt; H.d += vd * dt; const p = hgPath(H.q, H.d); H.pos.x = p.x; H.pos.z = p.z; H.pos.y += vy * dt; H.vel.set(0, 0, 0);
     H.yaw += angDiff(H.yaw, p.yaw + (T.yaw ?? 0)) * Math.min(1, dt * 0.8);
-    H.m.root.position.copy(H.pos); roll = lerp(roll, (T.roll || 0) - vd * 0.02, Math.min(1, dt * 2.2)); H.m.root.rotation.set(Math.max(-0.08, vq * 0.004), H.yaw, roll);
     if (P.ride && P.ride.obj === H.m.root) P.yawLim = [H.yaw, 1.25]; });
   P.ride = { obj: H.m.root, off: [0.45, -1.3, -2.2] }; // seated: eye ~1.1 (local) over the cabin floor, level with the pilot beside us P.yaw = 0; P.pitch = -0.3; P.noFire = false;
   for (const w of ['rifle', 'sniper', 'pistol']) S.take(w); S.give(gun);
@@ -196,7 +195,7 @@ function hgWarSky(S) {
     const W = new Vehicle('aheli', H.pos.x + dd, H.pos.z - dq, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false }); let q = H.q + dq, gun = rand(2, 5), burst = 0, tgt = null, y = h;
     G.updaters.push((dt) => { if (!H.alive || G.mode !== 'play') return true;
       q = lerp(q, H.q + dq + Math.sin(G.time * 0.21 + dd) * 25, Math.min(1, dt * 0.6)); const p = hgPath(q, dd + Math.sin(G.time * 0.13 + dq) * 3);
-      const want = Math.max(h, hgTop(p.x, p.z, 14) + 10); y = lerp(y, want, Math.min(1, dt * 0.5)); W.pos.set(p.x, y, p.z); W.vel.set(0, 0, 0); W.yaw = p.yaw; W.m.root.position.copy(W.pos); W.m.root.rotation.set(-0.08, p.yaw, Math.sin(G.time * 0.7 + dd) * 0.05);
+      const want = Math.max(h, hgTop(p.x, p.z, 14) + 10); y = lerp(y, want, Math.min(1, dt * 0.5)); W.pos.set(p.x, y, p.z); W.vel.set(0, 0, 0); W.yaw = p.yaw;
       gun -= dt; if (gun <= 0 && burst <= 0) { const es = G.actors.filter((a) => a.alive && a.team === 'enemy' && !a.beat && a.pos.distanceTo(W.pos) < 220); tgt = es.length ? pick(es) : null; burst = tgt ? 1.2 : 0; gun = rand(3, 6); }
       if (burst > 0) { burst -= dt; if (tgt && rnd() < dt * 14) { const f = W.pos.clone().add(v3(0, -1.2, 0)); const t = tgt.pos.clone().add(v3(rand(-1.5, 1.5), 1, rand(-1.5, 1.5))); tracer(f, t, [1, 0.75, 0.4], 700); if (rnd() < 0.3) { SFX.shot('mg', f); FX.dust(t, 2, [0.5, 0.48, 0.45], 0.4); } if (tgt.alive && rnd() < 0.04) tgt.hurt(9999, null); } } });
   }

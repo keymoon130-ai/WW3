@@ -24,11 +24,11 @@ function dlPose(f, dt) {
   const b = Math.sin(G.time * f.br * (f.pant || 1)) * 0.014 * (f.pant || 1);
   m.root.position.set(f.p.x, f.p.y + PB_TOP * (f.deck === false ? 0 : 1) + c.up, f.p.z); m.root.rotation.set(c.rx, f.yaw, c.rz); m.hips.position.y = hy;
   m.torso.rotation.set(c.tx + b, c.ty, c.tz + (f.v > 0.05 ? Math.sin(f.ph) * 0.05 : 0)); m.legL.rotation.set(lL, 0, c.sL); m.legR.rotation.set(lR, 0, c.sR); m.kneeL.rotation.x = kL; m.kneeR.rotation.x = kR; m.root.updateMatrixWorld(true);
-  { let y = c.hh, x = c.hx; if (f.look) { const e = m.torso.worldToLocal(f.look()).sub(m.head.position); y = clamp(Math.atan2(-e.x, -e.z), -1.2, 1.2); x = clamp(Math.atan2(e.y, Math.hypot(e.x, e.z)), -0.9, 0.7); } m.head.rotation.y = damp(m.head.rotation.y, y, f.hk || 8, dt); m.head.rotation.x = damp(m.head.rotation.x, x, f.hk || 8, dt); }
+  { let y = c.hh, x = c.hx; if (f.look) { const e = m.torso.worldToLocal(_dlLook.copy(f.look())).sub(m.head.position); y = clamp(Math.atan2(-e.x, -e.z), -1.2, 1.2); x = clamp(Math.atan2(e.y, Math.hypot(e.x, e.z)), -0.9, 0.7); } m.head.rotation.y = damp(m.head.rotation.y, y, f.hk || 8, dt); m.head.rotation.x = damp(m.head.rotation.x, x, f.hk || 8, dt); }
   if (m.gun && f.gunAt) { m.gun.position.set(...f.gunAt[0]); m.gun.rotation.set(...f.gunAt[1]); }
   for (const [t, h, sh, el, s] of [[f.L, f.hl, m.armL, m.elL, -1], [f.R, f.hr, m.armR, m.elR, 1]]) { const w = typeof t === 'function' ? m.torso.worldToLocal(t()) : t ? _dlT.set(t[0], t[1], t[2]) : _dlT.set(s * 0.25, 0.0 + b, -0.07 - (f.v > 0.05 ? Math.sin(f.ph) * 0.12 * s : 0)); h.lerp(w, 1 - Math.exp(-f.hands * dt)); armIK(sh, el, h, s); }
 }
-const _dlT = v3();
+const _dlLook = v3(), _dlT = v3();
 function dlPistol() { const g = new THREE.Group(), k = mat('gunM', { color: 0x1a1b1c }); mk(g, boxGeo(0.032, 0.036, 0.19), k, 0, 0.03, -0.07); mk(g, boxGeo(0.03, 0.12, 0.045), k, 0, -0.035, 0, 0.22); mk(g, new THREE.TorusGeometry(0.022, 0.005, 5, 12), k, 0, -0.005, -0.045, 0, Math.PI / 2); return g; }
 function dlHold(f, g) { f.m.elR.add(g); g.position.set(0, -0.31, -0.03); g.rotation.set(-Math.PI / 2, 0, 0); g.scale.setScalar(1); }
 /* ---- the sappers' boat: an open aluminium assault boat with an outboard ---- */
