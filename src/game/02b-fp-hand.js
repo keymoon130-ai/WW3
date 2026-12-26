@@ -25,6 +25,7 @@ const FPP = {
 const FPLOOK = { /* the colours are of the picture's light parts: shell (back), palm, pads, strap; cloth: the sleeve */
   rok: { glove: true, back: 0x3b3e33, palm: 0x57554b, pad: 0x1b1c1a, strap: 0x23241f, cloth: 'rok' },
   usmc: { glove: true, back: 0x8c7650, palm: 0x6e5a3c, pad: 0x3d3424, strap: 0x5a4a30, cloth: 'usmc' },
+  rus: { glove: false, back: 0xd0a68c, palm: 0xdab09a, pad: 0xdba89a, strap: 0xd0a68c, cloth: 'rusfp' },
   civ: { glove: false, back: 0xc79a7b, palm: 0xd6aa8e, pad: 0xd9a593, strap: 0xc79a7b, cloth: 0x2e3036 },
 };
 let FPMAT = null;
@@ -104,4 +105,4 @@ function fpHand(s, look, parent) {
 function fpMix(a, b, k) { return a.map((r, i) => r.map((v, j) => lerp(v, b[i][j], k))); }
 /* the turn that brings the fingers along f and the palm to face n */
 function fpTurn(f, n, out = new THREE.Quaternion()) { const z = v3(...f).normalize().negate(), y = v3(...n).negate(); y.addScaledVector(z, -y.dot(z)).normalize(); return out.setFromRotationMatrix(new THREE.Matrix4().makeBasis(v3().crossVectors(y, z), y, z)); }
-const fpLook = () => (G.mission && G.mission.civHands ? 'civ' : G.allyStyle === 'usmc' ? 'usmc' : 'rok');
+const fpLook = () => (G.mission && G.mission.handLook ? G.mission.handLook : G.mission && G.mission.civHands ? 'civ' : G.allyStyle === 'usmc' ? 'usmc' : 'rok');

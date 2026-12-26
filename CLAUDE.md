@@ -123,10 +123,11 @@
 | 9 | m10a | 수도 | 03.20 경인고속도로 서인천IC → 신월IC → 국회대로 → 여의도 국회의사당 (윤하린 전사: 이 뒤 미션에는 안 나옴, 공용 무전은 `YOON()`) | act3/m10a-capital.js(맵·진행), m10a-column.js(대열·램프), m10a-yoon.js(터널), m10a-chase.js(추격·국회), m10a-yeouido.js(여의도 길·건물, OSM) |
 | 10 | m10 | 북쪽으로 | 03.28 노량진역 → 한강대교 → 용산 → 경부선 → 서울역 → 숭례문 → 광화문 | act3/m10-north.js, m10-door.js, m10-plan.js, m10-shelter.js |
 | 11 | m10b | 평양 | 04.03 대동강 도하 → 대로 → 아파트 벽 뚫기 → 평양역 | act3/m10b-world.js·m10b-square.js(맵·시계탑), m10b-river.js(도하·강둑), m10b-apt.js(대로·아파트), m10b-air.js(블랙호크·아파치·하인드·폭격·깃발 뒤 헬기), m10b-station.js(광장·역), m10b-pyongyang.js(진행) |
-| 12 | m11 | 해빙 | 04.09 두만강 국경 다리 터 | act3/m11-thaw.js |
-| 13 | ep | 에필로그 「이상 무」 | 2032.12.31 재건된 제3초소 | act3/ep-epilogue.js |
+| 12 | m10c | 마지막 전문 | 04.07 밤 볼코프 사령부 (주인공이 다름: 러시아군 통신장교 알렉세이 소콜로프. 「해빙」에서 쳐들어가는 바로 그 건물 `hqBuild({calm:true})`) | act3/m10c-world.js(마당·사람·송신탑·단말기), m10c-telegram.js(진행) |
+| 13 | m11 | 해빙 | 04.09 두만강 국경 다리 터 | act3/m11-thaw.js |
+| 14 | ep | 에필로그 「이상 무」 | 2032.12.31 재건된 제3초소 | act3/ep-epilogue.js |
 | 시안 | m9b | 쌍룡-고성 · 상륙정 상륙 (이전 본편, 2026-12-24부터 시안 칸. m9h가 이 미션 위에 만들어져 있으니 지우면 안 됨) | 03.15 강원 고성 거진 | act3/m9b-goseong.js |
-| 14 | hg | (숨김) 샘플 「한강대로 1:1」 | 그래픽 샘플 | missions/sample.js |
+| 15 | hg | (숨김) 샘플 「한강대로 1:1」 | 그래픽 샘플 | missions/sample.js |
 
 ---
 
@@ -226,6 +227,8 @@ python build.py                  # (Windows) / python3 build.py
 - **게임 중에 조명 수를 바꾸지 않는다**(`new PointLight`를 도중에 넣거나 빼면 모든 재질을 다시 만들어 1~2초 멈춤). 미션 시작 때 `reserveLamps(n)`(미션별 수 `LAMPS`)로 잡아 두고 `hostLamp(...)`로 빌려 쓴다. 어둡게 할 때는 `userData.I = 0`.
 - 텍스처·셰이더는 로딩 화면에서 미리 준비한다(`src/game/09b-warm.js`). 도중에 처음 나오는 것은 `defMission`의 `warm(W) { W.mat(재질); W.tex(텍스처); W.obj(모델); W.truck(적군 차, 불탐); }`와 `warmMen: [[종류, 옵션]]`에 적고, 지나가는 항공기는 `AIR_STOCK`(00-shared-landings.js)에 대수를 적는다. 그림을 새로 그리는 재질은 이름 붙은 함수(`t9NoMat`처럼)로 만들어 `warm`에서도 부를 수 있게 한다. 확인: `LIST='["id"]' node tools/hitch.cjs` → `late: textures 0`.
 - **화질**: 플레이어가 고른 값은 `SET.gfx`(기본 `auto`), 게임이 읽는 실제 값은 `SET.quality`. 바꿀 때는 `gfxSet`/`gfxApply`(11b-auto-quality.js). 테스트 도구는 `QUALITY=`로 고정됨. 설정 항목은 11-menus.js의 `OPTS` 표에 추가하고, 메뉴 크기는 `rem`만 쓴다.
+- 매 순간 다시 그리는 화면(단말기 등)은 `canvasTex` 말고 `getContext('2d', { willReadFrequently: true })`로 만든 캔버스를 쓴다(안 그러면 도중에 0.15초 멈춤).
+- 손을 세계의 물체에 붙일 때는 손 모양 `hold`(`HANDS.hold2 = { R, L }`), 키보드는 `type`(`HANDS.key`). 손은 화각이 다른 카메라(`vmCam`)로 그려서 그 비율을 곱해야 맞는다.
 - 움직이는 탈것 안 컷신 카메라는 `G.cut.follow`(매 프레임 객실 좌표로 계산).
 
 ### 모델
