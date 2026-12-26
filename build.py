@@ -54,6 +54,8 @@ import shutil, base64
 mdir = os.path.join(src, 'media'); media = sorted(os.listdir(mdir)) if os.path.isdir(mdir) else []
 os.makedirs(os.path.join(d, 'dist', 'media'), exist_ok=True)
 for f in media: shutil.copyfile(os.path.join(mdir, f), os.path.join(d, 'dist', 'media', f))
+# the page opened as a bare file cannot fetch: the fist fight's sounds also as a script (only asked for then: 08d-air-sfx.js)
+if 'fight-hits.mp3' in media: open(os.path.join(d, 'dist', 'media', 'fight-hits.js'), 'w', encoding='utf-8', newline='\n').write('(window.__MEDIA = window.__MEDIA || {})["fight-hits.mp3"] = "data:audio/mpeg;base64,' + base64.b64encode(open(os.path.join(mdir, 'fight-hits.mp3'), 'rb').read()).decode() + '";\n')
 # the artifact has a 16 MB ceiling: videos first, then music, as many as fit (a track left out plays the built-in score there instead)
 budget, picked = 15_400_000 - len(shell) - len(script), []
 for f in sorted(media, key=lambda f: (not f.endswith('.mp4'), f)):
