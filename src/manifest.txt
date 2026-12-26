@@ -173,6 +173,7 @@ world/seoul/07-seoul-station.js
 world/seoul/08-smoke-63.js
 world/seoul/09-noryangjin.js
 world/seoul/10-sejong-hall.js
+world/seoul/11-yeouido-towers.js
 missions/act0/rv-revolution.js
 missions/act0/jk-takeover.js
 missions/act3/m9h-beach.js
