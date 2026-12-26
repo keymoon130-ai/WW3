@@ -147,7 +147,10 @@ function lateMerge() {
 function farCull() {
   const tok = G.token; let L = [], i = 0, tL = 0, f0 = 0; const c = new THREE.Vector3();
   const collect = () => { L = []; G.world.traverse((o) => { if (!o.isMesh || o.isInstancedMesh || !o.frustumCulled || o.userData.keepFar || o.userData.shOnly || Array.isArray(o.material) || o.material.isShaderMaterial || o.material.blending === THREE.AdditiveBlending || (o.layers.mask !== 1 && !o.userData.farOff)) return; L.push(o); }); };
-  const test = (o) => { const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const e = o.matrixWorld.elements, s = g.boundingSphere; c.copy(s.center).applyMatrix4(o.matrixWorld);
+  /* the list is up to 90 frames old: a thing taken out of the world since then (the bomb on the bench in front of the hands) has view coordinates
+     now, reads as miles off and was switched off in our face. It is put back on the camera's layer and left alone */
+  const inWorld = (o) => { while (o.parent) o = o.parent; return o === scene; };
+  const test = (o) => { if (!inWorld(o)) { if (o.userData.farOff) { o.userData.farOff = false; o.layers.mask = 1; } return; } const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const e = o.matrixWorld.elements, s = g.boundingSphere; c.copy(s.center).applyMatrix4(o.matrixWorld);
     const k = Math.sqrt(Math.max(e[0] * e[0] + e[1] * e[1] + e[2] * e[2], e[4] * e[4] + e[5] * e[5] + e[6] * e[6], e[8] * e[8] + e[9] * e[9] + e[10] * e[10])), r = s.radius * k, d = c.distanceTo(camera.position) - r, lim = f0 * (o.userData.farOff ? 0.0032 : 0.0028), off = d > 60 && r < d * lim;
     if (off !== !!o.userData.farOff) { o.userData.farOff = off; o.layers.mask = off ? 0 : 1; } };
   G.updaters.push(() => { if (G.token !== tok) return true; if (G.mode !== 'play') return; if ((tL -= 1) <= 0) { tL = 90; collect(); i = 0; }
