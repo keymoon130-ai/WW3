@@ -111,7 +111,7 @@
 | 0 | p | 프롤로그 「0시」 | 2031.12.31 두만강 제3초소 | act1/p-prologue.js |
 | 1 | m1 | 배수진 | 2032.01.01 두만강 국경 다리 | act1/m1.js |
 | 2 | m2 | 잿빛 여섯 시간 | 01.02 회령 시가지 | act1/m2.js |
-| 3 | m4 | 늑대의 이름 (잠입) | 01.05 무산 인근 적 전방 지휘소 (미 해병 셋: 에단 콜) | act1/m4-world.js(맵), m4-ghillie.js(길리슈트), m4-hall.js(공장 안·엿듣기), m4-sneak.js(잠입), m4-caught.js(들켰을 때), m4-take.js(제압·문서), m4-out.js(공장 돌파·치누크 탈출), m4.js(진행) |
+| 3 | m4 | 늑대의 이름 (잠입) | 01.05 무산 인근 적 전방 지휘소 (미 해병 셋: 에단 콜) | act1/m4-world.js(맵), m4-ghillie.js(길리슈트), m4-hall.js(공장 안·엿듣기), m4-sneak.js(잠입), m4-caught.js(들켰을 때), m4-rush.js(교신이 끊기면 본부가 몰려나옴), m4-take.js(제압·문서), m4-out.js(공장 돌파·치누크 탈출), m4.js(진행) |
 | 4 | m5 | 철의 겨울 | 01.07 무산 고개 방어선 | act1/m5.js |
 | 5 | m6 | 공백 | 01.08 폐광산 | act2/m6.js |
 | 6 | m7 | 남쪽으로 | 02.11 서울 세종대로 → 노량진역 (철수) | act2/m7.js, m7-systems.js, m7-noryangjin.js |
@@ -204,6 +204,7 @@ python build.py                  # (Windows) / python3 build.py
 - 우회(`planDetour`)는 `wallOn()`으로 우회 경로가 벽·컨테이너·건물을 지나는지 검사하고 그쪽으로 안 간다. 양쪽 다 막히면 기다린다.
 - 주요 옵션: `team`, `armed`, `invuln`, `speed`, `reload`, `range`, `accurate`, `yieldPeople`(보행자 양보), `noDetour`, `rpg`, `sam`, `k808`, `hp`.
 - 경로: `v.path = [v3, ...]`, `v.pi`(현재 인덱스), `v.stopped`. `S.armorPush([...], { lead })`는 플레이어보다 `lead`m 이상 앞서면 기다린다(`lead: 1e9`이면 안 기다림).
+- **헬기 비행은 전부 고성 방식 하나**(2026-12-26 사용자): 자세·흔들림은 `heliFeel(H, p, dt, {calm, down})`(실제 움직임에서 잰 가속도로 기움), 타고 있을 때 시야는 `heliView(pitch, yaw, roll)`. 새 헬기 코드도 이걸 쓰고 따로 만들지 말 것. 경로는 `m7Fly`·`flyPath`·`flyAuto`·`ghCurve`, 스크립트로 한 점까지 보낼 때는 `heliGo`.
 - 탑승: `P.ride = { obj: v.m.root, off: [x, y, z] }`. 해치 기관총은 `S.give('k21mg')` 등.
 - 가감속·회전 반경 속도 제한·측면 긁힘 처리·상호 양보(vid 순)가 이미 있다.
 
