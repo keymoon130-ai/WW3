@@ -60,9 +60,9 @@ function hqRuin() { const D = G.hq; if (!D || D.down) return; D.down = true; D.w
   const Y = D.y; for (const [x, z, s] of [[113, -24, 1.3], [124.5, -11, 1], [134.5, -28.6, 0.8]]) { addEmitter(v3(x, Y + 0.6, z), 'fire', s, 14); addEmitter(v3(x, Y + 1.6, z), 'smoke', s * 1.1, 3); } }
 async function hqRaid(S) {
   const D = G.hq, Y = D.y, E = (x, z, o = {}) => enemy(x, z, Object.assign({ y: Y, tag: 'hq', view: 26, kind: 'rifle' }, o));
-  S.sayBg('박도현 중위', '문으로 들어간다! 서한준, 나랑 앞! 한지운, 윤하린은 밖을 막아!', { dur: 2.8 }); S.obj('박도현 중위와 함께 지휘본부 진입');
+  S.sayBg('박도현 중위', '문으로 들어간다! 서한준, 나랑 앞! 한지운은 밖을 막아!', { dur: 2.8 }); S.obj('박도현 중위와 함께 지휘본부 진입');
   E(131.4, -17.6, { hold: true, kind: 'heavy' }); E(126.6, -18.6, { hold: true, crouch: true }); E(110, -13.6); E(113, -23); E(123, -13); E(134, -12.6); E(123.5, -28.4, { hold: true }); E(131, -24, { kind: 'officer' });
-  for (const k of ['han', 'yoon']) { const a = S.sq[k]; a.follow = null; a.hold = false; a.goTo = v3(103.2, 0, k === 'han' ? -20.6 : -12.6); S.later(7, () => { a.goTo = null; a.hold = true; a.home = a.pos.clone(); }); }
+  for (const k of ['han']) { const a = S.sq[k]; a.follow = null; a.hold = false; a.goTo = v3(103.2, 0, -20.6); S.later(7, () => { a.goTo = null; a.hold = true; a.home = a.pos.clone(); }); }
   await S.lead('park', [[104.2, -18, { run: true }], [108.6, -18.6, { fight: 'hq', leave: 5, fightMax: 6, say: ['박도현 중위', '복도! 양쪽 방 조심해!'], bg: true }], [114, -18.4, { fight: 'hq', leave: 3, fightMax: 6 }], [120.2, -18, { fight: 'hq', leave: 2, fightMax: 5, say: ['리선우 병장', '왼쪽 문, 지휘실임다!'], bg: true }], [121.6, -21.6], [123.6, -24.4, { fight: 'hq', leave: 1, fightMax: 4 }]], { follow: ['lee'], label: '박도현 중위와 함께 지휘본부 소탕', call: '서한준! 붙어라!', waitDist: 11 });
   S.stopLead('park'); for (const a of aliveEnemies('hq')) if (!hasLOS(P.eyePos, a.eye(v3()))) a.die();
   const lee = S.sq.lee, park = S.sq.park; lee.follow = null; lee.hold = false; lee.goTo = v3(128.9, 0, -23.7); S.later(5, () => { lee.goTo = null; lee.hold = true; });
@@ -92,7 +92,7 @@ async function hqBlast(S) {
   hqRuin(); D.beam.visible = true; for (const a of G.actors) if (a.alive && a.team === 'enemy') a.remove(); for (const v of G.tdArm || []) v.armed = false; G.tdMast && G.tdMast.fall(true);
   P.pos.set(127.9, Y, -23.4); P.vel.set(0, 0, 0); P.prone = 1; P.yaw = -Math.PI / 2 - 0.25; P.pitch = 0.16; P.hp = Math.min(P.hp, 45); P.yawLim = [P.yaw, 0.35];
   const set = (a, x, z, y = Y) => { a.pos.set(x, y, z); a.lastPos.copy(a.pos); a.m.root.position.copy(a.pos); a.route = null; a.goTo = null; a.follow = null; a.home = a.pos.clone(); a.hold = true; a.noShoot = true; };
-  set(park, 137.2, -17.4); set(lee, 134.4, -26.2); set(S.sq.han, 141.2, -20, G.groundAt(141.2, -20)); set(S.sq.yoon, 142, -23.4, G.groundAt(142, -23.4)); lee.wantCrouch = true; for (const k of ['cole', 'reyes']) set(S.sq[k], k === 'cole' ? 143.5 : 145, -15.5, G.groundAt(144, -15.5));
+  set(park, 137.2, -17.4); set(lee, 134.4, -26.2); set(S.sq.han, 141.2, -20, G.groundAt(141.2, -20)); lee.wantCrouch = true; for (const k of ['cole', 'reyes']) set(S.sq[k], k === 'cole' ? 143.5 : 145, -15.5, G.groundAt(144, -15.5));
   for (let i = 0; i < 16; i++) skyPuff(v3(rand(110, 142), Y + rand(0.5, 3), rand(-34, -4)), { v: v3(rand(-0.5, 0.5), rand(0.3, 1.2), rand(-0.6, 0.2)), life: rand(12, 24), s0: 5, s1: rand(12, 18), c: [0.5, 0.47, 0.42], a: 0.34 });
   S.every(0.09, () => { if (G.phaseI !== 1) return true; const x = P.pos.x + rand(-1, 9), z = P.pos.z + rand(-4, 4); particle({ x, y: Y + rand(2.4, 4), z, vx: rand(-0.3, 0.3), vy: rand(-0.5, -0.2), vz: rand(-0.3, 0.3), life: rand(3, 5), size: rand(0.015, 0.04), alpha: 0.8, color: pick([[0.16, 0.15, 0.14], [0.6, 0.57, 0.5], [0.9, 0.4, 0.12]]) }); });
   S.later(2.4, () => { duckSfx(0.25, 2.5); }); S.later(5, () => { duckSfx(1, 5); musicGain(0.75, 3); });
@@ -125,6 +125,6 @@ async function hqDig(S) {
   await S.say('박도현 중위', '…산 채로 묻을 생각이었군. 안 묻혔다고 전해 주러 가자.', { dur: 3 });
   handsSet(null); P.hideVM = false; P.switchT = 0.6; P.yawLim = null; P.locked = false; P.noFire = false; P.prone = 0; P.crouch = 0; G.swayMul = 1.4; S.later(14, () => { G.swayMul = 1; });
   await S.wait(0.5); a.puppet = null; if (m.gun && gp) { m.gun.position.copy(gp[0]); m.gun.rotation.copy(gp[1]); m.gun.visible = true; } a.home = a.pos.clone();
-  for (const k of ['park', 'han', 'lee', 'yoon', 'cole', 'reyes']) { const s = S.sq[k]; s.noShoot = false; s.hold = false; s.wantCrouch = false; }
-  await S.say('윤하린 중사', '부교! 볼코프의 전차가 벌써 부교에 올라탔습니다!', { dur: 2.6 });
+  for (const k of ['park', 'han', 'lee', 'cole', 'reyes']) { const s = S.sq[k]; s.noShoot = false; s.hold = false; s.wantCrouch = false; }
+  await S.say('한지운 하사', '부교! 볼코프의 전차가 벌써 부교에 올라탔습니다!', { dur: 2.6 });
 }

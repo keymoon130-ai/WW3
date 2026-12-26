@@ -39,7 +39,7 @@ async function hgSeg(S, stopZ, tag, label, cap, travel) {
     next -= rand(130, 190); n++; const side = pick([-1, 1]);
     for (let i = 0, nn = Math.round(randi(5, 8) * (G.menMul || 1)); i < nn; i++) { const p = hgPath(q + rand(-25, 25), (rnd() < 0.7 ? side : -side) * rand(14, 32)); enemy(p.x, p.z, { tag: 'roll', view: 170, kind: rnd() < 0.35 ? 'heavy' : 'rifle', crouch: rnd() < 0.5, hold: true }); }
     if (n % 3 === 0) { const p = hgPath(q + 30, side * 9), r = hgPath(q + 10, side * 9); new Vehicle('bmp', p.x, p.z, { team: 'enemy', path: [[r.x, r.z]], speed: 3, armed: true, range: 160, scale: 1.05 }); }
-    if (n % 2 === 1) S.radio(pick(['윤하린 중사', '한지운 하사', '박도현 중위']), pick(['우측 건물 앞, 적 보병!', '좌측 상가에 적!', '전방 길가, 적 매복!', '골목에서 튀어나온다!']), { dur: 2 }); };
+    if (n % 2 === 1) S.radio(pick([YOON(), '한지운 하사', '박도현 중위']), pick(['우측 건물 앞, 적 보병!', '좌측 상가에 적!', '전방 길가, 적 매복!', '골목에서 튀어나온다!']), { dur: 2 }); };
   G.updaters.push(() => spawner());
   await S.until(() => G.colFront < stopZ + 260 || G.time - t0 > 240); await m11Seg(S, stopZ, tag, label, cap);
 }
@@ -124,7 +124,7 @@ function hgBeatC(S) {
     const from = v3(64, -6, -990); SFX.shot('rpg', from); for (let k = 0; k < 20; k++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-4, 4), vy: rand(0, 3), vz: rand(-4, 4), life: rand(1.5, 3), size: 1.5, size1: 6, alpha: 0.4, color: [0.8, 0.8, 0.8], drag: 1.2 });
     let aim = () => H.pos.clone().add(v3(9, -4, 0)), phase = 0, flare = null, slowed = false;
     const pr = new Proj('missile', from, v3().subVectors(H.pos, from).normalize().multiplyScalar(55), { team: 'enemy', guide: () => aim(), turn: 2.4 });
-    S.radio('윤하린 중사', '미사일 발사! 2시 방향, 아래쪽!', { dur: 2.2 }); hgWarn('미사일 경보', () => pr.alive ? pr.pos.clone() : null); hgLook(from.clone().add(v3(0, 8, 0)), 0.55);
+    S.radio(YOON(), '미사일 발사! 2시 방향, 아래쪽!', { dur: 2.2 }); hgWarn('미사일 경보', () => pr.alive ? pr.pos.clone() : null); hgLook(from.clone().add(v3(0, 8, 0)), 0.55);
     G.updaters.push((dt) => {
       if (!pr.alive || G.mode !== 'play') return true;
       const d = pr.pos.distanceTo(H.pos);
@@ -221,7 +221,7 @@ function hgBeatF(S) {
   const a = enemy(Rv.x, Rv.z, { tag: 'hgF', kind: 'heavy', hold: true, noShoot: true, view: 300, y: Rv.y }); a.beat = true; a.marked = true; hgTube(a);
   const b = enemy(Rv.x + 2, Rv.z + 2, { tag: 'hgF', hold: true, noShoot: true, view: 300, y: Rv.y }); b.beat = true;
   hgWhen(S, zq(s - 230), async () => { const H = G.m11H; hgQuiet(true); if (a.alive) a.yaw = Math.atan2(-(H.pos.x - a.pos.x), -(H.pos.z - a.pos.z));
-    S.radio('윤하린 중사', '서울로 위! 고가 위에 RPG 조준!', { dur: 2.4 }); hgWarn('RPG 조준', () => a.alive ? a.chest(v3()) : null); hgLook(Rv.clone().add(v3(0, 1.5, 0)), 0.8); G.beatFov = 38;
+    S.radio(YOON(), '서울로 위! 고가 위에 RPG 조준!', { dur: 2.4 }); hgWarn('RPG 조준', () => a.alive ? a.chest(v3()) : null); hgLook(Rv.clone().add(v3(0, 1.5, 0)), 0.8); G.beatFov = 38;
     await S.wait(1.0); if (!a.alive && !b.alive) { hgEnd(); S.radio('헬릭스 2-1', '좋아, 먼저 잡았다!', { dur: 2.2 }); return; }
     S.radio('이글 2-1', '이글 2-1, 편대 진입. 고가 위 표적 소사한다!', { dur: 2.4 }); const tHit = hgStrafe(S, Rv, { n: 2 });
     S.later(Math.max(0.1, tHit - 0.35), () => hgSlow(800, 0.3)); await S.wait(tHit);
@@ -310,7 +310,7 @@ async function hgFlight(S, o = {}) {
     // 노들섬: men on the island and on the deck, a tank on the bridge
     hgMen('h2', 7, -470, -540, { w: 15 }); for (let i = 0; i < 6; i++) enemy(rand(25, 110), rand(-460, -525), { tag: 'h2', view: 160, hold: true, kind: rnd() < 0.4 ? 'heavy' : 'rifle' });
     const t2 = new Vehicle('tank', 7, -560, { team: 'enemy', path: [[7, -540]], speed: 2.5, armed: true, range: 180, scale: 1.05 });
-    S.radio('윤하린 중사', '노들섬에 적 보병, 교량 위에 전차 한 대!', { dur: 2.6 });
+    S.radio(YOON(), '노들섬에 적 보병, 교량 위에 전차 한 대!', { dur: 2.6 });
     await m11Seg(S, -420, 'h2', '노들섬 적 진지 제압', 30);
     // 북단: under the bridge on 강변북로, the junction barricade, two BMPs
     hgMen('h3', 9, -1020, -1060, { w: 16 }); for (let i = 0; i < 5; i++) enemy(rand(-60, 60), rand(-960, -1000), { tag: 'h3', y: -7, view: 160, hold: true });
@@ -332,7 +332,7 @@ async function hgFlight(S, o = {}) {
     await hgSeg(S, zq(V[0] + 450), 'h6', '남영 · 바리케이드 돌파', 34, '남영 방향 진격');
     // 서울역: the forecourt, a tank on the avenue, men on the station steps
     hgMenQ('h7', 12, SS - 40, SS + 160, { d0: -70, d1: -30 }); hgMenQ('h7', 8, SS - 40, SS + 160, { w: 15 }); hgArmorQ('tank', SS + 120, 7); hgArmorQ('bmp', SS + 180, -8);
-    S.radio('윤하린 중사', '서울역 광장에 적 보병 다수, 전차 한 대!', { dur: 2.6 }); if (o.story) S.later(4, () => S.sayBg('리선우 병장', '서울역… 무너진 그대로임다.', { dur: 2.4 }));
+    S.radio(YOON(), '서울역 광장에 적 보병 다수, 전차 한 대!', { dur: 2.6 }); if (o.story) S.later(4, () => S.sayBg('리선우 병장', '서울역… 무너진 그대로임다.', { dur: 2.4 }));
     await hgSeg(S, zq(SS - 120), 'h7', '서울역 광장 제압', 40, '서울역까지 진격');
     // 숭례문: men round the gate's park and on the east road, a tank at the junction
     hgMenQ('h8', 10, V[3] - 260, V[3] - 60, { d0: 30, d1: 100 }); hgMenQ('h8', 7, V[3] - 120, V[3] + 40, { w: 16 }); hgArmorQ('tank', V[3] + 30, -8);

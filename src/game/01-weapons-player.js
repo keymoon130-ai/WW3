@@ -24,6 +24,7 @@ const WD = {
   doorgun: { name: 'M60D 도어건', mag: 300, res: 9999, rpm: 750, auto: true, dmg: 60, head: 2, sh: 0.018, sa: 0.012, rec: 0.003, recH: 0.004, adsFov: 45, reload: 3, snd: 'hmg', vm: 'pintle', mounted: true },
   hrocket: { name: '70mm 로켓 포드', mag: 4, res: 60, rpm: 150, auto: false, proj: 'rocket', adsFov: 40, reload: 2.5, snd: 'rpg', vm: 'none', mounted: true },
   k21mg: { name: 'M134 미니건 (K808 해치)', mag: 9999, res: 9999, rpm: 3000, auto: true, dmg: 60, head: 2, sh: 0.012, sa: 0.009, rec: 0.0005, recH: 0.0008, adsFov: 55, snd: 'none', vm: 'none', mounted: true, infinite: true, hmg: true, extMuzzle: true, spin: true }, /* 2026-12-17 user: the K6 on the K808 hatch was dull, a six-barrel minigun instead (hatchMinigunTick draws it and gives it its voice) */
+  k6: { name: 'K6 중기관총 (K2 포탑)', mag: 9999, res: 9999, rpm: 560, auto: true, dmg: 110, head: 2, sh: 0.012, sa: 0.008, rec: 0.0026, recH: 0.003, adsFov: 52, snd: 'hmg', vm: 'pintle', mounted: true, infinite: true, hmg: true },
   acvmg: { name: 'M2 중기관총 (ACV 원격무장)', mag: 200, res: 9999, rpm: 600, auto: true, dmg: 55, head: 2, sh: 0.016, sa: 0.01, rec: 0.0035, recH: 0.004, adsFov: 50, reload: 3, snd: 'hmg', vm: 'pintle', mounted: true },
   aa: { name: '20mm 대공포', mag: 400, res: 9999, rpm: 900, auto: true, proj: 'flak', adsFov: 55, vm: 'aa', mounted: true, rec: 0.003, recH: 0.004, sh: 0.012, sa: 0.008 },
 };

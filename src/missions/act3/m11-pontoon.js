@@ -134,7 +134,7 @@ async function pbAgain(S) {
   const B = PB, T = pbTankMake(), R = B.r; pbFar(); T.stage = 'raft'; T.z = -79.7; T.vz = 0; T.up = T.upTo = 0; T.lidTo = 0; T.lid.rotation.x = 0; T.ty = T.tto = Math.PI * 2; T.grab = T.go = true; R.on = true; R.cap = 0.45; R.d = 1.6;
   for (const i of [2, 3, 4]) { const b = B.bays[i]; b.t = { x: 0, y: -4.2, z: 0, rx: 0, ry: 0, rz: 0 }; b.p.y = -4.2; b.going = b.sunk = true; b.gt = 9; b.g.visible = false; }
   { const b = B.bays[7]; if (b.torn) { b.whole.visible = false; b.torn.visible = true; b.s1 = 1.55; b.t = { x: -0.55, y: -0.1, z: -0.12, rx: -0.03, ry: -0.07, rz: -0.06 }; Object.assign(b.p, b.t); } }
-  for (const [k, x, z] of [['park', 152.2, -47.6], ['han', 147.7, -45.6], ['lee', 145.6, -36.5], ['yoon', 154.6, -36.2], ['cole', 141.5, -38], ['reyes', 158.5, -37.5]]) { const a = S.sq[k]; if (!a) continue; a.pos.set(x, floorAt(x, z, 1.2), z); a.m.root.position.copy(a.pos); a.lastPos.copy(a.pos); a.home = a.pos.clone(); a.hold = true; a.wantCrouch = true; a.yaw = 0; }
+  for (const [k, x, z] of [['park', 152.2, -47.6], ['han', 147.7, -45.6], ['lee', 145.6, -36.5], ['cole', 141.5, -38], ['reyes', 158.5, -37.5]]) { const a = S.sq[k]; if (!a) continue; a.pos.set(x, floorAt(x, z, 1.2), z); a.m.root.position.copy(a.pos); a.lastPos.copy(a.pos); a.home = a.pos.clone(); a.hold = true; a.wantCrouch = true; a.yaw = 0; }
   pbTick(1 / 60); T.v.m.root.updateMatrixWorld(true); await pbCling(S, true);
 }
 async function pbChase(S) {
@@ -143,7 +143,7 @@ async function pbChase(S) {
   /* the section goes first; the private runs after them */
   const go = (k, pts, sp) => { const a = A[k]; if (!a || !a.alive) return; a.speed = sp; S.route(k, pts).then(() => { if (a.alive && G.token === tok) { a.home = a.pos.clone(); a.hold = true; a.wantCrouch = true; } }); };
   go('park', [[146.5, -27, { run: true }], [149.4, -34, { run: true }], [150.9, -41, { run: true }], [152.2, -47.6, { run: true }]], 6.2); S.later(0.5, () => go('han', [[144.5, -26, { run: true }], [148.2, -33, { run: true }], [148.4, -40, { run: true }], [147.7, -45.6, { run: true }]], 6.0));
-  S.later(0.9, () => { go('lee', [[144, -30, { run: true }], [145.6, -36.5, { run: true }]], 5.4); }); S.later(1.3, () => go('yoon', [[149, -25, { run: true }], [154.6, -36.2, { run: true }]], 5.2)); S.later(1.5, () => { go('cole', [[140, -33, { run: true }], [141.5, -38, { run: true }]], 5.4); go('reyes', [[152, -22, { run: true }], [158.5, -37.5, { run: true }]], 5.4); });
+  S.later(0.9, () => { go('lee', [[144, -30, { run: true }], [145.6, -36.5, { run: true }]], 5.4); }); S.later(1.5, () => { go('cole', [[140, -33, { run: true }], [141.5, -38, { run: true }]], 5.4); go('reyes', [[152, -22, { run: true }], [158.5, -37.5, { run: true }]], 5.4); });
   S.sayBg('박도현 중위', '놓치면 끝이다! 전원 부교로 뛰어!', { dur: 2.2 }); S.obj('볼코프를 쫓아 부교로 뛰어라', v3(150, -4, -38));
   let sawT = 0; const t0 = G.time; await S.until(() => { const d = Math.hypot(P.pos.x - 150, P.pos.z + 46), see = P.pos.x > 139 && P.pos.z < -25 && d < 30; if (see) sawT += 1 / 60; return (see && (d < 21 || sawT > 0.5)) || P.pos.z < -34; });
   /* there he is, already rolling out over the river, looking back at us over his gun */
@@ -189,7 +189,7 @@ async function pbCling(S, again) {
   T.grab = true; S.obj('전차 위로 기어올라라'); S.tween(0.6, () => { C.at.y = Math.max(C.at.y, hang.y - 0.05); });
   S.later(0.5, () => S.sayBg('박도현 중위', '서한준! 놓지 마!', { dur: 1.6, radio: true }));
   /* the last couplings: the two bays under the tank come away with it */
-  let loose = false; const lw = S.every(0.02, () => { if (T.z > -79.7) return; T.stage = 'raft'; B.r.on = true; B.r.cap = 0.16; B.r.rv = 0.22; loose = true; T.vz = 0; pbCut(6); S.later(0.55, () => { pbCut(4); const b = B.bays[5]; S.later(0.6, () => pbSink(B.bays[4])); C.sv += 1.2; }); S.later(1.5, () => S.sayBg('윤하린 중사', '부교가 끊겼습니다! 전차째 떠내려갑니다!', { dur: 2.2, radio: true })); return true; });
+  let loose = false; const lw = S.every(0.02, () => { if (T.z > -79.7) return; T.stage = 'raft'; B.r.on = true; B.r.cap = 0.16; B.r.rv = 0.22; loose = true; T.vz = 0; pbCut(6); S.later(0.55, () => { pbCut(4); const b = B.bays[5]; S.later(0.6, () => pbSink(B.bays[4])); C.sv += 1.2; }); S.later(1.5, () => S.sayBg('한지운 하사', '부교가 끊겼다! 전차째 떠내려간다!', { dur: 2.2, radio: true })); return true; });
   await S.wait(0.9); hint('<kbd>W</kbd> 누르고 있기 — 기어오르기<br>올라가면 <kbd>C</kbd> 엎드리기 — 포신이 머리 위를 지나가요', 8);
   /* W: arm over arm; it keeps what it has gained and only sags a little when we let go */
   const climb = (path, sec, step) => { let u = 0, w = 0; const t0 = G.time; return S.until(() => { const now = G.time, dt = Math.min(0.05, now - (climb.t ?? now)); climb.t = now; const on = K.KeyW || G.testMode || now - t0 > 14; w = damp(w, on ? 1 : 0, 7, dt); u = Math.min(1, u + dt / sec * w * (0.65 + 0.35 * Math.sin(u * step * Math.PI * 2 - 1.2))); HANDS.k = u * step; const n = path.length - 1, f = Math.min(n - 1e-4, u * n), i = Math.floor(f), e = f - i; C.at.lerpVectors(path[i], path[i + 1], e * e * (3 - 2 * e)); C.at.y += Math.sin(u * step * Math.PI * 2) * 0.03; if (Math.floor(u * step * 2) !== climb.st) { climb.st = Math.floor(u * step * 2); C.sv += (climb.st % 2 ? 1 : -1) * 0.28; if (u > 0) SFX.impact(P.pos); } if (u >= 1) { climb.t = undefined; return true; } }); };
@@ -250,7 +250,7 @@ function pbLate(S, T, Lk) {
 async function pbGoDown(S, C) {
   const B = PB, T = B.tank, R = B.r, tur = T.v.m.turret; let hit = false; S.obj('버텨라');
   B.onHit = () => { hit = true; const p = B.raft.position.clone().add(v3(5.5, 0.6, 5)); G.shake = 1.4; SFX.explosion(p, 1.2, false); pbGroan(p, 2); SFX.metal(p); pbSpray(p.x, p.z, 40, 9, 2.4); for (let i = 0; i < 24; i++) particle({ add: true, x: p.x, y: p.y, z: p.z + rand(-2, 2), vx: rand(-7, 1), vy: rand(1, 6), vz: rand(-3, 3), life: rand(0.3, 0.8), size: 0.14, size1: 0.05, color: [1, 0.75, 0.35], grav: 9 }); C.sv += 2.6; P.punchY += 0.12; T.vz = 0; R.rv += 0.35; R.tip = 0.2; };
-  R.cap = 1; await S.wait(0.7); S.sayBg('윤하린 중사', '서한준 이병! 앞에 철교 잔해! 부딪칩니다!', { dur: 1.9, radio: true }); const t0 = G.time; await S.until(() => hit || G.time - t0 > 9); if (!hit) B.onHit();
+  R.cap = 1; await S.wait(0.7); S.sayBg('리선우 병장', '서한준! 앞에 철교 잔해! 부딪친다!', { dur: 1.9, radio: true }); const t0 = G.time; await S.until(() => hit || G.time - t0 > 9); if (!hit) B.onHit();
   await S.wait(1.1); R.tip = 0.3; T.slip = true; HANDS.strain = 1; const g = S.every(0.55, () => { if (T.sink > 1.4) return true; pbGroan(T.v.pos, 1.5); G.shake = Math.max(G.shake, 0.3); const s = B.raft.localToWorld(v3(-4.2, 0, rand(-5, 5))); pbSpray(s.x, s.z, 8, 5, 1.2); });
   await S.until(() => T.sx < -1.35);
   /* a hand out of the smoke: he is not going down alone */

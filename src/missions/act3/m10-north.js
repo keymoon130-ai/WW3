@@ -12,7 +12,7 @@ function gunship(S) {
 }
 function followAll(S) { const L = S.sq.park; (G.m10allies || []).forEach((a, i) => { a.follow = { leader: L, back: 9 + (i >> 1) * 2.2, side: i % 2 ? 3 + (i % 4) : -3 - (i % 4) }; }); }
 /* 북쪽으로: our helicopter (steered by hand, the player on its left door gun) and the armoured column below; z0 = where they start */
-const squadSay = (k, line, d) => subtitle({ park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' }[k], line, d || 2.4);
+const squadSay = (k, line, d) => subtitle({ park: '박도현 중위', lee: '리선우 병장', han: '한지운 하사' }[k], line, d || 2.4);
 /* 북쪽으로 flies the real road north: 한강대교 → 용산 → 삼각지 → 서울역 → 숭례문 → 시청 → 세종대로 → 광화문 (the same map as 「남쪽으로」) */
 function srPathN(x, z0, z1, step = 12) { const out = []; for (let z = z0; z > z1; z -= step) out.push(v3(RX(x, z), 0, z)); out.push(v3(RX(x, z1), 0, z1)); return out; }
 function roofAt(x, z, r = 0) { let top = 0; for (const c of G.colliders) { if (c.max.y < 6 || c.max.y > 400) continue; if (x > c.min.x - r && x < c.max.x + r && z > c.min.z - r && z < c.max.z + r) top = Math.max(top, c.max.y); } return top; }
@@ -144,7 +144,7 @@ defMission({
         await m10Flight(S);
         G.menMul = 1; G.hitMul = 1;
         const T = RT.total, F = G.m10F;
-        followMode(S, ['park', 'han', 'lee', 'yoon']);
+        followMode(S, ['park', 'han', 'lee']);
         const D = G.m10Sh; D.activate();
         await S.radio('박도현 중위', '광화문역에 시민들이 숨어 있다. 6주 동안 저 밑에서 버텼어. 우리가 연다.', { dur: 3.6 });
         // the street door
@@ -155,7 +155,7 @@ defMission({
         await S.reach(D.landing, 2.5, '계단 아래로');
         await S.reach(D.stairFoot, 2.5, '계단 아래로');
         await S.reach(D.door2Pos, 3, '대피소 방폭문으로');
-        S.sayBg('윤하린 중사', '안에서… 아이 우는 소리 들립니다.', { dur: 2.6 });
+        S.sayBg('리선우 병장', '안에서… 아이 우는 소리 들립네다.', { dur: 2.6 });
         await S.use(D.door2Pos, '대피소 방폭문 열기');
         // the hall: a moment of nothing, then they see the uniforms
         { const d = D.door2, y0 = d.position.y; SFX.metal(D.door2Pos); removeCollider(d.userData.col); const top = y0 + 1.7; await S.tween(2.4, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = top - 3.4 * s / 2; }); }
@@ -180,7 +180,7 @@ defMission({
             S.every(0.2, () => { if (!a.alive) return true; if (a.goTo && Math.hypot(a.goTo.x - a.pos.x, a.goTo.z - a.pos.z) > 1.0) return; k++; if (k < route.length) a.goTo = route[k].clone().add(v3(lane, 0, 0)); else { const c = G.m10Pole, q = c ? c.clone().add(v3(rand(-14, 14), 0, rand(6, 22))) : v3(out.x + rand(-18, 18), 0, out.z + rand(-18, 18)); a.goTo = q; a.o.speed = rand(1.6, 2.6); a.m10Out = true; return true; } }); })); }
         await S.wait(3);
         await S.say('한지운 하사', '천천히! 다 같이 나갈 수 있습니다!', { dur: 2.4 });
-        await S.say('윤하린 중사', '소대장님, 통로 옆 기념관에 태극기가 그대로 있답니다. 역무원들이 점령 내내 숨겨 놨다고.', { dur: 3.8 });
+        await S.say('한지운 하사', '소대장님, 통로 옆 기념관에 태극기가 그대로 있답니다. 역무원들이 점령 내내 숨겨 놨다고.', { dur: 3.8 });
         await S.say('박도현 중위', '서한준. 네가 가져와.', { dur: 2.2 });
         await S.reach(D.casePos, 2.5, '광화문역 기념관에서 태극기 꺼내기');
         await S.use(D.casePos, '태극기 꺼내기'); D.caseFlag.visible = false; SFX.ui(); toast('태극기를 들었다');
@@ -190,7 +190,7 @@ defMission({
         await S.reach(F.poleBase, 3, '광화문 앞 국기게양대로');
         await S.use(v3(F.poleBase.x, 1.4, F.poleBase.z), '태극기 매달기');
         F.flag.visible = true; SFX.ui(); S.music('sad');
-        for (const k of ['park', 'han', 'lee', 'yoon']) { const a = S.sq[k]; if (a) { a.follow = null; a.goal = F.poleBase.clone().add(v3(rand(-5, 5), 0, rand(3, 6))); } }
+        for (const k of ['park', 'han', 'lee']) { const a = S.sq[k]; if (a) { a.follow = null; a.goal = F.poleBase.clone().add(v3(rand(-5, 5), 0, rand(3, 6))); } }
         // hold F: hand over hand, the flag climbs
         S.obj('F를 누르고 있으면 태극기가 올라갑니다'); S.hint('<kbd>F</kbd> 를 누르고 있으세요 — 태극기 게양', 8);
         { const top = 0.6 + F.poleH - 1.0; await S.until(() => { if (K.KeyF || G.testMode) { F.flag.position.y = Math.min(top, F.flag.position.y + 1.25 / 30); if (rnd() < 0.08) SFX.click(); } return F.flag.position.y >= top; }); }
@@ -202,9 +202,9 @@ defMission({
           await S.say('리선우 병장', '어마이도 어디메서 이 깃발 보고 계실 검다.', { dur: 3 });
           await S.say('한지운 하사', '서한준. 약속 기억하지? 작전 끝나면 노량진부터 간다. 분대 전원.', { dur: 3.4 });
           await S.say('서한준', '…예, 하사님.', { dur: 2 });
-          await S.say('윤하린 중사', '소대장님, 드론에 잡혔습니다. 볼코프 부대, 북쪽으로 빠지고 있습니다.', { dur: 3.5 });
+          await S.say('리선우 병장', '소대장님, 드론에 잡혔슴다. 볼코프 부대, 북쪽으로 빠지고 있슴다.', { dur: 3.5 });
           await S.say('박도현 중위', '어디로?', { dur: 1.4 });
-          await S.say('윤하린 중사', '평양 방향입니다. 대동강에 방어선을 치고 있습니다.', { dur: 3 });
+          await S.say('리선우 병장', '…평양임다. 대동강에 방어선을 치고 있슴다.', { dur: 3 });
           await S.say('박도현 중위', '평양부터 되찾는다. 그다음이 두만강이다.', { dur: 3.2 });
           await S.fade(1, 2.5);
         });

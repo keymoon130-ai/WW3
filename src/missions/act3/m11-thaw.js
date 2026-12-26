@@ -18,7 +18,6 @@ defMission({
     squad(S, [
       { key: 'park', name: '박도현 중위', x: -57.2, z: -0.6 },
       { key: 'lee', name: '리선우 병장', x: -57.3, z: -5.2 },
-      { key: 'yoon', name: '윤하린 중사', x: -59.6, z: -2.2 },
       { key: 'han', name: '한지운 하사', x: -57.2, z: -2.9 },
       { key: 'cole', name: '에단 콜 하사', x: -57.3, z: 22, o: { style: 'usmc' } },
       { key: 'reyes', name: '레예스 상병', x: -57.4, z: 24, o: { style: 'usmc' } },
@@ -34,7 +33,7 @@ defMission({
       async run(S) { await hqRaid(S); },
     },
     {
-      setup(S) { S.player(130.5, -22, -Math.PI / 2); for (const [k, x, z] of [['park', 135, -24.5], ['han', 134.4, -21.6], ['lee', 137.5, -26.5], ['yoon', 137.8, -20], ['cole', 140.2, -24], ['reyes', 140, -18.4]]) { const a = S.sq[k]; if (!a) continue; a.pos.set(x, floorAt(x, z, 1.2), z); a.m.root.position.copy(a.pos); a.home = a.pos.clone(); a.lastPos.copy(a.pos); a.yaw = -Math.PI / 2; } }, /* restarted here: the section stands round us, as it does coming out of the ruin */
+      setup(S) { S.player(130.5, -22, -Math.PI / 2); for (const [k, x, z] of [['park', 135, -24.5], ['han', 134.4, -21.6], ['lee', 137.5, -26.5], ['cole', 140.2, -24], ['reyes', 140, -18.4]]) { const a = S.sq[k]; if (!a) continue; a.pos.set(x, floorAt(x, z, 1.2), z); a.m.root.position.copy(a.pos); a.home = a.pos.clone(); a.lastPos.copy(a.pos); a.yaw = -Math.PI / 2; } }, /* restarted here: the section stands round us, as it does coming out of the ruin */
       async run(S) {
         await (S.cpGet() ? pbAgain(S) : pbChase(S));
       },

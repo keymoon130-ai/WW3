@@ -66,7 +66,7 @@ function tdShell(x, z, o = {}) { const y = G.groundAt(x, z), p = v3(x, y + 0.3, 
   for (let i = 0; i < 2; i++) skyPuff(v3(x + rand(-2, 2), y + 1.5, z + rand(-2, 2)), { v: v3(rand(-0.3, 0.9), rand(0.8, 2.2), rand(-0.3, 0.3)), life: rand(9, 16), s0: 2.4, s1: rand(9, 14), c: i ? [0.2, 0.18, 0.16] : [0.42, 0.38, 0.33], a: 0.42 }); }); }
 const S_later = (t, f) => (t > 0 ? setGameTimeout(f, t) : f());
 async function tdCharge(S) {
-  const Q = ['park', 'han', 'lee', 'yoon'], go = { on: false }, X = () => P.pos.x; for (const k of [...Q, 'cole', 'reyes']) { const a = S.sq[k]; a.follow = null; a.hold = true; a.wantCrouch = true; a.home = a.pos.clone(); a.noShoot = true; a.yaw = -Math.PI / 2; a.m.root.rotation.y = a.yaw; }
+  const Q = ['park', 'han', 'lee'], go = { on: false }, X = () => P.pos.x; for (const k of [...Q, 'cole', 'reyes']) { const a = S.sq[k]; a.follow = null; a.hold = true; a.wantCrouch = true; a.home = a.pos.clone(); a.noShoot = true; a.yaw = -Math.PI / 2; a.m.root.rotation.y = a.yaw; }
   S.obj('포격이 걷힐 때까지 엎드려 대기');
   /* the others: a section of ours by the water, the Marines on the far right */
   const line = (z, n, team, style, sp) => S.bgTroops({ team, style, n, at: [-59.5, z], spread: sp, crouch: true, yaw: -Math.PI / 2, delay: [0, 1.6], handoff: 0, path: [[-59.5, z, { wait: 24.6, crouch: true }], [-10, z, { run: true }], [30, z, { run: true, wait: 13, crouch: true, fire: [46, 1.3, z + 4] }], [66, z, { run: true, wait: 13, crouch: true, fire: [84, 1.3, z + 3] }], [92, z, { run: true, wait: 1e9, crouch: true, fire: [118, 3, -9], end: 'hold' }]] });
@@ -81,12 +81,12 @@ async function tdCharge(S) {
   let sh = 0, T0 = G.time; const bar = S.every(0.08, () => { const t = G.time - T0; if (t > 23.4) return true; if ((sh -= 0.08) > 0) return; sh = t < 2 ? 0.45 : rand(0.1, 0.27); /* it starts almost on top of us and walks away: the open ground first, then the first line, then the second */ const u = clamp(t / 21, 0, 1), xm = lerp(-14, 88, u * u); let x, z; do { x = Math.min(104, xm + rand(-17, 26)); z = rand(-32, 44); } while (z < -4 && z > -34 && x > 98 || Math.hypot(x - 62, z - 22) < 9 || Math.hypot(x - 104, z - 10) < 7); tdShell(x, z, { streak: Math.random() < 0.45, dmg: 0, size: rand(2, 3.3) }); G.shake = Math.max(G.shake, 0.2 + 0.3 * clamp(1 - (x + 60) / 90, 0, 1)); }); void bar;
   /* and now and then a whole battery lands together, in a wall across our front */
   for (const [t, x] of [[4.2, -20], [8.4, -8], [12.6, 12], [16.4, 34], [20.2, 60]]) S.later(t, () => { for (let i = 0; i < 7; i++) { const z = -28 + i * 11 + rand(-3, 3), px = x + rand(-4, 4); if (Math.hypot(px - 62, z - 22) > 9) S_later(i * 0.09 + rand(0, 0.07), () => tdShell(px, z, { dmg: 0, size: rand(2.4, 3.6) })); } });
-  const at = (t) => S.until(() => G.time - T0 >= t); S.sq.yoon.faceYaw = -Math.PI / 2;
-  await at(2.2); await S.say('윤하린 중사', '강이 녹았습니다. 석 달 전엔 저 위를 걸어서 넘어왔는데 말입니다.', { dur: 3 });
+  const at = (t) => S.until(() => G.time - T0 >= t); S.sq.lee.faceYaw = -Math.PI / 2;
+  await at(2.2); await S.say('리선우 병장', '강이 녹았습네다. 석 달 전엔 저 위를 걸어서 넘어왔는데 말입네다.', { dur: 3 });
   await S.say('한지운 하사', '석 달 전 그 강이다, 한준아. 이번엔 끝내러 왔다.', { dur: 2.8 });
   await S.say('리선우 병장', '강만 건너면 회령입네다. …우리 집입네다.', { dur: 2.6 });
   await S.radio('에단 콜 하사', '콜이다. 동해에서 여기까지 왔다. 이번엔 같이 간다, 한 하사.', { dur: 2.8 });
-  await S.radio('윤하린 중사', '강변 건물이 적 지휘본부입니다. 볼코프 신호, 거기서 잡힙니다.', { dur: 3 });
+  await S.radio('한지운 하사', '강변 건물이 적 지휘본부입니다. 볼코프 신호, 거기서 잡힙니다.', { dur: 3 });
   await at(18.4); await S.say('박도현 중위', '포격 걷히면 바로 뛴다. 콜 하사 팀은 우측, 우린 전차 왼쪽. 연기 속에서 멈추지 마라!', { dur: 3.4 });
   await at(22); S.sayBg('포병대', '마지막 탄착이다. 이제 여러분 차례다. 행운을 빈다.', { dur: 2.4, radio: true });
   /* smoke across the open ground, thick where they would be looking from */
@@ -99,12 +99,12 @@ async function tdCharge(S) {
   S.until(() => X() > -30).then(() => S.sayBg('박도현 중위', '멈추지 마! 계속 뛰어!', { dur: 1.8 })); S.until(() => X() > 2).then(() => S.sayBg('한지운 하사', '연기 속이다! 앞사람 등만 봐!', { dur: 2 }));
   const pull = (tag, x) => { for (const a of aliveEnemies(tag)) { a.hold = false; S.route(a, [[x + rand(-2, 2), clamp(a.pos.z, -19, 1), { run: true }]], { force: true }); } }; /* the ones left fall back on the next line */
   S.until(() => X() > 20 || S.sq.park.pos.x > 28).then(() => { men(E2, 'f2'); });
-  S.until(() => X() > 62 || S.sq.park.pos.x > 70).then(() => S.later(3, () => { G.tdMast.fall(); S.sayBg('윤하린 중사', '통신탑 넘어갑니다! 놈들 이제 귀먹었습니다!', { dur: 2.6 }); }));
+  S.until(() => X() > 62 || S.sq.park.pos.x > 70).then(() => S.later(3, () => { G.tdMast.fall(); S.sayBg('한지운 하사', '통신탑 넘어간다! 놈들 이제 귀먹었어!', { dur: 2.6 }); }));
   S.until(() => arm.some((v) => v.pos.x > 85)).then(() => S.radio('전차장', '용치에 막혔다. 여기서 엄호한다. 보병, 건물을 부탁한다.', { dur: 2.8 }));
   await S.lead('park', [
     [-40, 4, { run: true }], [-8, 3, { run: true }], [14, 4, { run: true }], [33, 5, { run: true, fight: 'f1', leave: 3, fightMax: 13, crouch: true, say: ['박도현 중위', '1선이다! 둑 위로 사격!'], bg: true, fn: () => pull('f1', 78) }],
     [47, 5, { run: true }], [58, 3, { run: true }], [71, 4, { run: true, crouch: true, fight: 'f2', leave: 3, fightMax: 13, say: ['박도현 중위', '2선! 여기만 넘으면 본부다!'], bg: true, fn: () => { pull('f1', 104); pull('f2', 104); } }],
     [84, 3, { run: true }], [91, -8, { run: true }], [99.5, -14.5, { crouch: true }],
-  ], { follow: ['han', 'lee', 'yoon'], label: '박도현 중위를 따라 강변 지휘본부로 돌격', call: '서한준! 멈추지 마라!', waitDist: 26 });
+  ], { follow: ['han', 'lee'], label: '박도현 중위를 따라 강변 지휘본부로 돌격', call: '서한준! 멈추지 마라!', waitDist: 26 });
   for (const t of ['f1', 'f2']) for (const a of aliveEnemies(t)) if (a.pos.distanceTo(P.pos) > 14 || !hasLOS(P.eyePos, a.eye(v3()))) a.die(); G.musicMin = 0;
 }

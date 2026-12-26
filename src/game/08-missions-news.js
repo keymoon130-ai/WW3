@@ -24,6 +24,7 @@ const DESC = {
   ep: '통일대한은 평화를 되찾았습니다.',
 };
 function defMission(m) { const f = FOES[m.id]; if (f) { m.foe = m.foe || f[0]; m.foeText = m.foeText || f[1]; } if (DESC[m.id]) m.desc = m.desc || DESC[m.id]; MISSIONS.push(m); }
+const YOON = () => (G.mission && ['m10', 'm10b', 'm10c', 'm11', 'ep'].includes(G.mission.id) ? '한지운 하사' : '윤하린 중사'); /* she dies in The Capital: from then on Han does her reports */
 const t90Foe = () => ((G.mission && G.mission.foe) || 'mix') !== 'kpa';
 const hindFoe = () => !['cn', 'kpa'].includes((G.mission && G.mission.foe) || 'mix'); /* Russians (alone or with the Chinese) in this mission */
 function foeStyle() { const f = (G.mission && G.mission.foe) || 'mix'; return f === 'kpa' ? 'kpa' : f === 'cn' ? 'enemy' : f === 'ru' ? 'enemy2' : (Math.random() < 0.5 ? 'enemy' : 'enemy2'); }
