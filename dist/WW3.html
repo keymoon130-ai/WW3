@@ -5448,12 +5448,20 @@ function stopAllSounds() {
 /* pause: the whole mix fades out (loops would otherwise drone on, their last sound held, while the game stands still) and comes back on resume */
 function audioHold(on) { if (!AU.ctx || !AU.hold) return; const t = AU.ctx.currentTime; AU.hold.gain.cancelScheduledValues(t); AU.hold.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.03 : 0.08); }
 function startAmbience() { AU.wind = makeLoop('wind'); }
-const MUSIC = { nodes: [], playing: null, fileGain: 0.8 }; // fileGain: a recorded track against the built-in score's level
+const MUSIC = { blob: {}, nodes: [], playing: null, fileGain: 0.8 }; // fileGain: a recorded track against the built-in score's level
 /* a recorded track from media/ (kind = its file name): streamed through the music bus at the score's level and looped; if the
    file is missing or will not play, the built-in 'advance' score plays instead */
-function playMusicFile(file) {
-  const c = AU.ctx, out = c.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(MUSIC.fileGain, c.currentTime, 0.8); out.connect(AU.music);
-  const el = new Audio(); el.src = (window.__MEDIA && window.__MEDIA[file]) || 'media/' + file; el.loop = true; el.preload = 'auto';
+function musicEl(file) { const el = new Audio(); el.src = (window.__MEDIA && window.__MEDIA[file]) || MUSIC.blob[file] || 'media/' + file; el.loop = true; el.preload = 'auto'; return el; }
+/* fetched whole while the mission loads, so that a cue can start anywhere in it whatever the server allows */
+function musicLoad(file) { if (MUSIC.blob[file] || (window.__MEDIA && window.__MEDIA[file]) || location.protocol === 'file:') return; fetch('media/' + file).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => { MUSIC.blob[file] = URL.createObjectURL(b); }).catch(() => {}); }
+/* a place in a track, wound to and waiting: call what it returns on the moment and the track goes on from there at once, over whatever was playing */
+function musicCue(file, at = 0) {
+  if (!AU.ctx) return () => {}; const el = musicEl(file); el.addEventListener('loadedmetadata', () => { el.currentTime = at; }, { once: true }); el.load();
+  return (gain = MUSIC.fileGain, tau = 0.02) => { if (!AU.ctx) return; dmStop(); stopMusic(0.12); MUSIC.playing = file; playMusicFile(file, { el, gain, tau }); };
+}
+function playMusicFile(file, o = {}) {
+  const c = AU.ctx, out = c.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(o.gain ?? MUSIC.fileGain, c.currentTime, o.tau ?? 0.8); out.connect(AU.music);
+  const el = o.el || musicEl(file); MUSIC.el = el;
   let dead = false; const fail = () => { if (dead || MUSIC.playing !== file) return; dead = true; try { out.disconnect(); } catch (e) {} MUSIC.nodes = []; MUSIC.playing = null; playMusic(file === 'title.mp3' ? 'title' : 'advance'); }; /* the menu keeps its built-in chords where the file is missing (the artifact) */
   el.addEventListener('error', fail); try { c.createMediaElementSource(el).connect(out); } catch (e) { fail(); return; }
   const pr = el.play(); if (pr && pr.catch) pr.catch(fail);
@@ -5554,11 +5562,11 @@ function dmPlay(step, t) {
 }
 /* the level of the recorded track now playing, eased over about 3 x tau seconds (a track can start almost silent and swell later) */
 function musicGain(v, tau = 1) { const out = MUSIC.nodes[0]; if (!out || !AU.ctx) return; try { out.gain.cancelScheduledValues(AU.ctx.currentTime); out.gain.setTargetAtTime(v, AU.ctx.currentTime, tau); } catch (e) {} }
-function stopMusic() {
+function stopMusic(tau = 0.6) {
   dmStop();
   if (!MUSIC.nodes.length) { MUSIC.playing = null; return; }
   const [out, iv, sub, oscs] = MUSIC.nodes; clearInterval(iv);
-  try { out.gain.setTargetAtTime(0, AU.ctx.currentTime, 0.6); setTimeout(() => { try { sub.stop(); oscs.forEach((x) => x.o.stop()); out.disconnect(); } catch (e) {} }, 3000); } catch (e) {}
+  try { out.gain.cancelScheduledValues(AU.ctx.currentTime); out.gain.setTargetAtTime(0, AU.ctx.currentTime, tau); setTimeout(() => { try { sub.stop(); oscs.forEach((x) => x.o.stop()); out.disconnect(); } catch (e) {} }, 3000); } catch (e) {}
   MUSIC.nodes = []; MUSIC.playing = null;
 }
 
@@ -27866,7 +27874,9 @@ function tdShell(x, z, o = {}) { const y = G.groundAt(x, z), p = v3(x, y + 0.3, 
   { const big = o.foe ? 0.7 : 1; for (let i = 0; i < 16; i++) { const a = rand(0, TAU), h = rand(0.4, 3.2); particle({ x, y: y + 0.4, z, vx: Math.cos(a) * h * big, vy: rand(9, 22) * big, vz: Math.sin(a) * h * big, life: rand(1.1, 2.1), size: rand(0.5, 1.1), size1: rand(1.6, 3), alpha: 0.75, color: pick([[0.13, 0.11, 0.09], [0.2, 0.17, 0.14], [0.09, 0.08, 0.07]]), drag: 0.7, grav: 13 }); } } /* the earth goes up in a column */
   for (let i = 0; i < 2; i++) skyPuff(v3(x + rand(-2, 2), y + 1.5, z + rand(-2, 2)), { v: v3(rand(-0.3, 0.9), rand(0.8, 2.2), rand(-0.3, 0.3)), life: rand(9, 16), s0: 2.4, s1: rand(9, 14), c: i ? [0.2, 0.18, 0.16] : [0.42, 0.38, 0.33], a: 0.42 }); }); }
 const S_later = (t, f) => (t > 0 ? setGameTimeout(f, t) : f());
+const tdM = { end: false }; /* the music is over (we are inside) */
 async function tdCharge(S) {
+  tdM.end = false;
   const Q = ['park', 'han', 'lee'], go = { on: false }, X = () => P.pos.x; for (const k of [...Q, 'cole', 'reyes']) { const a = S.sq[k]; a.follow = null; a.hold = true; a.wantCrouch = true; a.home = a.pos.clone(); a.noShoot = true; a.yaw = -Math.PI / 2; a.m.root.rotation.y = a.yaw; }
   S.obj('포격이 걷힐 때까지 엎드려 대기');
   /* the others: a section of ours by the water, the Marines on the far right */
@@ -27882,6 +27892,9 @@ async function tdCharge(S) {
   let sh = 0, T0 = G.time; const bar = S.every(0.08, () => { const t = G.time - T0; if (t > 34.4) return true; if ((sh -= 0.08) > 0) return; sh = t < 2 ? 0.45 : rand(0.1, 0.27); /* it starts almost on top of us and walks away: the open ground first, then the first line, then the second */ const u = clamp(t / 32, 0, 1), xm = lerp(-14, 88, u * u); let x, z; do { x = Math.min(104, xm + rand(-17, 26)); z = rand(-32, 44); } while (z < -4 && z > -34 && x > 98 || Math.hypot(x - 62, z - 22) < 9 || Math.hypot(x - 104, z - 10) < 7); tdShell(x, z, { streak: Math.random() < 0.45, dmg: 0, size: rand(2, 3.3) }); G.shake = Math.max(G.shake, 0.2 + 0.3 * clamp(1 - (x + 60) / 90, 0, 1)); }); void bar;
   /* and now and then a whole battery lands together, in a wall across our front */
   for (const [t, x] of [[4.2, -20], [8.4, -8], [12.6, 12], [16.4, 34], [20.2, 60]]) S.later(t, () => { for (let i = 0; i < 7; i++) { const z = -28 + i * 11 + rand(-3, 3), px = x + rand(-4, 4); if (Math.hypot(px - 62, z - 22) > 9) S_later(i * 0.09 + rand(0, 0.07), () => tdShell(px, z, { dmg: 0, size: rand(2.4, 3.6) })); } });
+  /* the user's track (2026-12-26), laid on the scene: its quiet start under the talk in the dirt, the great blow at 44.9 s on the word to charge, the last climb as the mast falls,
+     and nothing at all once we are through the door */
+  const M = 'm11-charge.mp3', goM = musicCue(M, 44.8), topM = musicCue(M, 158.1); musicCue(M, 11.8)(0.3, 2.5);
   const at = (t) => S.until(() => G.time - T0 >= t); S.sq.lee.faceYaw = -Math.PI / 2;
   await at(2.2); await S.say('리선우 병장', '강이 녹았습네다. 석 달 전엔 저 위를 걸어서 넘어왔는데 말입네다.', { dur: 3 });
   await S.say('한지운 하사', '석 달 전 그 강이다, 한준아. 이번엔 끝내러 왔다.', { dur: 2.8 });
@@ -27894,21 +27907,21 @@ async function tdCharge(S) {
   /* smoke across the open ground, thick where they would be looking from */
   for (let i = 0; i < 34; i++) S.later(rand(0, 5), () => skyPuff(v3(rand(4, 40), rand(0.5, 2.5), rand(-30, 42)), { v: v3(rand(-1.2, -0.2), rand(0.1, 0.5), rand(-0.4, 0.4)), life: rand(16, 27), s0: 5, s1: rand(13, 19), c: [0.66, 0.65, 0.63], a: 0.4 }));
   await at(24.2); G.armorHold = false; for (const a of [...Q.map((k) => S.sq[k]), S.sq.cole, S.sq.reyes, ...mates]) { a.noShoot = false; a.hold = false; a.wantCrouch = false; }
-  S.sayBg('박도현 중위', '지금이다! 3분대, 돌격!', { dur: 2.2, act: 'beckon' }); G.musicMin = 0.6; go.on = true;
+  S.sayBg('박도현 중위', '지금이다! 3분대, 돌격!', { dur: 2.2, act: 'beckon' }); goM(0.75); duckSfx(0.7, 1.5); S.later(14, () => duckSfx(1, 5)); G.musicMin = 0.6; go.on = true;
   allyTeam(S, 0, -56, 11, [[-14, 11, { w: 5, hold: 0.2 }], [29, 11, { w: 6, hold: 5 }], [56, 11, { w: 5, hold: 1 }], [70, 11, { w: 6, hold: 5 }], [91, 5, { w: 5, hold: 3 }]], { men: [S.sq.cole, S.sq.reyes, ...mates], fast: true, lead: 30 });
   /* theirs answer: mortars walk across the open ground round us, never onto us */
   let mt = 1.6; S.every(0.1, () => { if (G.phaseI !== 0 || X() > 88) return true; if ((mt -= 0.1) > 0) return; mt = X() < 26 ? rand(0.5, 1.2) : rand(2.2, 4.2); const z = P.pos.z + pick([-1, 1]) * rand(8, 21), x = X() + rand(4, 34); if (Math.abs(z - 16) < 5 || Math.abs(z - 28) < 5 || Math.abs(z + 13) < 5 || x > 92) return; SFX.incoming && Math.random() < 0.3 && SFX.incoming(v3(x, 0, z)); tdShell(x, z, { size: rand(0.9, 1.4), dmg: 0, foe: true }); });
   S.until(() => X() > -30).then(() => S.sayBg('박도현 중위', '멈추지 마! 계속 뛰어!', { dur: 1.8 })); S.until(() => X() > 2).then(() => S.sayBg('한지운 하사', '연기 속이다! 앞사람 등만 봐!', { dur: 2 }));
   const pull = (tag, x) => { for (const a of aliveEnemies(tag)) { a.hold = false; S.route(a, [[x + rand(-2, 2), clamp(a.pos.z, -19, 1), { run: true }]], { force: true }); } }; /* the ones left fall back on the next line */
   S.until(() => X() > 20 || S.sq.park.pos.x > 28).then(() => { men(E2, 'f2'); });
-  S.until(() => X() > 62 || S.sq.park.pos.x > 70).then(() => S.later(3, () => { G.tdMast.fall(); S.sayBg('한지운 하사', '통신탑 넘어간다! 놈들 이제 귀먹었어!', { dur: 2.6 }); }));
+  S.until(() => X() > 62 || S.sq.park.pos.x > 70).then(() => S.later(3, () => { G.tdMast.fall(); if (G.phaseI === 0 && !tdM.end) topM(0.85, 0.15); S.sayBg('한지운 하사', '통신탑 넘어간다! 놈들 이제 귀먹었어!', { dur: 2.6 }); }));
   S.until(() => arm.some((v) => v.pos.x > 85)).then(() => S.radio('전차장', '용치에 막혔다. 여기서 엄호한다. 보병, 건물을 부탁한다.', { dur: 2.8 }));
   await S.lead('park', [
     [-40, 4, { run: true }], [-8, 3, { run: true }], [14, 4, { run: true }], [33, 5, { run: true, fight: 'f1', leave: 3, fightMax: 13, crouch: true, say: ['박도현 중위', '1선이다! 둑 위로 사격!'], bg: true, fn: () => pull('f1', 78) }],
     [47, 5, { run: true }], [58, 3, { run: true }], [71, 4, { run: true, crouch: true, fight: 'f2', leave: 3, fightMax: 13, say: ['박도현 중위', '2선! 여기만 넘으면 본부다!'], bg: true, fn: () => { pull('f1', 104); pull('f2', 104); } }],
     [84, 3, { run: true }], [91, -8, { run: true }], [99.5, -14.5, { crouch: true }],
   ], { follow: ['han', 'lee'], label: '박도현 중위를 따라 강변 지휘본부로 돌격', call: '서한준! 멈추지 마라!', waitDist: 26 });
-  for (const t of ['f1', 'f2']) for (const a of aliveEnemies(t)) if (a.pos.distanceTo(P.pos) > 14 || !hasLOS(P.eyePos, a.eye(v3()))) a.die(); G.musicMin = 0;
+  for (const t of ['f1', 'f2']) for (const a of aliveEnemies(t)) if (a.pos.distanceTo(P.pos) > 14 || !hasLOS(P.eyePos, a.eye(v3()))) a.die(); G.musicMin = 0; tdM.end = true; duckSfx(1, 1); stopMusic(0.3);
 }
 
 /* ========== 해빙, stage 1: the headquarters, and it going up with us in it ==========
@@ -28810,7 +28823,7 @@ defMission({
     // the old bridge's piers stand a little downstream of the pontoon line, clear of it
     addBox(136, -6, -58, 6, 5, 2.4, MT.concrete(), { tile: 2 }); addBox(136, -6, -86, 6, 4, 2.4, MT.concrete(), { tile: 2 });
     addBox(136, -0.8, -36, 10, 0.8, 4, MT.concreteD(), { tile: 2, collide: false });
-    pbBuild(); /* the pontoon bridge: m11-pontoon.js */ dlBuild(); airSfxLoad(['fight-hits']); /* the boat, the inside of his turret: m11-duel.js */
+    pbBuild(); /* the pontoon bridge: m11-pontoon.js */ dlBuild(); airSfxLoad(['fight-hits']); musicLoad('m11-charge.mp3'); /* the boat, the inside of his turret: m11-duel.js */
     hqBuild(); /* m11-hq.js */
     for (const [x, z] of [[100, -6], [145, -6], [168, -34]]) sandbagRing(x, z, 2.6, Math.PI); /* (clear of where the command tank waits and drives out) */
     truckProp(160, 0, 0.3, 0x5c6156); tdDress(); /* m11-charge.js */

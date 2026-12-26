@@ -42,11 +42,11 @@
 Dark cinematic war underscore, D minor, 70 bpm, very quiet and tense, low cello drone, muted heartbeat bass drum, distant metallic scrapes, one lonely solo cello phrase, slowly tightening strings, dawn before the attack, no melody in front, sparse, realistic modern military film score, seamless loop
 ```
 
-**2. `m11-charge.mp3`** — "3분대, 돌격!"부터 지휘본부 문 앞까지. 처절함보다 **가슴이 벅차오르는 승리의 돌격**(2026-12-26 사용자 "뽕차는 느낌"). 첫 박부터 터지고, 따라 부를 수 있는 큰 주제 선율. 2~3분.
+**2. `m11-charge.mp3`** — ✅ 완료 (사용자 제작, Suno, 2026-12-26). 방향: 신나는 승리가 아니라 **거의 끝난 상황에서 의지 하나로 뛰는** 느낌. 다른 곡도 이 결에 맞추기.
+- 통한 Style: 신스 저음 맥박 + 느리고 큰 북 + 낮은 호른의 긴 선율. `racing string ostinato` 같은 빠른 현악은 비발디처럼 나와서 금지, Exclude에 `baroque, classical, fast violins, staccato strings`.
 ```
-Goosebump-inducing heroic battle anthem, D minor lifting to F major, 138 bpm, explodes on the first beat, huge soaring French horn and trumpet melody, simple and unforgettable, wordless epic choir, thundering taiko and marching snares, fast driving strings, electric guitar power chords underneath, key change up for a bigger final chorus, triumphant final charge, proud, tearful, unstoppable, blockbuster film score
+Modern hybrid military blockbuster score, D minor, 78 bpm half-time feel, throbbing distorted analog synth bass pulse in eighth notes, massive slow cinematic drums, low French horns and trombones playing a simple long-note heroic theme, wide sustained strings as warm chords only, overdriven electric guitar swells, gritty, heavy, emotional, desperate last stand, soldiers running through fire on sheer willpower, slow burning build to an overwhelming brass climax, goosebumps, instrumental
 ```
-Exclude styles에서 이 곡만 `choir lyrics`를 빼고, 대신 `dark ambient, horror, gloomy, slow intro`를 넣기.
 
 **3. `m11-chase.mp3`** — 끊어지는 부교에서 볼코프의 전차를 쫓아 매달리기까지. 2~3분.
 ```

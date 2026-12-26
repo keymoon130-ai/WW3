@@ -306,12 +306,20 @@ function stopAllSounds() {
 /* pause: the whole mix fades out (loops would otherwise drone on, their last sound held, while the game stands still) and comes back on resume */
 function audioHold(on) { if (!AU.ctx || !AU.hold) return; const t = AU.ctx.currentTime; AU.hold.gain.cancelScheduledValues(t); AU.hold.gain.setTargetAtTime(on ? 0 : 1, t, on ? 0.03 : 0.08); }
 function startAmbience() { AU.wind = makeLoop('wind'); }
-const MUSIC = { nodes: [], playing: null, fileGain: 0.8 }; // fileGain: a recorded track against the built-in score's level
+const MUSIC = { blob: {}, nodes: [], playing: null, fileGain: 0.8 }; // fileGain: a recorded track against the built-in score's level
 /* a recorded track from media/ (kind = its file name): streamed through the music bus at the score's level and looped; if the
    file is missing or will not play, the built-in 'advance' score plays instead */
-function playMusicFile(file) {
-  const c = AU.ctx, out = c.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(MUSIC.fileGain, c.currentTime, 0.8); out.connect(AU.music);
-  const el = new Audio(); el.src = (window.__MEDIA && window.__MEDIA[file]) || 'media/' + file; el.loop = true; el.preload = 'auto';
+function musicEl(file) { const el = new Audio(); el.src = (window.__MEDIA && window.__MEDIA[file]) || MUSIC.blob[file] || 'media/' + file; el.loop = true; el.preload = 'auto'; return el; }
+/* fetched whole while the mission loads, so that a cue can start anywhere in it whatever the server allows */
+function musicLoad(file) { if (MUSIC.blob[file] || (window.__MEDIA && window.__MEDIA[file]) || location.protocol === 'file:') return; fetch('media/' + file).then((r) => { if (!r.ok) throw 0; return r.blob(); }).then((b) => { MUSIC.blob[file] = URL.createObjectURL(b); }).catch(() => {}); }
+/* a place in a track, wound to and waiting: call what it returns on the moment and the track goes on from there at once, over whatever was playing */
+function musicCue(file, at = 0) {
+  if (!AU.ctx) return () => {}; const el = musicEl(file); el.addEventListener('loadedmetadata', () => { el.currentTime = at; }, { once: true }); el.load();
+  return (gain = MUSIC.fileGain, tau = 0.02) => { if (!AU.ctx) return; dmStop(); stopMusic(0.12); MUSIC.playing = file; playMusicFile(file, { el, gain, tau }); };
+}
+function playMusicFile(file, o = {}) {
+  const c = AU.ctx, out = c.createGain(); out.gain.value = 0; out.gain.setTargetAtTime(o.gain ?? MUSIC.fileGain, c.currentTime, o.tau ?? 0.8); out.connect(AU.music);
+  const el = o.el || musicEl(file); MUSIC.el = el;
   let dead = false; const fail = () => { if (dead || MUSIC.playing !== file) return; dead = true; try { out.disconnect(); } catch (e) {} MUSIC.nodes = []; MUSIC.playing = null; playMusic(file === 'title.mp3' ? 'title' : 'advance'); }; /* the menu keeps its built-in chords where the file is missing (the artifact) */
   el.addEventListener('error', fail); try { c.createMediaElementSource(el).connect(out); } catch (e) { fail(); return; }
   const pr = el.play(); if (pr && pr.catch) pr.catch(fail);
@@ -412,10 +420,10 @@ function dmPlay(step, t) {
 }
 /* the level of the recorded track now playing, eased over about 3 x tau seconds (a track can start almost silent and swell later) */
 function musicGain(v, tau = 1) { const out = MUSIC.nodes[0]; if (!out || !AU.ctx) return; try { out.gain.cancelScheduledValues(AU.ctx.currentTime); out.gain.setTargetAtTime(v, AU.ctx.currentTime, tau); } catch (e) {} }
-function stopMusic() {
+function stopMusic(tau = 0.6) {
   dmStop();
   if (!MUSIC.nodes.length) { MUSIC.playing = null; return; }
   const [out, iv, sub, oscs] = MUSIC.nodes; clearInterval(iv);
-  try { out.gain.setTargetAtTime(0, AU.ctx.currentTime, 0.6); setTimeout(() => { try { sub.stop(); oscs.forEach((x) => x.o.stop()); out.disconnect(); } catch (e) {} }, 3000); } catch (e) {}
+  try { out.gain.cancelScheduledValues(AU.ctx.currentTime); out.gain.setTargetAtTime(0, AU.ctx.currentTime, tau); setTimeout(() => { try { sub.stop(); oscs.forEach((x) => x.o.stop()); out.disconnect(); } catch (e) {} }, 3000); } catch (e) {}
   MUSIC.nodes = []; MUSIC.playing = null;
 }
