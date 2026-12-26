@@ -48,7 +48,7 @@ defMission({
   build(S) { G.gc = {}; gcBuild(S); G.gc.scar = gcScarMesh(); },
   phases: [
     { setup(S) { S.player(-14.7, -22.9, -0.13, GC.roof); }, async run(S) { await gcRoof(S); } },
-    { setup(S) { S.env(GC_MORN); S.player(-19.4, -8, Math.PI, GC.roof); }, async run(S) { await gcMallRun(S); } },
+    { setup(S) { if (G.gc.tok !== G.token) S.env(GC_MORN); S.player(-19.4, -8, Math.PI, GC.roof); }, async run(S) { await gcMallRun(S); } },
     { setup(S) { S.env(GC_NOON); S.player(-25, 51.6, Math.PI, GP.y2); }, async run(S) { await gcPostRun(S); } },
     { setup(S) { S.env(GC_NOON); S.player(-10.6, 68.4, -1.6, GP.y1); }, async run(S) { await gcTrucks(S); } },
   ],

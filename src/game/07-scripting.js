@@ -20,12 +20,12 @@ function makeS() {
     /* squadmates pulling each other's legs: [[who, text, { gap, dur, act, laugh }], ...]. The line being answered stays up above the answer, a
        beat goes by before the answer comes, the others turn their heads to whoever talks, and a second is left empty after the last word */
     async banter(L) {
-      let prev = null; for (const [i, [who, text, o = {}]] of L.entries()) {
+      const tok = G.token; G.banterOn = tok; try { let prev = null; for (const [i, [who, text, o = {}]] of L.entries()) {
         if (i) await S.wait(o.gap ?? 0.75); const dur = o.dur ?? clamp(1.05 + text.length * 0.075, 1.5, 4.2), hush = performance.now() + (dur + 2) * 1000 / Math.max(G.timeScale || 1, 0.3);
         const stack = i > 0; G.joke = stack; try { subtitle(who, text, dur + (i < L.length - 1 ? 1.6 : 1)); } finally { G.joke = false; } G.storyUntil = Math.max(G.storyUntil || 0, hush); G.storyRadioUntil = Math.max(G.storyRadioUntil || 0, hush);
         const men = G.actors.filter((a) => a.alive && a.name && a.team === 'ally' && a.pos.distanceTo(P.pos) < 14), me = men.find((a) => a.name === who || who.startsWith(a.name)), eye = me ? me.pos : P.pos; actorSays(who, text, dur, o.act || (o.laugh ? 'laugh' : prev && me ? { kind: 'glance', at: prev, dur: dur + 0.5 } : undefined));
         men.forEach((a, n) => { if (a === me || !L.some((q) => q[0] === a.name)) return; S.later(0.2 + n * 0.17, () => { if (!a.act) soldierAct(a, 'glance', { at: eye, dur: dur + 0.8 }); }); }); prev = eye; await S.wait(dur); }
-      await S.wait(1);
+      await S.wait(1); } finally { if (G.banterOn === tok) G.banterOn = null; }
     },
     radio(who, text, o = {}) { return S.say(who, text, Object.assign({ radio: true }, o)); },
     obj(text, pos) { setObjective(text); G.objPos = pos ? (pos.isVector3 ? pos.clone() : v3(pos[0], G.groundAt(pos[0], pos[1]), pos[1])) : null; },

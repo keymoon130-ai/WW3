@@ -98,7 +98,7 @@ function building(x, z, w, d, h, o = {}) {
   facadeOld(fm); addBox(x, y, z, w, h, d, fm, { tile: 7 }); if (h > 6) facadeDetail(x, z, w, d, y, y + h, 'old', 0, false, true);
   addBox(x, y + h, z, w + 0.3, 0.6, d + 0.3, MT.concreteD(), { collide: false, tile: 3 });
   if (o.snowRoof) addBox(x, y + h + 0.6, z, w, 0.15, d, MT.snowM(), { collide: false, cast: false });
-  if (o.ruin) { for (let i = 0; i < 4; i++) { const bw = rand(2, w * 0.4), bh = rand(2, 6); addBox(x + rand(-w / 2 + bw / 2, w / 2 - bw / 2), y + h, z + rand(-d / 2 + 1, d / 2 - 1), bw, bh, rand(1, d * 0.5), fm, { tile: 7, collide: false }); } }
+  if (o.ruin) { for (let i = 0; i < 4; i++) { const bw = rand(2, w * 0.4), bh = rand(2, 6) * (o.crown ?? 1); addBox(x + rand(-w / 2 + bw / 2, w / 2 - bw / 2), y + h, z + rand(-d / 2 + 1, d / 2 - 1), bw, bh, rand(1, d * 0.5), fm, { tile: 7, collide: false }); } }
   if (o.fire) { addEmitter(v3(x + rand(-w / 3, w / 3), y + h, z + rand(-d / 3, d / 3)), 'smoke', 1.4, 2); if (o.fire > 1) addEmitter(v3(x, y + h * 0.6, z + d / 2 + 0.3), 'fire', 1, 15); }
   // covers at corners
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) G.covers.push(v3(x + sx * (w / 2 + 0.7), 0, z + sz * (d / 2 - 0.5)), v3(x + sx * (w / 2 - 0.5), 0, z + sz * (d / 2 + 0.7)));

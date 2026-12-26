@@ -152,7 +152,7 @@ body.cine #hud>*:not(#subs):not(#flash):not(#ringfx):not(#dmgvig){opacity:0!impo
 #blacktext div:first-child{font-family:var(--f-display);font-size:34px;letter-spacing:.04em}
 
 /* mission card */
-#card{position:fixed;left:max(8vw,16px);bottom:34vh;z-index:8;pointer-events:none;transition:opacity 1.2s}
+#card{position:fixed;left:max(8vw,16px);bottom:18vh;z-index:8;pointer-events:none;transition:opacity 1.2s}
 #card.out{opacity:0}
 #card{--f-term:"Share Tech Mono","Nanum Gothic Coding",ui-monospace,monospace}#cardNum{font-family:var(--f-term);font-size:15px;letter-spacing:.2em;color:#9fd890;text-shadow:0 0 6px rgba(140,255,120,.35),0 2px 3px #000;margin-bottom:6px}
 #cardTitle{font-family:var(--f-term);font-size:clamp(26px,2.6vw,36px);line-height:1.3;margin:0 0 4px;min-height:1.3em;color:#d6f5c8;text-shadow:0 0 8px rgba(140,255,120,.4),0 2px 3px #000;font-weight:700}
@@ -11375,7 +11375,7 @@ function building(x, z, w, d, h, o = {}) {
   facadeOld(fm); addBox(x, y, z, w, h, d, fm, { tile: 7 }); if (h > 6) facadeDetail(x, z, w, d, y, y + h, 'old', 0, false, true);
   addBox(x, y + h, z, w + 0.3, 0.6, d + 0.3, MT.concreteD(), { collide: false, tile: 3 });
   if (o.snowRoof) addBox(x, y + h + 0.6, z, w, 0.15, d, MT.snowM(), { collide: false, cast: false });
-  if (o.ruin) { for (let i = 0; i < 4; i++) { const bw = rand(2, w * 0.4), bh = rand(2, 6); addBox(x + rand(-w / 2 + bw / 2, w / 2 - bw / 2), y + h, z + rand(-d / 2 + 1, d / 2 - 1), bw, bh, rand(1, d * 0.5), fm, { tile: 7, collide: false }); } }
+  if (o.ruin) { for (let i = 0; i < 4; i++) { const bw = rand(2, w * 0.4), bh = rand(2, 6) * (o.crown ?? 1); addBox(x + rand(-w / 2 + bw / 2, w / 2 - bw / 2), y + h, z + rand(-d / 2 + 1, d / 2 - 1), bw, bh, rand(1, d * 0.5), fm, { tile: 7, collide: false }); } }
   if (o.fire) { addEmitter(v3(x + rand(-w / 3, w / 3), y + h, z + rand(-d / 3, d / 3)), 'smoke', 1.4, 2); if (o.fire > 1) addEmitter(v3(x, y + h * 0.6, z + d / 2 + 0.3), 'fire', 1, 15); }
   // covers at corners
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) G.covers.push(v3(x + sx * (w / 2 + 0.7), 0, z + sz * (d / 2 - 0.5)), v3(x + sx * (w / 2 - 0.5), 0, z + sz * (d / 2 + 0.7)));
@@ -13252,12 +13252,12 @@ function makeS() {
     /* squadmates pulling each other's legs: [[who, text, { gap, dur, act, laugh }], ...]. The line being answered stays up above the answer, a
        beat goes by before the answer comes, the others turn their heads to whoever talks, and a second is left empty after the last word */
     async banter(L) {
-      let prev = null; for (const [i, [who, text, o = {}]] of L.entries()) {
+      const tok = G.token; G.banterOn = tok; try { let prev = null; for (const [i, [who, text, o = {}]] of L.entries()) {
         if (i) await S.wait(o.gap ?? 0.75); const dur = o.dur ?? clamp(1.05 + text.length * 0.075, 1.5, 4.2), hush = performance.now() + (dur + 2) * 1000 / Math.max(G.timeScale || 1, 0.3);
         const stack = i > 0; G.joke = stack; try { subtitle(who, text, dur + (i < L.length - 1 ? 1.6 : 1)); } finally { G.joke = false; } G.storyUntil = Math.max(G.storyUntil || 0, hush); G.storyRadioUntil = Math.max(G.storyRadioUntil || 0, hush);
         const men = G.actors.filter((a) => a.alive && a.name && a.team === 'ally' && a.pos.distanceTo(P.pos) < 14), me = men.find((a) => a.name === who || who.startsWith(a.name)), eye = me ? me.pos : P.pos; actorSays(who, text, dur, o.act || (o.laugh ? 'laugh' : prev && me ? { kind: 'glance', at: prev, dur: dur + 0.5 } : undefined));
         men.forEach((a, n) => { if (a === me || !L.some((q) => q[0] === a.name)) return; S.later(0.2 + n * 0.17, () => { if (!a.act) soldierAct(a, 'glance', { at: eye, dur: dur + 0.8 }); }); }); prev = eye; await S.wait(dur); }
-      await S.wait(1);
+      await S.wait(1); } finally { if (G.banterOn === tok) G.banterOn = null; }
     },
     radio(who, text, o = {}) { return S.say(who, text, Object.assign({ radio: true }, o)); },
     obj(text, pos) { setObjective(text); G.objPos = pos ? (pos.isVector3 ? pos.clone() : v3(pos[0], G.groundAt(pos[0], pos[1]), pos[1])) : null; },
@@ -14796,7 +14796,7 @@ function warmShaders() {
 function autoCard(S, m) {
   const tok = G.token; let ok = 0, t = 0;
   G.updaters.push((dt) => { if (G.token !== tok || G.cardShown) return true; t += dt;
-    const br = $('brief'), ready = G.mode === 'play' && !G.paused && !G.inVideo && (!br || br.hidden || !br.classList.contains('on')) && +getComputedStyle($('fade')).opacity < 0.15;
+    const br = $('brief'), ready = G.mode === 'play' && G.banterOn !== tok /* the stacked lines need its corner */ && !G.paused && !G.inVideo && (!br || br.hidden || !br.classList.contains('on')) && +getComputedStyle($('fade')).opacity < 0.15;
     ok = ready ? ok + dt : 0; if (ok >= 4 || t > 120) { missionCard(S, m); return true; } }); // four seconds after the opening black lifts (user: never sooner)
 }
 async function missionCard(S, m) {
@@ -15828,7 +15828,7 @@ defMission({
 const GC_DAWN = { sky: [0x46505e, 0x7a7a82, 0xb08a72], glow: 0x7a3416, glowDir: [0, 0.03, -1], fog: 0x5c5e66, fogD: 0.0031, hemi: [0xb4c0d4, 0x4a4a4e, 1.15], sun: [0xc8c4d4, 0.55], sunDir: [0.6, 1, -0.2], stars: false, night: true, snow: 0.35, snowGround: true, ash: true, exposure: 1.42, viewDist: 130, battle: 0.5, flashes: 0.3, flashDir: [0, -1] };
 const GC_MORN = { sky: [0x66707c, 0x98989a, 0xc0a890], glow: 0x6a3820, glowDir: [0, 0.03, -1], fog: 0x7c7c80, fogD: 0.0034, hemi: [0xc4ccd8, 0x5a5854, 1.3], sun: [0xdcd4cc, 0.85], sunDir: [0.7, 1, 0.1], stars: false, night: false, snow: 0.3, snowGround: true, ash: true, exposure: 1.2, viewDist: 130, battle: 0.55, flashes: 0.12, flashDir: [0, -1] };
 const GC_NOON = { sky: [0x6e7278, 0x9a948c, 0xb09a84], glow: 0x5a3018, glowDir: [0, 0.03, -1], fog: 0x8a857e, fogD: 0.0030, hemi: [0xccd0d6, 0x605c56, 1.35], sun: [0xe4d8c8, 0.95], sunDir: [0.4, 1, 0.5], stars: false, night: false, snow: 0.25, snowGround: true, ash: true, exposure: 1.12, viewDist: 150, battle: 0.55, flashes: 0.08, flashDir: [0, -1] };
-const GC = { x0: -38, x1: -12, roof: 20, plank: -20, posts: [-300, -206, -122], hill: [300, 520, 36] };
+const GC = { x0: -38, x1: -12, roof: 20, plank: -20, posts: [-34, -74, -122], hill: [300, 520, 36] };
 const gcF = (f) => (f - 1) * 4; /* the floor of storey f of the store (6: its roof) */
 const gcGround = (x, z) => { const k = clamp((z - GC.hill[0]) / (GC.hill[1] - GC.hill[0]), 0, 1); return k <= 0 ? 0 : GC.hill[2] * smooth(k) * (1 + 0.08 * Math.sin(Math.max(0, Math.abs(x) - 24) * 0.021)) + smooth(clamp((Math.abs(x) - 24) / 26, 0, 1)) * Math.min(1, k * 6) * (Math.sin(x * 0.05) + Math.sin(z * 0.043 + x * 0.02)) * 1.6; };
 
@@ -15882,8 +15882,15 @@ function gcTileTex() { return TX.gcTile || (TX.gcTile = Object.assign(canvasTex(
 /* what the few televisions still running show */
 function gcTvTex() { return TX.gcTv || (TX.gcTv = canvasTex(512, 288, (g) => { g.fillStyle = '#8c1a16'; g.fillRect(0, 0, 512, 288); g.fillStyle = '#fff'; g.font = '700 46px sans-serif'; g.textAlign = 'center'; g.fillText('긴급 재난 방송', 256, 70); g.fillStyle = '#f4d23a'; g.font = '700 34px sans-serif'; g.fillText('회령시 전 지역 대피령', 256, 134); g.fillStyle = '#fff'; g.font = '26px sans-serif'; g.fillText('남쪽 도로로 즉시 이동하십시오', 256, 186); g.fillText('차량은 두고 걸어서 대피', 256, 224); g.fillStyle = 'rgba(0,0,0,.14)'; for (let y = 0; y < 288; y += 4) g.fillRect(0, y, 512, 2); })); }
 
+/* hills round the other three sides, in the same woods and the same air as those to the north */
+function gcHills() {
+  const N = 200, R = 12, P0 = [], ix = []; for (let j = 0; j <= R; j++) for (let i = 0; i <= N; i++) { const a = lerp(-0.42, Math.PI + 0.42, i / N), r = 800 + 1150 * Math.pow(j / R, 1.2), x = Math.cos(a) * r, z = 60 + Math.sin(a) * r, u = smooth(clamp(j / 4, 0, 1)), e = smooth(clamp(Math.min(i, N - i) / 16, 0, 1)); P0.push(x, lerp(-12, gcGround(0, clamp(z, 0, 520)) * 0.5 + (60 + 190 * j / R) * rgShape(x + 700, z + 5200) * 1.15 * lerp(0.35, 1, e), u), z); }
+  for (let j = 0; j < R; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P0, 3)); g.setIndex(ix); g.computeVertexNormals(); g.userData.keep = true; if (g.attributes.normal.getY(5 * (N + 1) + 50) < 0) { for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.setIndex(ix); g.computeVertexNormals(); }
+  const m = new THREE.Mesh(g, MATS.ridge || (MATS.ridge = rgMat(false))); m.castShadow = m.receiveShadow = false; m.userData.noMerge = true; G.world.add(m); (G.noAO ||= []).push(m);
+}
 function gcBuild(S) {
-  G.groundAt = gcGround; gcTileTex(); buildTerrain(1700, 280, 'snowdirt', 6, 0xc8c6c4, 0, 60); buildMountains(950, 34, 0x6c727a, 80, 190, true, 0, 60);
+  G.groundAt = gcGround; gcTileTex(); buildTerrain(1700, 280, 'snowdirt', 6, 0xc8c6c4, 0, 60); gcHills(); coastRidges({ x0: -2300, x1: 2300, z1: -462, z0: -1800, hole: 860, start: () => -474, gain: () => 1.15 }); /* hills right across the north, ridge behind ridge */
   fixedDice('gcCity', () => { gcCity(); }); gcOurs(); gcNorth(); gcMall(); gcPost(); gcPlaza(); hgSmokeBatch(false);
   for (const [x, z, h, r] of [[-90, -330, 330, 26], [70, -290, 280, 22], [150, -400, 420, 34], [-170, -260, 360, 28], [-60, -220, 240, 17], [110, -170, 260, 20], [40, -430, 380, 30]]) hgSmokeCol(v3(x, 8, z), { h, r, n: 22, period: 46, drift: [0.3, -0.12], color: new THREE.Color(0x34302e), op: 0.62 });
   G.gc.anchor = [0, 1, 2, 3, 4, 5].map(() => { const o = new THREE.Object3D(); G.world.add(o); return { o, l: hostLamp(o, 0xffd9a8, 0, 12, 1.6, 0, 0, 0) }; });
@@ -15895,18 +15902,18 @@ function gcCity() {
   const rows = [[-430, -375], [-365, -318], [-284, -230], [-190, -142], [-104, -64], [-58, -12], [2, 40], [50, 84], [104, 150], [160, 212], [222, 286]];
   for (const [z0, z1] of rows) for (const sx of [-1, 1]) for (const [c, x0, x1] of [[0, 12.5, 40], [1, 54, 88], [2, 100, 140], [3, 152, 200]]) {
     if (sx < 0 && c === 0 && z0 > -60 && z1 < 90) continue; /* ours, the store, the post office */
-    const mid = (x0 + x1) / 2 * sx, cz = (z0 + z1) / 2, d = z1 - z0; if (c > 1) { far(mid, cz, x1 - x0 - rand(2, 9), d - rand(3, 12), rand(8, 24)); continue; }
-    const n = c === 0 && d > 42 ? 2 : 1; for (let i = 0; i < n; i++) { const dd = d / n - 2.4, z = z0 + (i + 0.5) * d / n, near = c === 0 && z > -110 && z < 60, h = near ? rand(8, 13.5) : rand(9, 21), ruin = Math.random() < 0.4, bx = c === 0 ? sx * (12.5 + (x1 - x0) / 2) : mid, bw = x1 - x0 - (c ? rand(1, 6) : 0); if (!ruin) top.push([bx, z, bw, dd, h + 0.35]); building(bx, z, bw, dd, h, { hue: pick(hs), lit: 0.02, broken: 0.45, ruin, fire: z < -60 && Math.random() < 0.4 ? (c === 0 ? 2 : 1) : 0, snowRoof: true }); } }
+    const mid = (x0 + x1) / 2 * sx, cz = (z0 + z1) / 2, d = z1 - z0; if (c > 1) { far(mid, cz, x1 - x0 - rand(2, 9), d - rand(3, 12), z1 < 60 ? rand(18.2, 20.4) : rand(8, 24)); continue; }
+    const n = c === 0 && d > 42 ? 2 : 1; for (let i = 0; i < n; i++) { const dd = d / n - 2.4, z = z0 + (i + 0.5) * d / n, h = z1 < 60 ? rand(18.2, 20.4) : rand(9, 21) /* every roof about ours stands within a metre or two of it: we look over them, and into no street behind them */, ruin = Math.random() < 0.4, back = c === 0 && sx > 0 && z0 === 2 ? 5 : 0 /* across from the store the front stands back: the gunship turns there */, bx = c === 0 ? sx * (12.5 + (x1 - x0 + back) / 2) : mid, bw = x1 - x0 - back - (c ? rand(1, 6) : 0); if (!ruin) top.push([bx, z, bw, dd, h + 0.35]); building(bx, z, bw, dd, h, { hue: pick(hs), lit: 0.02, broken: 0.45, ruin, crown: z1 < 60 ? 0.3 : 1, fire: z < -60 && Math.random() < 0.4 ? (c === 0 ? 2 : 1) : 0, snowRoof: true }); } }
   roadStrip(0, -65, 16, 730); for (const sx of [-1, 1]) roadStrip(sx * 10.2, -65, 4.2, 730, 0, 0.035); for (const z of [-307, -211, -122, 95]) roadStrip(0, z, 14, 400, Math.PI / 2, 0.02); roadRibbon(() => 0, () => 16, 296, 620, { lift: 0.14 });
   /* what is left standing on the street: at its edges, the middle is kept for the lorries */
-  for (let i = 0; i < 40; i++) { const z = rand(-390, 285), s = i % 2 ? 1 : -1; if ([-300, -206, -122].some((p) => Math.abs(z - p) < 12) || (z > 30 && z < 112)) continue; const x = s * rand(5.6, 7.6); Math.random() < 0.62 ? carProp(x, z, rand(-0.25, 0.25) + (Math.random() < 0.5 ? 0 : Math.PI), pick([0x4a5560, 0x6a2a2a, 0x2a3a5a, 0x777777, 0x2d2d2d]), Math.random() < 0.55, z < -80 && Math.random() < 0.25) : rubble(x + s * 1.5, z, rand(0.6, 1)); }
+  for (let i = 0; i < 40; i++) { const z = rand(-390, 285), s = i % 2 ? 1 : -1; if (Math.abs(z + 122) < 12 || (z > 30 && z < 112)) continue; const x = s * rand(5.6, 7.6); Math.random() < 0.62 ? carProp(x, z, rand(-0.25, 0.25) + (Math.random() < 0.5 ? 0 : Math.PI), pick([0x4a5560, 0x6a2a2a, 0x2a3a5a, 0x777777, 0x2d2d2d]), Math.random() < 0.55, z < -80 && Math.random() < 0.25) : rubble(x + s * 1.5, z, rand(0.6, 1)); }
   const LP = gcVC(); for (let z = -380; z < 290; z += 24) for (const s of [-1, 1]) if (z < 40 || z > 112) gcLampPost(LP, s * 8.6, z + (s > 0 ? 12 : 0), s, Math.random() < 0.3); LP.mesh(G.world);
   for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; bareTree(s * rand(24, 120), rand(330, 560), rand(0.9, 1.6)); }
   gcRoofs(top); gcBanks();
-  /* the three places held on the street north of us */
-  for (const z of GC.posts) { sandbags(-5.2, z, 5.5, 0); sandbags(5.2, z, 5.5, 0); sandbags(-9.6, z + 2.6, 4, 0.5); sandbags(9.6, z + 2.6, 4, -0.5); sandbagRing(0, z + 5.5, 2.2, Math.PI); truckProp(-9.4, z + 12, 0.2, 0x4d5340); }
-  tankWreck(3.4, -168, 0.4, true, true); busProp(-5.6, -84, 0.25, 0x2f6a46, true);
-  for (let i = 0; i < 26; i++) { const x = pick([-1, 1]) * rand(16, 150), z = rand(-420, -90); addEmitter(v3(x, rand(9, 18), z), 'smoke', rand(1.6, 2.6), 1.2); if (i % 3 === 0) addEmitter(v3(x, rand(9, 16), z), 'fire', 1.6, 8); }
+  /* the three places held on the cross street to the north, behind the houses: heard, never seen */
+  for (const x of GC.posts) { sandbags(x - 4, -127, 5.5, 0); sandbags(x + 4, -127, 5.5, 0); }
+  tankWreck(3.4, -168, 0.4, true, true); busProp(-6.4, -84, 0.25, 0x2f6a46, true);
+  for (let i = 0; i < 26; i++) { const x = pick([-1, 1]) * rand(16, 150), z = rand(-420, -90); addEmitter(v3(x, rand(19, 21), z), 'smoke', rand(1.6, 2.6), 1.2); if (i % 3 === 0) addEmitter(v3(x, 20.6, z), 'fire', 1.6, 8); }
 }
 /* every roof in sight has its stair head, its chimneys, a tank or two and a parapet: three draws for the whole town */
 function gcRoofs(T) {
@@ -16061,22 +16068,38 @@ function gcMapTex() { return TX.gcMap || (TX.gcMap = canvasTex(1024, 576, (g) =>
 function gcPlaza() { for (const [x, z, r] of [[-21, 81, 0], [-27, 81, 0], [21, 92, 1.57], [-24, 100, 0.2]]) jersey(x, z, 4, r); for (const [x, z] of [[-30, 90], [-33, 96], [30, 98]]) crate(x, z, 1.1, rand(0, 1)); const g = new THREE.Group(); G.world.add(g); for (const [x, z] of [[-9.6, 50], [9.6, 47], [-5.6, 44], [5.8, 42]]) { gcBags(g, x, 0, z, 3.4, 5, 0, 2); addCollider(x - 1.75, 0, z - 0.4, x + 1.75, 1.0, z + 0.4); } mergeLocal(g); }
 
 /* ================= 잿빛 도시, phase 1: the roof =================
-   Three places on the street hold the north of the town, the house next door is the fourth. Whoever cannot hold any longer fires a red
-   flare: that was agreed. They go up one after another, each nearer than the last, and the fourth never goes up at all. */
+   Three posts hold the cross street behind the houses to the north: we hear them, we do not see them, and they are holding. Whoever cannot
+   hold any longer fires a red flare: that was agreed. Then all three go up at once, and their tanks come round the corner. */
 /* a red star on its way up, then hanging: seen over the whole town */
 function gcFlare(x, z, y0 = 2, o = {}) {
-  const key = {}, st = glow(x, y0, z, 0xff3a22, 3.4), halo = glow(x, y0, z, 0xff5a3a, 15); halo.material = halo.material.clone(); halo.material.opacity = 0.32; const top = o.top ?? 78, vx = rand(-1.5, 1.5); let t = 0, y = y0, hx = x, hz = z, pop = false; SFX.flareLaunch(v3(x, y0, z));
-  G.updaters.push((dt) => { if (G.mode !== 'play') return true; t += dt; if (!pop) { y += Math.max(6, 52 - t * 16) * dt; hx += vx * dt; ribbon(key, v3(hx, y, hz), { life: 16, s0: 0.5, s1: 3.2, a: 0.6, c: [0.72, 0.5, 0.46], seg: 2.4 }); if (y > top || t > 3) { pop = true; t = 0; SFX.flarePop(v3(hx, y, hz)); for (let i = 0; i < 22; i++) particle({ add: true, x: hx, y, z: hz, vx: rand(-9, 9), vy: rand(-9, 9), vz: rand(-9, 9), life: rand(0.4, 0.9), size: 0.5, color: [1, 0.25, 0.14] }); } } else { y -= 2.0 * dt; hx += (vx * 0.5 + 0.8) * dt; if (Math.random() < 0.3) particle({ x: hx, y: y + 1, z: hz, vy: 0.6, vx: 0.5, life: 5, size: 1, size1: 3.6, alpha: 0.3, color: [0.62, 0.42, 0.4] }); }
-    const f = (pop ? 1 : 0.6) * (0.86 + 0.14 * Math.sin(G.time * 23 + x)) * (t > 26 && pop ? Math.max(0, 1 - (t - 26) / 4) : 1); st.position.set(hx, y, hz); halo.position.copy(st.position); const far = clamp(st.position.distanceTo(P.eyePos) / 110, 1, 3); st.scale.setScalar((pop ? 4.6 : 2.6) * f * far); halo.scale.setScalar((pop ? 26 : 9) * f * far); if (pop && t > 30) { G.world.remove(st, halo); return true; } });
+  const key = {}, st = glow(x, y0, z, 0xff3a22, 3.4), halo = glow(x, y0, z, o.c ?? 0xff5a3a, 15); halo.material = halo.material.clone(); halo.material.opacity = o.a ?? 0.32; const top = o.top ?? 78, K = o.k ?? 1, vx = rand(-1.5, 1.5); let t = 0, y = y0, hx = x, hz = z, pop = false; SFX.flareLaunch(v3(x, y0, z));
+  G.updaters.push((dt) => { if (G.mode !== 'play') return true; t += dt; if (!pop) { y += Math.max(6, (o.v ?? 52) - t * 16) * dt; hx += vx * dt; ribbon(key, v3(hx, y, hz), { life: 16, s0: 0.5, s1: 3.2, a: 0.6, c: [0.72, 0.5, 0.46], seg: 2.4 }); if (y > top || t > 3) { pop = true; t = 0; SFX.flarePop(v3(hx, y, hz)); for (let i = 0; i < 22; i++) particle({ add: true, x: hx, y, z: hz, vx: rand(-9, 9), vy: rand(-9, 9), vz: rand(-9, 9), life: rand(0.4, 0.9), size: 0.5, color: [1, 0.25, 0.14] }); } } else { y -= 2.0 * dt; hx += (vx * 0.5 + 0.8) * dt; if (Math.random() < 0.3) particle({ x: hx, y: y + 1, z: hz, vy: 0.6, vx: 0.5, life: 5, size: 1, size1: 3.6, alpha: 0.3, color: [0.62, 0.42, 0.4] }); }
+    const f = (pop ? 1 : 0.6) * (0.86 + 0.14 * Math.sin(G.time * 23 + x)) * (t > 26 && pop ? Math.max(0, 1 - (t - 26) / 4) : 1); st.position.set(hx, y, hz); halo.position.copy(st.position); const far = K * clamp(st.position.distanceTo(P.eyePos) / 110, 1, 3); st.scale.setScalar((pop ? 4.6 : 2.6) * f * far); halo.scale.setScalar((pop ? 26 : 9) * f * far); if (pop && t > 30) { G.world.remove(st, halo); return true; } });
 }
-/* the men of a post: at their sandbags, a gun in the middle */
-function gcPostMen(z) { return [[-6.2, 1.1], [-3.6, 1.1], [3.8, 1.1], [6.4, 1.1], [-1, 4.4], [-9.4, 4]].map(([x, d]) => { const a = ally(x, z + d, { hold: true, hp: 300 }); a.wantCrouch = true; a.gcPost = z; return a; }); }
-/* it goes: shells on it, the wire cut in the middle of a word, whoever is left runs for it, the flare */
-async function gcPostFalls(S, i, men, o = {}) {
-  const z = GC.posts[i]; for (const [dt, x, dz] of [[0, -5, -3], [0.5, 6, 2], [0.8, 0, 6], [1.3, -8, 3], [1.7, 4, -1]]) S.later(dt, () => { const p = v3(x, 0.4, z + dz); cpBurst(p, 1.15); for (const a of men) if (a.alive && !a.gcRun && a.pos.distanceTo(p) < 6) a.hurt(999, null); });
-  await S.wait(0.7); if (o.cut) o.cut(); await S.wait(1.4); let k = 0; for (const a of men) { if (!a.alive) continue; if (k++ < 2) { a.gcRun = true; a.wantCrouch = false; S.route(a, [[a.pos.x * 0.7, z + 30, { run: true }], [rand(-4, 4), z + 80, { run: true }], [rand(-4, 4), 60, { run: true }], [0, 130, { run: true }]]).then(() => a.remove()); } else a.hurt(999, null); }
-  addEmitter(v3(-4, 0.6, z), 'fire', 1.5, 12); addEmitter(v3(4, 1, z + 4), 'smoke', 2.4, 2.4); await S.wait(1.1); gcFlare(men.find((a) => a.gcRun)?.pos.x ?? 0, z + 6);
+/* the fighting we do not see: gun flashes along the foot of the hills, rockets going up behind them, tracers over the roofs from the three posts.
+   F.far, F.near: how much of each (0..1) */
+function gcFront(S) {
+  if (G.gc.front && G.gc.front.tok === G.token) return G.gc.front; const F = G.gc.front = { tok: G.token, far: 1, near: 1 }, L = [], R = [];
+  const mkS = (c) => { const q = glow(0, -60, 0, c, 1); q.material.fog = false; q.visible = false; q.userData.t = 9; return q; }; for (let i = 0; i < 12; i++) L.push(mkS(i % 3 ? 0xff9a4c : 0xffd9a0)); for (let i = 0; i < 14; i++) R.push(mkS(0xffb060));
+  const free = (P0) => P0.find((q) => !q.visible); let f = 0.3, n = 0.4, r = 5, bm = 0;
+  const flash = (p, size, dur, k) => { const q = free(L); if (!q) return; q.visible = true; q.position.copy(p); Object.assign(q.userData, { t: 0, dur, k }); q.scale.setScalar(size); };
+  G.updaters.push((dt) => { if (G.token !== F.tok || G.phaseI > 1) { for (const q of [...L, ...R]) G.world.remove(q); return true; } f -= dt; n -= dt; r -= dt; bm -= dt;
+    if (f <= 0 && F.far) { f = rand(0.08, 0.5) / F.far; const x = rand(-640, 520), back = Math.random() < 0.4, z = back ? rand(-1000, -760) : -478, p = v3(x, back ? rand(95, 150) : rand(36, 60), z), k = rand(1, 3) | 0; for (let i = 0; i < k; i++) S0later(i * rand(0.08, 0.2), () => flash(p.clone().add(v3(rand(-26, 26), rand(-3, 6), 0)), back ? rand(220, 380) : rand(60, 125), rand(0.2, 0.5), back ? 0.6 : 1)); if (bm <= 0) { bm = rand(0.7, 1.6); SFX.boomFar(v3(x * 0.6, 20, -330)); } }
+    if (r <= 0 && F.far) { r = rand(8, 13); const x = rand(-380, 300), d = pick([-1, 1]), h = rand(0.9, 1.25); for (let i = 0; i < 9; i++) S0later(i * 0.24, () => { const q = free(R); if (!q) return; q.visible = true; q.position.set(x + i * 3, 46, -640); Object.assign(q.userData, { t: 0, dur: 2.6, v: v3(d * 62, 96 * h, 30) }); }); }
+    if (n <= 0 && F.near) { n = rand(0.1, 0.55) / F.near; const x = pick(GC.posts) + rand(-9, 9), o = Math.random() < 0.6; if (Math.random() < 0.4) flash(v3(x, 21.5, -128), rand(9, 20), rand(0.07, 0.16), 0.5); const a = v3(x, 17, -140), b = v3(x + rand(-70, 70), rand(26, 60), -330), m = randi(2, 6); for (let i = 0; i < m; i++) S0later(i * 0.09, () => tracer(o ? a : b, (o ? b : a.clone().setY(24)).clone().add(v3(rand(-5, 5), rand(-2, 2), 0)), o ? [1, 0.6, 0.35] : [0.5, 1, 0.5], 300)); if (Math.random() < 0.7) for (let i = 0; i < m; i++) S0later(i * 0.1, () => SFX.shot(o ? 'mg' : 'enemy', a)); }
+    for (const q of L) if (q.visible) { const u = q.userData; u.t += dt; const k = u.t / u.dur; q.material.opacity = u.k * Math.min(1, k * 8) * Math.max(0, 1 - k); if (k >= 1) q.visible = false; }
+    for (const q of R) if (q.visible) { const u = q.userData; u.t += dt; q.position.addScaledVector(u.v, dt); u.v.y -= 14 * dt; q.scale.setScalar(6.5 + Math.sin(u.t * 60) * 1.2); q.material.opacity = Math.min(1, (u.dur - u.t) * 2); if (u.t >= u.dur) q.visible = false; } });
+  return F;
 }
+/* the light of three red flares on everything: k 1..0 */
+function gcRed(S) { const c = new THREE.Color(0xff2a18), q = { k: 1 }, tok = G.token; let t = 0; G.updaters.push((dt) => { if (G.token !== tok || G.mode !== 'play') return true; t += dt; q.k = Math.min(1, t / 0.5) * (t < 5 ? 1 : Math.max(0, 1 - (t - 5) / 16)) * (0.9 + 0.1 * Math.sin(t * 19)); for (const [l, h] of [[hemi, G.env.hemi[0]], [vmHemi, G.env.hemi[0]]]) l.color.set(h).lerp(c, q.k * 0.62); return t > 21.2; }); return q; }
+/* their column: waiting out of sight round the corner, then down the street beside us */
+function gcColumn(S, now) {
+  const V = [[-0.8, -14], [0.6, -31], [-1.2, -48], [0.4, -66]].map(([x, z], i) => pyTk(S, 't90', now ? x : -33 - i * 11.5, now ? z - 26 : -119, now ? Math.PI : -Math.PI / 2, { team: 'enemy', v: 7.4, path: now ? [[x, z]] : [[-7, -119], [x, -110], [x, z]] })); V.forEach((K, i) => { K.stop = !now; if (i) K.ahead = V[i - 1]; }); let tf = 1.6; G.gc.tk = V;
+  S.every(0.4, () => { if (G.gc.tk !== V || G.phaseI > 1) return true; if (V[0].stop) return; tf -= 0.4; const on = V.filter((K) => K.v.pos.z > -100); if (tf > 0 || !on.length) return; tf = rand(1.9, 3.1); const K = pick(on), at = Math.random() < 0.45 && K.v.pos.z < -30 ? v3(-12.1, GC.roof + rand(-3, 0.6), rand(-22, -4)) : v3(-16, rand(2, 6), rand(-56, -34)); pyAim(K, at); S0later(1.2, () => { if (G.gc.tk !== V || !K.v.m.root.parent) return; cpFire(K, at); S0later(0.12, () => gcBlow(at, 0.9)); }); });
+  return V;
+}
+function gcColumnOff() { for (const K of G.gc.tk || []) K.v.remove(); G.gc.tk = null; }
 /* the house next door: thirty pieces of it let go from the north side, the lowest first */
 function gcNorthFall(S, now) {
   const N = G.gc.north; if (N.down) return; N.down = true; removeCollider(N.col); for (const c of N.cols) removeCollider(c); const R = mulberry32(17), end = N.L.map((c) => ({ p: v3(c.p.x + (R() - 0.5) * 5, -0.6 + c.j * 0.95 + R() * 0.8 - (Math.abs(c.i - 1) * 0.6), c.p.z + (R() - 0.5) * 6), r: v3((R() - 0.5) * 0.9, (R() - 0.5) * 0.7, (R() - 0.5) * 0.9), t0: (1 - c.k) * 0 + c.k * 0.55 + Math.abs(c.i - 1) * 0.16 + c.j * 0.07 + R() * 0.12 }));
@@ -16092,36 +16115,37 @@ function gcNorthFall(S, now) {
 const GCR = { kang: [-17.7, -21.9], lee: [-13.5, -17.6], yoon: [-22.4, -18.8], han: [-20.6, -21.9] };
 function gcSquadUp(S, at) { squad(S, [{ key: 'kang', name: '강태현 상사', x: -16, z: -20 }, { key: 'lee', name: '리선우 병장', x: -14, z: -18 }, { key: 'yoon', name: '윤하린 중사', x: -21, z: -18 }, { key: 'han', name: '한지운 하사', x: -19, z: -20 }].map((q) => ({ ...q, o: { y: at.y } }))); for (const k in at) { if (k === 'y') continue; const a = S.sq[k]; pyMan(a); pyPut(a, at[k][0], at.y, at[k][1], at[k][2] ?? 0); } return S.sq; }
 async function gcRoof(S) {
-  const cp = S.cpGet(), Y = GC.roof; S.env(cp < 1 ? GC_DAWN : cp < 2 ? { ...GC_DAWN, exposure: 1.32 } : GC_MORN); P.bounds = [-37, -23.4, -12.9, 1.6]; G.hitMul = 0.45; if (cp) setPlayer(-14.7, -22.9, -0.13, Y);
+  const cp = S.cpGet(), Y = GC.roof; S.env(GC_DAWN); P.bounds = [-37, -23.4, -12.9, 1.6]; G.hitMul = 0.45; if (cp) setPlayer(-14.7, -22.9, 0.5, Y);
   const A = gcSquadUp(S, { y: Y, ...GCR }), { kang, lee, yoon, han } = A; for (const k in A) { const c = A[k].py; c.range = 170; c.high = 40; c.kill = 0.12; c.cr = k === 'yoon' ? 0.9 : 0.55; c.fire = false; }
-  yoon.py.cr = 0.9; const N = G.gc.north, nm = N.men = [[-21, -57.8], [-25, -57.8], [-29, -57], [-19.8, -53], [-20.6, -33.4]].map(([x, z], i) => { const a = ally(x, z, { y: 19, hp: 500 }); a.name = i === 4 ? '박 소위' : a.name; pyMan(a); pyPut(a, x, 19, z, 0); Object.assign(a.py, { range: 150, high: 40, cr: i === 4 ? 0 : 0.6, kill: 0.05, fire: false }); return a; });
-  const men = GC.posts.map((z, i) => (i >= cp ? gcPostMen(z) : [])); const fireAll = (b) => { for (const k in A) A[k].py.fire = b && k !== 'yoon'; for (const a of nm) a.py.fire = b; };
-  for (let i = 0; i < cp; i++) { addEmitter(v3(-4, 0.6, GC.posts[i]), 'fire', 1.5, 12); addEmitter(v3(4, 1, GC.posts[i] + 4), 'smoke', 2.4, 2.4); }
-  /* shells over the town all the while, nearer every hour */
-  let near = -420; S.every(1.5, () => { if (G.phaseI !== 0) return true; const x = pick([-1, 1]) * rand(16, 130), z = near + rand(-60, 40), p = v3(x, rand(4, 14), z); explode(p, { noPlayer: true, noAlly: true, size: 2.6, dmg: 0, vdmg: 0 }); SFX.explosion(p, 1.4); if (Math.random() < 0.4) addEmitter(p, 'smoke', 2, 1.6, 40); });
-  const flood = (z0, n, to) => S.pressure({ from: [[-58, z0], [58, z0], [-47, z0 + 6], [47, z0 + 6], [-6, z0 - 40], [6, z0 - 46]], to, tag: 'gr', max: n, every: 0.55, heavy: 0.08, rush: 0.5, view: 95, acc: 0.7 });
+  const N = G.gc.north, nm = N.men = [[-21, -57.8], [-25, -57.8], [-29, -57], [-19.8, -53], [-20.6, -33.4]].map(([x, z], i) => { const a = ally(x, z, { y: 19, hp: 500 }); a.name = i === 4 ? '박 소위' : a.name; pyMan(a); pyPut(a, x, 19, z, 0); Object.assign(a.py, { range: 150, high: 40, cr: i === 4 ? 0 : 0.6, kill: 0.05, fire: false }); return a; });
+  const fireAll = (b) => { for (const k in A) A[k].py.fire = b && k !== 'yoon'; for (const a of nm) a.py.fire = b; }, F = gcFront(S), V = gcColumn(S), mid = v3(-78, 62, -127);
+  /* shells into the town beyond the posts all the while */
+  S.every(1.7, () => { if (G.phaseI !== 0) return true; if (!F.near) return; const p = v3(rand(-170, 110), 21, rand(-330, -190)); explode(p, { noPlayer: true, noAlly: true, size: 2.6, dmg: 0, vdmg: 0 }); SFX.explosion(p, 1.2); });
   if (cp < 1) {
-    S.fade(0, 2.6); S.clock('작전 시각', '06:40'); near = -430; kang.py.look = () => (G.gcLook ? G.gcLook : P.pos); await S.wait(2.4);
+    F.near = 0.7; S.fade(0, 2.6); S.clock('작전 시각', '06:40'); kang.py.look = () => (G.gcLook ? G.gcLook : P.pos); await S.wait(2.4);
     await S.say('강태현 상사', '다리 날린 게 너라며.', { dur: 2.2, act: 'chin' }); await S.say('서한준', '…예.', { dur: 1.2 }); await S.say('강태현 상사', '…보초 서다 졸던 놈이.', { dur: 2.2 }); await S.wait(0.5);
-    G.gcLook = v3(0, 2, -200); await S.say('강태현 상사', '저 앞에 우리 진지가 넷이다. 철길, 역전, 시장. 그리고 옆 건물 학교 소대.', { dur: 3.8 });
+    G.gcLook = mid; await S.say('강태현 상사', '저 지붕들 너머 큰길에 우리 진지가 셋이다. 철길, 역전, 시장.', { dur: 3.2 });
     await S.say('강태현 상사', '못 버티면 빨간 신호탄을 쏜다. 그게 약속이다.', { dur: 2.8 }); await S.say('리선우 병장', '회령은 제 고향 바로 옆입네다. 빨간 건 하나도 안 보고 싶습네다.', { dur: 3.4 });
     await S.banter([['윤하린 중사', '고향 옆이면 맛집도 알겠네.'], ['리선우 병장', '저 백화점 2층 국숫집이 제일입네다.'], ['윤하린 중사', '…지금 하냐?', { gap: 1 }], ['리선우 병장', '전쟁 났는데 국수를 삶갔습네까.']]);
-    yoon.py.face = 0.3; await S.radio('윤하린 중사', '철길, 이상 유무 보고하십시오.', { dur: 1.9 }); await S.radio('철길 진지', '철길, 이상 무!', { dur: 1.4 }); await S.radio('역전 진지', '역전, 이상 무.', { dur: 1.3 }); await S.radio('시장 진지', '시장, 이상 무.', { dur: 1.3 });
-    const f = flood(-370, 16, [[-6, -306], [6, -306], [0, -310], [-14, -300], [14, -300]]); S.obj('철길 진지를 엄호하라', v3(0, 6, GC.posts[0])); G.objPos = null; S.hint('<kbd>2</kbd> 저격총 · 우클릭으로 조준', 5); await S.wait(3.4); fireAll(true); S.sayBg('한지운 하사', '온다. 철길 너머, 전부 다 적이다.', { dur: 2.4 }); await S.wait(9); near = -360; await S.radio('철길 진지', '놈들이 선로를 넘습니다! 끝이 안 보입니다!', { dur: 2.4 }); await S.wait(7);
-    await gcPostFalls(S, 0, men[0], { cut: () => S.radio('철길 진지', '탄약이 없습니다! 다시 말한다, 탄약이—', { dur: 1.5 }) }); f.stop(); await S.wait(1.6); cpSquelch(yoon.pos, 0.5, 1); await S.radio('윤하린 중사', '철길. 응답하십시오. 철길.', { dur: 2.2 }); await S.wait(0.8); await S.say('강태현 상사', '…하나.', { dur: 1.8 }); await S.fade(1, 1.2); S.cp(1);
-  }
-  if (cp < 2) {
-    for (const e of aliveEnemies()) e.remove(); S.env({ ...GC_DAWN, sky: [0x525c6a, 0x86868c, 0xb89880], exposure: 1.3 }); S.clock('작전 시각', '08:10'); near = -330; fireAll(true); const f = flood(-300, 18, [[-6, -212], [6, -212], [0, -216], [-14, -206], [14, -206], [0, -180]]); await S.wait(1.6); S.fade(0, 1.4); S.obj('역전 진지를 엄호하라'); S.later(3.2, () => { for (const [x, d, b] of [[-26, 0, -34], [22, 90, 28]]) jetPass([x, 96, -950 - d], [x * 0.5, 112, 700 - d], { speed: 235, noPlayer: true, noAlly: true, dmg: 0, bombs: [[b, -232], [b * 0.9, -216], [b * 1.1, -200]] }); }); await S.wait(6); await S.radio('역전 진지', '철길 쪽 생존자 없습니다. 이제 저희 차례 같습니다.', { dur: 3 }); await S.wait(5); near = -270; S.sayBg('한지운 하사', '한준아, 숨 쉬고. 한 놈씩만 봐.', { dur: 2.4 }); await S.wait(8);
-    await gcPostFalls(S, 1, men[1], { cut: () => S.radio('역전 진지', '좌측이 뚫렸습니다! 뒤로도 들어왔—', { dur: 1.4 }) }); f.stop(); await S.wait(1.8); await S.say('윤하린 중사', '…역전도 끊겼습니다.', { dur: 2 }); await S.say('강태현 상사', '둘.', { dur: 1.4 }); await S.fade(1, 1.2); S.cp(2);
-  }
-  for (const e of aliveEnemies()) e.remove(); S.env(GC_MORN); S.clock('작전 시각', '09:40'); near = -230; fireAll(true); { const f = flood(-214, 20, [[-6, -128], [6, -128], [0, -132], [-14, -122], [14, -122], [0, -100], [-6, -90], [6, -86]]); await S.wait(1.6); S.fade(0, 1.4); S.obj('시장 진지를 엄호하라'); const TK = [[-1.6, -258, -168], [1.0, -282, -192]].map(([x, z, to]) => pyTk(S, 't90', x, z, Math.PI, { team: 'enemy', path: [[x, to]], v: 5 })); let tf = 3; S.every(0.5, () => { if (G.phaseI !== 0) return true; tf -= 0.5; if (tf > 0) return; tf = rand(2.4, 3.8); const K = pick(TK), at = N.down ? v3(rand(-8, 8), rand(2, 9), rand(-70, -40)) : v3(rand(-8, 8), rand(0.5, 1.6), GC.posts[2] + rand(-2, 5)); pyAim(K, at); S0later(1.3, () => { if (G.phaseI === 0) { cpFire(K, at); S0later(0.25, () => cpBurst(at, 1.1)); } }); }); S.later(2.4, () => S.sayBg('리선우 병장', '전차입네다. 두 대.', { dur: 1.6 })); await S.wait(5); S.sayBg('윤하린 중사', '시장까지 이백 미터도 안 됩니다. 곧 여기입니다.', { dur: 2.8 }); await S.wait(7); near = -160; await S.radio('시장 진지', '여기서 더는 못 물러납니다. 뒤가 바로 피란민입니다!', { dur: 2.8 }); await S.wait(8);
-    await gcPostFalls(S, 2, men[2], { cut: () => S.radio('시장 진지', '옆 골목! 옆 골목을 막—', { dur: 1.3 }) }); await S.wait(1.4); await S.say('강태현 상사', '셋.', { dur: 1.3 }); f.set(26); }
-  /* the fourth */
-  const lt = nm[4]; lt.py.face = Math.PI; lt.py.fire = false; lt.py.look = () => P.pos; G.gcLook = lt.pos.clone(); let wv = 0; lt.py.fx = (a, dt) => { wv += dt; a.m.root.updateMatrixWorld(true); armIK(a.m.armR, a.m.elR, v3(0.34 + Math.sin(wv * 6) * 0.12, 0.72, -0.12), 1); }; S.obj(null);
-  await S.radio('학교 소대', '3분대! 저희가 엄호하겠습니다. 먼저 내려가십시오!', { dur: 2.8 }); S.sayBg('강태현 상사', '너희도 같이 빠져! 거긴 못 버틴—', { dur: 1.8 }); await S.wait(0.7); for (let i = 0; i < 4; i++) fwWhistle(v3(-25, 20, -45), 1.2); await S.wait(1.15);
-  for (const [t, x, y, z] of [[0, -30, 15, -60], [0.22, -20, 8, -59], [0.4, -25, 19, -50], [0.62, -34, 6, -45]]) S.later(t, () => cpBurst(v3(x, y, z), 1.6)); lt.py.fx = null; await S.wait(0.75); gcNorthFall(S); SFX.ring && SFX.ring(5); S.later(0.4, () => duckSfx(0.35, 0.3)); await S.wait(1.9); S.tween(1.4, (k) => pyHaze(k * 0.9)); await S.wait(1.9); fireAll(false); S.later(1.2, () => duckSfx(1, 2));
-  for (const e of aliveEnemies()) if (e.pos.z > -90) e.remove(); await S.wait(2.2); await S.radio('윤하린 중사', '학교 소대. 응답하십시오. …학교 소대.', { dur: 3 }); await S.wait(0.6); await S.say('한지운 하사', '…신호탄은?', { dur: 1.6 }); await S.wait(0.8); await S.say('강태현 상사', '쏠 틈도 없었던 거다.', { dur: 2.2 });
-  S.tween(5, (k) => pyHaze(0.9 - 0.62 * k)); for (const [t, x, z] of [[0.4, -30, -30], [1.6, -8, -34], [2.4, -36, -20]]) S.later(t, () => { fwWhistle(v3(x, 20, z), 0.6); cpBurst(v3(x, z > -25 ? Y : 1, z), 1.1); }); await S.wait(0.9); G.gcLook = null; S.clock(null); S.sayBg('강태현 상사', '다음은 여기다. 옥상을 버린다! 저쪽 백화점으로 건너가!', { dur: 2.8 }); await S.wait(1.4); G.gc.tok = G.token; for (const a of nm) if (a.m.root.parent) a.remove();
+    yoon.py.face = 0.3; await S.radio('윤하린 중사', '각 진지, 이상 유무 보고하십시오.', { dur: 1.9 }); await S.radio('철길 진지', '철길, 이상 무!', { dur: 1.3 }); await S.radio('역전 진지', '역전, 이상 무.', { dur: 1.3 }); await S.radio('시장 진지', '시장, 이상 무.', { dur: 1.3 });
+    /* a handful slip past them, down the street beside us */
+    F.near = 1; const f = S.pressure({ from: [[24, -121], [-20, -121], [30, -119]], to: [[-6, -84], [6, -88], [0, -92], [-6, -70], [6, -72]], tag: 'gr', max: 6, every: 0.8, heavy: 0, rush: 0.4, view: 95, acc: 0.7 }); await S.wait(1.6); S.sayBg('한지운 하사', '옆길! 몇 놈 새 나왔다!', { dur: 1.7 }); S.obj('옆길로 새어 나온 적을 저격하라'); G.objPos = null; S.hint('<kbd>2</kbd> 저격총 · 우클릭으로 조준', 5); await S.wait(2.2); fireAll(true); await S.wait(7); S.sayBg('한지운 하사', '한준아, 숨 쉬고. 한 놈씩만 봐.', { dur: 2.4 }); await S.wait(7); f.stop();
+    { const t0 = G.time; await S.until(() => !aliveEnemies('gr').length || G.time - t0 > 8); for (const e of aliveEnemies('gr')) e.hurt(999, null); } S.obj(null);
+    /* and it goes quiet */
+    F.near = 0.25; await S.wait(1.4); await S.radio('시장 진지', '적 물러납니다! 시장, 이상 무!', { dur: 2.2 }); F.near = 0.08; G.env.battle = 0.08; await S.wait(0.6); await S.say('윤하린 중사', '세 군데 다 버티고 있습니다.', { dur: 2 }); await S.say('한지운 하사', '…생각보다 잘 버티는데?', { dur: 2 }); await S.say('리선우 병장', '이러면 이따 국수 먹갔습네다.', { dur: 2.2 }); F.near = 0; F.far = 0.35; await S.wait(2.6);
+  } else { S.clock('작전 시각', '06:52'); F.near = 0; F.far = 0.35; G.env.battle = 0.08; kang.py.look = () => (G.gcLook ? G.gcLook : P.pos); fireAll(true); S.fade(0, 1.2); await S.wait(1.6); }
+  S.cp(1);
+  /* all three at once */
+  cpSquelch(yoon.pos, 0.7, 1.2); GC.posts.forEach((x, i) => S.later([0, 0.16, 0.34][i], () => gcFlare(x, -122, 20, { k: 3.6, v: 64, top: 84, c: 0xff1c10, a: 0.6 }))); S.later(0.25, () => gcRed(S)); G.gcLook = mid; yoon.py.look = han.py.look = lee.py.look = () => mid; fireAll(false); await S.wait(0.35); P.locked = true; G.lookAt = () => mid; G.lookK = 3.4; await S.wait(1.5); S.sayBg('서한준', '…뭐야?', { dur: 1.2 }); await S.wait(0.8); G.lookAt = null; G.lookK = null; P.locked = false; await S.wait(0.7);
+  await S.say('한지운 하사', '…셋 다?', { dur: 1.2 }); void S.radio('윤하린 중사', '철길! 역전! 시장! 아무나 응답하십시오!', { dur: 2.2 }); F.far = 1.4; G.env.battle = 0.6;
+  /* the ground first, then the column */
+  { let u = 0; S.every(0.09, () => { if (G.phaseI !== 0) return true; u += 0.09; G.shake = Math.max(G.shake, Math.min(0.2, u * 0.05)); }); } tone({ dur: 6, f: 34, f2: 46, gain: 0.7, att: 2, wet: 0.4 }); for (const K of V) K.stop = false; await S.wait(2.2); yoon.py.look = han.py.look = lee.py.look = null; { const K = V[0]; G.gcLook = K.v.pos; for (const a of [yoon, han, lee]) a.py.look = () => K.v.pos; } S.sayBg('리선우 병장', '…땅이 울립네다.', { dur: 1.3 }); await S.until(() => V[0].v.pos.x > -12); S.sayBg('한지운 하사', '전차! 옆길에 전차다!', { dur: 1.6 }); S.obj(null, null); fireAll(true); for (const a of [yoon, han, lee]) a.py.look = null;
+  S.pressure({ from: [[24, -121], [-20, -124], [30, -119], [22, -124]], to: [[-7, -60], [7, -56], [-7, -40], [7, -34], [6, -20], [-7, -76]], tag: 'gs', max: 12, every: 0.35, heavy: 0.1, rush: 0.6, view: 85, acc: 0.6 }); await S.wait(2.4);
+  S.sayBg('강태현 상사', '끝이 안 보인다. 옥상 버린다! 백화점으로 건너가!', { dur: 2.2 }); S.obj('널빤지 쪽으로 뛰어라', v3(-20, Y + 1, -2)); gcGo(kang, [[-20.9, -0.6, { yaw: Math.PI }]], { v: 5 }); S.later(0.4, () => gcGo(han, [[-20.7, -2.6, { yaw: Math.PI }]], { v: 5.2 })); S.later(0.9, () => gcGo(lee, [[-18.4, -1.6, { yaw: 0, cr: 0.4 }]], { v: 4.6 })); await S.wait(1.5);
+  /* the fourth never gets to fire his */
+  void S.radio('학교 소대', '3분대! 저희가 엄호하겠습니다! 먼저—', { dur: 1.4 }); for (let i = 0; i < 4; i++) fwWhistle(v3(-25, 20, -45), 1.2); await S.wait(1.15);
+  for (const [t, x, y, z] of [[0, -30, 15, -60], [0.22, -20, 8, -59], [0.4, -25, 19, -50], [0.62, -34, 6, -45]]) S.later(t, () => cpBurst(v3(x, y, z), 1.6)); await S.wait(0.75); gcNorthFall(S); SFX.ring && SFX.ring(3); S.later(0.3, () => duckSfx(0.45, 0.3)); S.later(1.6, () => duckSfx(1, 1.5)); S.later(0.9, () => gcGo(yoon, [[-21.8, -1.4, { yaw: 0, cr: 0.4 }]], { v: 5 }));
+  S.later(1.4, () => { let h = 0; S.tween(1.4, (k) => { h = k * 0.72; ghEnv(GC_DAWN, GC_MORN, k * 0.5); pyHaze(h); }).then(() => S.tween(5, (k) => { ghEnv(GC_DAWN, GC_MORN, 0.5 + k * 0.5); pyHaze(0.72 - 0.44 * k); })).then(() => { if (G.phaseI < 2) { S.env(GC_MORN); pyHaze(0.28); } }); }); await S.wait(1.5); S.clock(null); G.gcLook = null; G.gc.tok = G.token; S.later(1, () => { for (const a of nm) if (a.m.root.parent) a.remove(); });
 }
 
 /* ================= 잿빛 도시, phase 2: the store =================
@@ -16162,24 +16186,25 @@ async function gcRake(S, L) {
   S.stop(sw); W.lamp(null); W.face = null; W.to([[0, 25, 50], [0, 21, 88]], { sp: 34 }); for (const k in A) { A[k].py.cr = cr[k]; A[k].py.fire = true; } S.sayBg('강태현 상사', '돌아 나간다. 다시 오기 전에 내려가!', { dur: 1.9 }); await S.wait(0.8);
 }
 async function gcMallRun(S) {
-  const cp = S.cpGet(), Y = GC.roof, start = !(G.gc.tok === G.token) || cp; S.env(GC_MORN); G.botLow = true; P.bounds = [-37, -23, -12.9, 39]; G.hitMul = 0.5; G.gc.tok = 0; const A = start ? gcSquadUp(S, { y: Y, kang: [-20.4, -1.4], lee: [-18.6, -3], yoon: [-23.4, -5], han: [-18.4, -5.6] }) : S.sq, { kang, lee, yoon, han } = A; if (start) { gcNorthFall(S, true); if (!cp) { setPlayer(-19.4, -8, Math.PI, Y); S.fade(0, 1); } pyHaze(0.28); }
-  for (const k in A) { const c = A[k].py; c.range = 26; c.high = 2.4; c.kill = 0.35; c.cr = 0.2; c.fire = true; c.look = null; c.fx = null; } for (const e of aliveEnemies()) if (e.pos.z > -100) e.remove();
+  const cp = S.cpGet(), Y = GC.roof, start = !(G.gc.tok === G.token) || cp; if (start) S.env(GC_MORN); G.botLow = true; P.bounds = [-37, -23, -12.9, 39]; G.hitMul = 0.5; G.gc.tok = 0; const A = start ? gcSquadUp(S, { y: Y, kang: [-20.4, -1.4], lee: [-18.6, -3], yoon: [-23.4, -5], han: [-18.4, -5.6] }) : S.sq, { kang, lee, yoon, han } = A; if (start) { gcNorthFall(S, true); if (!cp) { setPlayer(-19.4, -8, Math.PI, Y); S.fade(0, 1); } pyHaze(0.28); }
+  for (const k in A) { const c = A[k].py; c.range = 26; c.high = 2.4; c.kill = 0.35; c.cr = 0.2; c.fire = true; c.look = null; c.fx = null; } for (const e of aliveEnemies()) if (e.pos.z > -100 && (start || e.tag !== 'gs')) e.remove();
   gcLamps(GCL()[cp >= 2 ? 'f3' : 'f5']); const boom = S.every(2.3, () => { if (G.phaseI !== 1) return true; const p = v3(rand(-60, 10), 8, P.pos.z + rand(-70, 60)); SFX.explosion(p, 1.3); if (P.pos.y < 19) { G.shake = Math.max(G.shake, 0.16); const f = Math.floor((P.pos.y + 1) / 4); gcSift(P.pos.x + rand(-6, 6), f * 4 + 3.4, P.pos.z + rand(-7, 7), 1); } else if (Math.random() < 0.7) { const q = v3(pick([-46, -4, 6]) + rand(-5, 5), 0.5, rand(-26, 30)); cpBurst(q, 0.8); } });
   if (cp < 1) {
-    /* the plank, with a gunship over us */
-    const W = gcHind(S, v3(10, 44, -250), Math.PI); W.to([[-8, 35, -30], [2, 37, 70], [34, 40, 96], [22, 34, 60], [3.4, 25.6, 24]], { sp: 46, acc: 11 }); let live = true, went = false;
-    S.obj(null); kang.py.fire = han.py.fire = false; gcGo(kang, [[-20.9, -0.6, { yaw: Math.PI }]], { v: 5 }); gcGo(han, [[-20.7, -2.6, { yaw: Math.PI }]], { v: 5.2 }); gcGo(lee, [[-17.6, -4, { yaw: 0, cr: 0.4 }]], { v: 4.6 }); gcGo(yoon, [[-24.4, -6, { yaw: 0, cr: 0.4 }]], { v: 4.6 }); S.sayBg('강태현 상사', '저 널빤지! 밀어!', { dur: 1.3 }); await S.wait(start ? 1.2 : 2.0);
+    /* the plank: their shells walk up the roof behind us */
+    let live = true, laid = 0, W = null; const T0 = G.time, over = () => P.pos.z > 8.3 && P.pos.y > 19; gcFront(S); if (start) gcColumn(S, true); kang.py.fire = han.py.fire = false; gcGo(kang, [[-20.9, -0.6, { yaw: Math.PI }]], { v: 5 }); gcGo(han, [[-20.7, -2.6, { yaw: Math.PI }]], { v: 5.2 }); gcGo(lee, [[-18.4, -1.6, { yaw: 0, cr: 0.4 }]], { v: 4.6 }); if (start) gcGo(yoon, [[-21.8, -1.4, { yaw: 0, cr: 0.4 }]], { v: 5 }); S.obj('널빤지 쪽으로 뛰어라', v3(-20, Y + 1, -2));
+    { let nx = 0.2, shout = 0; S.every(0.1, () => { if (G.phaseI !== 1 || !live) return true; nx -= 0.1; if (nx > 0) return; nx = rand(0.5, 0.75); const t = G.time - T0, F = over() ? -4 : laid ? Math.min(-3.4, -9 + (G.time - laid) * 1.1) : Math.min(-9, -28 + t * 2.3), late = laid && !over() && G.time - laid > 9, p = late ? v3(P.pos.x + rand(-1.8, 1.8), Y + 0.1, Math.min(1, P.pos.z - rand(0.6, 2))) : v3(rand(-36, -14), Y + 0.1, F - rand(0, 5)); if (!late && p.distanceTo(P.pos) < 4) p.x += p.x > P.pos.x ? 4 : -4; if (Math.random() < 0.4) fwWhistle(p, 0.5); gcBlow(p, 0.95); if (Math.random() < 0.16) addEmitter(p, 'fire', 0.7, 6, 9);
+      if (!G.testMode && !over()) { if (late) damagePlayer(80, p, true); else if (P.pos.z < F - 1) damagePlayer(24, p, true); } if (late && G.time - shout > 3) { shout = G.time; S.sayBg('강태현 상사', '서한준! 뭐 해! 뛰어!', { dur: 1.2 }); } }); }
+    S.sayBg('강태현 상사', '저 널빤지! 밀어!', { dur: 1.3 }); { const t0 = G.time; await S.until(() => (kang.pos.z > -1.4 && han.pos.z > -3.4) || G.time - t0 > 5); }
     for (const [a, s] of [[kang, -1], [han, 1]]) a.py.fx = (q) => { const p = G.gc.plank; q.m.root.updateMatrixWorld(true); const g = v3(p.position.x + s * 0.3, p.position.y + 0.05, p.position.z - (a === kang ? 0.6 : 2.8)); for (const [arm, el, d] of [[q.m.armL, q.m.elL, -1], [q.m.armR, q.m.elR, 1]]) armIK(arm, el, q.m.torso.worldToLocal(g.clone().add(v3(d * 0.12, 0, 0))), d); };
-    S.later(0.7, () => S.sayBg('리선우 병장', '…무슨 소립네까.', { dur: 1.1 })); await gcPlankLay(S); kang.py.fx = han.py.fx = null;
-    /* over our heads, so low the snow lifts off the roof */
-    { const t0 = G.time; await S.until(() => W.p.z > -46 || G.time - t0 > 5); } S.sayBg('강태현 상사', '하인드다! 엎드려!', { dur: 1.3 }); for (const k in A) { A[k].py.crW = A[k].py.cr; A[k].py.cr = 1; } P.locked = true; P.crouchOn = true; { const l = () => W.H.root.position; G.lookAt = l; G.lookK = 5; await S.until(() => W.p.z > -14); for (let i = 0; i < 6; i++) S.later(i * 0.12, () => gsWash(2)); G.shake = Math.max(G.shake, 0.6); await S.until(() => W.p.z > 44); G.lookAt = null; G.lookK = null; } P.locked = false; P.crouchOn = false; for (const k in A) A[k].py.cr = 0;
-    S.sayBg('강태현 상사', '돌아온다! 지금 건너! 뛰어!', { dur: 1.6 }); gcGo(kang, [[-20, 0.9], [-20, 8.9, { v: 4.6 }], [-20.4, 11.4, { yaw: -1.2, cr: 0.3 }]], { v: 4.8 }); gcGo(han, [[-22.6, -1.2, { yaw: Math.PI, cr: 0.4 }]], { v: 3 }); S.obj('널빤지로 건너편 옥상에 뛰어가라', v3(-20, Y + 1, 9.4)); W.face = () => P.eyePos; W.lamp(() => (live ? v3(P.pos.x, P.pos.y + 0.2, P.pos.z) : null));
-    /* her gun walks up the roof behind whoever is still on it */
-    const over = () => P.pos.z > 8.3 && P.pos.y > 19; let late = 0; S.every(0.2, () => { if (!live || G.phaseI !== 1) return true; if (W.p.distanceTo(P.pos) > 60 || G.time - (W.last || 0) < 2.1) return; W.last = G.time; late++; const zz = over() ? 12 : Math.min(P.pos.z - (late > 4 ? 0.2 : 2.2), 1.2), x0 = P.pos.x + rand(-4, 4), x1 = P.pos.x + rand(-1.5, 1.5), z0 = over() ? 34 : -14; W.gun((k) => v3(lerp(x0, x1, k) + rand(-0.35, 0.35), Y + 0.04, lerp(z0, zz, k)), 1.25, (p) => { gsHit(p); if (P.pos.distanceTo(p) < 1.1 && !G.testMode) damagePlayer(9, W.p); }); });
-    let half = false; await S.until(() => { if (!half && P.pos.z > 4.2) { half = true; W.salvo([[-26, Y, -14], [-22, Y, -17], [-30, Y, -11]], { gap: 0.22, fn: (p) => gcBlow(p, 1.1) }); S.sayBg('한지운 하사', '멈추지 마! 계속 가!', { dur: 1.3 }); } if (!went && kang.pos.z > 8) went = true; return over(); }); S.obj('계단으로 백화점 안에 들어가라', v3(-15, gcF(5) + 1.2, 21));
-    gcGo(kang, [[-15, 12.4], [-15, 14.4, { cr: 0.3 }]], { v: 4.8 }); gcGo(lee, [[-20, 0.6], [-20, 9.2, { v: 4.6 }], [-17.8, 11.2, { cr: 0.3 }]], { v: 4.8 }); S.later(0.7, () => gcGo(yoon, [[-20, 0.6], [-20, 9.2, { v: 4.6 }], [-18.6, 12.4, { cr: 0.4 }]], { v: 5 })); await S.wait(1.4); { const t0 = G.time; await S.until(() => (yoon.pos.z > 8.6 && lee.pos.z > 8.6) || G.time - t0 > 7); }
+    await gcPlankLay(S); laid = G.time; kang.py.fx = han.py.fx = null; S.sayBg('강태현 상사', '건너! 뛰어! 뛰어!', { dur: 1.3 }); S.obj('널빤지로 건너편 옥상에 뛰어가라', v3(-20, Y + 1, 9.4)); gcGo(kang, [[-20, 0.9], [-20, 8.9, { v: 5 }], [-20.4, 11.4, { yaw: -1.2, cr: 0.3 }]], { v: 5 }); gcGo(han, [[-22.4, -0.9, { yaw: Math.PI, cr: 0.4 }]], { v: 3 });
+    let half = false; await S.until(() => { if (!half && P.pos.z > 4.2) { half = true; [[-26, -9], [-22, -11], [-30, -7]].forEach(([x, z], i) => S.later(i * 0.22, () => gcBlow(v3(x, Y, z), 1.1))); S.sayBg('한지운 하사', '멈추지 마! 계속 가!', { dur: 1.3 }); } return over(); }); S.obj('계단으로 백화점 안에 들어가라', v3(-15, gcF(5) + 1.2, 21));
+    gcGo(kang, [[-15, 12.4], [-15, 14.4, { cr: 0.3 }]], { v: 4.8 }); gcGo(lee, [[-20, 0.6], [-20, 9.2, { v: 5 }], [-17.8, 11.2, { cr: 0.3 }]], { v: 4.8 }); S.later(0.7, () => gcGo(yoon, [[-20, 0.6], [-20, 9.2, { v: 5 }], [-18.6, 12.4, { cr: 0.4 }]], { v: 5 }));
+    /* and out of the smoke, over all of it, the gunship */
+    W = gcHind(S, v3(10, 44, -250), Math.PI); W.to([[-8, 35, -30], [2, 37, 70], [34, 40, 96], [22, 34, 60], [3.4, 25.6, 24]], { sp: 46, acc: 11 }); S.later(0.1, async () => { await S.until(() => W.p.z > -95); if (!live) return; S.sayBg('윤하린 중사', '북쪽 상공! 하인드입니다!', { dur: 1.4 }); await S.until(() => W.p.z > -14); if (P.pos.y > 19) for (let i = 0; i < 6; i++) S.later(i * 0.12, () => gsWash(2)); G.shake = Math.max(G.shake, 0.6); W.face = () => P.eyePos; W.lamp(() => (live ? v3(P.pos.x, P.pos.y + 0.2, P.pos.z) : null)); });
+    S.every(0.2, () => { if (!live || G.phaseI !== 1) return true; if (W.p.z < 40 || W.p.distanceTo(P.pos) > 70 || G.time - (W.last || 0) < 2.1) return; W.last = G.time; const x0 = P.pos.x + rand(-4, 4), x1 = P.pos.x + rand(-1.5, 1.5); W.gun((k) => v3(lerp(x0, x1, k) + rand(-0.35, 0.35), Y + 0.04, lerp(34, 12, k)), 1.25, (p) => { gsHit(p); if (P.pos.distanceTo(p) < 1.1 && !G.testMode) damagePlayer(9, W.p); }); });
+    await S.wait(1.4); { const t0 = G.time; await S.until(() => (yoon.pos.z > 8.6 && lee.pos.z > 8.6) || G.time - t0 > 7); }
     /* the last man, and the roof he runs on */
-    W.salvo([[-27, Y, -9], [-23, Y, -8], [-25, Y, -4.5], [-21, Y - 1, 0.6], [-19, Y - 2, 1.4]], { gap: 0.34, fn: (p, i) => { gcBlow(p, 1.2); if (i === 4) gcPlankFall(); } }); void gcGo(han, [[-20, 0.4], [-20, 9.4, { v: 5.6 }], [-19, 11.8]], { v: 5.6 }); S.sayBg('윤하린 중사', '한지운! 뛰어!', { dur: 1 }); await S.until(() => han.pos.z > 4.6); G.shake = 0.9; { const z0 = han.pos.z, y0 = Y; let t = 0; han.py.pts = []; const old = han.puppet; han.puppet = (q, dt) => { t += dt; const k = Math.min(1, t / 0.55); q.pos.set(-20, y0 + Math.sin(k * Math.PI) * 0.55, lerp(z0, 9.6, k)); q.yaw = Math.PI; q.lastPos.copy(q.pos); q.m.root.position.copy(q.pos); q.m.root.rotation.set(0.12 * Math.sin(k * 3), Math.PI, 0); poseSoldier(q.m, { moving: true, speed: 5, crouch: k > 0.85 ? 0.6 : 0, aim: 0, walk: 1.2 + k, pitch: 0 }, dt); if (k >= 1) { q.puppet = old; q.py.sp = 3; q.py.dir = [0, 1]; } }; } S.later(0.12, gcPlankFall); await S.wait(0.9); gcGo(han, [[-17, 12], [-16.2, 12.4, { cr: 0.4, yaw: 0 }]], { v: 4 }); S.sayBg('강태현 상사', '안으로! 계단으로 들어가!', { dur: 1.5 }); { const t0 = G.time; await S.until(() => P.pos.y < 19.4 || G.time - t0 > 20); } live = false; W.lamp(null); W.face = null; W.to([[8, 40, 60], [70, 52, 90], [60, 60, -200]], { sp: 40 }); S.cp(1);
+    [[-27, Y, -9], [-23, Y, -8], [-25, Y, -4.5], [-21, Y - 1, 0.6], [-19, Y - 2, 1.4]].forEach((q, i) => S.later(0.3 + i * 0.34, () => { gcBlow(v3(...q), 1.2); if (i === 4) gcPlankFall(); })); void gcGo(han, [[-20, 0.4], [-20, 9.4, { v: 5.6 }], [-19, 11.8]], { v: 5.6 }); S.sayBg('윤하린 중사', '한지운! 뛰어!', { dur: 1 }); await S.until(() => han.pos.z > 4.6); G.shake = 0.9; { const z0 = han.pos.z, y0 = Y; let t = 0; han.py.pts = []; const old = han.puppet; han.puppet = (q, dt) => { t += dt; const k = Math.min(1, t / 0.55); q.pos.set(-20, y0 + Math.sin(k * Math.PI) * 0.55, lerp(z0, 9.6, k)); q.yaw = Math.PI; q.lastPos.copy(q.pos); q.m.root.position.copy(q.pos); q.m.root.rotation.set(0.12 * Math.sin(k * 3), Math.PI, 0); poseSoldier(q.m, { moving: true, speed: 5, crouch: k > 0.85 ? 0.6 : 0, aim: 0, walk: 1.2 + k, pitch: 0 }, dt); if (k >= 1) { q.puppet = old; q.py.sp = 3; q.py.dir = [0, 1]; } }; } S.later(0.12, gcPlankFall); await S.wait(0.9); gcGo(han, [[-17, 12], [-16.2, 12.4, { cr: 0.4, yaw: 0 }]], { v: 4 }); S.sayBg('강태현 상사', '안으로! 계단으로 들어가!', { dur: 1.5 }); { const t0 = G.time; await S.until(() => P.pos.y < 19.4 || G.time - t0 > 20); } live = false; gcColumnOff(); for (const e of aliveEnemies('gs')) e.remove(); W.lamp(null); W.face = null; W.to([[8, 40, 60], [70, 52, 90], [60, 60, -200]], { sp: 40 }); S.cp(1);
   }
   if (cp < 2) {
     if (cp === 1) { G.gc.plank.visible = false; setPlayer(-19.6, 11.6, Math.PI, Y); for (const [k, x, z] of [['kang', -16, 11.4], ['lee', -18, 10.6], ['yoon', -22, 11], ['han', -20.6, 13]]) pyPut(A[k], x, Y, z, Math.PI); }
@@ -16266,7 +16291,7 @@ async function gcPostRun(S) {
   const cp = S.cpGet(), y1 = GP.y1, y2 = GP.y2, start = !(G.gc.tok === G.token) || cp; S.env(GC_NOON); G.botLow = true; P.bounds = [-37.4, 46.6, -9, 73.6]; G.hitMul = 0.45; G.gc.tok = 0; const M = G.gc.mall, W = G.world, A = start ? gcSquadUp(S, { y: y2, kang: [-24.6, 53.4, 0], lee: [-28.4, 54.6, 1], yoon: [-22.6, 55.6, -1], han: [-20, 51.6, 0] }) : S.sq, { kang, lee, yoon, han } = A;
   if (start) { gcNorthFall(S, true); for (const c of M.L) removeCollider(c); M.L.length = 0; gcLean(0.42, 1.5); for (const q of M.prop) q.y = -30; gcPropPut(M); M.front.visible = false; G.gc.plank.visible = false; pyHaze(0.24); if (cp) setPlayer(-35, 61.6, -1.2, y1); else setPlayer(-25, 51.6, Math.PI, y2); S.fade(0, 1); } P.locked = P.noFire = false;
   gcLamps([[W, -26, 6.6, 51, 11, 0xffd9b0, 5], [W, -20.4, 1.7, 65.6, 10, 0xff7a30, 12], ...GCBULB.map(([x, z]) => [W, x, 2.2, z, 12, 0xffcf98, 9])]); const lp = G.gc.anchor[1].l; G.updaters.push(() => { if (G.phaseI !== 2) return true; lp.userData.I = 11 + Math.sin(G.time * 17) * 1.6 + Math.sin(G.time * 31) * 1.2; });
-  scrFx(0, 1, 1, start ? 0 : 2.4); if (!G.gc.hind || !G.gc.hind.on) gcHind(S, v3(-60, 50, 130), 0); { const W = G.gc.hind, R = [[40, 46, 20], [30, 44, 110], [-60, 48, 130], [-80, 48, 20]]; let i = 0; W.to([R[0]], { sp: 26 }); S.every(0.5, () => { if (!W.on || G.gc.hindFree) return true; if (W.p.distanceTo(v3(...R[i])) < 24) { i = (i + 1) % 4; W.to([R[i]], { sp: 26 }); } }); }
+  scrFx(0, 1, 1, start ? 0 : 2.4); if (!G.gc.hind || !G.gc.hind.on) gcHind(S, v3(-60, 50, 130), 0); { const W = G.gc.hind, R = [[40, 46, 20], [30, 44, 110], [-60, 48, 130], [-80, 48, 20]]; let i = 0; W.to([...(W.p.y < 34 ? [[0, 36, W.p.z + 6]] : []) /* straight up out of the street first */, R[0]], { sp: 26 }); S.every(0.5, () => { if (!W.on || G.gc.hindFree) return true; if (W.p.distanceTo(v3(...R[i])) < 24) { i = (i + 1) % 4; W.to([R[i]], { sp: 26 }); } }); }
   S.every(1.9, () => { if (G.phaseI !== 2) return true; const p = v3(rand(-70, 30), 3, rand(0, 110)); SFX.explosion(p, 1.1); G.shake = Math.max(G.shake, 0.14); gcSift(P.pos.x + rand(-5, 5), P.pos.y > 3 ? y3Top() : 3.4, P.pos.z + rand(-5, 5), 0.8); if (Math.random() < 0.4) gcGroan(P.pos, 0.5); });
   /* those in the hall */
   /* one after another: we are still on our backs upstairs, and ten people at once is a hitch */
@@ -16409,7 +16434,7 @@ defMission({
   build(S) { G.gc = {}; gcBuild(S); G.gc.scar = gcScarMesh(); },
   phases: [
     { setup(S) { S.player(-14.7, -22.9, -0.13, GC.roof); }, async run(S) { await gcRoof(S); } },
-    { setup(S) { S.env(GC_MORN); S.player(-19.4, -8, Math.PI, GC.roof); }, async run(S) { await gcMallRun(S); } },
+    { setup(S) { if (G.gc.tok !== G.token) S.env(GC_MORN); S.player(-19.4, -8, Math.PI, GC.roof); }, async run(S) { await gcMallRun(S); } },
     { setup(S) { S.env(GC_NOON); S.player(-25, 51.6, Math.PI, GP.y2); }, async run(S) { await gcPostRun(S); } },
     { setup(S) { S.env(GC_NOON); S.player(-10.6, 68.4, -1.6, GP.y1); }, async run(S) { await gcTrucks(S); } },
   ],
@@ -22955,7 +22980,7 @@ defMission({
         P.ride = { obj: mine.root, off: ACV_ME.slice() }; P.locked = true; P.noFire = true; P.yaw = Math.PI + 0.42; P.pitch = 0.04; P.hideVM = true;
         S.fade(0, 0.8); S.hint('상륙장갑차 안 · 마우스로 둘러보기', 4);
         const eng = makeLoop('engine'); eng.set(0.45, 0, 4);
-        await S.banter([['리선우 병장', '…하느님, 부처님, 아무나 좀 들어주십시오.', { dur: 2.8 }], ['윤하린 중사', '부처님은 바다 담당 아니실걸.'], ['리선우 병장', '그럼 바다는 누가 담당입네까.'], ['윤하린 중사', '지금은 운전병.', { gap: 0.9 }], ['리선우 병장', '…내려 주십쇼.', { gap: 0.9 }]]);
+        await S.say('리선우 병장', '…하느님, 부처님, 아무나 좀 들어주십시오.', { dur: 2.8 });
         await S.say('서한준', '하사님, 손이 안 멈춥니다.', { dur: 2.4 });
         await S.say('한지운 하사', '괜찮다. 내 등만 보고 뛰어.', { dur: 2.6 });
         await S.say('박도현 중위', '서한준! 해치 열고 바깥 봐라!', { dur: 2.2 });

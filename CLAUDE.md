@@ -246,7 +246,7 @@ python build.py                  # (Windows) / python3 build.py
 
 | 분류 | API |
 |---|---|
-| 대사·자막 | `S.say(화자, 대사, {dur})`(대기), `S.sayBg`(안 기다림), `S.radio`(무전 레인), `S.chat`, `S.banter([[화자, 대사, {gap, laugh}], ...])`(분대원 드립: 앞 대사가 위에 남고 고개를 돌려 봄) |
+| 대사·자막 | `S.say(화자, 대사, {dur})`(대기), `S.sayBg`(안 기다림), `S.radio`(무전 레인), `S.chat`, `S.banter([[화자, 대사, {gap, laugh}], ...])`(분대원 드립: 앞 대사가 위에 남고 고개를 돌려 봄. 끝날 때까지 미션 카드는 기다림) |
 | 목표·표시 | `S.obj('목표')`, `S.mark`, `S.timer`, `S.stopTimer` |
 | 시간 흐름 | `S.wait(초)`, `S.later(초, fn)`, `S.every(초, fn)` → `S.stop(핸들)`, `S.until(조건)`(Promise), `S.tween` |
 | 연출 | `S.cut(async)`(컷신, 길게 Space로 건너뛰기), `S.cam(pos, look, dur, ease)`(현재 카메라에서 블렌드), `S.camFov`, `S.fade(값, 초)`, `S.black`, `S.white`, `S.shake`, `S.blur`, `S.slowmo`, `S.music('sad' 등)`, `S.env(...)`, `S.credits` |
