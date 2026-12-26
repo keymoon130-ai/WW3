@@ -128,6 +128,7 @@ missions/act3/m9b-world.js
 missions/act3/m9b-dress.js
 missions/act3/m9b-goseong.js
 missions/act3/m10a-capital.js
+missions/act3/m10a-yeouido.js
 missions/act3/m10a-column.js
 missions/act3/m10a-yoon.js
 missions/act3/m10a-chase.js
@@ -139,6 +140,7 @@ missions/act3/m10b-world.js
 missions/act3/m10b-square.js
 missions/act3/m10b-river.js
 missions/act3/m10b-apt.js
+missions/act3/m10b-air.js
 missions/act3/m10b-station.js
 missions/act3/m10b-pyongyang.js
 missions/act3/m11-charge.js

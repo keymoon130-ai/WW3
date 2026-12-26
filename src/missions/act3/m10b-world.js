@@ -116,8 +116,8 @@ function pyRamp(A, x, z0, z1, y, h, { box, dk, con }) {
   const n = 11, L = z0 - z1, R = mulberry32(Math.round(-z0 * 7)); for (let i = 0; i < n; i++) { const z = z0 - (i + 0.5) * L / n, yy = (i + 1) * (h / n); addCollider(x - 1.15, y, z - L / n / 2, x + 1.15, y + yy, z + L / n / 2); }
   const a = Math.atan2(h, L), ln = Math.hypot(h, L), q = box(x, 0, 0, 2.3, 0.24, ln, dk, 2); q.position.set(x, y + h / 2 + 0.0, (z0 + z1) / 2); q.rotation.x = a;
   for (let i = 0; i < 70; i++) { const u = R(), z = z0 - u * L, yy = y + u * h + 0.1, s = 0.08 + R() * 0.22; box(x + (R() - 0.5) * 2.2, yy - s * 0.4, z, s * 1.5, s * 0.6, s * 1.2, R() < 0.3 ? MT.brick() : con, 1, [R() - 0.5 + a, R() * 3, R() - 0.5]); }
-  for (let i = 0; i < 46; i++) { const u = R(), s = 0.14 + R() * 0.3, sd = i % 2 ? 1 : -1; box(x + sd * (1.2 + R() * 0.5), y + R() * u * h * 0.5, z0 - u * L, s * 1.5, s, s * 1.2, R() < 0.3 ? MT.brick() : con, 1, [R() - 0.5, R() * 3, R() - 0.5]); }
-  for (let i = 0; i < 9; i++) box(x + (R() - 0.5) * 2.3, y + h - 0.2 + R() * 0.2, z1 + 0.2 + R() * 3.2, 0.018, 0.018, 0.8 + R() * 0.6, MT.rust(), 0, [R() - 0.4, R() - 0.5, 0]);
+  for (let i = 0; i < 46; i++) { const u = R(), s = 0.14 + R() * 0.3, sd = i % 2 ? 1 : -1; box(x + sd * (1.15 + R() * 0.55), y + (i % 3 ? 0 : 0.2) * R(), z0 - u * L, s * 1.5, s, s * 1.2, R() < 0.3 ? MT.brick() : con, 1, [R() - 0.5, R() * 3, R() - 0.5]); }
+  for (let i = 0; i < 12; i++) { const s = i % 2 ? 1 : -1; box(x + s * 1.08, y + h - 0.16 + R() * 0.06, z1 + 0.15 + R() * 3.6, 0.42, 0.018, 0.018, MT.rust(), 0, [0, (R() - 0.5) * 0.7, s * -(0.1 + R() * 0.5)]); } /* bars out of the broken edge, an end of each still in the slab */
 }
 function pyStairs(f, y, { box, col, con, dk, met }) {
   const [a, b] = PA.st, m = (a + b) / 2, last = f === PA.floors - 1; /* landing on the east side at floor level, a half landing by the window */
@@ -131,13 +131,13 @@ function pyFlat(f, i, y, zs, { box, col, wall, wp, wood, white, met, blk, con })
   const R = mulberry32(f * 101 + i * 17 + 3), zc = zs - PA.w / 2, pd = f === 1 && i === 2 ? zc : f === 0 && i === 1 ? zs - 7.1 : f === 1 && i === 1 ? zs - 7.0 : zc - 0.4, cloth = mat('pyQuilt' + (i % 3), { color: [0x7a3a3a, 0x3f5a72, 0x6a6a3f][i % 3], rough: 1 }), warm = mat('pyWard', { map: 'wood', color: 0xb08c64, rough: 0.6 });
   wall('z', PA.part, zs - 0.12, zs - PA.w + 0.12, y, PA.h - 0.25, [[pd, 1.2, 0, 2.1]], 0.16, wp, wp);
   const put = (x, z, w, h, d, m, o = {}) => { box(x, y + (o.y || 0), z, w, h, d, m, o.t ?? 1, o.r); if (o.c !== false) col(x, y + (o.y || 0), z, w, h, d); };
-  const ramp = (f === 0 && i === 1) || (f === 3 && i === 6);
+  const ramp = (f === 0 && i === 1) || (f === 3 && i === 6), over = f === 1 && i === 1, gone = (x, z) => over && x > 20.9 && x < 24.1 && z < zs - 1.7 && z > zs - 6.4; /* over: this floor has the shell hole in it, and nothing lies where there is no floor */
   /* the back room: sink, cooker, fridge, table */
   put(30.4, zs - 5.6, 0.6, 0.85, 2.4, white); box(30.4, y + 0.85, zs - 5.6, 0.64, 0.04, 2.44, met, 0); put(30.4, zs - 3.4, 0.7, 1.7, 0.7, white); box(30.03, y + 0.9, zs - 3.65, 0.03, 0.5, 0.04, met, 0); box(30.45, y + 1.9, zs - 5.4, 0.35, 0.6, 1.9, warm, 1);
   if (!(f === 3 && i === 5)) { put(27.4, zs - (i % 2 ? 2.2 : 5.9), 0.9, 0.72, 0.6, wood); }
-  if (!ramp) { put(20.95, zs - (i % 2 ? 7.2 : 0.75), 0.9, 1.9, 0.6, warm); put(24.9, zs - 0.62 - (i === 3 ? 0 : 0), 1.7, 0.42, 0.8, cloth, { c: true }); box(24.9, y + 0.42, zs - 0.62, 1.6, 0.18, 0.72, cloth, 1); put(23.2, zc - 0.2, 1.1, 0.34, 0.75, wood, { c: false, r: [0, 0.4 + R(), 0] }); put(25.95, zs - 6.4, 0.4, 0.5, 1.2, warm); box(25.95, y + 0.5, zs - 6.4, 0.08, 0.56, 0.95, blk, 0); }
+  if (!ramp) { put(20.95, zs - (i % 2 ? 7.2 : 0.75), 0.9, 1.9, 0.6, warm); put(24.9, zs - 0.62 - (i === 3 ? 0 : 0), 1.7, 0.42, 0.8, cloth, { c: true }); box(24.9, y + 0.42, zs - 0.62, 1.6, 0.18, 0.72, cloth, 1); if (!over) put(23.2, zc - 0.2, 1.1, 0.34, 0.75, wood, { c: false, r: [0, 0.4 + R(), 0] }); put(25.95, zs - 6.4, 0.4, 0.5, 1.2, warm); box(25.95, y + 0.5, zs - 6.4, 0.08, 0.56, 0.95, blk, 0); }
   else { put(25.7, zs - 1.2, 0.8, 1.9, 0.6, warm, { r: [0, 0, 0] }); }
   for (let k = 0; k < 3; k++) { const pz = zs - 1.0 - R() * 1.6 - k * 0.7, py = y + 1.35 + R() * 0.3; if (Math.abs(pz - pd) < 0.85) continue; box(PA.part - 0.095, py, pz, 0.03, 0.32, 0.26, warm, 1); box(PA.part - 0.112, py + 0.03, pz, 0.012, 0.26, 0.2, k % 2 ? white : cloth, 0); }
-  for (let k = 0; k < 40; k++) { const s = 0.04 + R() * 0.13; box(PA.x0 + 0.5 + R() * 9.8, y + 0.01, zs - 0.4 - R() * 7.2, s * 1.6, s * 0.5, s, k % 4 ? con : k % 3 ? white : MT.brick(), 1, [0, R() * 3, R() * 0.4]).castShadow = false; }
-  for (let k = 0; k < 9; k++) box(PA.x0 + 0.8 + R() * 9, y + 0.006 + k * 0.0006, zs - 0.6 - R() * 6.8, 0.21, 0.004, 0.29, white, 0, [0, R() * 3, 0]).castShadow = false;
+  for (let k = 0; k < 40; k++) { const s = 0.04 + R() * 0.13, bx = PA.x0 + 0.5 + R() * 9.8, bz = zs - 0.4 - R() * 7.2; if (gone(bx, bz)) continue; box(bx, y + 0.01, bz, s * 1.6, s * 0.5, s, k % 4 ? con : k % 3 ? white : MT.brick(), 1, [0, R() * 3, R() * 0.4]).castShadow = false; }
+  for (let k = 0; k < 9; k++) { const bx = PA.x0 + 0.8 + R() * 9, bz = zs - 0.6 - R() * 6.8; if (gone(bx, bz)) continue; box(bx, y + 0.006 + k * 0.0006, bz, 0.21, 0.004, 0.29, white, 0, [0, R() * 3, 0]).castShadow = false; }
 }

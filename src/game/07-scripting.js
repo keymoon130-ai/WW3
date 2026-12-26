@@ -61,8 +61,8 @@ function makeS() {
     async credits() {
       const c = $('credits'); const fallen = (store.get('tumen_fallen', []) || []).slice();
       while (fallen.length < 60) fallen.push(randSoldierName(Math.random() < 0.2 ? 'usmc' : 'rok'));
-      const named = [['강태현 상사', '2032. 4. 9 · 두만강 부교']];
-      c.querySelector('.cr-list').innerHTML = named.map(([n, w]) => `<div class="cr-named">${n}<small>${w}</small></div>`).join('') + '<div class="cr-sep"></div>' + fallen.map((n) => `<div>${n}</div>`).join('');
+      const named = [['윤하린 중사', '2032. 3. 20 · 신월IC 방음터널'], ['강태현 상사', '2032. 4. 9 · 두만강 부교']];
+      c.querySelector('.cr-list').innerHTML = named.map(([n, w]) => `<div class="cr-named">${n}<small>${w}</small></div>`).join('') + '<div class="cr-sep"></div>' + fallen.map((n) => `<div>${n}</div>`).join('') + '<div class="cr-sep"></div><div><small>여의도 지도 자료 © OpenStreetMap 기여자 (ODbL)</small></div>';
       c.hidden = false; void c.offsetWidth; c.classList.add('on'); playMusic('credits.mp3'); /* (2026-12-19) the user's own ending track */
       const roll = c.querySelector('.cr-roll'); const H = roll.scrollHeight;
       // the roll runs on real time (a pause or a lost mouse lock cannot freeze it); F or the button doubles it, Space held or the button skips it

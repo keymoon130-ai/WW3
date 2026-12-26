@@ -126,7 +126,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   G.onExplode = null; G.upFloor = 0; /* the squad catching up unseen lands on this floor, not the ground (inside a building) */ G.shotSteel = null; G.stealth = !!m.stealth; G.hitMul = m.hitMul ?? 1; G.shakeK = m.shakeK ?? 1; G.coverPairs = false; G.enemyNades = m.nades !== false; G.nvg = false; G.nvgAvail = false; G.markAll = false; G.mmScale = m.mmScale || 1.4; G.mmExtra = null; G.timerEnd = null; G.timerText = null; G.navalCd = 0; G.navalMark = null; G.onDeck = null; G.cut = null; G.shake = 0; G.ringT = 0;
   document.body.classList.remove('cine');
   resetPlayer(m.loadout || {});
-  P.bounds = m.bounds || null; P.yawLim = null; P.pitchLim = null; P.locked = false; P.hideVM = false; handsSet(null);
+  P.bounds = m.bounds || null; P.yawLim = null; P.pitchLim = null; P.noLook = false; P.locked = false; P.hideVM = false; handsSet(null);
   G.time = 0; G.timeScale = 1; G.airMode = false; G.navalShip = null; G.navalGun = null; G.bossMusic = null; G.musicMin = 0; G.noMusic = false; G.crowds = null; G.noChatter = !!m.noChatter; G.figs = null; duckSfx(1, 0.2); G.mInt = 0;
   if (phase === 0) G.stats = { kills: 0, heads: 0, shots: 0, hits: 0, t0: 0 };
   const S = makeS(); G.S = S; S.missionCard = (delay = 0) => S.later(delay, () => { missionCard(S, m); }); // a mission's own moment for the title card

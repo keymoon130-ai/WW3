@@ -38,26 +38,21 @@ function ambushRun(S, ride, groups, o = {}) {
    cross-section (each carriageway, from the median out): F-type median barrier with an anti-glare screen | 0.6 m inner shoulder |
    yellow edge line | 4 lanes × 3.5 m, white dashes | white edge line | 2.6 m shoulder | W-beam guardrail | noise wall (steel lower panels, clear upper) */
 const GI = { start: 60, collapse: -600, ramp: -900, apt0: -1050, bank: -1440, // ramp: 신월IC, where its ramps peel off; bank: the end of the 경인고속도로, where it becomes 국회대로
-  rt: [[0, -1440], [0, -1950], [170, -2280], [20, -2500], [-170, -2690]], sx: 125, sz0: -2240, sz1: -3300, han: -260, // 샛강 (x = sx, and its mouth along z = sz0), 한강 north of x = han
-  nb: -1100, rail: 17.4, wall: 18.4, gapZ: -1252, xo0: -750, xo1: -812, // xo: the median crossover
-  rv: -222, rv0: -2100, rv1: -4300, x63: 70, z63: -2960 }; // rv: the riverside road along the 한강 (x = rv, from z = rv0 to rv1); 63빌딩 // nb: the 남부순환로 overpass; gapZ: a stretch of noise wall blown open (the side street the BMP uses)
+  get rt() { return this.R || (this.R = ydRoute()); }, /* 국회대로: m10a-yeouido.js */
+  nb: -1100, rail: 17.4, wall: 18.4, gapZ: -1252, xo0: -750, xo1: -812 }; // xo: the median crossover. nb: the 남부순환로 overpass; gapZ: a stretch of noise wall blown open (the side street the BMP uses)
 GI.bgm = 'm10a-rise.mp3'; // the music when the helicopters come over the tunnel (falls back to the built-in score if the file is missing)
 GI.amb5 = [[430, 1, 4], [600, -1, 5], [760, 1, 4], [1040, -1, 5], [1150, 1, 4]]; // 국회대로 ambushes: [distance, side, men]
 GI.snipers = [[-1, -1125, 24], [1, -1170, 30], [-1, -1240, 21], [1, -1305, 33], [-1, -1370, 27]];
 /* the 신월IC ramps: |x| of the ramp's centre line and its height, from where it leaves the carriageway (z = ramp + 40) up to the overpass deck */
-function giRampX(z) { return 19 + 25 * smooth(clamp((GI.ramp + 40 - z) / 160, 0, 1)); }
+function giRampX(z) { const t = clamp((GI.ramp + 40 - z) / 160, 0, 1), b = 0.16, q = t < b ? t * t / (2 * b) : t > 1 - b ? 1 - b - (1 - t) * (1 - t) / (2 * b) : t - b / 2; return 19 + 25 * q / (1 - b); } /* straight, with a short ease at each end */
 function giRampH(z) { return 7.8 * smooth(clamp((GI.ramp - 40 - z) / 154, 0, 1)); }
 const giOnRamp = (z) => z < GI.ramp + 46 && z > GI.nb + 6;
 function gyeonginGround(x, z) {
   const ax = Math.abs(x); let y = ax < 19.5 ? 0 : -Math.min(2.2, (ax - 19.5) * 0.16) + Math.sin(x * 0.05 + z * 0.02) * 0.2 * clamp((ax - 30) / 20, 0, 1);
   if (giOnRamp(z) && !(x < 0 && z < CPR.z[0])) { const d = Math.abs(ax - giRampX(z)), h = giRampH(z); if (d < 4.4) y = Math.max(y, h); else if (d < 13) y = Math.max(y, lerp(h, y, smooth((d - 4.4) / 8.6))); } // the ramp on its embankment
   if (z > GI.bank + 30) return y;
-  // past 신월IC: flat city along 국회대로; 샛강 cuts across before 여의도, the 한강 runs north of it
-  const kc = smooth(clamp((GI.bank + 30 - z) / 40, 0, 1)); let g = lerp(y, 0, kc);
-  if (giRoadDist(x, z) > 15) { const sx = Math.abs(x - GI.sx) < 12 && z < GI.sz0 + 12 && z > GI.sz1, sz = Math.abs(z - GI.sz0) < 12 && x > GI.han && x < GI.sx + 12;
-    if (sx || sz) g = Math.min(g, -3.2); else { const e = Math.min(sx ? 0 : Math.max(0, Math.abs(x - GI.sx) - 12), Math.max(0, Math.abs(z - GI.sz0) - 12)); if (z < GI.sz0 + 30 && e < 8 && (Math.abs(x - GI.sx) < 20 || Math.abs(z - GI.sz0) < 20)) g = Math.min(g, -3.2 * (1 - e / 8)); } }
-  if (x < GI.han + 20 && z < -1700) g = Math.min(g, lerp(0, -9, smooth(clamp((GI.han + 20 - x) / 26, 0, 1)) * smooth(clamp((x - GI.han + 540) / 30, 0, 1)))); // the 한강, ~500 m across
-  return g;
+  // past 신월IC: flat city along 국회대로; 샛강 cuts across before 여의도, the 한강 runs past the back of it
+  const kc = smooth(clamp((GI.bank + 30 - z) / 40, 0, 1)); return ydGround(x, z, lerp(y, 0, kc));
 }
 /* 국회대로: 신월IC → 목동 → 영등포 → 여의도 (the road the column takes on into Seoul; the 경인고속도로 itself ends at 신월IC) */
 function giRoadDist(x, z) { let d = 1e9; const R = GI.rt; for (let i = 0; i < R.length - 1; i++) { const [ax, az] = R[i], [bx, bz] = R[i + 1], vx = bx - ax, vz = bz - az, L2 = vx * vx + vz * vz, t = clamp(((x - ax) * vx + (z - az) * vz) / L2, 0, 1); d = Math.min(d, Math.hypot(x - ax - vx * t, z - az - vz * t)); } return d; }
@@ -406,58 +401,6 @@ function giCrawlers(S, names, hold0 = false) {
       await S.until(() => crew.every((c) => c.up >= 1)); const out = crew.map((c) => ({ key: c.key, name: names[c.key], x: c.m.root.position.x, z: c.m.root.position.z })); for (const c of crew) G.world.remove(c.m.root); squad(S, out); } };
 }
 
-/* 신월IC → 국회대로 → 영등포 → 샛강 → 여의도 */
-function buildGukhoe() {
-  const R = GI.rt;
-  const gtZone = (x, z, r = 0) => x > -215 - r && x < -8 + r && z < -1570 + r && z > -1852 - r; // the slip road from the left past the tunnel: nothing built on it
-  // the road: two carriageways and a median on every leg, a patch at each bend
-  for (let i = 0; i < R.length - 1; i++) { const [ax, az] = R[i], [bx, bz] = R[i + 1], L = Math.hypot(bx - ax, bz - az), rot = Math.atan2(bx - ax, bz - az), cx = (ax + bx) / 2, cz = (az + bz) / 2, fx = (bx - ax) / L, fz = (bz - az) / L;
-    for (const sd of [-1, 1]) roadStrip(cx - fz * sd * 8, cz + fx * sd * 8, 14, L + 14, rot, undefined, { mat: MT.roadDiv(sd > 0) }); // divided: the yellow edge line by the median, no centre line in the lanes
-    addBox(cx, 0, cz, 0.7, 0.9, L - 18, MT.concrete(), { tile: 3, rotY: rot, collide: false });
-    for (const sd of [-1, 1]) addBox(cx - fz * sd * 26, -0.03, cz + fx * sd * 26, 22, 0.06, L + 22, MT.concrete(), { tile: 4, rotY: rot, collide: false, cast: false }); } // pavements and forecourts: this is a city, not a field
-  addBox(-70, -0.03, -2780, 330, 0.06, 1010, MT.concrete(), { tile: 5, collide: false, cast: false }); // 여의도
-  // the road does not just stop: the last leg runs on to a T with the riverside road (여의서로), which carries on along the 한강 both ways
-  { const [ax, az] = R[R.length - 2], [bx, bz] = R[R.length - 1], l = Math.hypot(bx - ax, bz - az), fx = (bx - ax) / l, fz = (bz - az) / l, rot = Math.atan2(fx, fz), ext = Math.abs((GI.rv - bx) / fx) - 8;
-    for (const sd of [-1, 1]) roadStrip(bx + fx * ext / 2 - fz * sd * 8, bz + fz * ext / 2 + fx * sd * 8, 14, ext + 8, rot, undefined, { mat: MT.roadDiv(sd > 0) });
-    addBox(bx + fx * (ext / 2 - 4), 0, bz + fz * (ext / 2 - 4), 0.7, 0.9, ext - 14, MT.concrete(), { tile: 3, rotY: rot, collide: false });
-    roadStrip(GI.rv, (GI.rv0 + GI.rv1) / 2, 18, GI.rv0 - GI.rv1, 0, 0.03); // the riverside road is two-way and undivided: one strip, its yellow centre line down the middle // a touch higher than the leg's end, so the two never flicker where they meet
-    { const L = GI.rv0 - GI.rv1, c = (GI.rv0 + GI.rv1) / 2, n = Math.floor(L / 2.4), q = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 1.1, 0.09), MT.metal(), n), M = new THREE.Matrix4(); for (let i = 0; i < n; i++) q.setMatrixAt(i, M.makeTranslation(GI.rv - 9.7, 0.6, GI.rv0 - i * 2.4)); q.frustumCulled = false; G.world.add(q); for (const y of [0.42, 0.76, 1.12]) addBox(GI.rv - 9.7, y, c, y > 1 ? 0.12 : 0.05, y > 1 ? 0.07 : 0.05, L, MT.metal(), { collide: false }); addBox(GI.rv - 9.7, 0, c, 0.5, 0.18, L, MT.concrete(), { tile: 2, collide: false }); addCollider(GI.rv - 9.9, 0, GI.rv1, GI.rv - 9.5, 1.15, GI.rv0); } // the railing on the river kerb
-    for (let z = GI.rv0 - 20; z > GI.rv1; z -= 36) addBox(GI.rv + 10.5, 0, z, 0.25, 9, 0.25, MT.metal(), { collide: false }); // lamps on the city side
-    signBoard(bx + fx * (ext - 14) + fz * 19, 5.4, bz + fz * (ext - 14) - fx * 19, '여의서로', { w: 6, bg: '#1e6a3c', sub: '← 마포대교 · 국회의사당 →', ry: rot + Math.PI }); }
-  // 신월IC: the ramps peel off left and right where the expressway ends
-  for (const sd of [-1, 1]) { roadStrip(sd * 24, GI.bank - 40, 8, 90, sd * 0.35); }
-  hwSign(GI.bank + 30, '신월 IC', '국회대로 · 여의도 →'); hwSign(GI.bank - 160, '국회대로', '목동 · 여의도 6km');
-  // street furniture along the boulevard: lamps, wrecks (on the pavement edge, never in the lanes), cover for each ambush
-  const L = giLen();
-  for (let d = 20; d < L - 10; d += 34) for (const sd of [-1, 1]) { const p = giAt(d, sd * 16.5); addBox(p.x, 0, p.z, 0.25, 9, 0.25, MT.metal(), { collide: false }); }
-  for (let i = 0; i < 40; i++) { const d = rand(30, L - 40), p = giAt(d, pick([-1, 1]) * rand(15.5, 18)); if (gtZone(p.x, p.z, 4) || (p.z < GT.z0 + 4 && p.z > -1965)) continue; carProp(p.x, p.z, rand(0, 6.28), pick([0x4a5560, 0x6a2a2a, 0x2a3a5a, 0x777777]), true, Math.random() < 0.2); }
-  for (const [d, sd] of GI.amb5) { const a = giAt(d - 5, sd * 16.4), b = giAt(d - 8.5, sd * 18.6), q = giAt(d - 4, sd * 16.4), ry = Math.atan2(q.x - a.x, q.z - a.z); carProp(a.x, a.z, ry + 0.3 * sd, 0x4a5560, true); carProp(b.x, b.z, ry - 0.2 * sd, 0x6a2a2a, true, true); }
-  for (let i = 0; i < 4; i++) { const p = giAt(rand(80, L - 200), pick([-1, 1]) * rand(30, 45)); if (gtZone(p.x, p.z, 5)) continue; tankWreck(p.x, p.z, rand(0, 3), Math.random() < 0.5); }
-  // blocks either side: 목동's apartment towers, then 영등포's low streets, then 여의도's offices
-  const E = giAt(giLen()), to63 = (x, z) => { const vx = 70 - E.x, vz = -2960 - E.z, t = clamp(((x - E.x) * vx + (z - E.z) * vz) / (vx * vx + vz * vz), 0, 1); return Math.hypot(x - E.x - vx * t, z - E.z - vz * t); };
-  const free = (x, z, r) => !(x > -230 - r && x < -56 + r && z > -2650 - r && z < -2396 + r) && !gtZone(x, z, r) && Math.abs(x - GI.rv) > 16 + r && Math.hypot(x - GI.x63, z - GI.z63) > 80 + r && !(x < E.x + 60 && Math.abs(z - E.z) < 110 + r) && to63(x, z) > 30 + r && giRoadDist(x, z) > 24 + r && !(Math.abs(x - GI.sx) < 22 + r && z < GI.sz0 + 22 + r) && !(Math.abs(z - GI.sz0) < 22 + r && x < GI.sx + 22 + r && x > GI.han - 10) && x > GI.han + 30 + r;
-  const placed = []; const put = (x, z, w, d, h, o) => { const r = Math.max(w, d) / 2; if (!free(x, z, r) || placed.some(([px, pz, pr]) => Math.hypot(px - x, pz - z) < pr + r + 4)) return false; placed.push([x, z, r]); building(x, z, w, d, h, o); return true; };
-  for (let d = 0; d < L; d += 9) for (const sd of [-1, 1]) { const p = giAt(d, sd * rand(36, 150)), zone = d < 520 ? 'mok' : d < 880 ? 'ydp' : 'yeo';
-    if (zone === 'mok') put(p.x, p.z, rand(14, 18), rand(36, 46), rand(40, 58), { hue: pick([200, 210, 40]), lit: 0.04, broken: 0.5, fire: Math.random() < 0.3 ? 2 : 0 });
-    else if (zone === 'ydp') put(p.x, p.z, rand(16, 30), rand(16, 30), rand(8, 22), { hue: pick([30, 20, 40]), lit: 0.03, broken: 0.5, fire: Math.random() < 0.3 ? 1 : 0 });
-    else put(p.x, p.z, rand(24, 36), rand(24, 36), rand(50, 110), { hue: pick([210, 200]), lit: 0.05, broken: 0.35, fire: Math.random() < 0.3 ? 2 : 0 }); }
-  for (let i = 0; i < 70; i++) put(rand(-230, 95), rand(-2290, -3280), rand(24, 36), rand(24, 36), rand(45, 120), { hue: pick([210, 200]), lit: 0.05, broken: 0.35, fire: Math.random() < 0.3 ? 2 : 0 }); // 여의도's towers
-  // 샛강 and its bridge, the 한강 to the north
-  waterPlane(GI.sx, (GI.sz0 + GI.sz1) / 2, 20, GI.sz0 - GI.sz1, -2.2, 0x34464e, false); waterPlane((GI.han + GI.sx) / 2, GI.sz0, GI.sx - GI.han, 20, -2.2, 0x34464e, false);
-  waterPlane(GI.han - 255, -2600, 530, 1800, -3, 0x34464e, true);
-  { const t = (R[2][0] - GI.sx) / (R[2][0] - R[3][0]), bx = lerp(R[2][0], R[3][0], t), bz = lerp(R[2][1], R[3][1], t), rot = Math.atan2(R[3][0] - R[2][0], R[3][1] - R[2][1]), fx = Math.sin(rot), fz = Math.cos(rot);
-    for (const sd of [-1, 1]) { const x = bx - fz * sd * 15.6, z = bz + fx * sd * 15.6; addBox(x, -0.2, z, 0.5, 1.4, 40, MT.concrete(), { rotY: rot, tile: 2, collide: false }); addBox(x, -3.4, z, 1.2, 3.2, 40, MT.concreteD(), { rotY: rot, tile: 2, collide: false }); }
-    signBoard(bx - fz * 15.6 - fx * 22, 3.2, bz + fx * 15.6 - fz * 22, '여의2교', { w: 5, bg: '#1e3a5a', sub: '샛강' }); }
-  // roadside boards on the bends (facing the column)
-  for (const [d, t, sub] of [[560, '영등포 · 여의도', '여의도 2km'], [900, '여의도', '국회의사당 · 63빌딩']]) { const p = giAt(d, 19), q = giAt(d - 5, 19), ry = Math.atan2(q.x - p.x, q.z - p.z); addBox(p.x, 0, p.z, 0.3, 5.2, 0.3, MT.metal(), { collide: false }); signBoard(p.x, 5.4, p.z, t, { w: 7, bg: '#1e6a3c', sub, ry }); }
-  // 여의도: 국회의사당's dome to the west, 63빌딩 gold at the far end, the city across the river burning
-  buildAssembly();
-  hg63('charred', { x: GI.x63, z: GI.z63, yaw: -2.29, metal: 0.2 }); // 63빌딩: the same model as the 한강대로 missions, a month after the fires (its broad gold face turned to us)
-  for (let i = 0; i < 70; i++) { const x = rand(-1000, -800), z = rand(-2200, -3300); building(x, z, rand(20, 40), rand(20, 40), rand(40, 140), { hue: 210, lit: 0.06, broken: 0.3, fire: Math.random() < 0.4 ? 2 : 0 }); }
-  giTunnel();
-  for (let i = 0; i < 14; i++) addEmitter(v3(rand(-1000, -800), rand(30, 90), rand(-2300, -3200)), 'smoke', 4, 1.5); for (let i = 0; i < 10; i++) addEmitter(v3(rand(-990, -810), rand(2, 30), rand(-2400, -3100)), 'fire', 3, 18);
-}
-
 /* ---------------- arrivals, boarding, dismounting: nothing pops in, nobody teleports ---------------- */
 /* headlamps and a dust trail on a vehicle coming up out of the haze */
 function giArrivalFX(v) {
@@ -546,13 +489,13 @@ async function giDismount(S, v) {
 function giEmbark(S, a, v) { if (!a || !a.alive) return; if (v.m.ramp) { k808Ramp(v, true); a.emb = v; v.k8n = (v.k8n || 0) + 1; const t0 = G.time; S.every(0.2, () => { if (a.alive && G.actors.includes(a) && v.alive && G.time - t0 < 25) return; v.k8n--; return true; }); k808Shut(S, v); }
   const loc = (p) => { const d = v3().subVectors(p, v.pos), c = Math.cos(v.yaw), s = Math.sin(v.yaw); return [d.x * c - d.z * s, d.x * s + d.z * c]; }; /* [across, back] in metres */
   const wld = (lx, lb) => { const c = Math.cos(v.yaw), s = Math.sin(v.yaw); return [v.pos.x + lx * c + lb * s, v.pos.z - lx * s + lb * c]; };
-  const hw = 1.25 * VSCALE + 0.9, hl = (v.size ? v.size[2] : 3.5 * VSCALE) + 0.9, [ax, ab] = loc(a.pos), side = ax < 0 ? -1 : 1, pts = [];
+  const K0s = v.m.root.scale.x, hw = 1.25 * K0s + 0.9, hl = (v.size ? v.size[2] : 3.5 * K0s) + 0.9, [ax, ab] = loc(a.pos), side = ax < 0 ? -1 : 1, pts = [];
   if (ab < hl - 0.3) { if (ab < -hl + 0.3 && Math.abs(ax) < hw) pts.push(wld(side * hw, -hl)); if (Math.abs(ax) < hw || ab < -hl + 0.3) pts.push(wld(side * hw, Math.max(ab, -hl))); pts.push(wld(side * hw, hl)); }
   const foot = giRear(v, 0.5); pts.push([foot.x, foot.z]);
   S.route(a, pts.map(([x, z], i) => [x, z, { run: true }])).then(() => { if (!a.alive) return;
     if (!v.m.ramp || !v.alive) { SFX.metal(a.pos); a.remove(); return; }
     /* up the ramp: the figure is moved by hand along the hull's own frame (it may already be rolling), stooping under the frame */
-    const root = v.m.root, path = [[0.15, 0, (v.size ? v.size[2] / VSCALE : 3.5) + 0.5 / VSCALE], [0.15, 0.08, 4.6], [0.15, 0.64, 3.5], [0.1, 0.64, 2.9]]; let t = -rand(0, 0.25), ph = 0, said = false;
+    const root = v.m.root, path = [[0.15, 0, (v.size ? v.size[2] / K0s : 3.5) + 0.5 / K0s], [0.15, 0.08, 4.6], [0.15, 0.64, 3.5], [0.1, 0.64, 2.9]]; let t = -rand(0, 0.25), ph = 0, said = false;
     a.noShoot = true; a.puppet = (b, dt) => { if (!v.alive || !root.parent) { b.puppet = null; b.noShoot = false; return; }
       if (t <= 0 && v.m.ramp.rotation.x < 1.9) { b.m.root.position.copy(b.pos); poseSoldier(b.m, { moving: false, speed: 0, crouch: 0.2, aim: 0, walk: 0, pitch: 0 }, dt); return; } /* ramp still coming down */
       t += dt / 1.5; const k = clamp(t, 0, 1), f = k * (path.length - 1), i = Math.min(path.length - 2, Math.floor(f)), u = f - i, p = path[i].map((q, j) => lerp(q, path[i + 1][j], u));
@@ -577,7 +520,7 @@ defMission({
   env: { sky: [0x2a3448, 0x8a8078, 0xa89070], glow: 0xffa060, glowDir: [0, 0.08, -1], fog: 0x4e423b, fogD: 0.0042, hemi: [0xc4c6cc, 0x5a5148, 1.3], sun: [0xffc090, 0.9], sunDir: [0.1, 0.3, -1], snow: 0, viewDist: 140, battle: 0.7, flashes: 0.25, flashDir: [0, -1], windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
   bounds: [-60, GI.bank - 40, 60, 90],
-  hitMul: 0.85,
+  hitMul: 0.85, shakeK: 0.38, /* a whole column under fire: the picture has to stay readable; the tunnel and the ramp put it back up */
   build(S) { k8Ready();
     buildGyeongin(); G.cpGrid = G.cpMine = G.cpX = G.cpChase = G.cpHall = G.cpE = null; CP.cars = []; G.tunStep = null; G.vehWalls = true; G.strictDetour = true; // no hull ever ends up inside a noise wall, pier or building here
     squad(S, [
@@ -585,10 +528,10 @@ defMission({
       { key: 'yoon', name: '윤하린 중사', x: -4, z: 56 }, { key: 'han', name: '한지운 하사', x: 4, z: 56 },
     ]);
   },
-  /* what first shows itself in the middle: an officer's face and cap, the radio, the poncho, the glove on the road */
-  warmMen: [['enemy', {}], ['enemy', { heavy: true }], ['rok', { unarmed: true }], ['enemy', { bare: true, unarmed: true }]],
+  /* what first shows itself in the middle: an officer's face and cap, the radio, the glove on the road, the people out of the Assembly */
+  warmMen: [['enemy', {}], ['enemy', { heavy: true }], ['rok', { unarmed: true }], ['enemy', { bare: true, unarmed: true }], ...['suit', 'jacket', 'coat', 'puffer'].map((look, i) => ['rok', { look, civ: [0x2a2e36, 0x5a4a3a, 0x4a4a4a, 0x3a4a5a][i], unarmed: true }])],
   warm(W) { W.obj(makeKamaz({})); W.obj(makeKamaz({ canvas: false })); W.truck(true, true); W.truck(false, true); { const h = makeK808Mesh(); vehFar(h, 'k808'); W.obj(h); } pfShape(pfModel('busB', () => { const b = makeElecCity(0x3f9a45, { burnt: true }); b.doors.forEach((d, i) => d.set(i ? 0.5 : 1)); return b; }, P.pos.x + 9000, -80, P.pos.z, 0, { cell: 0.24, scorch: 2.1, fixed: true }).def); /* the bus on the avenue */
-    for (const m of [mat('cpcloak', { color: 0x555b45, rough: 0.95, side: THREE.DoubleSide }), k2TrackMat()]) W.mat(m); const f = dlFig('enemy', '그 장교', { bare: true, at: [P.pos.x, -80, P.pos.z] }); cpCap(f.m); f.m.root.userData.noGuard = true; const q = cpRadioSet(); q.position.set(P.pos.x, -80, P.pos.z); G.world.add(q); f.m.root.position.set(P.pos.x, -80, P.pos.z); const h = fpHand(1, fpLook(), G.world); h.pose(FPP.flat); h.place(v3(P.pos.x, -80, P.pos.z), new THREE.Quaternion(), v3(P.pos.x + 0.1, -79.8, P.pos.z + 0.5)); /* our own hand lying in the world */ setTimeout(() => { h.free(); f.m.root.removeFromParent(); q.removeFromParent(); }, 6000); },
+    for (const m of [k2TrackMat(), asHotMat()]) W.mat(m); const f = dlFig('enemy', '그 장교', { bare: true, at: [P.pos.x, -80, P.pos.z] }); cpCap(f.m); f.m.root.userData.noGuard = true; const q = cpRadioSet(); q.position.set(P.pos.x, -80, P.pos.z); G.world.add(q); f.m.root.position.set(P.pos.x, -80, P.pos.z); const h = fpHand(1, fpLook(), G.world); h.pose(FPP.flat); h.place(v3(P.pos.x, -80, P.pos.z), new THREE.Quaternion(), v3(P.pos.x + 0.1, -79.8, P.pos.z + 0.5)); /* our own hand lying in the world */ setTimeout(() => { h.free(); f.m.root.removeFromParent(); q.removeFromParent(); }, 6000); },
   phases: [
     /* 1. the column on the expressway, already rolling */
     { setup(S) { S.player(-4.8, -60, 0); }, run: cpRide },
@@ -601,7 +544,7 @@ defMission({
     /* 5. the K2 and its gun */
     { setup(S) { S.player(-8, -1834, 0); }, run: cpChase },
     /* 6. the Assembly, and the river */
-    { setup(S) { S.player(-128, -2550, 2.6); }, run: cpHall },
+    { setup(S) { S.player(-854, -1960, 2.6); }, run: cpHall },
   ],
 });
 

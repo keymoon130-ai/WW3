@@ -2,6 +2,8 @@
    climbing a ladder hand over hand, working a detonator's wiring with cutters, shoving a jammed hatch open, crawling on the
    forearms, bracing on the ground after a blast and brushing the dust off. They live in the viewmodel scene beside the gun,
    which is hidden while they are up. handsSet(mode) shows them (null hides them); HANDS.k is a 0..1 progress some modes use */
+/* the breast stroke, once round: [x, y, z] of the right hand and how it is turned */
+const SWIM = { at: new THREE.CatmullRomCurve3([[0.07, -0.19, -0.3], [0.05, -0.07, -0.46], [0.07, 0.0, -0.58], [0.2, 0.0, -0.56], [0.36, -0.07, -0.44], [0.33, -0.19, -0.33], [0.19, -0.25, -0.27]].map((p) => new THREE.Vector3(...p)), true), r: new THREE.CatmullRomCurve3([[0.7, 0.1, 0.35], [0.45, 0.05, 0.1], [0.3, 0, -0.1], [0.45, -0.35, -0.75], [0.7, -0.5, -1.0], [0.9, -0.2, -0.6], [0.85, 0.1, 0.1]].map((p) => new THREE.Vector3(...p)), true) };
 const DROP_R = [[0, 0.24, -0.52, -0.2, 0.2, 0.1, -0.5], [0.3, 0.22, -0.4, -0.24, 0.3, 0.1, -0.6], [0.48, 0.13, -0.1, -0.34, 0.5, 0.15, -0.9], [0.62, 0.05, -0.15, -0.52, 0.15, 0.1, -0.5], [0.72, 0.1, -0.08, -0.44, 0.5, 0, -0.1], [0.84, 0.11, -0.2, -0.46, 0.15, 0.1, 0], [1, 0.11, -0.21, -0.46, 0.15, 0.1, 0]];
 const DROP_L = [[0, -0.2, -0.3, -0.3, 0.4, 0, 0.3], [0.14, -0.16, -0.05, -0.36, 0.7, 0.1, 0.6], [0.24, 0.05, -0.1, -0.5, 0.5, -0.5, 0.7], [0.55, 0.09, -0.13, -0.5, 0.5, -0.6, 0.6], [0.72, -0.12, -0.08, -0.42, 0.6, 0, 0.2], [0.84, -0.12, -0.2, -0.45, 0.15, 0, 0], [1, -0.12, -0.21, -0.45, 0.15, 0, 0]];
 const _hE = new THREE.Euler(), _hP = v3();
@@ -64,6 +66,8 @@ function handsUpdate(dt) {
       const c = Math.cos((HANDS.k || 0) * TAU + (s > 0 ? 0 : Math.PI)), lift = (HANDS.k || 0) % 1 > 0.02 ? Math.max(0, -c) : 0, j = (HANDS.strain || 0) * 0.003; at.set(s * 0.2 + Math.sin(t * 27 + s) * j, -0.15 + lift * 0.075 + Math.sin(t * 31 + s * 2) * j, -0.4 - lift * 0.13); r.set(0.75 + lift * 0.3, s * 0.12, s * -0.12); po = fpMix(FPP.rung, FPP.open, clamp(lift * 1.3, 0, 0.8)); }
     else if (m === 'drop') { // over a hatch: the left hand knocks an arm aside, the right brings a grenade up and lets it go into the hole; then both on the lid. HANDS.k 0..1
       const k = HANDS.k || 0, j = k > 0.9 ? (HANDS.strain || 0) * 0.006 * Math.sin(t * 34 + s) : 0; nadeKey(s > 0 ? DROP_R : DROP_L, k, at, r); at.y += j; at.x += j * 0.6; po = s > 0 ? (k < 0.62 ? FPP.nade : fpMix(FPP.nade, FPP.flat, smooth(clamp((k - 0.62) / 0.08, 0, 1)))) : k < 0.12 ? FPP.open : k < 0.55 ? fpMix(FPP.open, FPP.rung, clamp((k - 0.12) / 0.08, 0, 1)) : fpMix(FPP.rung, FPP.flat, clamp((k - 0.55) / 0.15, 0, 1)); }
+    else if (m === 'cradle') { // something small held in both hands: HANDS.hold.p where it is in front of the eye, k the hands coming away from it
+      const F = HANDS.hold, k = F ? smooth(F.k || 0) : 0; if (F) at.set(F.p.x + s * (0.05 + k * 0.07), F.p.y + 0.012 - k * 0.06, F.p.z + 0.05 + k * 0.1); r.set(0.55, s * 0.35, s * (0.95 - k * 0.5)); po = fpMix(FPP.phone, FPP.relax, k); }
     else if (m === 'grapple') { // his hands are on our collar: ours round his wrists, prising them off (HANDS.k); HANDS.strain shakes them
       const k = HANDS.k || 0, j = 0.004 * Math.sin(t * 29 + s * 2); at.set(s * (0.13 + k * 0.05) + j, -0.17 + k * 0.03 + j, -0.3); r.set(0.95, s * 0.35, s * -0.75); po = FPP.rung; }
     else if (m === 'choke') { // from behind: the left forearm across his throat, the right hand over his mouth; HANDS.k closes them, HANDS.strain is his struggle
@@ -81,7 +85,7 @@ function handsUpdate(dt) {
     else if (m === 'shaking') { // palms up in front of us, and they will not keep still
       const j = 0.0055, e = smooth(clamp((t - 0.2) / 0.8, 0, 1)); at.set(s * 0.12 + Math.sin(t * 27 + s) * j, -0.3 + e * 0.13 + Math.sin(t * 23 + s * 3) * j, -0.36); r.set(0.5, s * 0.2, s * lerp(0.2, 2.5, e)); po = fpMix(FPP.relax, FPP.open, 0.3 + 0.2 * Math.sin(t * 19)); }
     else if (m === 'swim') { // reaching up through the water, one hand after the other
-      const c = Math.sin((HANDS.k || 0) * TAU + (s > 0 ? 0 : Math.PI)); at.set(s * 0.15, -0.08 + c * 0.14, -0.4 - c * 0.08); r.set(1.0 + c * 0.2, s * 0.15, s * -0.1); po = fpMix(FPP.open, FPP.reach, 0.5 + c * 0.4); }
+      const u = ((HANDS.k || 0) + (s > 0 ? 0.02 : 0)) % 1; SWIM.at.getPoint(u, at); SWIM.r.getPoint(u, r); at.x *= s; at.y += 0.012 * Math.sin(t * 1.3 + s); r.y *= s; r.z *= s; po = fpMix(FPP.flat, FPP.open, 0.5 - 0.5 * Math.cos(u * TAU)); } /* both arms: out ahead together, round and back, in under the chest */
     else if (m === 'brace') { // after a blast: a hand on the ground, the other brushing dust off the sleeve, then pushing up
       if (s < 0) { at.set(-0.15, -0.2 + HANDS.k * 0.06, -0.38); r.set(0.4, 0.15, 0.1); po = FPP.flat; } else { const b = Math.sin(t * 9) * 0.06 * (1 - HANDS.k); at.set(0.06 + b, -0.15, -0.34); r.set(0.2, 0.6, 0.35); po = fpMix(FPP.open, FPP.relax, 0.4); } }
     // place the hand, its sleeve running back to the shoulder; it eases over from where the last scene left it, or comes up from below
