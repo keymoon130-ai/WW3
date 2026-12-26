@@ -28,22 +28,27 @@ function m7Formation(o) {
     const a = A.clone().addScaledVector(dir, -back).addScaledVector(perp, side), b = B.clone().addScaledVector(dir, -back).addScaledVector(perp, side);
     jetPass([a.x, alt + k * 3, a.z], [b.x, alt + k * 3 + 10, b.z], { speed: o.speed || 225, bombs: k === 0 ? (o.bombs || []) : (o.wingBombs || []).map(([x, z]) => [x + perp.x * side, z + perp.z * side]), noPlayer: true, dmg: 0, vdmg: 0 }); }
 }
-function m7Sky() {
-  if (G.m7sky) return; G.m7sky = true;
+/* the three pictures of that sky, painted behind the loading screen (warm): 1,700 soft blots took a frame of 0.1 s in play */
+function m7SkyTex() {
+  if (m7SkyTex.t && m7SkyTex.tok === G.token) return m7SkyTex.t;
   // the overcast of smoke: dense and dark overhead, thinning and lit orange-red from the burning city toward the horizon
   // painted opaque over a base gradient: a texture with soft alpha everywhere shows every texel as a faint grid when it is magnified this much
   const tex = canvasTex(1024, 512, (c, w, h) => { const bg = c.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, 'rgb(18,13,12)'); bg.addColorStop(0.5, 'rgb(36,21,17)'); bg.addColorStop(0.85, 'rgb(92,40,24)'); bg.addColorStop(1, 'rgb(150,66,34)'); c.fillStyle = bg; c.fillRect(0, 0, w, h);
     for (let i = 0; i < 1700; i++) { const v = Math.pow(Math.random(), 1.25) * 0.94, y = v * h, r = rand(22, 80) * (1 - v * 0.45), lit = Math.pow(v, 2.0), R = 30 + lit * 170, Gc = 22 + lit * 62, B = 20 + lit * 22, a = (0.12 + 0.2 * (1 - v)) * rand(0.6, 1.1), x0 = rand(0, w);
       for (const x of [x0, x0 - w, x0 + w]) { if (x < -r || x > w + r) continue; const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${R | 0},${Gc | 0},${B | 0},${a})`); g.addColorStop(1, `rgba(${R | 0},${Gc | 0},${B | 0},0)`); c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2); } } undither(c, w, h, 2); });
   tex.wrapS = THREE.RepeatWrapping;
+  const gt = canvasTex(8, 256, (c, w, h) => { const g = c.createLinearGradient(0, h, 0, 0); g.addColorStop(0, 'rgba(255,140,50,.75)'); g.addColorStop(0.25, 'rgba(240,90,30,.45)'); g.addColorStop(0.6, 'rgba(180,50,20,.12)'); g.addColorStop(1, 'rgba(120,30,10,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); undither(c, w, h, 2); });
+  const glowT = canvasTex(128, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h, 0, w / 2, h, w / 2); g.addColorStop(0, 'rgba(255,170,70,.9)'); g.addColorStop(0.5, 'rgba(240,90,30,.4)'); g.addColorStop(1, 'rgba(200,60,20,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
+  m7SkyTex.tok = G.token; return (m7SkyTex.t = [tex, gt, glowT]);
+}
+function m7Sky() {
+  if (G.m7sky) return; G.m7sky = true; const [tex, gt, glowT] = m7SkyTex();
   const dome = new THREE.Mesh(new THREE.SphereGeometry(2600, 48, 20, 0, TAU, 0, Math.PI * 0.52), new THREE.MeshBasicMaterial({ map: tex, depthWrite: false, fog: false, side: THREE.BackSide }));
   dome.renderOrder = -9; G.world.add(dome);
-  const gt = canvasTex(8, 256, (c, w, h) => { const g = c.createLinearGradient(0, h, 0, 0); g.addColorStop(0, 'rgba(255,140,50,.75)'); g.addColorStop(0.25, 'rgba(240,90,30,.45)'); g.addColorStop(0.6, 'rgba(180,50,20,.12)'); g.addColorStop(1, 'rgba(120,30,10,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); undither(c, w, h, 2); });
   const band = new THREE.Mesh(new THREE.CylinderGeometry(2350, 2350, 300, 64, 1, true), new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide, blending: THREE.AdditiveBlending }));
   band.renderOrder = -8; G.world.add(band);
   G.updaters.push((dt) => { dome.position.set(camera.position.x, 0, camera.position.z); dome.rotation.y += dt * 0.0025; band.position.set(camera.position.x, 70, camera.position.z); band.material.opacity = 0.9 + 0.1 * Math.sin(G.time * 1.7); });
   // plumes a kilometre and more high over the burning districts, their feet glowing
-  const glowT = canvasTex(128, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h, 0, w / 2, h, w / 2); g.addColorStop(0, 'rgba(255,170,70,.9)'); g.addColorStop(0.5, 'rgba(240,90,30,.4)'); g.addColorStop(1, 'rgba(200,60,20,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
   for (let k = 0; k < 8; k++) { const q = rand(-300, M7.q0 + 200), d = pick([-1, 1]) * rand(950, 1800), p = hgPath(q, d);
     hgSmokeCol(v3(p.x, 0, p.z), { h: rand(1300, 1700), r: rand(120, 175), period: rand(70, 100), drift: [0.12, -0.08], color: new THREE.Color(0x3c2418), op: 0.85, fog: false });
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); s.scale.set(520, 200, 1); s.position.set(p.x, 70, p.z); G.world.add(s); }
@@ -67,7 +72,7 @@ function m7War(S) {
   const transport = () => { if (!W.fight || aliveEnemies('para').length > 34) return; const cor = pickCor(), c = P.pos.clone().addScaledVector(fwd(), rand(180, 360)).add(v3(rand(-180, 180), 0, rand(-180, 180)));
     if (G.groundAt(c.x, c.z) < -2 || (c.z > -1010 && c.z < 60 && Math.abs(c.x) < 700)) return; // never over the river
     const L = 1500, sp = 78, A = v3(c.x - Math.sin(cor.h) * L, 0, c.z - Math.cos(cor.h) * L), B = v3(c.x + Math.sin(cor.h) * L, 0, c.z + Math.cos(cor.h) * L), alt = Math.max(150, hgTopLine(A, B, 90) + 70);
-    const m = makeTransportMesh(), root = m.root; A.y = alt; B.y = alt; root.position.copy(A); root.lookAt(B); root.rotateY(Math.PI); G.world.add(root); skyDress(root, 'big'); const voice = jetVoice(); let t = 0, dropped = 0, crates = 0; const stick = { m: [], rally: null, t0: 0, tag: 'para', size: randi(12, 16), landed: 0, gatherT: 16 };
+    const m = airPool('il76').pop() || makeTransportMesh(), root = m.root; /* made behind the loading screen (airStock); one that has flown out goes back */ A.y = alt; B.y = alt; root.position.copy(A); root.lookAt(B); root.rotateY(Math.PI); G.world.add(root); skyDress(root, 'big'); const voice = jetVoice(); let t = 0, dropped = 0, crates = 0; const stick = { m: [], rally: null, t0: 0, tag: 'para', size: randi(12, 16), landed: 0, gatherT: 16 };
     // the escort goes in first: a strike flight down the same line ~10 s ahead of the transport, bombing the drop zone clear
     { const dir = v3().subVectors(B, A).normalize(), tArr = L / sp, jetT = 1700 / 225, lead = Math.max(0.5, tArr - 10 - jetT), side = v3(-dir.z, 0, dir.x);
       setGameTimeout(() => { if (G.mode !== 'play') return; const a = c.clone().addScaledVector(dir, -1700), b = c.clone().addScaledVector(dir, 1700), safe = c.distanceTo(P.pos) > 150;
@@ -78,7 +83,7 @@ function m7War(S) {
       const along = t * sp - L, t0 = (L - 40) / sp;
       if (dropped < stick.size && t > t0 + Math.floor(dropped / 2) / 4) { const tail = root.localToWorld(m.root.userData.tail.clone().add(v3((dropped % 2 ? 1 : -1) * 1.9, 0.4, -3))); const dv = v3().subVectors(B, A).normalize(), sd = dropped % 2 ? 1 : -1; paras.push({ g: m7Para(tail.x, tail.y, tail.z), v: dv.clone().multiplyScalar(sp * rand(0.76, 0.84)).add(v3(-dv.z, 0, dv.x).multiplyScalar(sd * rand(11, 14))), t: 0, stick }); dropped++; } // out of each side door and away from the fuselage, so a pair's canopies open well clear of each other
       else if (dropped >= stick.size && crates < 2 && t > t0 + stick.size / 8 + 0.6 + crates * 0.7) { const tail = root.localToWorld(m.root.userData.tail.clone()); paras.push({ g: m7CrateChute(tail.x, tail.y, tail.z), v: v3().subVectors(B, A).normalize().multiplyScalar(sp * 0.7), t: 0, stick, crate: true }); crates++; }
-      if (k >= 1) { G.world.remove(root); voice.stop(); return true; } }); };
+      if (k >= 1) { G.world.remove(root); voice.stop(); airPool('il76').push(m); return true; } }); };
   let tJet = 4, tAA = 0.5, tBoom = 1.5, tShell = 3, tTr = 6;
   G.updaters.push((dt) => {
     if (G.mode !== 'play') return; if (W.off) return true;

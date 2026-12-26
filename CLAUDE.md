@@ -11,6 +11,9 @@
   60fps(16.7ms)를 넘기면 줄이는 방법부터 제안.
 - 웹 게임: 모델·텍스처·소리를 추가하면 미션별 첫 로딩 용량·시간,
   브라우저 메모리, 새 재질 첫 등장 끊김도 같이 보고.
+- 텍스처는 전부 로딩 때(2026-12-26 사용자): 앞으로 만드는 모든
+  미션은 모든 텍스처를 로딩 화면에서 올림. 게임 도중 새로 올라오는
+  텍스처·병사 종류 0건이어야 완성(`tools/hitch.cjs`의 `late:` 줄).
 - 회귀: 고친 코드를 쓰는 미션만 자동 플레이. 전체는 내가 요청할 때.
 - 스크린샷: 항상 QUALITY=high, 캡션에 화질과 위치. 화면이 바뀌는
   수정은 같은 위치(SEED 고정) 수정 전·후 나란히. 원본과 다르게
@@ -174,6 +177,7 @@ python build.py                  # (Windows) / python3 build.py
 | `src/game/05` | 사격·피해, LD-1 표적지시기(`fireDesignator`, `navalSalvo`, `navalFlight`, `desigSupport`) |
 | `src/game/06` | HUD, 자막(2단: 무전 최대 2개 쌓임 / 대사는 교체), 압박(`pressure`) |
 | `src/game/07-scripting.js` | 미션 스크립트 API `S` (§5) |
+| `src/game/09b-warm.js` | 로딩 때 미리 올리기: `warmLate`, 미션의 `warm(W)`·`warmMen` |
 | `src/game/09-squad-director.js` | 미션 시작(`startMission`), 미션 카드, 인트로 영상, 분대 반응 |
 | `src/game/12~13` | 메인 루프, 작전 지도·브리핑(`runBrief`), 영상 재생(`runVideo`) |
 | `src/game/14-workshop.js` | **작업실**(관리자 F2), 모델 빌더 래핑, 관리자 모드 토글 |
@@ -220,7 +224,7 @@ python build.py                  # (Windows) / python3 build.py
 
 ### 끊김 방지 (2026-12-23)
 - **게임 중에 조명 수를 바꾸지 않는다**(`new PointLight`를 도중에 넣거나 빼면 모든 재질을 다시 만들어 1~2초 멈춤). 미션 시작 때 `reserveLamps(n)`(미션별 수 `LAMPS`)로 잡아 두고 `hostLamp(...)`로 빌려 쓴다. 어둡게 할 때는 `userData.I = 0`.
-- 텍스처·셰이더는 로딩 화면에서 미리 준비한다. 도중에 처음 나오는 모델은 09-squad-director.js의 견본 목록에 넣는다. 확인은 `tools/hitch.cjs`.
+- 텍스처·셰이더는 로딩 화면에서 미리 준비한다(`src/game/09b-warm.js`). 도중에 처음 나오는 것은 `defMission`의 `warm(W) { W.mat(재질); W.tex(텍스처); W.obj(모델); W.truck(적군 차, 불탐); }`와 `warmMen: [[종류, 옵션]]`에 적고, 지나가는 항공기는 `AIR_STOCK`(00-shared-landings.js)에 대수를 적는다. 그림을 새로 그리는 재질은 이름 붙은 함수(`t9NoMat`처럼)로 만들어 `warm`에서도 부를 수 있게 한다. 확인: `LIST='["id"]' node tools/hitch.cjs` → `late: textures 0`.
 - **화질**: 플레이어가 고른 값은 `SET.gfx`(기본 `auto`), 게임이 읽는 실제 값은 `SET.quality`. 바꿀 때는 `gfxSet`/`gfxApply`(11b-auto-quality.js). 테스트 도구는 `QUALITY=`로 고정됨. 설정 항목은 11-menus.js의 `OPTS` 표에 추가하고, 메뉴 크기는 `rem`만 쓴다.
 - 움직이는 탈것 안 컷신 카메라는 `G.cut.follow`(매 프레임 객실 좌표로 계산).
 

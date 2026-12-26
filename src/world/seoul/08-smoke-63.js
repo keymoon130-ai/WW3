@@ -27,6 +27,7 @@ function hgSmokeBatch(fog) {
         e[j] = 1; e[j + 5] = 1; e[j + 10] = 1; e[j + 15] = 1; e[j + 12] = C.base.x + C.drift[0] * y; e[j + 13] = C.base.y + y; e[j + 14] = C.base.z + C.drift[1] * y;
         sa[i * 3] = C.R * f * (0.5 + 2.4 * Math.pow(u, 0.8)); sa[i * 3 + 1] = rot + u * 1.2; sa[i * 3 + 2] = C.op * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.15)), 0.6) * (1 - u * 0.45);
         ca[i * 3] = C.col.r; ca[i * 3 + 1] = C.col.g; ca[i * 3 + 2] = C.col.b; i++; } }
+    if (!i) { mesh.count = 0; return; } /* set out on the loading screen, no column yet */
     mesh.count = i; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; sro.needsUpdate = true; });
   return B;
 }

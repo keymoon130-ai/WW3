@@ -151,9 +151,14 @@ function airDown(m, D, dt, snd, spin) {
 /* aircraft that have flown their pass wait here to fly the next: building a gunship or a tiltrotor costs a frame hitch, and the
    landings send one over every few seconds. Per mission start (G.token), since a new world disposes the old geometry */
 /* the aircraft that pass over later in a mission, made behind the loading screen (a gunship built in play cost 55-75 ms, a jet 10-25) */
-const AIR_STOCK = { p: { jet: 1 }, m2: { jet: 3 }, m5: { jet: 4, hind: 2 }, m7: { hind: 4 }, m9: { cobra: 4, jet: 5, hind: 4 }, m9b: { cobra: 3, osprey: 2, jet: 4 }, m9h: { cobra: 2, osprey: 1, jet: 2 }, m10a: { cobra: 2, jet: 4 }, m10: { cobra: 2, jet: 3 }, m10b: { jet: 4, hind: 2 } };
+const AIR_STOCK = { p: { jet: 1 }, m2: { jet: 3, hind: 1 }, m5: { jet: 4, hind: 2 }, m7: { hind: 4, il76: 2, jet: 6 }, m9: { cobra: 4, jet: 5, hind: 4 }, m9b: { cobra: 3, osprey: 2, jet: 4 }, m9h: { cobra: 2, osprey: 1, jet: 2 }, m10a: { cobra: 2, jet: 4, hind: 1 }, m10: { cobra: 2, jet: 3 }, m10b: { jet: 4, hind: 2, cobra: 1 } };
+/* the missions whose sky war is the one overhead (skyWar's see): their aircraft wear its own fog and lights, so some of the stock is dressed
+   for it here, and flown first */
+const AIR_SEE = { m7: { dusk: true, more: [['skyjet', () => makeJetMesh(), 'jet'], ['skyjet' + 0x6a6458, () => makeJetMesh(0x6a6458), 'jet'], ['cobra', () => makeApache(), 'heli']] } };
 function airStock(id) {
-  const out = [], L = AIR_STOCK[id] || {}; for (const k in L) for (let i = 0; i < L[k]; i++) { const m = k === 'jet' ? makeJetMesh() : k === 'hind' ? makeHindMesh() : k === 'osprey' ? makeOsprey() : usCobra() ? makeSuperCobra() : makeApache(); m.root.userData.noGuard = true; m.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(m.root); out.push([k === 'cobra' && usCobra() ? 'cobraus' : k, m]); }
+  const out = [], L = AIR_STOCK[id] || {}; for (const k in L) for (let i = 0; i < L[k]; i++) { const m = k === 'jet' ? makeJetMesh() : k === 'il76' ? makeTransportMesh() : k === 'hind' ? makeHindMesh() : k === 'osprey' ? makeOsprey() : usCobra() ? makeSuperCobra() : makeApache(); m.root.userData.noGuard = true; m.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(m.root); out.push([k === 'cobra' && usCobra() ? 'cobraus' : k, m]); }
+  const see = AIR_SEE[id]; if (see) { for (const [k, mk] of see.more) { const m = mk(); m.root.userData.noGuard = true; m.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(m.root); out.push([k, m]); }
+    const was = SKYFOG.on, n = {}; skySeeOn(true, see); for (const [k, m] of out) { n[k] = (n[k] || 0) + 1; if (n[k] > (L[k] || 0) / 2) skyDress(m.root, k === 'il76' ? 'big' : /jet/.test(k) ? 'jet' : 'heli'); } skySeeOn(was, see); }
   return () => { for (const [k, m] of out) { G.world.remove(m.root); m.root.userData.noGuard = false; m.root.position.set(0, 0, 0); airPool(k).push(m); } if (id === 'm9') flyLineLift(v3(-250, 46, -640), v3(-470, 40, -1560), 14, 3); /* the heights under the gunship's run over the apron, looked up once here */ };
 }
 function airPool(kind) { const P0 = airPool.p || (airPool.p = {}); if (P0.tok !== G.token) { for (const k in P0) delete P0[k]; P0.tok = G.token; } return P0[kind] || (P0[kind] = []); }

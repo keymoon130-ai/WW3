@@ -119,6 +119,9 @@ function epPhone(S) {
     async notify(name, line) { F.banner = [name, line]; F.bannerK = 0; vibe(); draw(); await S.wait(0.9); },
     async openVideo() { await this.tap(W / 2, 110, () => { F.state = 'video'; F.banner = null; vid.visible = true; F.vt = 0; draw(); }); },
     videoT: () => F.vt,
+    /* behind the loading screen: the lock screen's picture and the video's little room drawn once, out of sight (0.28 s when the phone first came up) */
+    warm() { F.state = 'lock'; F.bannerK = 1; draw(); F.state = 'off'; epVideoPose(eth, vcam, 0); renderer.setRenderTarget(rt); renderer.render(vs, vcam); renderer.setRenderTarget(null); return this; },
+    drop() { HANDS.g.remove(g); rt.dispose(); tex.dispose(); },
   };
 }
 /* the video itself: held at arm's length, Ethan settles the frame, grins, raises a hand, says it, and reaches to stop it */

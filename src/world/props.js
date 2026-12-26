@@ -48,8 +48,9 @@ function busProp(x, z, rot = 0, col = 0x2f6a46, burnt = false) {
   const it = pfModel('bus' + (burnt ? 'B' : k + ':' + open), () => { const b = makeElecCity(k, { burnt }); if (burnt || open) b.doors.forEach((d, i) => d.set(burnt && i ? 0.5 : 1)); return b; }, x, y, z, rot, { cell: 0.24, scorch: burnt ? 2.1 : 0 }); if (it) { it.col = pfSolid(it.def, it.x, it.y, it.z, rot); pfShot(it, it.def); }
 }
 /* ours are the new Kia; theirs (0x5c6156) the KamAZ */
+const truckBody = (foe, burnt, x, y, z, rot, o = {}) => pfModel((foe ? 'kamaz' : 'kia') + (burnt ? 'B' : ''), () => (foe ? makeKamaz({ canvas: !burnt }) : makeKiaTruck({ canvas: !burnt })), x, y, z, rot, { cell: 0.2, burnt, scorch: burnt ? 1.6 : 0, ...o }); /* (also set out by the loading screen, out of sight: W.truck) */
 function truckProp(x, z, rot = 0, col = 0x4d5340, burnt = false) {
-  const y = G.groundAt(x, z), foe = col === 0x5c6156; const it = pfModel((foe ? 'kamaz' : 'kia') + (burnt ? 'B' : ''), () => (foe ? makeKamaz({ canvas: !burnt }) : makeKiaTruck({ canvas: !burnt })), x, y, z, rot, { cell: 0.2, burnt, scorch: burnt ? 1.6 : 0 }); if (it) { it.col = pfSolid(it.def, it.x, it.y, it.z, rot); pfShot(it, it.def); }
+  const y = G.groundAt(x, z), foe = col === 0x5c6156; const it = truckBody(foe, burnt, x, y, z, rot); if (it) { it.col = pfSolid(it.def, it.x, it.y, it.z, rot); pfShot(it, it.def); }
 }
 /* a dead tank: turret knocked askew (three ways), the ground black round it. ours: a K2 */
 function tankWreck(x, z, rot = 0, fire = true, ours = false) {
@@ -180,7 +181,7 @@ function wire(x1, z1, x2, z2) { // concertina wire coil
 function flagPole(x, z, h = 8, colors = 'kr') {
   const y = G.groundAt(x, z); addBox(x, y, z, 0.12, h, 0.12, MT.metal());
   const fg = new THREE.PlaneGeometry(2.4, 1.6, 12, 6); fg.translate(1.2, 0, 0);
-  const ft = canvasTex(240, 160, (g, w, hh) => drawFlag(g, w, hh, colors));
+  const ft = flagTex(colors);
   const fm = new THREE.MeshStandardMaterial({ map: ft, side: THREE.DoubleSide, rough: 0.9 });
   const f = new THREE.Mesh(fg, fm); f.position.set(x + 0.06, y + h - 0.9, z); G.world.add(f);
   const base = fg.attributes.position.array.slice();

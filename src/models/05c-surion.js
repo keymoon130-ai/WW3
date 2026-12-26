@@ -29,6 +29,9 @@ const surRoundel = () => surDecal('surRndl', 128, 128, (x) => {
   x.fillStyle = '#c9c6b8'; x.beginPath(); x.arc(64, 64, 62, 0, TAU); x.fill();
   x.fillStyle = '#9a2a2a'; x.beginPath(); x.arc(64, 64, 50, Math.PI, 0); x.arc(89, 64, 25, 0, Math.PI, false); x.arc(39, 64, 25, 0, Math.PI, true); x.fill();
   x.fillStyle = '#2a3e7a'; x.beginPath(); x.arc(64, 64, 50, 0, Math.PI); x.arc(39, 64, 25, Math.PI, TAU, false); x.arc(89, 64, 25, Math.PI, TAU, true); x.fill(); });
+/* the numbers painted on hulls: made here so the loading screen can send every one of them ahead (09b-warm.js) */
+const T9_NOS = ['425', '417', '231', '308', '112', '226'], BM_NOS = ['514', '527', '603', '618', '542', '631'], K2_NOS = ['21', '22', '23', '31', '32', '33'], OSP_NOS = ['01', '02', '03', '04', '05', '06'];
+const t9NoMat = (n) => surText('t9no' + n, n, 128, 64, 'bold 60px "Arial Narrow", Arial', 'rgba(226,224,212,0.9)'), k2NoMat = (n) => surText('k2no' + n, n, 128, 64, 'bold 52px Arial', 'rgba(222,220,206,0.92)'), ospNoMat = (t) => surText('ospN' + t, t, 128, 96, 'bold 78px Arial', 'rgba(44,48,52,0.8)'), acvNoMat = (num, us) => surText('acvNo' + (us ? 'u' : 'k') + num, us ? num : '해병 ' + num, 256, 64, 'bold 46px Arial', 'rgba(216,212,194,0.92)');
 const surText = (key, text, w, h, font, col) => surDecal(key, w, h, (x) => { x.fillStyle = col; x.font = font; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(text, w / 2, h / 2 + 2); });
 function makeSurionMesh(col = 0x3b4232) {
   const root = new THREE.Group(), body = new THREE.Group(); root.add(body);

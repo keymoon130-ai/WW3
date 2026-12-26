@@ -78,7 +78,7 @@ function ospBuild(col) {
 }
 /* the aircraft's number on its sides and fins: one mesh for all of them, the number picked a craft */
 function ospNumber() { const g = OSP_T.num || (OSP_T.num = (() => { const q = new THREE.Group(), m = mat('ospDk', { color: 0x16181a, rough: 0.85 }); for (const s of [-1, 1]) { for (const [w, h, x, y, z] of [[0.95, 0.7, 1.318, 0.32, -3.75], [0.6, 0.45, 2.99, 2.5, 8.35]]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); p.position.set(s * x, y, z); p.rotation.y = s * Math.PI / 2; q.add(p); } } mergeLocal(q); return q.children[0].geometry; })());
-  const t = pick(['01', '02', '03', '04', '05', '06']); return new THREE.Mesh(g, surText('ospN' + t, t, 128, 96, 'bold 78px Arial', 'rgba(44,48,52,0.8)')); }
+  return new THREE.Mesh(g, ospNoMat(pick(OSP_NOS))); }
 function makeOsprey(col = 0x8d9499) {
   const T = G.wsNoMerge ? ospBuild(col) : OSP_T[col] || (OSP_T[col] = ospBuild(col)); if (G.wsNoMerge) return T; const root = T.root.clone(true); root.add(ospNumber());
   return { root, rotors: T.rotors.map((r) => { const nac = root.children[T.root.children.indexOf(r.nac)]; nac.rotation.x = Math.PI / 2; return { nac, hub: nac.children[r.nac.children.indexOf(r.hub)], dir: r.dir }; }) };

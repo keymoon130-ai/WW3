@@ -34,7 +34,7 @@ function m10Roof(x, z, r) { let best = null; for (const c of G.colliders) { if (
 /* a flag going up on a roof: the pole is raised from the parapet, the flag climbs it */
 function m10RoofFlag(p) {
   const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 7, 6), MT.metal()); pole.position.set(p.x, p.y + 3.5, p.z); pole.scale.y = 0.01; G.world.add(pole);
-  const fg = new THREE.PlaneGeometry(2.4, 1.6, 12, 6); fg.translate(1.2, 0, 0); const fm = new THREE.MeshStandardMaterial({ map: canvasTex(240, 160, (g, w, h) => drawFlag(g, w, h, 'kr')), side: THREE.DoubleSide, roughness: 0.9 });
+  const fg = new THREE.PlaneGeometry(2.4, 1.6, 12, 6); fg.translate(1.2, 0, 0); const fm = new THREE.MeshStandardMaterial({ map: flagTex('kr'), side: THREE.DoubleSide, roughness: 0.9 });
   const f = new THREE.Mesh(fg, fm); f.position.set(p.x + 0.07, p.y + 0.6, p.z); f.visible = false; G.world.add(f); const base = fg.attributes.position.array.slice(); let t = 0;
   G.updaters.push((dt) => { t += dt; pole.scale.y = Math.min(1, t / 1.5); pole.position.y = p.y + 3.5 * pole.scale.y; if (t > 1.5) { f.visible = true; f.position.y = Math.min(p.y + 6.1, p.y + 0.6 + (t - 1.5) * 1.2); }
     const a = fg.attributes.position; for (let i = 0; i < a.count; i++) { const bx = base[i * 3]; a.setZ(i, Math.sin(bx * 2.2 - G.time * 5) * 0.12 * bx); } a.needsUpdate = true; if (G.mode !== 'play') return true; });

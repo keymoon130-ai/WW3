@@ -81,6 +81,7 @@ game/07d-flight.js
 game/07e-sky-war.js
 game/08-missions-news.js
 game/09-squad-director.js
+game/09b-warm.js
 game/10-realism-intel.js
 game/11-menus.js
 game/11b-auto-quality.js

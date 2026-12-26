@@ -262,6 +262,7 @@ function ghUnload(S, h) {
 }
 { const B = MISSIONS.find((m) => m.id === 'm9b');
   defMission(Object.assign({}, B, {
+    warm(W) { B.warm(W); GB_SHOPS.forEach((q, k) => W.mat(gbShopMat(k))); W.tex(gbGutTex()); },
     id: 'm9h', foe: 'ru', foeText: '러시아 태평양함대 해군보병', desc: '블랙호크를 타고 불타는 고성 해안으로 들어갑니다.', cardAt: null,
     landed: ghWreck, /* a restart on the beach finds the helicopter where the boat stands in m9b */
     build(S) { G.gbTall = GS_WALLS.find((w) => !w.startsWith('brick')) || GS_WALLS[0]; G.gbWide = 8; try { B.build(S); } finally { G.gbTall = null; G.gbWide = 0; } G.ghAir = null; G.ghFar = null;

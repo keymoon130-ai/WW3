@@ -63,7 +63,7 @@ function illumFlare(x, z) {
 
 /* ========== MISSION 2 「잿빛 여섯 시간」 ========== */
 defMission({
-  id: 'm2', act: '1막 · 국경 붕괴', num: '미션 2', title: '잿빛 여섯 시간',
+  warm(W) { W.truck(false, false); }, id: 'm2', act: '1막 · 국경 붕괴', num: '미션 2', title: '잿빛 여섯 시간',
   dateText: '2032년 1월 2일 06:40', dateShort: '2032.01.02', place: '함경북도 회령 시가지', placeShort: '회령 시가지', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: Object.assign({}, ENV.overcast, { snow: 0.35, ash: false, fogD: 0.008, viewDist: 110, exposure: 1.12, battle: 0.45 }),
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },

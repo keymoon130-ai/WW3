@@ -146,11 +146,12 @@ function jkStudio() {
   for (const [lx, lz, li] of [[X - 3, Z + 1, 26], [X + 3, Z + 1, 26], [X, Z - 6, 10]]) { const L = new THREE.PointLight(0xfff0dc, li, 16, 1.6); L.position.set(lx, 5.6, lz); G.world.add(L); }
 }
 
+const JK_NOS = [247, 583, 816], jkStarTex = () => RV_TEX.kpa || (RV_TEX.kpa = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#c4201a'; g.beginPath(); g.arc(64, 64, 62, 0, TAU); g.fill(); g.fillStyle = '#f2efe6'; g.beginPath(); g.arc(64, 64, 52, 0, TAU); g.fill();
+    g.fillStyle = '#c4201a'; g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 19 : 46, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.closePath(); g.fill(); })), jkNumTex = (n) => TX['jkNum' + n] || (TX['jkNum' + n] = canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#e8e4d8'; g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(n), 64, 34); })); /* made on the loading screen (warm) */
 /* the KPA marking on a tank's flanks and turret: a red star in a white disc with a red ring, and a hull number */
 function jkStar(v) {
-  const tx = RV_TEX.kpa || (RV_TEX.kpa = canvasTex(128, 128, (g, w, h) => { g.fillStyle = '#c4201a'; g.beginPath(); g.arc(64, 64, 62, 0, TAU); g.fill(); g.fillStyle = '#f2efe6'; g.beginPath(); g.arc(64, 64, 52, 0, TAU); g.fill();
-    g.fillStyle = '#c4201a'; g.beginPath(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 19 : 46, a = -Math.PI / 2 + i * Math.PI / 5; g.lineTo(64 + Math.cos(a) * r, 64 + Math.sin(a) * r); } g.closePath(); g.fill(); }));
-  const num = canvasTex(128, 64, (g, w, h) => { g.fillStyle = '#e8e4d8'; g.font = 'bold 44px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(rand(100, 999) | 0), 64, 34); });
+  const tx = jkStarTex();
+  const num = jkNumTex(JK_NOS[JK.starN = ((JK.starN ?? -1) + 1) % JK_NOS.length]);
   const sm = new THREE.MeshBasicMaterial({ map: tx, transparent: true, depthWrite: false }), nm = new THREE.MeshBasicMaterial({ map: num, transparent: true, depthWrite: false });
   for (const sx of [-1, 1]) { const d = new THREE.Mesh(new THREE.PlaneGeometry(0.75, 0.75), sm); d.position.set(sx * 1.76, 1.0, -0.9); d.rotation.y = sx * Math.PI / 2; v.m.root.add(d);
     const n = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.45), nm); n.position.set(sx * 1.76, 1.0, 0.4); n.rotation.y = sx * Math.PI / 2; v.m.root.add(n);
@@ -178,7 +179,7 @@ function jkClimb(a, v, side, along, deckY, then) {
 }
 
 defMission({
-  id: 'jk', act: '0막 · 혁명 (테스트)', num: '0-2', title: '장악', civHands: true, noChatter: true,
+  warmMen: [...RV_CLOTH, ...RV_HANBOK].map((c) => ['rok', { civ: c, unarmed: true }]), warm(W) { W.tex(jkStarTex(), ...JK_NOS.map(jkNumTex)); }, id: 'jk', act: '0막 · 혁명 (테스트)', num: '0-2', title: '장악', civHands: true, noChatter: true,
   dateText: RV_DATE + ' 12:40', dateShort: '2031.09.09', place: '평양 · 주석궁', placeShort: '평양 주석궁', who: '김선철 · 혁명파', whoShort: '김선철',
   foe: 'kpa', foeText: '호위사령부 · 평양방어사령부 전차대',
   env: RV_ENV, loadout: { weapons: ['nkpistol'], nades: 0 },

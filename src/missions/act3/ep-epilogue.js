@@ -4,6 +4,7 @@ defMission({
   env: Object.assign({}, ENV.nightSnow, { snow: 0.6, exposure: 1.25 }),
   loadout: { weapons: ['rifle'], nades: 0, noFire: true },
   bounds: [-40, -36, 40, 20],
+  warm() { if (G.epPh) G.epPh.ph.drop(); G.epPh = { tok: G.token, ph: epPhone(G.S).warm() }; },
   build(S) {
     buildTumen();
     guardPost(0, -33);
@@ -73,7 +74,7 @@ defMission({
         await S.say('서한준', '(강 상사님. 새해 복 많이 받으십시오.)', { dur: 3.6 });
         await S.say('서한준', '(…전역까지, 이제 233일 남았습니다.)', { dur: 3.8 });
         /* (2026-12-19 user) the message and the video letter on the phone in our own hand, not in subtitles */
-        { const ph = epPhone(S); await S.wait(0.6); await ph.buzz(); await S.wait(0.5); P.locked = true;
+        { const ph = G.epPh && G.epPh.tok === G.token ? G.epPh.ph : epPhone(S); /* made with the mission (warm) */ await S.wait(0.6); await ph.buzz(); await S.wait(0.5); P.locked = true;
           await ph.raise(); await S.wait(2.6); /* reading it on the lock screen */
           await ph.openChat(); await S.wait(1.6); await ph.type(); await S.wait(1.2); ph.read(); await S.wait(1.4);
           await ph.notify('Ethan Cole', 'Happy New Year 영상을 보냈습니다.'); await S.wait(1.3); await ph.openVideo();

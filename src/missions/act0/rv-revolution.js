@@ -506,6 +506,7 @@ function rvStageBlast(S) {
 }
 
 defMission({
+  warmMen: [['rok', { civ: 0x4aa08a, unarmed: true }], ['rok', { civ: 0x4a4e52, unarmed: true, ak: true }], ['rok', { civ: 0x2a2c2e, unarmed: true }], ['rok', { civ: 0x1c1d20, unarmed: true }], ['kpa', { civ: 0x1c1d20, armband: true, ak: true }]],
   id: 'rv', act: '0막 · 혁명 (테스트)', num: '0-1', title: '혁명', civHands: true, noChatter: true,
   dateText: RV_DATE + ' 11:20', dateShort: '2031.09.09', place: '평양 · 세계문화박람회장', placeShort: '평양 박람회장', who: '김선철 · 혁명파', whoShort: '김선철',
   foe: 'kpa', foeText: '호위사령부 경호원 · 국가보위성',

@@ -120,6 +120,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
   hideScreens(); $('loading').hidden = false; $('loadBar').style.width = '0'; $('loadTitle').textContent = m.title; $('loadSub').textContent = `${m.num} · ${m.place}`;
   await new Promise((r) => setTimeout(r, 60));
   await Promise.race([fontsReady(), new Promise((r) => setTimeout(r, 2500))]); if (tok !== G.token) return; // signs are painted on canvases at build time: their fonts must be in first
+  for (const r of G.vmWarm || []) { vmScene.remove(r); r.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); } G.vmWarm = null;
   newWorld(); G.trail = []; G.allyStyle = m.allyStyle || 'rok';
   applyEnv(m.env);
   G.onExplode = null; G.upFloor = 0; /* the squad catching up unseen lands on this floor, not the ground (inside a building) */ G.shotSteel = null; G.stealth = !!m.stealth; G.hitMul = m.hitMul ?? 1; G.coverPairs = false; G.enemyNades = m.nades !== false; G.nvg = false; G.nvgAvail = false; G.markAll = false; G.mmScale = m.mmScale || 1.4; G.mmExtra = null; G.timerEnd = null; G.timerText = null; G.navalCd = 0; G.navalMark = null; G.onDeck = null; G.cut = null; G.shake = 0; G.ringT = 0;
@@ -145,14 +146,13 @@ async function startMission(idx, phase = 0, keepSub = false) {
     /* every shader the scene will need, compiled once in the opening black: otherwise each material is compiled the first time it comes into view (a hatch opening onto the beach stalled for a second) */
     /* one soldier of each kind built now, under the black: their templates and shaders are ready before the first wave (the first enemy of a mission otherwise cost half a second) */
     { const f = m.foe || 'mix', kinds = [[G.allyStyle || 'rok', {}], [G.allyStyle || 'rok', { heavy: true }]];
-      for (const st of f === 'cn' ? ['enemy'] : f === 'ru' ? ['enemy2'] : ['enemy', 'enemy2']) kinds.push([st, { armband: true }], [st, { armband: true, heavy: true }]);
-      if (G.allyStyle === 'usmc') for (const t in FTONE) kinds.push(['usmc', { skin: FTONE[t] }], ['usmc', { skin: FTONE[t], heavy: true }]); if (f !== 'cn') { const t = { skin: FTONE.L, armband: true }; kinds.push(['enemy2', t], ['enemy2', { ...t, heavy: true }]); }
+      for (const st of f === 'cn' ? ['enemy'] : f === 'ru' ? ['enemy2'] : f === 'kpa' ? ['kpa'] : ['enemy', 'enemy2']) { const ak = st === 'kpa'; kinds.push([st, { armband: true, ak }], [st, { armband: true, heavy: true, ak }]); }
       const civs = m.act === 0 ? [...RV_CLOTH, ...RV_HANBOK] : ['m7', 'm10'].includes(m.id) ? CIV_COL : []; /* everyone in the crowds too: a coat or a head made mid-mission cost 10-30 ms each */
       facesReady([...new Set(kinds.map(([st]) => faceKind(st))), ...(civs.length ? ['civ'] : [])]); for (const c of civs) kinds.push(['rok', { civ: c, unarmed: true }]);
       if (m.id === 'm7') for (const st of ['enemy', 'enemy2']) kinds.push([st, {}]);
-      const tmp = kinds.map(([st, o]) => { try { const sm = makeSoldierMesh(st, o); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); return sm.root; } catch (e) { return null; } });
+      /* each in every skin tone his faces come in */ const tmp = kinds.flatMap(([st, o]) => (o.civ ? [undefined] : toneFaces(st, o)).map((face) => { try { const sm = makeSoldierMesh(st, { ...o, face }); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); return sm.root; } catch (e) { return null; } }));
       try { const sm = makeSoldierMesh(...kinds[0]); solChar(sm.root); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); tmp.push(sm.root); } catch (e) { /* a man on fire: his scorched body's program ready before the first one burns */ }
-      if (['m5', 'm7', 'm10b'].includes(m.id)) { const h = makeHindMesh(); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* the missions with Mi-24s: its geometry, paint and shaders too */
+      if (['m2', 'm5', 'm7', 'm10b'].includes(m.id)) { const h = makeHindMesh(); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* the missions with Mi-24s: its geometry, paint and shaders too */
       if (['m6', 'm9', 'm10a'].includes(m.id)) { const h = makeBlackHawkMesh('rok'); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* and ours, where they come over later */
       if (m.id === 'm7' || m.id === 'm9') { const h = makeBlackHawkMesh('rok', 'crew'); bhInside(h); bhDoorK4(h.root); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* the one we leave 서울역 in, her door gun with her */
       if (m.id === 'm9b' || m.id === 'm9h') for (const h of [makeOsprey(), makeBlackHawkMesh('usmc')]) { h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); }
@@ -164,11 +164,13 @@ async function startMission(idx, phase = 0, keepSub = false) {
         if (['m2', 'm7', 'm9b', 'm9h', 'm11'].includes(id)) W.push([() => makeKiaTruck({}), 'kia1']); if (id === 'm9') W.push([() => makeT90Mesh({}), 't900']); if (['m4', 'm7', 'm9', 'm9b', 'm9h', 'm10', 'm10b', 'm11'].includes(id)) W.push([() => makeKamaz({}), 'kamaz1']); if (id === 'm7') W.push([() => makeElecCity(0xc8b030), 'bus' + 0xc8b030]); if (id === 'm9') W.push([() => makeK9Mesh({ scale: 1 }), 'k9'], [() => ({ root: makeSejong('991', { speed: 9 }) })], [() => ({ root: makeDaegu('818') })], [() => ({ root: makePKMR('211') })]);
         if (['m2', 'm7', 'm9', 'm9b', 'm9h', 'm10a', 'm10', 'm10b', 'm11'].includes(id)) W.push([() => makeK2Mesh(), 'k2']);
         for (const [mk, far] of W) { const h = mk(); if (far) vehFar(h, far); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } }
-      tmp.push(...warmZoo(), ...warmHands(m.id), ...lnWarm());
-      S.later(3, () => { for (const r of tmp) if (r && r.parent) { r.parent.remove(r); r.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); } });
+      tmp.push(...warmZoo(), ...warmHands(m.id), ...lnWarm(), ...warmLate(m)); if (AIR_STOCK[m.id]) warmSky();
+      /* three seconds in they go out of sight but stay in the world, not drawn and not worked out: thrown away, the shapes they share with the
+         real ones went from the card too and were sent again in play. The next world clears them */
+      S.later(3, () => { const g = new THREE.Group(); g.visible = false; g.matrixWorldAutoUpdate = false; g.userData.noGuard = true; for (const r of tmp) if (r && r.parent) { if (r.parent === G.world) g.add(r); else r.visible = false; } G.world.add(g); G.vmWarm = tmp.filter((r) => r && r.parent === vmScene); });
       /* and their far bodies (soldier LOD level 3, port arms and aiming): baked now, not when the first man walks past the line */
-      try { bgReset(); if (['m7', 'm9'].includes(m.id)) for (const st of m.id === 'm9' ? ['rok'] : ['rok', 'enemy', 'enemy2']) for (const v of [0, 1, 2]) bgBatch(st, false, v); /* and the crowds far off, three faces a look */
-        for (const [st, o] of kinds) if (!o.civ) for (const aim of [false, true]) for (const lite of [true, false]) bgBatch(st, st === 'kpa', 0, { armband: st.startsWith('enemy'), heavy: !!o.heavy, lite, aim }); if (m.act > 1 || /^m(7|8|9|1)/.test(m.id)) skyTrInit(); ribInit(); /* the smoke lines in the sky */ } catch (e) { /* a look the far body cannot bake: built when first needed */ } }
+      try { bgReset(); if (['m7', 'm9'].includes(m.id)) for (const st of m.id === 'm9' ? ['rok', 'enemy'] : ['rok', 'enemy', 'enemy2']) for (const v of [0, 1, 2]) bgBatch(st, false, v); /* and the crowds far off, three faces a look */
+        for (const [st, o] of [...kinds, ...(m.warmMen || [])]) if (!o.civ && !o.unarmed) for (const aim of [false, true]) for (const lite of [true, false]) bgBatch(st, st === 'kpa', 0, { armband: st.startsWith('enemy') || st === 'kpa', heavy: !!o.heavy, lite, aim }); if (m.act > 1 || /^m(7|8|9|1)/.test(m.id)) skyTrInit(); ribInit(); /* the smoke lines in the sky */ } catch (e) { /* a look the far body cannot bake: built when first needed */ } }
     const stocked = airStock(m.id); await preloadScene(tok); stocked(); for (const q of vmScene.children) if (q.userData.warm) q.visible = false; /* drawn once: not in front of our eyes when the picture opens */ if (tok !== G.token) return;
     $('loading').hidden = true; $('hud').hidden = false; G.loading = false; lockPointer();
     S.later(0.25, warmShaders); S.later(2.5, warmShaders); /* what the first scenes add */
@@ -241,13 +243,14 @@ async function preloadScene(tok) {
 }
 /* The layers of the HUD: the browser stalls 35-170 ms the first time each shows over the picture (the hit marker, the red of a wound, the
    black, the alarm ...). Each is put up once, a frame or two apiece, while the loading screen still hides it (measured with every layer in turn) */
-const HUD_ON = ['tut', 'hint', 'cpmsg', 'blacktext', 'hgWarn', 'hitm', 'binoc', 'binocFx', 'gcam', 'hgMark'], HUD_HID = ['clickLock', 'prompt', 'marker', 'tmark', 'timer', 'strike', 'lockBox', 'nvg', 'card'], HUD_OP = ['dmgvig', 'dmghit', 'suppress', 'flash', 'allyname', 'fade', 'eyes'];
+const HUD_ON = ['tut', 'hint', 'cpmsg', 'blacktext', 'hgWarn', 'hitm', 'binoc', 'binocFx', 'gcam', 'hgMark'], HUD_HID = ['clickLock', 'prompt', 'marker', 'tmark', 'timer', 'strike', 'lockBox', 'nvg', 'card'], HUD_OP = ['dmgvig', 'dmghit', 'suppress', 'flash', 'allyname', 'fade', 'eyes', 'gsight', 'skipUI'];
 async function warmHud() {
   const px = new Uint8Array(4), gl = renderer.getContext(), beat = async () => { renderFrame(true); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); await new Promise((r) => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); }); };
   const hud = $('hud'), hh = hud.hidden, mo = document.body.classList.contains('menuOn'); hud.hidden = false; document.body.classList.remove('menuOn');
   for (const [ids, on] of [[HUD_ON, (e) => { if (e.classList.contains('on')) return null; e.classList.add('on'); return () => e.classList.remove('on'); }], [HUD_HID, (e) => { if (!e.hidden) return null; e.hidden = false; return () => { e.hidden = true; }; }], [[...HUD_OP, ...dirEls.map((D) => D.e)], (e) => { const o = e.style.opacity, t = e.style.transition; e.style.transition = 'none'; e.style.opacity = 0.5; return () => { e.style.opacity = o; void e.offsetWidth; e.style.transition = t; }; }]])
     for (const id of ids) { const e = id.style ? id : $(id), un = e && on(e); if (!un) continue; try { await beat(); } finally { un(); } }
   { const e = $('dmgvig'), h = $('dmghit'), o = e.style.opacity, t = e.style.transform; for (const [q, z] of [[0.02, 1.9], [0.3, 1.7], [0.6, 1.4], [0.95, 1]]) { e.style.opacity = q; e.style.transform = `scale(${z})`; h.style.opacity = q; await beat(); } e.style.opacity = o; e.style.transform = t; h.style.opacity = 0; } /* the red of a first wound, as it is really shown: both layers at once, grown past the screen's edge (0.19 s) */
+  if (!document.body.classList.contains('guncam')) { document.body.classList.add('guncam'); try { await beat(); } finally { document.body.classList.remove('guncam'); } } /* the gun camera's filter over the whole picture */
   hud.hidden = hh; if (mo) document.body.classList.add('menuOn'); await beat();
 }
 /* one frame with nothing left out (the loading screen is over it): every hidden part, every level of detail, behind us as well.

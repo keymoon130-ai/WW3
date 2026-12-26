@@ -1,3 +1,6 @@
+/* the muzzle flashes of the door guns: drawn once, sent ahead on the loading screen (warmLate) */
+const doorFlashTex1 = () => TX.doorFlash1 || (TX.doorFlash1 = canvasTex(64, 64, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(0.25, 'rgba(255,190,90,.9)'); gr.addColorStop(1, 'rgba(255,90,20,0)'); c.fillStyle = gr; for (let k = 0; k < 6; k++) { c.save(); c.translate(w / 2, h / 2); c.rotate(k * Math.PI / 3); c.beginPath(); c.moveTo(-3, 0); c.lineTo(0, -w / 2); c.lineTo(3, 0); c.fill(); c.restore(); } c.beginPath(); c.arc(w / 2, h / 2, w * 0.22, 0, TAU); c.fill(); }));
+const doorFlashTex2 = () => TX.doorFlash2 || (TX.doorFlash2 = canvasTex(64, 64, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.35, 'rgba(255,170,70,0.8)'); gr.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); }));
 /* ========== 「북쪽으로」 (2026-12-08 rework): our 수리온, the M134 on its left door, and the run up the 경부선 ==========
    Over the bridge we fly with the armoured column, a little east of it, the door looking across the avenue. Past 용산역 HQ sends our
    aircraft alone up the railway to take out the MG nests and AA guns in the blocks beside the line; the column carries on up 한강대로 at
@@ -52,7 +55,7 @@ function m10DoorGun() {
   const spin = new THREE.Group(); spin.position.set(0, 0, -0.3); g.add(spin);
   for (let i = 0; i < 6; i++) { const a = i * TAU / 6; Cy(spin, 0.012, 0.012, 0.66, gd, Math.cos(a) * 0.044, Math.sin(a) * 0.044, -0.33, Math.PI / 2, 0, 0, 8); }
   for (const z of [-0.05, -0.36, -0.64]) Cy(spin, 0.064, 0.064, 0.03, gm, 0, 0, z, Math.PI / 2, 0, 0, 14);
-  const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,250,220,1)'); gr.addColorStop(0.25, 'rgba(255,190,90,.9)'); gr.addColorStop(1, 'rgba(255,90,20,0)'); c.fillStyle = gr; for (let k = 0; k < 6; k++) { c.save(); c.translate(w / 2, h / 2); c.rotate(k * Math.PI / 3); c.beginPath(); c.moveTo(-3, 0); c.lineTo(0, -w / 2); c.lineTo(3, 0); c.fill(); c.restore(); } c.beginPath(); c.arc(w / 2, h / 2, w * 0.22, 0, TAU); c.fill(); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({ map: doorFlashTex1(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   flash.position.set(0, 0, -1.0); flash.visible = false; g.add(flash);
   const muz = new THREE.Object3D(); muz.position.set(0, 0, -0.98); g.add(muz);
   const eject = new THREE.Object3D(); eject.position.set(0.1, -0.06, 0.0); g.add(eject);
@@ -123,7 +126,7 @@ function m10DoorAGL(par = null) { /* par: built onto an airframe instead of hung
   for (let i = 0; i < 7; i++) { const t = i / 6, x = -0.27 + t * 0.12, y = -0.11 + t * 0.12, z = 0.02 - t * 0.03; Cy(g, 0.021, 0.021, 0.07, brass, x, y, z, 0, 0, Math.PI / 2 - 0.5 * (1 - t), 10); Cy(g, 0.019, 0.012, 0.05, od, x + 0.055, y + 0.03 * (1 - t), z, 0, 0, Math.PI / 2 - 0.5 * (1 - t), 10); B(g, 0.05, 0.012, 0.06, gd, x, y - 0.02, z); }
   // the cradle and the pintle going down
   B(g, 0.05, 0.3, 0.06, gm, 0, -0.24, 0.05); B(g, 0.28, 0.04, 0.1, gm, 0, -0.1, 0.05); for (const sd of [-1, 1]) B(g, 0.03, 0.1, 0.12, gm, sd * 0.13, -0.06, 0.05);
-  const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), new THREE.MeshBasicMaterial({ map: canvasTex(64, 64, (c, w, h) => { const gr = c.createRadialGradient(w / 2, h / 2, 1, w / 2, h / 2, w / 2); gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.35, 'rgba(255,170,70,0.8)'); gr.addColorStop(1, 'rgba(255,120,40,0)'); c.fillStyle = gr; c.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+  const flash = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.55), new THREE.MeshBasicMaterial({ map: doorFlashTex2(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
   flash.position.set(0, 0.01, -0.86); flash.visible = false; rec.add(flash);
   const muz = new THREE.Object3D(); muz.position.set(0, 0.01, -0.82); rec.add(muz);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; o.frustumCulled = false; } });

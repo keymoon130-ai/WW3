@@ -95,7 +95,7 @@ function pyAirCover(S, arm, o = {}) {
 
 /* ========== MISSION 12 「평양」 ========== */
 defMission({
-  id: 'm10b', act: '3막 · 반격', num: '미션 12', title: '평양',
+  warm(W) { W.obj(makeKamaz({ rocket: true })); }, id: 'm10b', act: '3막 · 반격', num: '미션 12', title: '평양',
   dateText: '2032년 4월 3일 04:10', dateShort: '2032.04.03', place: '평양 · 대동강 → 평양역', placeShort: '평양', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x0e1626, 0x26324a, 0x3a3e4c], glow: 0xff7040, glowDir: [0, 0.05, -1], fog: 0x262e3c, fogD: 0.009, hemi: [0x9aa8c8, 0x2a2c34, 0.78], sun: [0xa8b8e0, 0.45], sunDir: [-0.3, 1, -0.5], stars: true, night: true, exposure: 1.4, snow: 0, viewDist: 80, battle: 0.8, flashes: 0.4, flashDir: [0, -1], windSnd: 0.3 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },

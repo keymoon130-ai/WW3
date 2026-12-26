@@ -1,5 +1,5 @@
 defMission({
-  id: 'm1', act: '1막 · 국경 붕괴', num: '미션 1', title: '배수진',
+  warmMen: [['rok', { unarmed: true }]], id: 'm1', act: '1막 · 국경 붕괴', num: '미션 1', title: '배수진',
   dateText: '2032년 1월 1일 00:20', dateShort: '2032.01.01', place: '두만강 국경 다리 일대', placeShort: '국경 다리', who: '서한준 이병 · 제12국경수비대', whoShort: '서한준',
   env: Object.assign({}, ENV.nightSnow, { flashes: 0.6, flashDir: [0, -1], battle: 0.5, exposure: 1.3, viewDist: 55 }),
   loadout: { weapons: ['none'], nades: 2 },
