@@ -100,9 +100,11 @@ missions/act1/m4-caught.js
 missions/act1/m4-rush.js
 missions/act1/m4-take.js
 missions/act1/m4.js
+missions/act1/m5-world.js
+missions/act1/m5-slide.js
+missions/act1/m5-mine.js
 missions/act1/m5.js
 missions/act2/00-shared.js
-missions/act2/m6.js
 missions/act2/m7.js
 missions/act2/m8-base.js
 missions/act2/m8-life.js

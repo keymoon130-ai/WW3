@@ -182,7 +182,7 @@ function gsTanks(S, a, b) {
 
 defMission({
   warm(W) { for (const n of OSP_NOS) W.mat(ospNoMat(n)); for (let i = 21; i <= 44; i++) W.mat(acvNoMat('B-' + i, i < 30)); /* (the later ones are Vehicles, lettered without us) */ },
-  id: 'm9b', act: '3막 · 반격', num: '미션 9', title: '작전명 쌍룡-고성',
+  id: 'm9b', act: '3막 · 반격', num: '미션 8', title: '작전명 쌍룡-고성',
   dateText: '2032년 3월 15일 06:50', dateShort: '2032.03.15', place: '동해 · 강원도 고성 거진', placeShort: '고성', who: '에단 콜 하사 · 미 해병대', whoShort: '에단 콜',
   env: { sky: [0x6e7884, 0x9aa0a6, 0xb8b2a8], glow: 0xe8b080, glowDir: [0.15, 0.08, 1], fog: 0x969ba0, fogD: 0.0032, hemi: [0xc0c6cc, 0x5e5a52, 0.95], sun: [0xf2d6b8, 0.9], sunDir: [0.25, 0.32, 1], snow: 0, viewDist: 170, battle: 0.45, windSnd: 0.55, exposure: 1.1, flashes: 0.55, flashDir: [0, -1] },
   allyStyle: 'usmc', loadout: { weapons: ['usrifle', 'pistol'], nades: 4 },

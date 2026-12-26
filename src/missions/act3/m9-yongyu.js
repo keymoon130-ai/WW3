@@ -243,7 +243,7 @@ function ygHeloWave(S, z0) {
 }
 
 defMission({
-  warmMen: [['enemy', { armband: true }]], warm(W) { W.obj(makeSejong('992', { speed: 8 })); W.mat(mat('m7leg', { map: 'rok' })); }, cardAt: 'manual', id: 'm9', act: '3막 · 반격', num: '미션 8', title: '작전명 쌍룡-인천',
+  warmMen: [['enemy', { armband: true }]], warm(W) { W.obj(makeSejong('992', { speed: 8 })); W.mat(mat('m7leg', { map: 'rok' })); }, cardAt: 'manual', id: 'm9', act: '3막 · 반격', num: '미션 7', title: '작전명 쌍룡-인천',
   dateText: '2032년 3월 15일 05:40', dateShort: '2032.03.15', place: '영종도 · 용유도 해변 → 인천공항 제2터미널 → 청라하늘대교', placeShort: '영종도', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x7d858e, 0xa5a9ae, 0xc0beb8], glow: 0xd8a878, glowDir: [0.3, 0.05, 1], fog: 0x9a9fa5, fogD: 0.0021, hemi: [0xc8ccd2, 0x6a665e, 1.0], sun: [0xf0d8c0, 0.95], sunDir: [0.3, 0.35, 1], snow: 0, viewDist: 220, battle: 0.45, windSnd: 0.6, exposure: 1.12, flashes: 0.65, flashDir: [0, -1] }, // an overcast grey morning, as in the reference photos; the guns flickering under the cloud
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },

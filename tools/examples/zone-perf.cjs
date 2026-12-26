@@ -1,10 +1,10 @@
 /* frame cost over a stretch of a mission at the quality given (QUALITY=high|medium): each frame = one game tick (1/30 s) + a render,
    timed with a pixel read so the GPU work is in it. Prints average, p99 and worst frame ms and the average draw calls.
    QUALITY=high MI=m9 PH=1 FROM=8 SEC=40 node tools/examples/zone-perf.cjs   (PRE: JS run once after load, e.g. a probe)
-   The private stands where the phase puts him (no bot), so before/after runs see the same stretch. Run nothing else meanwhile. */
+   The private stands where the phase puts him (no bot), so before/after runs see the same stretch. Run nothing else meanwhile. HD=1: at 1920x1080 */
 const { open, start } = require('../_launch.cjs');
 (async () => {
-  const { browser, page } = await open();
+  const { browser, page } = await open(process.env.HD ? { width: 1920, height: 1080 } : {});
   page.on('pageerror', (e) => console.log('PAGEERR ' + e.message));
   page.on('console', (m) => { if (m.text().startsWith('PROBE')) console.log(m.text()); });
   await start(page, process.env.MI || 'm9', +(process.env.PH || 0));

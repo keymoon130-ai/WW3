@@ -1,5 +1,5 @@
 defMission({
-  warmMen: [['usmc', {}], ['enemy2', { unarmed: true }], ['rok', { unarmed: true }]], id: 'm11', act: '3막 · 반격', num: '미션 13', title: '해빙(解氷)',
+  warmMen: [['usmc', {}], ['enemy2', { unarmed: true }], ['rok', { unarmed: true }]], id: 'm11', act: '3막 · 반격', num: '미션 12', title: '해빙(解氷)',
   dateText: '2032년 4월 9일 05:40', dateShort: '2032.04.09', place: '두만강 · 국경 다리 터', placeShort: '두만강', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x4e5a68, 0x868d95, 0x969a9c], glow: 0xd8b090, glowDir: [1, 0.1, 0.3], fog: 0x868c90, fogD: 0.009, hemi: [0xc2cad2, 0x5c564c, 1.25], sun: [0xffd9b0, 1.1], sunDir: [0.7, 0.6, 0.3], snow: 0, viewDist: 90, battle: 0.2, windSnd: 0.4 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },

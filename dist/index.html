@@ -4177,7 +4177,7 @@ function flashLight(pos, color, peak, range, life) {
    change during play: three keys every program with it, so one lamp more rebuilds every material in view, and all that the loading screen
    made ready is worth nothing. They hang in the world dark from the start (reserveLamps, before the preload), and one is lent out here:
    it follows its host, and goes dark and back into the drawer when the host is gone. */
-const LAMPS = { m4: 4, m9: 6, m9b: 1, m10: 3, m11: 5 }; /* how many each mission borrows at once */
+const LAMPS = { m4: 4, m5: 5, m9: 6, m9b: 1, m10: 3, m11: 5 }; /* how many each mission borrows at once */
 function reserveLamps(n) { G.spareLamps = []; for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffffff, 0, 5, 2); l.position.y = 900; G.world.add(l); G.spareLamps.push(l); } }
 function hostLamp(host, color, I, dist, decay, x, y, z) {
   const L = G.spareLamps || (G.spareLamps = []), w = G.world, at = v3(x, y, z); let l = L.pop(); while (l && l.parent !== w) l = L.pop(); if (!l) { l = new THREE.PointLight(); w.add(l); if (G.mode === 'play' && !G.loading) console.warn('lamp not reserved', G.mission && G.mission.id); }
@@ -14366,8 +14366,7 @@ const DESC = {
   m1: '공격은 시작됐고, 국경수비대는 다리를 폭파시켜 진격을 지연시키기로 합니다.',
   m2: '적군의 남하가 시작됩니다.',
   m4: '침공의 배후가 드러나기 시작합니다.',
-  m5: '국군은 서서히 밀려납니다. 막아보지만 끝은 후퇴뿐입니다.',
-  m6: '적군은 끊이지 않습니다. 부상자가 발생해 후퇴를 결정합니다.',
+  m5: '고개를 막아 보지만 끝은 후퇴뿐입니다. 산이 무너지고, 남은 길은 갱도 하나입니다.',
   m7: '대비되지 않은 전쟁에는 패배와 함락뿐이었습니다.',
   m8: '연합군이 반격을 준비합니다.',
   m9: '역사는 되풀이되었고, 연합군은 총력을 다합니다.',
@@ -14597,8 +14596,8 @@ async function startMission(idx, phase = 0, keepSub = false) {
       if (m.id === 'm7') for (const st of ['enemy', 'enemy2']) kinds.push([st, {}]);
       /* each in every skin tone his faces come in */ const tmp = kinds.flatMap(([st, o]) => (o.civ ? [undefined] : toneFaces(st, o)).map((face) => { try { const sm = makeSoldierMesh(st, { ...o, face }); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); return sm.root; } catch (e) { return null; } }));
       try { const sm = makeSoldierMesh(...kinds[0]); solChar(sm.root); sm.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(sm.root); tmp.push(sm.root); } catch (e) { /* a man on fire: his scorched body's program ready before the first one burns */ }
-      if (['m2', 'm5', 'm7', 'm10b'].includes(m.id)) { const h = makeHindMesh(); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* the missions with Mi-24s: its geometry, paint and shaders too */
-      if (['m6', 'm9', 'm10a'].includes(m.id)) { const h = makeBlackHawkMesh('rok'); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* and ours, where they come over later */
+      if (['m2', 'm7', 'm10b'].includes(m.id)) { const h = makeHindMesh(); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* the missions with Mi-24s: its geometry, paint and shaders too */
+      if (['m5', 'm9', 'm10a'].includes(m.id)) { const h = makeBlackHawkMesh('rok'); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* and ours, where they come over later */
       if (m.id === 'm7' || m.id === 'm9') { const h = makeBlackHawkMesh('rok', 'crew'); bhInside(h); bhDoorK4(h.root); h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); } /* the one we leave 서울역 in, her door gun with her */
       if (m.id === 'm9b' || m.id === 'm9h') for (const h of [makeOsprey(), makeBlackHawkMesh('usmc')]) { h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); }
       if (m.id === 'm9h' && phase === 0) for (const h of [makeBlackHawkMesh('usmc', 'crew'), makeJetMesh(), makeSuperCobra()]) { h.root.position.set(P.pos.x, -80, P.pos.z); h.root.userData.noGuard = true; G.world.add(h.root); tmp.push(h.root); }
@@ -14614,7 +14613,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
          real ones went from the card too and were sent again in play. The next world clears them */
       S.later(3, () => { const g = new THREE.Group(); g.visible = false; g.matrixWorldAutoUpdate = false; g.userData.noGuard = true; for (const r of tmp) if (r && r.parent) { if (r.parent === G.world) g.add(r); else r.visible = false; } G.world.add(g); G.vmWarm = tmp.filter((r) => r && r.parent === vmScene); });
       /* and their far bodies (soldier LOD level 3, port arms and aiming): baked now, not when the first man walks past the line */
-      try { bgReset(); if (['m7', 'm9'].includes(m.id)) for (const st of m.id === 'm9' ? ['rok', 'enemy'] : ['rok', 'enemy', 'enemy2']) for (const v of [0, 1, 2]) bgBatch(st, false, v); /* and the crowds far off, three faces a look */
+      try { bgReset(); if (['m5', 'm7', 'm9'].includes(m.id)) for (const st of m.id === 'm5' ? ['enemy2'] : m.id === 'm9' ? ['rok', 'enemy'] : ['rok', 'enemy', 'enemy2']) for (const v of [0, 1, 2]) bgBatch(st, false, v); /* and the crowds far off, three faces a look */
         for (const [st, o] of [...kinds, ...(m.warmMen || [])]) if (!o.civ && !o.unarmed) for (const aim of [false, true]) for (const lite of [true, false]) bgBatch(st, st === 'kpa', 0, { armband: st.startsWith('enemy') || st === 'kpa', heavy: !!o.heavy, lite, aim }); if (m.act > 1 || /^m(7|8|9|1)/.test(m.id)) skyTrInit(); ribInit(); /* the smoke lines in the sky */ } catch (e) { /* a look the far body cannot bake: built when first needed */ } }
     const stocked = airStock(m.id); await preloadScene(tok); stocked(); for (const q of vmScene.children) if (q.userData.warm) q.visible = false; /* drawn once: not in front of our eyes when the picture opens */ if (tok !== G.token) return;
     $('loading').hidden = true; $('hud').hidden = false; G.loading = false; lockPointer();
@@ -14822,8 +14821,7 @@ const SITU = {
   m1: '자정, 중·러 연합군이 두만강을 넘었다. 국경수비대는 국경 다리를 폭파해 적의 진격을 늦춰야 한다.',
   m2: '회령. 다리는 무너졌지만 적은 얼음 위로 부교를 깔고 넘어온다. 증원군이 올 때까지 광장을 지킨다.',
   m4: '무산 인근 폐공장에 적 전방 지휘소가 들어섰다. 한국군 정찰대가 두 번 실패한 곳에 미 해병대 선발대 세 명이 들어간다. 저기 주인이 누군지, 다음 목표가 어디인지 알아내야 한다.',
-  m5: '빼낸 문서대로 러시아 제3전차사단이 무산 고개로 온다. 고개 방어선을 지킨다.',
-  m6: '고개도 넘어갔다. 강태현 상사가 크게 다쳤다. 적 후방에 고립된 3분대는 폐광산을 지나 구조 헬기를 부른다.',
+  m5: '빼낸 문서대로 러시아 제3전차사단이 무산 고개로 온다. 고개 참호선에서 막는다. 밀리면 뒤에는 닫힌 폐광산뿐이다.',
   m7: '한 달 뒤. 적 선두가 서울 북쪽 끝에 왔다. 3분대는 시민 철수 버스 행렬을 노량진역까지 호위한다.',
   m8: '서울 함락 한 달 뒤. 전선은 서울–경기 경계에 멈춰 있다. 평택에 모인 연합군이 반격 작전을 듣는다.',
   m9: '작전명 쌍룡. 3분대는 인천 상륙 1파로 항만 방벽을 뚫고 들어간다.',
@@ -17266,144 +17264,716 @@ defMission({
 });
 
 /* ---------------- mountain pass ---------------- */
-function passGround() {
-  return (x, z) => {
-    const side = Math.max(0, Math.abs(x) - 70) * 0.35; const ridge = z < -200 ? (-z - 200) * 0.12 : 0;
-    return side + ridge + Math.sin(x * 0.04) * 0.8 + Math.sin(z * 0.03) * 0.8 - (z > 6 && z < 10 && Math.abs(x) < 64 ? 1.4 * Math.sin((z - 6) / 4 * Math.PI) : 0);
-  };
+/* ================= 「철의 겨울」 map: the pass above Musan =================
+   North is -z and they come from there, down a long slope. The mountain stands to the west (it is what comes down later), the mine is in the
+   foot of the eastern hill. Two trench lines and the zigzag between them are really dug: a grid of 0.8 m tiles, each open one with its own
+   floor. The walls lean, are boarded, and a section can fall in (fwCave): the floor comes up, the lips come down, the timber goes with them.
+     z 0      the first line, bays with a fire step            z 5..44  the communication trench
+     z 44     the second line, the dugout south of it          (15, 58) the way up out of it → the mine at (70, 196) */
+const FW = { C: 0.8, x0: -44, z0: -12, n: 110, D: 1.75, SEC: 24, L2: 22, mine: [71, 196], tunnel: [71, 92, 193.6, 198.4], U: null };
+/* the communication trench as a line, for how far along it we are and what has fallen in behind us */
+const FW_CT = [[3.6, 3.2], [3.6, 15.2], [10.0, 15.2], [10.0, 27.2], [2.0, 27.2], [2.0, 38.4], [8.4, 38.4], [8.4, 44.8]];
+const fwLen = (() => { const L = [0]; for (let i = 1; i < FW_CT.length; i++) L.push(L[i - 1] + Math.hypot(FW_CT[i][0] - FW_CT[i - 1][0], FW_CT[i][1] - FW_CT[i - 1][1])); return L; })();
+function fwAlong(x, z) { let best = 1e9, s = 0; for (let i = 0; i < FW_CT.length - 1; i++) { const [ax, az] = FW_CT[i], [bx, bz] = FW_CT[i + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz, t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1), d = Math.hypot(x - ax - dx * t, z - az - dz * t); if (d < best) { best = d; s = fwLen[i] + t * Math.sqrt(L2); } } return [s, best]; }
+function fwPoint(s) { let i = 0; while (i < FW_CT.length - 2 && fwLen[i + 1] < s) i++; const t = clamp((s - fwLen[i]) / (fwLen[i + 1] - fwLen[i]), 0, 1); return [lerp(FW_CT[i][0], FW_CT[i + 1][0], t), lerp(FW_CT[i][1], FW_CT[i + 1][1], t)]; }
+
+/* ---- the lie of the land ---- */
+const fwR = (x, z) => rgN(x, z);
+function fwHill(x, z) {
+  const calm = smooth(clamp((Math.max(Math.abs(x) - 46, -z - 14, z - 78) + 8) / 30, 0, 1));
+  let y = (fwR(x / 34, z / 34) - 0.5) * 2.2 * calm + (fwR(x / 11 + 9, z / 11) - 0.5) * 0.5 * calm;
+  { const w = clamp((-x - 64 - Math.sin(z * 0.013) * 10) / 285, 0, 1), f = Math.pow(smooth(w), 1.08); y += f * 214 + Math.sin(w * Math.PI) * ((fwR(x / 70 + 3, z / 46) - 0.5) * 34 + (fwR(x / 26, z / 20 + 5) - 0.5) * 12); if (x < -352) y -= Math.min(26, (-352 - x) * 0.45); }
+  { const e = clamp((x - 84) / 190, 0, 1); y += smooth(e) * 74 + Math.sin(e * Math.PI) * (fwR(x / 40, z / 40 + 20) - 0.5) * 20; }
+  { const b = Math.exp(-(((z - 196) / 30) ** 2)); y += b * (smooth(clamp((x - 72) / 4, 0, 1)) * 7.4 + smooth(clamp((x - 76) / 26, 0, 1)) * 13); }
+  { const n = clamp((-z - 20) / 135, 0, 1); y += smooth(n) * 19 * (1 - smooth(clamp((-x - 60) / 120, 0, 1))); if (z < -190) y += smooth(clamp((-z - 190) / 260, 0, 1)) * 70; }
+  if (z > 250) y += smooth(clamp((z - 250) / 220, 0, 1)) * 66;
+  { const m = clamp((76 - x) / 4, 0, 1) * Math.exp(-((Math.max(0, 66 - x) / 16) ** 2) - ((Math.max(0, Math.abs(z - 196) - 6) / 9) ** 2)); y = lerp(y, 0.4, m * 0.97); }
+  return y;
+}
+/* ---- the ground's paint: wind-packed snow, thrown earth round the digging, rock where it is too steep for snow to lie.
+   uv is metres (walls: along and up). aD how much earth, aS how dark, aK which section, aT where it ends up when that section falls in ---- */
+function fwGroundMat() {
+  FW.U = FW.U || { uK: { value: new Array(FW.SEC).fill(0) }, uCrack: { value: 0 } };
+  return MATS.fwGround || (MATS.fwGround = shaderPatch(new THREE.MeshStandardMaterial({ map: tdSoil(), roughness: 1 }), (s) => { s.uniforms.uK = FW.U.uK;
+    s.vertexShader = `attribute float aD; attribute float aS; attribute float aK; attribute vec3 aT; uniform float uK[${FW.SEC}]; varying vec3 vFw; varying vec2 vFq; varying vec3 vFn; varying vec2 vFa;\n` + s.vertexShader.replace('#include <begin_vertex>', `vec3 transformed = vec3(position); { float k = uK[int(aK + 0.5)]; if (k > 0.0) { float h = fract(sin(dot(position.xz, vec2(12.9, 78.2))) * 43758.5); float q = clamp(k * 1.7 - h * 0.7, 0.0, 1.0); transformed = mix(position, aT, q * q * (3.0 - 2.0 * q)); } } vFw = transformed; vFq = uv; vFn = normal; vFa = vec2(aD, aS);`);
+    s.fragmentShader = `varying vec3 vFw; varying vec2 vFq; varying vec3 vFn; varying vec2 vFa;
+float fh(vec2 p) { p = fract(p * vec2(0.1031, 0.1137) + 0.07); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x * 7.31 + p.y); }
+float fn(vec2 x) { vec2 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(fh(i), fh(i + vec2(1, 0)), f.x), mix(fh(i + vec2(0, 1)), fh(i + vec2(1, 1)), f.x), f.y); }
+` + s.fragmentShader.replace('#include <map_fragment>', `vec2 q_ = vFq; vec3 a_ = texture2D(map, q_ * 0.21).rgb, b_ = texture2D(map, q_.yx * 0.057 + 0.3).rgb; float n1 = fn(q_ * 0.09), n2 = fn(q_ * 0.45 + 7.0), n3 = fn(q_ * 1.9), n4 = fn(q_ * 7.0); float up_ = normalize(vFn).y;
+  float wind_ = fn(vec2(q_.x * 0.35 + q_.y * 0.1, q_.y * 1.6 - q_.x * 0.2)), rock = smoothstep(0.70, 0.60, up_ + (n1 - 0.5) * 0.12 + (n2 - 0.5) * 0.08) * step(8.0, vFw.y + 6.0 * n1);
+  vec3 snow = mix(vec3(0.70, 0.75, 0.83), vec3(0.86, 0.88, 0.91), 0.55 * wind_ + 0.3 * n3 + 0.15 * n4) * (0.92 + 0.1 * n1);
+  a_ = mix(vec3(dot(a_, vec3(0.34))), a_, 0.7); vec3 soil = a_ * (1.25 + b_ * 2.4) * vec3(0.95, 0.86, 0.79); soil = mix(soil, vec3(0.62, 0.67, 0.75), 0.62 * smoothstep(0.55, 0.8, n2 * 0.6 + n3 * 0.5) * smoothstep(0.75, 0.95, up_)); vec3 stone = vec3(0.20, 0.205, 0.22) * (0.55 + 0.6 * n2 + 0.35 * n3) * (0.8 + 0.4 * fn(vec2(q_.x * 0.12, vFw.y * 0.55)));
+  float d_ = vFa.x, k_ = smoothstep(0.42, 0.58, d_ + (n2 * 0.34 + n3 * 0.36 + n4 * 0.16 - 0.43) * (1.0 - abs(d_ - 0.5) * 0.7));
+  vec3 c_ = mix(snow, soil, k_); c_ = mix(c_, stone, rock * (1.0 - k_)); diffuseColor.rgb *= c_ * vFa.y;`); }, 'fwGround2')); }
+function fwSetGeo(g, L) { g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(L.u, 2)); g.setAttribute('aD', new THREE.Float32BufferAttribute(L.d, 1)); g.setAttribute('aS', new THREE.Float32BufferAttribute(L.s, 1)); g.setAttribute('aK', new THREE.Float32BufferAttribute(L.k, 1)); g.setAttribute('aT', new THREE.Float32BufferAttribute(L.t, 3)); g.setIndex(L.i); g.computeVertexNormals(); return g; }
+
+/* ---- the digging ---- */
+function fwDig() {
+  const n = FW.n, t = FW.t = new Float32Array(n * n).fill(99), sec = FW.sec = new Int8Array(n * n).fill(-1), D = -FW.D;
+  const dig = (i0, i1, j0, j1, y = D, s = 0) => { for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const q = j * n + i; if (t[q] === 99 || y < t[q]) t[q] = y; if (sec[q] < 0) sec[q] = s; } };
+  const step = (i0, i1, j) => { for (let i = i0; i <= i1; i++) { const q = j * n + i; if (t[q] === 99) { t[q] = -1.16; sec[q] = 0; } } };
+  /* the first line: bays forward, traverses back */
+  dig(6, 20, 15, 16); dig(19, 20, 15, 21); dig(19, 31, 20, 21); dig(30, 31, 15, 21); dig(30, 43, 15, 16); dig(42, 43, 15, 21); dig(42, 53, 20, 21); dig(52, 53, 15, 21); dig(52, 66, 15, 16); dig(65, 66, 15, 21); dig(65, 76, 20, 21); dig(75, 76, 15, 21); dig(75, 89, 15, 16); dig(88, 89, 15, 21); dig(88, 101, 20, 21);
+  step(8, 17, 14); step(33, 40, 14); step(54, 64, 14); step(77, 86, 14);
+  /* the way back */
+  const ct = (i0, i1, j0, j1) => { for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const s = fwAlong(FW.x0 + (i + 0.5) * FW.C, FW.z0 + (j + 0.5) * FW.C)[0]; dig(i, i, j, j, D, 1 + Math.min(20, Math.floor(s / 3.6))); } };
+  ct(59, 60, 17, 34); ct(59, 68, 33, 34); ct(67, 68, 33, 49); ct(57, 68, 48, 49); ct(57, 58, 48, 63); ct(57, 66, 62, 63); ct(65, 66, 62, 69);
+  /* a low sap dug round the last leg, roofed with boards: the only way when the trench ahead is gone */
+  dig(69, 70, 37, 37, D, 21); dig(71, 71, 37, 46, D, 21); dig(69, 70, 46, 46, D, 21);
+  /* the second line, the dugout and its two ways in, the ramp up */
+  const s2 = FW.L2; dig(44, 74, 70, 71, D, s2); dig(44, 45, 70, 76, D, s2); dig(34, 45, 75, 76, D, s2); dig(73, 74, 70, 78, D, s2); dig(73, 86, 74, 75, D, s2);
+  for (let i = 46; i <= 72; i++) if (i < 64 || i > 67) { const q = 69 * n + i; if (t[q] === 99) { t[q] = -1.16; sec[q] = s2; } }
+  dig(60, 61, 72, 72, -2.05, s2); dig(60, 61, 73, 73, -2.35, s2); dig(54, 66, 74, 81, -2.65, s2); dig(67, 69, 77, 78, -2.35, s2); dig(70, 72, 77, 78, -2.05, s2);
+  for (let j = 79; j <= 87; j++) dig(73, 74, j, j, D + (j - 78) * 0.19, s2);
+}
+/* every closed tile's distance (tiles) to the nearest open one, and the lip the spoil makes round the digging */
+function fwLips() {
+  const n = FW.n, t = FW.t, d = FW.dist = new Uint8Array(n * n).fill(9), own = FW.own = new Int8Array(n * n).fill(23);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { if (t[j * n + i] === 99) continue; for (let b = -5; b <= 5; b++) for (let a = -5; a <= 5; a++) { const x = i + a, z = j + b; if (x < 0 || z < 0 || x >= n || z >= n) continue; const q = Math.round(Math.hypot(a, b)); if (q < d[z * n + x]) { d[z * n + x] = q; own[z * n + x] = FW.sec[j * n + i]; } } }
+  const N = n + 1, H = FW.H = new Float32Array(N * N), D = FW.Dt = new Float32Array(N * N), lip = [0.16, 0.24, 0.3, 0.2, 0.08, 0];
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { let m = 9; for (const [a, b] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) { const x = i + a, z = j + b; if (x < 0 || z < 0 || x >= n || z >= n) continue; const q = z * n + x; m = Math.min(m, t[q] === 99 ? d[q] : 1); }
+    const x = FW.x0 + i * FW.C, z = FW.z0 + j * FW.C, e = Math.min(1, Math.min(i, j, n - i, n - j) / 6), y0 = FW.coarse(x, z), mr = Math.min(m, 5);
+    H[j * N + i] = y0 + e * (lip[mr] * (0.75 + 0.5 * fwR(x * 0.7, z * 0.7)) + (fwR(x / 3.1, z / 3.1) - 0.5) * 0.22 + (fwR(x / 1.1 + 40, z / 1.1) - 0.5) * 0.09); D[j * N + i] = m <= 1 ? 0.95 : m === 2 ? 0.8 : m === 3 ? 0.58 : m === 4 ? 0.36 : m === 5 ? 0.2 : 0.04; }
+}
+const fwK = (s) => { const k = FW.U.uK.value[s] || 0; return k <= 0 ? 0 : smooth(clamp(k * 1.35 - 0.3, 0, 1)); };
+/* the surface as if nothing were dug (armour drives on this) */
+function fwTop(x, z) { const n = FW.n, u = (x - FW.x0) / FW.C, v = (z - FW.z0) / FW.C; if (u < 0 || v < 0 || u >= n || v >= n) return FW.coarse(x, z); const i = Math.floor(u), j = Math.floor(v), a = u - i, b = v - j, N = n + 1, H = FW.H, q = j * N + i; return lerp(lerp(H[q], H[q + 1], a), lerp(H[q + N], H[q + N + 1], a), b); }
+const fwHeap = (x, z) => -0.62 + (fwR(x * 0.9 + 3, z * 0.9) - 0.5) * 0.6;
+function fwGround(x, z) {
+  if (x > 500) return fwMineOpen(x, z) ? 0 : FW.coarse2(x, z);
+  const T = FW.tunnel; if (x > T[0] - 0.5 && x < T[1] && z > T[2] - 0.6 && z < T[3] + 0.6) return FW.mineY;
+  const n = FW.n, i = Math.floor((x - FW.x0) / FW.C), j = Math.floor((z - FW.z0) / FW.C); if (i < 0 || j < 0 || i >= n || j >= n) return FW.coarse(x, z);
+  const q = j * n + i, f = FW.t[q]; if (f === 99) { const y = fwTop(x, z), k = FW.dist[q] < 4 ? fwK(FW.own[q]) : 0; return k > 0 ? y - k * 0.42 * (1 - FW.dist[q] / 4) : y; }
+  const k = fwK(FW.sec[q]); return k > 0 ? lerp(f, fwHeap(x, z), k) : f;
+}
+/* the mesh of it all, one piece, and the pushing walls: thin boxes along every edge of the digging */
+function fwMesh() {
+  const n = FW.n, N = n + 1, t = FW.t, C = FW.C, L = { p: [], u: [], d: [], s: [], k: [], t: [], i: [] }, open = (i, j) => i >= 0 && j >= 0 && i < n && j < n && t[j * n + i] !== 99;
+  const cor = []; /* where the lip's corner stands: pushed back from the hole */
+  for (let j = 0; j <= n; j++) for (let i = 0; i <= n; i++) { let ax = 0, az = 0, o = 0; for (const [a, b] of [[-1, -1], [0, -1], [-1, 0], [0, 0]]) if (open(i + a, j + b)) { ax += a + 0.5; az += b + 0.5; o++; } const x = FW.x0 + i * C, z = FW.z0 + j * C; let px = 0, pz = 0; if (o && o < 4) { const l = Math.hypot(ax, az) || 1, r = 0.1 + 0.16 * fwR(x * 2.3, z * 2.3); px = -ax / l * r; pz = -az / l * r; } cor.push([x + px, FW.H[j * N + i], z + pz]); }
+  const v = (x, y, z, uu, uv, d, s, k, tx, ty, tz) => { L.p.push(x, y, z); L.u.push(uu, uv); L.d.push(d); L.s.push(s); L.k.push(k); L.t.push(tx, ty, tz); return L.p.length / 3 - 1; };
+  const quad = (a, b, c, d) => L.i.push(a, b, c, c, b, d);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i, op = t[q] !== 99, y = t[q], K = op ? FW.sec[q] : FW.dist[q] < 4 ? FW.own[q] : 23;
+    if (!op) { const c = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const g = cor[(j + b) * N + i + a], dr = FW.dist[q] < 4 ? 0.42 * (1 - FW.dist[q] / 4) : 0; return v(g[0], g[1], g[2], g[0], g[2], FW.Dt[(j + b) * N + i + a], 1, K, g[0], g[1] - dr, g[2]); }); quad(c[0], c[2], c[1], c[3]); continue; }
+    const dug = y < -2; { const c = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => { const x = FW.x0 + (i + a) * C, z = FW.z0 + (j + b) * C, yy = y + (fwR(x * 1.7, z * 1.7) - 0.5) * 0.07; return v(x, yy, z, x, z, 0.9, dug ? 0.3 : 0.5, K, x, fwHeap(x, z), z); }); quad(c[0], c[2], c[1], c[3]); }
+    /* walls: [dx, dz, corner a, corner b] turned so they face the hole */
+    for (const [dx, dz, a, b] of [[0, -1, [0, 0], [1, 0]], [0, 1, [1, 1], [0, 1]], [-1, 0, [0, 1], [0, 0]], [1, 0, [1, 0], [1, 1]]]) { const ni = i + dx, nj = j + dz, no = open(ni, nj), ny = no ? t[nj * n + ni] : 0; if (no && ny <= y + 0.01) continue;
+      const A = [FW.x0 + (i + a[0]) * C, FW.z0 + (j + a[1]) * C], B = [FW.x0 + (i + b[0]) * C, FW.z0 + (j + b[1]) * C], ta = no ? [A[0], ny, A[1]] : cor[(j + a[1]) * N + i + a[0]], tb = no ? [B[0], ny, B[1]] : cor[(j + b[1]) * N + i + b[0]]; const rows = no ? [0, 1] : [0, 0.33, 0.66, 1], ids = [];
+      for (const r of rows) for (const [P0, tp] of [[A, ta], [B, tb]]) { const mid = r > 0 && r < 1, x = lerp(P0[0], tp[0], r) + (mid ? (fwR(P0[0] * 3.1 + r * 9, P0[1] * 3.1) - 0.5) * 0.15 : 0), z = lerp(P0[1], tp[2], r) + (mid ? (fwR(P0[0] * 3.1 + 40, P0[1] * 3.1 + r * 9) - 0.5) * 0.15 : 0), yy = no && r === 1 ? ny + (fwR(P0[0] * 1.7, P0[1] * 1.7) - 0.5) * 0.07 : lerp(y - 0.06, tp[1], r), hy = lerp(fwHeap(x, z) - 0.1, tp[1] - 0.32, r); ids.push(v(x, yy, z, (dx ? z : x) + 3, yy, 0.98, lerp(dug ? 0.28 : 0.42, dug ? 0.4 : 0.95, r), K, x - dx * (1 - r) * 0.2, hy, z - dz * (1 - r) * 0.2)); }
+      for (let r = 0; r < rows.length - 1; r++) { const o = r * 2; quad(ids[o], ids[o + 1], ids[o + 2], ids[o + 3]); } } }
+  const m = new THREE.Mesh(fwSetGeo(new THREE.BufferGeometry(), L), fwGroundMat()); m.receiveShadow = true; m.castShadow = false; m.userData.noMerge = true; G.world.add(m); FW.mesh = m;
+  /* the walls that push: one box for each straight run of edge */
+  const run = (horiz) => { for (let a = 0; a <= n; a++) for (const side of [-1, 1]) { let s = -1, ys = 0; for (let b = 0; b <= n; b++) { const i = horiz ? b : (side < 0 ? a : a - 1), j = horiz ? (side < 0 ? a : a - 1) : b, op = b < n && open(i, j), oi = horiz ? b : i + side, oj = horiz ? j + side : b, w = op && !open(oi, oj);
+      if (w && s < 0) { s = b; ys = t[j * n + i]; } else if (w) ys = Math.min(ys, t[j * n + i]);
+      if (!w && s >= 0) { const e0 = s * C, e1 = b * C, at = a * C, th = 0.22, lo = side < 0 ? at - th : at, hi = side < 0 ? at : at + th; if (horiz) { const y1 = fwTop(FW.x0 + (e0 + e1) / 2, FW.z0 + at + side * 0.3); addCollider(FW.x0 + e0, ys - 0.3, FW.z0 + lo, FW.x0 + e1, y1, FW.z0 + hi, {}); } else { const y1 = fwTop(FW.x0 + at + side * 0.3, FW.z0 + (e0 + e1) / 2); addCollider(FW.x0 + lo, ys - 0.3, FW.z0 + e0, FW.x0 + hi, y1, FW.z0 + e1, {}); } s = -1; } } } };
+  run(true); run(false);
+}
+/* ---- what holds it up and lies about in it: boards, posts, duckboards, sandbags. One instanced mesh each; every piece knows its section and
+   comes down with it ---- */
+const _fwO = new THREE.Object3D();
+/* sacking: a coarse weave, stained, frost in it */
+function fwBagMat() { const t = TX.fwSack || (TX.fwSack = canvasTex(256, 256, (g, w, h) => { noiseFill(g, w, h, '#948b76', 0.12, 5000, 3); for (let i = 0; i < 40; i++) { const x = Math.random() * w, y = Math.random() * h, r = 14 + Math.random() * 46, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, i % 3 ? 'rgba(52,44,32,0.16)' : 'rgba(214,220,228,0.16)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); } for (let y = 0; y < h; y += 4) { g.fillStyle = 'rgba(30,24,14,0.09)'; g.fillRect(0, y, w, 1); g.fillStyle = 'rgba(255,246,220,0.04)'; g.fillRect(0, y + 2, w, 1); } for (let x = 0; x < w; x += 4) { g.fillStyle = 'rgba(30,24,14,0.07)'; g.fillRect(x, 0, 1, h); } })); return MATS.fwSack || (MATS.fwSack = new THREE.MeshStandardMaterial({ map: t, color: 0xd8cfb8, roughness: 1 })); }
+function fwInst(geo, m, list, cast = false) { const I = new THREE.InstancedMesh(geo, m, list.length); I.castShadow = cast; I.receiveShadow = true; I.frustumCulled = false; list.forEach((e, i) => { e.I = I; e.i = i; fwPut(e); }); I.instanceMatrix.needsUpdate = true; G.world.add(I); FW.bits.push(...list); return I; }
+function fwPut(e) { _fwO.position.set(e.x, e.y, e.z); _fwO.rotation.set(e.rx || 0, e.ry || 0, e.rz || 0, 'YXZ'); const s = e.s || [1, 1, 1]; _fwO.scale.set(s[0], s[1], s[2]); _fwO.updateMatrix(); e.I.setMatrixAt(e.i, _fwO.matrix); }
+function fwTimber() {
+  const n = FW.n, C = FW.C, t = FW.t, open = (i, j) => i >= 0 && j >= 0 && i < n && j < n && t[j * n + i] !== 99, boards = [], posts = [], duck = [], bags = []; FW.bits = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i; if (t[q] === 99) continue; const y = t[q], K = FW.sec[q], cx = FW.x0 + (i + 0.5) * C, cz = FW.z0 + (j + 0.5) * C, r = pfDice(i, j, 3);
+    for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) { if (open(i + dx, j + dz)) continue; const yaw = dx ? Math.PI / 2 : 0, wx = cx + dx * (C / 2 - 0.045), wz = cz + dz * (C / 2 - 0.045), kind = fwR(cx * 0.21 + dx * 3, cz * 0.21 + dz * 5); const H = -y;
+      if (kind > 0.33) { const m = Math.floor(H / 0.235); for (let b = 0; b < m; b++) { const g = pfDice(i * 7 + b, j * 5 + dx * 3 + dz, 8); if (g < 0.1 || (kind < 0.42 && b > m - 3)) continue; boards.push({ x: wx + dx * (0.02 + b * 0.012), y: y + 0.13 + b * 0.235, z: wz + dz * (0.02 + b * 0.012), ry: yaw + (g - 0.5) * 0.05, rz: (g - 0.5) * 0.05, s: [0.84 + g * 0.1, 1, 1], K }); } }
+      if (kind > 0.33 && (dx ? j : i) % 2 === 0) posts.push({ x: wx - dx * 0.05, y: y + H * 0.5 + 0.06, z: wz - dz * 0.05, rx: dz * 0.05, rz: -dx * 0.05, s: [1, H + 0.3, 1], K });
+      if (y > -1.2 && y < -1.1 && dz === -1) for (let b = 0; b < 2; b++) for (let c = 0; c < 2; c++) bags.push({ x: cx + (c - 0.5) * 0.42 + (b % 2 ? 0.18 : 0), y: fwTop(cx, cz - 0.75) + 0.07, z: cz - C / 2 - 0.34 - b * 0.36, ry: (r - 0.5) * 0.5 + (c ? 0.1 : -0.08), rz: (r - 0.5) * 0.1, s: [1, 1, 1], K }); }
+    if (y > -1.2 ? false : y < -2 ? false : r > 0.12) { const alongX = open(i - 1, j) && open(i + 1, j); for (let b = 0; b < 3; b++) duck.push({ x: cx + (alongX ? (b - 1) * 0.27 : 0), y: y + 0.045, z: cz + (alongX ? 0 : (b - 1) * 0.27), ry: (alongX ? Math.PI / 2 : 0) + (pfDice(i, j + b, 5) - 0.5) * 0.09, rz: (r - 0.5) * 0.03, s: [1, 1, 1], K }); }
+    if (y > -1.2 && y < -1.1) duck.push({ x: cx, y: y + 0.03, z: cz - 0.16, ry: 0, s: [1.06, 1, 1.6], K }, { x: cx, y: y + 0.03, z: cz + 0.2, ry: 0.02, s: [1.06, 1, 1.6], K }); }
+  const wood = MATS.fwWood || (MATS.fwWood = new THREE.MeshStandardMaterial({ map: tex('wood'), color: 0xc4b09a, roughness: 0.95 })), dark = MATS.fwWoodD || (MATS.fwWoodD = new THREE.MeshStandardMaterial({ map: tex('wood'), color: 0x8f7f70, roughness: 0.95 }));
+  fwInst(boxGeo(0.8, 0.205, 0.045, 0.9), wood, boards); fwInst(new THREE.CylinderGeometry(0.055, 0.065, 1, 7), dark, posts); fwInst(boxGeo(0.78, 0.045, 0.17, 0.9), dark, duck); fwInst(fwBagGeo(), fwBagMat(), bags, true);
+}
+const fwBagGeo = () => vg('fwBag', () => { const g = new THREE.SphereGeometry(1, 12, 8), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), f = (v, e) => Math.sign(v) * Math.pow(Math.abs(v), e); p.setXYZ(i, f(x, 0.55) * 0.27, f(y, 0.7) * 0.1, f(z, 0.62) * 0.17); } g.computeVertexNormals(); return g; });
+
+/* ---- a section comes down: 0..1 over a second and a half, everything in it with it ---- */
+function fwCave(s, dur = 1.5) {
+  const U = FW.U.uK.value; if (U[s] > 0) return; U[s] = 0.001; const L = FW.bits.filter((e) => e.K === s); let cx = 0, cz = 0, c = 0; const n = FW.n; const tiles = [];
+  for (let q = 0; q < n * n; q++) if (FW.t[q] !== 99 && FW.sec[q] === s) { const x = FW.x0 + (q % n + 0.5) * FW.C, z = FW.z0 + (Math.floor(q / n) + 0.5) * FW.C; cx += x; cz += z; c++; tiles.push([x, z]); } if (!c) return; cx /= c; cz /= c; const at = v3(cx, -0.6, cz);
+  for (const e of L) { const h = fwHeap(e.x, e.z); e.v = v3(rand(-0.8, 0.8), rand(-0.5, 1.2), rand(-0.8, 0.8)); e.w = [rand(-3, 3), rand(-2, 2), rand(-3, 3)]; e.wait = rand(0, dur * 0.5); e.fl = h + rand(-0.05, 0.16); e.done = false; }
+  SFX.explosion(at, 0.7); fwRumble(at, 1.5); { const d = P.pos.distanceTo(at); G.shake = Math.max(G.shake, clamp(1.1 - d * 0.05, 0, 1)); }
+  let t = 0; G.updaters.push((dt) => { t += dt; U[s] = clamp(t / dur, 0, 1);
+    for (const e of L) { if (e.done || t < e.wait) continue; e.v.y -= 9.8 * dt; e.x += e.v.x * dt; e.z += e.v.z * dt; e.y += e.v.y * dt; e.rx = (e.rx || 0) + e.w[0] * dt; e.ry = (e.ry || 0) + e.w[1] * dt; e.rz = (e.rz || 0) + e.w[2] * dt; if (e.y < e.fl && t > dur * 0.6) { e.y = e.fl; e.done = true; } else if (e.y < e.fl - 1.2) { e.y = e.fl - 1.2; e.v.y = 2.6; } fwPut(e); e.I.instanceMatrix.needsUpdate = true; }
+    if (t < dur) for (let i = 0; i < Math.min(9, tiles.length); i++) { const [x, z] = pick(tiles); fwDirt(x + rand(-0.8, 0.8), rand(-0.6, 0.35), z + rand(-0.8, 0.8), 1); }
+    return t > dur + 1.2; });
+}
+/* clods and dust off the walls */
+function fwDirt(x, y, z, k = 1) { particle({ x, y, z, vx: rand(-1.2, 1.2) * k, vy: rand(-0.4, 2.4) * k, vz: rand(-1.2, 1.2) * k, life: rand(0.5, 1), size: rand(0.05, 0.14), size1: 0.04, alpha: 1, color: [0.16, 0.13, 0.11], grav: 9 }); const cd = camera.position.distanceToSquared(FW._d ? FW._d.set(x, y, z) : (FW._d = v3(x, y, z))); if (cd > 2.6 && Math.random() < 0.6 * k) particle({ x, y: y + 0.2, z, vx: rand(-0.8, 0.8), vy: rand(0.3, 1.3) * k, vz: rand(-0.8, 0.8), life: rand(1.2, 2.6), size: 0.4 * k, size1: (cd < 16 ? 1.1 : 2.2) * k, alpha: cd < 16 ? 0.24 : 0.42, color: [0.33, 0.29, 0.26], drag: 1.8 }); }
+function fwRumble(at, dur = 2, g = 1) { if (!AU.ctx) return; const s = spatial(at, 16); noiseBurst({ dur, f: 210, f2: 70, gain: 0.95 * g * Math.max(0.12, s.g), att: 0.05, pan: s.pan, brown: true, wet: 0.2 }); noiseBurst({ dur: dur * 0.7, f: 900, f2: 240, type: 'bandpass', q: 0.8, gain: 0.35 * g * s.g, att: 0.04, pan: s.pan, wet: 0.15 }); }
+
+/* ---- the woods: one instanced tree; the snow that comes down lays them flat as it reaches them ---- */
+function fwTreeGeo() { return vg('fwTree', () => { const L = [], col = [], add = (g, c, w) => { const q = g.toNonIndexed(), p = q.attributes.position, nn = q.attributes.normal; for (let i = 0; i < p.count; i++) { const up = nn.getY(i); L.push(p.getX(i), p.getY(i), p.getZ(i)); const k = w ? clamp(up * 1.7 - 0.25 + (fwR(p.getX(i) * 3, p.getZ(i) * 3 + p.getY(i)) - 0.5) * 0.7, 0, 1) : 0; col.push(lerp(c[0], 0.74, k), lerp(c[1], 0.79, k), lerp(c[2], 0.86, k)); } };
+    add(new THREE.CylinderGeometry(0.06, 0.2, 7.4, 5).translate(0, 3.7, 0), [0.13, 0.1, 0.085], false);
+    for (let i = 0; i < 6; i++) { const a = i / 6, r = (1 - a) * 1.85 + 0.25, g = new THREE.ConeGeometry(r, 1.75, 9, 1, true).rotateY(i * 1.3), p = g.attributes.position; for (let k = 0; k < p.count; k++) if (p.getY(k) < 0) { const s = 0.82 + 0.36 * fwR(k * 3.1 + i * 7, i * 2.3); p.setX(k, p.getX(k) * s); p.setZ(k, p.getZ(k) * s); p.setY(k, p.getY(k) - 0.25 * s); } g.computeVertexNormals(); add(g.translate(0, 1.5 + a * 6.2, 0), [0.055, 0.085, 0.07], true); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.computeVertexNormals(); return g; }); }
+function fwWoods() {
+  const L = [], put = (x, z, s) => L.push({ x, z, y: G.groundAt(x, z) - 0.2, s, ry: pfDice(x, z, 1) * 6, tl: (pfDice(x, z, 2) - 0.5) * 0.1, k: 0 });
+  fixedDice('fwWoods', () => { for (let i = 0; i < 900; i++) { const x = rand(-190, -62), z = rand(-240, 330); if (rgN(x / 38, z / 38) < 0.4 + clamp((-x - 120) / 160, 0, 0.35)) continue; put(x, z, rand(0.75, 1.55)); }
+    for (let i = 0; i < 520; i++) { const x = rand(88, 250), z = rand(-240, 330); if (rgN(x / 34 + 8, z / 34) < 0.42) continue; if (Math.abs(z - 196) < 16 && x < 112) continue; put(x, z, rand(0.75, 1.5)); }
+    for (let i = 0; i < 90; i++) { const x = rand(-58, 84), z = rand(90, 330); if (Math.abs((x - 15) - (z - 58) * 0.4) < 13 || (Math.abs(z - 196) < 15 && x > 30)) continue; put(x, z, rand(0.7, 1.3)); }
+    for (let i = 0; i < 26; i++) { const x = rand(-58, 80), z = rand(-230, -60); put(x, z, rand(0.6, 1.1)); } });
+  const I = new THREE.InstancedMesh(fwTreeGeo(), MATS.fwTree || (MATS.fwTree = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: THREE.DoubleSide })), L.length); I.castShadow = false; I.receiveShadow = false; I.frustumCulled = false; I.userData.noMerge = true; G.world.add(I);
+  FW.trees = { I, L }; L.forEach((e, i) => fwTreePut(i)); I.instanceMatrix.needsUpdate = true;
+  for (const e of L) if (e.x > -64 && e.x < 100) addCollider(e.x - 0.18, e.y, e.z - 0.18, e.x + 0.18, e.y + 6, e.z + 0.18, {});
+}
+function fwTreePut(i) { const T = FW.trees, e = T.L[i]; _fwO.position.set(e.x + e.k * 2.4, e.y - e.k * 1.1, e.z); _fwO.rotation.set(0, e.ry, 0, 'YXZ'); _fwO.scale.setScalar(e.s); const q = _fwO.quaternion.clone(); _fwO.quaternion.setFromAxisAngle(FW._ax || (FW._ax = v3(0, 0, -1)), e.k * 1.5 + e.tl).multiply(q); _fwO.updateMatrix(); T.I.setMatrixAt(i, _fwO.matrix); }
+
+/* ---- the dugout: a roof of logs and earth over the pit, bunks, a stove, a lamp on a wire ---- */
+function fwDugout() {
+  const x0 = FW.x0 + 54 * 0.8, x1 = FW.x0 + 67 * 0.8, z0 = FW.z0 + 74 * 0.8, z1 = FW.z0 + 82 * 0.8, y = -2.65, wd = MATS.fwWoodD, W = G.world, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2; FW.dug = [x0, x1, z0, z1];
+  const g = new THREE.Group(); G.staticRoot.add(g); const n = Math.round((x1 - x0 + 0.8) / 0.27);
+  for (let i = 0; i < n; i++) mk(g, new THREE.CylinderGeometry(0.13, 0.135, z1 - z0 + 1.2, 8), wd, x0 - 0.3 + i * 0.27, -0.18 + (i % 3) * 0.012, cz, Math.PI / 2, 0, 0);
+  for (const zz of [z0 + 1.7, z1 - 1.7]) { mk(g, boxGeo(x1 - x0, 0.2, 0.2, 1), wd, cx, -0.4, zz); for (const xx of [x0 + 2.2, cx + 0.3, x1 - 2.2]) { mk(g, new THREE.CylinderGeometry(0.09, 0.1, 2.2, 8), wd, xx, y + 1.1, zz); addCollider(xx - 0.1, y, zz - 0.1, xx + 0.1, -0.3, zz + 0.1, {}); } }
+  /* the earth on top: a low mound; it stops rounds and carries whoever walks over */
+  { const G2 = new THREE.SphereGeometry(1, 26, 8, 0, TAU, 0, Math.PI / 2), m = addMesh(G2, MT.snowM(), cx, -0.05, cz, { cast: false }); m.scale.set((x1 - x0) / 2 + 1.3, 0.55, (z1 - z0) / 2 + 1.2); addCollider(x0 - 0.2, -0.3, z0 - 0.2, x1 + 0.2, 0.3, z1 + 0.2, {}); }
+  for (const [a, b, c, d] of [[60, 62, 72, 74], [67, 73, 77, 79]]) { const X0 = FW.x0 + a * 0.8, X1 = FW.x0 + b * 0.8, Z0 = FW.z0 + c * 0.8, Z1 = FW.z0 + d * 0.8; if (a === 67) { mk(g, boxGeo(X1 - X0, 0.16, Z1 - Z0 + 0.4, 1), wd, (X0 + X1) / 2, -0.1, (Z0 + Z1) / 2); mk(g, boxGeo(X1 - X0, 0.34, Z1 - Z0 + 0.7), MT.snowM(), (X0 + X1) / 2, 0.14, (Z0 + Z1) / 2); addCollider(X0, -0.2, Z0 - 0.1, X1, 0.3, Z1 + 0.1, {}); } else { mk(g, boxGeo(X1 - X0 + 0.3, 0.2, 0.22, 1), wd, (X0 + X1) / 2, -0.06, Z0 + 0.7); } }
+  /* bunks on the west wall, a stove, a table with a map and a field telephone */
+  for (const zz of [z0 + 1.2, z1 - 1.3]) { for (const h of [0.45, 1.35]) { mk(g, boxGeo(0.8, 0.06, 2.0, 1), wd, x0 + 0.5, y + h, zz); mk(g, boxGeo(0.72, 0.1, 1.8), mat('fwBlank', { map: 'tent', color: 0x59604a }), x0 + 0.5, y + h + 0.07, zz); mk(g, boxGeo(0.5, 0.1, 0.3), mat('fwPil', { color: 0x6d6b5c }), x0 + 0.5, y + h + 0.13, zz - 0.72); } for (const q of [-1, 1]) mk(g, boxGeo(0.07, 1.6, 0.07), wd, x0 + 0.9, y + 0.8, zz + q); addCollider(x0, y, zz - 1, x0 + 0.92, y + 1.5, zz + 1, {}); }
+  mk(g, boxGeo(1.7, 0.06, 0.8, 1), wd, cx + 1.2, y + 0.78, z1 - 0.6); for (const q of [-0.75, 0.75]) mk(g, boxGeo(0.07, 0.76, 0.7), wd, cx + 1.2 + q, y + 0.38, z1 - 0.6); mk(g, boxGeo(0.9, 0.008, 0.55), mat('fwMap', { color: 0xb9b196 }), cx + 1.0, y + 0.815, z1 - 0.6, 0, 0.1); mk(g, boxGeo(0.26, 0.16, 0.2), mat('fwTel', { color: 0x2c3228 }), cx + 1.8, y + 0.89, z1 - 0.6, 0, -0.3); addCollider(cx + 0.35, y, z1 - 1, cx + 2.05, y + 0.85, z1 - 0.2, {});
+  { const sx = x1 - 0.7, sz = z0 + 0.8; mk(g, new THREE.CylinderGeometry(0.26, 0.28, 0.7, 14), MT.rust(), sx, y + 0.45, sz); mk(g, new THREE.CylinderGeometry(0.06, 0.06, 1.9, 8), MT.rust(), sx, y + 1.7, sz); addCollider(sx - 0.28, y, sz - 0.28, sx + 0.28, y + 0.9, sz + 0.28, {}); FW.stove = v3(sx - 0.28, y + 0.42, sz); }
+  { const L = FW.lamp = new THREE.Group(); L.position.set(cx + 0.3, -0.34, cz); W.add(L); mk(L, new THREE.CylinderGeometry(0.006, 0.006, 0.45, 4), MT.dark(), 0, -0.22, 0); mk(L, new THREE.ConeGeometry(0.17, 0.12, 12, 1, true), MT.metal(), 0, -0.46, 0); const s = glow(0, -0.53, 0, 0xffc070, 0.55, L); L.userData.s = s; }
+  /* daylight kept out: inside, the sky's light goes down (fwTick) */
+}
+/* ---- the mine's mouth in the foot of the hill: a stone headwall, a timber frame, rails out of it, the dark behind ---- */
+function fwPortal() {
+  const [mx, mz] = FW.mine, y = FW.mineY, g = new THREE.Group(), rk = mat('fwStone', { map: 'concrete', color: 0xf4eee2, rough: 1 }), wd = MATS.fwWoodD, bk = MATS.fwBlack || (MATS.fwBlack = new THREE.MeshBasicMaterial({ color: 0x020203 })); G.staticRoot.add(g);
+  for (const s of [-1, 1]) { mk(g, boxGeo(1.1, 6.4, 5.6, 1.6), rk, mx + 1.2, y + 3.0, mz + s * 5.0); addCollider(mx + 0.65, y - 1, mz + (s > 0 ? 2.2 : -7.8), mx + 1.75, y + 6, mz + (s > 0 ? 7.8 : -2.2), {}); mk(g, boxGeo(5.4, 4.2, 0.8, 1.6), rk, mx - 1.2, y + 1.3, mz + s * 8.0, 0, s * 0.35); addCollider(mx - 4, y - 1, mz + s * 8.4 - 0.9, mx + 1.5, y + 3, mz + s * 8.4 + 0.9, {}); }
+  mk(g, boxGeo(1.1, 2.9, 4.6, 1.6), rk, mx + 1.2, y + 4.75, mz); addCollider(mx + 0.65, y + 3.3, mz - 2.4, mx + 1.75, y + 6, mz + 2.4, {}); mk(g, boxGeo(6.5, 0.5, 12), MT.snowM(), mx + 3.6, y + 6.5, mz);
+  for (const s of [-1, 1]) mk(g, boxGeo(0.36, 3.5, 0.36, 1), wd, mx + 0.45, y + 1.7, mz + s * 2.15); mk(g, boxGeo(0.42, 0.42, 5.2, 1), wd, mx + 0.45, y + 3.45, mz); mk(g, boxGeo(0.06, 0.55, 2.2, 1), mat('fwBoard', { map: 'wood', color: 0x9a9284 }), mx + 0.6, y + 4.3, mz); mk(g, boxGeo(2.2, 0.35, 5.8), MT.snowM(), mx + 1.0, y + 6.3, mz); mk(g, boxGeo(1.4, 0.3, 17), MT.snowM(), mx + 1.2, y + 6.25, mz);
+  { const g2 = new THREE.PlaneGeometry(6, 10, 6, 10).rotateX(-Math.PI / 2); mk(g, g2, MT.snowM(), 73.2, y + 0.02, mz); }
+  /* the first metres of the gallery: walls, sets of timber, then nothing */
+  const L = FW.tunnel[1] - mx; for (const s of [-1, 1]) { mk(g, boxGeo(L, 3.6, 0.4, 1.8), mat('fwRock', { map: 'concrete', color: 0x3a3733 }), mx + L / 2 + 0.7, y + 1.7, mz + s * 2.4); addCollider(mx + 0.7, y - 1, mz + s * 2.4 - 0.2, FW.tunnel[1], y + 4, mz + s * 2.4 + 0.2, {}); }
+  mk(g, boxGeo(L, 0.3, 5), mat('fwRock', {}), mx + L / 2 + 0.7, y + 3.45, mz); mk(g, boxGeo(L + 3, 0.1, 4.8, 2), mat('fwFloor', { map: 'concrete', color: 0x4a4540 }), mx + L / 2 - 0.8, y - 0.04, mz); mk(g, new THREE.PlaneGeometry(4.6, 3.6), bk, FW.tunnel[1] - 6.5, y + 1.7, mz, 0, -Math.PI / 2); addCollider(FW.tunnel[1] - 0.5, y, mz - 2.4, FW.tunnel[1], y + 4, mz + 2.4, {});
+  for (let i = 0; i < 3; i++) { for (const s of [-1, 1]) mk(g, boxGeo(0.22, 3.2, 0.22, 1), wd, mx + 3.5 + i * 3, y + 1.6, mz + s * 2.05); mk(g, boxGeo(0.24, 0.24, 4.4, 1), wd, mx + 3.5 + i * 3, y + 3.2, mz); }
+  for (const s of [-1, 1]) mk(g, boxGeo(22, 0.07, 0.06), MT.rust(), mx - 1, y + 0.05, mz + s * 0.36); for (let i = 0; i < 24; i++) mk(g, boxGeo(0.16, 0.05, 1.15), wd, mx - 11.5 + i * 0.9, y + 0.02, mz);
+  { const tx = mx - 7, tz = mz - 5.4; mk(g, boxGeo(1.9, 0.9, 1.15, 1), MT.rust(), tx, y + 0.85, tz, 0.1, 0.4, 0.12); for (const a of [-0.6, 0.6]) mk(g, new THREE.CylinderGeometry(0.2, 0.2, 1.1, 12), MT.dark(), tx + a, y + 0.25, tz, Math.PI / 2, 0, 0.4); mk(g, boxGeo(1.7, 0.18, 1.0), MT.snowM(), tx, y + 1.35, tz, 0.1, 0.4, 0.12); addCollider(tx - 1.1, y, tz - 0.9, tx + 1.1, y + 1.4, tz + 0.9, {}); }
+}
+/* ---- between the lines ---- */
+function fwField() {
+  fixedDice('fwField', () => {
+    for (let i = 0; i < 26; i++) { const x = rand(-54, 56), z = rand(-78, -21); tdCrater(x, z, rand(0.7, 1.5)); }
+    for (let i = 0; i < 8; i++) { const x = rand(-40, 40), z = rand(48, 95); if (Math.abs(x - 14) < 10) continue; tdCrater(x, z, rand(0.7, 1.3)); }
+    for (const [a, b] of [[-50, -20], [-16, -5], [6, 30], [34, 54]]) for (let x = a; x < b; x += 10) wire(x, -11 - rand(0, 2), Math.min(b, x + 10), -11 - rand(0, 2));
+    tankWreck(-26, -34, 0.6, true); tankWreck(34, -52, 2.2, false);
+  });
+  for (const [x, z] of [[-3, 1.35], [6, 1.4], [-15, 1.3]]) { const y = -FW.D; addMesh(boxGeo(0.62, 0.3, 0.36, 1), mat('ammobox', { color: 0x4e5638 }), x, y + 0.15, z - 0.35, { rot: [0, 0.15, 0] }); }
+}
+/* the machine-gun post on the left: logs and sandbags over a slit. One tank round, and it is not there any more */
+function fwNest() {
+  const g = FW.nest = new THREE.Group(), x = -11.5, z = 2.2, wd = MATS.fwWoodD, y = 0.1; G.world.add(g); g.position.set(x, y, z); FW.nestAt = v3(x, 0.9, z);
+  for (let i = 0; i < 12; i++) mk(g, new THREE.CylinderGeometry(0.12, 0.12, 4.4, 8), wd, 0, 1.2, -1.5 + i * 0.25, 0, 0, Math.PI / 2); const B = fwBagGeo(), M = fwBagMat(); for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) { const u = -2.1 + i * 0.52 + (r % 2) * 0.24; if (r === 2 && Math.abs(u) < 0.95) continue; mk(g, B, M, u, 0.1 + r * 0.19 + (r > 2 ? 0.24 : 0), -1.75, 0, (i % 3 - 1) * 0.08); if (i < 6) for (const s of [-1, 1]) mk(g, B, M, s * 2.15, 0.1 + r * 0.19, -1.4 + i * 0.5, 0, Math.PI / 2); }
+  for (let i = 0; i < 16; i++) mk(g, B, M, -1.9 + (i % 8) * 0.54, 1.42, i < 8 ? -0.9 : 0.4, 0, (i % 3) * 0.3); mk(g, new THREE.SphereGeometry(1, 16, 6, 0, TAU, 0, Math.PI / 2), MT.snowM(), 0, 1.38, 0).scale.set(2.2, 0.28, 1.5);
+  mk(g, new THREE.CylinderGeometry(0.03, 0.035, 1.1, 8), MT.dark(), 0, 0.72, -2.1, Math.PI / 2); mergeLocal(g);
+  FW.nestCol = [addCollider(x - 2.3, -0.2, z - 2, x + 2.3, 1.6, z + 1.6, { dyn: true })];
+}
+function fwBuild(S) {
+  G.groundAt = fwHill; const T = buildTerrain(960, 240, 'snow'), g = T.geometry, p = g.attributes.position, ix = [], id = g.index.array; FW.coarse = G.groundAt; FW.land = T; FW.mineY = FW.coarse(FW.mine[0] - 3, FW.mine[1]) + 0.02;
+  if (FW.U) FW.U.uK.value.fill(0);
+  fwDig(); fwLips(); G.groundAt = fwGround;
+  const inR = (x, z) => (x > FW.x0 && x < FW.x0 + 88 && z > FW.z0 && z < FW.z0 + 88) || (x > 72 && x < 80 && z > 192 && z < 200);
+  for (let i = 0; i < id.length; i += 3) { const a = id[i], b = id[i + 1], c = id[i + 2], x = (p.getX(a) + p.getX(b) + p.getX(c)) / 3, z = (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3; if (!inR(x, z)) ix.push(a, b, c); }
+  const n = p.count, d = new Float32Array(n), s = new Float32Array(n).fill(1), k = new Float32Array(n).fill(23), tg = new Float32Array(p.array), uv = g.attributes.uv; for (let i = 0; i < n; i++) { const x = p.getX(i), z = p.getZ(i); uv.setXY(i, x, z); d[i] = Math.max(0.04, 0.42 * Math.exp(-(((z + 38) / 34) ** 2)) * clamp((60 - Math.abs(x)) / 14, 0, 1)); }
+  g.setIndex(ix); g.setAttribute('aD', new THREE.BufferAttribute(d, 1)); g.setAttribute('aS', new THREE.BufferAttribute(s, 1)); g.setAttribute('aK', new THREE.BufferAttribute(k, 1)); g.setAttribute('aT', new THREE.BufferAttribute(tg, 3)); T.material = fwGroundMat(); T.userData.noMerge = true;
+  FW.bits = []; FW.wallAt = null; FW.tanks = null; FW.quake = 0; FW.near = 0; FW.fix = []; FW.carry = null; FW.skyTok = 0;
+  fwMesh(); fwTimber(); fwDugout(); fwSap(); fwPortal(); fwField(); fwNest(); fwWoods(); fwMineBuild(S); G.groundAt = fwGround; fwSlideMake(); { const m = (FW.uh = makeBlackHawkMesh('rok', 'crew')); m.root.position.set(0, -80, 0); m.root.userData.noGuard = true; G.world.add(m.root); S.later(4, () => { if (FW.uh === m) m.root.visible = false; }); } fwPlace(false);
+  { const [a, b, c, d] = FW.dug; FW.fix.push({ x: (a + b) / 2 + 0.3, y: -0.95, z: (c + d) / 2, c: 0xffc078, I: 7, r: 10 }, { x: FW.stove.x - 0.2, y: FW.stove.y, z: FW.stove.z, c: 0xff7a2a, I: 4, r: 6, fl: true }); }
+}
+/* the boards over the sap */
+function fwSap() { const g = new THREE.Group(); G.staticRoot.add(g); const X = (i) => FW.x0 + i * FW.C, Z = (j) => FW.z0 + j * FW.C; for (const [i0, i1, j0, j1] of [[69, 71, 37, 38], [71, 72, 37, 47], [69, 71, 46, 47]]) { const ax = i1 - i0 > j1 - j0, n = Math.round((ax ? i1 - i0 : j1 - j0) * 0.8 / 0.24); for (let k = 0; k < n; k++) mk(g, boxGeo(ax ? 0.2 : 1.25, 0.05, ax ? 1.25 : 0.2, 1), MATS.fwWood, ax ? X(i0) + (k + 0.5) * 0.24 : (X(i0) + X(i1)) / 2, -0.42 + pfDice(k, i0) * 0.03, ax ? (Z(j0) + Z(j1)) / 2 : Z(j0) + (k + 0.5) * 0.24, 0, (pfDice(k, j0) - 0.5) * 0.09); mk(g, boxGeo((i1 - i0) * 0.8 + 0.5, 0.5, (j1 - j0) * 0.8 + 0.5), MT.snowM(), (X(i0) + X(i1)) / 2, 0.02, (Z(j0) + Z(j1)) / 2); addCollider(X(i0) - 0.1, -0.45, Z(j0) - 0.1, X(i1) + 0.1, 0.27, Z(j1) + 0.1, {}); } }
+/* a fallen section cannot be walked back into: boxes over its tiles, as high as the ground round it */
+function fwShut(s) { const n = FW.n; for (let j = 0; j < n; j++) { let a = -1; for (let i = 0; i <= n; i++) { const w = i < n && FW.t[j * n + i] !== 99 && FW.sec[j * n + i] === s; if (w && a < 0) a = i; if (!w && a >= 0) { addCollider(FW.x0 + a * 0.8, -3, FW.z0 + j * 0.8, FW.x0 + i * 0.8, 0.12, FW.z0 + (j + 1) * 0.8, {}); a = -1; } } } }
+
+/* ================= 「철의 겨울」: the armour and the mountain =================
+   fwTank*: six T-90s drawn by script (nothing we carry stops them): they come up out of the snow lamps first, cross the trench over our heads and
+   turn on the spot to grind it in.  fwSlide*: the snow. The crown breaks for 400 m along the ridge, the slab goes in blocks, and the powder it
+   throws up comes across the pass as a front 60 m high, laying the wood flat and taking the tanks with it. */
+
+/* ---- the sky from one hour to another, all of it, without a new fog object (materials keep their programs) ---- */
+const FWE = {
+  storm: { sky: [0x5a6370, 0x646d7a, 0x646d7a], fog: 0x646d7a, fogD: 0.05, hemi: [0xaebbd0, 0x6c6e74, 1.0], sun: [0xc4d0e4, 0.45], exposure: 1.02, snow: 1.8, snowFall: 3.4, wind: 9, viewDist: 26 },
+  flare: { sky: [0x141b26, 0x26303c, 0x26303c], fog: 0x26303c, fogD: 0.0088, hemi: [0x8496b4, 0x34363c, 0.62], sun: [0x93a6c8, 0.2], exposure: 1.12, snow: 0.8, snowFall: 1.8, wind: 3, viewDist: 90 },
+  tanks: { sky: [0x1c232d, 0x252d38, 0x252d38], fog: 0x252d38, fogD: 0.021, hemi: [0x8294b0, 0x42444a, 0.86], sun: [0x8fa2c4, 0.18], exposure: 1.12, snow: 1.5, snowFall: 2.8, wind: 7, viewDist: 45 },
+  clear: { sky: [0x122038, 0x34496a, 0x44597a], fog: 0x3a4d68, fogD: 0.0013, hemi: [0x90a8ce, 0x3c4250, 0.72], sun: [0xc8daf8, 1.25], exposure: 1.16, snow: 0.12, snowFall: 0.8, wind: 0.6, viewDist: 90 },
+  dawn: { sky: [0x33496a, 0x8f9db4, 0xd8b99c], fog: 0x9aa6b8, fogD: 0.0028, hemi: [0xb4c3dc, 0x4a4a50, 0.8], sun: [0xffd2a4, 1.0], exposure: 1.05, snow: 0.1, snowFall: 0.7, wind: 0.4, viewDist: 80 },
+};
+for (const k in FWE) FWE[k].sky = FWE[k].sky.map((h) => new THREE.Color().setHex(h, THREE.LinearSRGBColorSpace).getHex(THREE.SRGBColorSpace)); /* the dome's shader puts its colours out as they are: written here as they should look */
+const _fwC = [new THREE.Color(), new THREE.Color()];
+function fwSky(S, to, dur = 4) {
+  const E = G.env, a = {}, tok = FW.skyTok = (FW.skyTok || 0) + 1, col = (x, y, k) => _fwC[0].set(x).lerp(_fwC[1].set(y), k), hx = (x, y, k) => col(x, y, k).getHex();
+  for (const k in to) a[k] = Array.isArray(to[k]) ? E[k].slice() : E[k]; const run = (k) => { if (FW.skyTok !== tok) return; const e = G.env;
+    e.sky = to.sky.map((c, i) => hx(a.sky[i], c, k)); skyMat.uniforms.top.value.set(e.sky[0]); skyMat.uniforms.mid.value.set(e.sky[1]); skyMat.uniforms.bot.value.set(e.sky[2]);
+    e.fog = hx(a.fog, to.fog, k); e.fogD = Math.exp(lerp(Math.log(a.fogD), Math.log(to.fogD), k)); scene.fog.color.set(e.fog); scene.fog.density = e.fogD; for (const s of [PS.add, PS.norm]) { s.mat.uniforms.fogColor.value.set(e.fog); s.mat.uniforms.fogDensity.value = e.fogD; }
+    e.hemi = [hx(a.hemi[0], to.hemi[0], k), hx(a.hemi[1], to.hemi[1], k), lerp(a.hemi[2], to.hemi[2], k)]; hemi.color.set(e.hemi[0]); hemi.groundColor.set(e.hemi[1]); FW.hemi = e.hemi[2] * 1.35; G.hemiBase = FW.hemi; G.hemiGround = hemi.groundColor.clone(); e.sun = [hx(a.sun[0], to.sun[0], k), lerp(a.sun[1], to.sun[1], k)]; sun.color.set(e.sun[0]); FW.sun = e.sun[1];
+    e.exposure = lerp(a.exposure, to.exposure, k); renderer.toneMappingExposure = e.exposure * 1.12; for (const q of ['snow', 'snowFall', 'wind']) e[q] = lerp(a[q], to[q], k); e.viewDist = to.viewDist; vmHemi.color.set(e.hemi[0]); vmHemi.intensity = 0.6 + e.hemi[2] * 1.4; vmDir.color.set(e.sun[0]); vmDir.intensity = 0.4 + e.sun[1] * 1.2; };
+  if (!dur) { run(1); return Promise.resolve(); } return S.tween(dur, run);
+}
+/* the drift that goes by in sheets while it blows */
+function fwDrift() { G.updaters.push((dt) => { const w = G.env.wind || 0; if (w < 2.5 || P.pos.x > 500 || FW.dark > 0.5 || (FW.sl && FW.sl.on)) return; if (Math.random() < dt * w * 1.5) { const a = P.yaw + rand(-1, 1), d = rand(5, 17), c = camera.position; particle({ x: c.x - Math.sin(a) * d - 5, y: Math.max(fwTop(c.x - Math.sin(a) * d, c.z - Math.cos(a) * d) + 0.6, c.y + rand(-0.6, 3.5)), z: c.z - Math.cos(a) * d, vx: w * rand(0.9, 1.5), vy: rand(-0.6, 0.3), vz: w * rand(-0.1, 0.35), life: rand(0.9, 1.5), size: rand(2.4, 4), size1: rand(5, 8), alpha: 0.1, color: [0.72, 0.77, 0.84], drag: 0.1 }); } }); }
+/* under a roof the sky's light goes: the dugout, the mine */
+function fwLight(S) { FW.hemi = G.env.hemi[2] * 1.35; FW.sun = G.env.sun[1]; let k = 0; G.updaters.push((dt) => { const p = P.pos, d = FW.dug, inn = p.x > 500 ? fwInMine(p.x, p.z) : d && p.x > d[0] - 1 && p.x < d[1] + 2.6 && p.z > d[2] - 1.0 && p.z < d[3] + 0.3 && p.y < -1.9 ? 1 : 0; k = damp(k, inn, 5, dt); FW.dark = k; hemi.intensity = lerp(FW.hemi, p.x > 500 ? 0.1 : 0.2, k); sun.intensity = FW.sun * (1 - k); }); }
+
+/* ================= the armour ================= */
+function fwTanks(S) {
+  const L = [], at = [[-3, -150], [15, -158], [-22, -165], [34, -170], [-41, -176], [52, -186]];
+  at.forEach(([x, z], i) => { const v = new Vehicle('tank', x, z, { armed: false, invuln: true, ghost: true, noMark: true, sway: false, yaw: Math.PI, noDetour: true }); v.pose = true; if (v.col) { removeCollider(v.col); v.col = null; } v.m.root.rotation.order = 'YXZ'; const T = { v, i, x, z, yaw: Math.PI, sp: 0, want: 0, yr: 0, yw: 0, ty: 0, tto: 0, el: 0, kick: 0, y: fwTop(x, z), p: 0, r: 0, on: true, lamps: [] };
+    const m = FW.lampM || (FW.lampM = new THREE.SpriteMaterial({ map: GLOWTEX || (glow(0, -90, 0), GLOWTEX), color: 0xfff0cc, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false })); (G.noAO = G.noAO || []); for (const s of [-1, 1]) for (const [sz, op] of [[1.0, 1], [5.2, 0.4]]) { const q = new THREE.Sprite(m.clone()); q.material.opacity = 0; q.userData.op = op; q.scale.setScalar(sz); q.position.set(s * 1.02, 1.28, -3.35); v.m.root.add(q); G.noAO.push(q); T.lamps.push(q); }
+    L.push(T); });
+  { const f = { x: 0, y: 1, z: 0, c: 0xffe2b8, I: 16, r: 17 }; FW.fix.push(f); G.updaters.push(() => { if (FW.tanks !== L) return true; let b = null, d = 24; for (const T of L) { if (T.gone || T.tossed || !T.lit) continue; const q = Math.hypot(T.x - P.pos.x, T.z - P.pos.z); if (q < d) { d = q; b = T; } } if (b) { const p = b.v.m.root.localToWorld(FW._l ? FW._l.set(0, 0.75, -4.3) : (FW._l = v3(0, 0.75, -4.3))); f.x = p.x; f.y = p.y; f.z = p.z; } else f.x = 9999; }); } /* what its lamps throw back off the snow lights the trench as it comes */
+  FW.tanks = L; for (const T of L) fwTankTick(T, 0.016); G.updaters.push((dt) => { if (FW.tanks !== L) return true; for (const T of L) if (!T.gone) fwTankTick(T, dt); fwShake(dt); });
+  return L;
+}
+function fwTankTick(T, dt) {
+  const m = T.v.m, r = m.root, far = Math.hypot(P.pos.x - T.x, P.pos.z - T.z);
+  if (!T.tossed) {
+    T.sp += clamp(T.want - T.sp, -2.2 * dt, 0.9 * dt); T.yr += clamp(T.yw - T.yr, -0.7 * dt, 0.7 * dt); T.yaw += T.yr * dt; const fx = -Math.sin(T.yaw), fz = -Math.cos(T.yaw); T.x += fx * T.sp * dt; T.z += fz * T.sp * dt;
+    const h = (a, b) => fwTop(T.x + fx * a - fz * b, T.z + fz * a + fx * b) - (FW.t && fwGround(T.x + fx * a - fz * b, T.z + fz * a + fx * b) < -1 ? 0.34 : 0), f = h(2.4, 0), b = h(-2.4, 0), a1 = h(0, -1.5), b1 = h(0, 1.5), c = h(0, 0), y = Math.max((f + b) / 2, c - 0.05);
+    T.y = damp(T.y, y, 9, dt); T.p = damp(T.p, Math.atan2(f - b, 4.8) + clamp((T.want - T.sp) * 0.03, -0.05, 0.05), 5, dt); T.r = damp(T.r, Math.atan2(b1 - a1, 3) * -1, 5, dt); const j = Math.min(1, (Math.abs(T.sp) + Math.abs(T.yr) * 4) / 2.4);
+    r.position.set(T.x, T.y + Math.abs(Math.sin(G.time * 21 + T.i)) * 0.018 * j, T.z); r.rotation.set(T.p + Math.sin(G.time * 27 + T.i) * 0.004 * j, T.yaw, T.r + Math.sin(G.time * 19) * 0.003 * j);
+    for (const w of m.wheels || []) if (w && w.rotation) w.rotation.x -= T.sp * dt / 0.4;
+    { const d = angDiff(T.ty, T.tto); T.tr = damp(T.tr || 0, clamp(d * 1.4, -0.55, 0.55), 3, dt); T.ty += T.tr * dt; m.turret.rotation.y = T.ty; } T.kick = Math.max(0, T.kick - dt); if (m.tube) m.tube.position.z = 0.42 * smooth(clamp(T.kick / 0.5, 0, 1)); m.barrel.rotation.x = damp(m.barrel.rotation.x, T.el, 2, dt);
+    if (j > 0.2 && far < 70 && Math.random() < dt * 26 * j) for (const s of [-1, 1]) { const q = r.localToWorld(v3(s * 1.45, 0.2, rand(1.5, 3.2))); particle({ x: q.x, y: q.y, z: q.z, vx: rand(-1, 1) - fx * 1.5, vy: rand(0.6, 2.2), vz: rand(-1, 1) - fz * 1.5, life: rand(0.9, 1.9), size: 0.5, size1: 2.2, alpha: 0.34, color: [0.62, 0.66, 0.72], drag: 1.8 }); }
+    if (Math.random() < dt * 7) { const q = r.localToWorld(v3(-1.7, 1.25, 1.8)); particle({ x: q.x, y: q.y, z: q.z, vx: -1.4, vy: rand(0.6, 1.4), vz: rand(-0.4, 0.4), life: 2.2, size: 0.5, size1: 2.6, alpha: 0.4, color: [0.07, 0.07, 0.075], drag: 1.2 }); }
+    { const k = clamp((T.lit || 0), 0, 1); for (const q of T.lamps) { const fr = (camera.position.x - T.x) * fx + (camera.position.z - T.z) * fz, face = clamp(fr / Math.max(6, far) * 1.5, 0, 1); q.material.opacity = k * q.userData.op * face * Math.exp(-far * scene.fog.density * 0.42); } }
+  }
+  T.v.pos.copy(r.position); T.v.yaw = T.yaw; T.v.cs = T.sp;
+}
+/* what a tank does to the ground near it: the closer, the more; the walls let go of their dirt */
+function fwShake(dt) {
+  let k = 0, w = null; for (const T of FW.tanks) { if (T.gone || T.tossed) continue; const d = Math.hypot(P.pos.x - T.x, P.pos.z - T.z), q = clamp(1 - d / 34, 0, 1) * Math.min(1, 0.25 + Math.abs(T.sp) * 0.4 + Math.abs(T.yr) * 1.6); if (q > k) { k = q; w = T; } } k = Math.max(k, FW.quake || 0); FW.near = k;
+  if (k > 0.02 && !P.ride) G.shake = Math.max(G.shake, k * k * 0.55 + 0.03 * k);
+  if (Math.random() < dt * 34 * k) { const s = pick(FW.wallAt || (FW.wallAt = FW.bits.filter((e) => e.y < 0.2 && e.y > -0.9))); if (s) { let e = s; for (let i = 0; i < 40; i++) { const q = pick(FW.wallAt); if (Math.hypot(q.x - P.pos.x, q.z - P.pos.z) < Math.hypot(e.x - P.pos.x, e.z - P.pos.z)) e = q; } fwDirt(e.x, rand(-0.6, 0.1), e.z, 0.5 + k * 0.6); } } void w;
+}
+/* the gun: a white flash that lights the whole field, the crack, and what it hits gone */
+function fwFire(T, at, o = {}) {
+  const m = T.v.m, mz = m.muzzle.getWorldPosition(v3()), d = v3().subVectors(at, mz).normalize(), k = P.pos.distanceTo(mz); T.kick = 0.5; FX.muzzle(mz, d, 5); flashLight(mz, 0xffc080, 260, 110, 0.18); SFX.shot('cannon', mz); tracer(mz, at, [1, 0.75, 0.4], 700); G.shake = Math.max(G.shake, clamp(1.4 - k * 0.022, 0.25, 1.2));
+  for (let i = 0; i < 26; i++) particle({ x: mz.x, y: mz.y, z: mz.z, vx: d.x * rand(3, 13) + rand(-4, 4), vy: rand(-0.5, 2), vz: d.z * rand(3, 13) + rand(-4, 4), life: rand(0.9, 2.4), size: 1, size1: 4.6, alpha: 0.42, color: [0.66, 0.64, 0.62], drag: 2.2 });
+  for (let i = 0; i < 16; i++) { const a = rand(0, TAU), q = rand(1, 5); particle({ x: T.x + d.x * 5 + Math.cos(a) * q, y: T.y + 0.2, z: T.z + d.z * 5 + Math.sin(a) * q, vx: Math.cos(a) * 5, vy: rand(1, 3), vz: Math.sin(a) * 5, life: rand(0.8, 1.6), size: 1, size1: 3.6, alpha: 0.4, color: [0.74, 0.78, 0.84], drag: 2.4 }); }
+  setGameTimeout(() => { explode(at.clone(), { size: o.size ?? 4, radius: 5, dmg: 0, vdmg: 0, noPlayer: true }); SFX.explosion(at, 2.2); flashLight(at, 0xffa050, 160, 60, 0.35); G.shake = Math.max(G.shake, clamp(1.7 - P.pos.distanceTo(at) * 0.06, 0.1, 1.4)); if (o.hit) o.hit(); }, k > 0 ? 0.05 : 0);
+}
+/* the post goes: logs and bags into the air */
+function fwNestGone() {
+  const N = FW.nest; if (!N || !N.visible) return; N.visible = false; for (const c of FW.nestCol) removeCollider(c); const at = FW.nestAt, L = [], g = new THREE.CylinderGeometry(0.12, 0.12, 1, 8), B = fwBagGeo(); for (let i = 0; i < 34; i++) { const log = i < 12, m = new THREE.Mesh(log ? g : B, log ? MATS.fwWoodD : fwBagMat()); if (log) m.scale.y = rand(0.8, 3.2); m.position.set(at.x + rand(-1.8, 1.8), at.y + rand(-0.4, 0.7), at.z + rand(-1.5, 1.2)); m.castShadow = true; G.world.add(m); L.push({ m, v: v3(rand(-6, 6), rand(4, 13), rand(0, 9)), w: v3(rand(-9, 9), rand(-9, 9), rand(-9, 9)) }); }
+  let t = 0; G.updaters.push((dt) => { t += dt; for (const e of L) { if (e.d) continue; e.v.y -= 9.8 * dt; e.m.position.addScaledVector(e.v, dt); e.m.rotation.x += e.w.x * dt; e.m.rotation.z += e.w.z * dt; const y = G.groundAt(e.m.position.x, e.m.position.z) + 0.1; if (e.m.position.y < y) { e.m.position.y = y; if (e.v.y < -3) { e.v.y *= -0.25; e.v.x *= 0.5; e.v.z *= 0.5; e.w.multiplyScalar(0.4); } else e.d = true; } } return t > 6; });
+  for (let i = 0; i < 60; i++) fwDirt(at.x + rand(-2, 2), at.y + rand(-0.5, 1), at.z + rand(-1.5, 1.5), 3); addEmitter(at.clone(), 'fire', 0.8, 14, 40); addEmitter(at.clone().add(v3(0, 0.6, 0)), 'smoke', 1.2, 4, 60);
 }
 
-/* ========== MISSION 5 「철의 겨울」 ========== */
+/* ================= the mountain comes down ================= */
+const SLD = { crown: -334, z0: -215, z1: 205 };
+const SL_NOISE = `float sh(vec3 p) { p = fract(p * vec3(0.1031, 0.1137, 0.0971) + 0.11); p += dot(p, p.yzx + 19.19); return fract((p.x + p.y) * p.z * 5.31 + p.x); }
+float sn(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f); return mix(mix(mix(sh(i), sh(i + vec3(1, 0, 0)), f.x), mix(sh(i + vec3(0, 1, 0)), sh(i + vec3(1, 1, 0)), f.x), f.y), mix(mix(sh(i + vec3(0, 0, 1)), sh(i + vec3(1, 0, 1)), f.x), mix(sh(i + vec3(0, 1, 1)), sh(i + vec3(1, 1, 1)), f.x), f.y), f.z); }
+vec3 h3(vec3 p) { p = fract(p * vec3(0.1031, 0.1137, 0.0971) + 0.13); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
+/* a heap of puffs: w = how far up the nearest puff's dome this is (0 in the crease, 1 on top), xyz = the way out of its middle */
+vec4 pf(vec3 x) { vec3 i = floor(x), f = fract(x), v = vec3(0.0); float d = 9.0; for (int a = -1; a <= 1; a++) for (int b = -1; b <= 1; b++) for (int c = -1; c <= 1; c++) { vec3 g = vec3(float(a), float(b), float(c)), r = g + 0.15 + 0.7 * h3(i + g) - f; float q = dot(r, r); if (q < d) { d = q; v = r; } } float l = sqrt(d); return vec4(-v / max(l, 1e-4), sqrt(max(0.0, 1.0 - min(1.0, d * 0.95)))); }\n`;
+/* the powder: one sheet rolled over itself, foot to crown to the back; where its foot stands on the ground is worked out here for every column
+   (aB: front x, ground y, height, z) and the billows are the shader's */
+function fwCloud() {
+  const U = 150, V = 44, n = (U + 1) * (V + 1), g = new THREE.BufferGeometry(), uv = new Float32Array(n * 2), b = new THREE.BufferAttribute(new Float32Array(n * 4), 4), ix = []; b.setUsage(THREE.DynamicDrawUsage);
+  for (let i = 0; i <= U; i++) for (let j = 0; j <= V; j++) { const q = i * (V + 1) + j; uv[q * 2] = i / U; uv[q * 2 + 1] = j / V; if (i < U && j < V) ix.push(q, q + 1, q + V + 1, q + 1, q + V + 2, q + V + 1); }
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g.setAttribute('aB', b); g.setIndex(ix);
+  const m = MATS.fwCloud || (MATS.fwCloud = new THREE.ShaderMaterial({ side: THREE.DoubleSide, transparent: true, depthWrite: false, fog: false, uniforms: { uT: { value: 0 }, uFog: { value: new THREE.Color() }, uFd: { value: 0 }, uSun: { value: v3(0.5, 0.6, 0.35).normalize() }, uLit: { value: new THREE.Color() }, uShade: { value: new THREE.Color() }, uA: { value: 1 } },
+    vertexShader: `${SL_NOISE} attribute vec4 aB; uniform float uT; varying vec3 vW, vL; varying vec2 vU; varying float vB;
+      void main() { float v = uv.y, H = aB.z; vec2 a0 = vec2(0.0, -0.06), a1 = vec2(0.03, 0.22), a2 = vec2(-0.14, 0.60), a3 = vec2(-0.62, 0.84), a4 = vec2(-2.6, 0.74); float s = v * 4.0; vec2 q; if (s < 1.0) q = mix(a0, a1, s * s * (3.0 - 2.0 * s)); else if (s < 2.0) { s -= 1.0; q = mix(a1, a2, mix(s, s * s * (3.0 - 2.0 * s), 0.4)); } else if (s < 3.0) q = mix(a2, a3, s - 2.0); else q = mix(a3, a4, s - 3.0);
+        vec2 nn = normalize(v < 0.5 ? vec2(1.0, 0.2) : v < 0.75 ? vec2(0.6, 0.8) : vec2(0.1, 1.0)); vec3 o = vec3(q.x * H, q.y * H, aB.w), p = vec3(o.z, o.y - uT * 6.0, o.x * 0.8 + uT * 3.2); float A = sn(p * 0.032), B = sn(p * 0.085 + 7.3), k = smoothstep(0.0, 0.22, v), am = H / 82.0; vB = A * 0.55 + B * 0.45;
+        vec3 w = vec3(aB.x + o.x, aB.y + o.y, o.z); w.xy += nn * ((A - 0.6) * 13.0 + (B - 0.5) * 5.0) * am * k;
+        vL = vec3(w.z, w.y - aB.y, w.x - aB.x); vW = w; vU = uv; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
+    fragmentShader: `${SL_NOISE} uniform float uT, uFd, uA; uniform vec3 uFog, uSun, uLit, uShade; varying vec3 vW, vL; varying vec2 vU; varying float vB;
+      void main() { float d = distance(cameraPosition, vW); vec3 p = vec3(vL.x, vL.y - uT * 6.0, vL.z * 0.8 + uT * 3.2); float h = sn(p * 0.12) * 0.55 + sn(p * 0.29 + 4.0) * 0.3 + sn(p * 0.7 + 9.0) * 0.15; float k = smoothstep(0.15, 0.85, vB * 0.55 + h * 0.45), up = smoothstep(0.0, 0.8, vU.y);
+        vec3 c = mix(uShade, uLit, k * (0.35 + 0.5 * up)); float f = 1.0 - exp(-uFd * uFd * d * d), hz = 1.0 - exp(-d * 0.0011); c = mix(mix(c, mix(uShade, uLit, 0.35), hz * 0.55), uFog, f);
+        float a = smoothstep(0.02, 0.16, vU.y + (h - 0.5) * 0.08) * (1.0 - smoothstep(0.60, 0.95, vU.y + (h - 0.5) * 0.3)) * smoothstep(0.0, 0.05, vU.x) * smoothstep(1.0, 0.95, vU.x) * uA; if (a < 0.02) discard; gl_FragColor = vec4(c, a); }` }));
+  const M = new THREE.Mesh(g, m); M.frustumCulled = false; M.renderOrder = 3; M.userData.noMerge = true; M.visible = false; G.world.add(M); (G.noAO = G.noAO || []).push(M); return { M, b, U, V, m };
+}
+/* one puff, four ways: a heap of round heads seen from the front. rg the way its surface faces, b how deep in a crease, a how thick */
+function fwPuffTex() { return TX.fwPuff || (TX.fwPuff = fixedDice('fwPuff', () => {
+  const N = 160, W = N * 2, D = new Uint8Array(W * W * 4), H = new Float32Array(N * N); for (let k = 0; k < 4; k++) { const B = [[0, 0, 0.52]]; for (let i = 0; i < 46; i++) { const a = rand(0, TAU), r = Math.sqrt(rnd()) * 0.62, s = lerp(0.3, 0.13, r / 0.62) * rand(0.7, 1.25); B.push([Math.cos(a) * r, Math.sin(a) * r, s]); }
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i + 0.5) / N * 2 - 1, y = (j + 0.5) / N * 2 - 1, wx = x + (rgN(x * 5 + k * 9, y * 5) - 0.5) * 0.13, wy = y + (rgN(x * 5 + 40, y * 5 + k * 9) - 0.5) * 0.13; let e = 0; for (const [bx, by, r] of B) { const q = ((wx - bx) ** 2 + (wy - by) ** 2) / (r * r); if (q < 1) { const base = 0.34 * (1 - (bx * bx + by * by) / 0.5); e += Math.exp(9 * (base + r * 0.95 * Math.sqrt(1 - q))) - 1; } } H[j * N + i] = Math.log(1 + e) / 9 * (0.97 + 0.06 * rgN(x * 9 + k * 5, y * 9)); }
+    const at = (i, j) => H[clamp(j, 0, N - 1) * N + clamp(i, 0, N - 1)]; for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const h = at(i, j), gx = (at(i + 2, j) - at(i - 2, j)) * N / 8, gy = (at(i, j + 2) - at(i, j - 2)) * N / 8, l = Math.hypot(gx, gy, 1.0), rr = Math.hypot((i + 0.5) / N * 2 - 1, (j + 0.5) / N * 2 - 1); let av = 0; for (const [u, v] of [[7, 0], [-7, 0], [0, 7], [0, -7], [5, 5], [-5, 5], [5, -5], [-5, -5]]) av += at(i + u, j + v); const o = (((k >> 1) * N + j) * W + (k & 1) * N + i) * 4; D[o] = (-gx / l * 0.5 + 0.5) * 255; D[o + 1] = (-gy / l * 0.5 + 0.5) * 255; D[o + 2] = clamp(0.62 + (h - av / 8) * 6, 0, 1) * 255; D[o + 3] = smooth(clamp(h / 0.34, 0, 1)) * (1 - smooth(clamp((rr - 0.72) / 0.26, 0, 1))) * 255; } }
+  const t = new THREE.DataTexture(D, W, W); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t; })); }
+/* where the sheet is, v up its face (the same line as the shader's) */
+const FW_PRO = [[0.02, -0.02], [0.14, 0.24], [-0.03, 0.66], [-0.55, 0.92], [-2.0, 0.84]]; function fwPro(v) { const s = Math.min(3.999, v * 4), i = s | 0, f = s - i; return [lerp(FW_PRO[i][0], FW_PRO[i + 1][0], f), lerp(FW_PRO[i][1], FW_PRO[i + 1][1], f)]; }
+/* the powder itself: hundreds of puffs boiling up the face, over the crown and away. Each keeps its own place along the valley */
+function fwPuffs(U) {
+  const n = 940, g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(2, 2); g.index = pl.index; g.setAttribute('position', pl.attributes.position); g.setAttribute('uv', pl.attributes.uv); const p = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4), q = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4); p.setUsage(THREE.DynamicDrawUsage); q.setUsage(THREE.DynamicDrawUsage); g.setAttribute('iP', p); g.setAttribute('iQ', q); g.instanceCount = 0;
+  const m = MATS.fwPuff || (MATS.fwPuff = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { ...U, uMap: { value: fwPuffTex() } },
+    vertexShader: `attribute vec4 iP, iQ; varying vec2 vT; varying vec3 vR, vUp, vF; varying float vA, vH, vD; void main() { vec3 f = normalize(cameraPosition - iP.xyz), r = normalize(cross(vec3(0.0, 1.0, 0.0), f)), u = cross(f, r); float c = cos(iQ.x), s = sin(iQ.x); vec3 R = r * c + u * s, V = u * c - r * s; vR = R; vUp = V; vF = f; vA = iQ.z; vH = iQ.w; float k = floor(iQ.y + 0.5); vT = (uv * 0.98 + 0.01 + vec2(mod(k, 2.0), floor(k * 0.5))) * 0.5; vec3 w = iP.xyz + (R * position.x + V * position.y) * iP.w; vD = distance(cameraPosition, w); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
+    fragmentShader: `uniform sampler2D uMap; uniform vec3 uFog, uSun, uLit, uShade; uniform float uFd, uA; varying vec2 vT; varying vec3 vR, vUp, vF; varying float vA, vH, vD; void main() { vec4 t = texture2D(uMap, vT); float a = t.a * vA * uA * smoothstep(3.0, 16.0, vD); if (a < 0.01) discard; vec2 e = t.rg * 2.0 - 1.0; vec3 n = normalize(vR * e.x + vUp * e.y + vF * sqrt(max(0.05, 1.0 - dot(e, e)))); float l = smoothstep(-0.5, 0.95, dot(n, uSun)), cr = smoothstep(0.25, 0.75, t.b); vec3 c = mix(uShade * (0.78 + 0.3 * (n.y * 0.5 + 0.5)), uLit, l * (0.4 + 0.6 * cr) * (0.5 + 0.5 * vH)); c *= 0.84 + 0.16 * cr; float f = 1.0 - exp(-uFd * uFd * vD * vD), hz = 1.0 - exp(-vD * 0.0011); gl_FragColor = vec4(mix(mix(c, mix(uShade, uLit, 0.35), hz * 0.55), uFog, f), a); }` }));
+  const M = new THREE.Mesh(g, m); M.frustumCulled = false; M.renderOrder = 4; M.userData.noMerge = true; M.visible = false; G.world.add(M); (G.noAO = G.noAO || []).push(M);
+  const L = Array.from({ length: n }, (_, i) => { const near = i < 560; return { near, W: near ? 250 : 760, z: Math.random(), v: Math.random(), r: rand(0.028, 0.06) * (near ? 1 : 0.7), s: near ? rand(0.085, 0.2) : rand(0.2, 0.36), a: rand(0, TAU), w: rand(-0.35, 0.35), k: randi(0, 3), out: Math.random() }; });
+  return { M, tick(dt, H, t, on) { const P4 = p.array, Q4 = q.array, zc = P.pos.z, cx = camera.position.x, cy = camera.position.y, cz = camera.position.z, lim = SET.quality === 'low' ? 0.4 : SET.quality === 'medium' ? 0.66 : 1; M.visible = on; if (!on) return; const O = [];
+    for (let i = 0; i < n; i++) { const e = L[i]; if ((i % 100) / 100 >= lim) continue; e.v += dt * e.r; if (e.v > 1) { e.v = 0; e.z = Math.random(); e.a = rand(0, TAU); } e.a += e.w * dt; const w = (e.z - zc / e.W) % 1, dz = ((w + 1.5) % 1 - 0.5) * e.W, z = zc + dz, edge = clamp((z - SLD.z0 + 70) / 90, 0, 1) * clamp((SLD.z1 + 120 - z) / 90, 0, 1); if (edge <= 0.02) continue; const h = H * (0.72 + 0.56 * rgN(z / 58 + 20, t * 0.12)) * (0.25 + 0.75 * edge), x0 = fwFront(z), [px, py] = fwPro(e.v * 0.92), gy = fwTop(x0, z), size = h * e.s * (0.72 + 0.6 * Math.sin(Math.min(1, e.v * 1.25) * Math.PI * 0.6)), x = x0 + px * h + (e.out - 0.45) * h * 0.13, y = gy + py * h + (e.out - 0.4) * h * 0.09 + size * 0.2; O.push({ x, y, z, s: size * (lim < 1 ? 1.2 : 1), a: e.a, k: e.k, al: 0.94 * Math.min(1, 0.25 + e.v * 9) * Math.min(1, (1 - e.v) * 3.4) * Math.min(1, (e.W * 0.5 - Math.abs(dz)) / (e.W * 0.12)), h: clamp(py * 1.05 + 0.12 + e.out * 0.2, 0, 1), d: (x - cx) ** 2 + (y - cy) ** 2 + (z - cz) ** 2 }); }
+    O.sort((a, b) => b.d - a.d); O.forEach((o, i) => { const j = i * 4; P4[j] = o.x; P4[j + 1] = o.y; P4[j + 2] = o.z; P4[j + 3] = o.s; Q4[j] = o.a; Q4[j + 1] = o.k; Q4[j + 2] = o.al; Q4[j + 3] = o.h; }); g.instanceCount = O.length; p.needsUpdate = q.needsUpdate = true; } };
+}
+/* blocks of the slab: as they lie before it goes, their tops are the snow itself */
+function fwSlab() {
+  const L = [], sz = 9.4; fixedDice('fwSlab', () => { for (let x = SLD.crown + 4; x < -170; x += sz) for (let z = SLD.z0; z < SLD.z1; z += sz) { const jx = x + rand(-1.4, 1.4), jz = z + rand(-1.4, 1.4); L.push({ x0: jx, z: jz, x: jx, sx: rand(0.8, 1.06), sz: rand(0.8, 1.06), d: Math.abs(z + 10) / 190 + (jx - SLD.crown) / 900 + rand(0, 0.25), a: rand(5.4, 7.6), w: rand(-1, 1), w2: rand(-1, 1), t: 0 }); } });
+  const g = new THREE.BoxGeometry(sz, 3.2, sz, 3, 1, 3), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const h = pfDice(p.getX(i), p.getZ(i), p.getY(i)); p.setXYZ(i, p.getX(i) * (0.93 + 0.1 * h), p.getY(i) + (h - 0.5) * 0.5, p.getZ(i) * (0.93 + 0.1 * (1 - h))); } g.computeVertexNormals();
+  const I = new THREE.InstancedMesh(g, MATS.fwBlock || (MATS.fwBlock = new THREE.MeshStandardMaterial({ map: tex('snow'), color: 0xdfe6f0, roughness: 1 })), L.length); I.castShadow = false; I.frustumCulled = false; I.visible = false; I.userData.noMerge = true; G.world.add(I); for (const e of L) e.y = fwHill(e.x, e.z);
+  /* the crown: the wall the slab leaves behind, a blue-black line along the ridge */
+  const q = [], ix = []; let n = 0; for (let z = SLD.z0 - 6; z <= SLD.z1 + 6; z += 5) { const x = SLD.crown + (rgN(z / 13, 4) - 0.5) * 7, y = FW.coarse(x, z), e = smooth(clamp(Math.min(z - SLD.z0 + 6, SLD.z1 + 6 - z) / 40, 0, 1)); q.push(x, y + 1.1, z, x + 2.6 * e + 0.2, y + 1.1 - 6.5 * e, z); if (n) ix.push(n * 2 - 2, n * 2 - 1, n * 2, n * 2, n * 2 - 1, n * 2 + 1); n++; } const cg = new THREE.BufferGeometry(); cg.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); cg.setIndex(ix); cg.computeVertexNormals(); const C = new THREE.Mesh(cg, MATS.fwCrown || (MATS.fwCrown = new THREE.MeshBasicMaterial({ color: 0x131d2e, side: THREE.DoubleSide }))); C.visible = false; C.frustumCulled = false; C.userData.noMerge = true; G.world.add(C);
+  return { I, L, C, sz };
+}
+/* the lumps that run ahead of it along the ground */
+function fwLumps() { const g = new THREE.IcosahedronGeometry(1, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const h = 0.75 + 0.4 * rgN(p.getX(i) * 2.2 + 9, p.getZ(i) * 2.2 + p.getY(i) * 3.1); p.setXYZ(i, p.getX(i) * h, p.getY(i) * h, p.getZ(i) * h); } g.computeVertexNormals(); const I = new THREE.InstancedMesh(g, MATS.fwLump || (MATS.fwLump = new THREE.MeshStandardMaterial({ map: tex('snow'), color: 0xe6ecf4, roughness: 1, emissive: 0x4e5a70 })), 150); I.frustumCulled = false; I.visible = false; I.userData.noMerge = true; G.world.add(I); return { I, L: Array.from({ length: 150 }, () => ({ u: Math.random(), a: rand(1, 9), s: Math.pow(Math.random(), 2) * 1.9 + 0.25, h: rand(0.4, 2.4), f: rand(0.6, 1.4), p: rand(0, 6) })) }; }
+function fwSlideMake() { const cloud = fwCloud(); FW.sl = { cloud, puffs: fwPuffs(cloud.m.uniforms), slab: fwSlab(), lumps: fwLumps(), on: false, t: 0, K: 0, X: -330, H: 6, grow: 0 }; }
+/* where its foot is on the line z */
+function fwFront(z) { const s = FW.sl; return Math.min(128, s.X + (P.pos.z - z) * 0.3 + (rgN(z / 41 + 3, s.t * 0.16) - 0.5) * 34 + (rgN(z / 13, s.t * 0.4 + 7) - 0.5) * 11); }
+/* the crack, then all of it. o.prog(): 0..1 how far we have got; it is on us at 1 */
+function fwSlideGo(S, o) {
+  const s = FW.sl, c = s.cloud, q = v3(), tok = G.token; s.on = true; s.t = 0; s.K = 0; s.slab.I.visible = s.slab.C.visible = true; c.M.visible = true; c.m.uniforms.uA.value = 0; s.X = SLD.crown + 60; let snd = 0;
+  const lit = c.m.uniforms.uLit.value, sh = c.m.uniforms.uShade.value; lit.setRGB(0.74, 0.81, 0.94); sh.setRGB(0.30, 0.36, 0.49);
+  G.updaters.push((dt) => { if (G.token !== tok || !s.on) return true; s.t += dt; const t = s.t, run = t - (o.hold ?? 2.2);
+    if (run > 0) { const p = o.prog(); s.K += dt / (o.sec || 25) * clamp(1 + (p - s.K) * 2.2, 0.82, 1.7); if (o.cap) s.K = Math.min(s.K, o.cap()); } const K = s.K, gap = 292 * Math.pow(Math.max(0, 1 - K), 1.7) + 4.5 - Math.max(0, K - 1) * 60; s.X = Math.max(s.X, P.pos.x - gap); s.gap = P.pos.x - fwFront(P.pos.z);
+    s.H = damp(s.H, run < 0 ? 6 : 14 + 68 * smooth(clamp(run / 11, 0, 1)), 1.6, dt); const U = c.m.uniforms; U.uT.value = t; U.uA.value = smooth(clamp((run + 0.4) / 2.2, 0, 1)); U.uFog.value.copy(scene.fog.color); U.uFd.value = scene.fog.density;
+    /* the sheet's columns, denser where we are */
+    { const A = c.b.array, zc = P.pos.z; for (let i = 0; i <= c.U; i++) { const u = i / c.U * 2 - 1, z = zc + Math.sign(u) * (Math.abs(u) * 60 + Math.pow(Math.abs(u), 2.4) * 250), x = fwFront(z), edge = clamp((z - SLD.z0 + 70) / 90, 0, 1) * clamp((SLD.z1 + 120 - z) / 90, 0, 1), H = s.H * (0.72 + 0.56 * rgN(z / 58 + 20, t * 0.12)) * (0.25 + 0.75 * edge), y = fwTop(x, z) - 0.6; for (let j = 0; j <= c.V; j++) { const k = (i * (c.V + 1) + j) * 4; A[k] = x; A[k + 1] = y; A[k + 2] = H; A[k + 3] = z; } } c.b.needsUpdate = true; }
+    s.puffs.tick(dt, s.H, t, run > -0.3);
+    /* the slab: each block breaks loose, slides, tips, is swallowed */
+    { const B = s.slab; for (let i = 0; i < B.L.length; i++) { const e = B.L[i], tt = t - 0.5 - e.d; if (e.off) continue; let dx = 0; if (tt > 0) dx = Math.min(tt, 5) * Math.min(tt, 5) * 0.5 * e.a * 0.62 + Math.max(0, tt - 5) * 18; e.x = e.x0 + dx; e.y = FW.coarse(e.x, e.z); const k = clamp(tt / 5, 0, 1), sl = Math.atan2(FW.coarse(e.x + 4, e.z) - FW.coarse(e.x - 4, e.z), 8), kk = tt < 0 ? clamp(1 + (tt + 0.5) * 2, 0, 1) : 1; _fwO.position.set(e.x, e.y - 1.15 + k * 0.6 + (tt > 0 ? Math.sin(tt * 5 + e.w * 9) * 0.5 * k : 0), e.z); _fwO.rotation.set(e.w * k * 0.7, e.w2 * k * 0.8, sl + e.w2 * k * 0.6, 'YXZ'); _fwO.scale.set(e.sx * kk * (1 - 0.35 * k), 1, e.sz * kk * (1 - 0.35 * k)); if (tt > 7 || e.x > s.X + 14) { e.off = true; _fwO.scale.setScalar(0.0001); } _fwO.updateMatrix(); B.I.setMatrixAt(i, _fwO.matrix);
+        if (tt > 0 && tt < 6 && Math.random() < dt * 0.5) particle({ x: e.x, y: e.y + 3, z: e.z, vx: rand(4, 16), vy: rand(2, 7), vz: rand(-3, 3), life: rand(2, 4), size: 13, size1: 34, alpha: 0.24, color: [0.6, 0.67, 0.8], drag: 0.7 }); } B.I.instanceMatrix.needsUpdate = true; }
+    /* the lumps at its foot */
+    { const B = s.lumps; B.I.visible = run > 7; if (B.I.visible) { B.L.forEach((e, i) => { const z = P.pos.z - 70 + e.u * 115, x = fwFront(z) + e.a * (0.6 + 0.4 * Math.sin(t * e.f + e.p)), h = Math.abs(Math.sin(t * 3.1 * e.f + e.p)) * e.h; _fwO.position.set(x, fwTop(x, z) + e.s * 0.5 + h, z); _fwO.rotation.set(e.p, e.p * 2, -t * 7 / (0.6 + e.s), 'YXZ'); _fwO.scale.setScalar(e.s); _fwO.updateMatrix(); B.I.setMatrixAt(i, _fwO.matrix); }); B.I.instanceMatrix.needsUpdate = true; } }
+    /* the wood goes down under it */
+    { const T = FW.trees; let n = 0; for (let i = 0; i < T.L.length; i++) { const e = T.L[i]; if (e.k >= 1 || (e.k === 0 && fwFront(e.z) + 5 < e.x)) continue; e.k = Math.min(1, e.k + dt * 2.2); fwTreePut(i); n++; } if (n) T.I.instanceMatrix.needsUpdate = true; }
+    /* loose powder off its face and over its crown, near enough to matter */
+    const g = Math.max(3, s.gap); if (run > 1) for (let i = 0; i < (run > 6 ? 2 : 1); i++) if (Math.random() < dt * 46) { const z = P.pos.z + rand(-90, 60), x = fwFront(z), y = fwTop(x, z), hh = Math.pow(Math.random(), 1.6) * s.H; particle({ x: x + rand(-2, 6), y: y + hh, z, vx: rand(7, 19), vy: rand(-1, 5), vz: rand(-4, 4), life: rand(1.3, 2.8), size: rand(4, 9), size1: rand(14, 24), alpha: 0.3, color: [0.62, 0.69, 0.82], drag: 0.8 }); }
+    if (run > 0 && g < 60 && Math.random() < dt * 40 * (1 - g / 60)) { q.copy(camera.position); particle({ x: q.x - rand(4, 12), y: q.y + rand(-1.5, 3), z: q.z + rand(-7, 9), vx: rand(16, 30), vy: rand(-1, 1), vz: rand(-2, 2), life: 0.9, size: rand(0.8, 2), size1: 5, alpha: 0.24, color: [0.8, 0.85, 0.92], drag: 0.4 }); }
+    /* it is felt before it is close, and pushes when it is */
+    const near = clamp(1 - s.gap / 240, 0, 1), k2 = run < 0 ? 0.1 : near; FW.quake = k2 * 0.6; G.shake = Math.max(G.shake, 0.06 + k2 * k2 * 0.62); if (s.gap < 45 && !P.ride && run > 0) P.vel.x += Math.sin(t * 2.6) * 6 * dt * (1 - s.gap / 45); G.env.wind = 0.6 + near * near * 26; G.env.snow = 0.12 + near * 1.2;
+    if ((snd -= dt) <= 0) { snd = 0.42; const pan = clamp((camera.position.x - s.X) > 0 ? Math.cos(P.yaw) * -0.8 : 0.3, -1, 1), v = run < 0 ? 0.3 : 0.45 + near * 1.05; noiseBurst({ dur: 1.7, f: 130 + near * 190, f2: 60, gain: v, att: 0.5, pan, brown: true, wet: 0.25 }); noiseBurst({ dur: 1.4, f: 420 + near * 900, f2: 260, type: 'bandpass', q: 0.5, gain: v * 0.34 * near, att: 0.45, pan, wet: 0.2 }); if (near > 0.55) tone({ dur: 1.4, f: 34, f2: 27, gain: 0.5 * near, att: 0.4, wet: 0.05 }); }
+    fwToss(dt); });
+}
+function fwSlideOff() { const s = FW.sl; if (!s) return; s.on = false; FW.quake = 0; s.puffs.M.visible = s.cloud.M.visible = s.slab.I.visible = s.slab.C.visible = s.lumps.I.visible = false; }
+/* sixty tonnes picked up: it rides the foot of the front, turning over, throwing its turret, and is gone under */
+function fwToss(dt) {
+  for (const T of FW.tanks || []) { if (T.gone) continue; const f = fwFront(T.z), r = T.v.m.root;
+    if (!T.tossed) { if (f + 5 < T.x) continue; T.tossed = true; T.tt = 0; T.v2 = v3(rand(10, 15), rand(6, 10), rand(-3, 4)); T.w2 = v3(rand(-1.4, 1.4), rand(-1.2, 1.2), -rand(2.2, 3.4)); T.q = r.quaternion.clone(); T.pp = r.position.clone(); for (const l of T.lamps) l.visible = false; const p = r.position.clone(); if (P.pos.distanceTo(p) < 110) { SFX.metal(p); SFX.explosion(p, 1.1); fwRumble(p, 2.2, 1.3); } T.stay = T.last ? 9 : rand(3.4, 5.4); for (let i = 0; i < 20; i++) particle({ x: p.x, y: p.y + rand(0, 3), z: p.z + rand(-4, 4), vx: rand(4, 18), vy: rand(4, 14), vz: rand(-7, 7), life: rand(1, 2.2), size: 2, size1: 8, alpha: 0.6, color: [0.72, 0.78, 0.88], drag: 1 }); }
+    T.tt += dt; const p = T.pp, v = T.v2, gy = fwTop(p.x, p.z) + 0.9, want = f + (T.tt < T.stay ? 7 + Math.sin(T.tt * 1.7 + T.i) * 3 : 7 - (T.tt - T.stay) * 12); v.x += clamp((want - p.x) * 2.4 - v.x * 0.6, -40, 40) * dt; v.y -= 13 * dt; p.addScaledVector(v, dt); if (p.y < gy) { p.y = gy; if (v.y < -3) { SFX.metal(p); if (P.pos.distanceTo(p) < 60) { fwRumble(p, 0.9, 1); G.shake = Math.max(G.shake, 0.5); } } v.y = T.tt < T.stay ? rand(4.5, 8) : 0; T.w2.z = -rand(1.8, 3.6); T.w2.x = rand(-1, 1); v.z = rand(-3, 3); for (let i = 0; i < 9; i++) particle({ x: p.x + rand(-2, 2), y: gy, z: p.z + rand(-3, 3), vx: rand(0, 12), vy: rand(3, 10), vz: rand(-5, 5), life: rand(0.8, 1.7), size: 1.4, size1: 6, alpha: 0.55, color: [0.75, 0.8, 0.9], drag: 1.2 }); }
+    { const dq = new THREE.Quaternion().setFromEuler(new THREE.Euler(T.w2.x * dt, T.w2.y * dt, T.w2.z * dt)); T.q.premultiply(dq); r.position.copy(p).addScaledVector(v3(0, 1, 0).applyQuaternion(T.q), -1.1); r.quaternion.copy(T.q); T.v.m.turret.rotation.y += dt * 1.6; T.x = p.x; T.z = p.z; } T.v.pos.copy(p); if (T.tt > T.stay + 1.4) { T.gone = true; r.visible = false; } }
+}
+
+/* ================= 「철의 겨울」: inside the hill =================
+   The old gallery the snow drove us into, a kilometre from nowhere: a second place in the same world, 700 m east of the pass. Cut by hand: the
+   plan is a grid of 1 m tiles, walls and roof one rough skin (every corner moved by where it is, so nothing gapes). South end choked with snow,
+   north end the far side of the mountain at first light.
+   fwCarry: 강태현 on our back: his arms over our shoulders, his pistol beside our ear, his eyes for what we have not seen yet. */
+const FM = { x0: 690, z0: -96, n: 60, m: 120, H: 3.3, hall: [718, 742, -48, -22], exit: [730, -92], nest: [728, -131], lz: [716, -186] };
+const fwMineOpen = (x, z) => { const a = Math.floor(x) + 0.5, b = Math.floor(z) + 0.5, j = Math.round((rgN(a / 5, b / 5) - 0.5) * 1.6); if (b > -26 - 0.1 && b < 13 && a > 698 + (j > 0 ? 0 : 0) && a < 702) return 1; if (b > -27 && b < -23 && a > 698 && a < 722) return 1; if (a > 720 && a < 740 && b > -47 && b < -23) return 2; if (a > 728 && a < 732 && b > -93 && b < -46) return 1; if (a > 732 && a < 736 && b > -75 && b < -70) return 1; if (a > 694 && a < 699 && b > -14 && b < -10) return 1; return 0; };
+function fwInMine(x, z) { return z > -93 ? clamp((z + 95) / 12, 0, 1) : 0; }
+let FM_LY = null;
+function fwMineHill(x, z) { /* the landing ground is level */ if (FM_LY === null) FM_LY = fwMineHill0(FM.lz[0], FM.lz[1]); const y = fwMineHill0(x, z), d = Math.hypot(x - FM.lz[0], z - FM.lz[1] - 3); return d > 30 ? y : lerp(FM_LY, y, smooth(clamp((d - 14) / 16, 0, 1))); }
+function fwMineHill0(x, z) {
+  const d = Math.hypot(x - 730, z + 40), m = smooth(clamp((z + 96) / 60, 0, 1)); let y = m * (46 + (fwR(x / 40, z / 40) - 0.5) * 26) + smooth(clamp((z + 93) / 7, 0, 1)) * 9;
+  const v = clamp((-z - 92) / 120, 0, 1), ax = Math.abs(x - 726 + Math.sin(z / 50) * 8); y -= smooth(v) * 7; y += smooth(clamp((ax - 26) / 90, 0, 1)) * 58 * (1 - m * 0.6) + (fwR(x / 30, z / 30) - 0.5) * 3 * clamp((ax - 6) / 14, 0, 1) + (fwR(x / 9, z / 9) - 0.5) * 0.5;
+  y += Math.exp(-(((x - FM.nest[0]) / 9) ** 2) - (((z - FM.nest[1]) / 7) ** 2)) * 1.9; if (z < -280) y += smooth(clamp((-z - 280) / 160, 0, 1)) * 26;
+  { const f = Math.exp(-(((x - 730) / 7) ** 2)) * clamp((z + 112) / 14, 0, 1) * (z < -88 ? 1 : 0); y = lerp(y, 0, f); } void d; return y;
+}
+/* the rock's skin at a point: moved by a smooth field of its place only */
+function _fmQ(x, y, z, k = 1) { const f = y <= 0.05 ? 0.5 : 1, n = (a, b) => (rgN(a, b) - 0.5) + (rgN(a * 2.7 + 11, b * 2.7) - 0.5) * 0.42 + (rgR(a * 1.3, b * 1.3 + 7) - 0.5) * 0.35; return [x + n(x * 0.9 + y * 1.3, z * 0.9 + 5) * 0.72 * f * k, y + (y <= 0.05 ? 0 : n(x * 0.8, z * 0.8 + y * 0.9 + 30) * 0.75 * k), z + n(z * 0.9 + y * 1.1, x * 0.9 + 60) * 0.72 * f * k]; }
+function fwMineBuild(S) {
+  G.groundAt = fwMineHill; const T = buildTerrain(460, 128, 'snow', 8, 0xffffff, 730, -150), g = T.geometry, p = g.attributes.position, ix = [], id = g.index.array; FW.coarse2 = G.groundAt; const root = FM.root = new THREE.Group(); root.userData.noMerge = true; G.world.add(root);
+  for (let i = 0; i < id.length; i += 3) { const a = id[i], b = id[i + 1], c = id[i + 2], x = (p.getX(a) + p.getX(b) + p.getX(c)) / 3, z = (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3; if (!(Math.abs(x - 730) < 7.5 && z > -95.5 && z < -78)) ix.push(a, b, c); }
+  { const n = p.count, uv = g.attributes.uv, d = new Float32Array(n); for (let i = 0; i < n; i++) { uv.setXY(i, p.getX(i), p.getZ(i)); d[i] = 0.45 * Math.exp(-(((p.getX(i) - 728) / 9) ** 2)) * clamp((p.getZ(i) + 128) / 30, 0, 1) * clamp((-p.getZ(i) - 88) / 4, 0, 1); } g.setIndex(ix); g.setAttribute('aD', new THREE.BufferAttribute(d, 1)); g.setAttribute('aS', new THREE.BufferAttribute(new Float32Array(n).fill(1), 1)); g.setAttribute('aK', new THREE.BufferAttribute(new Float32Array(n).fill(23), 1)); g.setAttribute('aT', new THREE.BufferAttribute(new Float32Array(p.array), 3)); T.material = fwGroundMat(); T.userData.noMerge = true; root.attach(T); }
+  /* floor, walls, roof */
+  const P0 = [], UV = [], F0 = [], FU = [], q = (L, U, a, b, c, d, ua, ub, uc, ud) => { L.push(...a, ...b, ...c, ...c, ...b, ...d); U.push(...ua, ...ub, ...uc, ...uc, ...ub, ...ud); }, hOf = (o) => (o === 2 ? 6.4 : FM.H);
+  for (let j = 0; j < FM.m; j++) for (let i = 0; i < FM.n; i++) { const x = FM.x0 + i, z = FM.z0 + j, o = fwMineOpen(x + 0.5, z + 0.5), fl = (a, b) => [a, (rgN(a * 0.8, b * 0.8) - 0.5) * 0.09, b]; if (!o) { if (z > -93 && [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]].some(([a, b]) => fwMineOpen(x + 0.5 + a, z + 0.5 + b))) q(F0, FU, fl(x, z), fl(x, z + 1), fl(x + 1, z), fl(x + 1, z + 1), [x, z], [x, z + 1], [x + 1, z], [x + 1, z + 1]); continue; } const h = hOf(o);
+    q(F0, FU, fl(x, z), fl(x, z + 1), fl(x + 1, z), fl(x + 1, z + 1), [x, z], [x, z + 1], [x + 1, z], [x + 1, z + 1]);
+    { const top = (a, b) => { const e = [[-0.26, -0.26], [0.26, -0.26], [-0.26, 0.26], [0.26, 0.26]].map(([s, t]) => fwMineOpen(a + s, b + t)), edge = e.some((k) => !k), y = o === 2 ? h : Math.min(...e.map((k) => (k ? hOf(k) : 99)), h); return _fmQ(a, y - (edge ? (o === 2 ? 1.1 : 0.55) : 0), b); }; for (let u = 0; u < 2; u++) for (let w = 0; w < 2; w++) { const a = x + u / 2, b = z + w / 2; q(P0, UV, top(a, b), top(a + 0.5, b), top(a, b + 0.5), top(a + 0.5, b + 0.5), [a, b], [a + 0.5, b], [a, b + 0.5], [a + 0.5, b + 0.5]); } }
+    for (const [dx, dz, a, b] of [[0, -1, [0, 0], [1, 0]], [0, 1, [1, 1], [0, 1]], [-1, 0, [0, 1], [0, 0]], [1, 0, [1, 0], [1, 1]]]) { const no = fwMineOpen(x + 0.5 + dx, z + 0.5 + dz); if (no && hOf(no) >= h) continue; const y0 = no ? hOf(no) - 0.55 : -0.12, y1 = no ? h : h - (o === 2 ? 1.1 : 0.55), R = Math.max(2, Math.round((y1 - y0) / 0.55)); if (dz < 0 && Math.abs(z + 93) < 0.6) continue;
+      for (let r = 0; r < R; r++) for (let hf = 0; hf < 2; hf++) { const ya = lerp(y0, y1, r / R), yb = lerp(y0, y1, (r + 1) / R), A = [x + lerp(a[0], b[0], hf / 2), z + lerp(a[1], b[1], hf / 2)], B = [x + lerp(a[0], b[0], hf / 2 + 0.5), z + lerp(a[1], b[1], hf / 2 + 0.5)], ua = dx ? A[1] : A[0], ub = dx ? B[1] : B[0]; q(P0, UV, _fmQ(A[0], ya, A[1]), _fmQ(B[0], ya, B[1]), _fmQ(A[0], yb, A[1]), _fmQ(B[0], yb, B[1]), [ua, ya], [ub, ya], [ua, yb], [ub, yb]); } } }
+  const rock = MATS.fmRock || (MATS.fmRock = shaderPatch(new THREE.MeshStandardMaterial({ map: tdSoil(), roughness: 0.96, side: THREE.DoubleSide }), (s) => { s.vertexShader = 'varying vec2 vFq; varying vec3 vFw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vFq = uv; vFw = position;'); s.fragmentShader = 'varying vec2 vFq; varying vec3 vFw;\n' + s.fragmentShader.replace('#include <map_fragment>', 'vec3 a_ = texture2D(map, vFq * 0.31).rgb, b_ = texture2D(map, vFq.yx * 0.083 + 0.4).rgb; float g_ = dot(a_, vec3(0.34)), h_ = dot(b_, vec3(0.34)); float vein = smoothstep(0.47, 0.5, abs(fract(vFw.y * 0.42 + vFw.x * 0.09 + h_ * 1.4) - 0.5)); vec3 c_ = mix(vec3(0.235, 0.215, 0.195), vec3(0.30, 0.235, 0.17), smoothstep(0.35, 0.6, h_)) * (0.35 + g_ * 1.9); c_ *= mix(1.0, 0.62, vein); diffuseColor.rgb *= c_;'); }, 'fmRock'));
+  const mesh = (L, U, m) => { const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(L, 3)); ge.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); ge.computeVertexNormals(); { const pp = ge.attributes.position, nn = ge.attributes.normal, K = new Map(), key = (i) => Math.round(pp.getX(i) * 50) + ',' + Math.round(pp.getY(i) * 50) + ',' + Math.round(pp.getZ(i) * 50); for (let i = 0; i < pp.count; i++) { const k = key(i), e = K.get(k) || [0, 0, 0]; e[0] += nn.getX(i); e[1] += nn.getY(i); e[2] += nn.getZ(i); K.set(k, e); } for (let i = 0; i < pp.count; i++) { const e = K.get(key(i)), l = Math.hypot(...e) || 1; nn.setXYZ(i, e[0] / l * 0.8 + nn.getX(i) * 0.2, e[1] / l * 0.8 + nn.getY(i) * 0.2, e[2] / l * 0.8 + nn.getZ(i) * 0.2); } } const M = new THREE.Mesh(ge, m); M.receiveShadow = true; root.add(M); return M; }; mesh(P0, UV, rock); mesh(F0, FU, rock);
+  /* pushing walls */
+  const op = (i, j) => i >= 0 && j >= 0 && i < FM.n && j < FM.m && fwMineOpen(FM.x0 + i + 0.5, FM.z0 + j + 0.5) > 0; for (const hz of [true, false]) { const A = hz ? FM.m : FM.n, B = hz ? FM.n : FM.m; for (let a = 0; a <= A; a++) for (const sd of [-1, 1]) { let s = -1; for (let b = 0; b <= B; b++) { const i = hz ? b : sd < 0 ? a : a - 1, j = hz ? (sd < 0 ? a : a - 1) : b, w = b < B && op(i, j) && !op(hz ? i : i + sd, hz ? j + sd : j) && !(hz && sd < 0 && Math.abs(FM.z0 + a + 93) < 0.6); if (w && s < 0) s = b; if (!w && s >= 0) { const t0 = 0.12, th = 0.5, lo = sd < 0 ? a - th : a - t0, hi = sd < 0 ? a + t0 : a + th; if (hz) addCollider(FM.x0 + s, -1, FM.z0 + lo, FM.x0 + b, 8, FM.z0 + hi, {}); else addCollider(FM.x0 + lo, -1, FM.z0 + s, FM.x0 + hi, 8, FM.z0 + b, {}); s = -1; } } } }
+  fwMineDress(root);
+}
+function fwMineDress(root) {
+  { const q = [], bk = MATS.fwShut || (MATS.fwShut = new THREE.MeshBasicMaterial({ color: 0x020202, side: THREE.DoubleSide, fog: false })), f = (a, b, c, d) => q.push(...a, ...b, ...c, ...c, ...b, ...d), X0 = 687, X1 = 753, Z0 = -91.5, Z1 = 15, Y0 = -0.7, Y1 = 9.4; f([X0, Y0, Z0], [X0, Y1, Z0], [X0, Y0, Z1], [X0, Y1, Z1]); f([X1, Y0, Z0], [X1, Y1, Z0], [X1, Y0, Z1], [X1, Y1, Z1]); f([X0, Y0, Z1], [X0, Y1, Z1], [X1, Y0, Z1], [X1, Y1, Z1]); f([X0, Y1, Z0], [X1, Y1, Z0], [X0, Y1, Z1], [X1, Y1, Z1]); const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(q, 3)); const m = new THREE.Mesh(ge, bk); m.userData.noMerge = true; m.castShadow = false; root.add(m); } /* solid rock behind the skin: no daylight through a joint */
+  const g = new THREE.Group(); root.add(g); const wd = MATS.fwWoodD, W2 = MATS.fwWood, rs = MT.rust(), dk = MT.dark(); FW.fix = FW.fix || [];
+  const set = (x, z, alongX, h = 2.95, w = 3.7) => { const r = pfDice(x, z), ry = alongX ? Math.PI / 2 : 0, c = alongX ? [0, 1] : [1, 0]; for (const s of [-1, 1]) mk(g, new THREE.CylinderGeometry(0.11, 0.13, h, 9), wd, x + c[0] * s * (w / 2 - 0.12), h / 2, z + c[1] * s * (w / 2 - 0.12), alongX ? s * 0.04 : 0, 0, alongX ? 0 : -s * 0.04); mk(g, new THREE.CylinderGeometry(0.12, 0.13, w, 9), wd, x, h + 0.02, z, Math.PI / 2, 0, ry + (r - 0.5) * 0.05 + (alongX ? 0 : Math.PI / 2)).rotation.set(0, alongX ? Math.PI / 2 : 0, Math.PI / 2 + (r - 0.5) * 0.06); for (let i = -1; i < 2; i++) if (pfDice(x + i, z, 2) > 0.3) mk(g, boxGeo(alongX ? 2.9 : 0.2, 0.05, alongX ? 0.2 : 2.9, 1), W2, x + c[0] * i * 0.9, h + 0.17, z + c[1] * i * 0.9); };
+  for (const z of [6, 2, -2, -6, -16, -20]) set(700, z, false); for (const x of [705, 709.5, 714, 718.5]) set(x, -25, true); for (const z of [-50, -54.5, -59, -64, -80, -84.5, -89]) set(730, z, false);
+  const rail = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), ax = Math.abs(x1 - x0) > 0.1; for (const s of [-1, 1]) mk(g, boxGeo(ax ? L : 0.06, 0.07, ax ? 0.06 : L), rs, (x0 + x1) / 2 + (ax ? 0 : s * 0.36), 0.08, (z0 + z1) / 2 + (ax ? s * 0.36 : 0)); for (let i = 0; i < L / 0.85; i++) { const k = (i + 0.4) * 0.85 / L; mk(g, boxGeo(ax ? 0.16 : 1.15, 0.05, ax ? 1.15 : 0.16), wd, lerp(x0, x1, k), 0.035, lerp(z0, z1, k), 0, (pfDice(i, x0) - 0.5) * 0.1); } }; rail(700, 8, 700, -25); rail(700, -25, 730, -25); rail(730, -25, 730, -101);
+  const cart = (x, z, ry, tip = 0) => { const c = new THREE.Group(); c.position.set(x, 0, z); c.rotation.y = ry; g.add(c); const b = new THREE.Group(); b.rotation.z = tip; b.position.y = tip ? 0.35 : 0; c.add(b); mk(b, boxGeo(1.75, 0.75, 0.06, 1), rs, 0, 0.85, 0.52, 0.14); mk(b, boxGeo(1.75, 0.75, 0.06, 1), rs, 0, 0.85, -0.52, -0.14); for (const s of [-1, 1]) mk(b, boxGeo(0.06, 0.78, 1.1, 1), rs, s * 0.87, 0.85, 0); mk(b, boxGeo(1.75, 0.06, 1), rs, 0, 0.5, 0); mk(b, boxGeo(1.9, 0.12, 0.5), dk, 0, 0.4, 0); for (const s of [-0.55, 0.55]) for (const t of [-0.38, 0.38]) mk(b, new THREE.CylinderGeometry(0.2, 0.2, 0.07, 14), dk, s, 0.22, t, Math.PI / 2); if (!tip) for (let i = 0; i < 9; i++) mk(b, new THREE.DodecahedronGeometry(0.17 + pfDice(i, x) * 0.14), MATS.fmRock, (pfDice(i, 1) - 0.5) * 1.3, 1.12 + pfDice(i, 3) * 0.12, (pfDice(i, 2) - 0.5) * 0.7, i, i * 2); const s = Math.abs(Math.sin(ry)) > 0.6; addCollider(x - (s ? 0.62 : 1), 0, z - (s ? 1 : 0.62), x + (s ? 0.62 : 1), 1.25, z + (s ? 1 : 0.62), {}); };
+  cart(727.5, -31, 0.2); cart(735.6, -35.5, 1.5); cart(724.4, -40.5, 0.05, 1.2); cart(698.7, -12.2, 0.3, 0.9);
+  for (const [x, z] of [[725, -28], [735, -28], [725, -36], [735, -42], [725, -43]]) { mk(g, boxGeo(0.34, 6, 0.34, 1), wd, x, 3, z); for (const s of [-1, 1]) mk(g, boxGeo(0.14, 1.7, 0.14, 1), wd, x + s * 0.55, 5.0, z, 0, 0, s * 0.75); addCollider(x - 0.2, 0, z - 0.2, x + 0.2, 6, z + 0.2, {}); } for (const z of [-28, -36, -43]) mk(g, boxGeo(18, 0.3, 0.3, 1), wd, 730, 5.7, z);
+  /* the hopper, sacks and props for cover */
+  { mk(g, boxGeo(3.4, 2.4, 0.12, 1), rs, 738.4, 3.6, -29, 0, Math.PI / 2, 0); mk(g, boxGeo(2.6, 0.12, 3.2, 1), rs, 738.6, 2.4, -29, 0, 0, 0.5); for (const s of [-1, 1]) mk(g, boxGeo(0.2, 2.4, 0.2, 1), wd, 737.4, 1.2, -29 + s * 1.4); addCollider(737.2, 0, -30.6, 740, 3, -27.4, {}); }
+  const pile = (x, z, r, n) => { for (let i = 0; i < n; i++) { const a = i * 2.4, q = Math.sqrt(i / n) * r; mk(g, new THREE.DodecahedronGeometry(0.22 + 0.4 * pfDice(i, x, 3)), MATS.fmRock, x + Math.cos(a) * q, 0.1 + (1 - q / r) * r * 0.45, z + Math.sin(a) * q, i, i * 1.7, 0); } addCollider(x - r * 0.7, 0, z - r * 0.7, x + r * 0.7, r * 0.5 + 0.2, z + r * 0.7, {}); }; pile(722.3, -33.5, 1.5, 26); pile(731.5, -39, 1.3, 22); pile(737.6, -44.6, 1.7, 28); pile(695.4, -11.6, 1.0, 14); pile(698.9, 4.2, 0.8, 12);
+  for (const [x, z, n] of [[729.6, -34.2, 5], [734.2, -31.6, 4]]) for (let i = 0; i < n; i++) { mk(g, boxGeo(0.62, 0.32, 0.4, 1), W2, x + (i % 3) * 0.64 - 0.6, 0.17 + Math.floor(i / 3) * 0.33, z + pfDice(i, x) * 0.1, 0, (pfDice(i, z) - 0.5) * 0.2); if (!i) addCollider(x - 0.95, 0, z - 0.25, x + 1.0, 0.7, z + 0.25, {}); }
+  /* the fallen roof half-way along the last gallery: a beam across, room to get under it bent double */
+  { mk(g, boxGeo(0.4, 0.42, 4.6, 1), wd, 730, 1.56, -71.4, 0.0, Math.PI / 2 - 0.06, 0.07); mk(g, boxGeo(0.34, 0.34, 4.4, 1), wd, 730.2, 1.95, -72.1, 0.1, Math.PI / 2 + 0.12, -0.12); for (let i = 0; i < 34; i++) mk(g, new THREE.DodecahedronGeometry(0.28 + 0.42 * pfDice(i, 7)), MATS.fmRock, 728.3 + pfDice(i, 1) * 3.4, 2.05 + pfDice(i, 2) * 1.2, -72.6 + pfDice(i, 3) * 1.9, i, i * 2, 0); addCollider(728, 1.33, -72.9, 732, 4, -70.9, {}); for (const s of [-1, 1]) for (let i = 0; i < 6; i++) mk(g, new THREE.DodecahedronGeometry(0.2 + 0.2 * pfDice(i, s)), MATS.fmRock, 730 + s * (1.75 + pfDice(i, 5) * 0.3), 0.2 + i * 0.17, -72 + pfDice(i, 6) * 1.2, i, i, 0); }
+  /* the south end: what came in after us */
+  { const L = [], c = MATS.fwBlock || (MATS.fwBlock = new THREE.MeshStandardMaterial({ map: tex('snow'), color: 0xdfe6f0, roughness: 1 })); const h = new THREE.PlaneGeometry(4.6, 9, 12, 20).rotateX(-Math.PI / 2), pp = h.attributes.position; for (let i = 0; i < pp.count; i++) { const x = pp.getX(i), z = pp.getZ(i); pp.setY(i, 3.4 * smooth(clamp((z + 4.5) / 7, 0, 1)) + (rgN(x * 1.3, z * 1.3) - 0.5) * 0.7 * clamp((z + 4.5) / 2, 0, 1) - 0.05); } h.computeVertexNormals(); mk(g, h, c, 700, 0, 8.6); addCollider(697.5, 0, 7.6, 702.5, 4, 13, {}); addCollider(698, 0, 5.8, 702, 0.5, 7.6, {}); for (let i = 0; i < 26; i++) mk(g, new THREE.IcosahedronGeometry(0.12 + 0.3 * pfDice(i, 9), 1), c, 698.4 + pfDice(i, 1) * 3.2, 0.08 + pfDice(i, 4) * 0.12, 6.6 - Math.pow(pfDice(i, 2), 1.5) * 8, i, i, 0); void L; }
+  /* lanterns: theirs. A hurricane lamp on a nail here and there, a fire in a drum in the hall */
+  const lan = (x, y, z, I = 8, r = 13) => { mk(g, new THREE.CylinderGeometry(0.05, 0.06, 0.16, 10), basicMat('fmLan', 0xffd08a), x, y, z); mk(g, new THREE.CylinderGeometry(0.07, 0.03, 0.05, 10), dk, x, y + 0.11, z); mk(g, new THREE.CylinderGeometry(0.075, 0.075, 0.05, 10), dk, x, y - 0.1, z); mk(g, boxGeo(0.01, 0.2, 0.01), dk, x, y + 0.22, z); root.attach(glow(x, y, z, 0xffb45a, 0.9)); FW.fix.push({ x, y, z, c: 0xffb060, I, r }); };
+  lan(701.4, 2.2, -5.8, 6); lan(712, 2.2, -23.4); lan(725, 2.7, -28.35, 9, 15); lan(735, 2.7, -41.65, 9, 15); lan(728.5, 2.2, -59); lan(731.5, 2.1, -80, 5);
+  { const x = 731.2, z = -30.2; mk(g, new THREE.CylinderGeometry(0.3, 0.28, 0.85, 16, 1, true), rs, x, 0.43, z); addCollider(x - 0.3, 0, z - 0.3, x + 0.3, 0.9, z + 0.3, {}); FM.drum = v3(x, 0.85, z); FW.fix.push({ x, y: 1.35, z, c: 0xff8a3a, I: 17, r: 17, fl: true }); }
+  /* outside: the headwall, a tin hut, the nest, the flat below where a helicopter can put down */
+  const st = mat('fwStone', { map: 'concrete', color: 0xf4eee2, rough: 1 }); for (const s of [-1, 1]) { mk(g, boxGeo(6.5, 11, 1.6, 1.6), st, 730 + s * 5.6, 4.6, -93.6); addCollider(730 + s * 5.6 - 3.3, -3, -94.4, 730 + s * 5.6 + 3.3, 10, -92.8, {}); mk(g, boxGeo(1, 4.4, 6, 1.6), st, 730 + s * 8.6, 1.4, -96.8, 0, -s * 0.4); } mk(g, boxGeo(5, 6.6, 1.6, 1.6), st, 730, 6.75, -93.6); mk(g, boxGeo(18, 0.4, 2.2), MT.snowM(), 730, 10.2, -93.6); for (const s of [-1, 1]) mk(g, boxGeo(0.36, 3.5, 0.36, 1), wd, 730 + s * 2.15, 1.6, -94.6); mk(g, boxGeo(4.9, 0.42, 0.42, 1), wd, 730, 3.4, -94.6);
+  mk(g, new THREE.PlaneGeometry(17, 5).rotateX(-Math.PI / 2), MT.snowM(), 730, 0.03, -95.4); cart(733.6, -98.6, 0.9, 0.1);
+  { const [nx, nz] = FM.nest, y = FW.coarse2(nx, nz), B = fwBagGeo(), M = fwBagMat(); for (let r = 0; r < 5; r++) for (let i = 0; i < 15; i++) { const a = -0.35 + (i + (r % 2) * 0.5) / 15 * 3.85; if (r > 2 && Math.abs(a - Math.PI / 2) < 0.34) continue; mk(g, B, M, nx + Math.cos(a) * 2.5, y + 0.05 + r * 0.19, nz + Math.sin(a) * 2.0, 0, -a + Math.PI / 2 + (pfDice(i, r) - 0.5) * 0.15); } addCollider(nx - 2.7, y - 0.5, nz + 1.55, nx + 2.7, y + 0.62, nz + 2.25, {}); addCollider(nx - 2.75, y - 0.5, nz - 0.6, nx - 2.2, y + 0.8, nz + 1.7, {}); addCollider(nx + 2.2, y - 0.5, nz - 0.6, nx + 2.75, y + 0.8, nz + 1.7, {}); FM.nestY = y; mk(g, new THREE.CylinderGeometry(0.03, 0.035, 1.2, 8), dk, nx, y + 0.98, nz + 1.9, Math.PI / 2); mk(g, boxGeo(0.14, 0.18, 0.6), dk, nx, y + 0.95, nz + 1.2); for (const s of [-1, 1]) mk(g, new THREE.CylinderGeometry(0.02, 0.02, 0.95, 6), dk, nx + s * 0.25, y + 0.5, nz + 1.2, 0, 0, s * 0.5); }
+  for (const [x, z] of [[723.6, -108], [735.5, -112.5], [727.8, -103.5], [733, -121], [721, -119]]) { const y = FW.coarse2(x, z), r = 0.7 + pfDice(x, z) * 0.6; const m = mk(g, new THREE.DodecahedronGeometry(r, 1), MATS.fmRock, x, y + r * 0.35, z, x, z, 0); mk(g, new THREE.SphereGeometry(r * 0.86, 10, 5, 0, TAU, 0, 1.1), MT.snowM(), x, y + r * 0.5, z); addCollider(x - r * 0.85, y - 0.4, z - r * 0.85, x + r * 0.85, y + r * 1.15, z + r * 0.85, {}); void m; }
+  { const L = []; fixedDice('fmWoods', () => { for (let i = 0; i < 420; i++) { const x = rand(560, 900), z = rand(-330, -98), a = Math.abs(x - 726 + Math.sin(z / 50) * 8); if (a < 17 + rand(0, 10) || Math.hypot(x - FM.lz[0], z - FM.lz[1]) < 30) continue; if (rgN(x / 30, z / 30) < 0.36) continue; L.push([x, z, rand(0.75, 1.5)]); } }); const I = new THREE.InstancedMesh(fwTreeGeo(), MATS.fwTree, L.length); L.forEach(([x, z, s], i) => { _fwO.position.set(x, FW.coarse2(x, z) - 0.2, z); _fwO.rotation.set(0, x * 7, 0); _fwO.scale.setScalar(s); _fwO.updateMatrix(); I.setMatrixAt(i, _fwO.matrix); if (Math.abs(x - 726) < 40) addCollider(x - 0.2, -20, z - 0.2, x + 0.2, 20, z + 0.2, {}); }); I.frustumCulled = false; root.add(I); }
+  mergeLocal(g);
+}
+/* which of the two places is drawn */
+function fwPlace(mine) { FM.root.visible = mine; for (const o of [FW.land, FW.mesh, FW.trees && FW.trees.I, FW.lamp]) if (o) o.visible = !mine; for (const e of new Set((FW.bits || []).map((b) => b.I))) e.visible = !mine; if (mine) for (const T of FW.tanks || []) { T.gone = true; T.v.m.root.visible = false; } }
+/* three lent lamps, always on the three nearest fixtures; they dim before they move */
+function fwLamps() { const L = [0, 1, 2].map(() => { const o = new THREE.Object3D(); G.world.add(o); return { o, l: hostLamp(o, 0xffb060, 0, 14, 1.6, 0, 0, 0), f: null, k: 0 }; }); G.updaters.push((dt) => { const N = FW.fix.map((f) => [f, (f.x - P.pos.x) ** 2 + (f.z - P.pos.z) ** 2]).filter((e) => e[1] < 55 * 55).sort((a, b) => a[1] - b[1]).slice(0, 3).map((e) => e[0]), free = N.filter((f) => !L.some((s) => s.f === f));
+  for (const s of L) { const keep = s.f && N.includes(s.f); s.k = clamp(s.k + (keep ? 2.5 : -4) * dt, 0, 1); if (!keep && s.k <= 0) { s.f = free.shift() || null; if (s.f) { s.o.position.set(s.f.x, s.f.y, s.f.z); s.l.color.set(s.f.c); s.l.distance = s.f.r; } } if (s.f) s.o.position.set(s.f.x, s.f.y, s.f.z); s.l.userData.I = s.f ? s.f.I * s.k * (s.f.fl ? 0.86 + 0.1 * Math.sin(G.time * 13) + 0.08 * Math.sin(G.time * 29.7) : 0.95 + 0.04 * Math.sin(G.time * 7 + s.f.x)) * (s.f.off ? 0 : 1) : 0; } }); }
+
+/* ================= on our back ================= */
+let FC = null;
+function fwArms() {
+  if (FC) return FC; const g = new THREE.Group(); vmScene.add(g); const L = fpHand(-1, 'rok', g), R = fpHand(1, 'rok', g), pst = dlPistol(); R.g.add(pst); pst.position.set(0, -0.035, -0.07); pst.rotation.set(0, 0, Math.PI / 2); g.visible = false; return (FC = { g, L, R, pst, kick: 0, k: 0 });
+}
+function fwCarry(S, on) {
+  const A = fwArms(), kang = S.sq.kang; if (!on) { FW.carry = null; A.g.visible = false; P.speedMul = 1; P.noSprint = false; return; }
+  const tok = G.token, C = (FW.carry = { t: 0, shot: 1.5, call: 3, n: 0, seen: new WeakMap() }); if (kang) { kang.m.root.visible = false; kang.ignored = true; kang.puppet = (a) => { a.pos.copy(P.pos); a.m.root.position.set(P.pos.x, -60, P.pos.z); }; } P.speedMul = 0.62; P.noSprint = true; A.g.visible = true; const e = new THREE.Euler(), q = new THREE.Quaternion(), at = v3(), mz = v3();
+  G.updaters.push((dt) => { if (G.token !== tok || FW.carry !== C) { A.g.visible = false; return true; } C.t += dt; A.kick = Math.max(0, A.kick - dt * 5); A.g.visible = !P.hideVM && !G.cut; const up = smooth(clamp(C.t / 0.9, 0, 1)), b = P.bob, w = Math.min(1, P.speed / 3), sx = -P.swayX * 0.5, sy = Math.abs(Math.cos(b)) * 0.012 * w, br = Math.sin(C.t * 1.9) * 0.004, ads = P.ads || 0;
+    /* his left hand has hold of the strap on our chest, the right lies over our shoulder with the pistol out past our ear */
+    e.set(0.2, -0.65, 1.15); q.setFromEuler(e); A.L.pose(FPP.fist); A.L.place(at.set(-0.16 + sx, -0.165 - (1 - up) * 0.3 - sy - ads * 0.05, -0.4 + br), q, v3(-0.4, 0.02, 0.1)); const aim = clamp((C.aim || 0), 0, 1); C.aim = damp(C.aim || 0, C.tgt ? 1 : 0, 6, dt); e.set(lerp(-0.5, 0.05, aim) + A.kick * 0.35, lerp(0.35, 0.06, aim), 0.1); q.setFromEuler(e); A.R.pose(FPP.pistol); A.R.place(at.set(0.33 + sx - aim * 0.05, lerp(-0.1, -0.035, aim) - (1 - up) * 0.4 - sy + br, lerp(-0.47, -0.58, aim) + A.kick * 0.05), q, v3(0.44, -0.03, 0.16));
+    /* the weight: the view rolls with each step, breath */
+    G.dazeHead = w > 0.2 ? [Math.sin(b) * 0.012 * w, 0] : null; if (C.t > (C.br || 0)) { C.i = !C.i; dlGasp(0.4 + 0.5 * w, C.i); C.br = C.t + 0.95 - w * 0.25; }
+    /* he shoots, and says where */
+    const L = []; for (const a of G.actors) if (a.alive && a.team === 'enemy' && a.pos.distanceToSquared(P.pos) < 38 * 38) { const d = Math.atan2(-(a.pos.x - P.pos.x), -(a.pos.z - P.pos.z)), r = angDiff(P.yaw, d); if (hasLOS(P.eyePos, a.chest(_v))) L.push([a, r, a.pos.distanceTo(P.pos)]); } L.sort((a, b) => a[2] - b[2]); const f = L.find((x) => Math.abs(x[1]) < 0.75); C.tgt = f && f[0];
+    if ((C.shot -= dt) <= 0) { C.shot = rand(1.1, 2.0); if (f && aim > 0.6) { A.kick = 1; camera.localToWorld(mz.set(0.3, -0.06, -0.75)); const a = f[0], to = a.chest(v3()), hit = Math.random() < 0.55; if (!hit) to.add(v3(rand(-0.7, 0.7), rand(-0.3, 0.6), rand(-0.4, 0.4))); tracer(mz, to, [1, 0.75, 0.4], 300); FX.muzzle(mz, to.clone().sub(mz).normalize(), 0.5); flashLight(mz, 0xffb060, 14, 9, 0.05); SFX.shot('pistol', mz); if (hit) a.hurt(rand(30, 55), PT); } }
+    if ((C.call -= dt) <= 0 && L.length) { const c = L.find((x) => !C.seen.get(x[0])); if (c) { C.seen.set(c[0], true); const r = c[1], n = C.n++; const w2 = Math.abs(r) < 0.35 ? ['앞이다.', '정면. 쏴.', '저기 하나. 보이지?'] : Math.abs(r) > 2 ? ['뒤! 돌아!', '뒤다, 한준아!'] : r > 0 ? ['왼쪽.', '왼쪽이다. 침착하게.', '왼쪽 하나 더.'] : ['오른쪽.', '오른쪽 봐라.', '오른쪽, 수레 뒤.'].slice(0, 2); S.sayBg('강태현 상사', w2[n % w2.length], { dur: 1.5 }); C.call = 3.4; } else C.call = 0.5; } });
+}
+
+/* ========== MISSION 5 「철의 겨울」 (2026-12-26: remade, 「공백」 folded in) ==========
+   Dusk on 7 January to first light on the 8th. The first line in a blizzard → a hill full of them under a flare → six tanks our rifles cannot
+   touch → the trench falling in behind us → the dugout, 강태현's leg → the mountain comes down → out through the old mine with him on our back.
+   All from our own eyes; no cutscenes. World m5-world.js, armour and avalanche m5-slide.js, the mine and the carrying m5-mine.js. */
+const fwKey = (k) => G.testMode || !!K[k];
+/* men who come out of the snow: started where nobody can see them yet */
+function fwCome(n, z, o = {}) { for (let i = 0; i < n; i++) { if (aliveEnemies().length >= (o.max ?? 15)) return; const x = (o.x ?? rand(-16, 22)) + rand(-3, 3); enemy(x, z + rand(-5, 3), { tag: 'fw', rush: Math.random() < (o.rush ?? 0.35), goTo: [x * 0.7 + rand(-4, 4), rand(-9, -5)], view: o.view ?? 60, acc: o.acc ?? 0.7, kind: Math.random() < 0.12 ? 'heavy' : 'rifle', speed: rand(3.4, 4.4) }); } }
+function fwSquad(S, at) { const N = { kang: '강태현 상사', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' }; squad(S, Object.entries(at).map(([key, [x, z, yaw = 0]]) => ({ key, name: N[key], x, z, yaw, o: { hold: true } }))); for (const k in at) { const a = S.sq[k]; a.hold = true; a.follow = null; } }
+/* in the trench and on the run they are moved by the scene: feet on the ground, a stride for the ground they cover, each at his own beat */
+function fwDrive(a, f) { a.goal = null; a.route = null; a.follow = null; a.hold = true; let w = rand(0, 6), v = 0, cr = 0; const last = a.pos.clone(); a.puppet = (q, dt) => { const g = f(q, dt); if (!g) return; const d = Math.hypot(q.pos.x - last.x, q.pos.z - last.z), sp = d / Math.max(dt, 1e-3); last.copy(q.pos); v = damp(v, Math.min(sp, 7), 9, dt); w += Math.min(d, 0.4) * TAU / 3.1; cr = damp(cr, g.crouch || 0, 7, dt); q.pos.y = damp(q.pos.y, g.y ?? floorAt(q.pos.x, q.pos.z, q.pos.y + 0.6), 14, dt); if (g.yaw !== undefined) q.yaw += clamp(angDiff(q.yaw, g.yaw), -7 * dt, 7 * dt); q.lastPos.copy(q.pos); const m = q.m; m.root.position.copy(q.pos); m.root.rotation.set(0, q.yaw, 0); poseSoldier(m, { moving: v > 0.35, speed: v, crouch: cr, aim: g.aim || 0, walk: w, pitch: 0 }, dt); m.torso.rotation.x += (g.lean || 0) - Math.min(0.2, v * 0.03); if (g.after) g.after(q, dt); }; }
+const fwFree = (a) => { if (a) { a.puppet = null; a.m.root.rotation.set(0, a.yaw, 0); } };
+/* along the communication trench, so far ahead of us as his place says; he never gets left behind, never runs out of sight */
+function fwTrenchRun(a, ahead, o = {}) { let s = o.from ?? fwAlong(a.pos.x, a.pos.z)[0]; fwDrive(a, (q, dt) => { const me = fwAlong(P.pos.x, P.pos.z)[0], want = Math.min(me + ahead, o.cap ? o.cap() : fwLen[7]); s += clamp((want - s) * 2.2, -0.5, 7.4) * dt; s = Math.min(s, fwLen[7]); const [x, z] = fwPoint(s), [x2, z2] = fwPoint(Math.min(fwLen[7], s + 0.8)), k = 1 - Math.exp(-14 * dt); q.pos.x = lerp(q.pos.x, x, k); q.pos.z = lerp(q.pos.z, z, k); return { yaw: Math.hypot(x2 - x, z2 - z) > 0.05 ? Math.atan2(-(x2 - x), -(z2 - z)) : 0.2, crouch: 0.35 }; }); }
+/* the camera's look carried somewhere for a moment (we are pulled, thrown, turned) */
+function fwLook(S, yaw, pitch, dur) { const y0 = P.yaw, p0 = P.pitch, d = angDiff(y0, yaw); return S.tween(dur, (k) => { P.yaw = y0 + d * k; P.pitch = lerp(p0, pitch, k); }); }
+/* machine-gun fire along the lip over our heads: it cannot reach us down here, and it does not stop */
+function fwRake(S) { let n = 0; return S.every(0.12, () => { if (n-- <= 0) { if (Math.random() < 0.9) return; n = randi(5, 14); } const T = pick((FW.tanks || []).filter((t) => t.on && !t.gone && !t.tossed)); if (!T) return; const a = T.v.m.turret.localToWorld(v3(0.5, 0.95, -0.4)), b = v3(P.pos.x + rand(-4, 4), fwTop(P.pos.x, P.pos.z) + rand(0.15, 0.75), P.pos.z - rand(0.5, 2.4)); tracer(a, b, [1, 0.55, 0.3], 320); if (n % 2) SFX.shot('mg', a); SFX.impact(b); FX.dust(b, 5, [0.5, 0.45, 0.42], 0.35); if (Math.random() < 0.3) fwDirt(b.x, b.y, b.z, 0.8); }); }
+/* the whistle before one lands */
+function fwWhistle(at, t = 1.1) { if (!AU.ctx) return; const s = spatial(at, 60); tone({ dur: t, f: 1900, f2: 620, type: 'sine', gain: 0.16, att: t * 0.4, pan: s.pan, wet: 0.2 }); noiseBurst({ dur: t, f: 2600, f2: 900, type: 'bandpass', q: 5, gain: 0.3, att: t * 0.5, pan: s.pan, wet: 0.2 }); }
+const FWRUN = { a: [14.8, 57.6], b: [69.4, 196], L: Math.hypot(54.6, 138.4) };
+const fwRunS = (x, z) => ((x - FWRUN.a[0]) * (FWRUN.b[0] - FWRUN.a[0]) + (z - FWRUN.a[1]) * (FWRUN.b[1] - FWRUN.a[1])) / FWRUN.L;
+/* the squad on the run to the mine: beside and ahead of us, looking over their shoulders, never far */
+function fwDash(S, a, ahead, side, carry) { let s = fwRunS(a.pos.x, a.pos.z), v = 0; const ux = (FWRUN.b[0] - FWRUN.a[0]) / FWRUN.L, uz = (FWRUN.b[1] - FWRUN.a[1]) / FWRUN.L; let sd = (a.pos.x - FWRUN.a[0]) * -uz + (a.pos.z - FWRUN.a[1]) * ux;
+  fwDrive(a, (q, dt) => { const me = fwRunS(P.pos.x, P.pos.z), w = me + ahead + Math.sin(G.time * 0.7 + side) * 1.5; v = damp(v, clamp(4.4 + (w - s) * 0.9, 1.5, 8.2), 2, dt); s = Math.min(s + v * dt, FWRUN.L + 5); sd = damp(sd, side * clamp((FWRUN.L - s) / 14, 0.25, 1), 1.2, dt); q.pos.x = FWRUN.a[0] + ux * s - uz * sd; q.pos.z = FWRUN.a[1] + uz * s + ux * sd; return { yaw: Math.atan2(-ux, -uz), lean: -0.12, after: (m) => { m.m.head.rotation.y = Math.sin(G.time * 0.9 + side * 2) > 0.55 ? -1.1 : 0; if (carry) carry(m); } }; }); }
+/* one man over another's shoulders */
+function fwOver(b, a) { a.puppet = () => {}; a.follow = null; a.hold = true; const m = a.m; return () => { const y = b.m.root.position.y + b.m.hips.position.y, f = v3(-Math.sin(b.yaw), 0, -Math.cos(b.yaw)), r = v3(-f.z, 0, f.x); a.pos.copy(b.pos); a.lastPos.copy(a.pos); poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 0.05); m.root.rotation.order = 'YXZ'; m.root.rotation.set(Math.PI / 2 - 0.12, Math.atan2(-r.x, -r.z), 0); m.root.position.set(b.pos.x, y + 0.6, b.pos.z).addScaledVector(r, -1.0).addScaledVector(f, -0.12); m.legL.rotation.x = 0.7 + Math.sin(G.time * 9) * 0.06; m.legR.rotation.x = 0.55; m.armL.rotation.x = 2.2; m.armR.rotation.x = 2.0; m.torso.rotation.x = -0.45; }; }
+
 defMission({
-  warmMen: [['enemy2', { unarmed: true }]], id: 'm5', act: '1막 · 국경 붕괴', num: '미션 4', title: '철의 겨울',
-  dateText: '2032년 1월 7일 09:30', dateShort: '2032.01.07', place: '무산 방면 고개 방어선', placeShort: '무산 고개', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
-  env: ENV.blizzard, loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
-  bounds: [-70, -40, 70, 140],
-  build(S) {
-    G.groundAt = passGround();
-    buildTerrain(700, 160, 'snow', 8, 0xffffff, 0, -100);
-    buildMountains(500, 30, 0xb8c0c8, 100, 220);
-    roadStrip(0, -185, 10, 330, 0);
-    // trench line along z=8 (sunken) with sandbags on north lip z=4
-    for (let x = -60; x <= 60; x += 7) sandbags(x, 4.2, 6.6, 0, 1.0);
-    for (const x of [-40, 0, 40]) sandbagRing(x, 16, 2.4, -Math.PI / 2);
-    room(0, 26, 8, 6, 2.6, [{ side: 'n', at: 0, w: 1.4 }], { floor: true, roofMat: MT.sandbag() });
-    S.ammoCrate(-6, 12); S.ammoCrate(18, 12);
-    // field obstacles
-    for (let i = 0; i < 14; i++) { const x = rand(-60, 60), z = rand(-150, -20); if ([-17, 16, -40, 37, 0, 24].some((l) => Math.abs(x - l) < 7)) continue; Math.random() < 0.5 ? tankWreck(x, z, rand(0, 3), Math.random() < 0.4) : rubble(x, z, rand(1, 1.5)); }
-    for (let i = 0; i < 40; i++) pine(pick([-1, 1]) * rand(70, 160), rand(-250, 120), rand(1, 1.8));
-    wire(-60, -8, -10, -8); wire(10, -8, 60, -8);
-    squad(S, [
-      { key: 'kang', name: '강태현 상사', x: -4, z: 6.5, o: { hold: true } },
-      { key: 'lee', name: '리선우 병장', x: 8, z: 6.5, o: { hold: true } },
-      { key: 'yoon', name: '윤하린 중사', x: -12, z: 6.5, o: { hold: true } },
-      { key: 'han', name: '한지운 하사', x: 14, z: 6.5, o: { hold: true } },
-    ]);
-    for (let x = -56; x <= 56; x += 9) if (Math.abs(x) > 16) ally(x, 6.6, { hold: true, hp: 160 });
-  },
+  id: 'm5', act: '1막 · 국경 붕괴', num: '미션 4', title: '철의 겨울', foe: 'ru', nades: false, hitMul: 0.75,
+  dateText: '2032년 1월 7일 17:40', dateShort: '2032.01.07', place: '무산 남쪽 고개 · 참호선', placeShort: '무산 고개', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
+  env: Object.assign({}, ENV.blizzard, FWE.storm, { battle: 0.2, flashes: 0.25, snowGround: true }), loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
+  warmMen: [['enemy2', { unarmed: true }]],
+  warm(W) { W.mat(fwGroundMat()); },
+  build(S) { fwBuild(S); fwTanks(S); for (const T of FW.tanks) T.v.m.root.visible = false; fwUnder(FW.tanks[0]); fwLight(S); fwLamps(); fwDrift(); fwArms().g.visible = false;
+    fwSquad(S, { kang: [1.0, -0.4], lee: [5.4, -0.4], yoon: [7.4, -0.4], han: [-0.7, -0.3] });
+    for (const [x, z] of [[19, -0.4], [21.6, -0.4], [24, -0.4], [-34, -0.4], [-31.6, -0.4], [-16, -0.4], [-13.4, -0.4]]) ally(x, z, { hold: true, hp: 260 }); },
   phases: [
-    {
-      setup(S) { S.player(2, 7, 0); },
+    /* 1. ten seconds, then they are on us */
+    { setup(S) { S.player(3.2, -0.4, 0); P.ammo.rifle.res = 300; },
       async run(S) {
-        await S.say('강태현 상사', '이 고개가 뚫리면 무산까지 막을 데가 없다.');
-        await S.say('윤하린 중사', '눈보라 때문에 드론이 안 뜹니다. 눈으로 봐야 합니다.');
-        S.obj('고개 방어선 사수');
-        await S.wait(5);
-        // silence, then the whole valley starts to rumble
-        const rumble = makeLoop('engine'); rumble.set(0.05, 0, 30); S.tween(7, (k) => rumble.set(0.05 + k * 0.6, 0, 30 + k * 18));
-        await S.say('윤하린 중사', '…엔진 소리입니다. 하나가 아닙니다.', { dur: 2.4 });
-        await S.wait(2.5);
-        for (let i = 0; i < 3; i++) S.later(i * 0.7, () => new Vehicle('aheli', -60 + i * 50, -500, { path: [[-60 + i * 50, 45, -120], [-50 + i * 50, 40, 60], [-40 + i * 50, 60, 500]], speed: 38, armed: false, hp: 9999, invuln: true }));
-        S.later(1.5, () => jetPass([-30, 90, -700], [10, 70, 700], { bombs: [[-45, -2], [-20, -4], [25, -3], [50, -1]], noPlayer: true, speed: 220 }));
-        S.later(2.0, () => jetPass([30, 95, -720], [60, 75, 680], { bombs: [[10, -6], [38, 0]], noPlayer: true, speed: 220 }));
-        await S.say('강태현 상사', '공습이다! 참호에 붙어라!', { dur: 2 });
-        await S.wait(5);
-        // the jets come back around high and leave
-        S.later(1, () => jetPass([700, 160, 200], [-700, 140, -300], { speed: 200 })); S.later(1.6, () => jetPass([720, 170, 240], [-680, 150, -260], { speed: 200 }));
-        await S.radio('사령부', '고개 방어선, 적 기계화 보병 대대 규모 접근 중. 버텨라!', { dur: 3 });
-        rumble.stop();
-        // then the ground assault never lets up
-        const F = [[-40, -160], [0, -170], [40, -160], [-20, -150], [20, -150], [-60, -140], [60, -140]];
-        const pr = S.pressure({ from: F, to: [[-30, -6], [0, -6], [30, -6], [-15, -12], [15, -12], [-45, -10], [45, -10]], tag: 'i', max: 14, every: 0.9, heavy: 0.18, rush: 0.2, view: 60 });
-        S.later(18, () => pr.set(18));
-        await S.wait(14);
-        // rockets in the trench, right behind the player — marked until he has them
-        { const bx = 6, bz = 9.4, by = G.groundAt(bx, bz); addBox(bx, by, bz, 1.4, 0.5, 0.6, mat('rpgbox', { color: 0x3c4430 }), { dynamic: true }); lnCrateTop(bx, by + 0.5, bz);
-          S.station(v3(bx, by + 0.8, bz), '대전차 로켓 챙기기', () => { giveWeapon('rpg', true); if (P.ammo.rpg) P.ammo.rpg.res = Math.max(P.ammo.rpg.res, 4); G.atBox = null; }, 2.4);
-          G.atBox = v3(bx, by + 1.2, bz); }
-        S.sayBg('강태현 상사', '서한준! 참호 안 상자에 로켓 있다! 챙겨 둬!', { dur: 2.6 });
-        S.hint('참호 안 상자(노란 마름모)에서 대전차 로켓을 챙기세요 <kbd>F</kbd>', 6);
-        await S.wait(2);
-        await S.threat('bmp', { x: -10, z: -230, path: [[-10, -110], [-6, -40]], who: '리선우 병장', line: '적 BMP! 정면임다!' }).catch(() => {});
-        await S.wait(14);
-        pr.stop(); await S.until(() => aliveEnemies('i').length <= 3);
-        await S.say('리선우 병장', '보병 물러감다!');
-        await S.say('윤하린 중사', '아닙니다… 엔진 소리. 전차입니다!');
-      },
-    },
-    {
-      setup(S) { S.player(2, 7, 0); },
+        S.sayBg('강태현 상사', '눈 똑바로 떠라. 여기 뚫리면 무산까지 막을 데가 없다.', { dur: 3 }); await S.wait(3.3);
+        S.sayBg('윤하린 중사', '드론 못 띄웁니다. 눈으로 봐야 합니다.', { dur: 2.2 }); await S.wait(2.5);
+        S.sayBg('리선우 병장', '…쉿. 발소리 남다.', { dur: 1.8 }); fwCome(7, -34, { rush: 0.75, x: 3 }); await S.wait(1.7);
+        S.sayBg('강태현 상사', '코앞이다! 쏴!', { dur: 1.6 }); S.obj('1선 참호를 지켜라'); G.enemyNades = false;
+        for (let i = 0; i < 4; i++) { await S.wait(5.2); fwCome(5 + i, -38, { rush: 0.4 }); if (i === 1) S.sayBg('한지운 하사', '어디서 계속 나오는 거야, 이것들!', { dur: 2 }); if (i === 2) S.sayBg('윤하린 중사', '상사님, 조명탄 올립니다!', { dur: 2 }); }
+        /* the light goes up, and the hill is full */
+        const troop = [[-60, -120, 26], [-20, -112, 34], [22, -118, 34], [58, -128, 22], [0, -160, 40]].map(([x, z, n]) => S.bgTroops({ team: 'enemy', n, at: [x, z], spread: 5.4, handoff: 46, walk: 2.4, run: 4.6, path: [[x * 0.8, -78, { run: true }], [x * 0.62, -40, { run: true }]], onHand: (a) => { a.acc = 0.6; a.tag = 'fw'; } }));
+        fwSky(S, FWE.flare, 3.4); S.later(0.4, () => wfFlare(S, -12, -66, 62, 40)); S.later(1.8, () => wfFlare(S, 26, -84, 66, 42)); await S.wait(3.6);
+        S.sayBg('한지운 하사', '…미친.', { dur: 1.3 }); await S.wait(1.6); S.sayBg('강태현 상사', '세지 마라. 앞에 놈부터 쏴.', { dur: 2.2 });
+        let sh = 0; const ar = S.every(2.1, () => { const x = P.pos.x + pick([-1, 1]) * rand(9, 30), z = rand(-16, 14); sh++; S.arty(x, z, { dmg: 60, noAlly: true }); }); const pr = S.every(3.4, () => fwCome(3, -128, { view: 95, rush: 0.5, max: 17 }));
+        await S.wait(14); S.sayBg('리선우 병장', '왼쪽 참호에 들어왔슴다!', { dur: 1.8 }); for (const x of [-9.5, -8]) enemy(x, 4.6, { tag: 'fw', rush: true, acc: 0.6, y: -1.75 }); await S.wait(12);
+        S.sayBg('강태현 상사', '버텨! 한 발짝도 주지 마라!', { dur: 2 }); await S.wait(9); S.stop(pr); S.stop(ar);
+        for (const g of troop) for (const t of g.men) if (t.alive) { t.gr.pts = [{ x: t.p.x * 1.1, z: -190, run: true, end: 'remove' }]; t.i = 0; t.waitT = 0; }
+        for (const a of aliveEnemies()) if (a.pos.z < -14) { a.rush = false; a.goTo = v3(a.pos.x, 0, -170); a.noShoot = true; a.state = 'idle'; }
+        S.sayBg('윤하린 중사', '물러갑니다…?', { dur: 1.8 }); fwSky(S, FWE.tanks, 9); await S.wait(3); S.obj('');
+      } },
+    /* 2. six of them, and nothing we have goes through */
+    { setup(S) { S.player(3.2, -0.4, 0); fwSky(S, FWE.tanks, 0); },
       async run(S) {
-        await S.say('강태현 상사', '서한준! 뒤쪽 벙커에 유도미사일 있다! 꺼내 와!');
-        S.obj('벙커에서 유도미사일 챙기기', [0, 24]);
-        await S.use([0, 25], 'K-AT 유도미사일 챙기기', 3, { y: G.groundAt(0, 25) + 1 });
-        S.give('atgm');
-        S.hint('<kbd>우클릭</kbd> 조준 · 전차의 네모 박스를 조준점 안에 넣고 기다리면 잠금(LOCK) → <kbd>좌클릭</kbd> 발사, 위에서 내리꽂아요', 7);
-        const tanks = [];
-        const mk = (x, z, path) => { const t = new Vehicle('tank', x, z, { path, speed: 3.2, reload: 9, range: 100 }); tanks.push(t); return t; };
-        mk(-20, -260, [[-20, -120], [-15, -40]]); mk(20, -280, [[18, -130], [15, -45]]);
-        new Vehicle('apc', 0, -240, { path: [[0, -100], [0, -50]], speed: 4 });
-        S.later(25, () => { mk(-45, -270, [[-40, -140], [-35, -50]]); mk(42, -280, [[40, -140], [32, -55]]); new Vehicle('apc', 30, -260, { path: [[25, -110], [20, -60]], speed: 4 }); });
-        S.later(10, () => S.wave({ n: 8, from: [[-30, -170], [30, -170]], to: [[-20, -10], [20, -10]], tag: 'ti', interval: 0.7 }));
-        let killed = 0; const need = 4;
-        S.obj(`적 전차 격파 (0/${need})`);
-        await S.until(() => { const k = tanks.filter((t) => !t.alive).length; if (k !== killed) { killed = k; S.obj(`적 전차 격파 (${k}/${need})`); } return k >= need; });
-        await S.say('한지운 하사', '네 대 다 잡았다! 잘했다, 서한준!');
-      },
-    },
-    {
-      setup(S) { S.player(2, 7, 0); S.give('atgm'); },
+        const kang = S.sq.kang, T = FW.tanks, A = T[0]; for (const a of aliveEnemies()) if (hiddenFromView(a.pos) || a.pos.z < -40) a.remove();
+        S.sayBg('리선우 병장', '조용함다.', { dur: 1.6 }); duckSfx(0.5, 2); await S.wait(2.2);
+        /* felt first: in the soles, in the dirt running down the boards */
+        S.tween(6, (k) => { FW.quake = k * 0.42; }); S.sayBg('윤하린 중사', '…땅이 떨립니다.', { dur: 2 }); await S.wait(2.8); duckSfx(1, 2);
+        T.forEach((t, i) => { t.v.m.root.visible = true; t.x = [-3, 14, -21, 33, -40, 50][i]; t.z = [-78, -86, -92, -98, -108, -112][i]; t.y = fwTop(t.x, t.z); t.lit = 0; t.want = 3.4; }); S.sayBg('강태현 상사', '…전차다.', { dur: 1.8 });
+        for (let i = 0; i < 6; i++) S.later(0.3 + i * 0.55 + rand(0, 0.3), () => { T[i].lit = 0.01; S.tween(0.7, (k) => { T[i].lit = k; }); }); await S.wait(3.8); S.sayBg('한지운 하사', '여섯 대… 로켓 남은 거 있습니까!', { dur: 2.2 }); await S.wait(2.4); S.sayBg('강태현 상사', '없다. 총 쏘지 마라. 안 들어간다. 바닥에 붙어!', { dur: 2.8 });
+        FW.quake = 0; const rake = fwRake(S); G.shotSteel = null; await S.until(() => A.z > -46); T[0].want = 0; T[1].want = 2.2;
+        /* the first gun finds the post on the left */
+        A.tto = Math.atan2(-(FW.nestAt.x - A.x), -(FW.nestAt.z - A.z)) - A.yaw; { const d = Math.hypot(FW.nestAt.x - A.x, FW.nestAt.z - A.z); A.el = Math.atan2(0.9 - (A.y + 2.2), d); } S.sayBg('윤하린 중사', '왼쪽 기관총 진지를 겨눕니다!', { dur: 1.8 }); await S.wait(2.6);
+        fwFire(A, FW.nestAt, { size: 5, hit: () => fwNestGone() }); await S.wait(2.2); S.sayBg('한지운 하사', '진지가… 통째로 없어졌어.', { dur: 2 }); A.tto = 0; A.el = 0;
+        /* and it comes on, straight at us */
+        A.want = 4.6; for (const i of [1, 2, 3, 4, 5]) T[i].want = 2.6 + i * 0.1; S.later(1.4, () => fwFire(T[1], v3(16, 0.4, 3.4), { size: 4 })); S.later(3.2, () => fwFire(T[2], v3(-24, 0.4, 2.5), { size: 4 })); S.obj('바닥에 엎드려라'); S.hint('<kbd>C</kbd> 참호 바닥에 엎드리기', 5);
+        P.bounds = [-1.9, -0.9, 8.6, 1.4]; const steer = S.every(0, () => { if (A.done) return true; if (A.z < -9) { A.gx = clamp(P.pos.x + 0.25, -1, 7.6); } const w = Math.atan2(-((A.gx ?? 2) - A.x), -(6 - A.z)); A.yw = clamp(angDiff(A.yaw, w) * 1.2, -0.3, 0.3); });
+        await S.until(() => A.z > -19); S.sayBg('강태현 상사', '엎드려! 바닥에!', { dur: 1.6, act: 'down' }); const t0 = G.time; await S.until(() => P.crouchOn || G.testMode || G.time - t0 > 1.9 || A.z > -10);
+        /* down, or pulled down */
+        if (!P.crouchOn && !G.testMode) { G.shake += 0.4; dlGrab(); S.sayBg('강태현 상사', '엎드리라고!', { dur: 1.2 }); } P.locked = true; P.noFire = true; handsSet('floor'); HANDS.k = 0.1; P.crouchOn = true; const px = P.pos.x, pz = P.pos.z; S.tween(0.55, (k) => { P.prone = k; P.pos.x = lerp(px, clamp(A.gx ?? px, -1.2, 7.8) - 0.1, k); P.pos.z = lerp(pz, 0.75, k); });
+        for (const k of ['kang', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) { a.wantCrouch = true; a.noShoot = true; } } fwLook(S, 0.15, 0.55, 0.9); P.pitchLim = [-0.4, 1.35];
+        /* sixty tonnes over our face */
+        S.later(1.1, () => fwLook(S, 0.05, 1.1, 1.4)); A.want = 2.9; let over = 0; const press = S.every(0.05, () => { const d = Math.abs(A.z - 0.7); over = clamp(1 - d / 5, 0, 1); FW.quake = over * 0.95; HANDS.strain = 1 + over * 2; if (over > 0.05) { eyesSet(1, over * 1.4, 1 - over * 0.25, 1 - over * 0.3); for (let i = 0; i < 2; i++) if (Math.random() < over) fwDirt(P.pos.x + rand(-1, 1), rand(-0.1, 0.35), rand(-0.1, 1.7), 0.9); if (Math.random() < over * 0.25) SFX.metal(v3(P.pos.x + rand(-1, 1), 0.3, 0.6)); } });
+        await S.until(() => A.z > 1.2); S.later(0.2, () => dlGasp(1.2)); await S.until(() => A.z > 5.2); S.stop(press); eyesSet(1, 0, 1, 1); eyesOff(); scrFx();
+        /* it stops over the trench behind us and turns on the spot */
+        A.want = 0; A.done = true; S.sayBg('강태현 상사', '위에서 뭉갠다! 참호째 묻으려는 거다!', { dur: 2.2 }); await S.wait(0.9); A.yw = 0.75; FW.quake = 0.55; fwLook(S, Math.PI - 0.3, 0.6, 1.0); await S.wait(1.9);
+        S.stop(rake); FW.quake = 0.4; P.pitchLim = null; void kang;
+      } },
+    /* 3. the trench comes in behind us */
+    { setup(S) { S.player(3.2, 0.9, Math.PI); fwSky(S, FWE.tanks, 0); fwNestGone(); FW.tanks.forEach((t, i) => { t.v.m.root.visible = true; t.lit = 1; t.x = [2, 14, -21, 33, -40, 50][i]; t.z = [6, -40, -45, -50, -55, -60][i]; t.y = fwTop(t.x, t.z); t.want = i ? 2.4 : 0; t.yw = i ? 0 : 0.75; }); },
       async run(S) {
-        await S.say('윤하린 중사', '…저기, 능선 위. 한 대 더 있습니다. 안테나가 잔뜩 달린 놈입니다.');
-        const cmd = new Vehicle('tank', 0, -330, { command: true, path: [[0, -300]], speed: 2, hp: 99999, invuln: true, armed: false, color: 0x4a4e48 });
-        await S.say('강태현 상사', '지휘 전차다. 볼코프 그놈이 직접 왔구만.');
-        S.obj('포격을 버텨라');
-        const pound = S.every(1.4, () => { const x = rand(-50, 50), z = rand(-4, 30); S.arty(x, z, { dmg: 130 }); });
-        S.later(4, () => S.wave({ n: 10, from: [[-30, -60], [30, -60], [0, -70]], to: [[-6, 5], [6, 5], [0, 8]], tag: 'f', rush: 0.6, interval: 0.4 }));
-        await S.wait(10);
-        await S.killAll('f', 3);
-        S.stop(pound);
-        await S.cut(async () => {
-          const kang = S.sq.kang; kang.hold = true; kang.pos.set(-3, kang.pos.y, 8); kang.yaw = 0;
-          const e1 = enemy(-1, 4.8, { rush: true, noShoot: true, passive: true }); e1.yaw = Math.PI;
-          await S.cam(v3(-8, G.groundAt(-8, 10) + 1.4, 11), v3(-2, G.groundAt(-2, 7) + 1, 6.5), 0);
-          await S.say('강태현 상사', '참호에 놈들이 들어왔다! 엎드려!', { dur: 2 });
-          kang.m.armR.rotation.x = -2.6; await S.wait(0.5);
-          S.explode([-1.5, G.groundAt(-1.5, 6) + 0.3, 6], { noPlayer: true, size: 1.5, dmg: 0 }); e1.die(); kang.wantCrouch = true; kang.downT = 0; kang.noShoot = false; kang.m.armR.rotation.x = -1.0; /* down on the trench floor, and still shooting */
-          await S.cam(v3(-6, G.groundAt(-6, 10) + 1.1, 10.5), v3(-3, G.groundAt(-3, 8) + 0.6, 8), 2);
-          await S.say('윤하린 중사', '상사님! 상사님!', { dur: 2 });
-          await S.say('강태현 상사', '다리 하나다. 시끄럽다. 쏴.', { dur: 2.4, act: 'shake' });
-          await S.say('무전 · 사령부', '북부 방어선 붕괴. 전 부대 후퇴하라. 반복한다, 후퇴하라.', { radio: true, dur: 4 });
-        });
-        for (const a of aliveEnemies()) if (a.pos.z > -40) a.die();
-        S.obj('후방 집결지로 후퇴', [0, 120]);
-        followMode(S, ['yoon', 'han']);
-        /* 리선우 goes to him, gets his arm over his shoulders and walks him out; 강태현 hops on the good leg */
-        { const kang = S.sq.kang, lee = S.sq.lee; kang.downT = 0; kang.hold = true; kang.follow = null;
-          S.sayBg('리선우 병장', '상사님, 제 어깨 잡으십시오!', { dur: 2.2 });
-          if (lee && lee.alive && kang.alive) { await Promise.race([S.route(lee, [[kang.pos.x - 0.55, kang.pos.z + 0.1, { run: true }]]), S.wait(6)]);
-            lee.yaw = 0; kang.wantCrouch = false; const sup = supportWalk(S, lee, kang); lee.noShoot = true;
-            S.later(1.2, () => S.sayBg('강태현 상사', '천천히 가도 안 죽는다. 가.', { dur: 2.2 }));
-            S.route(lee, [[-8.5, 14], [-8, 40], [-4, 80], [-1, 117]]).then(() => { sup.stop(); lee.noShoot = false; }); }
-          else { kang.follow = { offset: [2.4, 3.2] }; kang.hold = false; } }
-        const pound2 = S.every(1.8, () => { S.arty(P.pos.x + rand(-30, 30), P.pos.z + rand(-40, -15), { dmg: 120 }); });
-        await S.reach([0, 120], 6);
-        S.stop(pound2);
-        await S.fade(1, 1.5);
-      },
-    },
+        const T = FW.tanks, A = T[0], sq = S.sq, me = () => { const a = fwAlong(P.pos.x, P.pos.z); return a[1] < 3.5 ? a[0] : FW.meS || 0; }; P.bounds = null; P.noFire = true; let ok = true; FW.meS = 0;
+        fwTrenchRun(sq.kang, 3.4); fwTrenchRun(sq.lee, 6.4); fwTrenchRun(sq.yoon, 9.2); fwTrenchRun(sq.han, 11.8);
+        S.sayBg('강태현 상사', '뛰어! 교통호로! 뛰어!', { dur: 1.8 }); handsSet('floor'); HANDS.k = 0; await S.tween(0.45, (k) => { P.prone = 1 - k; HANDS.k = k; }); P.prone = 0; P.crouchOn = false; P.locked = false; handsSet(null); S.obj('무너지기 전에 2선으로 뛰어라', [8.4, 44.8]); S.hint('<kbd>Shift</kbd> 전력 질주', 3); fwLook(S, Math.PI, 0, 0.35);
+        /* the fall follows at our heels: slower than a run, quicker than a walk */
+        let F = -5, gone = new Set(), hold = 0, lt = G.time; const tick = S.every(0, () => {
+          const dt = Math.min(0.1, G.time - lt), s = (FW.meS = me()); lt = G.time; if (hold > 0) { hold -= dt; } else if (ok) F += clamp(4.3 + (s - F - 6.5) * 0.55, 2.2, 7.2) * dt;
+          if (F > -4 && !gone.has(0) && P.pos.z > 2.6) { gone.add(0); fwCave(0, 1.8); fwShut(0); for (const a of G.actors) if (a.alive && a.pos.z < 5 && !a.hero) a.die(null); }
+          for (let k = 1; k < 19; k++) { const e = (k - 1) * 3.6 + 2.4; if (gone.has(k) || F < e) continue; if (s < e + 2.4 && !G.testMode) { if (F > s - 0.6) { ok = false; fwBury(S); return true; } continue; } gone.add(k); fwCave(k, 1.35); fwShut(k); }
+          FW.quake = clamp(0.75 - (s - F) * 0.035, 0.3, 0.8); if (Math.random() < dt * 9) fwDirt(P.pos.x + rand(-1.2, 1.2), rand(-0.3, 0.3), P.pos.z + rand(-1.5, 1.5), 1); });
+        S.later(1.4, () => { A.yw = 0; A.want = 3.2; A.tto = 0; }); const st2 = S.every(0, () => { /* it keeps pace with us up there, across the zigzag */ const w = Math.atan2(-(13.5 - A.x), -(P.pos.z + 3 - A.z)); A.yw = clamp(angDiff(A.yaw, w) * 1.5, -0.8, 0.8); A.want = A.z > P.pos.z + 5 ? 0 : 4.6; });
+        await S.until(() => me() > 9 || !ok); if (!ok) return S.until(() => false); S.sayBg('한지운 하사', '뒤 보지 마! 뛰어!', { dur: 1.6 }); fwFire(T[1], v3(12.8, 0.5, 9), { size: 4 });
+        /* the way ahead goes: a shell, and three metres of wall lean in */
+        await S.until(() => me() > 18.6 || !ok); if (!ok) return S.until(() => false); fwFire(T[2], v3(9.6, 0.5, 20.4), { size: 5 }); hold = 2.6; for (const k of [7]) { gone.add(k); fwCave(k, 0.9); fwShut(k); } S.sayBg('윤하린 중사', '앞이 막혔습니다!', { dur: 1.4 });
+        await S.wait(0.7); S.sayBg('강태현 상사', '옆! 판자 밑으로! 기어!', { dur: 1.8 }); P.crouchOn = true; S.obj('판자 밑으로 빠져나가라', [13.2, 21.5]); S.hint('<kbd>C</kbd> 앉아서 왼쪽 판자 밑으로', 4); const sap = S.every(0.1, () => { if (P.pos.x > 11.2 && P.pos.z > 17 && P.pos.z < 26.2) { P.crouchOn = true; if (Math.random() < 0.5) fwDirt(P.pos.x + rand(-0.4, 0.4), -0.5, P.pos.z + rand(0.2, 1.6), 0.6); } });
+        await S.until(() => (P.pos.z > 24.6 && P.pos.x < 11.6) || (G.testMode && P.pos.z > 20.5) || !ok); if (!ok) return S.until(() => false); if (G.testMode) P.pos.set(10, -1.75, 26.4); S.stop(sap); if (!gone.has(21)) { gone.add(21); S.later(0.7, () => { if (P.pos.x < 11.1) { fwCave(21, 1); fwShut(21); } }); } F = Math.max(F, 26.5); P.crouchOn = false; S.obj('무너지기 전에 2선으로 뛰어라', [8.4, 44.8]); S.sayBg('리선우 병장', '이짝임다! 날래!', { dur: 1.3 });
+        /* a tank goes over the trench ahead: its belly, its tracks on both lips */
+        A.x = 14; A.z = 32; A.y = fwTop(14, 32); A.yaw = Math.PI / 2 - 0.05; A.yw = 0; S.stop(st2); A.want = 6; S.later(3.2, () => { A.want = 0; }); await S.until(() => me() > 45.5 || !ok); if (!ok) return S.until(() => false);
+        /* caught: the wall takes our legs */
+        hold = 60; tick.held = true; fwCave(13, 1); P.locked = true; G.shake += 1.1; const y0 = P.yaw; handsSet('crawl'); P.crouchOn = false; const pz = P.pos.z; S.tween(0.35, (k) => { P.prone = k; P.pitch = lerp(P.pitch, -0.25, k); P.pos.z = pz + 0.5 * k; }); dlThud(1.4); S.obj('');
+        S.sayBg('강태현 상사', '한준아!', { dur: 1 }); fwLook(S, Math.PI + angDiff(Math.PI, y0) * 0.3, 0.05, 0.6); const kang = sq.kang; fwDrive(kang, (q, dt) => { const tx = P.pos.x + (fwPoint(me() + 1.25)[0] - P.pos.x), tz = P.pos.z + 1.25; q.pos.x = damp(q.pos.x, tx, 4, dt); q.pos.z = damp(q.pos.z, tz, 4, dt); return { yaw: Math.atan2(-(P.pos.x - q.pos.x), -(P.pos.z - q.pos.z)), crouch: 1, lean: -0.5, after: (a) => { a.m.root.updateMatrixWorld(true); const h = camera.localToWorld(v3(0.03, -0.05, -0.62)); aimLimb(a.m.armR, h.clone().sub(a.m.armR.getWorldPosition(v3())).normalize()); a.m.armR.updateMatrixWorld(true); aimLimb(a.m.elR, h.sub(a.m.elR.getWorldPosition(v3())).normalize()); } }; });
+        await S.wait(0.7); handsSet('reach'); S.hint('<kbd>F</kbd> 연타 — 다리를 빼내세요', 4); S.sayBg('강태현 상사', '손! 손 잡아!', { dur: 1.4 }); let last = 0; const won = await dlMash(S, 'KeyF', 13, 7, 0.06, (u, hit) => { HANDS.k = u; if (hit) { G.shake += 0.16; P.pos.z += 0.018; if (G.time - last > 0.25) { last = G.time; dlGrab(); fwDirt(P.pos.x + rand(-0.5, 0.5), -1.5, P.pos.z - 0.6, 0.8); } } FW.quake = 0.4 + u * 0.4; }); void won;
+        dlVoice('fall0', 0.4); await S.tween(0.5, (k) => { P.prone = 1 - k; P.pitch = lerp(P.pitch, 0, k); }); P.prone = 0; P.locked = false; handsSet(null); fwTrenchRun(kang, 2.6, { from: me() + 1.3 }); F = 45; hold = 0; S.obj('2선 대피호로!', [4.8, 47.2]); S.sayBg('강태현 상사', '뛰어!', { dur: 1 });
+        for (const k of ['kang', 'lee', 'yoon', 'han']) S.later({ han: 1.0, yoon: 1.6, lee: 2.2, kang: 3.2 }[k], () => 0);
+        await S.until(() => me() > 60 || P.pos.z > 44.2 || !ok); if (!ok) return S.until(() => false); fwInDug(S); await S.reach([4.8, 48.4], 1.7); S.stop(tick); for (let k = 12; k < 19; k++) if (!gone.has(k)) { fwCave(k, 1.4); fwShut(k); } FW.quake = 0.15; P.noFire = false; S.obj('');
+      } },
+    /* 4. the dugout, and the shell with our name on it */
+    { setup(S) { S.player(4.8, 50, 0); fwSky(S, FWE.tanks, 0); for (let k = 0; k < 19; k++) { fwCave(k, 0.1); fwShut(k); } fwNestGone(); FW.tanks.forEach((t, i) => { t.v.m.root.visible = true; t.lit = 1; t.x = [-10, 24, -24, 36, -38, 48][i]; t.z = [26, 20, 14, 10, 4, 0][i]; t.y = fwTop(t.x, t.z); t.want = 0; t.yw = 0; }); fwInDug(S, true); },
+      async run(S) {
+        const T = FW.tanks, sq = S.sq; T.forEach((t) => { t.want = 0; t.yw = 0; }); FW.quake = 0.1; dlBreathe2(S, 7);
+        S.sayBg('윤하린 중사', '사령부, 여기는 3분대! 사령부!', { dur: 2 }); await S.wait(2.3); S.sayBg('강태현 상사', '나중에 불러라. 놈들이 따라 내려온다. 입구 잡아!', { dur: 2.6 }); S.obj('대피호 입구를 막아라');
+        const way = (x) => [[x, 41.5, { run: true }], [x + rand(-1, 1), 45.1, { run: true }], [4.8, 45.1, { run: true }], [4.8, 47.2], [4.8 + rand(-1.6, 1.6), 50.5]]; let n = 0; const send = (k) => { for (let i = 0; i < k; i++) S.later(i * 1.1, () => { if (aliveEnemies('dg').length > 6) return; const x = pick([-4, 0, 11, 14]) + rand(-1, 1), a = enemy(x, 33, { tag: 'dg', acc: 0.65, rush: true, view: 30 }); n++; S.route(a, way(x), { force: true }); }); };
+        await S.wait(1.2); send(4); await S.wait(7); S.sayBg('한지운 하사', '계단! 계단 봐!', { dur: 1.4 }); send(5); await S.wait(8);
+        S.sayBg('리선우 병장', '뒤쪽 통로로도 옴다!', { dur: 1.6 }); for (let i = 0; i < 3; i++) S.later(i * 0.9, () => { const a = enemy(14.8, 59 + i, { tag: 'dg', acc: 0.65, rush: true, view: 30 }); S.route(a, [[14.8, 51.5, { run: true }], [12, 50.4], [7.6, 50.4]], { force: true }); }); send(3);
+        await S.wait(9); send(4); { const t1 = G.time; await S.until(() => aliveEnemies('dg').length <= 1 || G.time - t1 > 11); } for (const a of aliveEnemies()) if (hiddenFromView(a.pos)) a.remove();
+        /* a second of nothing; then the whistle */
+        await S.wait(1.4); const kang = sq.kang, at = v3(4.8, -1.2, 47.4); fwWhistle(at, 1.15); await S.wait(0.35); S.sayBg('강태현 상사', '한준아—!', { dur: 1 });
+        { const px = P.pos.x, pz = P.pos.z, sx = px > 4.6 ? 1 : -1; P.locked = true; const kx = px - sx * 0.7; fwDrive(kang, (q, dt) => { q.pos.x = damp(q.pos.x, kx, 9, dt); q.pos.z = damp(q.pos.z, pz - 0.2, 9, dt); return { yaw: Math.atan2(-(P.pos.x - q.pos.x), -(P.pos.z - q.pos.z)), lean: -0.45, after: (a) => { a.m.armL.rotation.x = a.m.armR.rotation.x = 1.45; } }; }); await S.wait(0.45); dlGrab(); G.shake += 0.8; const y0 = P.yaw; S.tween(0.42, (k) => { const q = v3(px, P.pos.y, pz); moveCircle(q, sx * 2.0 * k, 0.9 * k, 0.35, P.pos.y, 1.2); P.pos.x = q.x; P.pos.z = q.z; P.prone = k * 0.9; P.yaw = y0 + sx * 0.7 * k; P.pitch = lerp(P.pitch, 0.25, k); }, (k) => k * (2 - k)); await S.wait(0.3); }
+        explode(at, { size: 3.2, radius: 4, dmg: 0, noPlayer: true }); SFX.explosion(at, 2.6); fwRumble(at, 3, 1.4); G.shake += 1.6; FW.fix[0].off = true; FW.lamp.visible = false; for (let i = 0; i < 70; i++) fwDirt(rand(0, 9), rand(-1.4, -0.4), rand(47, 53), 1.6); handsSet('floor'); HANDS.k = 0; for (const a of aliveEnemies()) a.die(null);
+        /* out for a breath */
+        { const k = sq.kang; k.puppet = null; fwSit(S, k, [clamp(P.pos.x - 1.6, 0.4, 8), 52.4], P); } for (const [k, x, z] of [['lee', 1.2, 50.6], ['yoon', 7.4, 52.5], ['han', 6.8, 49.6]]) { const a = sq[k]; a.puppet = null; a.pos.set(x, -2.65, z); a.lastPos.copy(a.pos); a.wantCrouch = true; } P.yaw = Math.atan2(-(sq.kang.pos.x - P.pos.x), -(sq.kang.pos.z - P.pos.z));
+        await S.daze([[0, 0, 22, 0.2, 0.4, 0.25, 0.1], [1.4, 0, 22, 0.2, 0.4, 0.25, 0.1], [2.3, 0.45, 16, 0.3, 0.6, 0.18, 0.06], [2.7, 0.05, 16, 0.3, 0.6, 0.16, 0.05], [3.8, 0.75, 9, 0.5, 0.8, 0.1, 0.02], [5.2, 1, 2, 0.8, 0.95, 0.03, 0], [6.2, 1, 0, 1, 1, 0, 0]]);
+        S.sayBg('한지운 하사', '상사님! 상사님 다리…!', { dur: 1.8 }); S.tween(0.9, (k) => { P.prone = 0.9 * (1 - k); HANDS.k = k; }).then(() => { P.prone = 0; handsSet(null); P.locked = false; }); await S.wait(2); S.sayBg('강태현 상사', '다리 하나다. 시끄럽다. 쏴.', { dur: 2.4 }); injure(sq.kang, { head: false }); await S.wait(1.2); send(4); await S.wait(7); { const t1 = G.time; await S.until(() => aliveEnemies('dg').length === 0 || G.time - t1 > 9); }
+        for (const a of aliveEnemies()) a.die(null); FW.kangSat = true;
+      } },
+    /* 5. the mountain */
+    { setup(S) { S.player(6.2, 51, 0); fwSky(S, FWE.tanks, 0); for (let k = 0; k < 19; k++) { fwCave(k, 0.1); fwShut(k); } fwNestGone(); FW.fix[0].off = true; FW.tanks.forEach((t, i) => { t.v.m.root.visible = true; t.lit = 1; t.x = [-10, 24, -24, 36, -38, 48][i]; t.z = [26, 20, 14, 10, 4, 0][i]; t.y = fwTop(t.x, t.z); t.want = 0; }); fwInDug(S, true); const k = S.sq.kang; k.puppet = null; fwSit(S, k, [3.4, 52.4], P); injure(k, { head: false }); },
+      async run(S) {
+        const sq = S.sq, T = FW.tanks, home = [['lee', 11.6, 50.5], ['yoon', 13, 50.6]]; void home;
+        /* the wind drops. It is the wrong kind of quiet */
+        fwSky(S, FWE.clear, 6.5); FW.quake = 0; await S.wait(2.4); S.sayBg('리선우 병장', '…바람이 멎었슴다.', { dur: 2 }); await S.wait(2.6); S.sayBg('한지운 하사', '지금입니다. 상사님은 제가 멥니다. 2선도 끝났어요!', { dur: 2.6 });
+        const over = fwOver(sq.han, sq.kang); sq.han.puppet = null; fwDrive(sq.han, () => ({ yaw: -Math.PI / 2, after: over })); S.obj('뒤 통로로 나가라', [14.8, 58.6]);
+        const goOut = (k, ahead, side, d) => S.later(d, () => { const a = sq[k]; if (!a) return; a.puppet = null; let i = 0; const pts = [[9.4, 50.4], [12.8, 50.4], [14.8, 51.4], [14.8, 57.4], [15 + side, 60 + ahead * 0.7]]; fwDrive(a, (q, dt) => { const w = pts[Math.min(i, pts.length - 1)], dx = w[0] - q.pos.x, dz = w[1] - q.pos.z, L = Math.hypot(dx, dz); if (L < 0.4 && i < pts.length) i++; const v = Math.min(3.6, L * 3) * dt; if (i < pts.length && L > 0.01) { q.pos.x += dx / L * v; q.pos.z += dz / L * v; } return { yaw: i < pts.length ? Math.atan2(-dx, -dz) : 0, after: k === 'han' ? over : null }; }); });
+        goOut('lee', 4, 1.6, 0.2); goOut('yoon', 2, -1.8, 1.2); goOut('han', 6, 0.4, 2.0); await S.reach([14.8, 57.6], 1.8);
+        /* outside: a blue still evening, six tanks, a few hundred men, and a ridge */
+        const cmd = new Vehicle('tank', 158, -120, { command: true, armed: false, invuln: true, ghost: true, noMark: true, sway: false, yaw: 2.2, noDetour: true }); cmd.pose = true; cmd.m.root.rotation.order = 'YXZ'; cmd.m.root.rotation.y = 2.2; cmd.pos.y = fwTop(158, -120); cmd.m.root.position.copy(cmd.pos);
+        const mob = [[-34, 34, 16], [-6, 60, 12], [22, 34, 16], [-44, 78, 12], [34, 60, 10]].map(([x, z, n]) => S.bgTroops({ team: 'enemy', n, at: [x, z], spread: 4.5, handoff: 0, walk: 1.6, run: 6, path: [[x + 8, z + 14]] })); G.actors.forEach((a) => { if (a.team === 'enemy') a.remove(); });
+        P.ghost = true; S.obj(''); S.sayBg('윤하린 중사', '저기 능선 위, 안테나 달린 전차. 볼코프입니다.', { dur: 2.4 }); await S.wait(2.7); S.sayBg('강태현 상사', '…쉿. 들리나.', { dur: 1.7 }); duckSfx(0.25, 1.2); await S.wait(2.1);
+        /* the crack: one flat report the length of the ridge */
+        duckSfx(1, 0.1); const cr = v3(-300, 120, 20); noiseBurst({ dur: 0.09, f: 3200, f2: 900, gain: 1.1, wet: 0.6 }); noiseBurst({ dur: 1.6, f: 700, f2: 90, gain: 0.9, att: 0.01, wet: 0.7 }); tone({ dur: 1.8, f: 70, f2: 32, gain: 0.8, wet: 0.5 }); void cr; G.shake += 0.35;
+        let cap = 0.02; const prog = () => clamp(fwRunS(P.pos.x, P.pos.z) / (FWRUN.L - 3), 0, 1.05); FW.tanks.forEach((t, i) => { t.last = i === 1 || i === 3; }); fwSlideGo(S, { prog, sec: 26, hold: 1.4, cap: () => (cap < 1 ? cap : 9) }); fwLook(S, Math.PI / 2 + 0.25, 0.16, 0.9); await S.wait(2.6); S.sayBg('한지운 하사', '산이… 산이 내려온다.', { dur: 1.8 }); await S.wait(1.9);
+        S.sayBg('강태현 상사', '뛰어! 저 광산으로! 뛰어—!', { dur: 2 }); cap = 9; S.obj('폐광산으로 뛰어라', FWRUN.b); S.hint('<kbd>Shift</kbd> 전력 질주', 3); P.crouchOn = false; fwLook(S, Math.PI - 0.25, 0.02, 0.55);
+        for (const k of ['lee', 'yoon', 'han']) sq[k].puppet = null; fwDash(S, sq.lee, 7.5, 2.4); fwDash(S, sq.yoon, 4.2, -2.2); fwDash(S, sq.han, 5.6, 0.7, over);
+        /* theirs run too; it takes them */
+        for (const g of mob) for (const t of g.men) { t.gr.pts = [{ x: 60 + rand(-20, 30), z: 170 + rand(-20, 30), run: true }]; t.i = 0; t.delay = rand(0, 1.6); } FW.tanks.forEach((t, i) => S.later(rand(0, 1.5), () => { t.yw = 0.5; S.later(1.6, () => { t.yw = 0; }); t.want = 5.5; void i; }));
+        const eat = S.every(0.05, () => { for (const g of mob) for (const t of g.men) if (!t.gone && t.p.x < fwFront(t.p.z) + 1.5) { bgDrop(t); } });
+        let ok = true; S.every(0.05, () => { if (!FW.sl.on) return true; if (ok && FW.sl.t > 7 && FW.sl.gap < 1.2 && prog() < 0.96 && !G.testMode) { ok = false; S.fade(1, 0.15); S.later(0.6, () => S.fail('눈사태에 휩쓸렸어요. 멈추지 말고 광산까지 달리세요.')); return true; } });
+        /* the last tank comes past our shoulder end over end */
+        S.until(() => prog() > 0.6 || !FW.sl.on).then(() => { if (!FW.sl.on) return; S.sayBg('윤하린 중사', '거의 다 왔습니다!', { dur: 1.4 }); const t = T.find((q) => !q.tossed) || T[1]; t.tossed = true; t.gone = false; t.tt = 0; t.stay = 7; t.v2 = v3(18, 9, 6); t.w2 = v3(0.4, 0.3, -3.2); t.pp = v3(fwFront(P.pos.z + 12) + 1, fwTop(P.pos.x - 30, P.pos.z + 12) + 3, P.pos.z + 14); t.q = new THREE.Quaternion(); t.v.m.root.visible = true; t.z = t.pp.z; for (const l of t.lamps) l.visible = false; }).catch(() => {});
+        await S.until(() => prog() > 0.965 || Math.hypot(P.pos.x - 71, P.pos.z - 196) < 4); S.stop(eat); P.locked = true; S.sayBg('강태현 상사', '안으로—!', { dur: 0.9 }); const px = P.pos.x, pz = P.pos.z; await S.tween(0.45, (k) => { P.pos.x = lerp(px, 75, k); P.pos.z = lerp(pz, 196, k); }); G.shake += 1.5; SFX.explosion(P.pos, 3); fwRumble(P.pos, 4, 2); await S.fade(1, 0.12); fwSlideOff(); FW.tanks.forEach((t) => { t.gone = true; t.v.m.root.visible = false; }); cmd.remove(); for (const g of mob) g.remove(); P.ghost = false; duckSfx(0.15, 0.5);
+        await S.wait(2.2); await S.black(['2032년 1월 8일 · 05시 20분', '무산 고개 방어선 붕괴 — 북부 전선 전 구간 후퇴', '3분대는 산 밑에 묻혔다'], 5); duckSfx(1, 2);
+      } },
+    /* 6. under the hill: dig them out, take him up */
+    { setup(S) { fwPlace(true); S.player(700, 4.6, 0); fwSky(S, FWE.clear, 0); for (const k of ['kang', 'lee', 'yoon', 'han']) if (!S.sq[k]) fwSquad(S, { [k]: [700, 0] }); },
+      async run(S) {
+        const sq = S.sq; fwPlace(true); fwSky(S, Object.assign({}, FWE.dawn), 0); P.locked = true; P.noFire = true; P.prone = 1; S.player(700, 4.7, 0.2); P.bounds = [690, -215, 772, 13]; S.flashlight(false); handsSet('floor'); HANDS.k = 0;
+        for (const [k, x, z, y] of [['han', 698.9, 1.9, 1], ['yoon', 701.2, 0.4, 2.6], ['lee', 700.6, -3.2, 0], ['kang', 698.75, -1.2, -1.3]]) { const a = sq[k]; a.puppet = null; a.goal = null; a.follow = null; a.hold = true; a.ignored = false; a.pos.set(x, 0, z); a.yaw = y; a.lastPos.copy(a.pos); a.home = a.pos.clone(); a.m.root.visible = true; a.noShoot = false; }
+        const snowM = MATS.fwBlock, mound = (x, z, s) => { const m = new THREE.Mesh(vg('fmMound', () => { const g = new THREE.SphereGeometry(1, 18, 9, 0, TAU, 0, Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) { const k = 0.8 + 0.4 * rgN(p.getX(i) * 2.4 + 5, p.getZ(i) * 2.4 + p.getY(i)); p.setXYZ(i, p.getX(i) * k, p.getY(i) * k, p.getZ(i) * k); } g.computeVertexNormals(); return g; }), snowM); m.position.set(x, -0.03, z); m.scale.set(s, s * 0.62, s * 0.9); G.world.add(m); return m; };
+        const mh = mound(698.9, 1.9, 1.05), mk2 = mound(698.75, -1.2, 1.0); const up = { han: 0, kang: 0 };
+        fwDrive(sq.han, (q, dt) => { void dt; return { y: -1.28 * (1 - up.han), crouch: 1 - up.han * 0.6, yaw: Math.atan2(-(P.pos.x - q.pos.x), -(P.pos.z - q.pos.z)), after: (a) => { a.m.armR.rotation.x = lerp(3.0, 0.4, up.han); a.m.elR.rotation.x = lerp(0.2, 0.7, up.han); } }; }); sq.kang.puppet = (a) => { a.m.root.position.set(a.pos.x, -1.15 + up.kang * 0.2, a.pos.z); }; sq.lee.wantCrouch = sq.yoon.wantCrouch = true; sq.lee.passive = true;
+        S.fade(0, 1.2); await S.daze([[0, 0, 24, 0.15, 0.3, 0.3, 0.15], [1.2, 0, 24, 0.15, 0.3, 0.3, 0.15], [2.4, 0.35, 18, 0.3, 0.5, 0.24, 0.1], [3.0, 0, 18, 0.3, 0.5, 0.22, 0.08], [4.4, 0.6, 11, 0.4, 0.7, 0.12, 0.04], [6.2, 1, 3, 0.8, 0.95, 0.04, 0], [7.4, 1, 0, 1, 1, 0, 0]]);
+        S.sayBg('리선우 병장', '…살았슴까? 대답들 하시라요!', { dur: 2.2 }); S.flashlight(true); await S.tween(1.3, (k) => { P.prone = 1 - k; HANDS.k = k; }); P.prone = 0; handsSet(null); P.locked = false; await S.wait(0.4); S.sayBg('윤하린 중사', '여기 손이…! 한지운 하사입니다!', { dur: 2 });
+        /* 한지운: a hand out of the snow */
+        const dig = async (at, m, n, key, label) => { S.obj(label, v3(at[0], 0.7, at[1])); await dlUse(S, v3(at[0], 0.6, at[1]), '눈 파내기', 2.4); P.locked = true; P.crouchOn = true; handsSet('haul'); const s0 = m.scale.clone(); S.hint('<kbd>F</kbd> 연타 — 파내세요', 3); fwLook(S, Math.atan2(-(at[0] - P.pos.x), -(at[1] - P.pos.z)), -0.62, 0.5); await dlMash(S, 'KeyF', n, 9, 0.03, (u, hit) => { HANDS.k = (Math.sin(u * n * Math.PI) * 0.5 + 0.5); HANDS.strain = 1; up[key] = Math.max(up[key], u * 0.55); m.scale.set(s0.x * (1 - u * 0.3), s0.y * (1 - u * 0.75), s0.z * (1 - u * 0.3)); if (hit) { SFX.step(true); for (let i = 0; i < 7; i++) particle({ x: at[0] + rand(-0.4, 0.4), y: 0.5, z: at[1] + rand(-0.4, 0.4), vx: rand(-1.6, 1.6), vy: rand(0.8, 2.6), vz: rand(-1.6, 1.6), life: rand(0.4, 0.9), size: 0.08, size1: 0.2, alpha: 0.9, color: [0.8, 0.85, 0.92], grav: 7 }); } }); handsSet(null); P.locked = false; P.crouchOn = false; };
+        await dig([698.9, 1.9], mh, 12, 'han', '한지운을 파내라'); await S.tween(1.1, (k) => { up.han = lerp(0.55, 1, k); mh.scale.y *= 0.98; }); S.sayBg('한지운 하사', '커헉…! 하아… 팔. 왼팔이 안 움직여.', { dur: 2.6 }); await S.wait(2.7);
+        S.sayBg('윤하린 중사', '상사님은요?', { dur: 1.3 }); await S.wait(1.2); await dig([698.75, -1.2], mk2, 14, 'kang', '강태현 상사를 파내라'); sq.kang.puppet = null; fwSit(S, sq.kang, [698.75, -1.2], P); mk2.visible = false; await S.wait(0.5); S.sayBg('강태현 상사', '…무겁다. 두고 가라.', { dur: 2 }); await S.wait(2.2); S.sayBg('한지운 하사', '헛소리 마십시오. 한준아, 난 팔이 이래. 네가 업어라.', { dur: 3 }); await S.wait(2.6);
+        await fwLift(S, '강태현 상사 업기'); fwFree(sq.han); sq.han.wantCrouch = false; S.sayBg('강태현 상사', '…네놈 등이 이렇게 넓었냐.', { dur: 2.2 }); await S.wait(2.3);
+      } },
+    /* 7. through the mine with him on our back */
+    { setup(S) { fwPlace(true); S.player(700, -2.6, 0); fwSky(S, FWE.dawn, 0); S.flashlight(true); P.bounds = [690, -215, 772, 13]; fwSquad(S, { lee: [700.8, -6], yoon: [699.2, -1], han: [700.9, 0.6], kang: [700, 0] }); fwCarry(S, true); fwHands(S); },
+      async run(S) {
+        const sq = S.sq; P.noFire = false; fwHands(S); S.hint('등에 상사님을 업고 있어서 권총만 쓸 수 있어요. 상사님이 적 위치를 불러 주세요', 6);
+        for (const k of ['lee', 'yoon', 'han']) { sq[k].puppet = null; sq[k].hold = false; sq[k].wantCrouch = false; sq[k].passive = false; sq[k].noShoot = false; }
+        for (const [x, z, y, c] of [[727.2, -29.6, 0.3], [732.6, -30.6, 1.6], [735.4, -33.4, 2.2, 1], [728.6, -41.5, 2.8], [733.5, -44.4, 3.0, 1], [724, -37.8, 1.2, 1]]) enemy(x, z, { tag: 'hl', acc: 0.5, view: 24, yaw: y + Math.PI, crouch: !!c, hp: 80 }); for (const z of [-62, -67]) enemy(730 + rand(-0.8, 0.8), z, { tag: 'gl', acc: 0.5, view: 22, yaw: Math.PI, hp: 80 });
+        S.sayBg('리선우 병장', '바람이 들어옴다. 반대편이 뚫려 있슴다.', { dur: 2.4 }); await S.lead('lee', [[700, -14], [700, -23.5], [708, -25], [717, -25]], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 갱도로', call: '이짝임다. 천천히.' });
+        S.sayBg('강태현 상사', '…쉿. 불빛이다. 놈들도 눈 피해 기어들어 왔구나.', { dur: 2.8 }); await S.wait(2.2); S.sayBg('강태현 상사', '권총 들어라. 내가 봐 준다.', { dur: 1.9 }); S.obj('갱도 안의 적을 정리하라', [730, -34]); for (const a of aliveEnemies('hl')) S.later(rand(1, 3), () => { a.state = 'combat'; a.knownPos = P.pos.clone(); });
+        { const t1 = G.time; await S.until(() => aliveEnemies('hl').length <= 1 || G.time - t1 > 70); } for (const a of aliveEnemies('hl')) a.rush = true; await S.wait(1); S.sayBg('강태현 상사', '잘 쏜다. 나 닮았네.', { dur: 1.8 });
+        await S.lead('lee', [[729, -43], [730, -52], [730, -57, { fight: 'gl', leave: 0 }], [730, -68.5]], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 출구로', call: '가까이 붙으시라요.' });
+        S.sayBg('윤하린 중사', '천장이 내려앉았습니다. 숙여야 지나갑니다.', { dur: 2.2 }); S.hint('<kbd>C</kbd> 앉아서 들보 밑으로', 4); S.obj('무너진 들보 밑으로 지나가라', [730, -76]); for (const [k, x, z, d] of [['lee', 730.6, -79, 0], ['yoon', 729.4, -77.6, 1.2]]) S.later(d, () => { const a = sq[k]; fwDrive(a, (q, dt) => { const dx = x - q.pos.x, dz = z - q.pos.z, L = Math.hypot(dx, dz), under = q.pos.z < -69.6 && q.pos.z > -74; if (L > 0.15) { const v = (under ? 1.5 : 2.6) * dt; q.pos.x += dx / L * Math.min(v, L); q.pos.z += dz / L * Math.min(v, L); } return { yaw: 0, crouch: under || q.pos.z > -74.5 && q.pos.z < -68 ? 1 : 0, lean: under ? -0.55 : 0 }; }); });
+        await S.until(() => P.pos.z < -73.6); fwLateHan(sq.han); if (P.crouchOn) S.later(0.6, () => { P.crouchOn = false; }); S.sayBg('강태현 상사', '무릎 떨린다. 쉬었다 갈래?', { dur: 2 }); await S.wait(2.2); S.sayBg('한지운 하사', '상사님, 업혀 가면서 말이 많으십니다.', { dur: 2.2 }); await S.reach([730, -86], 2.4, '새벽빛 쪽으로'); S.obj('');
+      } },
+    /* 8. first light: the nest, and then a helicopter */
+    { setup(S) { fwPlace(true); S.player(730, -86, 0); fwSky(S, FWE.dawn, 0); P.bounds = [690, -215, 772, 13]; fwSquad(S, { lee: [730.8, -88.4], yoon: [729, -87.6], han: [731, -84], kang: [730, -84] }); fwCarry(S, true); fwHands(S); },
+      async run(S) {
+        const sq = S.sq, [nx, nz] = FM.nest; P.noFire = false; fwHands(S); for (const k of ['lee', 'yoon', 'han']) { sq[k].puppet = null; sq[k].noShoot = false; sq[k].hold = true; } S.flashlight(false);
+        for (const [x, z, k] of [[nx, nz + 0.7, 'heavy'], [nx - 1.4, nz + 0.4, 'rifle'], [nx + 1.4, nz + 0.4, 'rifle'], [nx - 7, nz + 2, 'rifle'], [nx + 7.5, nz - 1, 'rifle']]) enemy(x, z, { tag: 'n', acc: 0.42, kind: k, hold: true, view: 80, yaw: Math.PI, hp: k === 'heavy' ? 320 : 100 });
+        S.sayBg('윤하린 중사', '엎드려! 출구 정면, 기관총 진지!', { dur: 2 }); { let n = 0; const mg = S.every(0.11, () => { const a = aliveEnemies('n').find((q) => q.kind === 'heavy'); if (!a) return true; if (n-- <= 0) { if (Math.random() < 0.94) return; n = randi(8, 18); } const f = v3(nx, FM.nestY + 1.0, nz + 2.4), b = v3(730 + rand(-2.6, 2.6), rand(0.3, 3.2), rand(-95, -90)); tracer(f, b, [1, 0.55, 0.3], 320); if (n % 2) SFX.shot('mg', f); SFX.impact(b); if (Math.random() < 0.5) FX.dust(b, 4, [0.4, 0.38, 0.36], 0.35); }); void mg; } await S.wait(2.2);
+        S.sayBg('강태현 상사', '나 내려놔라. 두 손 다 써. 내 총 가져가고.', { dur: 2.6 }); S.obj('강태현 상사를 벽에 기대 앉혀라', [728.7, -86.5]); await dlUse(S, v3(728.7, 0.7, -86.5), '강태현 상사 내려놓기', 2.6); await fwDown(S, [728.55, -86.5]); S.give('rifle'); P.ammo.rifle.mag = 30; P.ammo.rifle.res = Math.max(150, P.ammo.rifle.res); P.nades = Math.max(P.nades, 3); S.sayBg('강태현 상사', '엄호한다. 던져!', { dur: 1.6 });
+        S.obj('기관총 진지를 없애라', v3(nx, FM.nestY + 1, nz)); S.hint('<kbd>G</kbd> 수류탄 · 바위 뒤로 다가가 진지 안에 던지세요', 6); for (const k of ['lee', 'yoon']) sq[k].hold = true; moveSq(S, 'lee', 735.6, -101); moveSq(S, 'yoon', 724, -106.4);
+        { const t1 = G.time; let did = false; await S.until(() => { const n = aliveEnemies('n').length; if (!did && n && G.time - t1 > 45) { did = true; S.sayBg('리선우 병장', '수류탄 나감다!', { dur: 1.5 }); const h = sq.lee; new Proj('grenade', h.eye(v3()), v3((nx - h.pos.x) * 0.5, 7.4, (nz - h.pos.z) * 0.62), { team: 'ally', owner: h }); S.later(3, () => { for (const a of aliveEnemies('n')) a.hurt(250, h); }); } return n === 0 || G.time - t1 > 75; }); for (const a of aliveEnemies('n')) a.die(null); }
+        S.sayBg('윤하린 중사', '…잡혔습니다! 무전 잡힙니다!', { dur: 2 }); S.obj('강태현 상사를 다시 업어라', [728.6, -86.5]); S.radio('항공구조대', '여기는 구조 헬기. 신호 확인했다. 착륙장 표시하라.', { dur: 3 }); await fwLift(S, '강태현 상사 업기'); fwHands(S);
+        const [lx, lz] = FM.lz, ly = FW.coarse2(lx, lz); addEmitter(v3(lx + 9, FW.coarse2(lx + 9, lz + 7), lz + 7), 'smoke', 0.8, 9, 90); const up = (x, z, h) => v3(x, Math.max(FW.coarse2(x, z), FW.coarse2(x - 14, z), FW.coarse2(x + 14, z)) + h, z), p0 = up(lx + 20, -470, 34), heli = fwUh(p0), Y = ly + 1.65; let down = false; m7Fly(heli, [p0, up(lx + 15, -400, 30), up(lx + 9, -320, 26), up(lx + 4, -250, 18), v3(lx, Y + 7, lz - 9), v3(lx, Y + 4.5, lz)], { speed: 34, dec: 3.4, endSpeed: 1.4, faceEnd: Math.PI, faceDist: 60 }).then(() => { m7UhBlock(heli); heli.hov = m7Hover(heli, v3(lx, Y, lz), Math.PI, { land: true, sink: 1.5 }); heli.calm = true; S.until(() => heli.landed).then(() => { down = true; G.shake += 0.2; }); });
+        for (const k of ['lee', 'yoon', 'han']) sq[k].hold = false; S.sayBg('강태현 상사', '해 뜬다.', { dur: 1.6 }); await S.lead('lee', [[728, -112], [721.5, -128], [719, -150], [lx + 4, lz + 11]], { follow: ['yoon', 'han'], label: '헬기 착륙장으로', call: '다 왔슴다. 조금만 더!' }); S.obj('강태현 상사를 헬기로', v3(lx + 3.4, ly + 1, lz)); await S.until(() => down);
+        await dlUse(S, v3(lx + 3.2, ly + 1, lz), '강태현 상사 태우기', 3.6); await fwAboard(S, heli);
+        await S.fade(1, 2.2);
+      } },
   ],
 });
+/* the pit under the hull: what is seen from below as it goes over */
+function fwUh(p) { const m = FW.uh || makeBlackHawkMesh('rok', 'crew'); FW.uh = null; m.root.visible = true; m.root.userData.noGuard = false; m.root.position.copy(p); const H = m7HeliObj(m, { yaw: Math.PI }); H.root.userData.m7heli = true; m7HeliPose(H, p, 0); return H; } /* the rescue helicopter, built with the map */
+function fwUnder(T) { const g = new THREE.Group(), dk = MT.dark(), m = mat('fwBelly', { map: 'metal', color: 0x3a3c36, rough: 0.8, metal: 0.15 }), y = 0.5; T.v.m.root.add(g); mk(g, boxGeo(2.0, 0.06, 6.0, 1), m, 0, y, 0.1); for (let i = 0; i < 9; i++) mk(g, boxGeo(1.96, 0.07, 0.09), dk, 0, y - 0.05, -2.6 + i * 0.66); for (const [x, z, r] of [[0, -1.7, 0.27], [0.45, 0.2, 0.16], [-0.5, 1.1, 0.2], [0.35, 2.1, 0.13]]) { mk(g, new THREE.CylinderGeometry(r, r, 0.05, 20), dk, x, y - 0.06, z); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; mk(g, new THREE.CylinderGeometry(0.018, 0.018, 0.03, 6), m, x + Math.cos(a) * r * 0.8, y - 0.09, z + Math.sin(a) * r * 0.8); } } for (let i = 0; i < 6; i++) for (const s of [-1, 1]) mk(g, new THREE.CylinderGeometry(0.06, 0.06, 0.9, 8), dk, s * 0.75, y - 0.04, -2.2 + i * 0.86, 0, 0, Math.PI / 2); mergeLocal(g); }
+/* breath after a run */
+function dlBreathe2(S, n) { for (let i = 0; i < n * 2; i++) S.later(i * 0.55, () => dlGasp(0.9 - i / n * 0.3, i % 2 === 0)); }
+/* swallowed: dirt over the eyes, dark */
+function fwBury(S) { P.locked = true; G.shake += 1.5; SFX.explosion(P.pos, 1.6); fwRumble(P.pos, 2.5, 1.4); for (let i = 0; i < 40; i++) fwDirt(P.pos.x + rand(-0.8, 0.8), rand(-1.2, 0.3), P.pos.z + rand(-0.8, 0.8), 1.2); S.tween(0.5, (k) => { P.prone = k; }); S.fade(1, 0.5); S.later(1.2, () => { P.prone = 0; S.fail('무너지는 참호에 묻혔어요. 멈추지 말고 달리세요.'); S.fade(0, 0); }); }
+/* down the steps and to their places round the dugout. now: already there */
+function fwInDug(S, now) { const at = { kang: [2.6, 49.2], lee: [6.9, 48.6], yoon: [1.4, 52.4], han: [8.4, 51] }; if (now) fwSquad(S, Object.fromEntries(Object.entries(at).map(([k, v]) => [k, [...v, 0]]))); let i = 0; for (const k of ['han', 'yoon', 'lee', 'kang']) { const a = S.sq[k]; if (!a) continue; const [tx, tz] = at[k]; if (now) { a.puppet = null; a.pos.set(tx, -2.65, tz); a.lastPos.copy(a.pos); a.hold = true; a.home = a.pos.clone(); continue; } const pts = [[Math.max(4.8, a.pos.x), 45], [4.8, 45.2], [4.8, 48.0], [tx, tz]]; let n = 0; const d = i++ * 0.25, t0 = G.time; fwDrive(a, (q, dt) => { const w = pts[n], dx = w[0] - q.pos.x, dz = w[1] - q.pos.z, L = Math.hypot(dx, dz); if (G.time - t0 > d) { const v = Math.min(5.2 * dt, L); if (L > 0.02) { q.pos.x += dx / L * v; q.pos.z += dz / L * v; } if (L < 0.3) { if (n < 3) n++; else { fwFree(a); a.hold = true; a.yaw = 0; a.home = a.pos.clone(); a.noShoot = false; a.wantCrouch = false; return null; } } } return { yaw: Math.atan2(-dx, -dz), crouch: 0.3 }; }); } }
+/* sat against something with the bad leg out in front, the rifle still up */
+function fwSit(S, a, [x, z], look) { a.goal = a.follow = a.route = null; a.hold = true; a.sat = true; a.pos.set(x, floorAt(x, z, G.groundAt(x, z) + 0.3), z); a.lastPos.copy(a.pos); let cd = 1.2, aim = 0, rec = 0; const br = rand(1.5, 1.9), first = Math.atan2(-(look.pos.x - x), -(look.pos.z - z)); a.yaw = first;
+  a.puppet = (q, dt) => { const m = q.m, f = aliveEnemies().filter((e) => e.pos.distanceToSquared(q.pos) < 900 && hasLOS(q.chest(_u).clone(), e.chest(v3())))[0], w = f ? Math.atan2(-(f.pos.x - q.pos.x), -(f.pos.z - q.pos.z)) : Math.atan2(-(look.pos.x - q.pos.x), -(look.pos.z - q.pos.z)); q.yaw += clamp(angDiff(q.yaw, w), -2.2 * dt, 2.2 * dt); aim = damp(aim, f ? 1 : 0, 6, dt); rec = Math.max(0, rec - dt * 6); poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim, walk: 0, pitch: 0, recoil: rec }, dt); m.root.position.set(q.pos.x, q.pos.y - 0.72, q.pos.z); m.root.rotation.set(0, q.yaw, 0); m.legL.rotation.x = 1.15; m.kneeL.rotation.x = -1.35; m.legR.rotation.x = 1.5; m.kneeR.rotation.x = -0.06; m.torso.rotation.x = 0.12 + Math.sin(G.time * br) * 0.02 - aim * 0.18; if (!f) m.head.rotation.x = -0.12 + Math.sin(G.time * 0.7) * 0.05; if (f && aim > 0.8 && (cd -= dt) <= 0) { cd = rand(0.35, 1.1); rec = 1; const mz = m.muzzle ? m.muzzle.getWorldPosition(v3()) : q.chest(v3()), to = f.chest(v3()).add(v3(rand(-0.3, 0.3), rand(-0.2, 0.3), 0)); tracer(mz, to, [1, 0.75, 0.4], 380); FX.muzzle(mz, to.clone().sub(mz).normalize(), 0.8); SFX.shot('rifle', mz); if (Math.random() < 0.4) f.hurt(34, q); } }; }
+/* pistol only, both of us */
+function fwHands(S) { void S; if (P.weapons.includes('rifle')) takeWeapon('rifle'); if (!P.weapons.includes('pistol')) giveWeapon('pistol', true); const i = P.weapons.indexOf('pistol'); if (P.cur !== i) switchTo(i); P.ammo.pistol.res = Math.max(P.ammo.pistol.res, 120); }
+/* taking him up: down on a knee with our back to him, his weight, and up */
+async function fwLift(S, label) { const k = S.sq.kang; S.obj('강태현 상사를 업어라', v3(k.pos.x, k.pos.y + 0.8, k.pos.z)); await dlUse(S, v3(k.pos.x, k.pos.y + 0.6, k.pos.z), label, 2.6); P.locked = true; P.noFire = true; const y1 = Math.atan2(k.pos.x - P.pos.x, k.pos.z - P.pos.z), px = P.pos.x, pz = P.pos.z, q = v3(k.pos.x + Math.sin(y1) * -0.6, P.pos.y, k.pos.z + Math.cos(y1) * -0.6); P.hideVM = true; P.crouchOn = true; fwLook(S, y1, -0.3, 0.9); await S.tween(0.9, (t) => { P.pos.x = lerp(px, q.x, t); P.pos.z = lerp(pz, q.z, t); }); dlGrab(); G.shake += 0.25; fwHands(S); P.hideVM = false; fwCarry(S, true); await S.wait(0.7); dlGasp(1.3, false); G.shake += 0.2; P.crouchOn = false; const p0 = P.pitch; await S.tween(1.3, (t) => { P.pitch = lerp(p0, 0, t); G.shake = Math.max(G.shake, 0.12 * Math.sin(t * Math.PI)); }); P.locked = false; P.noFire = false; S.obj(''); }
+/* and setting him down against a wall */
+async function fwDown(S, [x, z]) { const k = S.sq.kang; P.locked = true; P.noFire = true; P.crouchOn = true; await S.wait(0.9); fwCarry(S, false); k.ignored = false; k.m.root.visible = true; k.puppet = null; fwSit(S, k, [x, z], { pos: v3(nzero(FM.nest[0]), 0, FM.nest[1]) }); dlVoice('fall1', 0.3); const px = P.pos.x, pz = P.pos.z; fwLook(S, Math.atan2(-(x - (px + 1.1)), -(z - pz)), -0.35, 0.8); await S.tween(0.8, (t) => { const q = v3(px, P.pos.y, pz); moveCircle(q, 1.1 * t, 0, 0.35, P.pos.y, 1.2); P.pos.x = q.x; P.pos.z = q.z; }); await S.wait(0.5); P.crouchOn = false; P.locked = false; P.noFire = false; }
+const nzero = (v) => v;
+/* 한지운 with one arm hanging, under the beam after us */
+function fwLateHan(a) { if (!a || a.puppet) return; a.follow = null; fwDrive(a, (q, dt) => { const tx = P.pos.x + 0.5, tz = Math.max(P.pos.z + 2.4, -90), dx = tx - q.pos.x, dz = tz - q.pos.z, L = Math.hypot(dx, dz), under = q.pos.z < -69.4 && q.pos.z > -74.2; if (L > 0.4 && dz < 0.3) { const v = Math.min(under ? 1.5 : 2.8, L * 2) * dt; q.pos.x += (under ? 730 - q.pos.x : dx) / L * v; q.pos.z += dz / L * v; } return { yaw: 0, crouch: under ? 1 : 0, lean: under ? -0.5 : 0, after: (m) => { m.m.armL.rotation.x = 0.35; m.m.elL.rotation.x = 0.9; } }; }); }
+/* into the cabin: he sits in the door, says it, and is lifted away from us */
+async function fwAboard(S, heli) {
+  const sq = S.sq, k = sq.kang, r = heli.m.root; P.locked = true; P.noFire = true; const side = Math.sign(r.worldToLocal(P.pos.clone()).x) || 1; P.crouchOn = true; await S.wait(0.8); fwCarry(S, false); P.speedMul = 1; P.hideVM = true; k.m.root.visible = true; k.ignored = true; k.goal = k.follow = null;
+  r.updateMatrixWorld(true); const seat = v3(side * 0.95, -0.72, -0.1); k.puppet = (q, dt) => { r.updateMatrixWorld(true); const w = r.localToWorld(seat.clone()); q.pos.copy(w); q.lastPos.copy(w); const m = q.m, ry = new THREE.Euler().setFromQuaternion(r.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y; poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, dt); m.root.position.set(w.x, w.y - 0.86, w.z); q.yaw = ry + (side > 0 ? -Math.PI / 2 : Math.PI / 2); m.root.rotation.set(0, q.yaw, 0); m.legL.rotation.x = 1.45; m.kneeL.rotation.x = -1.3; m.legR.rotation.x = 1.5; m.kneeR.rotation.x = -0.15; m.torso.rotation.x = -0.06 + Math.sin(G.time * 1.7) * 0.02; m.head.rotation.y = damp(m.head.rotation.y, clamp(angDiff(q.yaw, Math.atan2(-((q.lk || P.pos).x - w.x), -((q.lk || P.pos).z - w.z))), -1.1, 1.1), 4, dt); };
+  const out = r.localToWorld(v3(side * 3.1, 0, 0.5)), px = P.pos.x, pz = P.pos.z, look = r.localToWorld(v3(side * 0.9, -0.1, -0.1)); fwLook(S, Math.atan2(-(look.x - out.x), -(look.z - out.z)), 0.0, 1.3); await S.tween(1.3, (t) => { P.pos.x = lerp(px, out.x, t); P.pos.z = lerp(pz, out.z, t); }); P.crouchOn = false;
+  const hp = r.localToWorld(v3(side * 2.7, 0, -1.3)); placeSq(S, 'han', hp.x, hp.z, Math.atan2(-(look.x - hp.x), -(look.z - hp.z))); await S.wait(1.4); k.lk = sq.han.pos; await S.say('강태현 상사', '지운아.', { dur: 1.6 }); await S.say('한지운 하사', '네, 상사님.', { dur: 1.6 }); await S.say('강태현 상사', '무전기 받아라. …이제 네 분대다.', { dur: 3.2 }); k.lk = null; await S.say('강태현 상사', '애들 다 데리고 와. 하나도 빼놓지 말고.', { dur: 3.2 });
+  heli.hov.stop(); heli.unblock(); heli.calm = false; { const c = heli.pos.clone(), U = (x, z, h) => v3(x, Math.max(FW.coarse2(x, z), FW.coarse2(x - 14, z), FW.coarse2(x + 14, z)) + h, z); m7Fly(heli, [c, v3(c.x, c.y + 7, c.z - 1), v3(c.x + 3, c.y + 17, c.z - 26), U(c.x + 10, -300, 30), U(c.x + 20, -420, 40), U(c.x + 24, -520, 60)], { speed: 34, acc: 4, faceEnd: 0, faceDist: 1 }); } const lk = S.every(0, () => { const h = r.position, d = Math.hypot(h.x - P.pos.x, h.z - P.pos.z); P.yaw += angDiff(P.yaw, Math.atan2(-(h.x - P.pos.x), -(h.z - P.pos.z))) * 0.04; P.pitch += (clamp(Math.atan2(h.y + 1 - P.eyePos.y, d), -0.2, 1) - P.pitch) * 0.04; }); await S.wait(4.6); S.sayBg('강태현 상사', '한준아! 권총은 가져라!', { dur: 2.4 }); await S.wait(3.4); await S.say('윤하린 중사', '…방금 들어왔습니다. 평양 방어선도 뚫렸답니다.', { dur: 3.4 }); await S.wait(1.2); S.stop(lk);
+}
 
 /* =========================================================
    ACT 2 「대후퇴」
@@ -17420,124 +17990,6 @@ function corridor(x0, z0, x1, z1, w = 5, h = 4, m) {
 }
 
 /* ========== MISSION 6 「공백」 ========== */
-defMission({
-  id: 'm6', act: '2막 · 대후퇴', num: '미션 5', title: '공백', hitMul: 0.72,
-  dateText: '2032년 1월 8일 14:20', dateShort: '2032.01.08', place: '무산 남쪽 산악지대 · 폐광산', placeShort: '폐광산', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
-  env: Object.assign({}, ENV.overcast, { snow: 0.6, fogD: 0.018, battle: 0.15, flashes: 0.05, sky: [0x7a8088, 0x9da3a9, 0xa8acb0] }),
-  loadout: { weapons: ['rifle', 'pistol'], nades: 3 },
-  bounds: [-90, -280, 120, 120],
-  build(S) {
-    G.groundAt = (x, z) => { let y = Math.sin(x * 0.03) * 2 + Math.cos(z * 0.025) * 1.5 + Math.max(0, Math.abs(x - 20) - 60) * 0.5; if (z < -50 && z > -190) y = lerp(y, 0, clamp((Math.abs(x - 25) < 45 ? 1 : 0), 0, 1)); return y; };
-    buildTerrain(700, 160, 'snow', 8, 0xffffff, 20, -80);
-    buildMountains(520, 30, 0xa0a8b0, 120, 240);
-    // mountain mass over the mine (cosmetic)
-    const rockM = mat('rockout', { map: 'snowdirt', color: 0xb8bcc0 });
-    for (let i = 0; i < 26; i++) { const c = addMesh(new THREE.ConeGeometry(rand(18, 34), rand(28, 46), 7), rockM, rand(-15, 70), 6, rand(-178, -64), { rot: [0, rand(0, 3), 0], cast: true }); c.position.y = G.groundAt(c.position.x, c.position.z) + 8; }
-    // tunnel: entrance (0,-58) → north to (0,-120) → east to (50,-120) → north to (50,-186)
-    const rk = mat('rock', { map: 'concrete', color: 0x5a554e });
-    const wallX = (x, z0, z1) => addBox(x, 0, (z0 + z1) / 2, 0.6, 4, Math.abs(z1 - z0), rk, { tile: 2 });
-    const wallZ = (z, x0, x1) => addBox((x0 + x1) / 2, 0, z, Math.abs(x1 - x0), 4, 0.6, rk, { tile: 2 });
-    wallX(-2.5, -58, -122.5); wallX(2.5, -58, -117.5);
-    wallZ(-122.5, -2.5, 47.5); wallZ(-117.5, 2.5, 52.5); wallX(52.5, -117.5, -186); wallX(47.5, -122.5, -186);
-    addBox(0, 4, -90, 6.2, 0.6, 65, rk, { tile: 2 }); addBox(25, 4, -120, 56, 0.6, 6.2, rk, { tile: 2 }); addBox(50, 4, -152, 6.2, 0.6, 68, rk, { tile: 2 });
-    for (let z = -66; z > -116; z -= 9) { addBox(-2, 0, z, 0.25, 4, 0.25, MT.wood(), { collide: false }); addBox(2, 0, z, 0.25, 4, 0.25, MT.wood(), { collide: false }); addBox(0, 3.7, z, 5, 0.25, 0.25, MT.wood(), { collide: false }); glow(0, 3.4, z, 0xffb060, 0.7); }
-    for (let x = 8; x < 46; x += 9) { addBox(x, 0, -119.5, 0.25, 4, 0.25, MT.wood(), { collide: false }); addBox(x, 3.7, -120, 0.25, 0.25, 5, MT.wood(), { collide: false }); glow(x, 3.4, -120, 0xffb060, 0.7); }
-    for (let z = -128; z > -184; z -= 9) { addBox(48, 0, z, 0.25, 4, 0.25, MT.wood(), { collide: false }); addBox(52, 0, z, 0.25, 4, 0.25, MT.wood(), { collide: false }); addBox(50, 3.7, z, 5, 0.25, 0.25, MT.wood(), { collide: false }); glow(50, 3.4, z, 0xffb060, 0.7); }
-    // entrance timber frame
-    addBox(-2.7, G.groundAt(0, -56), -56, 0.4, 4.4, 0.4, MT.wood()); addBox(2.7, G.groundAt(0, -56), -56, 0.4, 4.4, 0.4, MT.wood()); addBox(0, G.groundAt(0, -56) + 4, -56, 6, 0.5, 0.5, MT.wood());
-    // tunnel clutter
-    for (const [x, z] of [[0, -80], [-1, -100], [20, -119], [35, -121], [50, -140], [49, -165]]) { crate(x + rand(-1, 1), z, 1, rand(0, 1)); }
-    addBox(0, 0, -90, 1.4, 1.2, 2.6, MT.rust(), { tile: 1 }); addBox(50, 0, -150, 1.4, 1.2, 2.6, MT.rust(), { tile: 1 });
-    // exit clearing, MG nest, LZ
-    sandbagRing(50, -212, 3, Math.PI / 2); sandbags(42, -205, 5, 0.5); sandbags(58, -205, 5, -0.5);
-    for (let i = 0; i < 40; i++) { const x = rand(-80, 120), z = rand(-280, 100); if (Math.abs(x - 25) < 40 && z < -40 && z > -200) continue; if (Math.abs(x - 50) < 20 && z < -200) continue; pine(x, z, rand(1, 1.8)); }
-    for (let i = 0; i < 10; i++) rubble(rand(-40, 60), rand(-40, 90), rand(0.8, 1.4));
-    addMesh(new THREE.CylinderGeometry(6, 6, 0.1, 24), mat('lz', { color: 0x9a8e70 }), 50, G.groundAt(50, -250) + 0.06, -250, { cast: false });
-    // patrols on approach
-    for (const [x, z, p] of [[-10, 20, [[-10, 20], [25, 20]]], [30, -20, [[30, -20], [30, 40]]], [-25, -30, [[-25, -30], [10, -30]]], [5, -45, null], [-5, -48, null]]) enemy(x, z, { tag: 'a', acc: 0.7, patrol: p, view: 55 });
-    // tunnel enemies
-    for (const [x, z] of [[0, -98], [20, -120], [50, -135], [51, -175]]) enemy(x, z, { tag: 't', acc: 0.75, view: 30, yaw: rand(0, TAU), crouch: Math.random() < 0.4 });
-    // nest
-    for (const [x, z, k] of [[50, -212, 'heavy'], [48.5, -213.5, 'rifle'], [51.5, -213.5, 'rifle'], [43, -207, 'rifle'], [57, -207, 'rifle']]) enemy(x, z, { tag: 'n', acc: 0.6, kind: k, hold: true, view: 80, yaw: 0, hp: k === 'heavy' ? 400 : 100 });
-    squad(S, [
-      { key: 'lee', name: '리선우 병장', x: 2, z: 103, follow: [2.4, 3] },
-      { key: 'yoon', name: '윤하린 중사', x: -3, z: 105, follow: [-2.2, 2.5] },
-      { key: 'han', name: '한지운 하사', x: 3, z: 107, follow: [3.5, 5.5] },
-    ]);
-    followMode(S, ['lee', 'yoon', 'han']); /* the section leader takes point and the rest go with him, not trailing after the private */
-    // stretcher with Kang carried by two medics following the player
-    const st = new THREE.Group(); G.world.add(st);
-    const bed = new THREE.Mesh(boxGeo(0.7, 0.1, 2.1), mat('stretch', { color: 0x4e5638 })); bed.position.y = 0.8; st.add(bed);
-    const k = makeSoldierMesh('rok'); k.root.rotation.x = -Math.PI / 2; k.root.position.set(0, 0.95, 0.9); k.root.scale.setScalar(0.95); st.add(k.root);
-    const m1 = makeSoldierMesh('rok', { unarmed: true }), m2 = makeSoldierMesh('rok', { unarmed: true }); st.add(m1.root, m2.root); m1.root.position.z = -1.3; m2.root.position.z = 1.3; m1.root.rotation.y = Math.PI;
-    for (const m of [m1, m2]) { m.armL.rotation.x = -0.4; m.armR.rotation.x = -0.4; }
-    st.position.set(0, G.groundAt(0, 108), 108);
-    let wk = 0; G.stretcher = st; G.stretcherOn = true;
-    G.updaters.push((dt) => { if (!G.stretcherOn) return; const tp = trailPoint(6); const tx = tp.x, tz = tp.z; const dx = tx - st.position.x, dz = tz - st.position.z; const d = Math.hypot(dx, dz); if (d > 1) { const sp = Math.min(d * 1.2, 5.5) * dt; st.position.x += dx / d * sp; st.position.z += dz / d * sp; st.rotation.y = Math.atan2(-dx, -dz); wk += sp * 2.4; } st.position.y = G.groundAt(st.position.x, st.position.z); for (const m of [m1, m2]) { m.legL.rotation.x = Math.sin(wk) * 0.6; m.legR.rotation.x = -Math.sin(wk) * 0.6; } });
-    // tunnel darkness
-    const inTunnel = () => (Math.abs(P.pos.x) < 3 && P.pos.z < -60 && P.pos.z > -123) || (P.pos.z < -117 && P.pos.z > -123 && P.pos.x > -3 && P.pos.x < 53) || (Math.abs(P.pos.x - 50) < 3 && P.pos.z < -117 && P.pos.z > -184);
-    const base = { h: hemi.intensity, s: sun.intensity };
-    G.updaters.push((dt) => { const inn = inTunnel(); hemi.intensity = damp(hemi.intensity, inn ? 0.06 : base.h, 4, dt); sun.intensity = damp(sun.intensity, inn ? 0 : base.s, 4, dt); flashlight.intensity = damp(flashlight.intensity, inn ? 22 : 0, 6, dt); });
-  },
-  phases: [
-    {
-      setup(S) { S.player(0, 100, 0); },
-      async run(S) {
-        // where the war stands: the coalition is through the whole north, the squad is cut off behind its lines
-        S.fade(1, 0); await S.black(['개전 8일째 · 상황', '중·러 「연합 안정화 작전」 선포 — "한반도 비핵화와 합법 정권 복원"', '중국 인민해방군 북부전구 3개 집단군 — 두만강·압록강 전 구간 도하, 평양 방면 남하', '러시아 동부군관구 2개 군 — 동해안 축선 남하, 청진·함흥 함락', '통일 한국 북부 전역이 중·러 연합군에 넘어가고 있다', '3분대는 적 후방에 고립되었다'], 8); S.fade(0, 1.5);
-        await S.say('윤하린 중사', '무전 전부 불통입니다. 사단도, 연대도 안 잡힙니다.');
-        await S.say('리선우 병장', '고립된 거임다. 앞뒤로 전부 적임다.');
-        await S.say('윤하린 중사', '드론은 한 번 띄울 수 있습니다. 적 위치 표시하겠습니다.');
-        G.markAll = true; S.later(25, () => (G.markAll = false));
-        await S.say('윤하린 중사', '북쪽 산 밑에 폐광산이 있습니다. 지도상으로는 산 반대편까지 뚫려 있습니다.');
-        await S.say('리선우 병장', '첨병은 제가 서겠슴다. 소대장님, 따라오십시오.');
-        await S.lead('lee', [[-4, 72], [6, 40], [8, 10, { crouch: true }], [2, -22, { crouch: true }], [0, -52]], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 폐광산 입구로', call: '소대장님, 이짝임다!' });
-      },
-    },
-    {
-      setup(S) { S.player(0, -50, 0); },
-      async run(S) {
-        await S.say('리선우 병장', '안이 어둡슴다. 바짝 붙어 오십시오.');
-        S.hint('갱도 안에서는 전등이 자동으로 켜져요', 4);
-        await S.lead('lee', [[0, -66], [0, -92, { fight: 't', leave: 5 }], [0, -116, { fight: 't', leave: 4 }], [22, -120, { fight: 't', leave: 2 }], [48, -122], [50, -150, { fight: 't', leave: 1 }], [50, -178, { fight: 't', leave: 0 }], [50, -183]], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 갱도 통과', call: '소대장님, 붙으십시오!' });
-      },
-    },
-    {
-      setup(S) { S.player(50, -182, 0); },
-      async run(S) {
-        S.obj('');
-        await S.say('윤하린 중사', '출구 바로 앞에 기관총 진지! 엎드리십시오!');
-        for (const a of aliveEnemies('n')) { a.state = 'combat'; a.knownPos = P.pos.clone(); }
-        await S.say('리선우 병장', '저 진지 때매 한 발짝도 못 나감다!');
-        S.obj('기관총 진지 제거 — 수류탄을 던져라', [50, -212]);
-        S.hint('<kbd>G</kbd> 수류탄 · 진지 안쪽으로 던지세요', 6);
-        if (P.nades < 2) P.nades = 2;
-        S.later(12, () => { if (aliveEnemies('n').length) { S.sayBg('한지운 하사', '내가 엄호한다! 서한준, 지금 던져!', { dur: 3 }); } });
-        let hanDid = false;
-        await S.until(() => { const n = aliveEnemies('n'); if (!hanDid && G.time > 25 && n.length > 0) { hanDid = true; S.sayBg('한지운 하사', '수류탄 투척!', { dur: 2 }); const h = S.sq.han; new Proj('grenade', h.eye(v3()), v3((50 - h.pos.x) * 0.06, 7, -15), { team: 'ally', owner: h }); } return n.length === 0; });
-        await S.say('한지운 하사', '진지 제거 확인! 한준아, 잘 던졌다!');
-        await S.say('윤하린 중사', '…잠깐, 잡혔습니다! 무전 잡힙니다!');
-        await S.radio('항공구조대', '여기는 구조 헬기. 신호 확인했다. 착륙장 표시하라.');
-        await S.lead('lee', [[50, -205], [48, -230], [50, -244]], { follow: ['yoon', 'han'], label: '헬기 착륙장으로 이동', call: '서한준, 착륙장이다! 날래 오라우!' });
-        const heli = new Vehicle('heli', 50, -560, { team: 'ally', armed: false, path: [[50, 40, -420], [50, 18, -280], [50, 3, -258]], speed: 26, invuln: true });
-        await S.until(() => heli.pi >= 3);
-        await S.cut(async () => {
-          G.stretcherOn = false; const st = G.stretcher; st.position.set(46, G.groundAt(46, -246), -246); st.rotation.y = 0.4;
-          await S.cam(v3(40, G.groundAt(40, -240) + 1.7, -238), v3(46, G.groundAt(46, -246) + 1, -246), 0);
-          await S.say('강태현 상사', '지운아.', { dur: 2 });
-          await S.say('한지운 하사', '네, 상사님.', { dur: 2 });
-          await S.say('강태현 상사', '무전기 받아라. …이제 네 분대다.', { dur: 3.2 });
-          await S.say('강태현 상사', '애들 다 데리고 와. 하나도 빼놓지 말고.', { dur: 3.2 });
-          await S.cam(v3(30, 25, -220), v3(50, 3, -258), 4);
-          await S.say('윤하린 중사', '…방금 들어온 소식입니다. 평양 방어선도 뚫렸다고 합니다.', { dur: 3.5 });
-          await S.fade(1, 2);
-        });
-      },
-    },
-  ],
-});
-
-/* ---------------- Seoul ---------------- */
 function seoulGround(x, z) {
   const river = -9 * Math.min(smooth(clamp((z - 140) / 8, 0, 1)), smooth(clamp((520 - z) / 8, 0, 1)));
   const north = z < -300 ? (-300 - z) * 0.5 : 0;
@@ -17856,7 +18308,7 @@ function m7RadioNet(S, items) {
 }
 const M7L = { K: -9.0, B: -12.0, E1: 9.0, E2: 12.0 };
 defMission({
-  id: 'm7', act: '2막 · 대후퇴', num: '미션 6', title: '남쪽으로',
+  id: 'm7', act: '2막 · 대후퇴', num: '미션 5', title: '남쪽으로',
   dateText: '2032년 2월 11일 17:40', dateShort: '2032.02.11', place: '서울 · 세종대로 → 노량진역', placeShort: '서울 철수', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x1c1416, 0x4e2a1c, 0xb2532a], glow: 0xff6a28, glowDir: [-0.85, 0.06, 0.35], fog: 0x4c3026, fogD: 0.0017, hemi: [0xb08070, 0x2c1e1a, 0.74], sun: [0xff8c48, 0.8], sunDir: [-0.85, 0.16, 0.35], exposure: 1.12, stars: false, snow: 0.3, ash: true, snowFall: 0.5, viewDist: 420, battle: 1, flashes: 0.3, windSnd: 0.3 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
@@ -18968,7 +19420,7 @@ function makeOpsMap() {
   return { tex: t, S: S_, draw };
 }
 defMission({
-  id: 'm8', act: '2막 · 대후퇴', num: '미션 7', title: '잠룡(潛龍)',
+  id: 'm8', act: '2막 · 대후퇴', num: '미션 6', title: '잠룡(潛龍)',
   dateText: '2032년 3월 10일 07:00', dateShort: '2032.03.10', place: '평택 · 캠프 험프리스', placeShort: '캠프 험프리스', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x93abc4, 0xdccfb8, 0xd2c2a6], glow: 0xb07c40, glowDir: [1, 0.12, 0.3], fog: 0xa39a88, fogD: 0.00165, hemi: [0xd8dce4, 0x5a5448, 0.9], sun: [0xffd2a0, 2.3], sunDir: [1, 0.36, 0.3], snow: 0, viewDist: 320, battle: 0, windSnd: 0.25, exposure: 1 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 0, noFire: true },
@@ -21934,7 +22386,7 @@ function ygHeloWave(S, z0) {
 }
 
 defMission({
-  warmMen: [['enemy', { armband: true }]], warm(W) { W.obj(makeSejong('992', { speed: 8 })); W.mat(mat('m7leg', { map: 'rok' })); }, cardAt: 'manual', id: 'm9', act: '3막 · 반격', num: '미션 8', title: '작전명 쌍룡-인천',
+  warmMen: [['enemy', { armband: true }]], warm(W) { W.obj(makeSejong('992', { speed: 8 })); W.mat(mat('m7leg', { map: 'rok' })); }, cardAt: 'manual', id: 'm9', act: '3막 · 반격', num: '미션 7', title: '작전명 쌍룡-인천',
   dateText: '2032년 3월 15일 05:40', dateShort: '2032.03.15', place: '영종도 · 용유도 해변 → 인천공항 제2터미널 → 청라하늘대교', placeShort: '영종도', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x7d858e, 0xa5a9ae, 0xc0beb8], glow: 0xd8a878, glowDir: [0.3, 0.05, 1], fog: 0x9a9fa5, fogD: 0.0021, hemi: [0xc8ccd2, 0x6a665e, 1.0], sun: [0xf0d8c0, 0.95], sunDir: [0.3, 0.35, 1], snow: 0, viewDist: 220, battle: 0.45, windSnd: 0.6, exposure: 1.12, flashes: 0.65, flashDir: [0, -1] }, // an overcast grey morning, as in the reference photos; the guns flickering under the cloud
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
@@ -22890,7 +23342,7 @@ function gsTanks(S, a, b) {
 
 defMission({
   warm(W) { for (const n of OSP_NOS) W.mat(ospNoMat(n)); for (let i = 21; i <= 44; i++) W.mat(acvNoMat('B-' + i, i < 30)); /* (the later ones are Vehicles, lettered without us) */ },
-  id: 'm9b', act: '3막 · 반격', num: '미션 9', title: '작전명 쌍룡-고성',
+  id: 'm9b', act: '3막 · 반격', num: '미션 8', title: '작전명 쌍룡-고성',
   dateText: '2032년 3월 15일 06:50', dateShort: '2032.03.15', place: '동해 · 강원도 고성 거진', placeShort: '고성', who: '에단 콜 하사 · 미 해병대', whoShort: '에단 콜',
   env: { sky: [0x6e7884, 0x9aa0a6, 0xb8b2a8], glow: 0xe8b080, glowDir: [0.15, 0.08, 1], fog: 0x969ba0, fogD: 0.0032, hemi: [0xc0c6cc, 0x5e5a52, 0.95], sun: [0xf2d6b8, 0.9], sunDir: [0.25, 0.32, 1], snow: 0, viewDist: 170, battle: 0.45, windSnd: 0.55, exposure: 1.1, flashes: 0.55, flashDir: [0, -1] },
   allyStyle: 'usmc', loadout: { weapons: ['usrifle', 'pistol'], nades: 4 },
@@ -23897,7 +24349,7 @@ addEventListener('keydown', (e) => {
 
 /* ========== MISSION 10 「수도」 ========== */
 defMission({
-  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 10', title: '수도',
+  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 9', title: '수도',
   dateText: '2032년 3월 20일 05:30', dateShort: '2032.03.20', place: '경인고속도로 · 서인천IC → 신월IC → 국회대로 → 여의도', placeShort: '경인고속도로', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x2a3448, 0x8a8078, 0xa89070], glow: 0xffa060, glowDir: [0, 0.08, -1], fog: 0x8a8680, fogD: 0.0042, hemi: [0xc0c4cc, 0x504a44, 0.85], sun: [0xffc090, 0.9], sunDir: [0.1, 0.3, -1], snow: 0, viewDist: 140, battle: 0.7, flashes: 0.25, flashDir: [0, -1], windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
@@ -24666,7 +25118,7 @@ function m11Roof(tag, pts, marked) { for (const [x0, z] of pts) { const x = RX(x
 
 /* ========== MISSION 11 「북쪽으로」 ========== */
 defMission({
-  id: 'm10', act: '3막 · 반격', num: '미션 11', title: '북쪽으로',
+  id: 'm10', act: '3막 · 반격', num: '미션 10', title: '북쪽으로',
   dateText: '2032년 3월 28일 06:30', dateShort: '2032.03.28', place: '서울 · 노량진역 → 한강대교 → 서울역 → 광화문', placeShort: '서울 탈환', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x7b8ea4, 0xc0bcb0, 0xd0c4b0], glow: 0xffd2a0, glowDir: [0.7, 0.12, 0.3], fog: 0xbcbab4, fogD: 0.0011, hemi: [0xd4dae2, 0x5a5650, 0.95], sun: [0xfff0dc, 1.35], sunDir: [0.75, 0.55, 0.35], exposure: 1.0, viewDist: 900, battle: 0.5, flashes: 0.08, windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
@@ -25559,7 +26011,7 @@ function pyAirCover(S, arm, o = {}) {
 
 /* ========== MISSION 12 「평양」 ========== */
 defMission({
-  warm(W) { W.obj(makeKamaz({ rocket: true })); }, id: 'm10b', act: '3막 · 반격', num: '미션 12', title: '평양',
+  warm(W) { W.obj(makeKamaz({ rocket: true })); }, id: 'm10b', act: '3막 · 반격', num: '미션 11', title: '평양',
   dateText: '2032년 4월 3일 04:10', dateShort: '2032.04.03', place: '평양 · 대동강 → 평양역', placeShort: '평양', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x0e1626, 0x26324a, 0x3a3e4c], glow: 0xff7040, glowDir: [0, 0.05, -1], fog: 0x262e3c, fogD: 0.009, hemi: [0x9aa8c8, 0x2a2c34, 0.78], sun: [0xa8b8e0, 0.45], sunDir: [-0.3, 1, -0.5], stars: true, night: true, exposure: 1.4, snow: 0, viewDist: 80, battle: 0.8, flashes: 0.4, flashDir: [0, -1], windSnd: 0.3 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
@@ -26580,7 +27032,7 @@ async function dlRun(S) {
 }
 
 defMission({
-  warmMen: [['usmc', {}], ['enemy2', { unarmed: true }], ['rok', { unarmed: true }]], id: 'm11', act: '3막 · 반격', num: '미션 13', title: '해빙(解氷)',
+  warmMen: [['usmc', {}], ['enemy2', { unarmed: true }], ['rok', { unarmed: true }]], id: 'm11', act: '3막 · 반격', num: '미션 12', title: '해빙(解氷)',
   dateText: '2032년 4월 9일 05:40', dateShort: '2032.04.09', place: '두만강 · 국경 다리 터', placeShort: '두만강', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x4e5a68, 0x868d95, 0x969a9c], glow: 0xd8b090, glowDir: [1, 0.1, 0.3], fog: 0x868c90, fogD: 0.009, hemi: [0xc2cad2, 0x5c564c, 1.25], sun: [0xffd9b0, 1.1], sunDir: [0.7, 0.6, 0.3], snow: 0, viewDist: 90, battle: 0.2, windSnd: 0.4 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },

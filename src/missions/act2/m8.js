@@ -20,7 +20,7 @@ function makeOpsMap() {
   return { tex: t, S: S_, draw };
 }
 defMission({
-  id: 'm8', act: '2막 · 대후퇴', num: '미션 7', title: '잠룡(潛龍)',
+  id: 'm8', act: '2막 · 대후퇴', num: '미션 6', title: '잠룡(潛龍)',
   dateText: '2032년 3월 10일 07:00', dateShort: '2032.03.10', place: '평택 · 캠프 험프리스', placeShort: '캠프 험프리스', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x93abc4, 0xdccfb8, 0xd2c2a6], glow: 0xb07c40, glowDir: [1, 0.12, 0.3], fog: 0xa39a88, fogD: 0.00165, hemi: [0xd8dce4, 0x5a5448, 0.9], sun: [0xffd2a0, 2.3], sunDir: [1, 0.36, 0.3], snow: 0, viewDist: 320, battle: 0, windSnd: 0.25, exposure: 1 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 0, noFire: true },
