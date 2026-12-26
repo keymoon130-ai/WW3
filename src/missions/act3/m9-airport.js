@@ -130,7 +130,7 @@ async function icnInside(S) {
     [-738, z - 6, { run: true, crouch: true, fight: 'h1', leave: 2, fightMax: 9 }],
     [-717, z - 3, { run: true, say: ['박도현 중위', '정면 보안검색대! 통과해서 탑승동으로 간다!'], bg: true }],
     [-704, z - 1.4, { crouch: true, fight: 'h2', leave: 1, fightMax: 9 }],
-    [-697, z - 1.2, { until: () => { if (!G.ygPass) { G.ygPass = 1; S.banter([['윤하린 중사', '선우야, 북한은 여권 그런 거 없었지?'], ['리선우 병장', '예.', { gap: 0.8, dur: 1.2 }], ['리선우 병장', '…그냥 내려왔습네다.', { gap: 0.9 }]]).then(() => { G.ygPass = 2; }); } return G.ygPass === 2; } }], /* the passport desks, with nobody at them */
+    [-697, z - 1.2, { until: () => { if (!G.ygPass) { G.ygPass = 1; S.banter([['윤하린 중사', '선우야, 북한은 여권 그런 거 없었지?'], ['리선우 병장', '또 시작입네까.', { gap: 0.8, dur: 1.4 }], ['윤하린 중사', '있었어?', { dur: 1.1 }], ['리선우 병장', '…내려올 땐 필요 없었습네다.', { gap: 0.9 }]]).then(() => { G.ygPass = 2; }); } return G.ygPass === 2; } }], /* the passport desks, with nobody at them */
     [-691, z - 0.9, { run: true }],
     [-684, z + 0.6, { crouch: true, fight: 'gd', leave: 2, fightMax: 11, say: ['윤하린 중사', '실내정원입니다. 나무 뒤 조심하십시오!'], bg: true }],
     [-662, z + 0.6, { run: true }],

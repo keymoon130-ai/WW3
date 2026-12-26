@@ -43,7 +43,7 @@ async function gcRoof(S) {
     await S.say('강태현 상사', '다리 날린 게 너라며.', { dur: 2.2, act: 'chin' }); await S.say('서한준', '…예.', { dur: 1.2 }); await S.say('강태현 상사', '…보초 서다 졸던 놈이.', { dur: 2.2 }); await S.wait(0.5);
     G.gcLook = v3(0, 2, -200); await S.say('강태현 상사', '저 앞에 우리 진지가 넷이다. 철길, 역전, 시장. 그리고 옆 건물 학교 소대.', { dur: 3.8 });
     await S.say('강태현 상사', '못 버티면 빨간 신호탄을 쏜다. 그게 약속이다.', { dur: 2.8 }); await S.say('리선우 병장', '회령은 제 고향 바로 옆입네다. 빨간 건 하나도 안 보고 싶습네다.', { dur: 3.4 });
-    await S.banter([['윤하린 중사', '고향 옆이면 맛집도 알겠네.'], ['리선우 병장', '저 백화점 2층 국숫집이 제일입네다.'], ['윤하린 중사', '…지금 하냐?', { gap: 1 }], ['리선우 병장', '오늘은 쉬는 날입네다.']]);
+    await S.banter([['윤하린 중사', '고향 옆이면 맛집도 알겠네.'], ['리선우 병장', '저 백화점 2층 국숫집이 제일입네다.'], ['윤하린 중사', '…지금 하냐?', { gap: 1 }], ['리선우 병장', '전쟁 났는데 국수를 삶갔습네까.']]);
     yoon.py.face = 0.3; await S.radio('윤하린 중사', '철길, 이상 유무 보고하십시오.', { dur: 1.9 }); await S.radio('철길 진지', '철길, 이상 무!', { dur: 1.4 }); await S.radio('역전 진지', '역전, 이상 무.', { dur: 1.3 }); await S.radio('시장 진지', '시장, 이상 무.', { dur: 1.3 });
     const f = flood(-370, 16, [[-6, -306], [6, -306], [0, -310], [-14, -300], [14, -300]]); S.obj('철길 진지를 엄호하라', v3(0, 6, GC.posts[0])); G.objPos = null; S.hint('<kbd>2</kbd> 저격총 · 우클릭으로 조준', 5); await S.wait(3.4); fireAll(true); S.sayBg('한지운 하사', '온다. 철길 너머, 전부 다 적이다.', { dur: 2.4 }); await S.wait(9); near = -360; await S.radio('철길 진지', '놈들이 선로를 넘습니다! 끝이 안 보입니다!', { dur: 2.4 }); await S.wait(7);
     await gcPostFalls(S, 0, men[0], { cut: () => S.radio('철길 진지', '탄약이 없습니다! 다시 말한다, 탄약이—', { dur: 1.5 }) }); f.stop(); await S.wait(1.6); cpSquelch(yoon.pos, 0.5, 1); await S.radio('윤하린 중사', '철길. 응답하십시오. 철길.', { dur: 2.2 }); await S.wait(0.8); await S.say('강태현 상사', '…하나.', { dur: 1.8 }); await S.fade(1, 1.2); S.cp(1);

@@ -111,7 +111,7 @@ async function cpRide(S) {
   for (let i = 0; i < 2; i++) S.later(2.5 + i * 0.9, () => airPass('cobra', [-28 + i * 56, 30 + i * 6, 170], [-30 + i * 60, 34 + i * 6, -900], { speed: 34 }));
   /* only the two tanks at the head of the column have a clear road in front of them: they alone use the gun, at what is dug in ahead */
   for (const [i, f] of [[0, 1], [1, 2]]) { const c = at(5, f); if (!c) continue; c.K = { v: c.v, kick: 0 }; cpGunKick(c.K); S.later(7.5 + i * 3.2, () => { if (c.dead) return; const q = cpAt(c.s + 118, i ? 25 : -25), a = v3(q.x, G.groundAt(q.x, q.z) + 1, q.z); cpFire(c.K, a); S.later(0.25, () => cpBurst(a, 0.8)); }); }
-  S.later(1.2, async () => { await S.radio('박도현 중위', '한 달 전에 이 길로 쫓겨 나왔다. 오늘은 우리가 들어간다.', { dur: 3.4 }); await S.radio('윤하린 중사', '신월IC까지 7백. 거기 램프만 뚫으면 여의도까지 길이 열립니다.', { dur: 3.2 }); await S.wait(0.4); await S.banter([['리선우 병장', '좁습네다. 좀 붙어 앉으시라요.'], ['윤하린 중사', '통일해서 땅도 넓어졌는데 왜 나한테 붙어.']]); });
+  S.later(1.2, async () => { await S.radio('박도현 중위', '한 달 전에 이 길로 쫓겨 나왔다. 오늘은 우리가 들어간다.', { dur: 3.4 }); await S.radio('윤하린 중사', '신월IC까지 7백. 거기 램프만 뚫으면 여의도까지 길이 열립니다.', { dur: 3.2 }); await S.wait(0.4); await S.banter([['리선우 병장', '좁습네다. 좀 붙어 앉으시라요.'], ['윤하린 중사', '통일해서 땅도 넓어졌는데 왜 나한테 붙어.'], ['리선우 병장', '헛소리 마시고 다리나 접으시라요.']]); });
   const amb = ambushRun(S, mine.v, [{ x: -14.6, z: -300, n: 5, w: 1.4 }, { x: 14.6, z: -235, n: 4, w: 1.4 }, { x: 8, z: -380, y: 7.8, n: 6, w: 10 }, { x: -14.6, z: -680, n: 6, w: 1.4 }, { x: 14.6, z: -600, n: 5, w: 1.4 }]);
   S.hint('K808 해치 기관총 · 매복조를 하나라도 쓰러뜨리면 뒤 차량이 나머지를 처리해요', 6);
   /* the shelling, told in order: their drone finds us; the word goes round and the column opens out under its own smoke; the rockets come, most of
