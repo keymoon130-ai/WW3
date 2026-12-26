@@ -42,10 +42,11 @@
 Dark cinematic war underscore, D minor, 70 bpm, very quiet and tense, low cello drone, muted heartbeat bass drum, distant metallic scrapes, one lonely solo cello phrase, slowly tightening strings, dawn before the attack, no melody in front, sparse, realistic modern military film score, seamless loop
 ```
 
-**2. `m11-charge.mp3`** — "3분대, 돌격!"부터 지휘본부 문 앞까지. 첫 박부터 터져야 함. 2~3분.
+**2. `m11-charge.mp3`** — "3분대, 돌격!"부터 지휘본부 문 앞까지. 처절함보다 **가슴이 벅차오르는 승리의 돌격**(2026-12-26 사용자 "뽕차는 느낌"). 첫 박부터 터지고, 따라 부를 수 있는 큰 주제 선율. 2~3분.
 ```
-Epic modern war film score, D minor, 140 bpm, starts at full force on the first beat, pounding taiko and bass drums, driving staccato low strings, huge low brass swells, distorted bass pulse, desperate infantry charge through smoke, heroic but grim, relentless, no breakdown, seamless loop
+Goosebump-inducing heroic battle anthem, D minor lifting to F major, 138 bpm, explodes on the first beat, huge soaring French horn and trumpet melody, simple and unforgettable, wordless epic choir, thundering taiko and marching snares, fast driving strings, electric guitar power chords underneath, key change up for a bigger final chorus, triumphant final charge, proud, tearful, unstoppable, blockbuster film score
 ```
+Exclude styles에서 이 곡만 `choir lyrics`를 빼고, 대신 `dark ambient, horror, gloomy, slow intro`를 넣기.
 
 **3. `m11-chase.mp3`** — 끊어지는 부교에서 볼코프의 전차를 쫓아 매달리기까지. 2~3분.
 ```
