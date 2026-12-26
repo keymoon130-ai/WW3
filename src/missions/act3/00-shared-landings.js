@@ -151,7 +151,7 @@ function airDown(m, D, dt, snd, spin) {
 /* aircraft that have flown their pass wait here to fly the next: building a gunship or a tiltrotor costs a frame hitch, and the
    landings send one over every few seconds. Per mission start (G.token), since a new world disposes the old geometry */
 /* the aircraft that pass over later in a mission, made behind the loading screen (a gunship built in play cost 55-75 ms, a jet 10-25) */
-const AIR_STOCK = { p: { jet: 1 }, m2: { jet: 2 }, m5: { jet: 4, hind: 2 }, m7: { hind: 4, il76: 2, jet: 6 }, m9: { cobra: 4, jet: 5, hind: 4 }, m9b: { cobra: 3, osprey: 2, jet: 4 }, m9h: { cobra: 2, osprey: 1, jet: 2 }, m10a: { cobra: 2, jet: 4, hind: 1 }, m10: { cobra: 2, jet: 3 }, m10b: { jet: 4, hind: 2, cobra: 1 } };
+const AIR_STOCK = { p: { jet: 1 }, m2: { jet: 2, hind: 1 }, m5: { jet: 4, hind: 2 }, m7: { hind: 4, il76: 2, jet: 6 }, m9: { cobra: 4, jet: 5, hind: 4 }, m9b: { cobra: 3, osprey: 2, jet: 4 }, m9h: { cobra: 2, osprey: 1, jet: 2 }, m10a: { cobra: 2, jet: 4, hind: 1 }, m10: { cobra: 2, jet: 3 }, m10b: { jet: 4, hind: 2, cobra: 1 } };
 /* the missions whose sky war is the one overhead (skyWar's see): their aircraft wear its own fog and lights, so some of the stock is dressed
    for it here, and flown first */
 const AIR_SEE = { m7: { dusk: true, more: [['skyjet', () => makeJetMesh(), 'jet'], ['skyjet' + 0x6a6458, () => makeJetMesh(0x6a6458), 'jet'], ['cobra', () => makeApache(), 'heli']] } };

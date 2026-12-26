@@ -122,7 +122,8 @@ function updatePlayer(dt) {
   const bobA = Math.min(P.speed / 4.4, 1.6) * (1 - P.ads * 0.85);
   const bx = Math.sin(P.bob) * 0.035 * bobA, by = Math.abs(Math.cos(P.bob)) * 0.05 * bobA * (P.sprinting ? 1.6 : 1);
   P.eyePos.set(P.pos.x, P.pos.y + eyeH, P.pos.z); P.chestPos.set(P.pos.x, P.pos.y + eyeH - 0.45, P.pos.z);
-  const sh = Math.min(G.shake, 1.5); G.shake = Math.max(0, G.shake - dt * 1.8);
+  /* G.shakeK: how hard this mission shakes the view (1 as ever; 2026-12-26 user: only The Capital was too much, the others must stay strong) */
+  const sh = Math.min(G.shake, 1.5) * (G.shakeK ?? 1); G.shake = Math.max(0, G.shake - dt * 1.8);
   camera.position.set(P.pos.x + _r.x * bx + rand(-1, 1) * sh * 0.06, P.pos.y + eyeH + by + (P.landY || 0) + rand(-1, 1) * sh * 0.06, P.pos.z + _r.z * bx);
   /* sat in an aircraft's cabin (P.ride.frame): the eye sits along the cabin's own up, so as the airframe banks and pitches we stay in the seat instead of the floor swinging up through us */
   if (P.ride && P.ride.frame && P.ride.obj) { const q = P.ride.obj.getWorldQuaternion(new THREE.Quaternion()), u = v3(0, 1, 0).applyQuaternion(q); camera.position.y -= eyeH; camera.position.addScaledVector(u, eyeH); P.eyePos.copy(camera.position); }

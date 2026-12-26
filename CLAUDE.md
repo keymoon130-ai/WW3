@@ -169,6 +169,7 @@ python build.py                  # (Windows) / python3 build.py
 | `src/entities/05-projectiles.js` | 투사체 `Proj`, 폭발 `explode` |
 | `src/models/` | 모델 빌더(`makeTankMesh`, `makeK2Mesh`, `makeHeliMesh`, `makeJetMesh` …), `mk()`·`mergeLocal()` |
 | `src/world/props.js` | 공용 소품: `building`, `roadStrip`, `addBox`, `carProp`, `tankWreck`, `signBoard`, `waterPlane`, `MT.*` 재질 |
+| `src/world/gunship.js` | 공격 헬기 연출: `gsNew`(비행·탐조등·기총·로켓), `gsRkt`, 위협적인 로켓 소리 `gsRoar` |
 | `src/world/wake.js`, `ridges.js` | 배 물살 `shipWake`, 해안 뒤 산 `coastRidges`(고성) |
 | `src/world/seoul/01~09` | 서울 맵: 한강, 노선, 한강대로 1:1(`RT`, `rtAt`), 랜드마크, 도시 조립 `hgCity`, 헬기 탑승, 서울역, 63빌딩, 노량진역(`NY`) |
 | `src/game/01` | 무기 정의 `WEAPONS`, 플레이어 `P` |
@@ -232,7 +233,7 @@ python build.py                  # (Windows) / python3 build.py
 - `14-workshop.js`에서 모든 빌더를 `artWrapModel`로 감싼다. 빌드 중 추가되는 모든 객체에 순서대로 부품 번호(pid)가 붙고, 합쳐지기 직전 작업실 오버라이드가 적용된다.
 
 ### 게임 상태 플래그 (자주 쓰는 것)
-`G.mode`('menu'/'play'), `G.paused`, `G.cut`(컷신 중), `G.ffwd`(건너뛰기 빨리감기), `G.testMode`(자동 플레이), `G.admin`, `G.phaseI`, `G.time`, `G.hitMul`(받는 피해 배수), `G.menMul`, `G.armorHold`, `G.strikeMode`('air'/'arty'), `G.airMode`, `G.navalShip`/`G.navalGun`, `G.navalCd`, `G.wsNoMerge`, `G.noWade`(물에 못 들어가게: `true`나 `(x, z) => 막을지`), `G.updaters`(매 프레임 함수 목록, `true` 반환 시 제거), `G.actors`, `G.vehicles`, `G.colliders`.
+`G.mode`('menu'/'play'), `G.paused`, `G.cut`(컷신 중), `G.ffwd`(건너뛰기 빨리감기), `G.testMode`(자동 플레이), `G.admin`, `G.phaseI`, `G.time`, `G.hitMul`(받는 피해 배수), `G.shakeK`(화면 떨림 배수: 미션의 `shakeK`, 기본 1. 세야 하는 미션은 그대로 둠), `G.menMul`, `G.armorHold`, `G.strikeMode`('air'/'arty'), `G.airMode`, `G.navalShip`/`G.navalGun`, `G.navalCd`, `G.wsNoMerge`, `G.noWade`(물에 못 들어가게: `true`나 `(x, z) => 막을지`), `G.updaters`(매 프레임 함수 목록, `true` 반환 시 제거), `G.actors`, `G.vehicles`, `G.colliders`.
 
 ---
 

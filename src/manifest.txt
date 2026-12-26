@@ -66,6 +66,7 @@ models/13e-pkmr.js
 models/14-launchers.js
 world/propfield.js
 world/props.js
+world/gunship.js
 game/01-weapons-player.js
 game/02-tutorial.js
 game/02b-fp-hand.js
