@@ -35,12 +35,7 @@ function icnGo(H) { if (H.hov) { H.hov.stop(); H.hov = null; } H.calm = false; i
 /* she lifts and leaves: the guard back once she is well clear of what she stood on */
 function icnLeave(S, H, pts, o = {}) { icnGo(H); S.later(6, () => { if (H.flying) H.root.userData.noGuard = false; }); return flyPath(H, [(H.cp || H.pos).clone(), ...pts], Object.assign({ speed: 40 }, o)); }
 /* the men in, one behind the other: each runs to the door, and where he stood his seated self climbs */
-function icnIn(S, H, men, gap = 0.8) {
-  const door = () => H.root.localToWorld(v3(-2.1, -1.65, 0.13)); let free = Promise.resolve();
-  return Promise.all(men.map(async (a, i) => { const [, , p, ry] = H.men[i], rig = H.seated.rigs[i]; if (!a || !a.alive) { rig.root.visible = true; return; } await S.wait(i * gap); const d = door(), side = H.root.localToWorld(v3(-3.6, -1.65, 0.13 + (i - 1) * 1.1)); a.follow = null;
-    const prev = free; let done; free = new Promise((r) => { done = r; }); S.route(a, [...bhRound(H, a), [side.x, side.z, { run: true }]]); await S.until(() => !a.alive || Math.hypot(a.pos.x - side.x, a.pos.z - side.z) < 1.3); await prev;
-    S.route(a, [[d.x, d.z, { run: true }]]); await S.until(() => !a.alive || Math.hypot(a.pos.x - d.x, a.pos.z - d.z) < 0.75); SFX.step(false); a.remove(); S.later(0.95, done); await bhClimb(H, rig, p, ry, m7Sit); }));
-}
+function icnIn(S, H, men, gap = 0.8) { H.door = null; return bhIn(S, H, men.map((a, i) => ({ a, rig: H.seated.rigs[i], p: H.men[i][2], ry: H.men[i][3] })), gap); }
 /* and out: down off the sill one after the other, each off to his own spot. y = the floor out there */
 async function icnOut(S, H, to, y, make) {
   const all = []; for (const [i, [key, name, p, ry]] of H.men.entries()) { const rig = H.seated.rigs[i]; if (!rig.root.visible) continue; all.push(bhClimb(H, rig, p, ry, m7Sit, -1).then(() => { rig.root.visible = false; H.root.updateMatrixWorld(true); const d = H.root.localToWorld(v3(-1.95, -1.65, 0.13)), [x, z] = to[i]; let a;
@@ -77,11 +72,9 @@ async function icnBoardBeach(S) {
   /* the wash: sand torn up under each of them as she comes down */
   S.every(0.05, () => { for (const Q of [H, ...A.wing]) { const h = Q.pos.y - G.groundAt(Q.pos.x, Q.pos.z); if (!Q.root.visible || h > 13 || Q.pos.z < -470) continue; const a = rand(0, TAU), r = rand(3, 8); particle({ x: Q.pos.x + Math.cos(a) * r, y: G.groundAt(Q.pos.x, Q.pos.z) + 0.3, z: Q.pos.z + Math.sin(a) * r, vx: Math.cos(a) * rand(7, 13), vy: rand(0.4, 2), vz: Math.sin(a) * rand(7, 13), life: rand(0.8, 1.6), size: rand(1, 2), size1: rand(4, 7), alpha: 0.3 * (1 - h / 14), color: [0.7, 0.64, 0.52], drag: 1.6 }); } return G.phaseI !== 2 || H.sp > 20; });
   land.forEach((p, i) => { if (i !== 1) p.then(() => icnIn(S, A.wing[i ? 1 : 0], teams[i ? 1 : 0])); });
-  m7UhBlock(H); await land[1]; S.say('박도현 중위', '탑승! 한 명씩, 머리 숙이고!', { dur: 2 });
-  await Promise.race([icnIn(S, H, AP_MEN.map(([k]) => S.sq[k])), S.wait(11)]);
+  m7UhBlock(H); await land[1]; S.say('박도현 중위', '탑승! 한 명씩, 머리 숙이고!', { dur: 2 }); const men = AP_MEN.map(([k]) => S.sq[k]), all = icnIn(S, H, men);
   await S.use(H.root.localToWorld(v3(-2.1, -0.65, 0.13)), '블랙호크 탑승', 3.2);
-  for (const [i, [k]] of AP_MEN.entries()) { const a = S.sq[k]; if (a && a.alive) a.remove(); delete S.sq[k]; H.seated.rigs[i].root.visible = true; }
-  await m7HeliBoard(S, H); P.bounds = null;
+  await m7HeliBoard(S, H); await bhShut(S, H, all, men); for (const [k] of AP_MEN) delete S.sq[k]; P.bounds = null;
 }
 async function icnFlyIn(S) {
   const A = G.ap, H = A.mine, F = T2.F3; m7UhGrip(S, H); icnRide(S, H); S.env({ fogD: 0.0012 }); S.obj('인천공항 제2터미널로');
@@ -192,10 +185,9 @@ async function icnRunway(S) {
   S.radio('헬릭스 2-1', '헬릭스 2-1, 확인. 계류장으로 진입한다, 20초!', { dur: 2.4 }); S.obj('블랙호크 도착까지 버티기', v3(px - 8, L + 1.5, pz + 6));
   for (const [i, k] of ['park', 'lee', 'yoon', 'han'].entries()) { const a = S.sq[k]; if (a && a.alive) { a.follow = null; S.route(a, [[px - 9 - (i % 2) * 1.3, pz - 3 + i * 2, { run: true }]]); } }
   m7UhBlock(H); await icnLand(S, H, [(H.cp || H.pos).clone(), v3(-392, 72, -420), v3(-428, 66, -560), v3(-446, 50, -700), v3(-454, 33, -830), v3(-458, 21, -930), v3(-466, 12, -1005)], [px, L + 0.03 + 1.65, pz], 0.05, { speed: 48, acc: 6, slow: [105, 13], near: 170 });
-  S.sayBg('박도현 중위', '타! 타! 빨리!', { dur: 1.4 }); await Promise.race([icnIn(S, H, AP_MEN.map(([k]) => S.sq[k]), 0.6), S.wait(10)]);
+  S.sayBg('박도현 중위', '타! 타! 빨리!', { dur: 1.4 }); const men = AP_MEN.map(([k]) => S.sq[k]), all = icnIn(S, H, men, 0.6);
   await S.use(H.root.localToWorld(v3(-2.1, -0.65, 0.13)), '블랙호크 탑승', 3.2);
-  for (const [i, [k]] of AP_MEN.entries()) { const a = S.sq[k]; if (a && a.alive) a.remove(); delete S.sq[k]; H.seated.rigs[i].root.visible = true; }
-  await m7HeliBoard(S, H); P.bounds = null; S.stop(regen); S.stop(shells); S.stop(bullets); G.hitMul = 1; S.later(14, () => { for (const v of war) if (v.alive) v.remove(); for (const a of [...aliveEnemies('ap'), ...aliveEnemies('il'), ...aliveEnemies('lg')]) a.remove(); });
+  await m7HeliBoard(S, H); await bhShut(S, H, all, men); for (const [k] of AP_MEN) delete S.sq[k]; P.bounds = null; S.stop(regen); S.stop(shells); S.stop(bullets); G.hitMul = 1; S.later(14, () => { for (const v of war) if (v.alive) v.remove(); for (const a of [...aliveEnemies('ap'), ...aliveEnemies('il'), ...aliveEnemies('lg')]) a.remove(); });
 }
 /* the second transport's roll: brakes off, slowly at first, then the whole weight of it going down the lane past the fire, nose up, off */
 function icnTakeoff(S, st) { if (st.col) { removeCollider(st.col); st.col = null; }

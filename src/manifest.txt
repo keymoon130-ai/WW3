@@ -18,6 +18,7 @@ engine/08d-hurt-sfx.js
 entities/01-tracers.js
 entities/02a-body.js
 entities/02-soldier-mesh.js
+entities/03a-way.js
 entities/03-actor.js
 entities/03b-actor-tiers.js
 entities/03c-bg-troops.js

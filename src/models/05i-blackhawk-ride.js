@@ -39,12 +39,12 @@ function bhDoorK4(root) {
 }
 /* a man of ours up through the left door to his seat (dir 1) or off it and out (dir -1): a step up onto the sill, stooped across the
    cabin, turning, down onto the bench. Resolves when he is sat, or stood on the ground beside the door */
-function bhClimb(H, m, seat, ry, sit, dir = 1) {
-  const G0 = [-1.95, -1.65, 0.13], SILL = [-1.0, -0.835, 0.13], S1 = [seat[0], -0.835, seat[2]], tok = G.token, T1 = rand(0.55, 0.7), T2 = T1 + Math.max(0.4, Math.hypot(S1[0] - SILL[0], S1[2] - SILL[2]) / 1.7), T3 = T2 + 0.45; let t = 0, walk = rand(0, 6); m.root.visible = true; m.climb = true;
+function bhClimb(H, m, seat, ry, sit, dir = 1, right = false) {
+  const sd = right ? 1 : -1, face = sd * Math.PI / 2, G0 = [sd * 1.95, -1.65, 0.13], SILL = [sd * 1.0, -0.835, 0.13], S1 = [seat[0], -0.835, seat[2]], tok = G.token, T1 = rand(0.55, 0.7), T2 = T1 + Math.max(0.4, Math.hypot(S1[0] - SILL[0], S1[2] - SILL[2]) / 1.7), T3 = T2 + 0.45; let t = 0, walk = rand(0, 6); m.root.visible = true; m.climb = true;
   const fly = Math.atan2(-(S1[0] - SILL[0]), -(S1[2] - SILL[2])), p = m.root.position;
   return new Promise((res) => G.updaters.push((dt) => { if (G.token !== tok || G.mode !== 'play' || !H.root.parent) { res(); return true; } t += dt; const s = dir > 0 ? t : T3 - t, L = (a, b, k) => p.set(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)); walk += dt * 7; let k3 = 0, y;
-    if (s < T1) { const k = clamp(s / T1, 0, 1); L(G0, SILL, smooth(k)); p.y = lerp(G0[1], SILL[1], smooth(clamp(k * 1.35, 0, 1))); y = -Math.PI / 2; }
-    else if (s < T2) { const k = smooth((s - T1) / (T2 - T1)); L(SILL, S1, k); y = -Math.PI / 2 + angDiff(-Math.PI / 2, fly) * smooth(clamp(k * 3, 0, 1)); }
+    if (s < T1) { const k = clamp(s / T1, 0, 1); L(G0, SILL, smooth(k)); p.y = lerp(G0[1], SILL[1], smooth(clamp(k * 1.35, 0, 1))); y = face; }
+    else if (s < T2) { const k = smooth((s - T1) / (T2 - T1)); L(SILL, S1, k); y = face + angDiff(face, fly) * smooth(clamp(k * 3, 0, 1)); }
     else { k3 = smooth(clamp((s - T2) / (T3 - T2), 0, 1)); L(S1, seat, k3); y = fly + angDiff(fly, ry) * k3; }
     if (dir < 0 && s < T2) y += Math.PI; else if (dir < 0) y = fly + Math.PI + angDiff(fly + Math.PI, ry) * k3; m.root.rotation.y = y;
     poseSoldier(m, { moving: s < T2, speed: 2, walk, crouch: s < T1 ? 0.35 + 0.55 * clamp(s / T1, 0, 1) : 0.95, aim: 0.05, skipIK: true }, dt); if (k3 > 0) sit(m, k3);

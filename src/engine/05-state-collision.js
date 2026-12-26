@@ -24,7 +24,7 @@ function newWorld() {
   G.staticRoot = new THREE.Group(); G.world.add(G.staticRoot);
   cgReset();
   renderer.shadowMap.autoUpdate = true; /* a mission left in mid-room (잠룡) must not leave the next one with frozen shadows */
-  Object.assign(G, { colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, noWade: false, botLow: false, pyGun: null, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
+  Object.assign(G, { keepIn: null, samT: null, colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, noWade: false, botLow: false, pyGun: null, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
   clearParticles();
 }
 

@@ -26,7 +26,7 @@ function gunSfxBuffers() {
   const c = AU.ctx; if (!c) return;
   for (const id in GUNSFX.data) { const d = GUNSFX.data[id]; for (const k of ['near', 'far']) d[k].forEach((a, v) => { if (!a || d.buf[k][v]) return; const b = c.createBuffer(1, a.length, GUNSYN.SR); b.copyToChannel(a, 0); d.buf[k][v] = b; d[k][v] = null; /* the raw copy goes: ~21 MB is enough once */ }); }
 }
-const GUN_VL = [], GUN_CAP = 36, GUN_ALL = 64;
+const GUN_VL = [], GUN_CAP = 44, GUN_ALL = 64;
 function gunLevel(L, T) { const a = T - L.t0; return a < 0 || T >= L.end ? 0 : L.g * Math.exp(-a / 0.3); }
 function gunDrop(L, T) { L.end = T; const i = GUN_VL.indexOf(L); if (T <= L.t0 + 0.01 && i >= 0) GUN_VL.splice(i, 1); for (const p of L.parts) { try { p.gn.gain.setTargetAtTime(0, T, 0.025); p.s.stop(T + 0.14); } catch (e) {} } }
 /* is there room for one more, g loud, at the moment T it will be heard? A shot of the same gun landing in the same twentieth of a second as one as loud

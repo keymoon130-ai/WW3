@@ -7,6 +7,8 @@ const mmx = hud.mm.getContext('2d');
 const SUBT = { radio: null, say: null };
 /* a squad bark (재장전!, 수류탄!, chatter, praise): never over a story line that is still up, which it would replace */
 function bark(who, text, dur = 1.6) { if (performance.now() < (G.storyUntil || 0)) return false; G.isBark = true; try { subtitle(who, text, dur); } finally { G.isBark = false; } return true; }
+/* written only when it says something else: the same words put back every frame had the page laid out and painted again every frame */
+function setTxt(e, t) { t = '' + t; if (e.textContent !== t) e.textContent = t; }
 function subtitle(who, text, dur = 3, radio = false, net = false) { G.lastSubT = G.time;
   if (radio && !net) G.storyRadioUntil = performance.now() + dur * 1000 / Math.max(G.timeScale || 1, 0.3) + 300; /* a story call (orders): the background net holds off till it is down */
   if (!radio && !G.isBark) G.storyUntil = performance.now() + dur * 1000 / Math.max(G.timeScale || 1, 0.3) + 300;
@@ -70,10 +72,10 @@ function aggroTick(dt) {
 function updateHUD(dt) {
   tutTick(dt); aggroTick(dt);
   const w = curW(), st = P.ammo[curId()] || { mag: 0, res: 0 };
-  hud.wname.textContent = w.name;
-  if (w.noFire || w.noAmmo) { hud.mag.textContent = ''; hud.res.textContent = w.special === 'naval' ? (() => { const ds = desigSupport(); return (G.navalCd || 0) > G.time ? `${ds.reload} ${Math.ceil(G.navalCd - G.time)}s` : ds.ready; })() : ''; }
-  else { hud.mag.textContent = st.mag; hud.res.textContent = st.res > 9000 ? '/ ∞' : '/ ' + st.res; hud.mag.classList.toggle('low', st.mag <= Math.ceil((w.mag ?? 1) * 0.25)); }
-  hud.nades.textContent = '●'.repeat(Math.min(P.nades, 6));
+  setTxt(hud.wname, w.name);
+  if (w.noFire || w.noAmmo) { setTxt(hud.mag, ''); setTxt(hud.res, w.special === 'naval' ? (() => { const ds = desigSupport(); return (G.navalCd || 0) > G.time ? `${ds.reload} ${Math.ceil(G.navalCd - G.time)}s` : ds.ready; })() : ''); }
+  else { setTxt(hud.mag, st.mag); setTxt(hud.res, st.res > 9000 ? '/ ∞' : '/ ' + st.res); hud.mag.classList.toggle('low', st.mag <= Math.ceil((w.mag ?? 1) * 0.25)); }
+  setTxt(hud.nades, '●'.repeat(Math.min(P.nades, 6)));
   // crosshair spread
   const spread = (lerp(w.sh ?? 0.03, w.sa ?? 0, P.ads) + Math.min(P.speed / 4.4, 1.4) * 0.02 * (1 - P.ads)) * innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)));
   const xk = SET.xhair ?? 0.5; hud.xh.style.setProperty('--s', Math.max(1.5 + 4 * xk, spread * (0.45 + 0.55 * xk)) + 'px'); hud.xh.style.setProperty('--L', (2 + 8 * xk) + 'px'); hud.xh.style.setProperty('--T', (1 + xk) + 'px'); hud.xh.classList.toggle('nodot', !(SET.xdot ?? true));
@@ -137,9 +139,9 @@ function updateHUD(dt) {
     const s = projectToScreen(G.objPos.clone().add(v3(0, 1.2, 0)));
     const m = 40; const x = clamp(s.x, m, innerWidth - m), y = clamp(s.y, m + 40, innerHeight - m - 60);
     hud.marker.hidden = false; hud.marker.style.transform = `translate(${x}px,${y}px)`;
-    hud.marker.querySelector('span').textContent = Math.round(G.objPos.distanceTo(P.pos)) + 'm';
+    setTxt(hud.marker.querySelector('span'), Math.round(G.objPos.distanceTo(P.pos)) + 'm');
   } else hud.marker.hidden = true;
-  if (G.tutPos && !G.cut) { const s2 = projectToScreen(G.tutPos.clone().add(v3(0, 0.6, 0))); const m2 = 40; const tm = $('tmark'); tm.hidden = false; tm.style.transform = `translate(${clamp(s2.x, m2, innerWidth - m2)}px,${clamp(s2.y, m2 + 40, innerHeight - m2 - 60)}px)`; tm.querySelector('span').textContent = '여기! ' + Math.round(G.tutPos.distanceTo(P.pos)) + 'm'; } else $('tmark').hidden = true;
+  if (G.tutPos && !G.cut) { const s2 = projectToScreen(G.tutPos.clone().add(v3(0, 0.6, 0))); const m2 = 40; const tm = $('tmark'); tm.hidden = false; tm.style.transform = `translate(${clamp(s2.x, m2, innerWidth - m2)}px,${clamp(s2.y, m2 + 40, innerHeight - m2 - 60)}px)`; setTxt(tm.querySelector('span'), '여기! ' + Math.round(G.tutPos.distanceTo(P.pos)) + 'm'); } else $('tmark').hidden = true;
   { const ms = (G.sqMarks && !G.cut) ? G.sqMarks.filter((a) => a.alive) : []; G.sqEls = G.sqEls || [];
     while (G.sqEls.length < ms.length) { const e = document.createElement('div'); e.className = 'sqm'; e.innerHTML = '<i></i>'; $('hud').appendChild(e); G.sqEls.push(e); }
     G.sqEls.forEach((e, i) => { const a = ms[i]; if (!a) { e.hidden = true; return; } const s3 = projectToScreen(a.pos.clone().add(v3(0, 2.3, 0))); e.hidden = false; e.style.transform = `translate(${clamp(s3.x, 30, innerWidth - 30)}px,${clamp(s3.y, 70, innerHeight - 80)}px)`; }); }

@@ -141,14 +141,17 @@ function m7HeliObj(mesh, o = {}) {
 }
 /* the flight: along a curve at a speed that builds and bleeds off with weight; the nose swings onto the new heading first and the
    body rolls into the turn after it, the nose dips as she accelerates and comes up to slow; each airframe drifts and bobs on its own */
+/* what a transport's crew asks of her with people in the back: measured off the Goseong flight (2026-12-27 user: every take-off and every braking as
+   gentle as there). m7Fly and flyPath never pull or brake harder, whatever a mission asks */
+const HELI_ACC = 3, HELI_DEC = 2.4;
 function m7Fly(H, pts, o = {}) {
-  const cur = new THREE.CatmullRomCurve3(pts.map((p) => p.clone()), false, 'centripetal', 0.5), L = cur.getLength(), cruise = o.speed || 38, acc = o.acc || 5, dec = o.dec || 4;
+  const cur = new THREE.CatmullRomCurve3(pts.map((p) => p.clone()), false, 'centripetal', 0.5), L = cur.getLength(), cruise = o.speed || 38, acc = Math.min(o.acc || HELI_ACC, HELI_ACC), dec = Math.min(o.dec || HELI_DEC, HELI_DEC);
   let u = 0, sp = H.sp || 0, done = false, age = 0; const t0 = cur.getTangentAt(0), e0 = H.cp && H.cp.distanceTo(pts[0]) < 8 ? H.cp.clone().sub(pts[0]) : v3(); if (!sp && H.fl) sp = Math.max(0, H.fl.v.dot(t0)); /* from where she is, at the speed she has */ H.flying = true; const tok = G.token;
   return new Promise((res) => G.updaters.push((dt) => {
     if (G.token !== tok || G.mode !== 'play') { res(); return true; }
-    const left = L - u, slow = o.slow ? Math.sqrt(o.slow[1] * o.slow[1] + 2 * dec * 0.75 * Math.max(0, left - o.slow[0])) : 1e9, vmax = Math.min(o.speedAt ? o.speedAt(u / L, cruise) : cruise, slow, Math.sqrt(Math.max(0, 2 * dec * 0.75 * Math.max(0, left - sp * 0.6))) + (o.endSpeed || 0.6));
+    const left = L - u, slow = o.slow ? Math.sqrt(o.slow[1] * o.slow[1] + 2 * dec * 0.75 * Math.max(0, left - o.slow[0])) : 1e9, vmax = Math.min(o.speedAt ? o.speedAt(u / L, cruise) : cruise, slow, Math.sqrt(Math.max(0, 2 * dec * 0.75 * Math.max(0, left - sp * 0.9))) + (o.endSpeed || 0.6));
     /* the pull itself builds and eases off (no step from coasting to full power): she gathers speed slowly, then harder, and settles onto cruise; braking comes in the same way, a little later than the stopping distance allows so she has room to ease it */
-    const aCmd = clamp((vmax - sp) * 0.9, -dec, acc); H.acc = damp(H.acc || 0, aCmd, 1.8, dt); const a = H.acc; /* what the pilot asks for leads what she does: the attitude follows aCmd, the speed follows a */
+    const aCmd = clamp((vmax - sp) * 0.7, -dec, acc); H.acc = damp(H.acc || 0, aCmd, 1.3, dt); const a = H.acc; /* what the pilot asks for leads what she does: the attitude follows aCmd, the speed follows a */
     sp = Math.max(0.4, sp + a * dt); u = Math.min(L, u + sp * dt); H.sp = sp;
     age += dt; const p = cur.getPointAt(u / L).addScaledVector(e0, Math.exp(-age / 0.9)), tn = cur.getTangentAt(Math.min(0.999, u / L)), hl = Math.hypot(tn.x, tn.z), want = o.faceEnd !== undefined && left < (o.faceDist || 40) ? o.faceEnd : hl < 0.4 ? H.yaw : Math.atan2(-tn.x, -tn.z); /* going straight up or down she keeps her heading: the flat part of the tangent is too short to steer by */
     const rate = clamp(angDiff(H.yaw, want) * (o.turn || 1.3), -(o.maxRate || 0.7), o.maxRate || 0.7); H.yawRate = damp(H.yawRate, rate, 3.2, dt); H.yaw += H.yawRate * dt;
@@ -175,7 +178,7 @@ function m7Hover(H, at, yaw, o = {}) {
   let on = true; const tok = G.token, land = at.y < 4 || o.land; const hv = H.fl && H.fl.v.length() < 60 ? H.fl.v.clone() : v3(), pull = v3(); /* she arrives with the speed she has: braked and brought over the spot by a pull she can make, never a jump to it */
   G.updaters.push((dt) => { if (!on || G.token !== tok || G.mode !== 'play') return true; H.yawRate = damp(H.yawRate, clamp(angDiff(H.yaw, yaw) * 0.8, -0.4, 0.4), 3, dt); H.yaw += H.yawRate * dt; H.pitchBias = damp(H.pitchBias || 0, o.pitch || 0, 2, dt); H.sp = 0; H.acc = 0;
     const p = (H.cp || H.pos).clone(); pull.set(at.x - p.x, 0, at.z - p.z).clampLength(0, 7).sub(hv).setY(0).multiplyScalar(3).clampLength(0, 4.5); hv.x += pull.x * dt; hv.z += pull.z * dt;
-    { const cap = o.sink || 5, dy = at.y - p.y; hv.y += clamp((clamp(land && dy < 0 ? dy * 0.8 - 0.25 : dy * 0.8, -cap, cap) - hv.y) * 3, -4.5, 4.5) * dt; } p.addScaledVector(hv, dt); H.root.userData.landing = land && Math.hypot(p.x - at.x, p.z - at.z) < 12; if (land && p.y < at.y) { p.y = at.y; hv.y = Math.max(0, hv.y); }
+    { const cap = o.sink || 5, ty = land && (Math.hypot(at.x - p.x, at.z - p.z) > 0.8 || Math.hypot(hv.x, hv.z) > 0.7) ? Math.max(at.y, Math.min(p.y, at.y + 1.5)) : at.y /* over the spot and level first, then down the last of it */, dy = ty - p.y; hv.y += clamp((clamp(land && dy < 0 ? dy * 0.8 - 0.25 : dy * 0.8, -cap, cap) - hv.y) * 3, -4.5, 4.5) * dt; } p.addScaledVector(hv, dt); H.root.userData.landing = land && Math.hypot(p.x - at.x, p.z - at.z) < 12; if (land && p.y < at.y) { p.y = at.y; hv.y = Math.max(0, hv.y); }
     H.landed = land && Math.abs(p.y - at.y) < 0.12 && Math.hypot(p.x - at.x, p.z - at.z) < 0.3; /* skids down: she sits still, only the rotor turns */
     m7HeliPose(H, p, dt); });
   return { stop() { on = false; H.landed = false; H.root.userData.landing = false; } };
@@ -197,7 +200,7 @@ function m7UhBlock(H) {
     for (const [x, z, r] of UH_HULL) { const p = H.root.localToWorld(q.set(x, 0, z)); L.push(addCollider(p.x - r, y - 0.2, p.z - r, p.x + r, y + 2.7, p.z + r, {})); } });
 }
 /* the way to her door for a man who stands on her far side: round the nose, clear of the tail rotor */
-function bhRound(H, a) { const q = H.root.worldToLocal(a.pos.clone()); if (q.x < 0.6) return []; return [[2.6, -6.4], [-2.6, -6.4]].map(([x, z]) => { const p = H.root.localToWorld(v3(x, 0, z)); return [p.x, p.z, { run: true }]; }); }
+function bhRound(H, a, right = false) { const q = H.root.worldToLocal(a.pos.clone()), s = right ? -1 : 1; if (q.x * s < 0.6) return []; return [[s * 2.6, -6.4], [s * -2.6, -6.4]].map(([x, z]) => { const p = H.root.localToWorld(v3(x, 0, z)); return [p.x, p.z, { run: true }]; }); }
 /* sat down: k 0..1 from whatever pose he is in */
 function m7Sit(m, k) { m.hips.position.y = lerp(m.hips.position.y, 0.5, k); for (const l of [m.legL, m.legR]) l.rotation.x = lerp(l.rotation.x, 1.45, k); for (const l of [m.kneeL, m.kneeR]) l.rotation.x = lerp(l.rotation.x, -1.45, k); m.torso.rotation.x = lerp(m.torso.rotation.x, 0.1, k);
   if (m.gun) { m.gun.rotation.x = lerp(m.gun.rotation.x, -1.2, k); m.gun.position.lerp(v3(0.05, 0.2, -0.3), k); } }
@@ -212,23 +215,37 @@ function m7Seated(parent, list, sc = 1) {
 /* climbing in at the open door: up to the sill, a hand on the grab handle, stooped through, turn and sit facing out; then the gun is swung in and taken hold of */
 async function m7HeliBoard(S, H, seat = M7UH.seat) {
   const r = H.root; r.updateMatrixWorld(true); const here = r.worldToLocal(P.pos.clone());
-  P.ride = { obj: r, off: [here.x, here.y, here.z] }; P.locked = true; P.noFire = true;
+  const D = bhDoor(H); D.want = true; P.locked = true; P.noFire = true; { const t0 = G.time; await S.until(() => !D.l || G.time - t0 > 2); } D.mine = true; /* a man half-way through the door: a breath, no more */ r.updateMatrixWorld(true); here.copy(r.worldToLocal(P.pos.clone()));
+  P.ride = { obj: r, off: [here.x, here.y, here.z] };
   const walk = async (pts, dur, look) => { const a = P.ride.off.slice(), segs = [a, ...pts], y0 = P.yaw, p0 = P.pitch; await S.tween(dur, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], smooth(u)); if (look) { P.yaw = y0 + angDiff(y0, H.yaw + look[0]) * smooth(k); P.pitch = lerp(p0, look[1], smooth(k)); } }, (k) => k); };
   await walk([[-1.95, -1.65, 0.13]], 0.7, [-Math.PI / 2, -0.1]); P.crouchOn = true;
   handsSet('ladder'); HANDS.dir = 1; SFX.metal(P.pos.clone()); await walk([[-1.5, -1.3, 0.13], [-0.95, -0.835, 0.13]], 0.9, [-Math.PI / 2 + 0.3, 0.05]); handsSet(null); SFX.step(false);
   await walk([[-0.25, -0.835, 0.3], [seat[0], seat[1] + 0.62, seat[2]]], 1.0, [Math.PI / 2, 0]); /* turn round and drop onto the seat, looking out of the door */
   const off = P.ride.off = seat.slice(); P.ride = { obj: r, off, frame: true }; P.crouch = 0; P.crouchOn = false; P.hideVM = true; P.yawLim = [H.yaw + Math.PI / 2, 1.5];
-  await H.k4.swing(1); if (H.unblock) H.unblock(); m7UhGrip(S, H); P.locked = false; P.noFire = false;
+  await H.k4.swing(1); m7UhGrip(S, H); P.locked = false; P.noFire = false;
 }
 /* both hands on the door gun: his rifle is slung, the K4 is what he has */
 function m7UhGrip(S, H) { if (H.k4.held) return; H.k4.k = 1; H.k4.grip(); S.give('doorgl'); P.hideVM = false; }
 /* the squad in, one behind the other: each runs to the door, and where he stood his seated self climbs */
 function m7SquadIn(S, H) {
-  H.seated = m7Seated(H.root, M7UH.men.map(([, name, p, ry]) => [name, ...p, ry])); H.seated.rigs.forEach((m) => { m.root.visible = false; }); const door = () => H.root.localToWorld(v3(-2.1, -1.65, 0.13)); let free = Promise.resolve();
-  return Promise.all(M7UH.men.map(async ([key, , p, ry], i) => { const a = S.sq[key], rig = H.seated.rigs[i]; if (!a) { rig.root.visible = true; return; } await S.wait(i * 0.8); const d = door(), side = H.root.localToWorld(v3(-3.4, -1.65, 0.13 + (i - 1) * 1.1)); a.follow = null;
-    const prev = free; let done; free = new Promise((r) => { done = r; }); S.route(a, [...bhRound(H, a), [side.x, side.z, { run: true }]]); await S.until(() => !a.alive || Math.hypot(a.pos.x - side.x, a.pos.z - side.z) < 1.3); await prev;
-    S.route(a, [[d.x, d.z, { run: true }]]); await S.until(() => !a.alive || Math.hypot(a.pos.x - d.x, a.pos.z - d.z) < 0.75); SFX.step(false); a.remove(); S.later(0.95, done); await bhClimb(H, rig, p, ry, m7Sit); }));
+  H.seated = m7Seated(H.root, M7UH.men.map(([, name, p, ry]) => [name, ...p, ry])); H.seated.rigs.forEach((m) => { m.root.visible = false; });
+  return bhIn(S, H, M7UH.men.map(([key, , p, ry], i) => ({ a: S.sq[key], rig: H.seated.rigs[i], p, ry })));
 }
+/* men into a Black Hawk standing on the ground. Nobody has to be last (2026-12-27 user): the left door is ours the moment we want it, and
+   whoever is not in yet goes round her nose to the right one. H.door: { want, mine: us at the left door or in it, l, r: a man in that door } */
+const bhDoor = (H) => H.door || (H.door = { want: false, mine: false, l: false, r: false, shut: false });
+function bhIn(S, H, list, gap = 0.8) {
+  const D = bhDoor(H), at = (x, z) => H.root.localToWorld(v3(x, -1.65, z)), d2 = (a, p) => Math.hypot(a.pos.x - p.x, a.pos.z - p.z), ours = () => D.want || D.mine;
+  return Promise.all(list.map(async ({ a, rig, p, ry }, i) => {
+    if (!a || !a.alive) { rig.root.visible = true; return; } await S.wait(i * gap); a.follow = null; let right = false; const off = () => D.shut || !a.alive, turn = () => !right && ours();
+    for (;;) {
+      if (off()) return; right = ours(); const w = at(right ? 3.5 : -3.5, 0.13 + (i - 1) * 1.1), k = right ? 'r' : 'l'; S.route(a, [...bhRound(H, a, right), [w.x, w.z, { run: true }]]);
+      await S.until(() => off() || turn() || d2(a, w) < 1.3); if (turn()) continue; await S.until(() => off() || turn() || !D[k]); if (off()) return; if (turn()) continue; D[k] = true; const d = at(right ? 2.1 : -2.1, 0.13);
+      S.route(a, [[d.x, d.z, { run: true }]]); const t0 = G.time; await S.until(() => off() || d2(a, d) < 0.75 || G.time - t0 > 4); if (off()) { D[k] = false; return; } SFX.step(false); a.remove(); S.later(0.95, () => { D[k] = false; }); await bhClimb(H, rig, p, ry, m7Sit, 1, right); return;
+    } }));
+}
+/* we are in: a last while for the rest, then anyone held up on the way is in his seat too, and she is free to go */
+async function bhShut(S, H, all, men, sec = 9) { const D = bhDoor(H); await Promise.race([all, S.wait(sec)]); D.shut = true; men.forEach((a, i) => { if (a && a.alive) a.remove(); H.seated.rigs[i].root.visible = true; }); if (H.unblock) H.unblock(); }
 /* and out again behind us, each to his place on the roof */
 async function m7SquadOut(S, H, to) { m7Unsquad(S); /* started from the checkpoint, the ones 세종대로 was built with are still standing there */
   const all = []; for (const [i, [key, name, p, ry]] of M7UH.men.entries()) { const rig = H.seated.rigs[i]; all.push(bhClimb(H, rig, p, ry, m7Sit, -1).then(() => { rig.root.visible = false; H.root.updateMatrixWorld(true); const d = H.root.localToWorld(v3(-1.95, -1.65, 0.13)), [x, z] = to[i]; squad(S, [{ key, name, x: d.x, z: d.z, yaw: H.yaw + Math.PI / 2, o: { hold: true, y: 34 } }]); const a = S.sq[key]; a.goal = v3(x, 34, z); a.home = v3(x, 34, z); SFX.step(false); })); await S.wait(0.85); }

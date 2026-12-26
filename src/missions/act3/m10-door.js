@@ -19,7 +19,7 @@ TUTW.doorgun134 = '<b>M134 도어 미니건</b> — <kbd>좌클릭</kbd>을 누�
 /* its voice: the motor whine that climbs as the barrels spin up, and while it fires a tearing roar chopped at the cyclic rate (60 Hz) with a growl under it */
 function m10GunVoice() {
   const c = AU.ctx; if (!c) return null;
-  const out = c.createGain(); out.gain.value = 0.9; out.connect(AU.sfx); const wet = c.createGain(); wet.gain.value = 0.55; out.connect(wet); wet.connect(AU.revIn);
+  const out = c.createGain(); out.gain.value = 0.9; out.connect(AU.mini); const wet = c.createGain(); wet.gain.value = 0.55; out.connect(wet); wet.connect(AU.revIn);
   const mo = c.createOscillator(); mo.type = 'sawtooth'; const mf = c.createBiquadFilter(); mf.type = 'bandpass'; mf.Q.value = 2.5; const mg = c.createGain(); mg.gain.value = 0; mo.connect(mf); mf.connect(mg); mg.connect(out); mo.start();
   const ns = c.createBufferSource(); ns.buffer = AU.noise; ns.loop = true; const nf = c.createBiquadFilter(); nf.type = 'lowpass'; nf.frequency.value = 3200; const am = c.createGain(); am.gain.value = 0.5; ns.connect(nf); nf.connect(am);
   const lfo = c.createOscillator(); lfo.type = 'square'; lfo.frequency.value = 60; const lg = c.createGain(); lg.gain.value = 0.5; lfo.connect(lg); lg.connect(am.gain);
@@ -96,7 +96,7 @@ function doorAGL(root) {
     const fl = camera.getWorldDirection(_aglV).applyQuaternion(root.getWorldQuaternion(_aglQ).invert()); let a = Math.atan2(fl.z, -fl.x); a = clamp(a, -1.3, 1.3);
     const vx = -Math.cos(a), vz = Math.sin(a), sc = root.scale.x, eh0 = mount.y, S0x = P.ride.off[0], S0z = P.ride.off[2];
     const mp = _aglP.set(S0x + vx * 0.56 / sc + (-vz) * 0.1 / sc, eh0, S0z + vz * 0.56 / sc + vx * 0.1 / sc);
-    const w = root.localToWorld(mp), l = camera.worldToLocal(w), firing = G.time - (G.pShotT || -9) < 0.06;
+    const w = root.localToWorld(mp), l = camera.worldToLocal(w), firing = G.time - (G.pShotT || -9) < 0.14;
     GUN.g.position.set(l.x + (firing ? rand(-0.005, 0.005) : 0), l.y + (firing ? rand(-0.005, 0.005) : 0), l.z + (firing ? 0.012 : 0)); };
   return GUN;
 }

@@ -43,3 +43,24 @@ function warmSky(ms = 450) {
   const T = SKY.S * SKY.T, ci = Math.floor(P.pos.x / T), cj = Math.floor(P.pos.z / T), L = [], t0 = performance.now(); for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) L.push([i * i + j * j, ci + i, cj + j]);
   L.sort((a, b) => a[0] - b[0]); for (const [, i, j] of L) { if (performance.now() - t0 > ms) return; skyTile(i, j); }
 }
+/* ---------------- the letters too ----------------
+   The web fonts come in some hundred slices, each fetched when a letter of it is first written; and the first time a letter is set in a size the
+   browser looks for a face that has it. Both fell in play: a caption stopped the picture for 60 ms. So every letter the game can write is fetched
+   (from the menu on) and set once, out of sight, in every face and size the screen uses, behind the loading screen */
+let _txtAll = null, _txtGot = null, _txtSet = false;
+function textAll() {
+  if (_txtAll) return _txtAll; const S1 = new Set(); for (let i = 32; i < 127; i++) S1.add(i);
+  for (const q of [...document.scripts].map((x) => x.textContent || '').concat(document.body.textContent || '')) for (let i = 0; i < q.length; i++) { const c = q.charCodeAt(i); if (c > 0xa0 && ((c >= 0xac00 && c <= 0xd7a3) || (c >= 0x2010 && c <= 0x2060) || (c >= 0x2190 && c <= 0x27bf) || (c >= 0x3000 && c <= 0x303f) || (c >= 0x400 && c <= 0x4ff) || (c >= 0x4e00 && c <= 0x9fff) || (c >= 0xff00 && c <= 0xff5e) /* what the other side shouts */ || c < 0x100)) S1.add(c); }
+  return (_txtAll = String.fromCharCode(...S1));
+}
+function fetchFonts() { if (_txtGot) return _txtGot; const t = textAll(); return (_txtGot = document.fonts ? Promise.all(['400', '500', '700', '900'].map((w) => w + ' 16px "Noto Sans KR"').concat(['400 16px "Black Han Sans"', '400 16px "IBM Plex Mono"', '600 16px "IBM Plex Mono"', '400 16px "Share Tech Mono"', '400 16px "Nanum Gothic Coding"', '700 16px "Nanum Gothic Coding"']).map((f) => document.fonts.load(f, t).catch(() => 0))) : Promise.resolve()); }
+async function warmText() {
+  if (_txtSet) return; await Promise.race([fetchFonts(), new Promise((r) => setTimeout(r, 6000))]); _txtSet = true;
+  const pr = document.createElement('div'); pr.innerHTML = '<div class="sub"><b>가</b><span>가</span></div><div class="sub radio"><b>가</b><span>가</span></div><div class="net"><div class="sub radio"><b>가</b><span>가</span></div></div>'; hud.subs.appendChild(pr);
+  const hudEl = $('hud'), h0 = hudEl.hidden, F = new Map(); hudEl.hidden = false; const see = (e, ps) => { const c = getComputedStyle(e, ps), k = [c.fontStyle, c.fontWeight, c.fontSize, c.fontFamily, c.letterSpacing].join('|'), all = !!e.closest('.sub,.shout'); if (!F.has(k) || all) F.set(k, { fontStyle: c.fontStyle, fontWeight: c.fontWeight, fontSize: c.fontSize, fontFamily: c.fontFamily, letterSpacing: c.letterSpacing, all }); };
+  for (const id of ['hud', 'card', 'blacktext']) { const r = $(id); if (r) for (const e of [r, ...r.querySelectorAll('*')]) if (!e.closest('svg,canvas')) see(e); } for (const e of pr.querySelectorAll('.radio b')) see(e, '::before'); { const k = document.createElement('kbd'), b = document.createElement('b'), e = document.createElement('div'); e.className = 'shout'; $('shouts').append(e); hud.hint.append(k, b); for (const q of [k, b, e]) { see(q); q.remove(); } }
+  const box = document.createElement('div'); box.style.cssText = 'position:fixed;left:0;top:0;width:1600px;visibility:hidden;pointer-events:none;z-index:-1'; const T = textAll(), T1 = T.replace(/[\u0400-\u04ff\u4e00-\u9fff\uff00-\uff5e]/g, ''); /* their alphabets only where they speak */
+  for (const c of F.values()) { const d = document.createElement('div'); d.style.fontStyle = c.fontStyle; d.style.fontWeight = c.fontWeight; d.style.fontSize = c.fontSize; d.style.fontFamily = c.fontFamily; d.style.letterSpacing = c.letterSpacing; d.style.wordBreak = 'break-all'; d.textContent = c.all ? T : T1; box.appendChild(d); }
+  pr.remove(); hudEl.hidden = h0; document.body.appendChild(box); void box.offsetHeight; await new Promise((r) => setTimeout(r, 0)); box.remove();
+}
+setTimeout(fetchFonts, 1500);

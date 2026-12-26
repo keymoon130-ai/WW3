@@ -80,6 +80,8 @@ function fwGround(x, z) {
   const q = j * n + i, f = FW.t[q]; if (f === 99) { const y = fwTop(x, z), k = FW.dist[q] < 4 ? fwK(FW.own[q]) : 0; return k > 0 ? y - k * 0.42 * (1 - FW.dist[q] / 4) : y; }
   const k = fwK(FW.sec[q]); return k > 0 ? lerp(f, fwHeap(x, z), k) : f;
 }
+/* 0 to 5: how much of a man standing here is over ground nobody has dug (G.keepIn: the walls hold him wherever his feet are) */
+function fwOut(x, z) { if (x > 500 || !FW.t) return 0; let k = 0; const T = FW.tunnel, n = FW.n; for (const [a, b] of [[0, 0], [0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]]) { const u = x + a, v = z + b; if (u > T[0] - 0.5 && u < T[1] && v > T[2] - 0.6 && v < T[3] + 0.6) continue; const i = Math.floor((u - FW.x0) / FW.C), j = Math.floor((v - FW.z0) / FW.C); if (i < 0 || j < 0 || i >= n || j >= n || FW.t[j * n + i] === 99) k += a || b ? 1 : 9; } return Math.min(k, 9); }
 /* the mesh of it all, one piece, and the pushing walls: thin boxes along every edge of the digging */
 function fwMesh() {
   const n = FW.n, N = n + 1, t = FW.t, C = FW.C, L = { p: [], u: [], d: [], s: [], k: [], t: [], i: [] }, open = (i, j) => i >= 0 && j >= 0 && i < n && j < n && t[j * n + i] !== 99;
@@ -208,7 +210,7 @@ function fwNest() {
 function fwBuild(S) {
   G.groundAt = fwHill; const T = buildTerrain(960, 240, 'snow'), g = T.geometry, p = g.attributes.position, ix = [], id = g.index.array; FW.coarse = G.groundAt; FW.land = T; FW.mineY = FW.coarse(FW.mine[0] - 3, FW.mine[1]) + 0.02;
   if (FW.U) FW.U.uK.value.fill(0);
-  fwDig(); fwLips(); G.groundAt = fwGround;
+  fwDig(); fwLips(); G.groundAt = fwGround; G.keepIn = fwOut;
   const inR = (x, z) => (x > FW.x0 && x < FW.x0 + 88 && z > FW.z0 && z < FW.z0 + 88) || (x > 72 && x < 80 && z > 192 && z < 200);
   for (let i = 0; i < id.length; i += 3) { const a = id[i], b = id[i + 1], c = id[i + 2], x = (p.getX(a) + p.getX(b) + p.getX(c)) / 3, z = (p.getZ(a) + p.getZ(b) + p.getZ(c)) / 3; if (!inR(x, z)) ix.push(a, b, c); }
   const n = p.count, d = new Float32Array(n), s = new Float32Array(n).fill(1), k = new Float32Array(n).fill(23), tg = new Float32Array(p.array), uv = g.attributes.uv; for (let i = 0; i < n; i++) { const x = p.getX(i), z = p.getZ(i); uv.setXY(i, x, z); d[i] = Math.max(0.04, 0.42 * Math.exp(-(((z + 38) / 34) ** 2)) * clamp((60 - Math.abs(x)) / 14, 0, 1)); }

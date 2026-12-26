@@ -65,9 +65,9 @@ async function hqRaid(S) {
   for (const k of ['han']) { const a = S.sq[k]; a.follow = null; a.hold = false; a.goTo = v3(103.2, 0, -20.6); S.later(7, () => { a.goTo = null; a.hold = true; a.home = a.pos.clone(); }); }
   await S.lead('park', [[104.2, -18, { run: true }], [108.6, -18.6, { fight: 'hq', leave: 5, fightMax: 6, say: ['박도현 중위', '복도! 양쪽 방 조심해!'], bg: true }], [114, -18.4, { fight: 'hq', leave: 3, fightMax: 6 }], [120.2, -18, { fight: 'hq', leave: 2, fightMax: 5, say: ['리선우 병장', '왼쪽 문, 지휘실임다!'], bg: true }], [121.6, -21.6], [123.6, -24.4, { fight: 'hq', leave: 1, fightMax: 4 }]], { follow: ['lee'], label: '박도현 중위와 함께 지휘본부 소탕', call: '서한준! 붙어라!', waitDist: 11 });
   S.stopLead('park'); for (const a of aliveEnemies('hq')) if (!hasLOS(P.eyePos, a.eye(v3()))) a.die();
-  const lee = S.sq.lee, park = S.sq.park; lee.follow = null; lee.hold = false; lee.goTo = v3(128.9, 0, -23.7); S.later(5, () => { lee.goTo = null; lee.hold = true; });
+  const lee = S.sq.lee, park = S.sq.park; S.route(lee, [[126.4, -23.2, { run: true }], [128.9, -23.7, { run: true }]]);
   const steam = S.every(0.12, () => { if (D.down) return true; particle({ x: D.tea.x, y: D.tea.y, z: D.tea.z, vx: rand(-0.02, 0.02), vy: rand(0.12, 0.2), vz: rand(-0.02, 0.02), life: rand(0.9, 1.5), size: 0.03, size1: 0.14, alpha: 0.22, color: [0.9, 0.9, 0.9] }); }); void steam;
-  S.obj('지휘실 확인', v3(127, Y + 1.2, -25.4)); { const t0 = G.time; await S.until(() => Math.hypot(P.pos.x - 127, P.pos.z + 25.4) < 4.6 || G.time - t0 > 16 && P.pos.x > 118 && P.pos.z < -21); } G.objPos = null; for (const a of aliveEnemies('hq')) a.die();
+  S.obj('지휘실 확인', v3(127, Y + 1.2, -25.4)); { const t0 = G.time; await S.until(() => Math.hypot(P.pos.x - 127, P.pos.z + 25.4) < 4.6 || G.time - t0 > 16 && P.pos.x > 118 && P.pos.z < -21); } { const t0 = G.time; await S.until(() => Math.hypot(lee.pos.x - 128.9, lee.pos.z + 23.7) < 2 || G.time - t0 > 6); } /* by the desk, not out in the corridor, when he says it */ G.objPos = null; for (const a of aliveEnemies('hq')) a.die();
   await S.say('리선우 병장', '없슴다! 차가 아직 뜨겁슴다!', { dur: 2.2 });
   SFX.radio(); park.faceYaw = Math.atan2(-(D.radio.x - park.pos.x), -(D.radio.z - park.pos.z)); await S.wait(0.4);
   await S.say('무전 · 볼코프 대령', '…전 부대, 부교로 철수한다. 국경 너머에서 재집결.', { dur: 3.2 });

@@ -23,6 +23,7 @@ function gsNew(S, at, yaw, o = {}) {
   W.off = () => { W.on = false; };
   const lp = at.clone(); let lk = 0;
   G.updaters.push((dt) => {
+    if (W.falling && G.token === tok) { H.alive = false; W.on = false; if (cone) { G.world.remove(cone, eye, pool); L.userData.I = 0; } return true; } /* shot down: her airframe is somebody else's now (gsDown) */
     if (G.token !== tok || !W.on || G.mode !== 'play') { H.alive = false; G.world.remove(m.root); if (cone) { G.world.remove(cone, eye, pool); L.userData.I = 0; } return true; } if (dt <= 0) return;
     const q = W.way[0]; if (q) { if (W.way.length > 1 && H.cp.distanceTo(q) < Math.max(9, vl.length() * 0.55)) W.way.shift(); heliGo(H.cp, vl, W.way[0], W.way.length > 1 ? W.sp : Math.min(W.sp, 6 + H.cp.distanceTo(W.way[0]) * 0.8), dt, W.acc); }
     const f = W.face ? W.face() : null, fl = Math.hypot(vl.x, vl.z), want = f ? Math.atan2(-(f.x - H.cp.x), -(f.z - H.cp.z)) : fl > 4 ? Math.atan2(-vl.x, -vl.z) : H.yaw; H.yawRate = damp(H.yawRate, clamp(angDiff(H.yaw, want) * 1.7, -1.25, 1.25), 3, dt); H.yaw += H.yawRate * dt;
@@ -33,6 +34,15 @@ function gsNew(S, at, yaw, o = {}) {
   let side = 1; W.salvo = (pts, q = {}) => { pts.forEach((p, i) => S.later(i * (q.gap ?? 0.14), () => { if (!W.on || G.token !== tok) return; side = -side; m.root.localToWorld(_gsA.set(side * (m.pods || 1.97), -0.55, -1.8)); gsRkt(_gsA.clone(), p.isVector3 ? p : v3(...p), { sp: q.sp, fn: (at) => q.fn && q.fn(at, i) }); })); return S.wait((pts.length - 1) * (q.gap ?? 0.14) + 0.4); };
   return W;
 }
+/* hit in the tail: she spins, burning, and falls about where to (x, z) says; what is left lies there and burns. Resolves as she strikes */
+function gsDown(W, to) {
+  const m = W.m, r = m.root, f = W.H.fl ? W.H.fl.v : v3(), D = { mode: 'tail', off: v3(0, 0.7, 6.4), vel: v3() }, h = Math.max(4, r.position.y - G.groundAt(to.x, to.z)), T = (2.6 + Math.sqrt(2.6 * 2.6 + 13 * h)) / 6.5; D.vel.set(lerp(f.x, (to.x - r.position.x) / T, 0.8), 2.6, lerp(f.z, (to.z - r.position.z) / T, 0.8));
+  W.falling = true; r.userData.noGuard = true; r.userData.low = false; const snd = makeLoop('rotor');
+  return new Promise((res) => G.updaters.push((dt) => { if (dt <= 0) return; if (!airDown(m, D, dt, snd, (q) => { if (m.rotor) m.rotor.rotation.y += q * 28; if (m.tail) m.tail.rotation.x += q * 6; })) return; if (G.mode !== 'play') { res(); return true; }
+    const c = MATS.burntSkin || mat('burntSkin', { color: 0x1d1b19, rough: 1 }); r.traverse((o) => { if (!o.isMesh) return; if (o.material.transparent) o.visible = false; else o.material = c; }); r.position.y = G.groundAt(r.position.x, r.position.z) + 1.1; r.rotation.set(0.1, r.rotation.y, 0.42); G.world.add(r); res(); return true; }));
+}
+/* decoys: a string of burning lights let go under her, each falling on its own smoke */
+function gsFlares(W, n = 12) { for (let i = 0; i < n; i++) S0later(i * 0.09, () => { if (!W.on) return; const p = W.p.clone(), v = v3((i % 2 ? 1 : -1) * rand(5, 9), rand(-1, 2), rand(-4, 4)), key = {}; let t = 0; flashLight(p, 0xffe0b0, 30, 40, 0.2); G.updaters.push((dt) => { t += dt; if (t > 2.6 || G.mode !== 'play') return true; v.y -= 5 * dt; v.x *= 1 - dt * 0.8; v.z *= 1 - dt * 0.8; p.addScaledVector(v, dt); particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.08, size: 2.6 * (1 - t * 0.25), color: [1, 0.86, 0.6] }); ribbon(key, p, { life: 3.2, s0: 0.25, s1: 1.5, a: 0.5, c: [0.86, 0.85, 0.83], seg: 1.4 }); }); }); }
 /* one rocket: out of the tube, its motor bright, a rope of smoke behind */
 function gsRkt(from, to, o = {}) {
   const key = {}, L = from.distanceTo(to), d = v3().subVectors(to, from).normalize(), tok = G.token; let s = 0, v = 34; gsRoar(from, to, L / (o.sp || 105), o.k ?? 1); for (let i = 0; i < 7; i++) particle({ x: from.x, y: from.y, z: from.z, vx: -d.x * rand(2, 9) + rand(-1, 1), vy: rand(-1, 1), vz: -d.z * rand(2, 9) + rand(-1, 1), life: rand(0.5, 1.1), size: 0.6, size1: 2.6, alpha: 0.45, color: [0.72, 0.7, 0.67], drag: 2.4 }); flashLight(from, 0xffc070, 45, 26, 0.09);

@@ -1,14 +1,15 @@
 /* ======================= AUDIO ======================= */
-const AU = { ctx: null };
+const AU = { ctx: null }, MIX = { gain: 1.02, trim: 1 };
 function initAudio() {
   if (AU.ctx) { if (AU.ctx.state !== 'running') AU.ctx.resume(); return; }
   const AC = window.AudioContext || window.webkitAudioContext; let c; try { c = new AC({ latencyHint: 0.035 }); } catch (e) { c = new AC(); } AU.ctx = c; /* a little slack: at the shortest buffer (0.01 s) a busy frame left real holes in the sound */
   AU.master = c.createGain(); AU.master.gain.value = SET.vol; AU.master.connect(c.destination);
   /* AU.hold: everything (effects and music) passes through it, so pausing can silence the whole game at once and un-pausing bring it back */
   AU.hold = c.createGain();
-  /* the last stop before the speakers: peaks are held just under full scale (a beach full of blasts went 5 dB over and crackled). The trim takes back the make-up gain the node adds by itself */
-  const lim = c.createDynamicsCompressor(), trim = c.createGain(); lim.threshold.value = -4; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.001; lim.release.value = 0.12; trim.gain.value = 0.77; AU.hold.connect(lim); lim.connect(trim); trim.connect(AU.master); AU.lim = trim;
-  const comp = c.createDynamicsCompressor(); comp.threshold.value = -9; comp.knee.value = 10; comp.ratio.value = 2.5; comp.attack.value = 0.004; comp.release.value = 0.16; comp.connect(AU.hold); /* only a light hand on the sum: what is too loud is dealt with on its own bus (sfxBuses) */
+  /* the last stop before the speakers: a ceiling without a clock (softTop). Two compressors stood here, and with the minigun going or a shell
+     landing they turned everything else down by up to 11 dB and let it up again: the fight sounded as if it kept dropping out */
+  const trim = c.createGain(); trim.gain.value = MIX.trim; trim.connect(AU.master); AU.hold.connect(softTop(0.95, trim)); AU.lim = trim;
+  const comp = c.createGain(); comp.gain.value = MIX.gain; comp.connect(AU.hold);
   AU.out = comp;
   AU.sfx = c.createGain(); AU.sfx.connect(comp); sfxBuses();
   AU.music = c.createGain(); AU.music.gain.value = SET.music * 0.5; AU.music.connect(AU.hold);
@@ -31,7 +32,7 @@ function softTop(top, dest) {
   s.curve = v; i.connect(s); s.connect(dest); return i;
 }
 /* blasts and other people's guns each have a bus with its own ceiling, both under the effects volume; our own gun, engines and the rest go straight in */
-function sfxBuses() { AU.boom = softTop(0.7, AU.sfx); AU.guns = softTop(0.5, AU.sfx); }
+function sfxBuses() { AU.boom = softTop(0.7, AU.sfx); AU.guns = softTop(0.5, AU.sfx); AU.mini = softTop(0.28, AU.sfx); /* the minigun under our own hands: a roar that never lets up must leave room for the rest */ }
 function setVolumes() { if (!AU.ctx) return; AU.master.gain.value = SET.vol; AU.music.gain.value = SET.music * 0.5; }
 const _ad = v3();
 /* spatial params from world pos */

@@ -23,9 +23,9 @@ function hgSmokeBatch(fog) {
   B = HGSMOKE[k] = { mesh, sro, cols: [] };
   const e = mesh.instanceMatrix.array, ca = mesh.instanceColor.array, sa = sro.array;
   G.updaters.push(() => { if (!mesh.parent) return true; let i = 0;
-    for (const C of B.cols) { const t = G.time / C.per; for (const [ph, rot, f] of C.L) { if (i >= CAP) break; const u = (ph + t) % 1, y = u * C.H, j = i * 16;
+    for (const C of B.cols) { const t = G.time / C.per, top = C.rise ? (G.time - C.t0) / C.rise * 1.2 : 9; for (const [ph, rot, f] of C.L) { if (i >= CAP) break; const u = (ph + t) % 1, y = u * C.H, j = i * 16;
         e[j] = 1; e[j + 5] = 1; e[j + 10] = 1; e[j + 15] = 1; e[j + 12] = C.base.x + C.drift[0] * y; e[j + 13] = C.base.y + y; e[j + 14] = C.base.z + C.drift[1] * y;
-        sa[i * 3] = C.R * f * (0.5 + 2.4 * Math.pow(u, 0.8)); sa[i * 3 + 1] = rot + u * 1.2; sa[i * 3 + 2] = C.op * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.15)), 0.6) * (1 - u * 0.45);
+        sa[i * 3] = C.R * f * (0.5 + 2.4 * Math.pow(u, 0.8)); sa[i * 3 + 1] = rot + u * 1.2; sa[i * 3 + 2] = C.op * Math.pow(Math.sin(Math.PI * Math.min(1, u * 1.15)), 0.6) * (1 - u * 0.45) * clamp((top - u) / 0.2, 0, 1);
         ca[i * 3] = C.col.r; ca[i * 3 + 1] = C.col.g; ca[i * 3 + 2] = C.col.b; i++; } }
     if (!i) { mesh.count = 0; return; } /* set out on the loading screen, no column yet */
     mesh.count = i; mesh.instanceMatrix.needsUpdate = true; mesh.instanceColor.needsUpdate = true; sro.needsUpdate = true; });
@@ -34,7 +34,7 @@ function hgSmokeBatch(fog) {
 function hgSmokeCol(base, o = {}) {
   const H = o.h || 300, R = o.r || 24, n = Math.min(64, Math.max(o.n || 20, Math.ceil(H / (R * 0.32)))), per = o.period || 40, drift = o.drift || [0.35, -0.2], col = new THREE.Color(o.color ?? 0x2c2a28), op = (o.op ?? 0.8) * Math.min(1, Math.sqrt(24 / n));
   const L = []; for (let i = 0; i < n; i++) L.push([i / n, rand(0, TAU), rand(0.8, 1.2)]);
-  const C = { base: base.clone(), H, R, per, drift, col, op, L }; hgSmokeBatch(!!o.fog).cols.push(C); return C;
+  const C = { t0: G.time, rise: o.rise || 0 /* seconds it takes to climb to its full height, from now */, base: base.clone(), H, R, per, drift, col, op, L }; hgSmokeBatch(!!o.fog).cols.push(C); return C;
 }
 
 /* ================= 63빌딩 on the east tip of 여의도: gold glass, 249 m, the stepped crown and its mast =================

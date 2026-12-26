@@ -28,6 +28,9 @@ addEventListener('keydown', (e) => {
 });
 addEventListener('keyup', (e) => { K[e.code] = false; });
 addEventListener('blur', () => { for (const k in K) K[k] = false; MS.l = MS.r = false; });
+/* G.keepIn(x, z): how much of him would stand outside the place he may walk in (0 = none). A step that makes it more is not taken, whatever he
+   stands on: a trench's walls hold him on a heap of fallen earth, or jumping, as they do on its floor. He slides along the edge */
+function stayIn(x0, z0) { const k = G.keepIn, n0 = k(x0, z0); if (k(P.pos.x, P.pos.z) <= n0) return; if (k(P.pos.x, z0) <= n0) { P.pos.z = z0; P.vel.z = 0; } else if (k(x0, P.pos.z) <= n0) { P.pos.x = x0; P.vel.x = 0; } else { P.pos.x = x0; P.pos.z = z0; P.vel.x = P.vel.z = 0; } }
 function onPlayMouseDown(e) {
   if (G.mode !== 'play' || G.paused) return;
   if (lockSupported && !isLocked()) { lockPointer(); return; }
@@ -98,7 +101,7 @@ function updatePlayer(dt) {
     P.pos.copy(wp); P.onGround = true; P.speed = Math.hypot(P.vel.x, P.vel.z) * 0.3;
   } else {
     const h = P.prone > 0.5 ? 0.7 : lerp(1.8, 1.2, P.crouch); /* flat on his belly he fits under a truck */
-    const wx = P.pos.x, wz = P.pos.z; moveCircle(P.pos, P.vel.x * dt, P.vel.z * dt, 0.35, P.pos.y, h); if (typeof G.noWade === 'function' ? G.noWade(wx, wz) : G.noWade) shoreStop(wx, wz);
+    const wx = P.pos.x, wz = P.pos.z; moveCircle(P.pos, P.vel.x * dt, P.vel.z * dt, 0.35, P.pos.y, h); if (typeof G.noWade === 'function' ? G.noWade(wx, wz) : G.noWade) shoreStop(wx, wz); if (G.keepIn) stayIn(wx, wz);
     if (P.bounds) { const b = P.bounds; P.pos.x = clamp(P.pos.x, b[0], b[2]); P.pos.z = clamp(P.pos.z, b[1], b[3]); }
     const fl = floorAt(P.pos.x, P.pos.z, P.pos.y);
     if (ctl && K.Space && P.onGround && P.crouch < 0.5 && !(P.prone > 0.2) && !P.locked) { P.vel.y = 3.4; P.onGround = false; }

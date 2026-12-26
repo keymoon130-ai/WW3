@@ -160,7 +160,7 @@ class Actor {
     else if (this.leading) {
       const lt = this.trail[this.trail.length - 1]; if (lt.distanceToSquared(this.pos) > 0.5) { this.trail.push(this.pos.clone()); if (this.trail.length > 300) this.trail.shift(); }
       if (this.pausedForPlayer) { faceYaw = Math.atan2(-(P.pos.x - this.pos.x), -(P.pos.z - this.pos.z)); }
-      else if (this.goal && Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) > 0.9) { moveDir = _md.set(this.goal.x - this.pos.x, 0, this.goal.z - this.pos.z).normalize(); speed = this.leadSpeed || 3.4; }
+      else if (this.goal && Math.hypot(this.goal.x - this.pos.x, this.goal.z - this.pos.z) > 0.9) { const w = wayTo(this, this.goal.x, this.goal.z, dt); moveDir = _md.set((w ? w[0] : this.goal.x) - this.pos.x, 0, (w ? w[1] : this.goal.z) - this.pos.z).normalize(); speed = this.leadSpeed || 3.4; if (this.playerAhead > 6) speed = catchUp(this, this.playerAhead, speed); }
       // shoot while moving / waiting if an enemy is visible
       this.fireCd -= dt;
       if (this.sees && this.target && this.target.alive !== false && this.fireCd <= 0 && !this.noShoot) { if (this.burst <= 0) this.burst = randi(2, 4); this.shoot(this.target); this.burst--; this.fireCd = this.burst > 0 ? 0.13 : rand(0.9, 1.8); }
@@ -210,7 +210,7 @@ class Actor {
         else { this.wantCrouch = !!Lr.wantCrouch || !(this.sees && this.target) || Lr.leadSpeed > 0;
           if (!(this.sees && this.target)) { const hx = Lr.lastDir ? Lr.lastDir[0] : tx / tl, hz = Lr.lastDir ? Lr.lastDir[1] : tz / tl; faceYaw = Math.atan2(-hx, -hz) + (sd > 0 ? -0.45 : sd < 0 ? 0.45 : 0); } } /* set: down on one knee, watching his side of the way ahead */
       }
-      if (gx !== null) { moveDir = _md.set(gx - this.pos.x, 0, gz - this.pos.z).normalize(); speed = run ? Math.max(this.speed, 5.2) : this.speed; if (this.follow && this.follow.leader && this.follow.leader.leading) { const gd = Math.hypot(gx - this.pos.x, gz - this.pos.z); speed = Math.max(speed, Math.min(7.8, (this.follow.leader.leadSpeed || 0) + (gd > 3 ? 0.6 : 0))); } }
+      if (gx !== null) { const gone = Math.hypot(gx - this.pos.x, gz - this.pos.z), w = this.name ? wayTo(this, gx, gz, dt) : null; moveDir = _md.set((w ? w[0] : gx) - this.pos.x, 0, (w ? w[1] : gz) - this.pos.z).normalize(); speed = run ? Math.max(this.speed, 5.2) : this.speed; if (this.follow || this.goTo) speed = catchUp(this, gone, speed); if (this.follow && this.follow.leader && this.follow.leader.leading) { const gd = Math.hypot(gx - this.pos.x, gz - this.pos.z); speed = Math.max(speed, Math.min(7.8, (this.follow.leader.leadSpeed || 0) + (gd > 3 ? 0.6 : 0))); } }
       this.fireCd -= dt;
       if (!this.noShoot && this.sees && this.target && this.target.alive !== false && this.fireCd <= 0 && this.downT <= 0) { if (this.burst <= 0) this.burst = this.kind === 'heavy' ? randi(5, 9) : randi(2, 4); this.shoot(this.target); this.burst--; this.fireCd = this.burst > 0 ? (this.kind === 'heavy' ? 0.09 : 0.13) : rand(0.9, 1.9); }
       if (this.sees && this.target && (!moveDir || !run)) { const tp = this.target.isPlayer ? P.pos : this.target.pos; faceYaw = Math.atan2(-(tp.x - this.pos.x), -(tp.z - this.pos.z)); }
@@ -291,7 +291,7 @@ class Actor {
       const wx = this.pos.x, wz = this.pos.z; moveCircle(this.pos, this.mvx * dt, this.mvz * dt, 0.32, this.pos.y, 1.7, 0.12); if (typeof G.noWade === 'function') riverStop(this, wx, wz);
       moving = true;
       const moved = this.pos.distanceTo(this.lastPos);
-      this.stuck += dt; if (this.stuck > 1) { if (moved < 0.35) { if (this.leading && this.routeGoal) { const d = _w.subVectors(this.routeGoal, this.pos).setY(0).normalize(); this.detSide = -(this.detSide || 1); this.goal = this.pos.clone().add(v3(-d.z * this.detSide * 3 + d.x * 1.2, 0, d.x * this.detSide * 3 + d.z * 1.2)); } else { const a = rand(0, TAU); this.goal = this.pos.clone().add(v3(Math.cos(a) * 4, 0, Math.sin(a) * 4)); } if (this.goTo && this.team === 'civ') { if (this.pos.distanceTo(this.goTo) < 6.5) this.forceArrive = true; } else if (this.goTo && Math.random() < 0.3) this.goTo = null; } this.stuck = 0; this.lastPos.copy(this.pos); }
+      this.stuck += dt; if (this.stuck > 1) { if (moved < 0.35) { if (this.leading && this.routeGoal) { const d = _w.subVectors(this.routeGoal, this.pos).setY(0).normalize(); this.detSide = -(this.detSide || 1); this.goal = this.pos.clone().add(v3(-d.z * this.detSide * 3 + d.x * 1.2, 0, d.x * this.detSide * 3 + d.z * 1.2)); } else { const a = rand(0, TAU); this.goal = this.pos.clone().add(v3(Math.cos(a) * 4, 0, Math.sin(a) * 4)); } if (this.goTo && this.team === 'civ') { if (this.pos.distanceTo(this.goTo) < 6.5) this.forceArrive = true; } else if (this.goTo && !(this.way && (this.way.p || this.way.s)) && Math.random() < 0.3) this.goTo = null; } this.stuck = 0; this.lastPos.copy(this.pos); }
       if (faceYaw === null) faceYaw = Math.hypot(this.mvx, this.mvz) > 0.4 ? Math.atan2(-this.mvx, -this.mvz) : Math.atan2(-moveDir.x, -moveDir.z);
       this.wantCrouchNow = false;
     }

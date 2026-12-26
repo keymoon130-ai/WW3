@@ -505,13 +505,12 @@ defMission({
         if (!k2hit && k2.alive) { k2hit = true; m7Lose(k2, 1); S.later(0.6, () => S.say('한지운 하사', 'K2가 당했다! 뛰어! 헬기까지 뛰어!', { dur: 2.4 })); }
         await S.until(() => Math.hypot(P.pos.x - lz.x, P.pos.z - lz.z) < 26);
         S.stop(chase); S.stopLead('han'); G.objPos = null;
-        /* the squad goes in first, then us: up to the door */
+        /* down, and the door is open to whoever gets there: us as soon as we like, the squad beside us or by the other door */
         const door = () => H.root.localToWorld(v3(-2.1, -1.65, 0.13));
-        await Promise.race([m7SquadIn(S, H), S.wait(12)]);
+        await Promise.race([S.until(() => H.landed), S.wait(8)]); const men = M7UH.men.map(([k]) => S.sq[k]), all = m7SquadIn(S, H);
         await S.use(door().add(v3(0, 1, 0)), '헬기 탑승', 3.2);
         S.stop(regen); G.hitMul = 1;
-        for (const k of ['han', 'lee', 'yoon']) { const a = S.sq[k]; if (a && a.alive) a.remove(); } for (const m of H.seated.rigs) m.root.visible = true; /* anyone held up on the way */
-        await m7HeliBoard(S, H);
+        await m7HeliBoard(S, H); await bhShut(S, H, all, men);
       },
     },
     {
@@ -762,8 +761,8 @@ const M7 = {};
 /* the CH-47: in low over 한강철교 from the north-west, a flare, the nose up, down on the road beyond the column, her ramp coming down over
    the last metres. Called on the bridge, or (starting at 노량진) as that phase begins */
 function m7ChCome(LZ, CY, near) { /* near: a start from the checkpoint, she is already over the bank */
-  if (G.m7ch && G.m7ch.root.parent) return G.m7ch; const C = m7HeliObj(m7Chinook(), { yaw: Math.PI }); C.root.userData.m7heli = true; G.m7ch = C; const P0 = near ? [v3(-18, 25, 368)] : [v3(-330, 80, -300), v3(-170, 62, -60), v3(-50, 40, 230)]; C.root.position.copy(P0[0]); C.yaw = Math.PI * 0.85; if (near) C.sp = 17;
-  C.come = m7Fly(C, [...P0, v3(-8, 20, 400), v3(LZ.x, CY + 6, LZ.z), v3(LZ.x, CY, LZ.z)], { speed: 52, acc: 7, dec: 4.2, faceEnd: Math.PI, faceDist: 120, endSpeed: 0.8 });
+  if (G.m7ch && G.m7ch.root.parent) return G.m7ch; const C = m7HeliObj(m7Chinook(), { yaw: Math.PI }); C.root.userData.m7heli = true; G.m7ch = C; const P0 = near ? [v3(-18, 25, 368)] : [v3(-330, 80, -300), v3(-170, 62, -60), v3(-50, 40, 230)]; C.root.position.copy(P0[0]); C.yaw = Math.PI * 0.85; C.sp = near ? 17 : 48; /* already flying when we first see her */
+  C.come = m7Fly(C, [...P0, v3(-8, 20, 400), v3(LZ.x, CY + 6, LZ.z), v3(LZ.x, CY + 2.4, LZ.z)], { speed: 52, acc: 7, dec: 4.2, faceEnd: Math.PI, faceDist: 120, endSpeed: 0.8 });
   C.rampDown = new Promise((res) => G.updaters.push(() => { if (C.root.position.y > CY + 7 || C.root.position.z < 440) return; m7ChRamp(C, true, 2.4).then(res); return true; })); return C; }
 function m7ChWalls(C, tail) { C.root.updateMatrixWorld(true); const gy = G.groundAt(C.root.position.x, C.root.position.z), top = gy + 4.6, out = [];
   const L = [[-2.3, -1.35, -8.5, 7.4], [1.35, 2.3, -8.5, 7.4], [-2.3, 2.3, -8.5, 0.5]]; if (tail) L.push([-1.35, 1.35, 5.4, 6.6]);

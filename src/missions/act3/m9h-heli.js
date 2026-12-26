@@ -25,6 +25,16 @@ function ghPose(H, p, dt, o = {}) {
   const tr = o.turn ?? 0.55; H.yr = damp(H.yr || 0, clamp(angDiff(H.yaw, wy) * 1.6, -tr, tr), 3, dt); H.yaw += H.yr * dt;
   const A = heliFeel(H, p, dt, o); H.v = H.fl.v; H.root.position.set(p.x, p.y + A.dy, p.z + A.lat); H.root.rotation.order = 'YXZ'; H.root.rotation.set(A.pitch, H.yaw, A.roll);
 }
+/* any helicopter of ours flown the way these are: K [[t, x, y, z] ...] by time. o.yaw: where she points slow (from o.turnAt on), o.hold: from then on
+   she keeps it, o.down: her wheels are on the ground from that second on (negative: until that many seconds in); o.from0 / o.to0 at rest at that end */
+function ghFly(H, K, o = {}) {
+  const C = ghCurve(K, o), T1 = K[K.length - 1][0], p = v3(), q = v3(), tok = G.token; let t = 0, yr = H.yawRate || 0; H.flying = true; C(0, q);
+  return new Promise((res) => G.updaters.push((dt) => {
+    if (G.token !== tok || G.mode !== 'play' || !H.root.parent) { res(); return true; } if (dt <= 0) return; t = Math.min(T1, t + dt); C(t, p);
+    const vx = (p.x - q.x) / dt, vz = (p.z - q.z) / dt, sp = Math.hypot(vx, vz), tr = o.turn ?? 0.55, wy = sp > 7 && !(t > (o.hold ?? 1e9)) ? Math.atan2(-vx, -vz) : t >= (o.turnAt ?? 0) ? o.yaw ?? H.yaw : H.yaw; q.copy(p);
+    yr = damp(yr, clamp(angDiff(H.yaw, wy) * 1.6, -tr, tr), 3, dt); H.yaw += yr * dt; H.yawRate = yr; H.sp = sp; H.pitchBias = damp(H.pitchBias || 0, 0, 2, dt); H.landed = o.down < 0 ? t < -o.down : t > (o.down ?? 1e9);
+    H.vel.subVectors(p, H.cp || H.pos).divideScalar(dt); m7HeliPose(H, p, dt); if (t >= T1) { H.flying = false; res(); return true; } }));
+}
 /* the colours of the air run fading into the beach's own as we come down through the smoke */
 function ghEnv(a, b, k) {
   const c = (p, q) => new THREE.Color(p).lerp(new THREE.Color(q), k), U = skyMat.uniforms;

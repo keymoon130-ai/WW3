@@ -1,4 +1,6 @@
 /* ---------------- weapons update ---------------- */
+/* what a heat seeker can see: the aircraft, and one a script flies by hand (G.samT: { alive, air, team, pos, vel }) */
+function samSees() { return G.samT && G.samT.alive ? [...G.vehicles, G.samT] : G.vehicles; }
 function updateWeapon(dt) {
   hatchMinigunTick(dt);
   const w = curW(), id = curId(); const st = P.ammo[id] || { mag: 0, res: 0 };
@@ -18,7 +20,7 @@ function updateWeapon(dt) {
   // SAM lock-on: keep an aircraft inside the seeker circle
   if (id === 'sam' && P.ads > 0.8 && ctl && (st.mag > 0)) {
     camera.getWorldDirection(_d); let best = null, bd = 0.07;
-    for (const v of G.vehicles) { if (!v.alive || !v.air || v.team !== 'enemy') continue; const dv = v3().subVectors(v.pos, camera.position); const L = dv.length(); if (L > 700) continue; const ang = Math.acos(clamp(dv.normalize().dot(_d), -1, 1)); if (ang < bd) { bd = ang; best = v; } }
+    for (const v of samSees()) { if (!v.alive || !v.air || v.team !== 'enemy') continue; const dv = v3().subVectors(v.pos, camera.position); const L = dv.length(); if (L > 700) continue; const ang = Math.acos(clamp(dv.normalize().dot(_d), -1, 1)); if (ang < bd) { bd = ang; best = v; } }
     if (best && (!P.lockTgt || P.lockTgt === best || !P.lockTgt.alive)) { if (P.lockSeek !== best) { P.lockSeek = best; P.lockT = 0; } P.lockT += dt; G.beepT = (G.beepT || 0) - dt; if (G.beepT <= 0) { G.beepT = P.lockT > 1.2 ? 0.08 : 0.22; jvBeep(P.lockT > 1.2 ? 1760 : 1100, 0.07, 0.8); } if (P.lockT > 1.2) P.lockTgt = best; }
     else { P.lockT = Math.max(0, (P.lockT || 0) - dt * 2); if (P.lockT <= 0) { P.lockTgt = null; P.lockSeek = null; } }
   } else if (id === 'atgm' && ctl && st.mag > 0 && P.switchT <= 0 && P.reloadT <= 0) {
@@ -135,7 +137,7 @@ function hatchMinigunTick(dt) {
   if (HMG.gun) HMG.gun.g.visible = on;
   if (on) G.extMuzzle = HMG.mz; else if (G.extMuzzle === HMG.mz) G.extMuzzle = null;
   if (HMG.voice && HMG.voice.dead) HMG.voice = null;
-  const spin = on ? P.spin || 0 : 0, since = G.time - (G.pShotT ?? -9), firing = on && since >= 0 && since < 0.06;
+  const spin = on ? P.spin || 0 : 0, since = G.time - (G.pShotT ?? -9), firing = on && since >= 0 && since < 0.14; /* a slow frame must not shut its roar off for a moment */
   if (on && !HMG.voice && AU.ctx) HMG.voice = m10GunVoice(); if (HMG.voice) HMG.voice.set(spin, firing);
   if (!on || !HMG.gun) return; const g = HMG.gun;
   g.spin.rotation.z += dt * spin * 55; g.flash.visible = firing && Math.random() < 0.8; if (g.flash.visible) { g.flash.rotation.z = rand(0, TAU); const k = rand(0.7, 1.3); g.flash.scale.set(k, k, k); }
@@ -184,7 +186,7 @@ function fireWeapon(w, st) {
     if (w.proj === 'sam') {
       // heat seeker: locked target first, otherwise whatever enemy aircraft is closest to where it was pointed; it re-acquires if its target dies
       const dir = _d.clone(); const from = camera.position.clone().addScaledVector(dir, 0.9).add(v3(0, -0.1, 0));
-      const seek = (pos, fwd, maxAng) => { let best = null, bs = 1e9; for (const v of G.vehicles) { if (!v.alive || !v.air || v.team !== 'enemy') continue; const dv = v3().subVectors(v.pos, pos); const L = dv.length(); if (L > 900) continue; const ang = Math.acos(clamp(dv.normalize().dot(fwd), -1, 1)); if (ang > maxAng) continue; const sc = ang * 200 + L * 0.2; if (sc < bs) { bs = sc; best = v; } } return best; };
+      const seek = (pos, fwd, maxAng) => { let best = null, bs = 1e9; for (const v of samSees()) { if (!v.alive || !v.air || v.team !== 'enemy') continue; const dv = v3().subVectors(v.pos, pos); const L = dv.length(); if (L > 900) continue; const ang = Math.acos(clamp(dv.normalize().dot(fwd), -1, 1)); if (ang > maxAng) continue; const sc = ang * 200 + L * 0.2; if (sc < bs) { bs = sc; best = v; } } return best; };
       let tgt = (P.lockTgt && P.lockTgt.alive && P.lockTgt) || (P.lockSeek && P.lockSeek.alive && P.lockSeek) || seek(camera.position, dir, 1.1);
       let pr = null;
       pr = new Proj('missile', from, dir.clone().multiplyScalar(30), { look: 'samm', team: 'player', owner: PT, turn: 7, accel: 70, vmax: 130, prox: 6,

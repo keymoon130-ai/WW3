@@ -15,8 +15,18 @@ function makeS() {
     wait: (s) => new Promise((res, rej) => G.waiters.push({ t: G.time + s, res, rej })),
     until: (fn) => new Promise((res, rej) => G.conds.push({ fn, res, rej })),
     later: (sec, fn) => setGameTimeout(fn, sec),
-    async say(who, text, o = {}) { const dur = o.dur ?? clamp(1.4 + text.length * 0.075, 2.2, 7); subtitle(who, text, dur, o.radio, o.net); if (!o.radio) actorSays(who, text, dur, o.act); await S.wait(o.wait ?? dur); },
-    sayBg(who, text, o = {}) { const dur = o.dur ?? clamp(1.4 + text.length * 0.075, 2.2, 7); subtitle(who, text, dur, o.radio, o.net); if (!o.radio) actorSays(who, text, dur, o.act); },
+    async say(who, text, o = {}) { if (!o.radio) await S.come(who); const dur = o.dur ?? clamp(1.4 + text.length * 0.075, 2.2, 7); subtitle(who, text, dur, o.radio, o.net); if (!o.radio) actorSays(who, text, dur, o.act); await S.wait(o.wait ?? dur); },
+    sayBg(who, text, o = {}) { if (!o.radio) S.come(who); const dur = o.dur ?? clamp(1.4 + text.length * 0.075, 2.2, 7); subtitle(who, text, dur, o.radio, o.net); if (!o.radio) actorSays(who, text, dur, o.act); },
+    /* a man with something to say comes over to say it. If the way he took left him down the corridor or behind a wall, he walks (runs, if nobody sees
+       him) up to the private, and the line waits for him a moment. Not in a fight, not when a script is already moving him */
+    async come(who) {
+      const a = Object.values(S.sq).find((q) => q && q.alive && q.name === who); if (!a || a.puppet || a.leading || a.route || a.goTo || a.team !== 'ally' || a.kind === 'civ' || G.cut || P.ride || P.puppet || a.stay || (a.follow && a.follow.leader && a.follow.leader.leading)) return;
+      const far = () => { const e = P.eyePos, h = a.eye(v3()), d = h.distanceTo(e); if (d > 8) return true; if (d < 3) return false; return !hasLOS(e, h); };
+      if (Math.abs(a.pos.y - P.pos.y) > 2.2 || a.pos.distanceTo(P.pos) > 42 || !far() || aliveEnemies().some((e) => e.pos.distanceTo(P.pos) < 60)) return;
+      const t0 = G.time, spot = v3(), set = () => { const dx = a.pos.x - P.pos.x, dz = a.pos.z - P.pos.z, l = Math.hypot(dx, dz) || 1; spot.set(P.pos.x + dx / l * 2.4, 0, P.pos.z + dz / l * 2.4); }; set(); a.goTo = spot;
+      const h = S.every(0.2, () => { if (!a.alive || a.goTo !== spot || a.puppet || a.route || a.leading) { S.stop(h); return true; } if (Math.hypot(a.pos.x - P.pos.x, a.pos.z - P.pos.z) < 3.4 && !far() || G.time - t0 > 9) { a.goTo = null; a.home = a.pos.clone(); S.stop(h); return true; } set(); });
+      await S.until(() => !far() || G.time - t0 > 2.8 || a.goTo !== spot);
+    },
     /* squadmates pulling each other's legs: [[who, text, { gap, dur, act, laugh }], ...]. The line being answered stays up above the answer, a
        beat goes by before the answer comes, the others turn their heads to whoever talks, and a second is left empty after the last word */
     async banter(L) {
@@ -134,16 +144,19 @@ function makeS() {
       let lastCall = G.time, farT0 = null; G.sqMarks = null; L.lastDir = null; L.playerLag = 0; L.playerAhead = 0;
       const mark = S.every(0.15, () => { if (!L.leading) return; G.objPos = L.pos.clone().add(v3(0, 1.4, 0));
         /* how far the player is behind the leader along the way we are going: being ahead of him (or level, off to one side) never counts as lagging */
-        const px = P.pos.x - L.pos.x, pz = P.pos.z - L.pos.z, dist = Math.hypot(px, pz), dr = L.lastDir; const ahead = dr ? px * dr[0] + pz * dr[1] : 0;
-        const lag = ahead >= 0 ? Math.max(0, Math.sqrt(Math.max(0, dist * dist - ahead * ahead)) - 9) : dist; L.playerLag = lag; L.playerAhead = ahead;
+        const px = P.pos.x - L.pos.x, pz = P.pos.z - L.pos.z, dist = Math.hypot(px, pz), dr = L.lastDir; let ahead = dr ? px * dr[0] + pz * dr[1] : 0;
+        let lag = ahead >= 0 ? Math.max(0, Math.sqrt(Math.max(0, dist * dist - ahead * ahead)) - 9) : dist;
+        /* round a corner he has not come to yet is ahead too (he used to stand and wait for a man who was in front of him): measured along what is left of the way */
+        { let ax = L.pos.x, az = L.pos.z, s = 0, bl = 13, bs = 0; for (let i = L.leadI || 0; i < Math.min(route.length, (L.leadI || 0) + 6); i++) { const bx = route[i][0], bz = route[i][1], ex = bx - ax, ez = bz - az, l = Math.hypot(ex, ez); if (l > 0.01) { const u = clamp(((P.pos.x - ax) * ex + (P.pos.z - az) * ez) / (l * l), 0, 1), q = Math.hypot(ax + ex * u - P.pos.x, az + ez * u - P.pos.z); if (q < bl) { bl = q; bs = s + u * l; } } s += l; ax = bx; az = bz; } if (bs > 2) { lag = 0; ahead = Math.max(ahead, bs); } }
+        L.aheadT = ahead > 10 ? (L.aheadT || 0) + 0.15 : 0; L.playerLag = lag; L.playerAhead = ahead;
         // dropped back: diamonds over the squad and a hint right away, a shout if it goes on; all gone once he is back with them
-        const wd = o.waitDist || 22;
-        if (lag > wd - 2) { if (farT0 === null) farT0 = G.time; const ft = G.time - farT0;
+        const hd = Math.max(40, (o.waitDist || 22) + 16); /* well past where he only stops and waits */
+        if (lag > hd) { if (farT0 === null) farT0 = G.time; const ft = G.time - farT0;
           if (ft > 1.5 && !G.sqMarks) { G.sqMarks = [L, ...(o.follow || []).map((k) => S.sq[k])].filter((a) => a && a.alive); hint('분대원들을 따라가세요!', 5); }
           if (ft > 6 && G.time - lastCall > 11) { lastCall = G.time; subtitle(L.name, playerIdentity().name + '! 빨리 와!', 2.2); } }
-        else if (lag < 7) { farT0 = null; G.sqMarks = null; } });
+        else if (lag < hd - 10) { farT0 = null; G.sqMarks = null; } });
       for (const wp of route) {
-        const [x, z, opt = {}] = wp; L.goal = v3(x, 0, z); L.routeGoal = L.goal.clone(); L.wantCrouch = !!opt.crouch; L.leadSpeed = opt.run ? 5.6 : opt.crouch ? 2.6 : 4.2;
+        const [x, z, opt = {}] = wp; L.leadI = route.indexOf(wp); L.goal = v3(x, 0, z); L.routeGoal = L.goal.clone(); L.wantCrouch = !!opt.crouch; L.leadSpeed = opt.run ? 5.6 : opt.crouch ? 2.6 : 4.2;
         let bestD = 1e9, bestT = G.time; const base = L.leadSpeed, wd = opt.waitDist || o.waitDist || 22; L.leadSpeed = Math.max(base, L.curLead || 0);
         await S.until(() => {
           let dx = x - L.pos.x, dz = z - L.pos.z, dl = Math.hypot(dx, dz); if (dl > 2) L.lastDir = [dx / dl, dz / dl];
@@ -164,9 +177,9 @@ function makeS() {
         if (opt.say) { if (opt.bg) S.sayBg(opt.say[0], opt.say[1]); else await S.say(opt.say[0], opt.say[1], { radio: opt.radio }); }
         if (opt.until) await S.until(opt.until);
         // clear the area, but never stall: after a while the leader pushes on as long as nobody is right on top of us
-        if (opt.fight !== undefined) { const t0 = G.time, cap = opt.fightMax ?? o.fightMax ?? 30; await S.until(() => aliveEnemies(opt.fight).length <= (opt.leave || 0) || G.time - t0 > cap); }
+        if (opt.fight !== undefined) { const t0 = G.time, cap = opt.fightMax ?? o.fightMax ?? 30; await S.until(() => aliveEnemies(opt.fight).length <= (opt.leave || 0) || G.time - t0 > cap || (L.aheadT > 2.5 && G.time - t0 > 2)); } /* we went on without him: he leaves the rest and comes */
         if (opt.fn) await opt.fn();
-        if (opt.wait) await S.wait(opt.wait);
+        if (opt.wait) { const t0 = G.time; await S.until(() => G.time - t0 >= opt.wait || L.aheadT > 2); }
         if (stops) soldierAct(L, 'go'); /* and on: the sweep forward */
       }
       S.stop(mark); L.leading = false; L.goal = null; L.routeGoal = null; L.home = L.pos.clone(); G.sqMarks = null; L.curLead = 0; L.leadSpeed = 0;
