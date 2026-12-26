@@ -51,6 +51,7 @@ defMission({
           await S.say(WF_LO, '저기 주인이 누군지, 다음엔 어디로 가는지. 오늘 밤 그걸 들고 나온다.', { dur: 3.4 });
           re.look = () => lo.a.pos.clone().add(v3(0, 0.5, 0)); await S.say(WF_RE, '한국군 정찰대가 두 번 실패한 곳을, 셋이서요?', { dur: 2.8 });
           await S.say(WF_RE, '이 누더기만 믿고요?', { dur: 1.8 }); await S.say(WF_LO, '길리슈트가 너를 덤불로 만들어 준다. 가만있을 때만. 움직이면 그냥 표적이야.', { dur: 3.6 });
+          await S.banter([[WF_RE, '…근데 이거 누가 입던 겁니까. 냄새가.'], [WF_LO, '좋은 거야. 사람 냄새가 안 나잖아.'], [WF_RE, '사람 냄새 맞는데요.', { gap: 1 }]]);
           await S.say(WF_LO, '셋이라서 되는 거야. 여기서부터 말은 없다. 내 손만 봐.', { dur: 3 }); re.look = null; lo.look = null;
           await wfSig(lo, 'point', '탐조등 하나. 지나간 다음에만 움직인다.', { at: [WFM.towers[0][0], 9, WFM.towers[0][1]], dur: 2.4 }); await wfSig(lo, 'point', '저쪽. 철조망에 구멍.', { at: [-14, 1, 58], dur: 2.4 }); await wfSig(lo, 'wait', '기다려…', { dur: 2 });
           await S.until(() => WF.lights.every((L) => !op0(L) || L.c.z < 104)); await wfSig(lo, 'go', '가자.', { dur: 1.1 });

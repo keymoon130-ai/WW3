@@ -14,12 +14,12 @@ function subtitle(who, text, dur = 3, radio = false, net = false) { G.lastSubT =
   const kind = radio ? 'radio' : 'say'; let slot = hud.subs.querySelector('.slot-' + kind);
   if (!slot) { slot = document.createElement('div'); slot.className = 'slot slot-' + kind; if (radio) hud.subs.prepend(slot); else hud.subs.appendChild(slot); }
   // speech replaces speech; radio calls stack (two at most): a long net call stays up while a short callout comes in under it
-  if (!radio) slot.innerHTML = ''; else { for (const o of [...slot.children]) if (o.firstChild && o.firstChild.classList.contains('out')) o.remove(); while (slot.children.length >= 2) (slot.querySelector('.net') || slot.firstChild).remove(); } /* full: a background net call goes first, never an order still up */
+  if (!radio) { if (!G.joke) slot.innerHTML = ''; else while (slot.children.length >= 3) slot.firstChild.remove(); /* banter: what it answers stays up over it */ } else { for (const o of [...slot.children]) if (o.firstChild && o.firstChild.classList.contains('out')) o.remove(); while (slot.children.length >= 2) (slot.querySelector('.net') || slot.firstChild).remove(); } /* full: a background net call goes first, never an order still up */
   const d = document.createElement('div'); d.className = 'sub' + (radio ? ' radio' : '');
   if (who) { const b = document.createElement('b'); b.textContent = who; d.appendChild(b); }
   const s = document.createElement('span'); s.textContent = text; d.appendChild(s);
   const line = document.createElement('div'); if (net) line.className = 'net'; line.appendChild(d); slot.appendChild(line);
-  const kill = () => { d.classList.add('out'); setTimeout(() => line.remove(), 600); };
+  const kill = () => { const all = !radio ? [...slot.children] : [line]; for (const q of all) if (q.firstChild) q.firstChild.classList.add('out'); setTimeout(() => all.forEach((q) => q.remove()), 600); };
   if (radio) setTimeout(kill, dur * 1000 / Math.max(G.timeScale, 0.3)); else { clearTimeout(SUBT.say); SUBT.say = setTimeout(kill, dur * 1000 / Math.max(G.timeScale, 0.3)); }
 }
 function setObjective(text) { hud.obj.textContent = text || ''; if (text) jumpMark(text); hud.objBox.hidden = !text; if (text) { hud.objBox.classList.remove('flash'); void hud.objBox.offsetWidth; hud.objBox.classList.add('flash'); SFX.objective(); } }

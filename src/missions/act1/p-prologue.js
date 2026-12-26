@@ -39,6 +39,7 @@ defMission({
         await S.say('강태현 상사', '물 올려놨다. 불기 전에 먹어.', { act: 'chin' });
         await S.say('서한준', '상사님, 저 전역까지 딱 육백 일 남았습니다.');
         await S.say('강태현 상사', '세지 마. 넘어간다.', { act: 'shake' });
+        await S.banter([['서한준', '상사님은 안 추우십니까?'], ['강태현 상사', '춥다.'], ['서한준', '…티가 안 나십니다.'], ['강태현 상사', '티 내면 따뜻해지냐.']]);
         // countdown
         for (let i = 10; i >= 1; i--) { S.clock('2031년 12월 31일', `23:59:${String(60 - i).padStart(2, '0')}`); if (i <= 5) S.sayBg('강태현 상사', String(i), { dur: 0.9 }); await S.wait(1); }
         S.clock('2032년 1월 1일', '00:00:00');

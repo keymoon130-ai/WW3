@@ -123,13 +123,14 @@ async function icnInside(S) {
   const rumble = S.every(7, () => { if (P.pos.x > -530) return true; const p = v3(P.pos.x + rand(-60, 60), F + 30, z + pick([-1, 1]) * rand(90, 160)); SFX.explosion(p, 1.4); G.shake += rand(0.08, 0.2); for (let i = 0; i < 14; i++) particle({ x: P.pos.x + rand(-9, 9), y: F + rand(5, 6.5), z: P.pos.z + rand(-9, 9), vx: rand(-0.2, 0.2), vy: rand(-1.4, -0.4), vz: rand(-0.2, 0.2), life: rand(2, 4), size: 0.25, size1: rand(0.8, 1.6), alpha: 0.35, color: [0.75, 0.73, 0.68], drag: 0.4 }); });
   S.later(0.8, () => S.sayBg('윤하린 중사', '출국장에 적 다수! 탑승 수속 카운터 뒤입니다!', { dur: 2.4 }));
   S.until(() => P.pos.x > -676).then(() => S.sayBg('리선우 병장', '건물 안에 숲이 다 있습네다…', { dur: 2 }));
-  S.until(() => P.pos.x > -634).then(() => S.sayBg('윤하린 중사', '오른쪽 창밖! 수송기에 병력을 싣고 있습니다!', { dur: 2.6 }));
+  G.ygPass = 0; S.until(() => P.pos.x > -634).then(() => S.sayBg('윤하린 중사', '오른쪽 창밖! 수송기에 병력을 싣고 있습니다!', { dur: 2.6 }));
   await S.lead('park', [
     [-764.5, z - 1.5, { run: true, crouch: true, fight: 'kerb', leave: 1, fightMax: 5 }],
     [-754.5, z - 3, { run: true, crouch: true, fight: 'h1', leave: 5, fightMax: 11 }],
     [-738, z - 6, { run: true, crouch: true, fight: 'h1', leave: 2, fightMax: 9 }],
     [-717, z - 3, { run: true, say: ['박도현 중위', '정면 보안검색대! 통과해서 탑승동으로 간다!'], bg: true }],
     [-704, z - 1.4, { crouch: true, fight: 'h2', leave: 1, fightMax: 9 }],
+    [-697, z - 1.2, { until: () => { if (!G.ygPass) { G.ygPass = 1; S.banter([['윤하린 중사', '선우야, 북한은 여권 그런 거 없었지?'], ['리선우 병장', '예.', { gap: 0.8, dur: 1.2 }], ['리선우 병장', '…그냥 내려왔습네다.', { gap: 0.9 }]]).then(() => { G.ygPass = 2; }); } return G.ygPass === 2; } }], /* the passport desks, with nobody at them */
     [-691, z - 0.9, { run: true }],
     [-684, z + 0.6, { crouch: true, fight: 'gd', leave: 2, fightMax: 11, say: ['윤하린 중사', '실내정원입니다. 나무 뒤 조심하십시오!'], bg: true }],
     [-662, z + 0.6, { run: true }],

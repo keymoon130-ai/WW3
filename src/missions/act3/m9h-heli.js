@@ -199,7 +199,7 @@ async function ghFlight(S) {
   /* ---- what is said ---- */
   await at(1.4); await S.say('로페즈 중위', '블루 투, 해안까지 1분! 바퀴 닿으면 방파제까지 안 멈춘다!', { dur: 3 });
   await at(6); await S.say('레예스 상병', '인천 쪽은 벌써 붙었답니다. 무전이 난리입니다.', { dur: 2.8 });
-  await at(15); await S.say('밀러 일병', '하사님, 여기 원래 북한 땅이었습니까?', { dur: 2.4 }); await S.say('에단 콜', '반만. 휴전선이 저 산 바로 너머였어.', { dur: 2.6 });
+  await at(15); await S.say('밀러 일병', '하사님, 여기 원래 북한 땅이었습니까?', { dur: 2.4 }); await S.say('에단 콜', '반만. 휴전선이 저 산 바로 너머였어.', { dur: 2.0 }); void S.banter([['밀러 일병', '그럼 상륙도 반만 합니까?'], ['레예스 상병', '넌 그래. 월급도 반만 받고.', { gap: 0.6 }]]);
   await at(21.4); S.radio('조종사', '아래 상륙정 대열 통과한다. 고도 유지.', { dur: 2.6 });
   await at(25.8); S.radio('상륙장갑차 C-13', 'C-13 피격! 침수된다! 전원 이탈!', { dur: 2.4 });
   await at(29); G.bossMusic = true; G.musicMin = 0.7; S.music('m9b-landing.mp3'); musicGain(0.75, 2); duckSfx(0.65, 2.5); S.later(18, () => duckSfx(1, 6)); S.radio('마이어스 대령', '쌍룡 동쪽 날개, 상륙 개시. 7번 국도를 끊는다.', { dur: 3.2 });

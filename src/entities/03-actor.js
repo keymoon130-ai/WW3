@@ -409,6 +409,8 @@ function actPose(a, dt) {
       if (!A.done && k >= 0.5) { A.done = true; if (A.to) a.throwNade(A.to); } } 
     /* the talking gestures (S.say(..., { act })): head and left hand; the rifle stays in the right */
     else if (A.kind === 'nod') m.head.rotation.x = -Math.abs(Math.sin(A.t * 6.5)) * 0.3 * env;
+    else if (A.kind === 'glance') { const e = Math.min(1, Math.min(A.t, A.dur - A.t) * 3), q = e * e * (3 - 2 * e), d = A.at; if (d) m.head.rotation.y = clamp(angDiff(a.yaw, Math.atan2(-(d.x - a.pos.x), -(d.z - a.pos.z))), -1.05, 1.05) * q; m.head.rotation.x = 0.04 * q; } /* only the head goes round, and stays on him while he talks */
+    else if (A.kind === 'laugh') { const j = Math.max(0, Math.sin(A.t * 17)) * env; m.head.rotation.x = (0.16 - j * 0.09) * env; m.head.rotation.z = 0.07 * env; m.torso.rotation.x += 0.05 * env - j * 0.035; } /* shoulders going */
     else if (A.kind === 'shake') { m.head.rotation.y = Math.sin(A.t * 9) * 0.38 * env; m.head.rotation.x = -0.08 * env; }
     else if (A.kind === 'shrug') { m.head.rotation.z = 0.2 * env; m.head.rotation.x = 0.06 * env; aimLimb(m.armL, lerpDir(_actDown, rt.clone().negate().multiplyScalar(0.55).addScaledVector(up, -0.8).addScaledVector(fw, 0.2), env)); m.armL.updateMatrixWorld(true); aimLimb(m.elL, lerpDir(_actDown, fw.clone().addScaledVector(rt, -0.6).addScaledVector(up, 0.25), env)); }
     else if (A.kind === 'chin') { const d = (A.dir || fw).clone().setY(0).normalize(); m.head.rotation.y = clamp(angDiff(a.yaw, Math.atan2(-d.x, -d.z)), -0.9, 0.9) * env; m.head.rotation.x = (0.05 + Math.max(0, Math.sin(Math.min(1, k * 2.2) * Math.PI)) * 0.3) * env; }

@@ -513,7 +513,7 @@ async function m10Flight(S) {
   await S.say('박도현 중위', '수신. …우리만 간다. 기장, 선로 쪽으로 빼!', { dur: 2.6, act: 'radio' });
   await S.radio('헬릭스 2-1', '알았다, 본대 이탈. 선로로 붙는다!', { dur: 2.2 });
   S.obj('경부선 선로변 적 진지·대공포 격파 → 서울역에서 본대 합류');
-  S.later(3, () => S.sayBg('한지운 하사', '우리만 따로? …좋지. 실컷 갈겨 보자.', { dur: 2.6 }));
+  S.later(3, () => S.sayBg('한지운 하사', '우리만 따로? …좋지. 실컷 갈겨 보자.', { dur: 2.6 })); S.later(6.4, () => S.banter([['한지운 하사', '선우야, 너 서울 지리 좀 아냐?'], ['리선우 병장', '지도로는 매일 봤슴다.'], ['한지운 하사', '왜?', { dur: 1.2 }], ['리선우 병장', '포병이었슴다.', { gap: 0.9 }]]));
   S.view({ fogD: 0.0016 }, 5); /* low along the rails among the buildings: closer haze than the open-air view (the automatic air view is overridden here) */
   await m10RailRun(S);
   S.view('auto', 6); /* back to the air view over 서울역 */

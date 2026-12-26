@@ -50,6 +50,7 @@ defMission({
     /* 1. ten seconds, then they are on us */
     { setup(S) { S.player(3.2, -0.4, 0); P.ammo.rifle.res = 300; },
       async run(S) {
+        await S.banter([['윤하린 중사', '북한군 출신은 땅굴 잘 파냐? 내가 발견한 거만 10개는 되는데 ㅋㅋ', { laugh: true, dur: 3.4 }], ['리선우 병장', '못 찾은 게 더 많슴다.', { gap: 1 }], ['한지운 하사', '…몇 갠데.'], ['리선우 병장', '군사기밀임다.']]);
         S.sayBg('강태현 상사', '눈 똑바로 떠라. 여기 뚫리면 무산까지 막을 데가 없다.', { dur: 3 }); await S.wait(3.3);
         S.sayBg('윤하린 중사', '드론 못 띄웁니다. 눈으로 봐야 합니다.', { dur: 2.2 }); await S.wait(2.5);
         S.sayBg('리선우 병장', '…쉿. 발소리 남다.', { dur: 1.8 }); fwCome(7, -34, { rush: 0.75, x: 3 }); await S.wait(1.7);

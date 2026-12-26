@@ -333,7 +333,7 @@ defMission({
         P.ride = { obj: mine.root, off: ACV_ME.slice() }; P.locked = true; P.noFire = true; P.yaw = Math.PI + 0.42; P.pitch = 0.04; P.hideVM = true;
         S.fade(0, 0.8); S.hint('상륙장갑차 안 · 마우스로 둘러보기', 4);
         const eng = makeLoop('engine'); eng.set(0.45, 0, 4);
-        await S.say('리선우 병장', '…하느님, 부처님, 아무나 좀 들어주십시오.', { dur: 2.8 });
+        await S.banter([['리선우 병장', '…하느님, 부처님, 아무나 좀 들어주십시오.', { dur: 2.8 }], ['윤하린 중사', '부처님은 바다 담당 아니실걸.'], ['리선우 병장', '그럼 바다는 누가 담당입네까.'], ['윤하린 중사', '지금은 운전병.', { gap: 0.9 }]]);
         await S.say('서한준', '하사님, 손이 안 멈춥니다.', { dur: 2.4 });
         await S.say('한지운 하사', '괜찮다. 내 등만 보고 뛰어.', { dur: 2.6 });
         await S.say('박도현 중위', '서한준! 해치 열고 바깥 봐라!', { dur: 2.2 });

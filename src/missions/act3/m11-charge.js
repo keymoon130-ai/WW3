@@ -78,17 +78,18 @@ async function tdCharge(S) {
   const men = (L, tag, x0) => L.map(([x, z], i) => enemy(x, z, { tag, kind: i % 4 === 1 ? 'heavy' : 'rifle', view: 95, hold: true, yaw: Math.PI / 2, acc: 0.8, y: undefined }));
   men(E1, 'f1'); const bmp = new Vehicle('bmp', 62, 22, { yaw: Math.PI / 2, hp: 260, reload: 5 }); bmp.o.noDetour = true;
   /* the barrage: rockets and shells on both lines and the ground between, thick, then walking back */
-  let sh = 0, T0 = G.time; const bar = S.every(0.08, () => { const t = G.time - T0; if (t > 23.4) return true; if ((sh -= 0.08) > 0) return; sh = t < 2 ? 0.45 : rand(0.1, 0.27); /* it starts almost on top of us and walks away: the open ground first, then the first line, then the second */ const u = clamp(t / 21, 0, 1), xm = lerp(-14, 88, u * u); let x, z; do { x = Math.min(104, xm + rand(-17, 26)); z = rand(-32, 44); } while (z < -4 && z > -34 && x > 98 || Math.hypot(x - 62, z - 22) < 9 || Math.hypot(x - 104, z - 10) < 7); tdShell(x, z, { streak: Math.random() < 0.45, dmg: 0, size: rand(2, 3.3) }); G.shake = Math.max(G.shake, 0.2 + 0.3 * clamp(1 - (x + 60) / 90, 0, 1)); }); void bar;
+  let sh = 0, T0 = G.time; const bar = S.every(0.08, () => { const t = G.time - T0; if (t > 34.4) return true; if ((sh -= 0.08) > 0) return; sh = t < 2 ? 0.45 : rand(0.1, 0.27); /* it starts almost on top of us and walks away: the open ground first, then the first line, then the second */ const u = clamp(t / 32, 0, 1), xm = lerp(-14, 88, u * u); let x, z; do { x = Math.min(104, xm + rand(-17, 26)); z = rand(-32, 44); } while (z < -4 && z > -34 && x > 98 || Math.hypot(x - 62, z - 22) < 9 || Math.hypot(x - 104, z - 10) < 7); tdShell(x, z, { streak: Math.random() < 0.45, dmg: 0, size: rand(2, 3.3) }); G.shake = Math.max(G.shake, 0.2 + 0.3 * clamp(1 - (x + 60) / 90, 0, 1)); }); void bar;
   /* and now and then a whole battery lands together, in a wall across our front */
   for (const [t, x] of [[4.2, -20], [8.4, -8], [12.6, 12], [16.4, 34], [20.2, 60]]) S.later(t, () => { for (let i = 0; i < 7; i++) { const z = -28 + i * 11 + rand(-3, 3), px = x + rand(-4, 4); if (Math.hypot(px - 62, z - 22) > 9) S_later(i * 0.09 + rand(0, 0.07), () => tdShell(px, z, { dmg: 0, size: rand(2.4, 3.6) })); } });
   const at = (t) => S.until(() => G.time - T0 >= t); S.sq.lee.faceYaw = -Math.PI / 2;
   await at(2.2); await S.say('리선우 병장', '강이 녹았습네다. 석 달 전엔 저 위를 걸어서 넘어왔는데 말입네다.', { dur: 3 });
   await S.say('한지운 하사', '석 달 전 그 강이다, 한준아. 이번엔 끝내러 왔다.', { dur: 2.8 });
   await S.say('리선우 병장', '강만 건너면 회령입네다. …우리 집입네다.', { dur: 2.6 });
+  await S.banter([['한지운 하사', '끝나면 뭐 할 거냐.'], ['리선우 병장', '땅굴 메울 겁네다.'], ['한지운 하사', '…몇 개 남았는데.'], ['리선우 병장', '…열한 개 빼고 다입네다.', { gap: 1.1 }]]);
   await S.radio('에단 콜 하사', '콜이다. 동해에서 여기까지 왔다. 이번엔 같이 간다, 한 하사.', { dur: 2.8 });
   await S.radio('한지운 하사', '강변 건물이 적 지휘본부입니다. 볼코프 신호, 거기서 잡힙니다.', { dur: 3 });
-  await at(18.4); await S.say('박도현 중위', '포격 걷히면 바로 뛴다. 콜 하사 팀은 우측, 우린 전차 왼쪽. 연기 속에서 멈추지 마라!', { dur: 3.4 });
-  await at(22); S.sayBg('포병대', '마지막 탄착이다. 이제 여러분 차례다. 행운을 빈다.', { dur: 2.4, radio: true });
+  await at(29.4); await S.say('박도현 중위', '포격 걷히면 바로 뛴다. 콜 하사 팀은 우측, 우린 전차 왼쪽. 연기 속에서 멈추지 마라!', { dur: 3.4 });
+  await at(33); S.sayBg('포병대', '마지막 탄착이다. 이제 여러분 차례다. 행운을 빈다.', { dur: 2.4, radio: true });
   /* smoke across the open ground, thick where they would be looking from */
   for (let i = 0; i < 34; i++) S.later(rand(0, 5), () => skyPuff(v3(rand(4, 40), rand(0.5, 2.5), rand(-30, 42)), { v: v3(rand(-1.2, -0.2), rand(0.1, 0.5), rand(-0.4, 0.4)), life: rand(16, 27), s0: 5, s1: rand(13, 19), c: [0.66, 0.65, 0.63], a: 0.4 }));
   await at(24.2); G.armorHold = false; for (const a of [...Q.map((k) => S.sq[k]), S.sq.cole, S.sq.reyes, ...mates]) { a.noShoot = false; a.hold = false; a.wantCrouch = false; }
