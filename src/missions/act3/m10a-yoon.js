@@ -3,7 +3,7 @@
    goes, and she pushes us clear of it. Her legs are under it and her radio still works. What follows happens a few metres in front of our
    eyes while we lie still. Then the sky she called in arrives, in the order it always did. */
 /* the ride up to it. jump: the admin key, a few seconds short of the tunnel */
-async function cpTunnel(S) {
+async function cpTunnel(S) { cpSun();
   P.bounds = null; G.armorFree = true; const jump = G.m10aJump; G.m10aJump = false; if (jump) G.giTunJumped = G.token;
   const old = (G.cpGrid || []).filter((c) => CP.tok === G.token && !c.dead && c.v.alive && c.v.m.root.parent);
   let me = CP.tok === G.token && G.cpMine && !G.cpMine.dead && G.cpMine.v.alive ? G.cpMine : null; if (!me) me = cpCar(S, 1010, -8, { type: 'k808' }); me.free = false; me.file = -8; me.to = 1078; me.off = false;
@@ -196,8 +196,8 @@ async function cpSky(S, X) {
     await S.wait(1.2); S.say('서한준 이병', '...어?', { dur: 1.4 });
     await crashed;
     /* right on the crash, a pair of our fighters comes over the tunnel wreck low and fast, straight up the road, gone before the sound catches up */
-    S.later(0.25, () => { jetPass([-6, 34, -1420], [26, 60, -3100], { speed: 240 }); G.shake += 0.35; });
-    S.later(0.7, () => { jetPass([14, 42, -1380], [52, 70, -3080], { speed: 235 }); G.shake += 0.25; });
+    S.later(0.25, () => { jetPass([-6, 23, -1420], [26, 60, -3100], { speed: 240 }); G.shake += 0.35; });
+    S.later(0.7, () => { jetPass([14, 30, -1380], [52, 70, -3080], { speed: 235 }); G.shake += 0.25; });
     await S.wait(0.6);
     await S.say('한지운 하사', '...뭐야. 누가 쐈어?', { dur: 1.8 });
     // the answer comes over the tunnel behind us: the music, and the army's helicopters in a wave, low over our heads and on up the road
@@ -258,7 +258,7 @@ function cpOfficer(x, z, yaw) { const f = dlFig('enemy', '그 장교', { bare: t
 function cpKeep(f) { f.live = true; G.updaters.push((dt) => { if (!f.live || !f.m.root.parent) return true; if (f.go) { const q = f.go[0], dx = q[0] - f.p.x, dz = q[1] - f.p.z, d = Math.hypot(dx, dz), yw = Math.atan2(-dx, -dz); f.yaw += clamp(angDiff(f.yaw, yw), -2.6 * dt, 2.6 * dt); const s0 = Math.floor(f.ph / Math.PI); f.v += clamp(Math.min(f.sp || 1.35, 0.35 + d * 1.5) * Math.max(0.1, Math.cos(angDiff(f.yaw, yw))) - f.v, -4 * dt, 2 * dt); f.p.x -= Math.sin(f.yaw) * f.v * dt; f.p.z -= Math.cos(f.yaw) * f.v * dt; f.p.y = (f.floor ? floorAt(f.p.x, f.p.z, f.p.y + 0.3) : G.groundAt(f.p.x, f.p.z)) - PB_TOP * (f.deck === false ? 0 : 1); if (d < 0.2) { f.go.shift(); if (!f.go.length) f.go = null; } dlPose(f, dt); if (Math.floor(f.ph / Math.PI) !== s0 && f.p.distanceTo(P.pos) < 14) cpBoot(f.p, f.v); } else { f.v = Math.max(0, f.v - 3.5 * dt); if (f.face) f.yaw += clamp(angDiff(f.yaw, f.face()), -1.9 * dt, 1.9 * dt); dlPose(f, dt); } }); return f; }
 const cpPt = (f, x, y, z) => f.m.root.localToWorld(v3(x, y, z));
 
-async function cpYoon(S) {
+async function cpYoon(S) { cpSun();
   const X = G.cpX && G.cpX.tok === G.token ? G.cpX : await cpScene(S), { hv, k2a, k2b, foes, heli, env0, crawl } = X, crew = crawl.crew, cY = crew.find((c) => c.key === 'yoon'), cP = crew.find((c) => c.key === 'park'), Y0 = P.pos.clone();
   G.tunStep = 'exit'; P.bounds = null; G.hitMul = 0.4; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100) P.hp = Math.min(100, P.hp + 5); }); P.noFire = true; P.prone = 1; P.crouchOn = true; P.speedMul = 0; P.noSprint = true; P.locked = true; P.vel.set(0, 0, 0); for (const id of ['k21mg', 'rpg', 'sam', 'desig']) if (P.weapons.includes(id)) S.take(id);
   const E = new THREE.Group(); E.position.copy(P.pos); G.world.add(E); P.ride = { obj: E, off: [0, 0, 0] };

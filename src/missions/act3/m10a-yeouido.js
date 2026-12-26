@@ -91,20 +91,8 @@ function buildGukhoe() {
     for (let z = -2110; z < -1700; z += 24) { const x = lerp(-525, -678, (z + 2110) / 410); bareTree(x - 12, z, rand(1.1, 1.5)); }
     for (let d = b1 + 20; d < J - 40; d += 26) for (const sd of [-1, 1]) { const p = giAt(d, sd * 20.5), s = rand(1, 1.35); (rnd() < 0.3 ? ytBurnTree : bareTree)(p.x, p.z, s); }
     for (let z = -2262; z > -2840; z -= 24) for (const sd of [-1, 1]) { const s = rand(1, 1.35), x = YD.x + sd * 25; if (Math.abs(z + 2530) < 14) continue; (rnd() < 0.28 && z > -2700 ? ytBurnTree : bareTree)(x, z, s); }
-    for (let i = 0; i < 9; i++) for (const sd of [-1, 1]) { const z = -2142 + i * 20; pine(YD.x + sd * 60 + rand(-2, 2), z, rand(1.3, 1.8), false); if (i % 2) bareTree(YD.x + sd * 68, z + 8, rand(1, 1.4)); }
   });
   for (const [d, sd] of GI.amb5) { if (d > b0 - 14) continue; const a = giAt(d - 5, sd * 16.4), b = giAt(d - 8.5, sd * 18.6), q = giAt(d - 4, sd * 16.4), ry = Math.atan2(q.x - a.x, q.z - a.z); carProp(a.x, a.z, ry + 0.3 * sd, 0x4a5560, true); carProp(b.x, b.z, ry - 0.2 * sd, 0x6a2a2a, true, true); }
-  /* the grounds of 국회: the wall and the gate on 국회대로, a drive down each side of the lawn, the fountain */
-  { const st = mat('asstone', { map: 'concrete', color: 0xd2cdc0, rough: 0.85 }), x = YD.x, z0 = YD.gate, zf = AS.front, rail = MT.metal(), pv = mat('aspave', { map: 'concrete', color: 0x9a978e, rough: 0.95 });
-    for (const sd of [-1, 1]) { addBox(x + sd * 17, 0, z0, 2.4, 4.4, 2.4, st, { tile: 2 }); addBox(x + sd * 17, 4.4, z0, 3, 0.5, 3, st, { tile: 2, collide: false }); const w = 110; addBox(x + sd * (18.2 + w / 2), 0, z0, w, 0.7, 0.5, st, { tile: 3 }); for (const y of [1.0, 2.1]) addBox(x + sd * (18.2 + w / 2), y, z0, w, 0.07, 0.07, rail, { collide: false }); { const n = Math.floor(w / 0.8), q = new THREE.InstancedMesh(new THREE.BoxGeometry(0.05, 1.7, 0.05), rail, n), M = new THREE.Matrix4(); for (let i = 0; i < n; i++) q.setMatrixAt(i, M.makeTranslation(x + sd * (18.8 + i * 0.8), 1.5, z0)); q.frustumCulled = false; G.world.add(q); } }
-    const ga = mat('ydasph'), dr = (cx, cz, w, d, y) => { const g = new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2), u = g.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, u.getX(i) * w / 8, u.getY(i) * d / 20); return addMesh(g, ga, cx, y, cz, { cast: false }); };
-    dr(x, z0 + 14, 104, 30, 0.05); for (const sd of [-1, 1]) dr(x + sd * 40, (z0 + 28 + zf - 74) / 2, 15, zf - 74 - z0 - 28, 0.05); dr(x, zf - 82, 104, 18, 0.05); addBox(x, -0.02, zf - 40, 116, 0.07, 68, pv, { tile: 5, collide: false, cast: false });
-    for (const sd of [-1, 1]) for (const e of [32, 48]) addBox(x + sd * e, 0, (z0 + 30 + zf - 92) / 2, 0.3, 0.16, zf - 92 - z0 - 30, st, { tile: 2, collide: false });
-    /* the fountain at the head of the lawn: dry, one side of its basin broken in */
-    { const c = new THREE.Group(); c.position.set(x, 0, z0 + 48); const p = mk(c, new THREE.TorusGeometry(9, 0.45, 8, 40), st, 0, 0.35, 0, Math.PI / 2); void p; mk(c, new THREE.CylinderGeometry(8.8, 8.8, 0.1, 40), mat('ydbasin', { color: 0x33383a, rough: 0.4 }), 0, 0.12, 0); mk(c, new THREE.CylinderGeometry(1.1, 1.7, 2.6, 8), st, 0, 1.3, 0); mk(c, new THREE.CylinderGeometry(2.6, 2.2, 0.4, 16), st, 0, 2.7, 0); for (const q of c.children) q.castShadow = q.receiveShadow = true; G.world.add(c); addCollider(x - 7.5, 0, z0 + 40.5, x + 7.5, 0.9, z0 + 55.5); addCollider(x - 1.6, 0, z0 + 46.4, x + 1.6, 2.9, z0 + 49.6); }
-    /* what the last three weeks left on it: craters, a lorry on its side of the lawn, sandbagged posts facing the gate */
-    for (const [a, b, r] of [[-14, 78, 3.4], [11, 96, 2.6], [-6, 122, 3], [18, 140, 2.2], [-20, 146, 2.6]]) addMesh(new THREE.CircleGeometry(r * 1.5, 18).rotateX(-Math.PI / 2), mat('ydcrat', { color: 0x1d1814, rough: 1 }), x + a, 0.03, z0 + b, { cast: false });
-    for (const [a, b] of [[-16, 88], [16, 92], [0, 118], [-20, 152], [20, 156]]) sandbagWall(x + a, z0 + b, 4.4, 0); truckProp(x - 24, z0 + 118, 0.5, 0x5c6156, true); tankWreck(x + 22, z0 + 74, 2.5, true); }
   /* the water */
   { const c = YD.ch; for (let i = 0; i < c.length - 1; i++) { const [ax, az] = c[i], [bx, bz] = c[i + 1], l = Math.hypot(bx - ax, bz - az); const w = waterPlane((ax + bx) / 2, (az + bz) / 2, 46, l + 14, -2.2 - (i % 2) * 0.01, 0x34464e, false); w.rotation.y = Math.atan2(bx - ax, bz - az); } }
   { const w = waterPlane(0, 0, 760, 1500, -3, 0x34464e, false); w.position.set(YD.sp[0] + YDR.nx * 372, -3, YD.sp[1] + YDR.nz * 372); w.rotation.y = Math.atan2(YD.shore[1][0] - YD.shore[0][0], YD.shore[1][1] - YD.shore[0][1]); }
@@ -114,7 +102,7 @@ function buildGukhoe() {
     fixedDice('ydfar', () => { for (let i = 0; i < 64; i++) { const p = ydRv(rand(-1090, -960), -2556 + rand(-620, 620)); building(p.x, p.z, rand(20, 40), rand(20, 40), rand(40, 130), { y: -1, hue: 210, lit: 0.06, broken: 0.3, fire: rnd() < 0.3 ? 2 : 0 }); } for (let i = 0; i < 12; i++) { const p = ydRv(rand(-1080, -960), -2556 + rand(-600, 600), rand(30, 90)); addEmitter(p, 'smoke', 4, 1.5); } }); }
   /* boards on the way in */
   for (const [s, t, sub] of [[2060, '당산 · 여의도', '여의도 1km'], [2352, '여의2교', '샛강'], [2640, '여의도', '국회의사당 · 63빌딩'], [2880, '← 국회의사당', '의사당대로 · KBS →']]) { const d = s - CPX, p = giAt(d, 17.6), q = giAt(d - 5, 17.6), ry = Math.atan2(q.x - p.x, q.z - p.z); addBox(p.x, 0, p.z, 0.3, 5.2, 0.3, MT.metal(), { collide: false }); signBoard(p.x, 5.4, p.z, t, { w: 6, bg: t === '여의2교' ? '#1e3a5a' : '#1e6a3c', sub, ry }); }
-  buildAssembly(); ydSkyline();
+  buildAssembly(); asGrounds(); ydSkyline();
   hg63('charred', { x: -1560, z: -3560, /* on its true bearing from the gate (it stands 900 m further off), clear of 파크원 */ yaw: -2.29, metal: 0.2 });
   giTunnel();
 }

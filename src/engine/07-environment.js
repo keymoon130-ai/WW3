@@ -4,6 +4,7 @@ function applyEnv(e) {
   const E = G.env;
   skyMat.uniforms.top.value.set(E.sky[0]); skyMat.uniforms.mid.value.set(E.sky[1]); skyMat.uniforms.bot.value.set(E.sky[2]);
   skyMat.uniforms.glowCol.value.set(E.glow); skyMat.uniforms.glowDir.value.set(...E.glowDir).normalize();
+  skyMat.uniforms.dusk.value = E.dusk || 0; if (E.dusk && E.duskSun) { skyMat.uniforms.sunP.value.set(...E.duskSun).normalize(); skyMat.uniforms.sunC.value.set(E.duskCol); }
   scene.fog = new THREE.FogExp2(E.fog, E.fogD);
   for (const s of [PS.add, PS.norm]) { s.mat.uniforms.fogColor.value.set(E.fog); s.mat.uniforms.fogDensity.value = E.fogD; }
   hemi.color.set(E.hemi[0]); hemi.groundColor.set(E.hemi[1]); hemi.intensity = Math.max(E.hemi[2] * 1.35, E.night ? 0.8 : 0.75); G.hemiBase = hemi.intensity; G.hemiGround = hemi.groundColor.clone();

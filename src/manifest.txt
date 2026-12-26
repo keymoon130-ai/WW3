@@ -132,6 +132,8 @@ missions/act3/m10a-capital.js
 missions/act3/m10a-yeouido.js
 missions/act3/m10a-column.js
 missions/act3/m10a-yoon.js
+missions/act3/m10a-sun.js
+missions/act3/m10a-assembly.js
 missions/act3/m10a-chase.js
 missions/act3/m10-plan.js
 missions/act3/m10-shelter.js

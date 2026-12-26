@@ -42,11 +42,23 @@ function updateLights(dt) {
 /* sky */
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new THREE.Color(0x101820) }, mid: { value: new THREE.Color(0x303840) }, bot: { value: new THREE.Color(0x404850) }, glowDir: { value: v3(0, 0.1, -1).normalize() }, glowCol: { value: new THREE.Color(0x000000) } },
+  uniforms: { top: { value: new THREE.Color(0x101820) }, mid: { value: new THREE.Color(0x303840) }, bot: { value: new THREE.Color(0x404850) }, glowDir: { value: v3(0, 0.1, -1).normalize() }, glowCol: { value: new THREE.Color(0x000000) }, dusk: { value: 0 }, sunP: { value: v3(0, 0, 1) }, sunC: { value: new THREE.Color(0xffa060) } }, /* dusk 1: a disc for the sun and cloud lit from under (수도); every other sky pays one comparison */
   vertexShader: `varying vec3 vP; void main(){ vP=normalize(position); gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-  fragmentShader: `uniform vec3 top,mid,bot,glowDir,glowCol; varying vec3 vP;
+  fragmentShader: `uniform vec3 top,mid,bot,glowDir,glowCol,sunP,sunC; uniform float dusk; varying vec3 vP;
+    float sh(vec2 p){ p=fract(p*vec2(0.1031,0.1137)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x*7.13+p.y*3.7); }
+    float sn(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(sh(i),sh(i+vec2(1,0)),f.x),mix(sh(i+vec2(0,1)),sh(i+vec2(1,1)),f.x),f.y); }
     void main(){ vec3 V=normalize(vP); float h=V.y; vec3 c = h>0.0 ? mix(mid,top,smoothstep(0.0,0.55,h)) : mix(mid,bot,smoothstep(0.0,-0.2,h));
       float g=max(dot(V,glowDir),0.0); c+=glowCol*pow(g,6.0)*1.2 + glowCol*pow(g,40.0);
+      if(dusk>0.5){
+        float s=max(dot(V,sunP),0.0), az=pow(max(dot(normalize(V.xz+1e-5),normalize(sunP.xz)),0.0),3.0);
+        c+=sunC*(pow(s,7.0)*0.085+pow(s,70.0)*0.24)*smoothstep(-0.14,0.03,sunP.y+0.10);
+        c+=sunC*az*exp(-abs(h)*11.0)*0.17;
+        if(h>0.006){ vec2 q=V.xz/(h+0.09); vec2 w=vec2(q.x*0.55+q.y*0.12,q.y*1.1); float n=sn(w*1.5)*0.5+sn(w*3.7+7.0)*0.27+sn(w*8.9+3.0)*0.15+sn(w*19.0)*0.08;
+          float dy=smoothstep(0.10,0.42,sunP.y), cl=smoothstep(0.47+0.05*dy,0.74+0.06*dy,n)*smoothstep(0.006,0.10,h)*(1.0-0.45*smoothstep(0.45,0.95,h)), th=smoothstep(0.52,0.82,n);
+          vec3 lit=sunC*(0.10+0.62*pow(s,3.0))+mid*(0.42+0.75*dy), dk=mix(top,mid,0.35+0.35*dy)*(0.62+0.42*dy); c=mix(c,mix(lit,dk,th*0.75),cl*0.80); }
+        float d=acos(min(s,1.0)); vec2 e=vec2(V.x*sunP.z-V.z*sunP.x,V.y-sunP.y); float r=0.5+0.5*sin(atan(e.y,e.x)*9.0+1.3)*sin(atan(e.y,e.x)*5.0); c+=sunC*r*exp(-d*6.0)*0.10;
+        float up=smoothstep(-0.012,0.004,h); c+=mix(sunC,vec3(1.0,0.86,0.62),0.45)*(1.0-smoothstep(0.0185,0.0215,d))*3.2*up;
+      }
       gl_FragColor=vec4(c,1.); }`,
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(1800, 32, 16), skyMat);

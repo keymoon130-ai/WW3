@@ -98,7 +98,7 @@ function cpCounter(S, mine) {
   return S.wait(n * 0.17 + 3.6);
 }
 /* ================= the ride ================= */
-async function cpRide(S) {
+async function cpRide(S) { cpSun();
   P.bounds = null; G.armorFree = true; const files = [-10.4, -4.8, 4.8, 10.4], grid = [];
   /* four files abreast on both carriageways, K2s and K808s, as far as the haze goes in front and behind */
   const s0 = 60, mine = cpCar(S, s0, -4.8, { type: 'k808', sp: 11 });
@@ -174,7 +174,7 @@ function cpLead(S, z0) {
 }
 /* a tank's gun: flash, smoke, recoil */
 function cpFire(K, at) { const v = K.v, m = v.m; m.root.updateMatrixWorld(true); const z = m.muzzle.getWorldPosition(v3()), d = v3().subVectors(at, z).normalize(); K.kick = 0.5; FX.muzzle(z, d, 5); flashLight(z, 0xffb060, 70, 50, 0.16); SFX.shot('cannon', z); tracer(z, at, [1, 0.7, 0.35], 520); G.shake = Math.max(G.shake, clamp(1.1 - P.pos.distanceTo(z) * 0.03, 0.15, 1)); for (let i = 0; i < 20; i++) particle({ x: z.x, y: z.y, z: z.z, vx: d.x * rand(2, 9) + rand(-3, 3), vy: rand(0, 2), vz: d.z * rand(2, 9) + rand(-3, 3), life: rand(0.8, 2), size: 0.9, size1: 3.6, alpha: 0.4, color: [0.7, 0.68, 0.64], drag: 2.4 }); }
-async function cpRamp(S) {
+async function cpRamp(S) { cpSun();
   const RM = cpRampMen(), T9 = RM.t90, A = S.sq; P.bounds = [-62, -1072, -9, -824]; if (P.weapons.includes('k21mg')) S.take('k21mg');
   squad(S, [{ key: 'park', name: '박도현 중위', x: P.pos.x - 1.6, z: P.pos.z - 2.6 }, { key: 'yoon', name: '윤하린 중사', x: P.pos.x - 2.8, z: P.pos.z + 0.4 }, { key: 'lee', name: '리선우 병장', x: P.pos.x - 0.6, z: P.pos.z + 2.4 }, { key: 'han', name: '한지운 하사', x: P.pos.x + 1.2, z: P.pos.z - 1.2 }]);
   if (!CP.cars.length) { G.cpGrid = [[-4.8, 872, 'k2'], [4.8, 866, 'k808'], [10.4, 876, 'k2'], [-4.8, 848, 'k808'], [4.8, 842, 'k2'], [10.4, 850, 'k808']].map(([l, s, t]) => cpCar(S, s, l, { type: t })); for (const c of G.cpGrid) cpStop(c, true); G.cpMine = cpCar(S, 838, -12.2, { type: 'k808' }); cpStop(G.cpMine, true); }
