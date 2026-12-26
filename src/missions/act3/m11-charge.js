@@ -85,7 +85,7 @@ async function tdCharge(S) {
   for (const [t, x] of [[4.2, -20], [8.4, -8], [12.6, 12], [16.4, 34], [20.2, 60]]) S.later(t, () => { for (let i = 0; i < 7; i++) { const z = -28 + i * 11 + rand(-3, 3), px = x + rand(-4, 4); if (Math.hypot(px - 62, z - 22) > 9) S_later(i * 0.09 + rand(0, 0.07), () => tdShell(px, z, { dmg: 0, size: rand(2.4, 3.6) })); } });
   /* the user's track (2026-12-26), laid on the scene: its quiet start under the talk in the dirt, the great blow at 44.9 s on the word to charge, the last climb as the mast falls,
      and nothing at all once we are through the door */
-  const M = 'm11-charge.mp3', goM = musicCue(M, 44.8), topM = musicCue(M, 158.1); musicCue(M, 11.8)(0.3, 2.5);
+  const M = 'm11-charge.mp3', goM = musicCue(M, 44.8), topM = musicCue(M, 158.1); /* nothing while they lie waiting: it starts as they go (user, 2026-12-26) */
   const at = (t) => S.until(() => G.time - T0 >= t); S.sq.lee.faceYaw = -Math.PI / 2;
   await at(2.2); await S.say('리선우 병장', '강이 녹았습네다. 석 달 전엔 저 위를 걸어서 넘어왔는데 말입네다.', { dur: 3 });
   await S.say('한지운 하사', '석 달 전 그 강이다, 한준아. 이번엔 끝내러 왔다.', { dur: 2.8 });
