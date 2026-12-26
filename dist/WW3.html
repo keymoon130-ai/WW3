@@ -28308,8 +28308,8 @@ async function pbGoDown(S, C) {
   const B = PB, T = B.tank, R = B.r, tur = T.v.m.turret; let hit = false; S.obj('버텨라');
   B.onHit = () => { hit = true; const p = B.raft.position.clone().add(v3(5.5, 0.6, 5)); G.shake = 1.4; SFX.explosion(p, 1.2, false); pbGroan(p, 2); SFX.metal(p); pbSpray(p.x, p.z, 40, 9, 2.4); for (let i = 0; i < 24; i++) particle({ add: true, x: p.x, y: p.y, z: p.z + rand(-2, 2), vx: rand(-7, 1), vy: rand(1, 6), vz: rand(-3, 3), life: rand(0.3, 0.8), size: 0.14, size1: 0.05, color: [1, 0.75, 0.35], grav: 9 }); C.sv += 2.6; P.punchY += 0.12; T.vz = 0; R.rv += 0.35; R.tip = 0.2; };
   R.cap = 1; await S.wait(0.7); S.sayBg('리선우 병장', '서한준! 앞에 철교 잔해! 부딪친다!', { dur: 1.9, radio: true }); const t0 = G.time; await S.until(() => hit || G.time - t0 > 9); if (!hit) B.onHit();
-  await S.wait(1.1); R.tip = 0.3; T.slip = true; HANDS.strain = 1; const g = S.every(0.55, () => { if (T.sink > 1.4) return true; pbGroan(T.v.pos, 1.5); G.shake = Math.max(G.shake, 0.3); const s = B.raft.localToWorld(v3(-4.2, 0, rand(-5, 5))); pbSpray(s.x, s.z, 8, 5, 1.2); });
-  skFlood(S, T); { const t2 = G.time; G.lookAt = () => T.v.m.muzzle.getWorldPosition(v3()); G.lookK = 2.5; await S.until(() => T.dug || T.sx < -3.4 || G.time - t2 > 6); await S.wait(0.3); } await skPlunge(S, C); /* m11-sink.js: in through his hatch, no black between */
+  await S.wait(1.1); R.tip = 0.3; T.slip = true; HANDS.strain = 1; const g = S.every(0.55, () => { if (T.gone || T.sink > 1.4) return true; pbGroan(T.v.pos, 1.5); G.shake = Math.max(G.shake, 0.3); const s = B.raft.localToWorld(v3(-4.2, 0, rand(-5, 5))); pbSpray(s.x, s.z, 8, 5, 1.2); });
+  skFlood(S, T); { const t2 = G.time; G.lookAt = () => T.v.m.muzzle.getWorldPosition(v3()); G.lookK = 2.5; await S.until(() => T.dug || T.sx < -3.4 || G.time - t2 > 6); await S.wait(0.3); } await skPlunge(S, C); S.stop(g); /* the groaning ends with her: the tank is taken away before it is 1.4 deep. m11-sink.js: in through his hatch, no black between */
   $('fade').style.transition = 'none'; $('fade').style.opacity = 1;
 }
 
