@@ -23,11 +23,11 @@ function flashLight(pos, color, peak, range, life) {
    change during play: three keys every program with it, so one lamp more rebuilds every material in view, and all that the loading screen
    made ready is worth nothing. They hang in the world dark from the start (reserveLamps, before the preload), and one is lent out here:
    it follows its host, and goes dark and back into the drawer when the host is gone. */
-const LAMPS = { m4: 4, m5: 5, m9: 6, m9b: 1, m10: 3, m11: 5 }; /* how many each mission borrows at once */
+const LAMPS = { m4: 4, m5: 5, m9: 6, m9b: 1, m10: 3, m10b: 6, m11: 5 }; /* how many each mission borrows at once */
 function reserveLamps(n) { G.spareLamps = []; for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffffff, 0, 5, 2); l.position.y = 900; G.world.add(l); G.spareLamps.push(l); } }
 function hostLamp(host, color, I, dist, decay, x, y, z) {
   const L = G.spareLamps || (G.spareLamps = []), w = G.world, at = v3(x, y, z); let l = L.pop(); while (l && l.parent !== w) l = L.pop(); if (!l) { l = new THREE.PointLight(); w.add(l); if (G.mode === 'play' && !G.loading) console.warn('lamp not reserved', G.mission && G.mission.id); }
-  l.color.set(color); l.distance = dist; l.decay = decay; l.intensity = 0; l.userData.I = I; /* set this to dim it */ let seen = false, t = 0;
+  l.color.set(color); l.distance = dist; l.decay = decay; l.intensity = 0; l.userData.I = I; /* set this to dim it */ l.userData.at = at; /* and this to move it (the host's own coordinates) */ let seen = false, t = 0;
   G.updaters.push((dt) => { if (G.world !== w) return true; let o = host, vis = true; while (o.parent) { if (!o.visible) vis = false; o = o.parent; }
     if (o !== scene) { t += dt; l.intensity = 0; if (seen || t > 20) { L.push(l); return true; } return; } seen = true; l.intensity = vis ? l.userData.I : 0; host.localToWorld(l.position.copy(at)); });
   return l;

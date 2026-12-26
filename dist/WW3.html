@@ -4177,11 +4177,11 @@ function flashLight(pos, color, peak, range, life) {
    change during play: three keys every program with it, so one lamp more rebuilds every material in view, and all that the loading screen
    made ready is worth nothing. They hang in the world dark from the start (reserveLamps, before the preload), and one is lent out here:
    it follows its host, and goes dark and back into the drawer when the host is gone. */
-const LAMPS = { m4: 4, m5: 5, m9: 6, m9b: 1, m10: 3, m11: 5 }; /* how many each mission borrows at once */
+const LAMPS = { m4: 4, m5: 5, m9: 6, m9b: 1, m10: 3, m10b: 6, m11: 5 }; /* how many each mission borrows at once */
 function reserveLamps(n) { G.spareLamps = []; for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffffff, 0, 5, 2); l.position.y = 900; G.world.add(l); G.spareLamps.push(l); } }
 function hostLamp(host, color, I, dist, decay, x, y, z) {
   const L = G.spareLamps || (G.spareLamps = []), w = G.world, at = v3(x, y, z); let l = L.pop(); while (l && l.parent !== w) l = L.pop(); if (!l) { l = new THREE.PointLight(); w.add(l); if (G.mode === 'play' && !G.loading) console.warn('lamp not reserved', G.mission && G.mission.id); }
-  l.color.set(color); l.distance = dist; l.decay = decay; l.intensity = 0; l.userData.I = I; /* set this to dim it */ let seen = false, t = 0;
+  l.color.set(color); l.distance = dist; l.decay = decay; l.intensity = 0; l.userData.I = I; /* set this to dim it */ l.userData.at = at; /* and this to move it (the host's own coordinates) */ let seen = false, t = 0;
   G.updaters.push((dt) => { if (G.world !== w) return true; let o = host, vis = true; while (o.parent) { if (!o.visible) vis = false; o = o.parent; }
     if (o !== scene) { t += dt; l.intensity = 0; if (seen || t > 20) { L.push(l); return true; } return; } seen = true; l.intensity = vis ? l.userData.I : 0; host.localToWorld(l.position.copy(at)); });
   return l;
@@ -4437,7 +4437,7 @@ function newWorld() {
   G.staticRoot = new THREE.Group(); G.world.add(G.staticRoot);
   cgReset();
   renderer.shadowMap.autoUpdate = true; /* a mission left in mid-room (잠룡) must not leave the next one with frozen shadows */
-  Object.assign(G, { colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, noWade: false, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
+  Object.assign(G, { colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, noWade: false, botLow: false, pyGun: null, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
   clearParticles();
 }
 
@@ -12438,7 +12438,7 @@ function bombClacker(S) {
 function warmHands(id) {
   const out = [], both = (mk) => { for (const [par, y, z] of [[vmScene, 0, -0.6], [G.world, -80, 0]]) { const q = new THREE.Group(); q.userData.noGuard = true; q.userData.warm = 1; q.position.set(par === vmScene ? 0 : P.pos.x, y, par === vmScene ? z : P.pos.z); q.add(mk().g); q.traverse((o) => { o.frustumCulled = false; }); par.add(q); out.push(q); } };
   try { handsLook(); if (!NADE) { NADE = nadeParts(); NADE.g.visible = NADE.ring.visible = false; } if (NADE.g.parent !== HANDS.arms[1].h.g) HANDS.arms[1].h.g.add(NADE.g);
-    if (id === 'm9') { both(bombDevice); BOMBRED(); } else if (_bombRed) { _bombRed.remove(); _bombRed = null; } if (id === 'm9' || id === 'm9b' || id === 'm9h') { both(bombCharge); if (!CLACK) { CLACK = clackerParts(); CLACK.g.visible = false; HANDS.arms[1].h.g.add(CLACK.g); } } } catch (e) { console.warn('warmHands', e); }
+    if (id === 'm9') { both(bombDevice); BOMBRED(); } else if (_bombRed) { _bombRed.remove(); _bombRed = null; } if (id === 'm9' || id === 'm9b' || id === 'm9h' || id === 'm10b') { both(bombCharge); if (!CLACK) { CLACK = clackerParts(); CLACK.g.visible = false; HANDS.arms[1].h.g.add(CLACK.g); } } } catch (e) { console.warn('warmHands', e); }
   return out;
 }
 
@@ -26311,360 +26311,679 @@ function m10ColGuard(S) {
 }
 function m10ColRocket(from, to) { const pr = new Proj('rocket', from, to.clone().sub(from).normalize().multiplyScalar(70), { team: 'enemy', life: 4 }); }
 
-const PY_DAWN = { sky: [0x4a5468, 0x9a8a84, 0xc09a78], glow: 0xffa060, glowDir: [1, 0.06, -0.2], fog: 0x7a7a80, fogD: 0.0065, hemi: [0xb8c0d4, 0x4a4a4c, 0.9], sun: [0xffb888, 0.75], sunDir: [1, 0.2, -0.2], stars: false, night: false, exposure: 1.15, viewDist: 120 };
-const PY = { south: 14, north: -186, quay: -200, sq0: -640, station: -790, pont: 62 };
+/* ================= 평양: the map =================
+   The Taedong (z 14 .. -186), the stone steps of the north bank, the avenue north, an apartment block on its right side that can be
+   gone through room by room (pyBlockA), the square, and the station with its clock tower (pyStation), which comes down in one piece
+   and breaks as it lands. Everything a phase blows open is built with the world and only let go of later. */
+const PY_DAWN = { sky: [0x7486a4, 0xb8aaa4, 0xdcb48e], glow: 0x8a5230, glowDir: [1, 0.06, -0.2], fog: 0x9c9896, fogD: 0.0036, hemi: [0xc8d0e0, 0x6a6662, 1.45], sun: [0xffc090, 2.0], sunDir: [1, 0.36, 0.5], stars: false, night: false, exposure: 1.2, viewDist: 170 };
+const PY_GREY = { sky: [0x4c5c78, 0x7e889c, 0xb0a49a], glow: 0x5c3420, glowDir: [1, 0.03, -0.4], fog: 0x4c525e, fogD: 0.006, hemi: [0xb0bcd4, 0x44464c, 1.25], sun: [0xd0c8d0, 0.6], sunDir: [0.4, 1, 0.3], stars: false, night: true, exposure: 1.35, viewDist: 130 };
+/* ten past five, from the fourth floor up: the first real light */
+const PY_EARLY = { sky: [0x7d90ae, 0xb8b2b8, 0xdeb89a], glow: 0x74442a, glowDir: [1, 0.04, -0.2], fog: 0x747680, fogD: 0.0052, hemi: [0xbcc6d8, 0x565658, 1.35], sun: [0xe0c4b4, 1.0], sunDir: [1, 0.5, 0.3], stars: false, night: false, exposure: 1.28, viewDist: 170 };
+const PY = { south: 14, north: -186, quay: -200, sq0: -470, station: -620, pont: 62, water: -1.0 };
+/* the block: flats of 8 m along the avenue, floors of 3 m */
+const PA = { x0: 20.2, x1: 31, z0: -300, w: 8, h: 3, y: 1.0, floors: 4, part: 26.4, st: [-332, -337] };
+const paZ = (i) => (i < 4 ? PA.z0 - i * PA.w : PA.st[1] - (i - 5) * PA.w); /* south wall of flat i (4 is the stairwell) */
+const paY = (f) => PA.y + f * PA.h;
 function pyGround(x, z) {
   if (z > PY.south + 6) return 0.2;
-  if (z < PY.north - 4) return 0.8;
-  const ks = smooth(clamp((z - PY.south + 2) / 8, 0, 1)), kn = smooth(clamp((PY.north + 4 - z) / 10, 0, 1));
-  return -4 + ks * 4.2 + kn * 4.8;
+  if (z < PY.north) return 0.8;
+  const ks = smooth(clamp((z - PY.south + 16) / 20, 0, 1)), kn = smooth(clamp((PY.north + 15 - z) / 15, 0, 1));
+  return -8.5 + ks * 8.7 + kn * 9.3;
 }
 function pyBlock(x, z, w, d, h, o = {}) { building(x, z, w, d, h, Object.assign({ hue: pick([40, 30, 200]), lit: 0.03, broken: 0.45 }, o)); }
-function buildPyongyang() {
-  G.groundAt = pyGround;
-  buildTerrain(1600, 220, 'concrete', 6, 0x8a8a86, 0, -380);
-  waterPlane(0, (PY.south + PY.north) / 2, 1600, PY.south - PY.north + 10, -1.0, 0x1e2a30, true);
-  // south bank: our side, low warehouses and the boat ramps
+function pyBuild() {
+  G.groundAt = pyGround; pyPaveTex(); buildTerrain(1600, 260, 'pyPave', 6, 0xa4a29a, 0, -300);
+  G.pyWater = waterPlane(0, (PY.south + PY.north) / 2, 1600, PY.south - PY.north + 22, PY.water, 0x1e2a30, false); G.waterY = PY.water;
   for (let i = 0; i < 18; i++) pyBlock(rand(-300, 300), rand(60, 160), rand(20, 40), rand(14, 26), rand(6, 14), { lit: 0.01 });
-  // north quay: promenade, rails, trees, the old gate
-  roadStrip(0, -204, 16, 600, Math.PI / 2);
-  for (let x = -280; x < 280; x += 3) if (Math.random() < 0.85) addBox(x, 0.8, PY.north - 3.2, 2.6, 0.9, 0.1, MT.metal(), { collide: false });
-  for (let x = -260; x < 260; x += 14) { if (Math.abs(x) < 20 || Math.abs(x - PY.pont) < 10) continue; addBox(x, 0.8, -214, 0.3, 3, 0.3, mat('trunk', { color: 0x3a2e24 }), { collide: false }); addMesh(new THREE.SphereGeometry(2, 8, 6), mat('treeg', { color: 0x3e4a32, rough: 1 }), x, 4.6, -214); }
-  tradGate(-74, -226, 1.1, 0);
-  signBoard(-74, 4.2, -219.5, '대동문', { w: 5, bg: '#5a2a1a', size: 70 });
-  // the defensive line on the quay
-  for (let x = -60; x <= 60; x += 12) sandbags(x + rand(-1, 1), -206, 7, 0);
-  for (const x of [-48, 0, 48]) sandbagRing(x, -212, 2.3, Math.PI);
-  // the avenue north to the station
-  roadStrip(0, (PY.quay + PY.sq0) / 2 - 10, 30, PY.sq0 - PY.quay - 20);
-  for (const sx of [-1, 1]) roadStrip(sx * 17.5, (PY.quay + PY.sq0) / 2 - 10, 5, PY.sq0 - PY.quay - 20, 0, 1.0);
-  for (const cz of [-330, -480]) roadStrip(0, cz, 220, 20, Math.PI / 2);
-  const segs = [[-218, -318], [-342, -468], [-492, -630]];
-  for (const [z0, z1] of segs) for (const sx of [-1, 1]) {
-    let z = z0; while (z > z1 + 10) { const d = Math.min(rand(30, 46), z - z1); const w = rand(22, 30); pyBlock(sx * (20 + w / 2), z - d / 2, w, d - 3, rand(18, 48), { fire: Math.random() < 0.35 ? 1 : 0 }); pyBlock(sx * (52 + rand(10, 20)), z - d / 2, 26, d - 3, rand(30, 70)); z -= d; }
-  }
-  for (const cz of [-330, -480]) for (const sx of [-1, 1]) pyBlock(sx * 120, cz, 40, 30, rand(20, 40));
-  // 평양역 square and the station
-  roadStrip(0, (PY.sq0 + PY.station) / 2 + 10, 150, PY.sq0 - PY.station + 20, 0, 0.82);
-  for (const sx of [-1, 1]) { pyBlock(sx * 100, -690, 40, 90, rand(26, 40), { hue: 40 }); pyBlock(sx * 104, -620, 40, 26, 34, { hue: 40 }); }
-  const stM = mat('station', { color: 0xc8bea4, rough: 0.8 });
-  addBox(0, 0.8, PY.station, 150, 20, 34, stM, { tile: 6 });
-  addBox(0, 0.8, PY.station + 2, 30, 40, 26, stM, { tile: 3 });
-  addBox(0, 40.8, PY.station + 2, 18, 8, 18, mat('stroof', { color: 0x6a7a6a, rough: 0.6, metal: 0.3 }));
-  for (let x = -66; x <= 66; x += 6) if (Math.abs(x) > 16) addBox(x, 4, PY.station + 17.2, 3.4, 10, 0.3, mat('stwin', { color: 0x2a3036, metal: 0.4, rough: 0.3 }), { collide: false });
-  signBoard(0, 30, PY.station + 15.2, '평 양', { w: 16, bg: '#8a1a1a', size: 84 });
-  const clk = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), mat('clock', { color: 0xf0ead8, emissive: 0x403a30 })); clk.position.set(0, 36, PY.station + 15.1); G.world.add(clk);
-  // wrecks, barricades, rubble in the square and the avenue
-  for (let i = 0; i < 30; i++) { const z = rand(PY.station + 40, PY.quay - 20); let x = rand(-14, 14); if (z > PY.sq0 - 6) x = Math.random() < 0.3 ? rand(-1.2, 1.2) : pick([-1, 1]) * rand(12.6, 14); /* the avenue's two armour lanes (x ±5..±11) stay clear: nothing for a tank to drive through */ Math.random() < 0.55 ? carProp(x, z, rand(0, 3), pick([0x4a5560, 0x6a2a2a, 0x2a3a5a]), true, Math.random() < 0.3) : rubble(x, z, rand(0.8, 1.4)); }
-  for (const z of [-300, -450, -600]) { jersey(0, z, 4, 0); jersey(-13.4, z - 6, 4, Math.PI / 2); jersey(13.4, z - 6, 4, Math.PI / 2); } // pushed aside to the median and the kerbs
-  for (let i = 0; i < 8; i++) tankWreck(rand(-50, 50), rand(PY.station + 50, PY.sq0 - 10), rand(0, 6), Math.random() < 0.5);
-  for (let i = 0; i < 22; i++) { const p = v3(pick([-1, 1]) * rand(20, 40), rand(8, 30), rand(-230, -720)); addEmitter(p, 'fire', 1.1, 12); addEmitter(p.clone().add(v3(0, 6, 0)), 'smoke', 1.4, 2); }
+  /* the bank: eight stone steps the whole length of it, a coping on top, and the promenade */
+  const stone = mat('pyStone', { map: (pyPaveTex(), 'pyPave'), color: 0xa39f96, rough: 0.95 }), cope = mat('pyCope', { map: 'pyPave', color: 0xbab6ac, rough: 0.9 });
+  for (let i = 0; i < 9; i++) for (const cx of [-90, 0, 90]) addBox(cx, -3.0, -180.2 - i * 0.72, 90, 3.0 - 2.05 + i * 0.36, 0.74, stone, { tile: 3 });
+  for (const cx of [-90, 0, 90]) addBox(cx, -1, -187.2, 90, 2.0, 1.4, cope, { tile: 3 });
+  roadStrip(0, -204, 12, 600, Math.PI / 2, 0.84);
+  for (let x = -280; x < 280; x += 3) if (Math.random() < 0.55 && Math.abs(x) > 24) addBox(x, 1.0, -187.4, 2.6, 0.9, 0.1, MT.metal(), { collide: false });
+  for (let x = -260; x < 260; x += 14) { if (Math.abs(x) < 22 || Math.abs(x - PY.pont) < 12) continue; addBox(x, 0.8, -216, 0.3, 3, 0.3, mat('trunk', { color: 0x3a2e24 }), { collide: false }); bareTree(x + 6, -217, rand(0.9, 1.3)); }
+  tradGate(-74, -228, 1.1, 0); signBoard(-74, 4.2, -221.5, '대동문', { w: 5, bg: '#5a2a1a', size: 70 });
+  for (let x = -60; x <= 60; x += 12) sandbags(x + rand(-1, 1), -197.5, 7, 0);
+  for (const x of [-46, 0, 46]) sandbagRing(x, -209, 2.3, Math.PI);
+  /* the avenue */
+  const L = PY.quay - PY.sq0, mz = (PY.quay + PY.sq0) / 2; roadStrip(0, mz - 6, 30, L - 4); for (const sx of [-1, 1]) roadStrip(sx * 17.5, mz - 6, 5, L - 4, 0, 1.0); roadStrip(0, -272, 220, 18, Math.PI / 2); roadStrip(0, -412, 220, 18, Math.PI / 2);
+  for (const [z0, z1, right] of [[-218, -262, 1], [-282, -402, 0], [-422, -466, 1]]) for (const sx of [-1, 1]) { if (sx > 0 && !right) continue; let z = z0; while (z > z1 + 10) { const d = Math.min(rand(30, 46), z - z1), w = rand(22, 30); pyBlock(sx * (21 + w / 2), z - d / 2, w, d - 3, rand(20, 42), { fire: Math.random() < 0.3 ? 1 : 0 }); pyBlock(sx * (56 + rand(10, 20)), z - d / 2, 26, d - 3, rand(30, 62)); z -= d; } }
+  pyBlock(33, -290.5, 25, 15, 24, { hue: 40 }); pyBlock(34, -368, 25, 26, 9, { hue: 30 }); pyBlock(34, -394, 25, 18, 9.5, { hue: 40 }); pyBlock(66, -320, 26, 60, 46); pyBlock(68, -380, 26, 40, 52);
+  for (const cz of [-272, -412]) for (const sx of [-1, 1]) pyBlock(sx * 125, cz, 40, 30, rand(20, 40));
+  pyBlockA(); pySquareBuild(); pyBalconies();
+  for (let i = 0; i < 18; i++) { const z = rand(PY.sq0 + 48, -350), x = pick([-1, 1]) * rand(12.4, 14); Math.random() < 0.6 ? carProp(x, z, rand(0, 3), 0x4a5560, true, Math.random() < 0.3) : rubble(x, z, rand(0.8, 1.3)); }
+  for (const z of [-248, -262]) for (const s of [-1, 1]) carProp(s * 13.2, z, rand(-0.2, 0.2), 0x4a5560, true);
+  for (let i = 0; i < 16; i++) { const p = v3(pick([-1, 1]) * rand(24, 44), rand(16, 38), rand(-230, -460)); addEmitter(p, 'fire', 1.1, 9); addEmitter(p.clone().add(v3(0, 6, 0)), 'smoke', 1.6, 1.6); }
   buildMountains(1000, 26, 0x2e3438, 60, 140, false, 0, -350);
 }
-/* pontoon segments: built across the river one at a time */
-function pontoonSeg(i) {
-  const z = PY.south - 2 - i * 10; if (z < PY.north - 2) return null;
-  const m = addBox(PY.pont, -1.1, z, 9, 0.55, 9.8, mat('pont', { color: 0x4f5540, rough: 0.7, metal: 0.4 }), { collide: false, dynamic: true });
-  addBox(PY.pont - 4.6, -0.55, z, 0.2, 0.6, 9.8, MT.metal(), { collide: false, dynamic: true }); addBox(PY.pont + 4.6, -0.55, z, 0.2, 0.6, 9.8, MT.metal(), { collide: false, dynamic: true });
-  FX.splash(v3(PY.pont, -0.8, z), 2); return m;
+/* ledges on the fronts of the houses along the trap: where they stand and fire down from */
+const PYB = [];
+function pyBalconies() {
+  PYB.length = 0; const m = MT.concreteD(), r = MT.metal();
+  for (const [sx, z, y] of [[-1, -292, 7], [-1, -300, 13], [-1, -307, 4], [-1, -314, 10], [-1, -322, 7], [-1, -331, 13], [-1, -340, 4], [-1, -348, 10], [1, -286, 8], [1, -294, 14], [1, -364, 7], [1, -371, 4], [1, -378, 4]]) {
+    const x = sx * 20.1; addBox(x, y - 0.2, z, 1.9, 0.2, 3.2, m, { tile: 2 }); addBox(x - sx * 0.88, y, z, 0.1, 0.92, 3.2, m, { tile: 2 }); for (const s of [-1, 1]) addBox(x, y, z + s * 1.55, 1.8, 0.92, 0.1, m, { tile: 2 }); addBox(x - sx * 0.88, y + 0.94, z, 0.06, 0.06, 3.2, r, { collide: false }); addBox(x + sx * 0.93, y, z, 0.08, 2.1, 1.1, mat('pyDark', { color: 0x0c0d0f, rough: 1 }), { collide: false }); PYB.push({ x: x + sx * 0.1, z, y, sx }); }
 }
-const onPontoon = (x, z) => (Math.abs(x - PY.pont) < 6 && z < PY.south + 4 && z > PY.north - 6 ? Math.max(-0.5, G.groundAt(x, z)) : G.groundAt(x, z));
-/* enemy rocket artillery */
-function mlrsBarrage(S, n = 10, o = {}) {
-  if (G.cut || G.mode !== 'play') return;
-  S.sayBg(pick(['윤하린 중사', '리선우 병장']), pick(['다연장 로켓! 엎드려!', '로켓 들어온다! 머리 숙여!']), { dur: 2 });
-  SFX.incoming && SFX.incoming(P.pos);
-  for (let i = 0; i < n; i++) { const a = rand(0, Math.PI * 2), r = rand(o.rmin ?? 10, o.rmax ?? 32); S.arty(P.pos.x + Math.cos(a) * r, P.pos.z + Math.sin(a) * r, { delay: 1.6 + i * 0.22, dmg: o.dmg ?? 55 }); }
+/* ---- a stretch of wall that can be blown through: lumps in a grid, then lying where they landed ---- */
+function pyPanel(ax, f, at, w, y, h, t, ma, mb, o = {}) {
+  const g = new THREE.Group(), L = [], nx = Math.max(4, Math.round(w / 0.36)), ny = Math.max(5, Math.round(h / 0.38)), R = mulberry32(Math.round(Math.abs(at * 37 + f * 91 + y * 13)));
+  const ux = Array.from({ length: nx + 1 }, (_, i) => (i === 0 || i === nx ? 0 : (R() - 0.5) * 0.14) + i / nx * w), uy = Array.from({ length: ny + 1 }, (_, i) => (i === 0 || i === ny ? 0 : (R() - 0.5) * 0.14) + i / ny * h);
+  for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) { const a = ux[i + 1] - ux[i], b = uy[j + 1] - uy[j], q = new THREE.Mesh(boxGeo(ax === 'x' ? a : t, b, ax === 'x' ? t : a, 2.5), (i + j) % 7 === 3 ? MT.brick() : R() < 0.5 ? ma : mb), u = at - w / 2 + (ux[i] + ux[i + 1]) / 2; q.position.set(ax === 'x' ? u : f, y + (uy[j] + uy[j + 1]) / 2, ax === 'x' ? f : u); q.castShadow = q.receiveShadow = true; q.visible = false; g.add(q); L.push(q); }
+  /* whole: one sheet on each side */
+  const sheet = [-1, 1].map((s) => { const q = new THREE.Mesh(boxGeo(ax === 'x' ? w : t / 2, h, ax === 'x' ? t / 2 : w, 2.5), s < 0 ? ma : mb); q.position.set(ax === 'x' ? at : f + s * t / 4, y + h / 2, ax === 'x' ? f + s * t / 4 : at); q.castShadow = q.receiveShadow = true; q.userData.nomerge = true; g.add(q); return q; });
+  G.world.add(g); const col = addCollider(...(ax === 'x' ? [at - w / 2, y, f - t / 2, at + w / 2, y + h, f + t / 2] : [f - t / 2, y, at - w / 2, f + t / 2, y + h, at + w / 2]));
+  /* bent bars and broken edges round the hole once it is open */
+  const edge = new THREE.Group(); edge.visible = false; for (let i = 0; i < 22; i++) { const top = i % 3 === 0, s = i % 2 ? 1 : -1, u = top ? at + (R() - 0.5) * w : at + s * (w / 2 - R() * 0.12), yy = top ? y + h - R() * 0.12 : y + R() * h, q = new THREE.Mesh(boxGeo(0.12 + R() * 0.2, 0.12 + R() * 0.22, t * (0.7 + R() * 0.4), 1), i % 4 ? ma : MT.brick()); q.position.set(ax === 'x' ? u : f, yy, ax === 'x' ? f : u); q.rotation.set(R() - 0.5, ax === 'x' ? 0 : Math.PI / 2, R() * 3); edge.add(q); }
+  for (let i = 0; i < 5; i++) { const q = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.5 + R() * 0.4, 5), MT.rust()); const u = at + (R() - 0.5) * w * 0.9; q.position.set(ax === 'x' ? u : f + (R() - 0.5) * 0.3, y + h - 0.15, ax === 'x' ? f + (R() - 0.5) * 0.3 : u); q.rotation.set((R() - 0.5) * 1.6, 0, (R() - 0.5) * 1.6); edge.add(q); } mergeLocal(edge); G.world.add(edge);
+  return { ax, f, at, w, y, h, t, g, L, sheet, col, edge, open: false, c: v3(ax === 'x' ? at : f, y + 1.15, ax === 'x' ? f : at), ...o };
 }
-/* their rocket launcher: the KamAZ chassis with forty tubes, laid back over its tail at the bridgehead */
-function makeMLRS(x, z, yaw = 0, train = -2.09) { return new Vehicle('truck', x, z, { armed: false, speed: 0, hp: 320, yaw, rocket: true, lay: 0.62, train }); }
+/* dir: which way the lumps fly along the wall's normal (+1 / -1). now: already open (a restart) */
+function pyBlow(p, dir, now) {
+  if (p.open) return; p.open = true; removeCollider(p.col); for (const q of p.sheet) q.visible = false; p.edge.visible = true; const nrm = p.ax === 'x' ? v3(0, 0, dir) : v3(dir, 0, 0), side = p.ax === 'x' ? v3(1, 0, 0) : v3(0, 0, 1), B = p.L.map((q) => ({ q, v: nrm.clone().multiplyScalar(rand(2.5, 11)).addScaledVector(side, (side.dot(q.position) - p.at) * rand(1, 3.4) + rand(-0.8, 0.8)).add(v3(0, rand(-0.5, 3.6), 0)), w: v3(rand(-9, 9), rand(-9, 9), rand(-9, 9)), r: rand(0.05, 0.12) }));
+  for (const b of B) { b.q.visible = true; if (Math.random() < 0.3) b.q.scale.setScalar(rand(0.5, 0.8)); }
+  const step = (dt) => { let mv = false; for (const b of B) { if (b.done) continue; mv = true; b.v.y -= 11 * dt; b.q.position.addScaledVector(b.v, dt); b.q.rotation.x += b.w.x * dt; b.q.rotation.y += b.w.y * dt; b.q.rotation.z += b.w.z * dt; const lim = p.lim; if (lim) { if (b.q.position.x < lim[0] || b.q.position.x > lim[1]) { b.v.x *= -0.25; b.q.position.x = clamp(b.q.position.x, lim[0], lim[1]); } if (b.q.position.z < lim[2] || b.q.position.z > lim[3]) { b.v.z *= -0.25; b.q.position.z = clamp(b.q.position.z, lim[2], lim[3]); } } if (b.q.position.y < p.y + b.r) { b.q.position.y = p.y + b.r; if (b.v.y < -2.2) { b.v.y *= -0.25; b.v.x *= 0.5; b.v.z *= 0.5; b.w.multiplyScalar(0.5); } else { b.done = true; b.q.castShadow = false; } } } return mv; };
+  if (now) { for (let i = 0; i < 160 && step(1 / 30); i++); return; } let t = 0; G.updaters.push((dt) => { t += dt; return !step(dt) || t > 6; });
+}
+/* ---- the block we go through ---- */
+function pyBlockA() {
+  const I = new THREE.Group(), A = G.pyA = { I, pan: {}, ledge: [] }; G.world.add(I);
+  const out = mat('pyFront', { map: 'concrete', color: 0xb9ab8e, rough: 0.95 }), dk = MT.concreteD(), con = MT.concrete(), wood = MT.wood(), blk = mat('pyDark', { color: 0x0c0d0f, rough: 1 }), white = mat('pyWhite', { color: 0xc9c6bc, rough: 0.6 }), met = mat('hqMet', { color: 0x4b5046, rough: 0.6, metal: 0.3 });
+  const wp = [0xa9b39a, 0xb8a48c, 0x9caab4, 0xb9a7a0, 0xa8a28e, 0xb4b092, 0x9fa59c].map((c, i) => mat('pyWp' + i, { map: (pyPaper(i), 'pyPaper' + i), color: c, rough: 0.95 })), lino = mat('pyLino', { map: 'wood', color: 0xe6cfa8, rough: 0.6 }), plas = mat('pyPlaster', { color: 0xb9b5a8, rough: 0.95 });
+  const box = (x, y, z, w, h, d, m, t = 2.5, r) => { const q = new THREE.Mesh(boxGeo(w, h, d, t), m); q.position.set(x, y + h / 2, z); if (r) q.rotation.set(r[0], r[1], r[2]); q.castShadow = q.receiveShadow = true; I.add(q); return q; };
+  const col = (x, y, z, w, h, d) => addCollider(x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2);
+  /* a wall with openings [[at, w, y0, y1]]; ma faces -axis, mb +axis */
+  const wall = (ax, f, a, b, y, h, ops, t, ma, mb) => { const lo = Math.min(a, b), hi = Math.max(a, b), put = (u0, u1, y0, y1) => { if (u1 - u0 < 0.04 || y1 - y0 < 0.04) return; const c = (u0 + u1) / 2, L = u1 - u0; for (const [s, m] of [[-1, ma], [1, mb]]) ax === 'x' ? box(c, y + y0, f + s * t / 4, L, y1 - y0, t / 2, m) : box(f + s * t / 4, y + y0, c, t / 2, y1 - y0, L, m); ax === 'x' ? col(c, y + y0, f, L, y1 - y0, t) : col(f, y + y0, c, t, y1 - y0, L); };
+    let cur = lo; for (const [o, w, y0, y1] of ops.slice().sort((p, q) => p[0] - q[0])) { put(cur, o - w / 2, 0, h); put(o - w / 2, o + w / 2, 0, y0); put(o - w / 2, o + w / 2, y1, h); cur = o + w / 2; } put(cur, hi, 0, h); };
+  const { x0, x1, h } = PA, xm = (x0 + x1) / 2, zEnd = paZ(6) - PA.w, used = { 0: [0, 1], 1: [1, 2, 3], 3: [5, 6] }, isU = (f, i) => used[f] && used[f].includes(i);
+  addBox(xm, 0, (PA.z0 + zEnd) / 2, x1 - x0 + 0.4, PA.y, PA.z0 - zEnd + 0.4, dk, { tile: 3 });
+  const units = [0, 1, 2, 3, 5, 6];
+  for (let f = 0; f < PA.floors; f++) { const y = paY(f);
+    for (const i of units) { const zs = paZ(i), zc = zs - PA.w / 2, u = isU(f, i), win = [[zc - 2, 1.6, 0.95, 2.35], [zc + 2, 1.6, 0.95, 2.35]], W = f === 0 && i === 0 ? [[zc, 3.2, 0, 2.6]] : win;
+      wall('z', x0, zs, zs - PA.w, y, h, W, 0.36, out, u ? wp[i] : out); wall('z', x1, zs, zs - PA.w, y, h, [[zc + 1.4, 1.4, 1.05, 2.25]], 0.36, u ? wp[i] : out, out);
+      for (const [wz, ww, a, b] of W === win ? win : []) { box(x0 - 0.24, y + a - 0.1, wz, 0.24, 0.1, ww + 0.2, con, 1); if ((f * 7 + i * 3 + (wz > zc ? 1 : 0)) % 3) { box(x0, y + a, wz, 0.05, b - a, 0.05, white, 0); box(x0, y + a + 0.66, wz, 0.05, 0.05, ww, white, 0); } }
+      if (!u) { box(xm, y, zc, x1 - x0 - 0.9, h - 0.05, PA.w - 0.5, blk, 0); col(xm, y, zc, x1 - x0 - 0.9, h - 0.05, PA.w - 0.5); }
+      /* the floor above (or the roof), whole or with the shell hole the ramp of rubble comes up through */
+      const hole = (f === 0 && i === 1) || (f === 3 && i === 6), yy = y + h - 0.25, sl = (a, b, c, d) => { if (b - a < 0.05 || c - d < 0.05) return; box((a + b) / 2, yy, (c + d) / 2, b - a, 0.1, c - d, plas, 2); box((a + b) / 2, yy + 0.1, (c + d) / 2, b - a, 0.15, c - d, f === 3 ? dk : lino, 2); col((a + b) / 2, yy, (c + d) / 2, b - a, 0.25, c - d); };
+      if (!hole) sl(x0, x1, zs, zs - PA.w); else { const [ha, hb, hc, hd] = [21.2, 23.7, zs - 2.0, zs - 6.0]; sl(x0, ha, zs, zs - PA.w); sl(hb, x1, zs, zs - PA.w); sl(ha, hb, zs, hc); sl(ha, hb, hd, zs - PA.w); pyRamp(A, 22.45, zs - 0.7, zs - 6.0, y, h, { box, dk, con }); }
+      if (u) pyFlat(f, i, y, zs, { box, col, wall, wp: wp[i], wood, white, met, blk, lino, con }); }
+    /* the stairwell */
+    { const [a, b] = PA.st; wall('z', x0, a, b, y, h, [[(a + b) / 2, 1.3, 1.0, 2.2]], 0.36, out, con); wall('z', x1, a, b, y, h, [], 0.36, con, out); pyStairs(f, y, { box, col, con, dk, met }); } }
+  addMesh(boxGeo(x1 - x0 - 0.5, 0.02, 15.6, 2), lino, xm, PA.y + 0.012, PA.z0 - 8, { cast: false });
+  /* party walls: [flat to its north, floor, opening x or null, 'open' door]; each side in its own room's paper */
+  for (let f = 0; f < PA.floors; f++) { const y = paY(f), P0 = { 1: f === 0 ? [28.7, 'a'] : null, 2: f === 1 ? [28.7, 'b'] : null, 3: f === 1 ? [23.3, 'c'] : null, 4: f === 1 ? [28.9, 'door'] : null, 5: f === 3 ? [28.9, 'd'] : null, 6: f === 3 ? [23.3, 'e'] : null };
+    wall('x', PA.z0, x0, x1, y, h, [], 0.3, isU(f, 0) ? wp[0] : con, out); wall('x', zEnd, x0, x1, y, h, [], 0.3, out, isU(f, 6) ? wp[6] : con);
+    for (const k of [1, 2, 3, 4, 5, 6]) { const z = k === 4 ? PA.st[0] : paZ(k), q = P0[k], south = k === 4 ? wp[3] : k === 5 ? con : wp[k - 1], north = k === 4 ? con : wp[k], ma = isU(f, k) || k === 4 ? north : con, mb = isU(f, k - 1) || k === 5 ? south : con, w = q && q[1] === 'door' ? 1.1 : 1.7, hh = q && q[1] === 'door' ? 2.1 : 2.25;
+      wall('x', z, x0, x1, y, f === 3 ? h - 0.06 : h, q ? [[q[0], w, 0, hh]] : [], 0.24, ma, mb); if (q && q[1] !== 'door') A.pan[q[1]] = pyPanel('x', z, q[0], w, y, hh, 0.24, ma, mb, { lim: q[1] === 'c' ? [x0 + 0.4, PA.part - 0.3, z - 7, z + 7.2] : q[1] === 'e' ? [x0 + 0.4, PA.part - 0.3, z - 7, z + 7] : [PA.part + 0.3, x1 - 0.4, z - (q[1] === 'd' ? 7 : 6), z + 4.4] }); } }
+  A.pan.k2 = pyPanel('z', x0, PA.z0 - 4, 3.2, PA.y, 2.6, 0.36, out, wp[0], { lim: [x0 - 6, PA.part - 0.3, PA.z0 - 7.7, PA.z0 - 0.4] });
+  /* roof: parapet, tanks, vents, aerials, the stair head */
+  const ry = paY(PA.floors); A.roof = ry; for (const [x, z, w, d] of [[x0 + 0.02, (PA.z0 + zEnd) / 2, 0.3, PA.z0 - zEnd + 0.3], [x1 - 0.02, (PA.z0 + zEnd) / 2, 0.3, PA.z0 - zEnd + 0.3], [xm, PA.z0, x1 - x0, 0.3], [xm, zEnd, x1 - x0, 0.3]]) { box(x, ry, z, w, 0.95, d, out); col(x, ry, z, w, 0.95, d); box(x, ry + 0.95, z, w + 0.12, 0.08, d + 0.12, dk); }
+  box(28.6, ry, -334.5, 4.2, 2.6, 4.6, out); col(28.6, ry, -334.5, 4.2, 2.6, 4.6); box(28.6, ry + 2.6, -334.5, 4.6, 0.2, 5, dk); box(27.9, ry, -332.17, 1.0, 2.05, 0.05, met, 0);
+  for (const [x, z] of [[24, -322], [28.4, -326.5], [28.6, -312]]) { box(x, ry, z, 2.0, 0.3, 1.6, con); box(x, ry + 0.3, z, 1.7, 1.25, 1.35, mat('pyTank', { color: 0x4a6a86, rough: 0.6 }), 0); col(x, ry, z, 2.0, 1.55, 1.6); } for (const [x, z] of [[22.6, -306], [26, -316.5], [25.4, -341]]) { box(x, ry, z, 0.8, 0.95, 0.8, out); col(x, ry, z, 0.8, 0.95, 0.8); box(x, ry + 0.95, z, 1.0, 0.1, 1.0, dk); }
+  for (let i = 0; i < 9; i++) { const x = rand(21.5, 30), z = rand(-350, -302); box(x, ry, z, 0.04, rand(1.6, 2.6), 0.04, met, 0); box(x, ry + 1.5, z, 0.9, 0.03, 0.03, met, 0, [0, rand(0, 3), 0]); }
+  mergeLocal(I); A.lamps = [[23.4, paY(0) + 2.3, -304, 9, 0xffa860], [28.6, paY(0) + 2.4, -312, 8, 0xffd9a0], [23.4, paY(1) + 2.4, -320, 9, 0xffd0a0], [29, paY(1) + 2.6, -334, 9, 0xff9a60], [24.5, paY(3) + 2.4, -341, 10, 0xffc890], [24.5, paY(3) + 2.3, -350, 10, 0xffe0b4]].map(([x, y, z, d, c]) => hostLamp(I, c, 7, d, 1.6, x, y, z)); A.lamps.forEach((l, i) => { let f = 1; G.updaters.push((dt) => { if (!l.parent) return true; f = damp(f, i % 2 ? 0.95 - (Math.random() < 0.02 ? 0.8 : 0) : 0.75 + 0.25 * Math.sin(G.time * (9 + i) + i), 14, dt); const H = G.phaseI === 5; if (H !== !!l.userData.hall) { l.userData.hall = H; if (H) { const q = [[-5.5, 10.6, -615, 30], [5.5, 10.6, -615, 30], [-14, 6, -608, 16], [14, 6, -608, 16], [-8, 9.8, -631, 18], [8, 9.8, -631, 18]][i]; l.userData.at.set(q[0], q[1], q[2]); l.distance = q[3]; } } l.userData.I = H ? (i < 2 ? 34 : 14) : (G.phaseI === 3 || G.phaseI === 2 ? 7 : 0) * f; }); });
+}
+/* wallpaper: small repeated marks, water stains, a paler patch where something hung */
+function pyPaper(k) { const n = 'pyPaper' + k; return TX[n] || (TX[n] = Object.assign(canvasTex(512, 512, (g) => { const R = mulberry32(k * 31 + 5); g.fillStyle = '#e8e2d4'; g.fillRect(0, 0, 512, 512); for (let y = 0; y < 512; y += 32) for (let x = 0; x < 512; x += 32) { const u = x + (y / 32 % 2) * 16 + 8; g.fillStyle = `rgba(${120 + k * 9},${96 + k * 6},70,.28)`; g.beginPath(); if (k % 3 === 0) { for (let p = 0; p < 5; p++) g.arc(u + Math.cos(p * 1.257) * 4, y + 12 + Math.sin(p * 1.257) * 4, 2.6, 0, 7); } else if (k % 3 === 1) g.rect(u - 1, y, 2, 32); else { g.moveTo(u, y + 4); g.lineTo(u + 5, y + 12); g.lineTo(u, y + 20); g.lineTo(u - 5, y + 12); } g.fill(); }
+  for (let i = 0; i < 9; i++) { const x = R() * 512, y = R() * 512, r = 20 + R() * 70, q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, `rgba(70,58,40,${0.1 + R() * 0.16})`); q.addColorStop(1, 'rgba(70,58,40,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } g.fillStyle = 'rgba(250,246,234,.3)'; g.fillRect(200, 190, 84, 62); for (let i = 0; i < 700; i++) { g.fillStyle = `rgba(40,34,28,${R() * 0.2})`; g.fillRect(R() * 512, R() * 512, 1 + R() * 3, 1 + R() * 2); } }), { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping })); }
+/* the floor above come down on one side: a slope of slab and rubble to climb (steps under it) */
+function pyRamp(A, x, z0, z1, y, h, { box, dk, con }) {
+  const n = 11, L = z0 - z1, R = mulberry32(Math.round(-z0 * 7)); for (let i = 0; i < n; i++) { const z = z0 - (i + 0.5) * L / n, yy = (i + 1) * (h / n); addCollider(x - 1.15, y, z - L / n / 2, x + 1.15, y + yy, z + L / n / 2); }
+  const a = Math.atan2(h, L), ln = Math.hypot(h, L), q = box(x, 0, 0, 2.3, 0.24, ln, dk, 2); q.position.set(x, y + h / 2 + 0.0, (z0 + z1) / 2); q.rotation.x = a;
+  for (let i = 0; i < 70; i++) { const u = R(), z = z0 - u * L, yy = y + u * h + 0.1, s = 0.08 + R() * 0.22; box(x + (R() - 0.5) * 2.2, yy - s * 0.4, z, s * 1.5, s * 0.6, s * 1.2, R() < 0.3 ? MT.brick() : con, 1, [R() - 0.5 + a, R() * 3, R() - 0.5]); }
+  for (let i = 0; i < 46; i++) { const u = R(), s = 0.14 + R() * 0.3, sd = i % 2 ? 1 : -1; box(x + sd * (1.2 + R() * 0.5), y + R() * u * h * 0.5, z0 - u * L, s * 1.5, s, s * 1.2, R() < 0.3 ? MT.brick() : con, 1, [R() - 0.5, R() * 3, R() - 0.5]); }
+  for (let i = 0; i < 9; i++) box(x + (R() - 0.5) * 2.3, y + h - 0.2 + R() * 0.2, z1 + 0.2 + R() * 3.2, 0.018, 0.018, 0.8 + R() * 0.6, MT.rust(), 0, [R() - 0.4, R() - 0.5, 0]);
+}
+function pyStairs(f, y, { box, col, con, dk, met }) {
+  const [a, b] = PA.st, m = (a + b) / 2, last = f === PA.floors - 1; /* landing on the east side at floor level, a half landing by the window */
+  if (f > 0) { box(29.2, y - 0.2, m, 3.3, 0.2, a - b - 0.2, con); col(29.2, y - 0.2, m, 3.3, 0.2, a - b - 0.2); } if (last) { box(PA.x0 + 5.4, y + PA.h - 0.25, m, 10.8, 0.25, a - b, dk); col(PA.x0 + 5.4, y + PA.h - 0.25, m, 10.8, 0.25, a - b); return; }
+  box(22.0, y + 1.3, m, 3.2, 0.2, a - b - 0.2, con); col(22.0, y + 1.3, m, 3.2, 0.2, a - b - 0.2);
+  for (let i = 0; i < 10; i++) { const d = 0.395, xa = 27.55 - (i + 0.5) * d, ya = (i + 1) * 0.15, xb = 23.6 + (i + 0.5) * d, yb = 1.5 + (i + 1) * 0.15; box(xa, y + ya - 0.15, (a - 0.12 + m + 0.1) / 2, d, 0.15, 2.28, con, 1); col(xa, y + Math.max(0, ya - 0.5), (a + m) / 2, d, Math.min(0.5, ya), 2.3); box(xb, y + yb - 0.15, (b + 0.12 + m - 0.1) / 2, d, 0.15, 2.28, con, 1); col(xb, y + yb - 0.5, (b + m) / 2, d, 0.5, 2.3); }
+  for (const [s, yy] of [[-1, 0], [1, 1.5]]) { const q = box(25.6, 0, 0, 4.25, 0.05, 0.05, met, 0); q.position.set(25.57, y + yy + 1.6, m + (s < 0 ? 0.12 : -0.12)); q.rotation.z = s * 0.363; const r = box(25.6, 0, 0, 4.25, 0.24, 0.16, con, 1); r.position.set(25.57, y + yy + 0.6, m + (s < 0 ? 0.16 : -0.16)); r.rotation.z = s * 0.363; }
+}
+/* what is in a room: someone lived here until last week */
+function pyFlat(f, i, y, zs, { box, col, wall, wp, wood, white, met, blk, con }) {
+  const R = mulberry32(f * 101 + i * 17 + 3), zc = zs - PA.w / 2, pd = f === 1 && i === 2 ? zc : f === 0 && i === 1 ? zs - 7.1 : f === 1 && i === 1 ? zs - 7.0 : zc - 0.4, cloth = mat('pyQuilt' + (i % 3), { color: [0x7a3a3a, 0x3f5a72, 0x6a6a3f][i % 3], rough: 1 }), warm = mat('pyWard', { map: 'wood', color: 0xb08c64, rough: 0.6 });
+  wall('z', PA.part, zs - 0.12, zs - PA.w + 0.12, y, PA.h - 0.25, [[pd, 1.2, 0, 2.1]], 0.16, wp, wp);
+  const put = (x, z, w, h, d, m, o = {}) => { box(x, y + (o.y || 0), z, w, h, d, m, o.t ?? 1, o.r); if (o.c !== false) col(x, y + (o.y || 0), z, w, h, d); };
+  const ramp = (f === 0 && i === 1) || (f === 3 && i === 6);
+  /* the back room: sink, cooker, fridge, table */
+  put(30.4, zs - 5.6, 0.6, 0.85, 2.4, white); box(30.4, y + 0.85, zs - 5.6, 0.64, 0.04, 2.44, met, 0); put(30.4, zs - 3.4, 0.7, 1.7, 0.7, white); box(30.03, y + 0.9, zs - 3.65, 0.03, 0.5, 0.04, met, 0); box(30.45, y + 1.9, zs - 5.4, 0.35, 0.6, 1.9, warm, 1);
+  if (!(f === 3 && i === 5)) { put(27.4, zs - (i % 2 ? 2.2 : 5.9), 0.9, 0.72, 0.6, wood); }
+  if (!ramp) { put(20.95, zs - (i % 2 ? 7.2 : 0.75), 0.9, 1.9, 0.6, warm); put(24.9, zs - 0.62 - (i === 3 ? 0 : 0), 1.7, 0.42, 0.8, cloth, { c: true }); box(24.9, y + 0.42, zs - 0.62, 1.6, 0.18, 0.72, cloth, 1); put(23.2, zc - 0.2, 1.1, 0.34, 0.75, wood, { c: false, r: [0, 0.4 + R(), 0] }); put(25.95, zs - 6.4, 0.4, 0.5, 1.2, warm); box(25.95, y + 0.5, zs - 6.4, 0.08, 0.56, 0.95, blk, 0); }
+  else { put(25.7, zs - 1.2, 0.8, 1.9, 0.6, warm, { r: [0, 0, 0] }); }
+  for (let k = 0; k < 3; k++) { const pz = zs - 1.0 - R() * 1.6 - k * 0.7, py = y + 1.35 + R() * 0.3; if (Math.abs(pz - pd) < 0.85) continue; box(PA.part - 0.095, py, pz, 0.03, 0.32, 0.26, warm, 1); box(PA.part - 0.112, py + 0.03, pz, 0.012, 0.26, 0.2, k % 2 ? white : cloth, 0); }
+  for (let k = 0; k < 40; k++) { const s = 0.04 + R() * 0.13; box(PA.x0 + 0.5 + R() * 9.8, y + 0.01, zs - 0.4 - R() * 7.2, s * 1.6, s * 0.5, s, k % 4 ? con : k % 3 ? white : MT.brick(), 1, [0, R() * 3, R() * 0.4]).castShadow = false; }
+  for (let k = 0; k < 9; k++) box(PA.x0 + 0.8 + R() * 9, y + 0.006 + k * 0.0006, zs - 0.6 - R() * 6.8, 0.21, 0.004, 0.29, white, 0, [0, R() * 3, 0]).castShadow = false;
+}
 
-/* air cover over the armoured push: pairs of jets work ahead of the tanks, and anyone the tanks have rolled past is bombed where he stands.
-   front() = z of the leading tank (the push runs toward -z). no bomb ever touches our men, our vehicles or an objective vehicle */
-function pyAirCover(S, arm, o = {}) {
-  const front = () => { let z = 1e9; for (const v of arm) if (v.alive) z = Math.min(z, v.pos.z); return z; };
-  const marked = new Set(); let runs = 0;
-  const strike = (targets, ahead) => {
-    const pts = targets.slice(0, ahead ? 5 : 6).map((a) => { marked.add(a); return [a.pos.x, a.pos.z, a.pos.y > G.groundAt(a.pos.x, a.pos.z) + 3 ? a.pos.y + 0.6 : undefined]; });
-    const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length, cz = pts.reduce((s, p) => s + p[1], 0) / pts.length, sd = Math.random() < 0.5 ? -1 : 1;
-    const from = [cx - sd * 700, rand(70, 95), cz + rand(-40, 40)], to = [cx + sd * 700, rand(80, 110), cz + rand(-40, 40)];
-    jetPass(from, to, { speed: 260, bombs: pts, noPlayer: true, noAlly: true, vdmg: 0, dmg: 400, src: null });
-    S.later(0.4, () => jetPass([from[0], from[1] + 8, from[2] + 14], [to[0], to[1] + 8, to[2] + 14], { speed: 260 }));
-    // whoever the blast missed is still caught by the stick: nobody behind the line walks away
-    S.later(4.2, () => { for (const a of targets) if (a.alive && !ahead) { FX.dust(a.pos.clone(), 6, [0.4, 0.37, 0.33], 0.6); a.hurt(999, null); } });
-    if (runs++ % 4 === 0) S.sayBg(pick(['리선우 병장', '한지운 하사', '윤하린 중사']), pick(['공군 들어온다!', '폭격 들어갑니다!', '저것 봐라, 다 날아간다!', '하늘이 우리 편이다!']), { dur: 1.8 });
-  };
-  const behind = S.every(2.2, () => { const fz = front(); if (fz > 1e8) return;
-    const t = G.actors.filter((a) => a.alive && a.team === 'enemy' && !marked.has(a) && a.pos.z > fz + 4 && (o.keep ? !o.keep(a) : true));
-    if (t.length) strike(t.sort((a, b) => b.pos.z - a.pos.z), false); });
-  const ahead = S.every(o.every ?? 8, () => { const fz = front(); if (fz > 1e8) return;
-    const t = G.actors.filter((a) => a.alive && a.team === 'enemy' && !marked.has(a) && a.pos.z < fz - 25 && a.pos.z > fz - 130 && (o.keep ? !o.keep(a) : true));
-    if (t.length) { const c = pick(t); strike(t.filter((a) => a.pos.distanceTo(c.pos) < 22), true); } });
-  // a tank never stops for a man in its way: he goes under it
-  const crush = S.every(0.1, () => { for (const v of arm) { if (!v.alive || (v.cs || 0) < 0.5) continue; const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
-    for (const a of G.actors) { if (!a.alive || a.team !== 'enemy') continue; const rx = a.pos.x - v.pos.x, rz = a.pos.z - v.pos.z; if (Math.abs(rx * fx + rz * fz) < v.size[2] + 0.4 && Math.abs(rx * fz - rz * fx) < v.size[0] + 0.3) { FX.blood(a.chest(v3())); a.hurt(999, null); } } } });
-  return { front, stop() { S.stop(behind); S.stop(ahead); S.stop(crush); } };
+/* ================= 평양: the square, the station and its clock tower =================
+   The tower stands on a base of its own in front of the middle of the station (z -586 .. -598) and is made in four lengths. Knocked
+   off at PYT.cut it hinges over its front edge, lands along the middle of the square on the tanks dug in there and breaks up. */
+const PYT = { z0: -586, z1: -598, w: 12, cut: 8.4, seg: [0, 11, 21.5, 31, 40], dug: [[-4.6, -563], [4.8, -573]], lane: 17 };
+const PYS = { f: -603, b: -637, h: 18, hall: 22, hz: 13, y: 0.8, roof: 18.8, doors: [-14, 14] };
+function pySquareBuild() {
+  const cream = mat('pyCream', { map: 'concrete', color: 0xd2c6a6, rough: 0.9 }), trim = mat('pyTrim', { map: 'concrete', color: 0xe4dcc4, rough: 0.85 }), base = mat('pyGran', { map: 'concrete', color: 0x7d7a74, rough: 0.8 }), win = mat('pyWin', { color: 0x222a30, metal: 0.4, rough: 0.25 }), dk = MT.concreteD(), roof = mat('stroof', { color: 0x6a7a6a, rough: 0.6, metal: 0.3 });
+  const SQ = PY.sq0, y = PYS.y; roadStrip(0, (SQ + PYS.f) / 2 + 2, 190, SQ - PYS.f - 6, 0, 0.83);
+  { const pave = mat('pyPaveQ', { map: (pyPaveTex(), 'pyPave'), color: 0xb4aea2, rough: 0.9 }); addMesh(new THREE.PlaneGeometry(150, 120).rotateX(-Math.PI / 2), pave, 0, 0.9, -541, { cast: false }); const uv = G.staticRoot.children[G.staticRoot.children.length - 1].geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 25, uv.getY(i) * 20); }
+  for (const s of [-1, 1]) { pyBlock(s * 96, -496, 34, 40, 30, { hue: 40 }); pyBlock(s * 98, -566, 34, 44, 36, { hue: 40 }); pyBlock(s * 96, -632, 30, 40, 26, { hue: 30 }); }
+  /* the wings, solid; the middle, a hall */
+  for (const s of [-1, 1]) { const cx = s * (PYS.hall + 75) / 2, w = 75 - PYS.hall; addBox(cx, y, (PYS.f + PYS.b) / 2, w, PYS.h, PYS.f - PYS.b, cream, { tile: 5 }); addBox(cx, y, PYS.f + 0.25, w + 0.3, 1.5, 0.5, base, { tile: 3 });
+    for (let x = PYS.hall + 3; x < 74; x += 5.4) { addBox(s * x, y + 1.5, PYS.f + 0.22, 0.9, PYS.h - 3.4, 0.44, trim, { tile: 3, collide: false }); if (x > 70) continue; for (const [wy, wh] of [[2.6, 5.4], [9.4, 4.6]]) { addBox(s * (x + 2.7), y + wy, PYS.f + 0.04, 2.6, wh, 0.12, win, { collide: false }); for (const q of [-1, 1]) addBox(s * (x + 2.7) + q * 1.4, y + wy - 0.1, PYS.f + 0.1, 0.18, wh + 0.2, 0.24, trim, { collide: false }); addBox(s * (x + 2.7), y + wy + wh * 0.5, PYS.f + 0.1, 2.6, 0.1, 0.12, trim, { collide: false }); addBox(s * (x + 2.7), y + wy - 0.22, PYS.f + 0.2, 3.2, 0.2, 0.4, trim, { collide: false }); } } }
+  addBox(0, y + PYS.h - 1.9, PYS.f + 0.35, 151, 0.7, 0.9, trim, { tile: 4, collide: false }); addBox(0, y + PYS.h, PYS.f - 0.1, 150.6, 1.0, 0.7, cream, { tile: 4 }); for (let x = -73; x <= 73; x += 3.65) addBox(x, y + PYS.h - 2.3, PYS.f + 0.4, 0.5, 0.4, 0.6, trim, { collide: false });
+  for (const [x, z, w, d] of [[0, PYS.b, 150, 0.7], [-74.8, (PYS.f + PYS.b) / 2, 0.6, 34], [74.8, (PYS.f + PYS.b) / 2, 0.6, 34]]) addBox(x, y + PYS.h, z, w, 1.0, d, cream, { tile: 4 });
+  /* the front of the hall: doors either side of the tower, high windows over them */
+  const W = [[-22, -16.6, 0, 18], [-16.6, -11.4, 4.6, 18], [-11.4, 11.4, 0, 18], [11.4, 16.6, 4.6, 18], [16.6, 22, 0, 18]]; for (const [a, b, y0, y1] of W) addBox((a + b) / 2, y + y0, PYS.f - 0.4, b - a, y1 - y0, 0.8, cream, { tile: 4 });
+  for (const x of PYS.doors) { for (const s of [-1, 1]) { addBox(x + s * 2.85, y, PYS.f + 0.35, 0.5, 5.2, 0.7, trim, { tile: 2 }); const q = addBox(x + s * 1.95, y, PYS.f - 0.9 - rand(0, 0.3), 1.25, 3.4, 0.09, MT.wood(), { rotY: s * 1.2, collide: false }); q.castShadow = true; } addBox(x, y + 4.7, PYS.f + 0.6, 6.6, 0.5, 1.4, trim, { tile: 2 }); addBox(x, y + 6.4, PYS.f + 0.06, 4.2, 5.6, 0.14, win, { collide: false }); for (const s of [-1, 0, 1]) addBox(x + s * 1.4, y + 6.4, PYS.f + 0.14, 0.12, 5.6, 0.1, trim, { collide: false }); }
+  for (let i = 0; i < 3; i++) for (const x of PYS.doors) addBox(x, y - 0.35, PYS.f + 1.2 + i * 0.7, 8 + i, 0.8 - i * 0.22, 0.75, base, { tile: 3 });
+  addBox(0, y, PYS.b + 0.4, 44, PYS.h, 0.8, cream, { tile: 4 }); addBox(0, y + PYS.hz, (PYS.f + PYS.b) / 2, 44, 0.4, 33, trim, { tile: 5 }); addBox(0, y + PYS.h - 1, (PYS.f + PYS.b) / 2, 150, 1, 33.4, dk, { tile: 5 });
+  pyHall({ cream, trim, base, win, dk });
+  /* the stair head on the roof, and plant */
+  addBox(-9, PYS.roof, -628, 4, 2.7, 4, cream, { tile: 3 }); addBox(-9, PYS.roof + 2.7, -628, 4.5, 0.2, 4.5, dk); addBox(-6.97, PYS.roof, -628, 0.06, 2.1, 1.1, mat('hqMet', { color: 0x4b5046, rough: 0.6, metal: 0.3 }), { collide: false }); for (const [x, z] of [[-30, -620], [-44, -630], [34, -626], [52, -618], [20, -632]]) { addBox(x, PYS.roof, z, 3, 1.5, 2, dk, { tile: 2 }); addBox(x, PYS.roof + 1.5, z, 0.7, 0.9, 0.7, MT.metal()); }
+  for (const s of [-1, 1]) { const c = s < 0 ? '평' : '양', q = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), new THREE.MeshBasicMaterial({ map: canvasTex(128, 128, (g) => { g.fillStyle = '#5c1410'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#ff6a50'; g.font = '800 104px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c, 64, 70); }), color: 0xbbbbbb })); q.position.set(s * 27, PYS.roof + 3.6, PYS.f + 0.32); G.world.add(q); addBox(s * 27, PYS.roof + 1, PYS.f, 5.3, 5.2, 0.5, dk, { collide: false }); }
+  /* what holds the square: rings of sandbags either side of our lane, the two tanks dug in across the middle, wrecks and their own cars */
+  for (const [x, z] of [[-28, -512], [31, -518], [1, -528], [-42, -548], [36, -556], [-24, -584]]) sandbagRing(x, z, 2.3, Math.PI / 2 * 3);
+  for (const [x, z] of PYT.dug) { for (const s of [-1, 1]) sandbags(x + s * 3.1, z + 1, 5, Math.PI / 2, 1.0); sandbags(x, z + 5.0, 6.4, 0, 1.0); }
+  for (const [x, z, r, f] of [[-34, -494, 0.7, 1], [-12, -500, 2.2, 0], [44, -500, -0.6, 0], [-54, -528, 1.1, 1]]) tankWreck(x, z, r, !!f);
+  for (const [x, z] of [[4, -492], [28, -484], [-20, -530], [30, -540], [-34, -572], [40, -580], [26, -592], [-26, -486]]) carProp(x, z, rand(0, 3), 0x4a5560, true, Math.random() < 0.25);
+  for (let i = 0; i < 12; i++) rubble(pick([-1, 1]) * rand(22, 60), rand(-590, -490), rand(0.7, 1.3));
+  pyTowerBuild({ cream, trim, base, win, dk, roof });
+}
+function pyPaveTex() { return TX.pyPave || (TX.pyPave = canvasTex(256, 256, (g) => { const R = mulberry32(12); g.fillStyle = '#9a958a'; g.fillRect(0, 0, 256, 256); for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) { const v = 142 + R() * 34; g.fillStyle = `rgb(${v},${v - 5},${v - 16})`; g.fillRect(x * 64 + 1, y * 64 + 1, 62, 62); } for (let i = 0; i < 2400; i++) { g.fillStyle = `rgba(30,28,26,${R() * 0.16})`; g.fillRect(R() * 256, R() * 256, 1 + R() * 2, 1 + R() * 2); } })); }
+/* the departures board: where the trains went */
+function pyBoardTex() { return TX.pyBoard || (TX.pyBoard = canvasTex(1024, 512, (g) => { g.fillStyle = '#12161a'; g.fillRect(0, 0, 1024, 512); g.fillStyle = '#c8d0d4'; g.font = '700 44px sans-serif'; g.textBaseline = 'middle'; g.fillText('출발 안내', 40, 46); g.textAlign = 'right'; g.fillText('평양역', 984, 46); g.textAlign = 'left'; const L = [['05:20', '서울', '운행 중단'], ['06:05', '신의주', '운행 중단'], ['06:40', '부산', '운행 중단'], ['07:10', '원산', '운행 중단'], ['08:00', '회령', '운행 중단'], ['09:30', '개성', '운행 중단']]; L.forEach((r, i) => { const y = 118 + i * 64; g.fillStyle = i % 2 ? '#1a2026' : '#161b20'; g.fillRect(24, y - 30, 976, 60); g.fillStyle = '#e8c860'; g.font = '600 36px sans-serif'; g.fillText(r[0], 48, y); g.fillStyle = '#e6eaec'; g.fillText(r[1], 280, y); g.fillStyle = '#e06a50'; g.fillText(r[2], 740, y); }); })); }
+function pyHall({ cream, trim, base, win, dk }) {
+  const y = PYS.y, fl = mat('pyMarb', { map: (pyPaveTex(), 'pyPave'), color: 0xc4b6a0, rough: 0.35, metal: 0.05 }), wood = mat('pyWard', { map: 'wood', color: 0xb08c64, rough: 0.6 }), br = mat('pyBrass', { color: 0x9a7a3c, rough: 0.4, metal: 0.3 });
+  { const m = addMesh(new THREE.PlaneGeometry(44, 33).rotateX(-Math.PI / 2), fl, 0, y + 0.07, -620, { cast: false }), uv = m.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 7, uv.getY(i) * 5); }
+  for (const s of [-1, 1]) for (const z of [-609, -617, -625]) { addBox(s * 11, y, z, 1.5, PYS.hz, 1.5, trim, { tile: 2 }); addBox(s * 11, y, z, 2.0, 0.6, 2.0, base, { tile: 2 }); addBox(s * 11, y + PYS.hz - 0.9, z, 2.1, 0.5, 2.1, trim, { collide: false }); }
+  /* the morning through the high windows over the doors: shafts with dust in them, and where they land */
+  { const bm = MATS.pyShaft || (MATS.pyShaft = new THREE.MeshBasicMaterial({ map: canvasTex(64, 128, (g) => { const q = g.createLinearGradient(0, 0, 0, 128); q.addColorStop(0, 'rgba(255,214,160,.9)'); q.addColorStop(1, 'rgba(255,214,160,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 128); const e = g.createLinearGradient(0, 0, 64, 0); e.addColorStop(0, 'rgba(0,0,0,1)'); e.addColorStop(0.25, 'rgba(0,0,0,0)'); e.addColorStop(0.75, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(0,0,0,1)'); g.globalCompositeOperation = 'destination-out'; g.fillStyle = e; g.fillRect(0, 0, 64, 128); }), transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); const S0 = G.pyShafts = new THREE.Group(); S0.visible = false; G.world.add(S0);
+    for (const x of PYS.doors) for (const s of [-1.4, 0, 1.4]) { const a = v3(x + s, y + 11, PYS.f - 0.9), b = v3(x + s - 5.5, y + 0.1, PYS.f - 13.5), L = a.distanceTo(b); for (const r of [0, Math.PI / 2]) { const q = new THREE.Mesh(new THREE.PlaneGeometry(1.5, L), bm); q.position.lerpVectors(a, b, 0.5); q.quaternion.setFromUnitVectors(v3(0, 1, 0), a.clone().sub(b).normalize()); q.rotateY(r); q.renderOrder = 4; S0.add(q); } } }
+  /* the gallery across the back, a flight up to it at each side */
+  addBox(0, y + 5, -633.6, 43, 0.4, 6, trim, { tile: 3 }); addBox(0, y + 5.4, -630.7, 32, 0.95, 0.2, trim, { tile: 2 }); addBox(0, y + 6.35, -630.7, 32, 0.08, 0.34, br, { collide: false }); for (let x = -15; x <= 15; x += 7.5) addBox(x, y, -631.2, 0.7, 5, 0.7, trim, { tile: 2 });
+  for (const s of [-1, 1]) { for (let i = 0; i < 18; i++) addBox(s * 18.8, y + Math.max(0, i * 0.3 - 0.5), -619.8 - i * 0.6 - 0.3, 4.4, 0.3 + Math.min(0.5, i * 0.3), 0.62, base, { tile: 2 }); addBox(s * 16.5, y + 0.2, -625, 0.12, 0.1, 0.1, br, { collide: false }); const q = addMesh(boxGeo(0.12, 0.12, 12), br, s * 16.6, y + 3.7, -625.2); q.rotation.x = Math.atan2(5.4, 10.8); const r = addMesh(boxGeo(0.2, 0.9, 12, 2), trim, s * 16.6, y + 3.1, -625.2); r.rotation.x = Math.atan2(5.4, 10.8); addCollider(s * 16.6 - 0.12, y, -630.6, s * 16.6 + 0.12, y + 2.4, -623); addCollider(s * 16.6 - 0.12, y + 2.4, -630.6, s * 16.6 + 0.12, y + 6.2, -627); }
+  { const b = new THREE.Mesh(new THREE.PlaneGeometry(10, 5), new THREE.MeshBasicMaterial({ map: pyBoardTex(), color: 0xb0b0b0 })); b.position.set(0, y + 9.7, PYS.b + 0.95); G.world.add(b); addBox(0, y + 7.1, PYS.b + 0.84, 10.4, 5.3, 0.14, dk, { collide: false }); }
+  /* ticket windows down both sides, benches, the kiosk, what people dropped */
+  for (const s of [-1, 1]) { addBox(s * 21, y, -611, 1.0, 1.1, 12, wood, { tile: 2 }); addBox(s * 21, y + 1.1, -611, 0.12, 1.5, 12, win, { bullet: false }); addBox(s * 21, y + 2.6, -611, 1.0, 0.4, 12.2, trim, { tile: 2 }); for (let i = 0; i < 5; i++) addBox(s * 20.94, y + 1.1, -605.4 - i * 2.8, 0.16, 1.5, 0.12, br, { collide: false }); }
+  for (const [x, z, r] of [[-5, -610, 0], [5, -610, 0], [-5.4, -615, 0.12], [5.2, -614.6, -0.3], [-4.6, -620.4, 0], [4.9, -621, 0.2]]) { addBox(x, y, z, 4.4, 0.46, 0.8, wood, { tile: 1.5, rotY: r }); addBox(x, y + 0.46, z, 4.4, 0.5, 0.12, wood, { tile: 1.5, rotY: r }); G.covers.push(v3(x, 0, z - 1)); }
+  sandbags(-6, -624.6, 5, 0, 1.05); sandbags(6.2, -624.6, 5, 0, 1.05); sandbags(0, -617.6, 4.2, 0, 1.0); for (const [x, z] of [[-8, -606.4], [8.6, -607], [15, -616]]) crate(x, z, 0.9, rand(0, 1));
+  for (let i = 0; i < 26; i++) { const x = rand(-19, 19), z = rand(-628, -605); addBox(x, y + 0.07, z, rand(0.3, 0.62), rand(0.18, 0.4), rand(0.24, 0.4), mat('pyBag' + (i % 4), { color: [0x4a3a30, 0x2e3a4a, 0x5a4a3a, 0x3c4438][i % 4], rough: 0.9 }), { rotY: rand(0, 3), collide: false }); }
+  for (let i = 0; i < 60; i++) addBox(rand(-20, 20), y + 0.075, rand(-630, -604), 0.21, 0.004, 0.29, mat('pyWhite', { color: 0xc9c6bc, rough: 0.6 }), { rotY: rand(0, 3), collide: false, cast: false });
+  for (const x of [-11, 11]) { const g = new THREE.Group(); g.position.set(x * 0.5, y + PYS.hz, -615); mk(g, new THREE.CylinderGeometry(0.03, 0.03, 3, 6), br, 0, -1.5, 0); mk(g, new THREE.TorusGeometry(1.5, 0.07, 8, 30), br, 0, -3, 0, Math.PI / 2); mk(g, new THREE.TorusGeometry(0.8, 0.05, 8, 24), br, 0, -2.6, 0, Math.PI / 2); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; mk(g, new THREE.SphereGeometry(0.13, 10, 8), mat('pyBulb', { color: 0xe8dcc0, emissive: 0xffd8a0, ei: 0.55 }), Math.cos(a) * 1.5, -2.86, Math.sin(a) * 1.5); } mergeLocal(g); G.world.add(g); }
+}
+/* the tower: what stays (foot) and what goes (top), four lengths of it, each its own piece */
+function pyTowerBuild({ cream, trim, base, win, dk, roof }) {
+  const zc = (PYT.z0 + PYT.z1) / 2, y = PYS.y, foot = new THREE.Group(), top = new THREE.Group(); G.world.add(foot, top); top.position.set(0, PYT.cut, PYT.z0); top.rotation.order = 'YXZ';
+  const add = (g, w, h, d, m, x, yy, z, t = 4, r) => { const q = new THREE.Mesh(boxGeo(w, h, d, t), m); q.position.set(x, yy, z); if (r) q.rotation.set(...r); q.castShadow = q.receiveShadow = true; g.add(q); return q; };
+  add(foot, 14, 1.2, 14, base, 0, y + 0.6, zc); add(foot, 12, PYT.cut - y, 12, cream, 0, (PYT.cut + y) / 2, zc); for (const s of [-1, 1]) { for (const q of [-1, 1]) add(foot, 1.2, PYT.cut - y, 1.2, trim, s * 5.7, (PYT.cut + y) / 2, zc + q * 5.7); add(foot, 2.4, 4.2, 0.2, win, s * 2.6, y + 3.6, PYT.z0 + 0.02, 0); }
+  add(foot, 7, 0.12, 0.3, trim, 0, y + 6.2, PYT.z0 + 0.1); const fcol = addCollider(-7, y, PYT.z1 - 1, 7, PYT.cut, PYT.z0 + 1), tcol = addCollider(-6, PYT.cut, PYT.z1, 6, 48, PYT.z0);
+  const S = PYT.seg, segs = []; for (let i = 0; i < 4; i++) { const g = new THREE.Group(), h = S[i + 1] - S[i], w = [11.6, 11.0, 10.4, 8.4][i], sink = i === 3; g.position.set(0, S[i], -6); top.add(g); segs.push(g);
+    add(g, w, h, w, cream, 0, h / 2, 0); for (const s of [-1, 1]) for (const q of [-1, 1]) add(g, 1.0, h, 1.0, trim, s * (w / 2 - 0.2), h / 2, q * (w / 2 - 0.2)); add(g, w + 0.9, 0.5, w + 0.9, trim, 0, h - 0.25, 0);
+    for (const s of [-1, 1]) for (const [dx, dz, ry] of [[0, s, 0], [s, 0, Math.PI / 2]]) { if (i === 2) { const q = new THREE.Mesh(pyClockGeo(), pyClockMat()); q.position.set(dx * (w / 2 + 0.12), h * 0.47, dz * (w / 2 + 0.12)); q.rotation.y = dz > 0 ? 0 : dz < 0 ? Math.PI : dx > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(q); const t = new THREE.Mesh(new THREE.TorusGeometry(3.75, 0.24, 8, 40), trim); t.position.copy(q.position); t.rotation.y = q.rotation.y; g.add(t); } else if (i < 2) for (const k of [-1, 0, 1]) add(g, ry ? 0.14 : 1.5, h - 2.4, ry ? 1.5 : 0.14, win, dx * (w / 2 + 0.03) + (ry ? 0 : k * 2.7), h / 2 - 0.2, dz * (w / 2 + 0.03) + (ry ? k * 2.7 : 0), 0); else for (const k of [-1, 1]) add(g, ry ? 0.14 : 1.4, h - 3, ry ? 1.4 : 0.14, win, dx * (w / 2 + 0.03) + (ry ? 0 : k * 1.9), h / 2 - 0.2, dz * (w / 2 + 0.03) + (ry ? k * 1.9 : 0), 0); }
+    if (sink) { add(g, 9.2, 0.6, 9.2, roof, 0, h + 0.2, 0); add(g, 6.2, 1.4, 6.2, cream, 0, h + 1.1, 0); add(g, 6.8, 0.4, 6.8, roof, 0, h + 2.0, 0); const c = new THREE.Mesh(new THREE.ConeGeometry(3.4, 4.6, 4), roof); c.position.set(0, h + 4.5, 0); c.rotation.y = Math.PI / 4; c.castShadow = true; g.add(c); add(g, 0.24, 4.4, 0.24, MT.metal(), 0, h + 8.6, 0); }
+    /* its broken ends, hidden until it breaks */
+    const e = new THREE.Group(); e.visible = false; const R = mulberry32(i * 7 + 3); for (const [yy, n] of [[0, 26], [h, 26]]) for (let k = 0; k < n; k++) { const s = 0.5 + R() * 1.3; add(e, s, s * 0.8, s, R() < 0.4 ? MT.brick() : dk, (R() - 0.5) * w * 0.9, yy + (R() - 0.5) * 1.2, (R() - 0.5) * w * 0.9, 2, [R() * 3, R() * 3, 0]); } mergeLocal(e); g.add(e); g.userData.ends = e; mergeLocal(g); }
+  mergeLocal(foot); const stub = new THREE.Group(); stub.visible = false; { const R = mulberry32(9); for (let k = 0; k < 60; k++) { const s = 0.5 + R() * 1.5, a = k % 4; add(stub, s, s * 0.9, s, R() < 0.4 ? MT.brick() : dk, a < 2 ? (R() - 0.5) * 11.4 : (a === 2 ? -5.3 : 5.3), PYT.cut - 0.3 + R() * 0.9, zc + (a < 2 ? (a ? 5.3 : -5.3) : (R() - 0.5) * 11.4), 2, [R() * 3, R() * 3, 0]); } for (let k = 0; k < 24; k++) { const q = add(stub, 0.05, 1.4 + R() * 1.6, 0.05, MT.rust(), (R() - 0.5) * 11, PYT.cut + 0.8, zc + (k % 2 ? 5.2 : -5.2), 0, [R() - 0.5, 0, R() - 0.5]); q.castShadow = false; } mergeLocal(stub); } G.world.add(stub);
+  G.pyT = { foot, top, segs, fcol, tcol, stub, down: false };
+}
+const pyClockGeo = () => vg('pyClock', () => new THREE.CircleGeometry(3.6, 40)), pyClockMat = () => MATS.pyClockM || (MATS.pyClockM = new THREE.MeshStandardMaterial({ roughness: 0.7, emissive: 0xffffff, emissiveIntensity: 0.22, map: pyClockTex(), emissiveMap: pyClockTex() }));
+function pyClockTex() { return TX.pyClock || (TX.pyClock = canvasTex(512, 512, (g) => { g.fillStyle = '#efe8d4'; g.fillRect(0, 0, 512, 512); g.translate(256, 256); g.fillStyle = '#2a2620'; for (let i = 0; i < 60; i++) { g.save(); g.rotate(i * TAU / 60); g.fillRect(i % 5 ? -2 : -6, -240, i % 5 ? 4 : 12, i % 5 ? 14 : 34); g.restore(); } const hand = (a, l, w) => { g.save(); g.rotate(a); g.beginPath(); g.moveTo(-w, 30); g.lineTo(-w * 0.6, -l); g.lineTo(w * 0.6, -l); g.lineTo(w, 30); g.fill(); g.restore(); }; hand((4 + 10 / 60) * TAU / 12, 130, 11); hand(10 * TAU / 60, 200, 7); g.beginPath(); g.arc(0, 0, 16, 0, 7); g.fill(); g.setTransform(1, 0, 0, 1, 0, 0); for (let i = 0; i < 5; i++) { const x = 90 + i * 83, y = 120 + (i * 137) % 280, r = g.createRadialGradient(x, y, 0, x, y, 26); r.addColorStop(0, 'rgba(20,18,16,.95)'); r.addColorStop(0.4, 'rgba(60,54,46,.7)'); r.addColorStop(1, 'rgba(60,54,46,0)'); g.fillStyle = r; g.fillRect(x - 30, y - 30, 60, 60); } })); }
+/* down it comes: slowly, then all at once. now: already lying there */
+function pyTowerFall(S, now) {
+  const T = G.pyT; if (T.down) return Promise.resolve(); T.down = true; removeCollider(T.tcol); T.stub.visible = true; T.segs[0].userData.ends.visible = true;
+  const land = () => { const R = mulberry32(5), D = [[0.05, -1.5, 0.06, 0], [-0.07, -3.0, -0.12, -0.7], [0.1, -2.2, 0.2, 0.8], [-0.2, -2.8, -0.5, -1.2]]; T.segs.forEach((g, i) => { const [ry, dy, rz, dx] = D[i]; g.userData.ends.visible = true; g.userData.to = { ry, dy, rz, dx }; }); void R; for (const [x0, x1, h, z0, z1] of [[-6.6, 6.6, 8, -586, -574], [-6.8, 6.4, 7, -574, -563], [-5.6, 7, 7, -563, -553], [-7, 4.6, 5.6, -553, -543]]) addCollider(x0, 0.8, z0, x1, 0.8 + h, z1); };
+  const seat = (k) => { for (const g of T.segs) { const o = g.userData.to; if (!o) continue; g.rotation.set(0, 0, o.ry * k); g.position.x = o.dx * k; g.position.z = -6 - o.dy * k * -1; g.rotation.y = o.rz * k * 0.3; } };
+  if (now) { top0(T, Math.PI / 2 - 0.02, 1); land(); seat(1); return Promise.resolve(); }
+  let th = 0.004, w = 0.03, t = 0, gr = 0; return new Promise((res) => { let hit = 0; G.updaters.push((dt) => { if (G.mode !== 'play') return true; t += dt;
+    if (!hit) { w += Math.sin(th + 0.02) * 0.62 * dt; th = Math.min(Math.PI / 2 - 0.02, th + w * dt); const k = th / (Math.PI / 2); top0(T, th, k); gr -= dt; if (gr <= 0) { gr = rand(0.16, 0.4); const p = v3(rand(-6, 6), PYT.cut, PYT.z0 + rand(-3, 1)); SFX.metal(p); tone({ dur: 0.7, f: rand(46, 70), f2: 34, gain: 0.4, wet: 0.5 }); G.shake = Math.max(G.shake, 0.16 + k * 0.4); }
+      for (let i = 0; i < 4; i++) { const u = rand(0, 40), p = T.top.localToWorld(v3(rand(-6, 6), u, rand(-12, 0))); particle({ x: p.x, y: p.y, z: p.z, vx: rand(-1, 1), vy: rand(-2, 0.5), vz: rand(0, 2), life: rand(1.5, 3), size: rand(0.12, 0.6), color: [0.62, 0.58, 0.48], grav: 9 }); } for (let i = 0; i < 2; i++) particle({ x: rand(-7, 7), y: PYT.cut + rand(-1, 2), z: PYT.z0 + rand(-10, 2), vx: rand(-3, 3), vy: rand(0, 2), vz: rand(0, 4), life: 3, size: 2, size1: 7, alpha: 0.5, color: [0.66, 0.62, 0.54], drag: 1 });
+      if (th >= Math.PI / 2 - 0.021) { hit = 0.0001; land(); res(); pyTowerHit(S); } return; }
+    hit += dt; seat(smooth(clamp(hit / 0.35, 0, 1))); return hit > 0.5; }); });
+}
+function top0(T, th, k) { T.top.rotation.x = th; T.top.position.set(0, lerp(PYT.cut, 0.9 - 1.6, smooth(clamp((k - 0.55) / 0.45, 0, 1))), PYT.z0 + 2.2 * k); }
+/* the length of it hits the square: the ground jumps, and the dust comes out sideways as a wall */
+function pyTowerHit(S) {
+  G.shake = 1.5; for (let i = 0; i < 5; i++) { const p = v3(rand(-4, 4), 2, PYT.z0 + 4 + i * 8); S.later(i * 0.03, () => { SFX.explosion(p, 4); explode(p, { noPlayer: true, noAlly: true, size: 3, dmg: 0, vdmg: 0 }); }); }
+  tone({ dur: 2.6, f: 52, f2: 24, gain: 1, wet: 0.7 }); noiseBurst({ dur: 3, f: 700, f2: 90, gain: 1, wet: 0.7, brown: true });
+  for (let i = 0; i < 190; i++) { const s = i % 2 ? 1 : -1, z = rand(-590, -540), sp = rand(6, 19); particle({ x: s * rand(3, 7), y: rand(0.8, 4), z, vx: s * sp, vy: rand(0.4, 4), vz: rand(-3, 5), life: rand(3.5, 8), size: rand(2, 4), size1: rand(8, 15), alpha: 0.55, color: [0.66 + rand(-0.05, 0.05), 0.62, 0.54], drag: 1.1 }); }
+  for (let i = 0; i < 130; i++) { const s = i % 2 ? 1 : -1; particle({ x: s * rand(2, 6), y: rand(1, 5), z: rand(-588, -542), vx: s * rand(3, 20), vy: rand(5, 20), vz: rand(-5, 9), life: rand(1.6, 3.4), size: rand(0.2, 0.9), color: [0.6, 0.56, 0.47], grav: 13 }); }
 }
 
-/* ========== MISSION 12 「평양」 ========== */
+/* ---- the ribbon bridge: bays of it moored in a line, a ramp at each end ---- */
+const pyDeck = (x, z) => { if (Math.abs(x - PY.pont) > 6 || z > 20 || z < -192) return G.groundAt(x, z); const d = -0.42; if (z > 9) return Math.max(G.groundAt(x, z), lerp(d, 0.3, clamp((z - 9) / 9, 0, 1))); if (z < -173) return z > -186.6 ? lerp(d, 1.12, clamp((-173 - z) / 13.6, 0, 1)) : z > -188.6 ? 1.12 : lerp(1.12, 0.84, clamp((-188.6 - z) / 3, 0, 1)); return d; };
+function pyBridge() {
+  const L = 6.7, n = 28, g = new THREE.Group(), gn = mat('pyPon', { map: 'metal', color: 0x59624a, rough: 0.8, metal: 0.1 }), dk = mat('pbDark', { color: 0x24261f, rough: 0.9 }), tr = mat('pyTread', { map: 'metal', color: 0x6d705f, rough: 0.9 });
+  const b = (w, h, d, m, x, y, z, r) => { const q = mk(g, boxGeo(w, h, d, 2), m, x, y, z); if (r) q.rotation.set(...r); }; b(4.1, 0.7, L - 0.16, gn, 0, -0.38, 0); for (const s of [-1, 1]) { b(1.9, 0.7, L - 0.16, gn, s * 3.05, -0.38, 0); b(0.5, 0.5, L - 0.3, gn, s * 4.15, -0.28, 0, [0, 0, s * 0.5]); b(1.25, 0.05, L - 0.1, tr, s * 1.35, 0.0, 0); b(0.08, 0.16, L - 0.2, dk, s * 2.08, 0.04, 0); for (const z of [-2.6, 0, 2.6]) b(0.16, 0.12, 0.3, dk, s * 3.8, 0.02, z); for (let k = 0; k < 12; k++) b(1.25, 0.03, 0.05, dk, s * 1.35, 0.03, -3 + k * 0.54); }
+  mergeLocal(g); g.updateMatrixWorld(true); const out = []; for (const m of g.children.slice()) { const im = new THREE.InstancedMesh(m.geometry, m.material, n); im.castShadow = im.receiveShadow = true; im.frustumCulled = false; G.world.add(im); out.push(im); }
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); const z0 = 5.6; G.pyBr = { out, load: [] }; const put = (t) => { for (let i = 0; i < n; i++) { const z = z0 - i * L, dip = G.pyBr.load.reduce((s, v) => s + 0.16 * Math.exp(-(((v.pos.z - z) / 7) ** 2)), 0), rx = -G.pyBr.load.reduce((s, v) => { const d = (v.pos.z - z) / 7; return s + d * 0.045 * Math.exp(-d * d); }, 0); M.compose(v3(PY.pont, -0.42 - dip + Math.sin(t * 1.1 + i * 0.7) * 0.018, z), q.setFromEuler(e.set(rx, 0, Math.sin(t * 0.8 + i) * 0.004)), v3(1, 1, 1)); for (const im of out) if (im.isInstancedMesh) im.setMatrixAt(i, M); } for (const im of out) if (im.isInstancedMesh) im.instanceMatrix.needsUpdate = true; }; put(0); G.updaters.push(() => { if (!out[0].parent) return true; if (out[0].visible) put(G.time); });
+  const r = (z, y, len, a) => { const q = new THREE.Mesh(boxGeo(8.2, 0.22, len, 2), gn); q.position.set(PY.pont, y, z); q.rotation.x = a; q.castShadow = q.receiveShadow = true; G.world.add(q); out.push(q); }; r(14, -0.17, 9.4, -0.08); r(-180, 0.24, 13.9, 0.113); r(-188.4, 0.98, 3.4, -0.02);
+  return G.pyBr;
+}
+const pyBridgeShow = (on) => { for (const m of G.pyBr.out) m.visible = on; };
+
+/* ================= 평양, stage 1: over the river =================
+   Rubber boats in the dark, paddles only; then the flares go up. The boats either side of us go one after another, and then ours.
+   Under the water with the pack pulling us down, up on to the stone steps of the far bank, and over the top of it. */
+const PYR = { x: 0, z0: 3, hit: -146, up: -176.5 };
+/* a rubber boat: a bent tube with cones at its ends, a floor, cross tubes, a transom and an outboard */
+function pyRaftHull() {
+  const g = new THREE.Group(), rb = mat('pyRub', { color: 0x1d2022, rough: 0.62 }), rb2 = mat('pyRub2', { color: 0x2b2f31, rough: 0.7 }), dk = mat('pbDark', { color: 0x24261f, rough: 0.9 }), al = mat('dlAlu', { map: 'metal', color: 0x5b654c, rough: 0.7, metal: 0.12 });
+  const pts = [[-0.78, 0.24, 2.3], [-0.8, 0.24, 1.2], [-0.8, 0.25, -0.4], [-0.76, 0.29, -1.5], [-0.52, 0.4, -2.25], [0, 0.48, -2.55], [0.52, 0.4, -2.25], [0.76, 0.29, -1.5], [0.8, 0.25, -0.4], [0.8, 0.24, 1.2], [0.78, 0.24, 2.3]].map((p) => v3(...p)), cv = new THREE.CatmullRomCurve3(pts);
+  mk(g, new THREE.TubeGeometry(cv, 56, 0.235, 14, false), rb, 0, 0, 0); for (const s of [-1, 1]) mk(g, new THREE.ConeGeometry(0.235, 0.5, 14), rb, s * 0.78, 0.24, 2.54, Math.PI / 2); for (const z of [-1.0, 0.4]) mk(g, new THREE.CylinderGeometry(0.15, 0.15, 1.3, 12), rb2, 0, 0.2, z, 0, 0, Math.PI / 2);
+  mk(g, boxGeo(1.3, 0.05, 4.2, 1), dk, 0, 0.05, 0.1); mk(g, boxGeo(1.3, 0.05, 0.9, 1), dk, 0, 0.14, -2.0, 0.22); mk(g, boxGeo(1.4, 0.42, 0.06, 1), al, 0, 0.26, 2.2);
+  for (const s of [-1, 1]) { const L = new THREE.CatmullRomCurve3([-1.6, -1.1, -0.5, 0.1, 0.7, 1.3, 1.8].map((z, i) => v3(s * 1.03, 0.3 + (i % 2 ? -0.05 : 0.02), z))); mk(g, new THREE.TubeGeometry(L, 24, 0.012, 5, false), rb2, 0, 0, 0); for (const z of [-1.6, -0.5, 0.7, 1.8]) mk(g, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 10), rb2, s * 1.03, 0.31, z, 0, 0, Math.PI / 2); mk(g, new THREE.TorusGeometry(0.242, 0.008, 5, 18), rb2, s * 0.8, 0.245, 0.4); }
+  mk(g, boxGeo(0.26, 0.32, 0.38, 1), dk, 0, 0.72, 2.42); mk(g, boxGeo(0.2, 0.08, 0.3, 1), dk, 0, 0.92, 2.42); mk(g, boxGeo(0.12, 0.95, 0.16, 1), dk, 0, 0.15, 2.44); mk(g, new THREE.CylinderGeometry(0.018, 0.018, 0.55, 8), dk, -0.12, 0.72, 2.0, Math.PI / 2, 0, 0.3); mergeLocal(g); return g;
+}
+function pyPaddle(on) { const g = new THREE.Group(), w = mat('pyPad', { color: 0x23261f, rough: 0.8 }); mk(g, new THREE.CylinderGeometry(0.016, 0.016, 1.15, 8), w, 0, 0, 0); mk(g, boxGeo(0.17, 0.42, 0.018, 1), w, 0, -0.72, 0); mk(g, boxGeo(0.11, 0.03, 0.03, 1), w, 0, 0.58, 0); mergeLocal(g); on.add(g); return g; }
+/* the other boats, crews and all, as one light body each */
+const PYSEAT = [[-0.62, -1.55, 0.25], [0.62, -1.4, -0.25], [-0.66, -0.5, 0.2], [0.66, -0.35, -0.2], [-0.66, 0.65, 0.2], [0.66, 0.8, -0.2]];
+function pyRaftFar(k) {
+  return vg('pyRaftFar' + k, () => { const parts = [], add = (root, M) => { for (const [g, m] of pfFlat(root)) parts.push([g, m, M]); }; add(pyRaftHull(), null); const h = new THREE.Group(); pyPaddle(h); let i = 0;
+    for (const [x, z, r] of [...PYSEAT, [0.1, 1.75, 0]]) { const m = buildSoldierMesh('rok', { _tpl: true, unarmed: true }), R = mulberry32(k * 40 + i); m.hips.position.y = 0.62; m.legL.rotation.x = 1.45; m.kneeL.rotation.x = -1.6; m.legR.rotation.x = 0.3; m.kneeR.rotation.x = -1.8; m.torso.rotation.x = -0.35 - R() * 0.25; const s = x < 0 ? -1 : 1; if (i < 6) { armIK(m.armL, m.elL, v3(s < 0 ? -0.35 : 0.1, 0.12, -0.42), -1); armIK(m.armR, m.elR, v3(s < 0 ? -0.1 : 0.35, 0.12, -0.42), 1); const p = new THREE.Matrix4().compose(v3(s * 0.98, 0.42, z - 0.35), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.35 * (R() - 0.5), 0, s * 0.35)), v3(1, 1, 1)); add(h, p); } m.root.position.set(x * 0.8, -0.02, z); m.root.rotation.y = r; add(m.root, null); i++; }
+    return lowGeo(parts, k ? 0.045 : 0.035); });
+}
+/* one of ours in our own boat, on his knees at the tube, paddling. The paddle is held between his hands */
+function pyCrew(boat, key, name, seat, i) {
+  const f = dlFig('rok', name, { on: boat, at: [seat[0] * 0.86, 0.04, seat[1]], yaw: 0 }), s = seat[0] < 0 ? -1 : 1; f.deck = false; f.s = s; f.i = i; f.key = key; f.pad = pyPaddle(boat); f.q = { hy: 0.62, tx: -0.3, lL: 1.35, kL: -1.55, lR: 0.35, kR: -1.8 }; for (const k in f.q) f.c[k] = f.q[k]; f.hands = 16; return f;
+}
+/* t: the stroke, 0..1 in the water, back over it; low: down behind the tube, rifle or not */
+function pyRow(boat, f, dt, st) {
+  const s = f.s, u = (st.ph + f.i * 0.035) % 1, inW = u < 0.5, k = inW ? u * 2 : (u - 0.5) * 2, z = f.p.z - 0.45 + (inW ? lerp(-0.42, 0.42, smooth(k)) : lerp(0.42, -0.42, smooth(k))), y = inW ? 0 : Math.sin(k * Math.PI) * 0.26, w = 1 - st.low, P0 = v3(s * lerp(0.62, 1.0, w), 0.42 + y * w - st.low * 0.12, lerp(f.p.z - 0.2, z, w));
+  f.pad.position.copy(P0); f.pad.rotation.set(lerp(1.45, (z - f.p.z + 0.45) * 0.9, w), 0, s * lerp(0.1, 0.28, w)); f.pad.updateMatrixWorld(true); const up = f.pad.localToWorld(v3(0, 0.5, 0)), dn = f.pad.localToWorld(v3(0, -0.12, 0)); f.L = () => (s < 0 ? dn : up); f.R = () => (s < 0 ? up : dn);
+  f.q = { hy: 0.62 - st.low * 0.12, tx: -0.3 - (inW ? 0.18 * (1 - Math.abs(k * 2 - 1)) : 0) * w - st.low * 0.55, ty: s * 0.2 * w, tz: -s * 0.12 * w, lL: 1.35, kL: -1.55, lR: 0.35, kR: -1.8, hx: st.low * 0.35 + (st.up || 0), hh: st.hh || 0 }; if (f.over) f.over(f, dt); dlPose(f, dt);
+  if (inW && k > 0.1 && k < 0.2 && w > 0.5 && !f.wet) { f.wet = true; const p = f.pad.localToWorld(v3(0, -0.85, 0)); p.y = PY.water + 0.05; for (let i = 0; i < 4; i++) particle({ x: p.x, y: p.y, z: p.z, vx: rand(-0.6, 0.6), vy: rand(0.4, 1.2), vz: rand(-0.6, 0.6), life: 0.5, size: 0.05, size1: 0.12, alpha: 0.5, color: [0.7, 0.76, 0.8], grav: 6 }); if (Math.random() < 0.7) noiseBurst({ dur: 0.22, f: rand(500, 800), f2: 300, type: 'bandpass', q: 1.2, gain: 0.07, att: 0.05, pan: s * 0.5 }); } if (!inW) f.wet = false;
+}
+/* a shell in the river: a white column that stands, leans and comes down as rain */
+function pyGeyser(x, z, k = 1) {
+  const p = v3(x, PY.water, z), d = p.distanceTo(P.pos); SFX.explosion(p, 1.2 * k); flashLight(p.clone().setY(1), 0xffd0a0, 60 * k, 45, 0.16); G.shake = Math.max(G.shake, clamp(1.2 * k - d * 0.03, 0.03, 1.2));
+  for (let i = 0; i < 34 * k; i++) { const a = rand(0, TAU), r = rand(0, 2.2) * k, u = Math.random(); particle({ x: x + Math.cos(a) * r * 0.4, y: PY.water, z: z + Math.sin(a) * r * 0.4, vx: Math.cos(a) * r * (1.2 - u * 0.6), vy: (8 + u * 17) * Math.sqrt(k), vz: Math.sin(a) * r * (1.2 - u * 0.6), life: rand(1.4, 2.6), size: rand(0.5, 1.1) * k, size1: rand(1.6, 3) * k, alpha: 0.6, color: [0.72, 0.78, 0.82], grav: 11 }); }
+  if (d < 16) for (let i = 0; i < 40; i++) S0later(0.8 + Math.random() * 1.2, () => particle({ x: P.pos.x + rand(-5, 5), y: P.pos.y + 6, z: P.pos.z + rand(-6, 4), vy: -7, life: 0.9, size: 0.035, color: [0.75, 0.8, 0.85], grav: 6 }));
+}
+function pyRiverBuild() {
+  const near = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0.05, side: THREE.DoubleSide }); near.userData.hgDone = true; const R = { boats: [], boat: pyRaftHull(), lamps: [] }; G.pyR = R; G.world.add(R.boat); R.boat.position.set(PYR.x, PY.water, PYR.z0); R.boat.rotation.order = 'YXZ';
+  const X = [-9.5, 10.5, -21, 22, -34, 35, -47, 49, -61, 75, -76, 88, -92, 103]; X.forEach((x, i) => { const m = new THREE.Mesh(pyRaftFar(i < 2 ? 0 : 1), near); m.castShadow = false; m.receiveShadow = false; m.rotation.order = 'YXZ'; const z = PYR.z0 + [2, -2.5, 6, 3, -4, 7, 1, -3, 5, 0, 8, -2, 4, 6][i]; m.position.set(x, PY.water, z); G.world.add(m); R.boats.push({ m, x, z, i, v: rand(0.95, 1.05), ph: rand(0, 6), yaw: 0, on: true }); });
+  R.crew = [pyCrew(R.boat, 'park', '박도현 중위', PYSEAT[0], 0), pyCrew(R.boat, 'lee', '리선우 병장', PYSEAT[1], 1), pyCrew(R.boat, 'han', '한지운 하사', PYSEAT[3], 2), pyCrew(R.boat, 'm1', '조성우 상병', PYSEAT[5], 3), pyCrew(R.boat, 'm2', '남기훈 일병', PYSEAT[2], 4)];
+  { const f = dlFig('rok', null, { on: R.boat, at: [0.12, 0.04, 1.72], yaw: 0 }); f.deck = false; f.q = { hy: 0.62, tx: -0.15, lL: 1.35, kL: -1.55, lR: 0.35, kR: -1.8 }; Object.assign(f.c, f.q); R.helm = f; f.L = () => R.boat.localToWorld(v3(-0.1, 0.75, 1.75)); }
+  /* two searchlights on the bank: a drum on a stand, and its beam */
+  for (const [x, w] of [[-46, 0], [46, 2]]) { const g = new THREE.Group(), dk = mat('pbDark', { color: 0x24261f, rough: 0.9 }); g.position.set(x, 0.8, -209); mk(g, new THREE.CylinderGeometry(0.4, 0.6, 1.5, 12), dk, 0, 0.75, 0); G.world.add(g); const h = new THREE.Group(); h.position.set(0, 1.95, 0); h.rotation.order = 'YXZ'; g.add(h); mk(h, new THREE.CylinderGeometry(0.52, 0.46, 0.6, 20), dk, 0, 0, 0, Math.PI / 2); const lens = new THREE.Mesh(new THREE.CircleGeometry(0.47, 24), basicMat('pyLens', 0xf2f6ff)); lens.position.z = 0.31; h.add(lens); const beam = new THREE.Mesh(pyBeamGeo(), pyBeamMat()); beam.position.z = 0.3; h.add(beam); (G.noAO = G.noAO || []).push(beam); const gl = glow(x, 2.75, -208.6, 0xe8f0ff, 7); R.lamps.push({ x, h, beam, lens, gl, ph: w, on: false, yaw: 0, p: 0 }); beam.visible = lens.visible = gl.visible = false; }
+  pyUnderBuild(R);
+}
+const pyBeamGeo = () => vg('pyBeam', () => { const g = new THREE.CylinderGeometry(7, 0.45, 190, 24, 1, true); g.translate(0, 95, 0); g.rotateX(Math.PI / 2); return g; });
+const pyBeamMat = () => MATS.pyBeam || (MATS.pyBeam = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { uC: { value: new THREE.Color(0.55, 0.62, 0.75) }, uA: { value: 0.55 } }, vertexShader: 'varying vec2 vUv; varying vec3 vN, vV; void main(){ vUv = uv; vec4 p = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-p.xyz); gl_Position = projectionMatrix * p; }', fragmentShader: 'uniform vec3 uC; uniform float uA; varying vec2 vUv; varying vec3 vN, vV; void main(){ float e = pow(abs(dot(normalize(vN), normalize(vV))), 1.6); gl_FragColor = vec4(uC, uA * e * pow(1.0 - vUv.y, 1.3)); }' }));
+/* ---- under the surface ---- */
+function pyUnderBuild(R) {
+  /* the ceiling of light: ripples lit by the flares, a hole of brightness overhead */
+  const c = R.ceil = new THREE.Mesh(new THREE.PlaneGeometry(90, 90, 1, 1).rotateX(Math.PI / 2), new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { t: { value: 0 }, c: { value: new THREE.Vector2() }, a: { value: 1 }, col: { value: new THREE.Color(0xffc890) } }, vertexShader: 'varying vec3 w; void main(){ vec4 p = modelMatrix * vec4(position,1.0); w = p.xyz; gl_Position = projectionMatrix * viewMatrix * p; }', fragmentShader: `uniform float t, a; uniform vec2 c; uniform vec3 col; varying vec3 w; float n(vec2 p){ return sin(p.x*1.3+t*1.1+sin(p.y*0.9-t*0.7)*1.6)*sin(p.y*1.7-t*0.9+sin(p.x*1.1+t*0.6)*1.4); }
+    void main(){ vec2 p = w.xz; float d = length(p - c); float r = n(p*0.55) * 0.6 + n(p*1.3 + 7.0) * 0.4; float s = pow(max(0.0, 1.0 - abs(r)), 7.0); vec3 k = vec3(0.012,0.05,0.062) + col * (s * 0.75 + 0.22) * exp(-d*d*0.011) * a + col * 0.10 * a * exp(-d*0.05); gl_FragColor = vec4(k, 1.0); }` })); c.position.set(0, PY.water - 0.04, 0); c.visible = false; c.frustumCulled = false; G.world.add(c);
+  /* shafts of light coming down through it */
+  const sm = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { a: { value: 1 } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }', fragmentShader: 'uniform float a; varying vec2 vUv; void main(){ float x = sin(vUv.x*3.1416); gl_FragColor = vec4(vec3(0.42,0.5,0.42) * a * 0.16 * x * x * vUv.y * vUv.y, 1.0); }' });
+  R.shafts = new THREE.Group(); for (let i = 0; i < 9; i++) { const q = new THREE.Mesh(new THREE.PlaneGeometry(rand(0.6, 2), 8), sm); q.position.set(rand(-6, 6), -4, rand(-6, 6)); q.rotation.set(0, rand(0, 3), rand(-0.12, 0.12)); R.shafts.add(q); } R.shafts.visible = false; G.world.add(R.shafts); (G.noAO = G.noAO || []).push(R.shafts, c); R.sm = sm;
+  /* the bed: silt, stones, weed, and a boat of ours that got here first */
+  R.bed = new THREE.Group(); R.bed.visible = false; G.world.add(R.bed); { const g = new THREE.PlaneGeometry(70, 70, 40, 40).rotateX(-Math.PI / 2), p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, Math.sin(p.getX(i) * 0.7) * 0.16 + Math.sin(p.getZ(i) * 0.9 + p.getX(i) * 0.3) * 0.14 + rand(-0.04, 0.04)); g.computeVertexNormals(); const q = new THREE.Mesh(g, mat('pySilt', { map: 'dirt', color: 0xb4bca8, rough: 1 })); q.receiveShadow = true; R.bed.add(q); const rk = mat('pyRock', { color: 0x4a514c, rough: 1 }), wd = mat('pyWeed', { color: 0x2f4a38, rough: 1, side: THREE.DoubleSide }), s = new THREE.Group(); for (let i = 0; i < 60; i++) mk(s, new THREE.DodecahedronGeometry(rand(0.12, 0.6), 0), rk, rand(-16, 16), rand(-0.1, 0.12), rand(-20, 10), rand(0, 3), rand(0, 3)); for (let i = 0; i < 90; i++) mk(s, new THREE.PlaneGeometry(0.07, rand(0.5, 1.5)), wd, rand(-12, 12), 0.5, rand(-16, 6), rand(-0.3, 0.3), rand(0, 3), rand(-0.3, 0.3)); mergeLocal(s); R.bed.add(s); { const h = pyRaftHull(), b = h.isObject3D ? h : h.g; b.rotation.set(0.12, 0.7, 0.5); b.position.set(4.6, 0.25, -3.5); R.bed.add(b); } }
+  /* what goes down with us: helmets, rifles, a pack, a paddle, a man of ours */
+  R.sink = new THREE.Group(); R.sink.visible = false; G.world.add(R.sink); R.junk = [];
+  const add = (o, x, y, z, v, w) => { o.position.set(x, y, z); R.sink.add(o); R.junk.push({ o, v, w: v3(rand(-w, w), rand(-w, w), rand(-w, w)) }); };
+  for (const [x, y, z] of [[-0.9, -1.8, -2.4], [1.5, -1.5, -3.4], [0.4, -2.2, -1.9]]) { const s = buildSoldierMesh('rok', { _tpl: true, unarmed: true }); const h = s.head; h.parent.remove(h); const only = new THREE.Group(); for (const c2 of h.children.slice()) if (c2.isMesh) { c2.geometry.computeBoundingBox(); if (c2.geometry.boundingBox.max.y > 0.24 || c2.geometry.boundingBox.min.y > 0.1) only.add(c2); } if (!only.children.length) only.add(...h.children.slice()); add(only, x, y, z, 0.42, 0.7); }
+  const gun = (x, y, z) => { const s = buildSoldierMesh('rok', { _tpl: true }); if (!s.gun) return; s.gun.parent.remove(s.gun); s.gun.position.set(0, 0, 0); const g = new THREE.Group(); g.add(s.gun); add(g, x, y, z, 0.75, 0.5); }; gun(-0.4, -2.6, -1.7); gun(2.1, -1.7, -2.6); { const g = new THREE.Group(); pyPaddle(g); add(g, -1.8, -1.2, -2.2, -0.02, 0.2); }
+  R.dead = dlFig('rok', null, { on: R.sink, at: [1.5, -3.2, -3.6], yaw: 2.2 }); R.dead.deck = false; R.dead.q = { rx: -0.9, hy: 0.95, tx: 0.25, hx: 0.5, lL: 0.35, kL: -0.6, lR: -0.1, kR: -0.8, sL: 0.2, sR: -0.2, rz: 0.3 }; Object.assign(R.dead.c, R.dead.q); R.dead.br = 0.4; R.dead.L = [-0.5, 0.55, -0.35]; R.dead.R = [0.48, 0.6, -0.3];
+}
+const PY_UNDER = { sky: [0x05171c, 0x05171c, 0x05171c], glow: 0x000000, fog: 0x07232a, fogD: 0.115, hemi: [0x9ac8c4, 0x0a2a30, 0.8], sun: [0xbfe0d0, 0.5], sunDir: [0.1, 1, 0.1], stars: false, night: true, exposure: 1.25, viewDist: 40, snow: 0 };
+/* a round into the water: its line of bubbles, fast and then stopped */
+function pyTrail(x, z, y1) {
+  const a = v3(x + rand(-0.6, 0.6), PY.water - 0.05, z - rand(2, 4)), b = v3(x, y1, z), n = 34; noiseBurst({ dur: 0.16, f: 2600, f2: 700, type: 'bandpass', q: 2.2, gain: 0.2, wet: 0.4 }); let u = 0; G.updaters.push((dt) => { const u0 = u; u = Math.min(1, u + dt / 0.11); for (let i = Math.floor(u0 * n); i < u * n; i++) { const k = i / n, p = a.clone().lerp(b, k); particle({ x: p.x, y: p.y, z: p.z, vx: rand(-0.05, 0.05), vy: rand(0.1, 0.35), vz: rand(-0.05, 0.05), life: rand(0.9, 1.9), size: 0.035 + 0.02 * k, size1: 0.09 + 0.06 * k, alpha: 0.75 * (1 - k * 0.6), color: [0.72, 0.86, 0.86], drag: 0.5 }); } return u >= 1; });
+}
+function pyBub(p, n, s = 1) { for (let i = 0; i < n; i++) particle({ x: p.x + rand(-0.4, 0.4) * s, y: p.y + rand(-0.4, 0.4) * s, z: p.z + rand(-0.4, 0.4) * s, vx: rand(-0.7, 0.7) * s, vy: rand(0.5, 2.2), vz: rand(-0.7, 0.7) * s, life: rand(0.8, 2.2), size: rand(0.02, 0.09), size1: rand(0.06, 0.22), alpha: 0.6, color: [0.74, 0.88, 0.88], drag: 0.8 }); }
+
+/* ================= the phase ================= */
+async function pyRiver(S) {
+  const R = G.pyR, B = R.boat, st = { ph: 0, low: 0, row: 1, up: 0 }, tok = G.token; pyBridgeShow(false); for (const k of ['park', 'lee', 'han']) if (S.sq[k]) S.sq[k].remove();
+  P.ride = { obj: B, off: [-0.5, 0.06, 0.86] }; P.crouchOn = true; P.locked = true; P.noFire = true; P.hideVM = true; P.yaw = 0; P.pitch = 0.02; P.yawLim = [0, 1.9]; P.bounds = null; P.god0 = P.god; G.hitMul = 0.25; for (const id of ['sniper']) if (P.weapons.includes(id)) S.take(id);
+  let sp = 0, want = 1.35, roll = 0, sunk = false, t = 0, lit = 0, mot = 0; const eng = makeLoop('engine'); eng.set(0, 0, 60); R.eng = eng;
+  /* the men on the bank: they are what fires on us, and what we fire on */
+  const men = []; for (const [x, k] of [[-46, 0], [46, 0], [-20, 1], [-8, 0], [7, 1], [19, 0], [-33, 1], [32, 1], [-60, 0], [60, 0]]) men.push(enemy(x + 0.8, -208.6, { tag: 'bank', hold: true, view: 30, kind: k ? 'heavy' : 'rifle', yaw: Math.PI, crouch: false }));
+  G.updaters.push((dt) => { if (G.token !== tok || R.off) return true; t += dt; if (sunk) return;
+    sp += clamp(want - sp, -1.2 * dt, 0.9 * dt); const pulse = st.row ? 1 + 0.22 * Math.sin((st.ph - 0.1) * TAU) : 1; B.position.z -= sp * pulse * dt; B.position.y = PY.water + 0.02 + Math.sin(t * 1.3) * 0.045 + mot * 0.05; roll = damp(roll, Math.sin(t * 0.9) * 0.035 + (st.kick || 0), 5, dt); B.rotation.z = roll; B.rotation.x = Math.sin(t * 1.3 + 0.6) * 0.018 + mot * 0.05; B.rotation.y = Math.sin(t * 0.33) * 0.03; st.kick = damp(st.kick || 0, 0, 2, dt);
+    if (st.row) st.ph = (st.ph + dt / (want > 1.6 ? 1.1 : 1.9)) % 1; B.updateMatrixWorld(true); for (const f of R.crew) pyRow(B, f, dt, f.st || st); { const f = R.helm; f.q.tx = -0.15 - st.low * 0.5; f.q.hx = st.low * 0.3; dlPose(f, dt); }
+    for (const b of R.boats) { if (!b.on) continue; b.m.position.z -= sp * b.v * dt; b.z = b.m.position.z; b.m.position.y = PY.water + 0.02 + Math.sin(t * 1.2 + b.ph) * 0.05; b.m.rotation.set(Math.sin(t * 1.1 + b.ph) * 0.02 + mot * 0.05, Math.sin(t * 0.3 + b.ph) * 0.05, Math.sin(t * 0.8 + b.ph) * 0.04); if (mot > 0.3 && Math.random() < 0.35 && Math.abs(b.x) < 60) particle({ x: b.x + rand(-0.6, 0.6), y: PY.water + 0.1, z: b.z + 2.7, vx: rand(-0.7, 0.7), vy: rand(0.6, 1.6), vz: rand(0.5, 2), life: 0.8, size: 0.25, size1: 0.9, alpha: 0.35, color: [0.7, 0.76, 0.8], grav: 4 }); }
+    if (mot > 0.3) { for (let i = 0; i < 2; i++) particle({ x: B.position.x + rand(-1.1, 1.1), y: PY.water + 0.1, z: B.position.z + rand(-2.6, 2.8), vx: rand(-1.6, 1.6), vy: rand(0.4, 1.6), vz: rand(0.5, 2.5), life: 0.7, size: 0.12, size1: 0.6, alpha: 0.35, color: [0.7, 0.76, 0.8], grav: 5 }); } eng.set(mot * 0.32, 0, 60 + sp * 8);
+    for (const L of R.lamps) { if (!L.on) continue; const op = men.find((m) => m.alive && Math.abs(m.pos.x - L.x) < 3); if (!op) { if (L.p < 0.9) { L.p += dt * 0.6; L.h.rotation.x = -L.p; } L.gl.position.y = 2.75; continue; } const tx = lerp(Math.sin(t * 0.42 + L.ph) * 55, B.position.x + Math.sin(t * 0.8 + L.ph) * 4, clamp(lit - 0.4, 0, 1) * 0.8), tz = lerp(-90 + Math.sin(t * 0.27 + L.ph * 2) * 40, B.position.z + 4, clamp(lit - 0.4, 0, 1) * 0.8), yw = Math.atan2(tx - L.x, tz + 209); L.yaw = damp(L.yaw, yw, 2, dt); L.h.rotation.y = L.yaw; L.h.rotation.x = Math.atan2(3.6, Math.hypot(tx - L.x, tz + 209)); }
+  });
+  $('fade').style.opacity = 1; await S.black(['2032년 4월 3일 04시 10분', '평양 · 대동강 남쪽'], 2.8); S.fade(0, 2.6);
+  const env0 = { ...G.env }, hush = S.every(1.9, () => { if (lit) return true; tone({ dur: 0.35, f: rand(170, 230), f2: 120, gain: 0.03, wet: 0.2 }); }); void hush;
+  S.obj('대동강 도하'); await S.wait(2.2); await S.say('박도현 중위', '노만 저어라. 강 가운데까지 모터 걸지 마.', { dur: 2.8 }); await S.wait(2.6);
+  R.crew[1].over = (f) => { f.q.hh = 0.55; }; await S.say('리선우 병장', '…저 불빛 옆이 대동문입네다. 소학교 때 저기서 사진 찍었습네다.', { dur: 3.6 }); await S.wait(1.2); R.crew[1].over = null; await S.say('한지운 하사', '오늘은 저쪽에서 우릴 찍겠네.', { dur: 2.2 }); await S.wait(2.4);
+  /* one goes up, and every face on the river is white */
+  st.row = 0; S.sayBg('박도현 중위', '…노 멈춰.', { dur: 1.2 }); want = 0.8; await S.wait(1.5);
+  const flares = [], flare = (x, z, T = 30) => { const g = glow(x, 6, z, 0xfff2d0, 9); let u = 0, y = 4; SFX.whistle(v3(x, 2, z)); flares.push(g); G.updaters.push((dt) => { if (G.token !== tok || !g.parent) return true; u += dt; if (u < 1.5) { y = lerp(4, 74, Math.sin(u / 1.5 * Math.PI / 2)); } else y -= dt * 1.7; const w = u > 1.5 ? 1 + Math.sin(u * 19) * 0.05 + Math.sin(u * 7.3) * 0.05 : 0.35; g.position.set(x + Math.sin(u * 0.5) * 3, y, z); g.scale.setScalar(20 * w); if (Math.random() < 0.6) particle({ x: g.position.x, y: y + 0.8, z, vy: 0.7, life: 3.4, size: 0.8, size1: 2.8, alpha: 0.24, color: [0.85, 0.85, 0.8] }); if (u > T) { G.world.remove(g); return true; } }); };
+  flare(-14, -112, 34); await S.wait(1.5); SFX.explosion(v3(-14, 70, -112), 0.4); const lift = (k) => { hemi.intensity = lerp(G.hemiBase, G.hemiBase * 2.0, k); sun.intensity = lerp(env0.sun[1], 1.5, k); sun.color.set(0xa8b8e0).lerp(new THREE.Color(0xfff0d0), k); }; await S.tween(0.35, (k) => { lit = k * 0.4; lift(k); });
+  R.crew[2].over = (f) => { f.q.hx = 0.6; }; st.up = 0.35; await S.wait(1.6); S.sayBg('한지운 하사', '…아, 씨.', { dur: 1.0 }); await S.wait(0.9);
+  for (const L of R.lamps) { L.on = true; L.beam.visible = L.lens.visible = L.gl.visible = true; SFX.metal(v3(L.x, 2, -209)); await S.wait(0.35); }
+  /* and then everything they have */
+  let fire = 1; const guns = [[-46, 3], [-22, 2.2], [-2, 2.6], [24, 2.2], [46, 3], [-70, 9], [66, 11]]; const mg = S.every(0.045, () => { if (R.off) return true; if (!fire) return; const g = pick(guns), a = v3(g[0], g[1], -210), n = Math.random(), T = n < 0.4 ? B.position : pick(R.boats).m.position, b = v3(T.x + rand(-5, 5), rand(-1.1, 1.6), T.z + rand(-9, 11)); tracer(a, b, [0.5, 1, 0.45], 430); if (Math.random() < 0.6) FX.splash(v3(b.x, PY.water, b.z), rand(0.12, 0.3)); if (Math.random() < 0.3) SFX.shot('mg', a); if (n < 0.1) SFX.crack(rand(-0.8, 0.8)); });
+  S.radio('박도현 중위', '들켰다! 모터 걸어! 전속!', { dur: 1.8 }); st.up = 0; for (const f of R.crew) f.over = null; S.tween(0.5, (k) => { st.low = k; }); noiseBurst({ dur: 0.5, f: 300, f2: 700, gain: 0.5 }); await S.wait(0.7); await S.tween(0.6, (k) => { mot = k; }); want = 4.1; S.tween(3, (k) => { lit = 0.4 + k * 0.6; });
+  P.hideVM = false; P.noFire = false; S.hint('보트 위에서 쏠 수 있어요 · 탐조등 병사를 쏘면 불빛이 하늘로 돌아가요', 6); S.obj('강둑의 탐조등과 기관총을 쏴라');
+  const shells = S.every(0.55, () => { if (R.off) return true; if (Math.random() < 0.75) pyGeyser(B.position.x + pick([-1, 1]) * rand(8, 60), B.position.z + rand(-45, 14), rand(0.7, 1.1)); });
+  S.later(5, () => flare(26, -150, 40)); S.later(17, () => flare(-20, -178, 40));
+  /* they go one after another, whoever they are */
+  const lose = (i, line) => { const b = R.boats[i]; if (!b.on) return; pyGeyser(b.x, b.z, 1.7); explode(v3(b.x, 0, b.z), { noPlayer: true, noAlly: true, size: 2.2, dmg: 0, vdmg: 0 }); S.later(0.16, () => { b.on = false; S.tween(2.6, (k) => { b.m.rotation.z = 2.7 * smooth(Math.min(1, k * 2)) * (i % 2 ? 1 : -1); b.m.position.y = PY.water + Math.sin(Math.min(1, k * 2.5) * Math.PI) * 1.4 - k * 1.5; }).then(() => { b.m.visible = false; }); for (let q = 0; q < 14; q++) particle({ x: b.x, y: 0.4, z: b.z, vx: rand(-6, 6), vy: rand(5, 13), vz: rand(-6, 6), life: rand(1.2, 2.2), size: rand(0.1, 0.32), color: [0.1, 0.11, 0.11], grav: 12 }); }); if (line) S.later(0.8, () => S.sayBg(line[0], line[1], { dur: line[2] || 1.8 })); };
+  const at = (z) => S.until(() => B.position.z < z);
+  await at(-34); lose(6); await at(-46); lose(3, ['리선우 병장', '오른쪽 보트 맞았습네다!']); await at(-60); lose(4); await at(-68); lose(8); await at(-80); lose(5, ['한지운 하사', '하나씩 찍고 있어! 다음은 우리야!']);
+  await at(-94); lose(0); st.kick = 0.22; await at(-102); S.sayBg('박도현 중위', '거의 다 왔다! 머리 숙이고 꽉 잡아!', { dur: 2 }); await at(-116); lose(2); await at(-127); lose(1); st.kick = -0.3; S.sayBg('리선우 병장', '…다 어디 갔습네까.', { dur: 1.5 });
+  await at(PYR.hit + 4); { const x = B.position.x + 1.6; fwWhistle(v3(x, 0, B.position.z), 0.9); S.sayBg('박도현 중위', '뛰어내려!', { dur: 0.8 }); await S.wait(0.75); }
+  P.yawLim = null; P.noFire = true; await pySink(S, { B, lift, env0, stop: () => { fire = 0; S.stop(shells); S.stop(mg); eng.stop(); for (const g of flares) G.world.remove(g); for (const L of R.lamps) { L.beam.visible = L.lens.visible = L.gl.visible = false; } sunk = true; } }); for (const m of men) if (m.alive) m.remove();
+}
+/* our own: the flash, over, and under */
+async function pySink(S, X) {
+  const R = G.pyR, B = X.B, E = new THREE.Group(), tok = G.token; G.world.add(E); P.hideVM = true; P.locked = true;
+  pyGeyser(B.position.x + 1.7, B.position.z - 0.4, 2); flashLight(B.position.clone().setY(1), 0xffe0b0, 260, 60, 0.2); G.shake = 1.5; S.white && S.white(0.2); SFX.ring && SFX.ring(7); const y0 = P.yaw;
+  { const z = B.position.z, off = P.ride.off.slice(); X.stop(); await S.tween(0.55, (k) => { B.rotation.z = 1.9 * k; B.position.y = PY.water + Math.sin(k * Math.PI) * 0.9; P.ride.off = [lerp(off[0], -0.9, k), lerp(off[1], -0.5 + 1.1 * Math.sin(k * 2.2), k), off[2]]; P.roll = 0.9 * k; P.pitch = lerp(P.pitch, 0.5, k * 0.2); P.yaw = y0 + 0.5 * k; void z; }, (k) => k); }
+  E.position.set(B.position.x - 1.2, PY.water - 1.4, B.position.z); P.ride = { obj: E, off: [0, 0, 0] }; const base = B.position.clone();
+  /* in: white, then green-black */
+  S.env(PY_UNDER); duckSfx(0.1, 0.1); stars.visible = false; G.waterY = -999; G.pyWater.visible = false; R.ceil.visible = R.shafts.visible = R.sink.visible = R.bed.visible = true; R.bed.position.set(base.x, -8.05, base.z - 4); R.ceil.material.uniforms.c.value.set(base.x + 2, base.z - 3); R.shafts.position.set(base.x, 0, base.z - 3); R.sink.position.set(base.x - 1.2, 0, base.z - 1); B.position.set(base.x + 1.4, PY.water - 0.35, base.z - 2.6); B.rotation.set(0.25, 0.5, 2.75); for (const f of R.crew) { f.m.root.visible = false; f.pad.visible = false; } R.helm.m.root.visible = false;
+  noiseBurst({ dur: 1.6, f: 500, f2: 120, gain: 0.9, wet: 0.5, brown: true }); let depth = 1.4, vy = -1.6, t = 0, up = false, drift = 0, hb = 0, air = 0; for (let i = 0; i < 5; i++) S.later(i * 0.12, () => pyBub(camera.position.clone(), 44, 1.6)); scrFx(5, 0.7, 1.1, 0.05); S.later(0.3, () => scrFx(1.6, 0.85, 1, 1.4));
+  const hum = S.every(0.9, () => { if (R.dry) return true; hb++; tone({ dur: 0.16, f: 58, f2: 40, gain: 0.5, wet: 0.02 }); S.later(0.2, () => tone({ dur: 0.14, f: 50, f2: 36, gain: 0.36, wet: 0.02 })); }); void hum;
+  const rounds = S.every(0.16, () => { if (R.dry) return true; if (Math.random() < 0.62) { const f = rand(1.6, 6), a = P.yaw + rand(-0.9, 0.9); pyTrail(P.pos.x - Math.sin(a) * f, P.pos.z - Math.cos(a) * f, PY.water - rand(1.6, 4.4)); } }); void rounds;
+  G.updaters.push((dt) => { if (G.token !== tok || R.dry) return true; t += dt; const u = R.ceil.material.uniforms; u.t.value = t * 1.4; u.a.value = 0.8 + 0.2 * Math.sin(t * 6) * Math.sin(t * 2.3) + (R.flash || 0); R.flash = damp(R.flash || 0, 0, 5, dt); R.sm.uniforms.a.value = u.a.value; R.shafts.position.x = E.position.x; R.shafts.position.z = E.position.z - 3; R.ceil.position.x = E.position.x; R.ceil.position.z = E.position.z; u.c.value.lerp(new THREE.Vector2(E.position.x + 0.5, E.position.z - 4), dt * 0.4);
+    depth -= vy * dt; if (!up) vy = damp(vy, -0.34, 1.6, dt); E.position.y = PY.water - depth - 0.6; E.position.z -= drift * dt; P.roll = (P.roll || 0) * (1 - dt * 1.2) + Math.sin(t * 0.7) * 0.09 * dt * 2; air -= dt; if (air < 0) { air = rand(0.9, 1.7); pyBub(camera.position.clone().add(v3(-Math.sin(P.yaw) * 0.35, -0.25, -Math.cos(P.yaw) * 0.35)), 9, 0.3); noiseBurst({ dur: 0.4, f: 420, f2: 800, type: 'bandpass', q: 4, gain: 0.12 }); }
+    for (let i = 0; i < 2; i++) { const p = camera.position; particle({ x: p.x + rand(-3, 3), y: p.y + rand(-2, 2), z: p.z + rand(-5, 0), vx: 0.05, vy: rand(-0.06, 0.02), vz: rand(-0.05, 0.05), life: rand(2, 4), size: rand(0.008, 0.022), alpha: 0.5, color: [0.5, 0.58, 0.5] }); } for (const j of R.junk) { if (j.o.position.y < -7.95) { j.o.position.y = -7.95; j.w.multiplyScalar(0); continue; } j.o.position.y -= j.v * dt; j.o.rotation.x += j.w.x * dt; j.o.rotation.y += j.w.y * dt; j.o.rotation.z += j.w.z * dt; if (Math.random() < 0.06) pyBub(j.o.getWorldPosition(v3()), 1, 0.2); } R.dead.p.y -= 0.24 * dt; R.dead.yaw += 0.1 * dt; R.dead.c.rz += 0.03 * dt; dlPose(R.dead, dt); B.position.y -= 0.1 * dt; B.rotation.x += 0.02 * dt; B.rotation.z += 0.05 * dt; if (Math.random() < 0.2) pyBub(B.position.clone().add(v3(rand(-1, 1), 0, rand(-2, 2))), 2, 0.4); });
+  handsSet('floor'); HANDS.k = 0.1; S.obj(null); { const p0 = P.pitch, yw = P.yaw; await S.tween(2.6, (k) => { P.pitch = lerp(p0, 0.62, k); P.yaw = yw + angDiff(yw, 0.1) * k; }); }
+  await S.wait(1.5); R.flash = 1.2; tone({ dur: 1, f: 60, f2: 30, gain: 0.9, wet: 0.4 }); G.shake = 0.5; await fwLook(S, 0.1, -0.12, 1.6); await S.wait(1.2);
+  /* the pack has us */
+  S.obj('군장을 풀어라'); S.hint('<kbd>F</kbd> 연타 — 군장 버클 풀기', 5); handsSet('grapple'); HANDS.strain = 1; fwLook(S, 0.05, -0.55, 0.9); await dlMash(S, 'KeyF', 11, 14, 0.12, (u, e) => { HANDS.k = u; if (e) { noiseBurst({ dur: 0.06, f: 1800, gain: 0.25 }); G.shake = Math.max(G.shake, 0.08); } scrFx(1.6 + (1 - u), 0.7, 0.85, 0.1); }); SFX.click(); pyBub(P.pos.clone().add(v3(0, 1, 0)), 40, 0.8); HANDS.strain = 0;
+  { const g = new THREE.Group(), c = mat('pyPack', { color: 0x4b5238, rough: 1 }); mk(g, sboxG(0.4, 0.5, 0.24), c, 0, 0, 0); mk(g, sboxG(0.3, 0.2, 0.12), c, 0, -0.05, 0.16); mergeLocal(g); g.position.set(E.position.x + 0.1, E.position.y + 0.9, E.position.z - 0.8); G.world.add(g); let v = 0.2; G.updaters.push((dt) => { if (R.dry) { G.world.remove(g); return true; } v = Math.min(1.1, v + dt * 0.8); g.position.y -= v * dt; g.rotation.x += 0.5 * dt; g.rotation.z += 0.3 * dt; }); }
+  await S.wait(0.7); S.obj('수면으로 올라가라'); S.hint('<kbd>Space</kbd> 길게 — 헤엄쳐 올라가기', 5); handsSet('swim'); fwLook(S, 0, 0.75, 1.0); up = true; const d0 = depth; let stroke = 0; drift = (E.position.z - PYR.up) / 6.4;
+  await dlHoldKey(S, 'Space', 6.2, (u, dt) => { const v = lerp(d0, 0.35, smooth(u)); vy = 0; depth = v; stroke += dt * 0.8; HANDS.k = stroke; scrFx(1.6 + u * 2.4, lerp(0.8, 0.45, u), lerp(1, 0.75, u), 0.1); if (Math.random() < 0.3) pyBub(camera.position.clone().add(v3(rand(-0.5, 0.5), -0.3, -0.5)), 2, 0.4); if (E.position.z < PYR.up) drift = 0; });
+  /* air */
+  R.dry = true; const p = v3(-1.5, 0, PYR.up); B.visible = false; R.ceil.visible = R.shafts.visible = R.sink.visible = R.bed.visible = false; G.pyWater.visible = true; G.waterY = PY.water; S.env({ ...PY_GREY, fogD: 0.0085 }); scrFx(4, 0.8, 1.5, 0.02); scrFx(0, 1, 1, 1.6); duckSfx(1, 0.6); dlGasp(1.6, true); S.later(0.7, () => dlGasp(1.2, false)); S.later(1.4, () => dlGasp(1.3, true)); G.shake = 0.5; for (let i = 0; i < 30; i++) particle({ x: p.x + rand(-0.8, 0.8), y: PY.water, z: p.z - rand(0, 1.2), vx: rand(-2, 2), vy: rand(1, 4), vz: rand(-2, 1), life: 0.8, size: 0.08, size1: 0.2, alpha: 0.7, color: [0.75, 0.82, 0.86], grav: 9 });
+  P.roll = 0; for (const f of R.crew) f.m.root.visible = false; E.position.set(p.x, PY.water - 1.35, p.z); P.pitch = 0.2; P.yaw = 0; G.pyE = { E, tok }; R.off = true;
+}
+/* ================= the steps and the bank ================= */
+const PYQ = [[-46, -207.4, 0], [-44.6, -207.6, 1], [0.4, -207.2, 1], [-0.9, -207.4, 0], [45, -207.6, 1], [46.4, -207.4, 0], [-13, -198.8, 0], [-11, -198.8, 0], [-1.5, -198.8, 1], [1, -198.8, 0], [11, -198.8, 0], [13.4, -198.8, 1], [24, -198.8, 0], [-25, -198.8, 1], [-36, -198.8, 0], [36, -198.8, 0], [-6, -213.5, 0], [7, -214.5, 0], [-19, -212, 0], [20, -213, 0]];
+async function pyBank(S) {
+  const from = G.pyE && G.pyE.tok === G.token ? G.pyE.E : null, y = (z) => floorAt(-1.5, z, 0.9); if (!from) S.env({ ...PY_GREY, fogD: 0.0085 }); pyBridgeShow(false); G.waterY = PY.water; G.pyR.boat.visible = false; for (const b of G.pyR.boats) b.m.visible = b.m.visible && b.on && !!from; P.bounds = [-64, -226, 64, -178]; G.hitMul = 0.6;
+  /* who has made it: ours at the top of the steps, others in the water's edge */
+  squad(S, [{ key: 'park', name: '박도현 중위', x: -0.2, z: -184.4 }, { key: 'lee', name: '리선우 병장', x: -2.7, z: -183.4 }, { key: 'han', name: '한지운 하사', x: 1.4, z: -183.6 }]); const A = S.sq, men = []; for (const k in A) { A[k].hold = true; A[k].noShoot = true; A[k].wantCrouch = true; }
+  for (const [x, z] of [[-9, -183.8], [-12, -183.4], [8, -183.8], [11.6, -183.4], [15, -184], [-17, -183.9]]) { const a = ally(x, z, { hp: 260 }); a.hold = true; a.noShoot = true; a.wantCrouch = true; men.push(a); } G.pyMen = men;
+  const foes = PYQ.map(([x, z, h], i) => enemy(x, z, { tag: 'quay', hold: true, view: 60, kind: h ? 'heavy' : 'rifle', yaw: Math.PI, crouch: i % 3 === 0 }));
+  /* the fire goes over our heads: the edge of the bank is between us and them */
+  let over = true; const mg = S.every(0.07, () => { if (!over) return true; const x = P.pos.x + rand(-12, 12), a = v3(pick([-46, 0, 46, -13, 12]), 2.2, -205); tracer(a, v3(x, rand(1.5, 2.6), -160), [0.5, 1, 0.45], 420); if (Math.random() < 0.3) { const p = v3(x, 1.02, -187 + rand(-0.4, 0.4)); FX.sparks && FX.sparks(p, v3(0, 1, 0), 4); SFX.impact(p); } if (Math.random() < 0.35) SFX.shot('mg', a); });
+  P.locked = true; P.noFire = true; P.hideVM = true; P.weapons.includes('rifle') && S.take('rifle');
+  if (from) { /* two pulls through the last of it, his hand, and the stone under us */
+    handsSet('swim'); S.obj('돌계단으로'); S.tween(3.4, (k) => { HANDS.k = k * 2.2; }); const L = A.lee; L.puppet = (a, dt) => { a.pos.set(-2.3, floorAt(-2.3, -181.8, 0.4), -181.8); a.lastPos.copy(a.pos); a.yaw = Math.PI + 0.35; a.m.root.position.copy(a.pos); a.m.root.rotation.set(0, a.yaw, 0); poseSoldier(a.m, { moving: false, speed: 0, crouch: 1, aim: 0, walk: 0, pitch: -0.5 }, dt); a.m.torso.rotation.x = -0.75; a.m.root.updateMatrixWorld(true); const h = camera.position.clone().add(v3(0.1, -0.15, -0.5)); if (h.distanceTo(a.pos) < 2.6) armIK(a.m.armL, a.m.elL, a.m.torso.worldToLocal(h), -1); };
+    await S.tween(3.2, (k) => { from.position.z = lerp(PYR.up, -180.2, k); from.position.y = PY.water - 1.35 + Math.sin(k * 9) * 0.05 + k * 0.1; P.pitch = lerp(0.2, 0.12, k); P.yaw = lerp(0, 0.15, k); }, (k) => k); S.sayBg('리선우 병장', '한준아! 손! 손 잡으라우!', { dur: 1.8 }); handsSet('reach'); await S.tween(0.45, (k) => { HANDS.k = k; }); SFX.melee && SFX.melee(); G.shake = Math.max(G.shake, 0.2);
+    const z1 = -182.4; await S.tween(1.5, (k) => { from.position.z = lerp(-180.2, z1, k); from.position.y = lerp(PY.water - 1.25, y(z1) - 0.0, smooth(k)); P.crouchOn = true; }); L.puppet = null; L.m.root.rotation.set(0, L.yaw, 0); handsSet('floor'); HANDS.k = 0.4; dlGasp(1.5, false); fwLook(S, -0.2, -0.35, 0.7); await S.wait(0.8); P.ride = null; setPlayer(-1.5, z1, P.yaw); G.world.remove(from); G.pyE = null; }
+  else { setPlayer(-1.5, -182.4, 0); P.crouchOn = true; }
+  P.crouchOn = true; await S.wait(0.4); S.radio('박도현 중위', '몇 명이냐. …몇 명 올라왔어.', { dur: 2.2 }); await S.wait(2.3); S.sayBg('한지운 하사', '우리 보트 넷에, 옆 보트에서 여섯입니다. 나머지는… 없습니다.', { dur: 3.2 }); handsSet(null); P.locked = false; P.hideVM = false; P.noFire = false;
+  /* our rifle is on the bottom of the river. There is another lying on the steps */
+  const gx = 0.4, gz = -183.5, gy = floorAt(gx, gz, 0.6), g = weaponLying('rifle'); g.position.set(gx, gy + 0.05, gz); g.rotation.set(0, 0.7, Math.PI / 2); G.world.add(g); S.obj('계단에 떨어진 소총을 주워라'); await S.use(v3(gx, gy + 0.2, gz), '소총 줍기', 2.6); G.world.remove(g); S.give('rifle'); P.crouchOn = true;
+  await S.wait(0.6); await S.say('박도현 중위', '수류탄. 셋에 같이 던지고 올라간다.', { dur: 2.2 }); S.obj('수류탄과 함께 강둑으로 뛰어올라라'); S.sayBg('박도현 중위', '하나. 둘.', { dur: 1.3 }); await S.wait(1.4); S.sayBg('박도현 중위', '셋!', { dur: 0.7 });
+  const thr = [A.park, A.han, A.lee, ...men.slice(0, 5)]; for (const [i, a] of thr.entries()) S.later(0.1 + i * 0.06, () => { soldierAct(a, 'throw'); const p = a.pos.clone().add(v3(0, 1.7, 0)), x = clamp(a.pos.x + rand(-3, 3), -16, 16), q = v3(x, 1, -199.4 + rand(-0.6, 0.6)), T = 1.25; let u = 0; const n = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), MT.dark()); G.world.add(n); G.updaters.push((dt) => { u += dt / T; n.position.lerpVectors(p, q, Math.min(1, u)); n.position.y += Math.sin(Math.min(1, u) * Math.PI) * 3.2; if (u < 1.25) return; G.world.remove(n); explode(q, { noPlayer: true, noAlly: true, size: 1.6, radius: 4.5, dmg: 260, vdmg: 0 }); G.shake = Math.max(G.shake, 0.4); return true; }); });
+  await S.wait(1.75); over = false; P.crouchOn = false; S.sayBg('박도현 중위', '올라가! 올라가!', { dur: 1.2 }); for (const k in A) { A[k].noShoot = false; A[k].hold = false; } for (const a of men) { a.noShoot = false; }
+  const up = [[A.park, -1.2, -196.4], [A.lee, -5.4, -196.6], [A.han, 4.2, -196.5], ...men.map((m, i) => [m, m.pos.x * 0.95, -196.4 - (i % 2) * 0.3])]; up.forEach(([a, x, z], i) => S.later(0.1 + i * 0.16, () => { a.hold = false; S.route(a, [[a.pos.x, -190, { run: true }], [x, z, { run: true }]]).then(() => { a.hold = true; a.wantCrouch = true; }); }));
+  S.obj('모래주머니 진지를 뺏어라', v3(0, 1.6, -198)); const pr = S.pressure({ from: [[-60, -250], [60, -250], [0, -262]], to: () => [rand(-30, 30), rand(-222, -210)], tag: 'quay', max: 9, every: 2.6, heavy: 0.15, view: 90 });
+  await S.until(() => P.pos.z < -193); S.obj('강둑 진지를 정리하라'); const t0 = G.time; S.later(7, () => S.sayBg('한지운 하사', '한 놈도 강 쪽으로 못 보게 해!', { dur: 1.8 }));
+  await S.until(() => aliveEnemies('quay').length <= 5 || G.time - t0 > 42); pr.stop(); for (const e of aliveEnemies('quay')) { S.later(rand(0.4, 3.2), () => { if (e.alive) { tracer(e.pos.clone().add(v3(rand(-3, 3), 1.2, 18)), e.chest(v3()), [1, 0.7, 0.3], 420); e.hurt(999, null); } }); } await S.wait(2.6); G.objPos = null; S.obj(null);
+  await S.say('박도현 중위', '강둑 확보. …공병, 다리 놔라.', { dur: 2.4 }); S.radio('공병대', '수신. 부교 연결한다. 20분.', { dur: 2 }); await S.wait(1.6); await S.fade(1, 1.4); for (const a of G.actors.slice()) if (a.team === 'enemy') a.remove();
+}
+/* a gun lying about, from the soldiers' own */
+function weaponLying() { if (G.pyGun) return G.pyGun; /* the one made on the loading screen */ const s = buildSoldierMesh('rok', { _tpl: true }), g = new THREE.Group(), n = s.gun; n.parent.remove(n); n.position.set(0, 0, 0.1); n.rotation.set(0, 0, 0); n.visible = true; g.add(n); g.traverse((o) => { if (o.isMesh) o.castShadow = true; }); return G.pyGun = g; }
+/* ================= the armour comes over: seen from the bank, close ================= */
+async function pyCross(S) {
+  P.bounds = [-60, -226, 80, -186]; P.locked = false; P.hideVM = false; pyBridgeShow(true); S.env(PY_GREY); setPlayer(48.5, -194.5, -2.1); const A = S.sq; for (const [k, x, z] of [['park', 51.5, -196.5], ['lee', 46.6, -196.8], ['han', 50, -199]]) { const a = A[k]; if (!a) continue; a.puppet = null; a.route = a.goTo = a.goal = a.follow = null; a.pos.set(x, 0.84, z); a.lastPos.copy(a.pos); a.home = a.pos.clone(); a.hold = true; a.wantCrouch = k === 'lee'; a.yaw = -1.9; a.o.yaw = -1.9; }
+  for (const [i, a] of (G.pyMen || []).entries()) if (a.alive) { a.pos.set(40 - i * 3, 0.84, -196 - (i % 2) * 2); a.lastPos.copy(a.pos); a.home = a.pos.clone(); a.hold = true; }
+  await S.black(['04시 50분'], 1.4); const tk = []; for (let i = 0; i < 6; i++) { const ty = i % 3 === 2 ? 'k808' : 'k2', T = pyTk(S, ty, PY.pont, -98 + i * 25, 0, { yFn: pyDeck, path: [[PY.pont, -194], [PY.pont - 5, -203], [PY.pont - 16, -206.5], [6, -207]], v: 5.2 }); tk.push(T); G.pyBr.load.push(T.v); } S.fade(0, 1.8); S.obj(null);
+  for (const [x, z] of [[PY.pont - 6.2, -191.5], [PY.pont + 6.4, -190.5]]) { const f = dlFig('rok', null, { at: [x, 0.84, z], yaw: Math.PI + (x > PY.pont ? 0.3 : -0.3), gun: false }); f.deck = false; f.hands = 7; const s = x > PY.pont ? 1 : -1; f.wand = G.time; S.every(0.016, () => { if (!f.m.root.parent || G.phaseI !== 1) { G.world.remove(f.m.root); return true; } const u = 0.5 + 0.5 * Math.sin(G.time * 3.1 + s); f.L = [-0.34, 0.5 + 0.35 * u, -0.38]; f.R = [0.34, 0.5 + 0.35 * u, -0.38]; f.look = () => v3(PY.pont, 1.5, -170); dlPose(f, 0.016); }); }
+  S.radio('공병대', '부교 이상 무. 한 대씩 넘긴다, 간격 유지!', { dur: 2.6 }); await S.wait(3.2); await S.say('리선우 병장', '…K2가 대동강을 건넙네다. 살다 살다 이런 걸 다 봅네다.', { dur: 3.2 }); await S.wait(1.6); await S.say('박도현 중위', '감탄은 역에서 해라. 전차 따라 대로로 들어간다.', { dur: 2.6 }); await S.wait(1.4); await S.fade(1, 1.2); for (const T of tk) T.v.remove(); G.pyBr.load.length = 0; for (const a of G.pyMen || []) a.remove(); G.pyMen = null;
+}
+/* a vehicle of ours driven by hand along points: turns only as it rolls, leans on its springs, its turret slewed, its gun fired */
+function pyTk(S, ty, x, z, yaw, o = {}) {
+  const v = ty === 'k808' ? S.allyBMP(x, z, yaw, { k808: true, invuln: true, speed: 0, sam: false, rpg: false }) : new Vehicle('tank', x, z, { team: o.team || 'ally', armed: false, invuln: true, speed: 0, yaw, yieldPeople: false, sway: false }); if (ty === 'k808' && !v.m.far) vehFar(v.m, 'k808'); v.armed = false; v.o.armed = false; v.path = null; v.unoverlap = v.unwall = () => {}; v.pose = true; v.o.noDetour = true; const yF = o.yFn || ((a, b) => G.groundAt(a, b)); v.o.yFn = yF;
+  const K = { v, yaw, sp: o.sp ?? 0, vmax: o.v ?? 4, path: (o.path || []).slice(), kick: 0, tto: 0, ty: 0, p: 0, r: 0, seed: rand(0, 6), stop: false }, r = v.m.root; r.rotation.order = 'YXZ';
+  const put = (dt) => { const f = v3(-Math.sin(K.yaw), 0, -Math.cos(K.yaw)), a = yF(v.pos.x + f.x * 2.5, v.pos.z + f.z * 2.5), b = yF(v.pos.x - f.x * 2.5, v.pos.z - f.z * 2.5), c = yF(v.pos.x - f.z * 1.5, v.pos.z + f.x * 1.5), d = yF(v.pos.x + f.z * 1.5, v.pos.z - f.x * 1.5); v.pos.y = (a + b) / 2; v.yaw = K.yaw; v.cs = K.sp; K.p = damp(K.p, Math.atan2(a - b, 5) + (K.acc || 0) * 0.018 + (K.kick > 0.3 ? 0.035 : 0), 7, dt); K.r = damp(K.r, Math.atan2(d - c, 3), 6, dt); r.position.copy(v.pos); r.position.y += Math.sin(G.time * 31 + K.seed) * 0.01 * Math.min(1, K.sp); r.rotation.set(K.p, K.yaw, K.r + Math.sin(G.time * 17 + K.seed) * 0.0025 * Math.min(1, K.sp)); v.syncCol(); };
+  G.updaters.push((dt) => { if (!r.parent) return true; if (!v.alive) return true; if (K.off) return; const m = v.m; if (m.turret) { K.ty += clamp(angDiff(K.ty, K.tto), -0.75 * dt, 0.75 * dt); m.turret.rotation.y = K.ty; } K.kick = Math.max(0, K.kick - dt); if (m.tube) m.tube.position.z = 0.42 * smooth(clamp(K.kick / 0.5, 0, 1));
+    const q = K.path[0]; let want = 0; if (q && !K.stop) { const dx = q[0] - v.pos.x, dz = q[1] - v.pos.z, d = Math.hypot(dx, dz), yw = Math.atan2(-dx, -dz), last = K.path.length === 1; if (d < (last ? 0.5 : 2.2)) { K.path.shift(); if (last && K.done) K.done(); } else { const e = angDiff(K.yaw, yw); want = Math.min(K.vmax, last ? Math.sqrt(2 * 1.4 * Math.max(0, d - 0.3)) : 99) * clamp(1.25 - Math.abs(e) * 1.1, 0.25, 1); K.yaw += clamp(e, -1, 1) * Math.min(1, K.sp * 0.28) * dt * 1.6; } }
+    const s0 = K.sp; K.sp += clamp(want - K.sp, -2.6 * dt, 1.3 * dt); K.acc = damp(K.acc || 0, (K.sp - s0) / Math.max(dt, 0.001), 5, dt); v.pos.x -= Math.sin(K.yaw) * K.sp * dt; v.pos.z -= Math.cos(K.yaw) * K.sp * dt; put(dt); if (K.sp > 1 && Math.random() < 0.22 && v.pos.distanceTo(P.pos) < 60) FX.dust(v.pos.clone().add(v3(Math.sin(K.yaw) * 3.4 + rand(-1.4, 1.4), 0.2, Math.cos(K.yaw) * 3.4)), 2, [0.42, 0.42, 0.42], 0.7); }); put(1); return K;
+}
+/* point its gun: at a place (null: ahead) */
+const pyAim = (K, at) => { K.tto = at ? angDiff(K.yaw, Math.atan2(-(at.x - K.v.pos.x), -(at.z - K.v.pos.z))) : 0; };
+
+/* ================= 평양, stage 2: the avenue and the block =================
+   The first and the last vehicle of the column are hit and the rest cannot move; every floor on both sides opens up. A K2 puts a shell
+   into the ground floor of the block on the right and we go in through it, and from there through the walls: a charge on the wall of
+   the next flat, never the stairs or the passage, up to the roof. */
+
+/* a man of ours led by hand through rooms: walks points at floor height, turns before he goes, fires at what he can see */
+function pyMan(a) {
+  if (a.py) return a.py; const c = a.py = { pts: [], v: 2.6, sp: 0, ph: rand(0, 6), aim: 0.4, cr: 0, look: null, fire: true, fc: 0.6, b: 0, rec: 0, done: null, on: true, tgT: 0 }; a.follow = a.goal = a.route = a.goTo = null; a.hold = true; a.leading = false; a.invuln = true;
+  a.puppet = (q, dt) => { if (!c.on) return; const p = q.pos, R = q.m.root; let yw = q.yaw, want = 0, wp = c.pts[0]; c.hold = Math.max(0, (c.hold || 0) - dt); if (wp && c.hold <= 0) { const dx = wp[0] - p.x, dz = wp[1] - p.z, d = Math.hypot(dx, dz), w = wp[2] || {}; if (d < (c.pts.length > 1 ? 0.35 : 0.12)) { c.pts.shift(); if (w.cr !== undefined) c.cr = w.cr; if (w.yaw !== undefined) c.face = w.yaw; if (w.wait) c.hold = w.wait; if (w.fn) w.fn(); if (!c.pts.length && c.done) { const f = c.done; c.done = null; f(); } } else { yw = Math.atan2(-dx, -dz); want = (w.v || c.v) * clamp(1.3 - Math.abs(angDiff(q.yaw, yw)) * 0.9, 0.12, 1); if (c.pts.length === 1) want = Math.min(want, 0.5 + d * 2.4); c.dir = [dx / d, dz / d]; } }
+    c.tgT -= dt; if (c.tgT <= 0) { c.tgT = 0.25; c.tg = null; if (c.fire && !G.pyMute) { let bd = 46; for (const e of G.actors) if (e.alive && e.team === 'enemy' && !e.ignored) { const d = e.pos.distanceTo(p); if (d < bd && Math.abs(e.pos.y - p.y) < (c.high || 3)) { const f = q.eye(v3()), t = e.chest(v3()), L = f.distanceTo(t), dr = t.clone().sub(f).normalize(), h = rayWorld(f, dr, L); if (!h || (h.t ?? h.dist ?? h.d ?? 0) > L - 0.5) { bd = d; c.tg = e; } } } } }
+    const tg = c.tg && c.tg.alive ? c.tg : null; if (want < 0.05) { if (tg) yw = Math.atan2(-(tg.pos.x - p.x), -(tg.pos.z - p.z)); else if (c.look) { const l = c.look(); yw = Math.atan2(-(l.x - p.x), -(l.z - p.z)); } else if (c.face !== undefined) yw = c.face; }
+    q.yaw += clamp(angDiff(q.yaw, yw), -5 * dt, 5 * dt); c.sp += clamp(want - c.sp, -9 * dt, 6 * dt); if (c.sp > 0.02 && c.dir) { p.x += c.dir[0] * c.sp * dt; p.z += c.dir[1] * c.sp * dt; } const fl = floorAt(p.x, p.z, p.y + 0.1); p.y = fl > p.y ? damp(p.y, fl, 12, dt) : Math.max(fl, p.y - 5 * dt); q.lastPos.copy(p); const s0 = Math.floor(c.ph / Math.PI); c.ph += c.sp * dt * (c.sp > 3.4 ? 2.4 : 3.0); if (Math.floor(c.ph / Math.PI) !== s0 && c.sp > 0.5 && p.distanceTo(P.pos) < 10) SFX.step(false);
+    c.fc -= dt; c.rec = damp(c.rec, 0, 14, dt); if (tg && c.fc <= 0 && Math.abs(angDiff(q.yaw, Math.atan2(-(tg.pos.x - p.x), -(tg.pos.z - p.z)))) < 0.35) { if (c.b <= 0) c.b = randi(2, 4); c.b--; c.rec = 1; c.fc = c.b > 0 ? 0.11 : rand(0.6, 1.3); const h = tg.chest(v3()).add(v3(rand(-0.3, 0.3), rand(-0.3, 0.3), rand(-0.3, 0.3))), z = q.eye(v3()); z.y -= 0.15; z.addScaledVector(v3(-Math.sin(q.yaw), 0, -Math.cos(q.yaw)), 0.6); tracer(z, h, [1, 0.8, 0.4], 420); SFX.shot('rifle', z); flashLight(z, 0xffc070, 12, 8, 0.05); if (c.kill && Math.random() < c.kill) tg.hurt(60, null); }
+    c.aimK = damp(c.aimK ?? 0.4, tg ? 1 : c.aim, 7, dt); c.crK = damp(c.crK ?? 0, tg && want < 0.05 ? Math.max(c.cr, 0.25) : want > 0.05 ? c.cr * 0.35 : c.cr, 6, dt); R.position.copy(p); R.rotation.order = 'YXZ'; R.rotation.set(0, q.yaw, 0); poseSoldier(q.m, { moving: c.sp > 0.12, speed: c.sp, crouch: c.crK, aim: c.sp > 3.6 ? 0.15 : c.aimK, walk: c.ph, pitch: tg ? clamp((tg.pos.y - p.y) / Math.max(2, tg.pos.distanceTo(p)), -0.5, 0.6) : 0, recoil: c.rec }, dt); if (c.fx) c.fx(q, dt); };
+  return c;
+}
+const pyGo = (a, pts, o = {}) => { const c = pyMan(a); Object.assign(c, o); c.face = o.face; c.pts = pts.map((p) => p.slice()); return new Promise((res) => { c.done = res; }); };
+const pyPut = (a, x, y, z, yaw = 0) => { const c = pyMan(a); c.pts = []; c.sp = 0; a.pos.set(x, y, z); a.lastPos.copy(a.pos); a.yaw = yaw; c.face = yaw; };
+function pyFree(a) { if (!a || !a.py) return; a.py.on = false; a.py = null; a.puppet = null; a.m.root.rotation.set(0, a.yaw, 0); a.invuln = false; a.lastPos.copy(a.pos); a.home = a.pos.clone(); }
+/* a rocket from a window: a man-carried one, its smoke behind it */
+function pyRpg(from, to, fn, sp = 78) { const L = from.distanceTo(to), key = {}; let u = 0; SFX.shot('rpg', from); flashLight(from, 0xffc070, 50, 22, 0.1); for (let i = 0; i < 10; i++) particle({ x: from.x, y: from.y, z: from.z, vx: rand(-2, 2), vy: rand(-1, 1.5), vz: rand(-2, 2), life: rand(0.7, 1.6), size: 0.4, size1: 1.8, alpha: 0.45, color: [0.7, 0.69, 0.66], drag: 2 }); G.updaters.push((dt) => { u = Math.min(1, u + sp * dt / L); const p = from.clone().lerp(to, u); p.y += Math.sin(u * Math.PI) * L * 0.012; ribbon(key, p, { life: 3.2, s0: 0.12, s1: 1.1, a: 0.5, c: [0.72, 0.7, 0.67], seg: 1.6 }); particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.06, size: 0.7, color: [1, 0.8, 0.45] }); if (u >= 1) { fn(to); return true; } }); }
+/* one of ours hit: the burst on it, fire, the crew out */
+function pyHitTk(S, K, big, bail) {
+  const v = K.v, at = v.pos.clone().add(v3(0, 1.7, 0)); K.sp = Math.min(K.sp, 1.2); K.stop = true; v.invuln = false; v.die(); explode(at, { noPlayer: true, noAlly: true, size: big ? 3.6 : 2.4, dmg: 0, vdmg: 0 }); SFX.explosion(at, big ? 3 : 1.8); flashLight(at, 0xffa050, big ? 190 : 110, 80, 0.4); const d = at.distanceTo(P.pos); G.shake = Math.max(G.shake, clamp((big ? 1.5 : 1.1) - d * 0.012, 0.15, 1.4)); addEmitter(at.clone(), 'fire', big ? 2.2 : 1.6, 24); addEmitter(at.clone().add(v3(0, 1, 0)), 'smoke', big ? 3 : 2.2, 5);
+  for (let i = 0; i < (big ? 70 : 34); i++) particle({ add: i % 2 === 0, x: at.x, y: at.y, z: at.z, vx: rand(-11, 11), vy: rand(4, 19), vz: rand(-11, 11), life: rand(0.6, 2), size: rand(0.08, 0.26), color: i % 2 ? [0.15, 0.14, 0.13] : [1, 0.7, 0.3], grav: 12 });
+  if (bail) S.later(1.1, () => { for (let i = 0; i < bail; i++) { const s = i % 2 ? 1 : -1, a = ally(v.pos.x + s * 2.4, v.pos.z + 2.6 + i, { hp: 60 }); a.noShoot = true; S.route(a, [[v.pos.x + s * 4.5, v.pos.z + 9 + i * 2, { run: true }]]).then(() => { if (a.alive) { a.wantCrouch = true; a.hold = true; } }); if (i === 1) S.later(rand(1.2, 2), () => a.alive && a.hurt(999, null)); } });
+}
+/* ================= the avenue ================= */
+const PYC = [['k2', -5.5, -398, 'A'], ['k808', 5.5, -384, 'B'], ['k2', -5.5, -362, 'C'], ['k808', 5.5, -336, 'D'], ['k2', -6.4, -285, 'E'], ['k808', 5.5, -262, 'F'], ['k2', -5.5, -238, 'G']];
+async function pyAvenue(S) {
+  S.env(PY_GREY); pyBridgeShow(true); P.bounds = [-13.6, -402, 14.6, -214]; G.hitMul = 0.5; P.locked = P.noFire = P.hideVM = false; P.crouchOn = false; setPlayer(-1.2, -229, 0); if (!P.weapons.includes('rifle')) S.give('rifle'); const A = S.sq, off = 24, C = {}; for (const e of aliveEnemies()) e.remove();
+  squad(S, [{ key: 'park', name: '박도현 중위', x: -2.6, z: -235 }, { key: 'lee', name: '리선우 병장', x: 2.0, z: -232.6 }, { key: 'han', name: '한지운 하사', x: -2.4, z: -230.4 }]); for (const k in A) { const a = A[k]; pyFree(a); pyMan(a); a.py.fire = false; }
+  for (const [ty, x, z, k] of PYC) C[k] = pyTk(S, ty, x, z + off, 0, { path: [[x, z]], v: 3.0, sp: 2.6 });
+  const men = []; for (const [x, z] of [[1.4, -244], [-1.4, -247], [1.8, -258], [-1.6, -262], [2, -276], [-1.2, -300], [1.6, -318], [9.6, -250], [-10, -254], [9.8, -300], [-9.8, -318]]) { const a = ally(x, z + 20, { hp: 90 }); a.hold = true; pyMan(a).fire = false; a.invuln = false; men.push(a); pyGo(a, [[x, z, { v: 2.8 }]], { v: 2.8 }); }
+  pyGo(A.park, [[-2.4, -262]], { v: 2.8 }); pyGo(A.lee, [[2.2, -259]], { v: 2.75 }); pyGo(A.han, [[-2.6, -255.5]], { v: 2.75 });
+  await S.fade(0, 2); S.obj('기갑 대열과 함께 대로를 따라 전진하라'); const mk = S.every(0.2, () => { G.objPos = A.park.pos.clone().add(v3(0, 1.8, 0)); });
+  await S.wait(2.2); await S.say('한지운 하사', '…총소리가 하나도 안 납니다.', { dur: 2.2 }); await S.wait(0.8); await S.say('리선우 병장', '창문이 다 열려 있습네다. 이 추운데.', { dur: 2.4 }); { const l = A.park.py; l.hold = 99; l.pts = []; l.look = () => v3(-20, 12, -290); }
+  await S.wait(0.7); S.stop(mk); G.objPos = null; await S.say('박도현 중위', '…정지. 전부 정지—', { dur: 1.2 });
+  /* first, then last */
+  pyRpg(v3(-20, 14.5, -346), v3(C.A.v.pos.x, 2.4, C.A.v.pos.z), () => pyHitTk(S, C.A, true), 95); pyRpg(v3(19.6, 9, -352), v3(C.A.v.pos.x, 2.2, C.A.v.pos.z), () => {}, 90); await S.wait(1.5); for (const k in C) C[k].stop = true;
+  S.sayBg('한지운 하사', '선두 피격! 선두가 맞았습니다!', { dur: 1.6 }); await S.wait(1.3); pyRpg(v3(19.8, 14.6, -294), v3(C.G.v.pos.x, 2.2, C.G.v.pos.z), () => { pyHitTk(S, C.G, true, 2); }, 95); await S.wait(1.0); S.sayBg('박도현 중위', '후미도 맞았다! 갇혔어! 전차에 붙어!', { dur: 2 });
+  /* and now all of them */
+  G.pyFoes = PYB.map((b, i) => { const a = enemy(b.x, b.z + (i % 2 ? 0.5 : -0.5), { tag: 'bal', hold: true, y: b.y, view: 90, kind: i % 3 === 0 ? 'heavy' : 'rifle', yaw: b.sx < 0 ? -Math.PI / 2 : Math.PI / 2, acc: 0.55 }); return a; }); let hot = true; const wins = []; for (let i = 0; i < 40; i++) wins.push(v3(pick([-1, 1]) * 20.6, 3 + Math.floor(rand(0, 8)) * 3 + 1.2, rand(-384, -246)));
+  const rain = S.every(0.035, () => { if (!hot || G.phaseI !== 2) return true; for (let n = 0; n < 2; n++) { const a = pick(wins), u = Math.random(), t = u < 0.35 ? v3(P.pos.x + rand(-5, 5), 0.85, P.pos.z + rand(-9, 5)) : v3(rand(-12, 12), 0.85, clamp(a.z + rand(-34, 34), -400, -232)); if (u > 0.75) { const c = pick(Object.values(C)); t.copy(c.v.pos).add(v3(rand(-1.4, 1.4), rand(1, 2.4), rand(-3, 3))); } if (t.distanceTo(P.pos) < 1.4) continue; tracer(a, t, [0.5, 1, 0.45], 430); if (Math.random() < 0.5) { particle({ add: true, x: a.x, y: a.y, z: a.z, life: 0.05, size: 0.7, color: [1, 0.8, 0.5] }); } if (u > 0.75) { for (let i = 0; i < 3; i++) particle({ add: true, x: t.x, y: t.y, z: t.z, vx: rand(-4, 4), vy: rand(1, 6), vz: rand(-4, 4), life: 0.25, size: 0.07, color: [1, 0.8, 0.45], grav: 9 }); if (Math.random() < 0.3) SFX.metal(t); } else { FX.dust(t, 2, [0.42, 0.42, 0.42], 0.4); if (Math.random() < 0.25) SFX.impact(t); } if (Math.random() < 0.3) SFX.shot(Math.random() < 0.5 ? 'mg' : 'rifle', a); } });
+  const rk = S.every(1.7, () => { if (!hot || G.phaseI !== 2) return true; const a = pick(wins), t = v3(rand(-11, 11), 0.9, clamp(a.z + rand(-30, 30), -396, -240)); if (t.distanceTo(P.pos) < 11) return; pyRpg(a.clone(), t, (p) => { explode(p, { noPlayer: true, noAlly: true, size: 1.8, dmg: 0, vdmg: 0 }); G.shake = Math.max(G.shake, clamp(0.9 - p.distanceTo(P.pos) * 0.03, 0.05, 0.8)); }); }); void rk;
+  for (const [i, a] of men.entries()) { if (i % 3 === 0) S.later(rand(0.5, 7), () => { if (a.alive) { FX.blood(a.chest(v3())); pyFree(a); a.hurt(999, null); } }); else { const c = a.py, s = Math.sign(a.pos.x) || 1, K = Object.values(C).reduce((b, q) => (Math.abs(q.v.pos.z - a.pos.z) < Math.abs(b.v.pos.z - a.pos.z) ? q : b)); a.o.speed = 5; c.fire = true; c.high = 30; pyGo(a, [[K.v.pos.x - Math.sign(K.v.pos.x) * 2.9 + s * 0.1, clamp(a.pos.z, K.v.pos.z - 2.4, K.v.pos.z + 3) + rand(-0.6, 0.6), { cr: 0.9 }]], { v: 5 }); } }
+  S.obj('멈춘 전차 뒤로 숨어라', C.E.v.pos.clone().add(v3(2.4, 1.5, 3))); for (const [k, x, z] of [['park', -3.0, -262.5 + off * 0], ['lee', 3.1, -263.4], ['han', -2.6, -264.4]]) { void z; const e = C.E.v.pos, f = C.F.v.pos; const p = k === 'lee' ? [f.x - 2.4, f.z + 0.5] : k === 'park' ? [e.x + 2.4, e.z + 1.2] : [e.x + 2.3, e.z + 3.2]; void x; pyGo(A[k], [[p[0], p[1], { cr: 1 }]], { v: 5.2, high: 30, fire: true }); }
+  const E = C.E.v.pos.clone(), t0 = G.time; await S.until(() => P.pos.distanceTo(E) < 7.5 || G.time - t0 > 16); G.objPos = null; await S.wait(1.2); S.sayBg('리선우 병장', '위에서 다 내려다보고 쏩네다! 숨을 데가 없습네다!', { dur: 2.2 }); await S.wait(1.4);
+  pyRpg(v3(-19.8, 7.5, -322), v3(C.D.v.pos.x - 1, 2, C.D.v.pos.z), () => pyHitTk(S, C.D, false, 3), 95); await S.wait(1.6); await S.say('한지운 하사', '계단은 놈들이 다 잡고 있을 겁니다. 문으로 들어가면 죽습니다!', { dur: 2.8 }); await S.wait(0.2); S.sayBg('박도현 중위', '문으로 안 들어가. 4호차! 오른쪽 건물 1층 벽, 구멍 하나 내라!', { dur: 3 });
+  /* the turret comes round over our heads */
+  const K = C.E, hole = v3(PA.x0, 2.3, PA.z0 - 4); pyAim(K, hole); const tw = S.every(0.25, () => { if (Math.abs(angDiff(K.ty, K.tto)) < 0.05) return true; tone({ dur: 0.26, f: 210 + rand(-6, 6), type: 'sawtooth', gain: 0.05, wet: 0.1 }); }); void tw; await S.until(() => Math.abs(angDiff(K.ty, K.tto)) < 0.03); await S.wait(0.5); S.radio('4호차 전차장', '확인. 귀 막아.', { dur: 1.1 }); await S.wait(1.0);
+  cpFire(K, hole); G.shake = Math.max(G.shake, 1.1); SFX.ring && SFX.ring(2); await S.wait(0.06); pyBoom(S, G.pyA.pan.k2, 1, 1.6); for (let i = 0; i < 46; i++) particle({ x: PA.x0 - 0.3, y: rand(1, 4), z: PA.z0 - 4 + rand(-2, 2), vx: rand(-13, -2), vy: rand(0, 6), vz: rand(-4, 4), life: rand(2, 4.4), size: 1.4, size1: rand(4, 7), alpha: 0.5, color: [0.58, 0.55, 0.5], drag: 1.4 });
+  await S.wait(0.9); S.sayBg('박도현 중위', '저 구멍이다! 연막 깔리면 뛰어!', { dur: 2 }); for (const [x, z] of [[2, -297], [9, -301], [14, -306], [8, -292]]) { addEmitter(v3(x, 1, z), 'smoke', 2.4, 9, 16); SFX.impact(v3(x, 1, z)); } await S.wait(1.3); S.obj('K2가 낸 구멍으로 뛰어들어라', v3(PA.x0 + 1.6, 2.2, PA.z0 - 4));
+  const go = [['park', 0], ['lee', 0.9], ['han', 1.6]]; for (const [k, d] of go) S.later(d, () => pyGo(A[k], [[2.5, -294.6], [11, -299.4], [18.4, PA.z0 - 4], [21.6, PA.z0 - 4], k === 'park' ? [24.6, PA.z0 - 2.0, { cr: 0.6 }] : k === 'lee' ? [24.8, PA.z0 - 5.8, { cr: 0.4 }] : [22.0, PA.z0 - 6.9, { cr: 0.7 }]], { v: 5.8, fire: false }));
+  for (const [i, a] of men.entries()) if (a.alive && i % 3 === 1) S.later(rand(1.6, 3), () => { if (a.alive) { FX.blood(a.chest(v3())); pyFree(a); a.hurt(999, null); } });
+  P.bounds = [-13.6, -402, 26, -214]; await S.until(() => P.pos.x > PA.x0 + 0.6 && Math.abs(P.pos.z - PA.z0 + 4) < 4); hot = false; G.objPos = null; await S.wait(0.3); S.obj(null); G.pyC = { C, tok: G.token }; S.sayBg('박도현 중위', '들어왔다. 다친 사람!', { dur: 1.4 }); await S.wait(1.8); await S.say('한지운 하사', '없습니다. …아직은요.', { dur: 1.8 });
+}
+/* what a wall charge does, seen and heard. dir: the way the lumps fly */
+function pyBoom(S, p, dir, k = 1) {
+  const c = p.c.clone(), n = p.ax === 'x' ? v3(0, 0, dir) : v3(dir, 0, 0), d = c.distanceTo(P.pos); pyBlow(p, dir); SFX.explosion(c, 2.2 * k); flashLight(c, 0xffc080, 120, 16, 0.18); G.shake = Math.max(G.shake, clamp(1.5 * k - d * 0.05, 0.3, 1.5)); if (d < 9) { SFX.ring && SFX.ring(3); duckSfx(0.35, 0.1); S.later(0.7, () => duckSfx(1, 1.6)); scrFx(3, 0.75, 1.2, 0.02); scrFx(0, 1, 1, 0.9); }
+  for (let i = 0; i < 30; i++) { const s = i % 4 ? 1 : -0.6; particle({ x: c.x + rand(-0.8, 0.8) * (p.ax === 'x' ? 1 : 0.2), y: c.y + rand(-1, 1), z: c.z + rand(-0.8, 0.8) * (p.ax === 'x' ? 0.2 : 1), vx: n.x * s * rand(1, 8) + rand(-1.6, 1.6), vy: rand(-0.4, 1.8), vz: n.z * s * rand(1, 8) + rand(-1.6, 1.6), life: rand(1.6, 3.6), size: 0.6, size1: rand(1.6, 2.9), alpha: 0.34, color: [0.62, 0.59, 0.53], drag: 2.4 }); } for (let i = 0; i < 26; i++) particle({ add: true, x: c.x, y: c.y, z: c.z, vx: n.x * rand(4, 16) + rand(-4, 4), vy: rand(-1, 6), vz: n.z * rand(4, 16) + rand(-4, 4), life: rand(0.15, 0.5), size: 0.06, color: [1, 0.8, 0.45], grav: 9 });
+}
+/* ================= through the walls ================= */
+const PYX = { back: 28.7, front: 23.3 };
+/* set the charge ourselves: on the wall by hand, back round the corner, and the clacker */
+async function pyCharge(S, p, side, safe, o = {}) {
+  const at = p.ax === 'x' ? v3(p.at, p.y + 1.25, p.f + side * 0.14) : v3(p.f + side * 0.14, p.y + 1.25, p.at); S.obj(o.obj || '벽에 폭약을 붙여라'); await S.use(at, '벽에 폭약 붙이기', 2.2); const g = bombCharge(); const q = g.g || g; G.world.add(q); q.rotation.set(0, p.ax === 'x' ? (side > 0 ? 0 : Math.PI) : side * Math.PI / 2, 0); const n = p.ax === 'x' ? v3(0, 0, side) : v3(side, 0, 0); P.noFire = true; handsSet('shove'); HANDS.k = 0; const f0 = at.clone().addScaledVector(n, 0.45); await S.tween(0.5, (k) => { q.position.lerpVectors(f0, at, k); HANDS.k = k; }); SFX.impact(at); G.shake = Math.max(G.shake, 0.08); await S.wait(0.35); SFX.click(); handsSet(null); P.noFire = false;
+  S.obj('벽에서 떨어져라', v3(safe[0], p.y + 1.2, safe[1])); const t0 = G.time; await S.until(() => Math.hypot(P.pos.x - safe[0], P.pos.z - safe[1]) < 1.5 || (G.time - t0 > 5 && P.pos.distanceTo(p.c) > 3.4)); G.objPos = null; S.obj('좌클릭 — 폭파'); const c = bombClacker(S); await S.wait(0.7); { let was = true; const t1 = G.time; await S.until(() => { const d = !!MS.l, hit = d && !was; was = d; return hit || G.time - t1 > 14 || (G.testMode && G.time - t1 > 0.3); }); } c.squeeze(); S.obj(null); await S.wait(0.09); G.world.remove(q); pyBoom(S, p, -side);
+}
+/* the men of a room, stunned for a moment by the wall coming in */
+function pyRoom(L, tag, stun = 1.4) { const out = L.map(([x, y, z, yaw, h], i) => { const a = enemy(x, z, { y, yaw, tag, hold: true, view: 24, kind: h ? 'heavy' : 'rifle', acc: 0.7, hp: h ? 120 : 70 }); a.noShoot = true; a.stunT = stun + i * 0.25; return a; }); return out; }
+function pyWake(S, L) { for (const a of L) { a.flinch = 1; a.wantCrouch = Math.random() < 0.6; S.later(a.stunT, () => { if (a.alive) { a.noShoot = false; a.state = 'combat'; a.knownPos = P.pos.clone(); } }); } }
+async function pyClear(S, L, max = 26) { const t0 = G.time; await S.until(() => L.every((a) => !a.alive) || G.time - t0 > max); for (const a of L) if (a.alive) a.hurt(999, null); await S.wait(0.4); }
+/* everyone where he stands for the next wall */
+const pyStack = (S, L) => Promise.race([Promise.all(L.map(([a, pts, o]) => pyGo(a, pts, o || {}))), S.wait(9)]);
+async function pyBlock2(S) { G.botLow = true; /* indoors: the test bot keeps to the floor its mark is on */
+  const A = S.sq, pan = G.pyA.pan, y0 = paY(0), y1 = paY(1), y3 = paY(3), Z = (i) => paZ(i), { park, lee, han } = A; S.env(PY_GREY); P.bounds = [PA.x0 + 0.3, Z(6) - 7.6, PA.x1 - 0.3, PA.z0 - 0.3]; G.hitMul = 0.55; for (const e of aliveEnemies()) e.remove(); pyBlow(pan.k2, 1, true);
+  const zs = [Z(0), Z(1), Z(2), Z(3)], cp = S.cpGet(), start = !(G.pyC && G.pyC.tok === G.token) || cp; if (start) { squad(S, [{ key: 'park', name: '박도현 중위', x: 24.6, z: zs[0] - 2 }, { key: 'lee', name: '리선우 병장', x: 24.8, z: zs[0] - 5.8 }, { key: 'han', name: '한지운 하사', x: 22, z: zs[0] - 6.9 }]); if (!cp) { setPlayer(22.4, PA.z0 - 3.4, -0.6, y0); pyPut(A.park, 24.6, y0, zs[0] - 2); pyPut(A.lee, 24.8, y0, zs[0] - 5.8); pyPut(A.han, 22, y0, zs[0] - 6.9); } S.fade(0, 0.8); }
+  for (const k in A) { const c = pyMan(A[k]); c.fire = true; c.high = 2.6; c.kill = 0.3; } const P2 = A.park, L2 = A.lee, H2 = A.han; void park; void lee; void han; const pd0 = zs[0] - 4.4, mute = (b) => { G.pyMute = b; };
+  /* the war carries on outside, through the wall */
+  S.every(0.4, () => { if (G.phaseI !== 3) return true; if (P.pos.y < paY(4) - 0.5 && Math.random() < 0.5) { const p = v3(rand(-12, 12), 2, P.pos.z + rand(-50, 50)); Math.random() < 0.12 ? (SFX.explosion(p, 0.9), G.shake = Math.max(G.shake, 0.12), Math.random() < 0.6 && FX.dust(P.pos.clone().add(v3(rand(-2, 2), 2.6, rand(-2, 2))), 3, [0.6, 0.57, 0.52], 0.4)) : SFX.shot(Math.random() < 0.5 ? 'mg' : 'rifle', p); } });
+  if (cp < 1) {
+    S.obj(null); mute(true); await S.wait(0.4); S.sayBg('박도현 중위', '복도로 나가지 마라. 계단에 기관총 걸어 놨다.', { dur: 2.8 }); pyGo(P2, [[25.6, pd0], [27.3, pd0], [27.3, zs[1] + 1.4, { cr: 0.4, yaw: 0.2 }]], { v: 2.6 }); S.later(0.8, () => pyGo(L2, [[25.6, pd0], [27.6, pd0], [30.2, zs[1] + 2.0, { cr: 0.5, yaw: 0.6 }]], { v: 2.6 })); S.later(1.6, () => pyGo(H2, [[25.4, pd0 - 0.2, { cr: 0.3, yaw: 0 }]], { v: 2.4 }));
+    await S.wait(2.9); await S.say('한지운 하사', '그럼 어디로 갑니까. 방이 다 막혔는데.', { dur: 2.2 }); S.sayBg('박도현 중위', '벽이 문이다. 한준아, 폭약.', { dur: 2 }); await pyCharge(S, pan.a, 1, [25.0, zs[0] - 1.8]);
+    const L = pyRoom([[29.6, y0, zs[1] - 3.6, 0.4, 0], [27.4, y0, zs[1] - 5.4, -0.2, 1]], 'r1'); for (const a of L) { a.hp = 40; } pyWake(S, L); mute(false); S.slowmo(0.42, 1.6); S.obj('옆집으로 들어가 제압하라'); S.later(0.5, () => { pyGo(P2, [[27.9, zs[1] + 0.9], [28.6, zs[1] - 1.0, { cr: 0.3 }]], { v: 3.4 }); }); S.later(1.4, () => pyGo(L2, [[28.9, zs[1] + 0.9], [29.3, zs[1] - 1.6]], { v: 3.4 })); await pyClear(S, L, 16);
+    S.sayBg('리선우 병장', '밥상이 그대로입네다. 국이 아직 따뜻합네다.', { dur: 2.6 }); mute(true); const d1 = zs[1] - 7.1; pyGo(P2, [[27.2, zs[1] - 5.6], [27.2, d1], [25.4, d1, { cr: 0.5, yaw: 1.1 }]], { v: 2.6 }); S.later(0.9, () => pyGo(L2, [[28.6, zs[1] - 5.2, { cr: 0.4, yaw: 0.9 }]], { v: 2.4 })); S.later(1.2, () => pyGo(H2, [[27.2, pd0], [28.7, zs[1] + 1.1], [28.7, zs[1] - 1.2], [28.4, zs[1] - 3.2, { cr: 0.2, yaw: 0.8 }]], { v: 2.6 }));
+    /* a man on the slope, coming down to look */
+    const R1 = pyRoom([[22.4, y1, zs[1] - 7.3, 0, 0], [24.8, y1, zs[1] - 6.6, 1.2, 0]], 'r2', 0.4); await S.wait(1.2); await S.say('박도현 중위', '포탄이 천장까지 뚫어 놨다. 저 잔해로 올라간다.', { dur: 2.6 }); mute(false); pyWake(S, R1); S.obj('무너진 천장으로 2층에 올라가라', v3(22.45, y1 + 1, zs[1] - 6.4)); S.later(0.6, () => pyGo(P2, [[24.4, d1 + 0.2], [24.2, zs[1] - 2.2], [24.2, zs[1] - 1.0, { cr: 0.5, yaw: 0.6 }]], { v: 2.6 }));
+    await S.until(() => P.pos.y > y1 - 0.6); await pyClear(S, R1, 9); S.cp(1);
+  }
+  const d1b = zs[1] - 7.0, pdb = zs[2] - 4; if (cp >= 1) { for (const k of ['a']) pyBlow(pan[k], -1, true); }
+  if (cp < 2) {
+    if (cp === 1) { setPlayer(24.6, zs[1] - 6.6, -0.5, y1); pyPut(P2, 24.6, y1, zs[1] - 5.2, 0); pyPut(L2, 25.2, y1, zs[1] - 4.0, 0); pyPut(H2, 24.8, y1, zs[1] - 3.0, 0); }
+    else { const up = [[24.2, zs[1] - 1.1], [22.5, zs[1] - 0.4], [22.45, zs[1] - 6.6]]; pyGo(P2, [[22.5, zs[1] - 0.5], [22.45, zs[1] - 6.6], [24.6, zs[1] - 6.9], [25.3, d1b]], { v: 2.8 }); S.later(1.4, () => pyGo(L2, [[27.2, zs[1] - 7.1], [24.6, zs[1] - 7.1], ...up, [24.8, zs[1] - 5.0, { cr: 0.4 }]], { v: 3.2 })); S.later(2.8, () => pyGo(H2, [[27.2, zs[1] - 7.1], [24.6, zs[1] - 7.1], ...up, [24.9, zs[1] - 3.6, { cr: 0.4 }]], { v: 3.2 })); }
+    mute(true); S.obj('다음 벽으로'); await S.wait(1.4); pyGo(P2, [[25.3, d1b], [27.3, d1b], [27.4, zs[2] + 1.0, { cr: 0.4, yaw: 0.2 }]], { v: 2.6 }); await S.wait(1.6); S.sayBg('한지운 하사', '이번 건 제가 붙입니다. 비켜 보십시오.', { dur: 2.2 }); const hx = pan.b; await Promise.race([pyGo(H2, [[25.3, d1b], [27.6, d1b + 0.3], [28.7, zs[2] + 0.75, { yaw: 0 }]], { v: 3.4 }), S.wait(8)]);
+    /* his hands on it: pressed to the wall, then away */
+    const g = bombCharge(), q = g.g || g; G.world.add(q); q.position.set(hx.at, y1 + 1.25, hx.f + 0.14); q.visible = false; const c = H2.py; c.fx = (a) => { a.m.root.updateMatrixWorld(true); for (const [arm, el, s] of [[a.m.armL, a.m.elL, -1], [a.m.armR, a.m.elR, 1]]) armIK(arm, el, a.m.torso.worldToLocal(v3(hx.at + s * 0.1, y1 + 1.25 + s * 0.02, hx.f + 0.24)), s); }; await S.wait(0.5); q.visible = true; SFX.impact(q.position); await S.wait(0.9); c.fx = null; SFX.click(); pyGo(H2, [[30.3, zs[2] + 1.5, { cr: 0.6, yaw: 0.5 }]], { v: 2.6 }); pyGo(L2, [[25.2, d1b], [25.3, d1b - 0.1, { yaw: -1.4, cr: 0.3 }]], { v: 2.6 }); S.obj('벽에서 떨어져라', v3(25.0, y1 + 1.2, zs[1] - 5.6)); await S.until(() => P.pos.distanceTo(hx.c) > 3.0); G.objPos = null; S.sayBg('한지운 하사', '터뜨립니다!', { dur: 0.8 }); await S.wait(0.8); G.world.remove(q);
+    pyBoom(S, pan.b, -1); const L = pyRoom([[29.8, y1, zs[2] - 2.6, 0.6, 0], [27.3, y1, zs[2] - 6.2, 0, 0], [23.0, y1, zs[2] - 5.6, -1.2, 1], [24.8, y1, zs[2] - 2.2, -1.2, 0]], 'r3'); pyWake(S, L); L[0].hp = 30; mute(false); S.obj('먼저 들어가라'); S.later(1.0, () => pyGo(H2, [[29.0, zs[2] + 0.9], [29.4, zs[2] - 1.4, { cr: 0.3 }]], { v: 3.4 })); S.later(2.4, () => pyGo(P2, [[28.4, zs[2] + 0.9], [28.0, zs[2] - 2.2]], { v: 3.2 })); await S.until(() => L.slice(0, 2).every((a) => !a.alive) || G.time < 0 || L.every((a) => !a.alive) || (L._t = (L._t || 0) + 1) > 1300); await pyClear(S, L, 20);
+    /* their turn: the wall in front of us goes the other way */
+    mute(true); pyGo(P2, [[27.4, pdb], [25.2, pdb], [24.8, zs[2] - 6.2, { cr: 0.3, yaw: 0.3 }]], { v: 2.6 }); S.later(0.7, () => pyGo(H2, [[27.4, pdb], [25.0, pdb], [25.2, zs[2] - 2.4, { cr: 0.4, yaw: 0.9 }]], { v: 2.6 })); S.later(0.4, () => pyGo(L2, [[27.4, d1b], [28.7, zs[2] + 1.1], [28.7, zs[2] - 1.2], [27.5, pdb, { cr: 0.4, yaw: 1.4 }]], { v: 3.2 })); S.obj('앞방으로', v3(23.6, y1 + 1.2, zs[2] - 3.6)); await S.until(() => P.pos.x < 25.7 && P.pos.z < zs[2] - 0.6); S.obj(null); G.objPos = null; await S.wait(0.8); await S.say('박도현 중위', '쉿. …벽 너머.', { dur: 1.5 });
+    for (let i = 0; i < 7; i++) S.later(i * 0.22, () => noiseBurst({ dur: 0.05, f: 700, type: 'bandpass', q: 3, gain: 0.3, wet: 0.2 })); await S.wait(1.7); S.sayBg('리선우 병장', '…저 새끼들도 붙이고 있습네다. 엎드리—', { dur: 1.4 }); await S.wait(1.0); mute(false);
+    { const p0 = P.pos.clone(); pyBoom(S, pan.c, 1, 1.15); P.crouchOn = true; const k = clamp((zs[3] + 6.4 - p0.z) / 4, 0, 1); P.vel.z += 5 * k; damagePlayer(18, v3(pan.c.at, y1 + 1, pan.c.f), true); scrFx(5, 0.6, 1.2, 0.03); S.later(0.3, () => scrFx(0, 1, 1, 1.6)); }
+    const M = [[23.1, y1, zs[3] - 1.2, Math.PI, 0], [23.9, y1, zs[3] - 2.8, Math.PI, 0], [22.6, y1, zs[3] - 4.4, Math.PI, 1]].map(([x, y, z, yaw, h]) => enemy(x, z, { y, yaw, tag: 'r4', view: 24, kind: h ? 'heavy' : 'rifle', acc: 0.6, hp: h ? 120 : 60, rush: true, hold: true })); M.forEach((a, i) => S.later(0.5 + i * 0.7, () => { if (a.alive) { a.hold = false; a.goTo = v3(pan.c.at + (i - 1) * 0.3, 0, zs[3] + 1.2); S.later(1.4, () => { a.goTo = null; a.hold = true; }); } })); S.obj('뚫고 들어오는 적을 막아라'); await S.wait(0.8); P.crouchOn = false; await pyClear(S, M, 18); S.obj(null); await S.wait(0.5); await S.say('한지운 하사', '똑같은 생각을 했네, 저것들.', { dur: 2 }); S.cp(2);
+  }
+  if (cp >= 2) { pyBlow(pan.b, -1, true); pyBlow(pan.c, 1, true); }
+  const pd3 = zs[3] - 4.4, sm = -334.5, z5 = Z(5), z6 = Z(6), pd5 = z5 - 4.4; if (cp < 3) {
+    if (cp === 2) { setPlayer(23.8, zs[3] - 2.4, -0.4, y1); pyPut(P2, 24.6, y1, zs[3] - 3.4, 0); pyPut(L2, 22.4, y1, zs[3] - 3.0, 0); pyPut(H2, 23.0, y1, zs[3] - 1.2, 0); }
+    /* the stairs after all: from the side, with everything we have */
+    mute(true); const x = pan.c.at; const via = cp === 2 ? [] : [[x, zs[3] + 1.0], [x, zs[3] - 1.2]]; pyGo(P2, [...via, [25.2, pd3], [27.4, pd3], [28.0, zs[3] - 7.2, { cr: 0.4, yaw: -0.4 }]], { v: 2.8 }); S.later(1.2, () => pyGo(H2, [...via, [25.2, pd3], [27.4, pd3], [30.0, zs[3] - 6.9, { cr: 0.5, yaw: 0.4 }]], { v: 2.9 })); S.later(2.2, () => pyGo(L2, [...(cp === 2 ? [] : [[25.2, pdb], [x, zs[3] + 1.0], [x, zs[3] - 1.2]]), [25.2, pd3], [27.2, pd3 + 0.6, { cr: 0.3, yaw: -0.4 }]], { v: 3 })); S.obj('계단실 문 앞으로', v3(28.4, y1 + 1.2, zs[3] - 6.4)); await S.until(() => P.pos.x > 26.8 && P.pos.z < zs[3] - 2.4 && P.pos.y > y1 - 0.5); G.objPos = null; S.obj(null); await S.wait(0.8);
+    await S.say('박도현 중위', '여기서 계단으로 붙는다. 밑으로 하나, 위로 하나.', { dur: 2.6 }); soldierAct(P2, 'throw'); S.later(0.25, () => soldierAct(H2, 'throw')); const E = [enemy(24.2, sm - 1.2, { y: y1 + 1.5, yaw: -Math.PI / 2, tag: 'st', hold: true, view: 20, hp: 60 }), enemy(28.6, sm + 0.4, { y: paY(2), yaw: 0, tag: 'st', hold: true, view: 20, hp: 70 }), enemy(29.2, sm - 1.4, { y: y3, yaw: 0, tag: 'st', hold: true, view: 20, kind: 'heavy', hp: 110 })]; for (const a of E) a.noShoot = true;
+    await S.wait(1.3); for (const [p, d] of [[v3(25, y0 + 0.6, sm), 0], [v3(24.4, y1 + 2.2, sm - 1), 0.35]]) S.later(d, () => { explode(p, { noPlayer: true, noAlly: true, size: 1.2, radius: 3, dmg: 200, vdmg: 0 }); G.shake = Math.max(G.shake, 0.7); }); await S.wait(0.8); mute(false); for (const a of E) S.later(1.4, () => { a.noShoot = false; }); S.obj('4층까지 계단으로 올라가라', v3(28.6, y3 + 1.2, sm)); S.sayBg('박도현 중위', '올라가! 층마다 확인해!', { dur: 1.6 });
+    const run = (f) => { const a = paY(f); void a; return [[28.6, sm + 1.2], [27.9, sm + 1.25], [23.2, sm + 1.25], [22.4, sm], [23.2, sm - 1.25], [28.0, sm - 1.25], [29.6, sm - 1.0]]; }; const stairs = [[28.9, zs[3] - 7.2], [28.9, sm + 1.6], ...run(1), [29.8, sm + 1.0], ...run(2)]; S.later(1.0, () => pyGo(H2, [...stairs, [30.2, sm - 0.4, { cr: 0.4, yaw: 0 }]], { v: 2.9 })); S.later(2.6, () => pyGo(P2, [...stairs, [30.2, sm + 1.2, { cr: 0.3, yaw: 0 }]], { v: 2.9 })); S.later(4.2, () => pyGo(L2, [[28.4, zs[3] - 6.6], ...stairs, [27.9, sm + 0.9, { cr: 0.3, yaw: 0 }]], { v: 3 }));
+    await S.until(() => P.pos.y > y3 - 0.5 && P.pos.x > 27.2); await pyClear(S, E, 6); G.objPos = null; S.cp(3);
+  }
+  if (cp === 3) { setPlayer(28.4, sm, 0, y3); pyPut(P2, 30.2, y3, sm + 1.2, 0); pyPut(H2, 30.2, y3, sm - 0.4, 0); pyPut(L2, 27.9, y3, sm + 0.9, 0); }
+  /* the fourth floor: somebody is talking on the other side */
+  S.env(PY_EARLY); mute(true); await S.wait(0.8); S.obj(null); await S.say('리선우 병장', '…말소리 들립네다. 다섯은 됩네다.', { dur: 2.2 }); S.sayBg('박도현 중위', '한준아, 하나 더. 조용히 붙여.', { dur: 1.8 }); await pyCharge(S, pan.d, 1, [28.0, sm + 1.2], { obj: '조용히 벽에 폭약을 붙여라' });
+  { const L = pyRoom([[29.4, y3, z5 - 2.8, 0, 0], [27.6, y3, z5 - 5.8, 0.4, 1], [24.4, y3, z5 - 4.6, -1.4, 0], [22.4, y3, z5 - 2.2, -1.4, 0], [23.2, y3, z5 - 6.9, 0, 0]], 'r5', 1.6); pyWake(S, L); mute(false); S.slowmo(0.42, 1.8); S.obj('다섯을 제압하라'); S.later(1.2, () => pyGo(H2, [[29.2, z5 + 0.8], [29.8, z5 - 1.6, { cr: 0.3 }]], { v: 3.3 })); S.later(2.6, () => pyGo(P2, [[28.8, z5 + 0.8], [28.0, z5 - 2.0]], { v: 3.2 })); S.later(4.2, () => pyGo(L2, [[28.8, z5 + 0.8], [28.6, z5 - 1.4], [27.3, pd5]], { v: 3 })); await pyClear(S, L, 24); }
+  mute(true); await S.wait(0.5); pyGo(P2, [[27.2, pd5], [25.2, pd5], [24.7, z5 - 6.8, { cr: 0.4, yaw: 0.5 }]], { v: 2.7 }); S.later(0.9, () => pyGo(H2, [[27.2, pd5], [25.2, pd5], [21.6, z5 - 6.2, { cr: 0.4, yaw: -0.5 }]], { v: 2.8 })); S.later(1.4, () => pyGo(L2, [[27.2, pd5], [25.3, pd5, { cr: 0.3, yaw: 1 }]], { v: 2.6 })); S.obj('마지막 벽', v3(23.3, y3 + 1.2, z6 + 0.6)); await S.until(() => P.pos.x < 25.6); await pyCharge(S, pan.e, 1, [24.8, z5 - 2.4], { obj: '마지막 벽에 폭약을 붙여라' });
+  { const L = pyRoom([[24.8, y3, z6 - 1.6, 0, 0], [25.2, y3, z6 - 5.6, 0.3, 1]], 'r6', 1.2), T = [enemy(22.2, z6 - 8 + 0.9, { y: paY(4), yaw: 0, tag: 'r6', hold: true, view: 20, hp: 60 })]; void T; pyWake(S, L); mute(false); S.obj('옥상으로 올라가라', v3(22.45, paY(4) + 1, z6 - 5.8)); S.later(0.8, () => pyGo(P2, [[23.3, z6 + 0.8], [24.4, z6 - 1.2, { cr: 0.3 }]], { v: 3.2 })); await pyClear(S, [...L, ...T], 18); }
+  const up = [[22.5, z6 - 0.45], [22.45, z6 - 6.7]], ry = paY(4); P.bounds = [PA.x0 + 0.5, Z(6) - 7.4, PA.x1 - 0.5, PA.z0 - 0.5]; pyGo(P2, [...up, [22.6, z6 - 7.2, { cr: 0.2 }], [24.4, z6 - 6.6]], { v: 2.8 }); S.later(1.4, () => pyGo(H2, [[23.3, z6 + 1.0], [23.3, z6 - 0.8], ...up, [22.6, z6 - 7.2], [26, z6 - 5.4]], { v: 3 })); S.later(2.8, () => pyGo(L2, [[25.1, z5 - 6.9], [23.3, z6 + 1.0], [23.3, z6 - 0.8], ...up, [22.6, z6 - 7.2], [24.8, z6 - 4.6]], { v: 3 }));
+  /* the roof: two machine guns laid down into the avenue, their backs to us */
+  const top = [enemy(20.9, -318, { y: ry, yaw: Math.PI / 2, tag: 'roof', hold: true, view: 16, kind: 'heavy', hp: 90 }), enemy(20.9, -306, { y: ry, yaw: Math.PI / 2, tag: 'roof', hold: true, view: 16, kind: 'heavy', hp: 90 }), enemy(24.4, -309, { y: ry, yaw: Math.PI / 2, tag: 'roof', hold: true, view: 18, hp: 70 }), enemy(26.8, -319.5, { y: ry, yaw: 0, tag: 'roof', hold: true, view: 18, hp: 70 })]; for (const a of top) a.noShoot = true; const mg = S.every(0.08, () => { if (G.phaseI !== 3) return true; for (const a of top.slice(0, 2)) if (a.alive && Math.random() < 0.5) { const f = v3(20.4, ry + 1.05, a.pos.z), t = v3(rand(-8, 4), 0.9, a.pos.z + rand(-30, 10)); tracer(f, t, [0.5, 1, 0.45], 430); if (Math.random() < 0.6) SFX.shot('mg', f); particle({ add: true, x: f.x, y: f.y, z: f.z, life: 0.05, size: 0.6, color: [1, 0.8, 0.5] }); } }); void mg;
+  await S.until(() => P.pos.y > ry - 0.4); S.sayBg('박도현 중위', '등 보인다. 쏴.', { dur: 1.3 }); S.obj('옥상의 기관총 사수를 제압하라'); S.later(2.6, () => { for (const a of top) a.noShoot = false; }); await pyClear(S, top, 26); mute(true);
+  await pyRoof(S, P2, L2, H2, ry, z6);
+}
+/* ================= from the roof: the whole of it ================= */
+async function pyRoof(S, P2, L2, H2, ry, z6) {
+  S.obj('북쪽 난간으로', v3(24, ry + 1, z6 - 7)); const n = z6 - 7.2; pyGo(P2, [[24.4, z6 - 5], [22.2, n, { yaw: 0.25, cr: 0.2 }]], { v: 2.4, aim: 0.1 }); pyGo(L2, [[26.2, z6 - 4], [26.4, n, { yaw: 0.2, cr: 0.6 }]], { v: 2.4, aim: 0.1 }); pyGo(H2, [[27, z6 - 3.4], [28.6, n, { yaw: 0.3 }]], { v: 2.4, aim: 0.1 }); await S.until(() => P.pos.z < z6 - 4.4); G.objPos = null; S.obj(null); const d0 = scene.fog.density; S.tween(4, (k) => { scene.fog.density = lerp(d0, 0.0024, k); });
+  const cC = (G.pyC && G.pyC.tok === G.token && G.pyC.C) || null; void cC; fwLook(S, 0.16, -0.06, 1.6); await S.wait(1.4); await S.say('한지운 하사', '…저 시계탑. 평양역 아닙니까.', { dur: 2.4 }); await S.wait(0.6); await S.say('박도현 중위', '저기까지 이백 미터다. 저 탑에서 이 대로를 전부 내려다보고 있어.', { dur: 3.4 });
+  /* the salvo: trails up from behind the station, over us, and the length of the avenue goes */
+  await S.wait(0.6); S.sayBg('리선우 병장', '역 뒤에서 뭐가 올라옵네다. …방사포! 방사포입네다!', { dur: 2.6 }); for (let i = 0; i < 22; i++) S.later(i * 0.16, () => { const a = v3(rand(-60, 60), 8, -760), t = v3(rand(-9, 9), 0.9, -236 - ((i * 47) % 156) - rand(0, 6)), key = {}, T = 3.1; let u = 0; SFX.shot('rpg', a); G.updaters.push((dt) => { u += dt / T; const k = Math.min(1, u), p = a.clone().lerp(t, k); p.y += Math.sin(k * Math.PI) * 125; ribbon(key, p, { life: 7, s0: 0.5, s1: 3.6, a: 0.6, c: [0.66, 0.62, 0.58], seg: 9 }); particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.09, size: 2.6, color: [1, 0.75, 0.4] }); if (k < 1) return; cpBurst(t, 0.9); return true; }); });
+  await S.wait(2.4); fwLook(S, 1.25, -0.5, 1.2); S.sayBg('박도현 중위', '엎드려!', { dur: 1 }); for (const a of [P2, L2, H2]) a.py.cr = 1; P.crouchOn = true; await S.wait(4.6); P.crouchOn = false; fwLook(S, 1.75, -0.34, 1.6); await S.wait(0.9); await S.say('한지운 하사', '밑에… 밑에 우리 애들 있는데.', { dur: 2.2 }); await S.wait(1.0); for (const a of [P2, L2, H2]) a.py.cr = 0; P2.py.look = () => P.pos;
+  await S.radio('사령부', '전 부대. 1여단 동쪽, 해병 서쪽에서 역 광장으로 진입한다. 대로 부대는 정면을 맡아라.', { dur: 4.2 }); await S.say('박도현 중위', '들었지. 전차 끌고 정면으로 간다. 저 탑부터 부순다.', { dur: 3 }); await S.wait(0.6); await S.fade(1, 1.6); scene.fog.density = d0; G.pyMute = false;
+}
+
+/* ================= 평양, stage 3: the square and the station =================
+   Behind a K2 across the open square; three rounds into the foot of the clock tower and it comes down along the middle of it, on the two
+   tanks dug in there; into the hall, up to the roof, and the flag. */
+/* the men who hold the square */
+function pySquareMen() {
+  const L = []; const put = (x, z, h, o = {}) => { const a = enemy(x, z, Object.assign({ tag: 'sq', hold: true, view: 110, yaw: Math.PI, kind: h ? 'heavy' : 'rifle', acc: 0.75 }, o)); L.push(a); return a; };
+  for (const [x, z, h] of [[-28, -512.6, 1], [-26.8, -511.6, 0], [30.6, -518.6, 1], [32, -517.6, 0], [0.6, -528.6, 1], [2, -527.8, 0], [-42, -548.6, 1], [36, -556.6, 1], [34.8, -555.8, 0], [-24, -584.4, 1], [-8, -556.5, 0], [8.6, -566.5, 0], [-9, -568, 0], [26, -590.4, 0], [40, -578.4, 0], [-12, -586, 0], [13, -588, 0], [28, -538.4, 0], [-18, -531.8, 0], [4.6, -494.6, 0]]) put(x, z, h, { crouch: L.length % 2 === 0 }); return L;
+}
+/* the dust hides the sky as well as the street: 0 clear .. 1 nothing but dust */
+function pyHaze(k) { const u = skyMat.uniforms, e = G.env, d = new THREE.Color(0x9a9486), s = new THREE.Color().setRGB(0.604, 0.58, 0.525); /* the sky is painted without the last conversion the fog gets */ u.top.value.set(e.sky[0]).lerp(s, k); u.mid.value.set(e.sky[1]).lerp(s, k); u.bot.value.set(e.sky[2]).lerp(s, k); u.glowCol.value.set(e.glow).multiplyScalar(1 - k); scene.fog.color.set(e.fog).lerp(d, k); }
+async function pySquare(S) {
+  const SQ = PY.sq0, A = S.sq, lane = PYT.lane, tok = G.token; G.botLow = false; S.env(PY_DAWN); pyBridgeShow(false); P.bounds = [-60, PYS.f - 1.5, 60, SQ + 34]; G.hitMul = 0.5; P.crouchOn = false; for (const e of aliveEnemies()) e.remove(); setPlayer(lane - 5.6, SQ + 24, -0.25);
+  squad(S, [{ key: 'park', name: '박도현 중위', x: lane - 7.4, z: SQ + 21 }, { key: 'lee', name: '리선우 병장', x: lane - 4, z: SQ + 26 }, { key: 'han', name: '한지운 하사', x: lane - 7.6, z: SQ + 25 }]); for (const k in A) { const a = A[k]; pyMan(a); pyPut(a, a.pos.x, G.groundAt(a.pos.x, a.pos.z), a.pos.z, -0.2); a.py.fire = false; a.py.high = 40; a.py.kill = 0.12; }
+  const foes = pySquareMen(), dug = PYT.dug.map(([x, z]) => { const v = new Vehicle('tank', x, z, { yaw: Math.PI, speed: 0, armed: false, invuln: true, hp: 4000, sway: false }); v.unoverlap = v.unwall = () => {}; return v; });
+  const K = pyTk(S, 'k2', lane - 9.5, SQ + 14, -0.35, { v: 2.7 }), K2 = pyTk(S, 'k2', -7, SQ + 18, 0, { v: 2.6 }); const mine = []; for (const [x, z] of [[-9.6, SQ + 25], [-4.4, SQ + 26], [-7, SQ + 28], [-9.8, SQ + 29], [-4.8, SQ + 30.5]]) { const a = ally(x, z, { hp: 160 }); pyMan(a); a.py.fire = false; a.py.high = 20; a.invuln = false; mine.push(a); }
+  await S.black(['05시 30분', '평양역 광장'], 1.8); S.fade(0, 1.6); S.music && 0; await S.wait(1.2); await S.say('박도현 중위', '전차 궤도 뒤에 붙어서 간다. 역까지 백 미터. 뒤처지지 마라.', { dur: 3 });
+  S.radio('사령부', '전 부대, 평양역으로! 1여단 동쪽, 해병 서쪽 진입!', { dur: 2.6 }); S.obj('K2 뒤에 붙어 광장을 가로질러라'); let on = true, go = true;
+  K.path = [[lane - 6, SQ - 2], [lane - 0.6, SQ - 14], [lane, SQ - 26], [lane, -532]]; K2.path = [[-8, SQ - 4], [-12, SQ - 14], [-13, SQ - 22]];
+  /* the four of them, two files behind the hull */
+  const bk = (s, d) => { const y = K.yaw, p = K.v.pos; return [p.x + Math.sin(y) * d + Math.cos(y) * s, p.z + Math.cos(y) * d - Math.sin(y) * s]; }, slot = { park: [-1.1, 5.6], lee: [1.1, 6.6], han: [-1.0, 8.2] };
+  S.every(0.12, () => { if (!on) return true; for (const k in slot) { const a = A[k], [x, z] = bk(slot[k][0], slot[k][1]), d = Math.hypot(x - a.pos.x, z - a.pos.z); if (d > 0.5) { a.py.pts = [[x, z]]; a.py.v = clamp(d * 1.5, 1.2, 5); } a.py.face = K.yaw; a.py.cr = K.sp < 0.3 ? 0.5 : 0.15; } const [x, z] = bk(0.2, 6.2); G.objPos = v3(x, 2, z); const far = Math.hypot(P.pos.x - x, P.pos.z - z); K.stop = !go || far > 17; mine.forEach((a, i) => { if (!a.alive) return; const y = K2.yaw, p = K2.v.pos, s = i % 2 ? 1.1 : -1.1, dd = 5.6 + i * 1.5; const q = [p.x + Math.sin(y) * dd + Math.cos(y) * s, p.z + Math.cos(y) * dd - Math.sin(y) * s], d = Math.hypot(q[0] - a.pos.x, q[1] - a.pos.z); if (d > 0.6) { a.py.pts = [q]; a.py.v = clamp(d * 1.5, 1.2, 4.6); } a.py.cr = 0.3; }); });
+  /* what they have rings off the hull in front of us; step out of its shadow and it finds us */
+  S.every(0.07, () => { if (!on || G.phaseI !== 4) return true; const g = pick(foes); if (!g.alive || Math.random() < 0.35) return; const a = g.eye(v3()), sd = Math.random() < 0.55 ? 0 : pick([-1, 1]), b = K.v.pos.clone().add(v3(sd ? sd * rand(2.2, 4) : rand(-1.6, 1.6), rand(0.7, 2.2), sd ? 7 : -3)); tracer(a, b, [0.5, 1, 0.45], 420); if (!sd) { for (let i = 0; i < 4; i++) particle({ add: true, x: b.x, y: b.y, z: b.z, vx: rand(-4, 4), vy: rand(1, 6), vz: rand(-5, 0), life: 0.25, size: 0.07, color: [1, 0.8, 0.45], grav: 9 }); if (Math.random() < 0.35) SFX.metal(b); } else if (Math.random() < 0.3) SFX.crack(rand(-0.8, 0.8)); });
+  let warn = 0; S.every(0.5, () => { if (!on || G.phaseI !== 4) return true; const f = v3(-Math.sin(K.yaw), 0, -Math.cos(K.yaw)), r = P.pos.clone().sub(K.v.pos), a = r.x * f.x + r.z * f.z; if (a > -1 && aliveEnemies('sq').length > 4 && P.pos.z < SQ + 4) { damagePlayer(13, v3(P.pos.x, 2, P.pos.z - 20), false); if (G.time - warn > 6) { warn = G.time; S.sayBg('박도현 중위', '서한준! 전차 뒤로!', { dur: 1.4 }); } } });
+  /* the tower sees everything: what it calls lands round us */
+  const shell = S.every(1.5, () => { if (!on || G.phaseI !== 4) return true; const x = clamp(K.v.pos.x + pick([-1, 1]) * rand(11, 26), -40, 46), z = K.v.pos.z + rand(-26, 12); cpRocket(S, x, z, 1.25, null, { k: rand(0.7, 1) }); });
+  /* the dug-in tanks, and the K2 on our left answering for it */
+  const shoot = (v, at, fn) => { v.m.root.updateMatrixWorld(true); const m = v.m.muzzle ? v.m.muzzle.getWorldPosition(v3()) : v.pos.clone().add(v3(0, 2, 4)); FX.muzzle(m, v3().subVectors(at, m).normalize(), 5); flashLight(m, 0xffb060, 60, 40, 0.14); SFX.shot('cannon', m); tracer(m, at, [1, 0.6, 0.3], 520); S.later(0.12, () => fn(at)); }, turn = (v, at, T = 1.4) => { const t = v.m.turret; if (!t) return; const a = t.rotation.y, b = angDiff(v.yaw, Math.atan2(-(at.x - v.pos.x), -(at.z - v.pos.z))); S.tween(T, (k) => { t.rotation.y = a + angDiff(a, b) * k; }); };
+  S.later(7, () => turn(dug[0], K2.v.pos)); await S.until(() => K.v.pos.z < SQ - 20); shoot(dug[0], K2.v.pos.clone().add(v3(0, 1.8, -2)), () => { pyHitTk(S, K2, true); for (const a of mine) if (a.alive && Math.random() < 0.6) a.hurt(999, null); }); await S.wait(0.6); S.sayBg('한지운 하사', '2호차 피격! 광장 가운데 전차 두 대, 묻혀 있습니다!', { dur: 2.4 }); turn(dug[0], K.v.pos, 1.8); turn(dug[1], K.v.pos, 2.0);
+  /* the others come in: tanks from the east, the marines from the west */
+  const sides = []; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) S.later(1 + i * 1.6, () => { const T = pyTk(S, i === 1 ? 'k808' : 'k2', s * 74, SQ - 34 - i * 12, s * Math.PI / 2, { path: [[s * (50 - i * 3), SQ - 36 - i * 13], [s * (44 - i * 3), SQ - 38 - i * 13]], v: 5 }); sides.push(T); S.every(rand(3.2, 4.6), () => { if (G.phaseI !== 4 || !T.v.m.root.parent) return true; const e = pick(aliveEnemies('sq')); if (!e || !on || T.v.type === 'bmp') return; pyAim(T, e.pos); S.later(1.4, () => { if (G.phaseI !== 4 || !T.v.m.muzzle) return; const at = e.pos.clone().add(v3(0, 0.8, 0)); cpFire(T, at); S.later(0.12, () => explode(at, { noPlayer: true, noAlly: true, size: 1.8, radius: 5, dmg: 300, vdmg: 0 })); }); }); });
+  for (const s of [-1, 1]) for (let i = 0; i < 6; i++) S.later(3 + i * 0.7, () => { const a = ally(s * 66, SQ - 40 - i * 6, { hp: 200, style: s < 0 ? 'usmc' : 'rok' }); S.route(a, [[s * (40 - (i % 3) * 2), SQ - 44 - i * 8, { run: true }]]).then(() => { a.hold = true; a.wantCrouch = true; a.home = a.pos.clone(); }); });
+  await S.until(() => K.v.pos.z < -521); go = false; const hit = K.v.pos.clone().add(v3(-1.6, 1.2, -1.4)); shoot(dug[1], hit, (p) => { explode(p, { noPlayer: true, noAlly: true, size: 1.6, dmg: 0, vdmg: 0 }); SFX.metal(p); G.shake = Math.max(G.shake, 1.1); K.kick = 0.4; K.p += 0.05; SFX.ring && SFX.ring(2); });
+  await S.wait(0.7); S.radio('4호차 전차장', '궤도 나갔다! 못 움직인다! 다음 거 맞으면 끝이야!', { dur: 2.4 }); await S.wait(2.0); await S.say('리선우 병장', '저 탑입네다! 탑에서 전부 불러 주고 있습네다!', { dur: 2.2 }); S.sayBg('박도현 중위', '4호차. 포 아직 살았나.', { dur: 1.4 }); await S.wait(1.5); S.radio('4호차 전차장', '살았다. 어디.', { dur: 1.1 }); await S.wait(1.0); S.sayBg('박도현 중위', '시계탑 밑동. 앞쪽으로 넘어지게.', { dur: 2.0 });
+  /* three rounds into the foot of it */
+  const foot = v3(3.6, 4.6, PYT.z0 + 1); pyAim(K, foot); await S.until(() => Math.abs(angDiff(K.ty, K.tto)) < 0.03); fwLook(S, Math.atan2(-(0 - P.pos.x), -(-590 - P.pos.z)), 0.16, 1.4); S.obj(null); G.objPos = null; await S.wait(0.8);
+  for (let i = 0; i < 3; i++) { const at = v3([4.6, -3.4, 1.0][i], [4.4, 5.6, 7.4][i], PYT.z0 + 1); cpFire(K, at); await S.wait(0.14); explode(at, { noPlayer: true, noAlly: true, size: 3, dmg: 0, vdmg: 0 }); SFX.explosion(at, 2); for (let q = 0; q < 44; q++) particle({ x: at.x + rand(-2, 2), y: at.y + rand(-1.5, 1.5), z: at.z, vx: rand(-7, 7), vy: rand(-1, 9), vz: rand(2, 15), life: rand(1.2, 3), size: rand(0.15, 0.8), color: [0.62, 0.58, 0.48], grav: 11 }); pyBite(at); if (i < 2) await S.wait(1.7); }
+  S.stop(shell); await S.wait(0.9); tone({ dur: 2.2, f: 58, f2: 40, type: 'sawtooth', gain: 0.22, wet: 0.7 }); S.sayBg('한지운 하사', '…넘어간다. 넘어간다!', { dur: 1.6 }); for (const e of aliveEnemies('sq')) if (Math.abs(e.pos.x) < 9 && e.pos.z < -545) { e.noShoot = true; e.hold = false; e.goTo = v3(Math.sign(e.pos.x || 1) * 30, 0, e.pos.z + 6); }
+  await pyTowerFall(S); for (const v of dug) { v.invuln = false; v.die(); v.m.root.scale.y = 0.55; } for (const e of aliveEnemies('sq')) if (Math.abs(e.pos.x) < 9 && e.pos.z < -540) e.hurt(999, null); on = false;
+  /* and the dust comes over us */
+  const f0 = G.env.fogD, dir = Math.atan2(-(0 - P.pos.x), -(-566 - P.pos.z)); P.crouchOn = true; for (const k in A) { A[k].py.cr = 1; A[k].py.pts = []; } await S.wait(0.55); SFX.ring && SFX.ring(3); duckSfx(0.35, 0.2); S.tween(0.6, (k) => { pyHaze(k); scene.fog.density = lerp(f0, 0.075, k); }); const gale = S.every(0.03, () => { for (let i = 0; i < 3; i++) particle({ x: P.pos.x + Math.sin(dir) * -12 + rand(-6, 6), y: rand(0.8, 4), z: P.pos.z - Math.cos(dir) * 12 + rand(-6, 6), vx: Math.sin(dir) * 15 + rand(-2, 2), vy: rand(-0.4, 1.2), vz: Math.cos(dir) * 15 + rand(-2, 2), life: rand(1, 2), size: rand(0.4, 1.2), size1: rand(2.4, 4), alpha: 0.26, color: [0.66, 0.62, 0.54], drag: 0.5 }); }); S.later(1.8, () => S.stop(gale));
+  await S.wait(3.4); duckSfx(1, 2); S.tween(9, (k) => { if (G.phaseI !== 4) return; scene.fog.density = lerp(0.075, 0.0075, k); pyHaze(1 - smooth(clamp((k - 0.3) / 0.7, 0, 1))); }); await S.wait(1.0); P.crouchOn = false; for (const k in A) A[k].py.cr = 0; await S.say('리선우 병장', '…평양 시계가 멎었습네다.', { dur: 2.2 }); S.sayBg('박도현 중위', '지금이다! 놈들 눈 멀었을 때! 역으로 뛰어!', { dur: 2.2 });
+  /* through the dust to the doors */
+  const dx = PYS.doors[1]; S.obj('역 정문으로 뛰어라', v3(dx, 2.4, PYS.f)); for (const [k, d, x, z] of [['park', 0, dx - 2.2, PYS.f + 3], ['lee', 0.6, dx + 2.4, PYS.f + 3.2], ['han', 1.2, dx - 2.0, PYS.f + 5]]) S.later(d, () => pyGo(A[k], [[lane + 3.6, -534], [lane + 2.6, -556], [lane + 1, -582], [x, z, { cr: 0.4, yaw: 0 }]], { v: 5.2, fire: true }));
+  for (const e of aliveEnemies('sq')) S.later(rand(3, 20), () => { if (e.alive) e.hurt(999, null); }); const t1 = G.time; await S.until(() => (P.pos.z < PYS.f + 5.5 && Math.abs(P.pos.x - dx) < 6) || G.time - t1 > 70); G.objPos = null; pyHaze(0); scene.fog.density = Math.min(scene.fog.density, 0.0075); G.pyIn = G.token; void tok;
+}
+/* the shell's bite out of the foot of the tower */
+function pyBite(at) { const g = new THREE.Group(), R = mulberry32(Math.round(at.x * 10 + 99)); const h = new THREE.Mesh(new THREE.CircleGeometry(1.5, 9), mat('pyDark', { color: 0x0c0d0f, rough: 1 })); h.position.copy(at); h.position.z = PYT.z0 + 0.13; g.add(h); for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, s = 0.25 + R() * 0.5, q = new THREE.Mesh(boxGeo(s, s, 0.4, 1), i % 3 ? MT.concreteD() : MT.brick()); q.position.set(at.x + Math.cos(a) * (1.4 + R() * 0.3), at.y + Math.sin(a) * (1.4 + R() * 0.3), PYT.z0 + 0.1); q.rotation.set(R() * 3, R() * 3, R() * 3); g.add(q); } mergeLocal(g); G.world.add(g); }
+/* ================= the hall ================= */
+async function pyStation(S) {
+  const A = S.sq, y = PYS.y, dx = PYS.doors[1], cont = G.pyIn === G.token; S.env({ ...PY_DAWN, fogD: 0.0075, hemi: [0xe2dccc, 0x9a8c78, 1.7] }); G.pyShafts.visible = true; pyBridgeShow(false); P.crouchOn = false; G.hitMul = 0.55; P.bounds = [-20.4, -636, 20.4, PYS.f + 9]; for (const e of aliveEnemies()) e.remove();
+  if (!cont) { pyTowerFall(S, true); for (const [x, z] of PYT.dug) { const v = new Vehicle('tank', x, z, { yaw: Math.PI, speed: 0, armed: false, sway: false }); v.unoverlap = v.unwall = () => {}; v.die(); v.m.root.scale.y = 0.55; } squad(S, [{ key: 'park', name: '박도현 중위', x: dx - 2.2, z: PYS.f + 3 }, { key: 'lee', name: '리선우 병장', x: dx + 2.4, z: PYS.f + 3.2 }, { key: 'han', name: '한지운 하사', x: dx - 2, z: PYS.f + 5 }]); setPlayer(dx, PYS.f + 5, 0); for (const k in A) pyMan(A[k]); S.fade(0, 0.8); }
+  for (const k in A) { const c = pyMan(A[k]); c.fire = true; c.high = 8; c.kill = 0.22; }
+  const put = (x, z, h, o = {}) => enemy(x, z, Object.assign({ tag: 'hall', hold: true, view: 50, yaw: Math.PI, kind: h ? 'heavy' : 'rifle', acc: 0.7 }, o)), g = y + 5.4, foes = [put(-6, -625.6, 1), put(-4.8, -625.6, 0, { crouch: true }), put(6.2, -625.6, 1), put(0, -618.6, 0, { crouch: true }), put(13, -619.4, 0), put(-13, -612, 0), put(-14, -621, 0), put(5, -611.2, 0, { crouch: true }), put(-10, -632.4, 0, { y: g }), put(0, -632.4, 1, { y: g }), put(9, -632.4, 0, { y: g })];
+  S.obj('역 안을 제압하라', v3(0, 2.4, -616)); S.sayBg('박도현 중위', '먼지 걷히기 전에 들어간다! 좌우로 갈라져!', { dur: 2.2 }); pyGo(A.park, [[dx - 0.8, PYS.f + 0.6], [11.8, -606.6], [8.7, -607.9, { cr: 0.5 }]], { v: 4.2 }); S.later(0.7, () => pyGo(A.lee, [[dx + 0.8, PYS.f + 0.6], [15.4, -607], [15.1, -614.6, { cr: 0.6 }]], { v: 4.2 })); S.later(1.4, () => pyGo(A.han, [[dx, PYS.f + 0.6], [13.6, -606], [13.2, -609.2, { cr: 0.3 }]], { v: 4 }));
+  S.later(14, () => { pyGo(A.park, [[8.4, -612.6], [8.4, -616.2], [7.6, -616.2, { cr: 0.6 }]], { v: 4 }); }); S.later(20, () => { const R = foes.filter((e) => e.alive); void R; for (const x of [-18, 18]) S.pressure && enemy(x, -629.8, { y: g, tag: 'hall', hold: true, view: 50, yaw: Math.PI }); }); S.later(5, () => { if (foes.some((e) => e.alive && e.pos.y > y + 3)) S.sayBg('한지운 하사', '2층 난간! 기관총!', { dur: 1.5 }); });
+  const t0 = G.time; await S.until(() => aliveEnemies('hall').length <= 1 || G.time - t0 > 55); for (const e of aliveEnemies('hall')) S.later(rand(0.2, 2.4), () => { if (e.alive) { tracer(A.park.eye(v3()), e.chest(v3()), [1, 0.8, 0.4], 420); e.hurt(999, null); } }); G.objPos = null; await S.wait(2.8);
+  S.obj(null); await S.say('박도현 중위', '사격 중지. …사격 중지.', { dur: 2 }); await S.wait(0.8); pyGo(A.lee, [[14.6, -611], [6.8, -612.4], [2.4, -612.6, { yaw: 0 }]], { v: 1.7, aim: 0 }); await S.wait(2.6); await S.say('리선우 병장', '…서울행, 다섯 시 이십 분.', { dur: 2.2 }); await S.wait(0.7); await S.say('한지운 하사', '운행 중단이래잖아.', { dur: 1.5 }); await S.wait(0.3); await S.say('리선우 병장', '이제 다시 다니갔지요.', { dur: 2 }); await S.wait(0.8); await S.say('박도현 중위', '서한준. 배낭에 태극기 있지. 옥상으로.', { dur: 2.4 });
+  P.bounds = [-20.4, -636.4, 20.4, PYS.f + 9]; pyGo(A.park, [[13.8, -615], [18.6, -618.8], [18.8, -630.4], [14, -633.8, { yaw: 1.5 }]], { v: 2.6, aim: 0 }); S.later(1, () => pyGo(A.han, [[14.4, -613], [18.6, -618.8], [18.8, -630.4], [12, -634, { yaw: 1.5 }]], { v: 2.6, aim: 0 })); S.obj('계단으로 옥상에 올라가라', v3(18.8, y + 6.4, -632)); await S.until(() => P.pos.y > y + 4.4 && P.pos.z < -629.4); G.objPos = null; S.obj(null); await S.fade(1, 1.1); await pyFlag(S);
+}
+/* ================= the roof, and what we carried up there ================= */
+async function pyFlag(S) {
+  const A = S.sq, ry = PYS.roof, fx = 0, fz = PYS.f - 2.6; P.bounds = null; handsSet(null); P.hideVM = true; P.noFire = true; P.locked = true; G.pyMute = true; P.pitch = 0; S.env({ ...PY_DAWN, fogD: 0.0026, sun: [0xffc490, 1.25], exposure: 1.2 });
+  /* the pole: a bare one, its line hanging */
+  const pole = new THREE.Group(), st = MT.metal(); pole.position.set(fx, ry, fz); mk(pole, new THREE.CylinderGeometry(0.05, 0.075, 9, 12), st, 0, 4.5, 0); mk(pole, new THREE.SphereGeometry(0.11, 12, 10), mat('pyBrass', { color: 0x9a7a3c, rough: 0.4, metal: 0.3 }), 0, 9.05, 0); mk(pole, boxGeo(0.9, 0.3, 0.9, 1), MT.concreteD(), 0, 0.15, 0); mk(pole, boxGeo(0.05, 0.14, 0.05), st, 0, 1.2, 0.09); for (const s of [0, 1]) mk(pole, new THREE.CylinderGeometry(0.006, 0.006, 7.6, 5), mat('pyLine', { color: 0xc8c2b0, rough: 1 }), s * 0.03 - 0.015, 5.0, 0.1); mergeLocal(pole); G.world.add(pole);
+  const fg = new THREE.PlaneGeometry(2.7, 1.8, 18, 10); fg.translate(1.35, 0, 0); const flag = new THREE.Mesh(fg, G.pyFlagM); flag.position.set(fx + 0.06, ry + 1.6, fz + 0.1); flag.castShadow = true; G.world.add(flag); const base = fg.attributes.position.array.slice(); let open = 0.12, live = true; const tok = G.token; G.updaters.push(() => { if (G.token !== tok || !live) return true; const p = fg.attributes.position; for (let i = 0; i < p.count; i++) { const u = base[i * 3] / 2.7, v = base[i * 3 + 1], w = Math.sin(u * 7 - G.time * 6.2 + v * 0.9), x = base[i * 3] * lerp(0.16, 0.97, open); p.setXYZ(i, x, v * lerp(0.62, 1, open) - u * u * lerp(1.15, 0.22, open) + w * 0.03 * u, (w * 0.17 + Math.sin(u * 15 - G.time * 9.4 + v * 2) * 0.05) * u * lerp(0.4, 1.15, open)); } p.needsUpdate = true; fg.computeVertexNormals(); });
+  const put = (a, x, z, yaw, o = {}) => { pyPut(a, x, ry, z, yaw); Object.assign(a.py, { fire: false, aim: 0, cr: 0, high: 0 }, o); }; put(A.park, 2.3, fz - 0.9, 0.9 + Math.PI / 2, { look: () => flag.position }); put(A.han, -1.9, fz + 0.4, -1.4, { look: () => flag.position }); put(A.lee, 2.6, fz + 1.2, Math.PI, { look: () => v3(12, 14, -470) });
+  setPlayer(-0.5, fz - 1.35, Math.PI, ry); P.pos.y = ry; P.yaw = Math.PI + 0.25; P.pitch = 0.06; const E = new THREE.Group(); E.position.set(-0.5, ry, fz - 1.35); G.world.add(E); P.ride = { obj: E, off: [0, 0, 0] }; S.music('sad'); P.hideVM = true; await S.wait(0.6); S.fade(0, 2.2); await S.wait(3.0);
+  await S.say('박도현 중위', '네가 올려라.', { dur: 1.6 }); await fwLook(S, Math.PI + 0.36, 0.05, 1.2); handsSet('rope'); HANDS.k = 0; S.obj('줄을 당겨 태극기를 올려라'); S.hint('<kbd>F</kbd> 길게 — 줄 당기기', 5); const pl = new THREE.Vector3(); void pl;
+  await dlHoldKey(S, 'KeyF', 7.5, (u, dt) => { const k = smooth(u); flag.position.y = ry + lerp(1.6, 7.9, k); open = lerp(0.12, 1, smooth(clamp((u - 0.25) / 0.6, 0, 1))); HANDS.k = 0.5 + 0.5 * Math.sin(u * 46); P.pitch = damp(P.pitch, lerp(0.05, 0.86, k), 3, dt); if (Math.random() < dt * 3) SFX.metal(v3(fx, ry + 6, fz)); });
+  SFX.click(); handsSet(null); P.hideVM = true; S.obj(null); await S.wait(2.6); await fwLook(S, Math.PI + 0.1, 0.02, 2.2); await S.wait(1.2); await S.say('서한준', '…올라갔습니다. 평양역 위에.', { dur: 2.6 }); await S.wait(1.2);
+  /* the radio out of the pouch, and down at the foot of the pole */
+  const rs = cpRadioSet(); rs.scale.y = 0.45; rs.traverse((o) => { if (o.material && o.material.emissive && o.material.emissive.getHex()) o.material = mat('pyDead', { color: 0x15191a, rough: 0.25 }); }); /* its window is dark now */ G.world.add(rs); const hand = (k) => { const f = v3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), p = camera.position.clone().addScaledVector(f, 0.42); p.y -= lerp(0.5, 0.2, k); p.x += Math.cos(P.yaw) * 0.04; return p; }; handsSet('reach'); HANDS.k = 0.2; let held = true; S.every(0.001, () => { if (!held) return true; }); let hk = 0; G.updaters.push(() => { if (!held || G.token !== tok) return true; rs.position.copy(hand(hk)); rs.rotation.set(-0.7, P.yaw + 0.5, 0.15); }); fwLook(S, Math.PI + 0.2, -0.42, 1.2); await S.tween(1.2, (k) => { hk = k; }); cpSquelch(rs.position, 0.25, 0.25); await S.wait(2.2); A.han.py.look = () => rs.position; A.lee.py.look = () => rs.position; await S.say('한지운 하사', '…그거, 윤 중사님 거냐.', { dur: 2.2 }); await S.wait(1.6);
+  { const a = rs.position.clone(), b = v3(-0.2, ry + 0.3, fz - 0.24); P.crouchOn = true; await S.wait(0.35); held = false; const q0 = rs.rotation.clone(); fwLook(S, Math.PI + 0.24, -0.62, 1.3); await S.tween(1.5, (k) => { rs.position.lerpVectors(a, b, k); rs.position.y += Math.sin(k * Math.PI) * 0.08; rs.rotation.set(lerp(q0.x, 0.05, k), lerp(q0.y, 3.5, k), lerp(q0.z, 0.1, k)); HANDS.k = 0.2 + 0.8 * Math.sin(k * Math.PI); }); SFX.click(); } handsSet(null); P.hideVM = true; await S.wait(2.4);
+  A.lee.py.look = () => v3(12, 14, -470); await S.say('리선우 병장', '여기가 고향이라고, 늘 물어보셨습네다. 어디쯤이냐고.', { dur: 3.2 }); await S.wait(1.0); P.crouchOn = false; fwLook(S, Math.PI - 0.28, -0.02, 2.6); await S.wait(2.4);
+  S.sayBg('상황실', '둘하나, 상황실. 볼코프 부대가 두만강 국경으로 퇴각 중이다.', { dur: 3.4 }); SFX.radio && SFX.radio(); await S.wait(3.8); A.park.py.look = () => v3(P.pos.x, ry + 1.6, P.pos.z); await S.wait(0.8); await S.say('박도현 중위', '끝은 거기서 낸다.', { dur: 2.8 }); await S.wait(1.4); await S.fade(1, 2.8); live = false; P.ride = null; P.hideVM = false; P.locked = false; P.noFire = false; G.pyMute = false;
+}
+
+/* ========== MISSION 11 「평양」 ==========
+   Over the Taedong by night, the trapped column on the avenue, through the walls of a block of flats, the square, the station.
+   The map: m10b-world.js, m10b-square.js. The phases: m10b-river.js, m10b-apt.js, m10b-station.js. */
 defMission({
-  warm(W) { W.obj(makeKamaz({ rocket: true })); }, id: 'm10b', act: '3막 · 반격', num: '미션 11', title: '평양',
+  id: 'm10b', act: '3막 · 반격', num: '미션 11', title: '평양',
   dateText: '2032년 4월 3일 04:10', dateShort: '2032.04.03', place: '평양 · 대동강 → 평양역', placeShort: '평양', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
-  env: { sky: [0x0e1626, 0x26324a, 0x3a3e4c], glow: 0xff7040, glowDir: [0, 0.05, -1], fog: 0x262e3c, fogD: 0.009, hemi: [0x9aa8c8, 0x2a2c34, 0.78], sun: [0xa8b8e0, 0.45], sunDir: [-0.3, 1, -0.5], stars: true, night: true, exposure: 1.4, snow: 0, viewDist: 80, battle: 0.8, flashes: 0.4, flashDir: [0, -1], windSnd: 0.3 },
-  loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
-  bounds: [-90, PY.station + 18, 100, 90],
+  env: { sky: [0x0a1018, 0x18222e, 0x2c3038], glow: 0x5a2414, glowDir: [0, 0.02, -1], fog: 0x1c232c, fogD: 0.0072, hemi: [0x9aa8c8, 0x2a2c34, 0.6], sun: [0xa8b8e0, 0.35], sunDir: [-0.3, 1, -0.5], stars: true, night: true, exposure: 1.35, snow: 0, viewDist: 80, battle: 0.35, flashes: 0.3, flashDir: [0, -1], windSnd: 0.25 },
+  loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
+  bounds: [-90, PY.station - 20, 100, 90],
   hitMul: 0.85,
-  build(S) {
-    G.pySqG = null;
-    buildPyongyang();
-    squad(S, [
-      { key: 'park', name: '박도현 중위', x: -3, z: 40 }, { key: 'lee', name: '리선우 병장', x: 3, z: 40 },
-      { key: 'yoon', name: '윤하린 중사', x: -3, z: 44 }, { key: 'han', name: '한지운 하사', x: 3, z: 44 },
-    ]);
+  warm(W) {
+    W.mat(pyBeamMat()); W.mat(basicMat('pyLens', 0xf2f6ff)); W.mat(mat('pyLine', { color: 0xc8c2b0, rough: 1 })); W.mat(MATS.burntSkin || mat('burntSkin', { color: 0x1d1b19, rough: 1 })); W.mat(MT.burnt()); G.pyFlagM = MATS.pyFlagM || (MATS.pyFlagM = new THREE.MeshStandardMaterial({ map: flagTex('kr'), side: THREE.DoubleSide, roughness: 0.9 })); W.mat(G.pyFlagM); W.obj(cpRadioSet()); W.mat(MATS.pyShaft, mat('pyDead', { color: 0x15191a, rough: 0.25 })); W.obj(weaponLying());
+    if (G.pyR) W.mat(G.pyR.ceil.material, G.pyR.sm);
   },
+  warmMen: [['rok', { unarmed: true }], ['usmc', {}]],
+  build() { pyBuild(); pyBridge(); pyRiverBuild(); },
   phases: [
-    /* 1. 대동강 도하 */
-    {
-      setup(S) { S.player(0, 36, 0); },
-      async run(S) {
-        S.nvg(true);
-        for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) a.remove(); }
-        G.pyMoor = false; const mine = makeBoat(); G.world.add(mine); mine.position.set(0, -0.9, PY.south + 30);
-        for (const [x, z] of [[-1.1, -4.1], [0, -4.2], [1.1, -4.0], [-1.2, -3.0], [1.2, -3.0], [0, -1.9], [-1.2, -0.9], [1.2, -0.9], [-1.1, 0.4]]) { const m = makeSoldierMesh('rok'); m.root.position.set(x, 0, z); mine.add(m.root); m.root.userData.soldier = true; m.root.userData.sm = m; }
-        const boats = []; for (const x of [-120, -90, -60, -32, 30, 58, 88, 118, -150, 150]) { const b = makeBoat(); b.position.set(x + rand(-4, 4), -0.9, PY.south + 30 + rand(-8, 14)); G.world.add(b); boats.push(b); for (let i = 0; i < 6; i++) { const m = makeSoldierMesh('rok'); m.root.position.set(rand(-1.2, 1.2), 0, rand(-3.5, 1)); b.add(m.root); m.root.userData.soldier = true; m.root.userData.sm = m; } }
-        // the quay is held
-        for (let i = 0; i < 20; i++) enemy(rand(-70, 70), -206 - rand(0, 4), { tag: 'quay', hold: true, view: 170, crouch: Math.random() < 0.6, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
-        for (const x of [-48, 0, 48]) for (let k = 0; k < 2; k++) enemy(x - 0.8 + k * 1.6, -212, { tag: 'quay', kind: 'heavy', hold: true, view: 170, hp: 240 });
-        P.ride = { obj: mine, off: [0, 0.2, 1.2] }; P.noFire = false; P.yawLim = [0, 1.7];
-        G.hitMul = 0.5; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2) P.hp = Math.min(100, P.hp + 6); });
-        const eng = makeLoop('engine'); eng.set(0.25, 0, 48);
-        let bt = 0; const stopZ = PY.north + 9;
-        G.updaters.push((dt) => { if (G.mode !== 'play') return true; bt += dt;
-          const sp = mine.position.z > stopZ ? 7 : 0; mine.position.z -= sp * dt; if (!G.pyMoor) mine.position.y = -0.9 + Math.sin(bt * 1.4) * 0.18; mine.rotation.z = Math.sin(bt * 0.9) * 0.04;
-          for (const b of boats) { if (b.userData.sunk) continue; b.position.z -= (b.position.z > stopZ ? 7 * (b.userData.k ??= rand(0.95, 1.05)) : 0) * dt; if (!G.pyMoor) b.position.y = -0.9 + Math.sin(bt * 1.4 + b.position.x) * 0.18; if (Math.random() < 0.15) particle({ x: b.position.x + rand(-2, 2), y: -0.6, z: b.position.z - 5, vy: rand(1, 2), life: 0.8, size: 0.4, size1: 1.2, alpha: 0.4, color: [0.7, 0.75, 0.78], grav: 4 }); }
-        });
-        // flares and fire from the quay
-        illumFlare(-30, -120); S.later(9, () => illumFlare(40, -160)); S.later(20, () => illumFlare(-10, -190)); S.later(30, () => illumFlare(30, -200));
-        const mg = S.every(0.1, () => { const from = v3(rand(-60, 60), 2.4, -212); const to = v3(mine.position.x + rand(-40, 40), rand(-0.8, 2), mine.position.z + rand(-20, 30)); tracer(from, to, Math.random() < 0.5 ? [1, 0.5, 0.3] : [0.5, 1, 0.4], 420); if (Math.random() < 0.25) FX.splash(to, 0.2); });
-        const geysers = S.every(0.7, () => { const p = v3(mine.position.x + rand(-60, 60), -1, mine.position.z + rand(-60, 20)); FX.splash(p, rand(2, 4)); SFX.explosion(p, 0.7); if (p.distanceTo(mine.position) < 20) G.shake += 0.3; });
-        await S.say('박도현 중위', '대동강이다. 건너편 강둑까지 200미터. 고개 들지 말고, 쏠 수 있으면 쏴라.', { dur: 3.6 });
-        S.obj('대동강 도하 — 강둑의 적을 제압하라'); S.hint('보트 위에서도 사격할 수 있어요 · <kbd>N</kbd> 야간투시경', 5);
-        await S.until(() => mine.position.z < -40);
-        S.radio('포병 통제', '연막 차장 들어간다. 강 중앙.', { dur: 2.4 });
-        for (let i = 0; i < 10; i++) S.later(1 + i * 0.25, () => { const p = v3(-140 + i * 30 + rand(-6, 6), -0.5, -150 + rand(-10, 10)); explode(p, { noPlayer: true, dmg: 0, vdmg: 0, size: 0.6, water: true }); addEmitter(p.clone().add(v3(0, 2, 0)), 'smoke', 3.2, 4, 40); });
-        await S.until(() => mine.position.z < -90);
-        const victim = boats.find((b) => Math.abs(b.position.x - 30) < 8) || boats[0];
-        explode(victim.position.clone().add(v3(0, 1, 0)), { noPlayer: true, size: 2.2, dmg: 0, vdmg: 0 }); victim.userData.sunk = true; addEmitter(victim.position.clone().add(v3(0, 1, 0)), 'fire', 1.4, 20, 14);
-        S.tween(5, (k) => { victim.position.y = -0.9 - k * 3; victim.rotation.x = k * 0.7; }); G.shake += 0.5;
-        S.sayBg('리선우 병장', '옆 보트 맞았슴다!', { dur: 2 });
-        S.later(5, () => { const v2 = boats.find((b) => !b.userData.sunk && Math.abs(b.position.x + 90) < 8); if (!v2) return; explode(v2.position.clone().add(v3(0, 1, 0)), { noPlayer: true, size: 2, dmg: 0, vdmg: 0 }); v2.userData.sunk = true; S.tween(5, (k) => { v2.position.y = -0.9 - k * 3; v2.rotation.z = k * 0.8; }); });
-        await S.until(() => mine.position.z <= stopZ + 0.5);
-        S.say('보트 조타수', '접안! 내려, 내려!', { dur: 1.6 });
-        await S.wait(0.8); const ramp = mine.userData.ramp; if (ramp) await S.tween(0.6, (k) => { ramp.rotation.x = -k * 1.45; }, (t) => t * t);
-        S.stop(mg); S.stop(geysers); eng.stop(); S.stop(regen); G.hitMul = 1;
-        G.pyMoor = true; /* the boats hold still against the quay now */
-        /* everybody gets off on his own feet: the men in each boat run up to the bow and down the ramp, one after another, and only there
-           (where they stand) become soldiers; the private follows the squad down the ramp, no cut */
-        const men = [], sqKeys = ['park', 'lee', 'yoon', 'han'], sqNames = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' };
-        const offBoat = (b, own) => { const dm = b.children.filter((c) => c.userData.soldier).sort((p, q) => p.position.z - q.position.z); const out = [];
-          dm.forEach((m, i) => { const sx = m.position.x, sz = m.position.z, lx = sx * 0.55 + rand(-0.3, 0.3), ex = sx * 1.6 + rand(-0.8, 0.8), ez = -7.5 - rand(0, 2.5), wx = b.position.x + ex, wz = b.position.z + ez, gy = floorAt(wx, wz, 10) - b.position.y; let ph = rand(0, 6);
-            S.later(own ? 0.15 + i * 0.32 : rand(0.1, 0.6) + i * 0.35, () => S.tween(1.25, (k) => { const k1 = Math.min(1, k / 0.6), k2 = Math.max(0, (k - 0.6) / 0.4); ph += 0.16;
-              m.position.set(lerp(lerp(sx, lx, k1), ex, k2), k2 > 0 ? lerp(0.15, gy, k2) + Math.sin(k2 * Math.PI) * 0.25 : 0.15 * k1, lerp(lerp(sz, -5.4, k1), ez, k2)); m.rotation.y = 0;
-              const mm = m.userData.sm; if (mm) poseSoldier(mm, { moving: true, speed: 4.2, crouch: 0.25, aim: 0, walk: ph, pitch: 0 }, 1 / 60);
-            }).then(() => { const wp = m.getWorldPosition(v3()); b.remove(m); const key = own ? sqKeys[i] : null;
-              if (key) { squad(S, [{ key, name: sqNames[key], x: wp.x, z: wp.z }]); S.sq[key].yaw = 0; out.push(S.sq[key]); } else { const a = ally(wp.x, wp.z, { hp: 120 }); a.yaw = 0; a.goTo = v3(a.pos.x * 0.6 + rand(-4, 4), 0, -200 + rand(-2, 2)); men.push(a); } })); });
-          return dm.length; };
-        for (const b of boats) if (!b.userData.sunk) offBoat(b, false);
-        const nMine = offBoat(mine, true);
-        await S.wait(0.15 + Math.min(4, nMine) * 0.32 + 0.2);
-        { const o0 = P.ride.off.slice(), o1 = [0, 0.25, -5.0], wz = mine.position.z - 7, wx = mine.position.x, o2 = [0, floorAt(wx, wz, 10) - mine.position.y, -7]; P.yawLim = null;
-          await S.tween(1.0, (k) => { const e = smooth(k); P.ride.off = [lerp(o0[0], o1[0], e), lerp(o0[1], o1[1], e), lerp(o0[2], o1[2], e)]; });
-          await S.tween(0.7, (k) => { const e = smooth(k); P.ride.off = [o1[0], lerp(o1[1], o2[1], e) + Math.sin(k * Math.PI) * 0.18, lerp(o1[2], o2[2], e)]; }); }
-        P.ride = null; S.player(mine.position.x, mine.position.z - 7, 0, 0);
-        await S.until(() => sqKeys.every((k) => S.sq[k] && G.actors.includes(S.sq[k])));
-        S.later(1.0, () => { for (const a of men.slice(0, 5)) { if (!a.alive) continue; FX.blood(a.chest(v3())); a.die(); } });
-        G.pyMen = men;
-        const pr = S.pressure({ from: [[-60, -250], [60, -250], [0, -260], [-100, -230], [100, -230]], to: () => [rand(-60, 60), -208], tag: 'quay', max: 18, every: 1.4, heavy: 0.2, view: 140 });
-        await S.lead('park', [
-          [mine.position.x - 4, PY.north - 6, { run: true, say: ['박도현 중위', '강둑으로! 모래주머니까지 뛰어!'], bg: true }],
-          [-6, -203, { fight: 'quay', leave: 8, crouch: true }],
-        ], { follow: ['lee', 'yoon', 'han'], label: '강둑 진지 돌파', call: '서한준! 물가에 있으면 죽는다!' });
-        pr.stop();
-        await S.killAll('quay', 3);
-      },
-    },
-    /* 2. 교두보 사수 — 부교 가설 */
-    {
-      setup(S) { S.player(-4, -206, 0); },
-      async run(S) {
-        squad(S, [{ key: 'park', name: '박도현 중위', x: -8, z: -205 }, { key: 'lee', name: '리선우 병장', x: 0, z: -206 }, { key: 'yoon', name: '윤하린 중사', x: 6, z: -205 }, { key: 'han', name: '한지운 하사', x: 12, z: -206 }]);
-        for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) { a.hold = true; a.home = a.pos.clone(); } }
-        if (!G.pyMen) { G.pyMen = []; for (let i = 0; i < 16; i++) G.pyMen.push(ally(rand(-60, 60), -205 + rand(-2, 1), { hp: 120 })); }
-        for (const a of G.pyMen) if (a.alive) { a.goTo = v3(clamp(a.pos.x, -70, 90), 0, -207 + rand(-1, 1)); a.hold = true; }
-        S.station([-14, -201], '판처파우스트 상자', () => { giveWeapon('rpg', true); P.ammo.rpg.res = Math.max(P.ammo.rpg.res, 4); }, 2.2);
-        { const y = G.groundAt(-14, -201); addBox(-14, y, -201, 1.4, 0.6, 0.8, mat('ammobox', { color: 0x4e5638 })); lnCrateTop(-14, y + 0.6, -201); }
-        await S.radio('공병대', '여기는 공병. 부교 가설 시작한다. 12분… 아니, 2분만 버텨 줘라!', { dur: 3.2 });
-        await S.say('박도현 중위', '들었지! 공병이 다리 놓을 때까지 이 강둑을 지킨다!', { dur: 2.8 });
-        S.hint('판처파우스트 상자는 강둑 왼쪽 · 적 장갑차가 나오면 쓰세요', 5);
-        let prog = 0, seg = 0; const DUR = 110;
-        S.clock('부교 가설', '0%');
-        const pr = S.pressure({ from: [[-60, -330], [60, -330], [0, -340], [-110, -300], [110, -300], [-40, -480], [40, -480]], to: () => [rand(-40, 40), rand(-226, -246)], tag: 'bh', max: 18, every: 1.0, heavy: 0.22, rush: 0.3, view: 120 });
-        const pg = S.every(0.25, () => { prog = Math.min(100, prog + 25 / DUR); S.clock('부교 가설', Math.floor(prog) + '%'); while (seg < prog / 5) { pontoonSeg(seg); seg++; } S.obj(`교두보 사수 — 부교 가설 ${Math.floor(prog)}%`); });
-        S.later(18, () => S.threat('bmp', { x: -6, z: -400, path: [[-6, -300], [-4, -250]], line: '적 BMP! 대로에서 내려옵니다!' }));
-        S.later(30, () => mlrsBarrage(S, 10));
-        S.later(52, () => { S.radio('공병대', '절반 넘었다! 계속 막아 줘!', { dur: 2.4 }); });
-        S.later(62, () => S.threat('bmp', { x: 90, z: -330, path: [[30, -330], [14, -280], [10, -250]], line: '오른쪽 교차로! BMP 한 대 더!' }));
-        S.later(72, () => mlrsBarrage(S, 12));
-        S.later(96, () => mlrsBarrage(S, 8));
-        S.later(40, () => S.sayBg('윤하린 중사', '적 보병, 대로에서 몰려옵니다!', { dur: 2.2 }));
-        await S.until(() => prog >= 100);
-        S.stop(pg); S.clock(null); pr.stop();
-        for (let i = seg; i < 22; i++) pontoonSeg(i);
-        await S.radio('공병대', '부교 완성! 기갑 넘어간다!', { dur: 2.4 });
-        for (const a of aliveEnemies('bh')) if (hiddenFromView(a.pos)) a.remove();
-        await S.killAll('bh', 4);
-      },
-    },
-    /* 3. 새벽 — 기갑 도하 */
-    {
-      setup(S) { S.player(-4, -206, 0); },
-      async run(S) {
-        for (const a of aliveEnemies()) a.remove();
-        S.env(PY_DAWN);
-        S.nvg(false); G.nvg = false;
-        G.pyArmor = [];
-        await S.cut(async () => {
-          await S.cam(v3(PY.pont - 30, 9, -228), v3(PY.pont, 0, -100), 0); S.camFov(55);
-          for (let i = 0; i < 4; i++) { const tp = i % 2 ? 'k21' : 'tank'; const v = tp === 'k21' ? new Vehicle('bmp', PY.pont, PY.south + 20 + i * 18, { team: 'ally', armed: false, invuln: true, speed: 9, yFn: onPontoon, path: [[PY.pont, -215], [PY.pont - 20 - i * 12, -228]] }) : new Vehicle('tank', PY.pont, PY.south + 20 + i * 18, { team: 'ally', armed: false, invuln: true, speed: 9, yFn: onPontoon, color: 0x4f5539, path: [[PY.pont, -215], [PY.pont - 20 - i * 12, -228]] }); v.yaw = 0; v.m.root.rotation.y = 0; G.pyArmor.push(v); }
-          for (let i = 0; i < 4; i++) new Vehicle('aheli', -100 + i * 60, 260, { team: 'ally', armed: false, invuln: true, path: [[-100 + i * 60, 40, 0], [-80 + i * 50, 45, -500], [-60 + i * 40, 60, -1300]], speed: 34 });
-          await S.say('공병대', '부교 이상 무! 전차 진입!', { radio: true, dur: 2.4 });
-          await S.cam(v3(PY.pont - 22, 6, -222), v3(PY.pont, 1, -150), 7, (t) => t);
-          await S.say('박도현 중위', '날 밝았다. 이제 우리 차례다. 평양역까지 밀어붙인다!', { dur: 3.2 });
-        });
-        for (const v of G.pyArmor) v.remove();
-      },
-    },
-    /* 4. 대로 진격 */
-    {
-      setup(S) { S.env(PY_DAWN); S.nvg(false); S.player(0, -224, 0); },
-      async run(S) {
-        squad(S, [{ key: 'park', name: '박도현 중위', x: -2, z: -228 }, { key: 'lee', name: '리선우 병장', x: 3, z: -226 }, { key: 'yoon', name: '윤하린 중사', x: -4, z: -224 }, { key: 'han', name: '한지운 하사', x: 5, z: -223 }]);
-        const inf = []; for (let i = 0; i < 12; i++) inf.push(ally(rand(-12, 12), -215 + i * 0.8, { hp: 160 }));
-        inf.forEach((a, i) => { a.follow = { leader: S.sq.park, back: 6 + (i >> 1) * 2, side: i % 2 ? 4 + (i % 3) : -4 - (i % 3) }; });
-        gunship(S);
-        const arm = S.armorPush([
-          { type: 'tank', x: -8, z: -232, path: [[-8, -400], [-8, PY.sq0 + 12]], speed: 5 },
-          { type: 'k21', x: 8, z: -228, path: [[8, -420], [8, PY.sq0 + 16]], speed: 5, rpg: true, sam: true },
-          { type: 'tank', x: 8, z: -250, path: [[8, -400], [9, PY.sq0 + 30]], speed: 5 },
-          { type: 'k21', x: -8, z: -252, path: [[-8, -420], [-8, PY.sq0 + 28]], speed: 5, rpg: true },
-        ], { lead: 1e9 }); // the armour does not wait for anyone: it rolls to the square at its own pace
-        for (const v of arm) v.o.noDetour = true;
-        const air = pyAirCover(S, arm); S.later(3, () => S.radio('항공 통제', '매 편대 상공 진입. 전차 앞길은 우리가 쓸어 준다. 전차 지나간 자리엔 아무것도 안 남긴다.', { dur: 3.4 }));
-        const pastTanks = (z) => () => air.front() < z - 10; // the infantry stays behind the hulls
-        /* half the infantry is its own section on the right pavement: shop front to shop front behind the right-hand hulls, clearing
-           the doorways and the men the jets leave, bounding while the other half of it covers (never ahead of the tanks) */
-        { const right = inf.slice(6); for (const a of right) a.follow = null; const pts = []; for (let z = -280; z > PY.sq0 + 40; z -= 55) pts.push([rand(12.5, 15), z, { w: 5, gate: pastTanks(z), lead: 60, hold: rand(0.6, 1.4) }]);
-          allyTeam(S, 6, 13, -232, pts, { men: right, acc: 1.9, hp: 160, fast: true }); }
-        for (let i = 0; i < 24; i++) enemy(pick([-1, 1]) * rand(6, 16), rand(-520, -280), { tag: 'ave', view: 100, crouch: Math.random() < 0.5, kind: Math.random() < 0.25 ? 'heavy' : 'rifle' });
-        for (const [sx, z, h] of [[-1, -300, 22], [1, -380, 28], [-1, -430, 26], [1, -520, 32], [-1, -580, 24]]) { const a = enemy(sx * 20.6, z, { tag: 'snip', hold: true, view: 220, acc: 1.4, y: h, yaw: sx < 0 ? -Math.PI / 2 : Math.PI / 2 }); a.marked = true; addBox(sx * 19.2, h - 0.3, z, 2.6, 0.3, 3.4, MT.concreteD()); addBox(sx * 18.0, h, z, 0.15, 1.0, 3.4, MT.metal(), { bullet: false }); }
-        const pr = S.pressure({ from: [[-90, -330], [90, -330], [-90, -480], [90, -480], [0, -620]], to: () => [rand(-14, 14), P.pos.z - rand(35, 70)], tag: 'ave', max: 16, every: 0.9, heavy: 0.25, rush: 0.25 });
-        S.later(6, () => S.sayBg('윤하린 중사', '고층 창가에 저격수! 표시합니다!', { dur: 2.4 }));
-        // two gunships of theirs
-        S.later(46, async () => { await S.threat('heli', { x: -300, z: -700, path: [[-40, 54, -560], [40, 44, -420], [10, 46, -300], [-30, 48, -480]], line: '적 공격헬기 두 대! K808 뒤에서 대공미사일 꺼내십시오!' }); });
-        S.later(52, () => { const h = new Vehicle('aheli', 300, -760, { path: [[40, 44, -600], [-30, 38, -460], [20, 40, -360]], loop: true, speed: 22, armed: true, hp: 520 }); G.pyHeli2 = h; const mk = S.every(0.25, () => { if (!h.alive) { S.sayBg('윤하린 중사', '두 번째 헬기 격추!', { dur: 1.8 }); return true; } if (!G.threatV) G.objPos = h.pos.clone(); }); });
-        await S.lead('park', [
-          [4, -270, { run: true, say: ['박도현 중위', '멈추지 마라! 전차 뒤에 붙어서 쏘면서 간다!'], bg: true, until: pastTanks(-270) }],
-          [6, -320, { run: true, until: pastTanks(-320) }], [5, -390, { run: true, until: pastTanks(-390) }],
-          [6, -450, { run: true, until: pastTanks(-450) }],
-        ], { follow: ['lee', 'yoon', 'han'], label: '대로를 따라 평양역 방향으로', call: '서한준! 붙어라!' });
-        // the rocket launcher that has been shelling the bridgehead
-        G.strikeMode = 'arty'; S.give('desig');
-        const ml = makeMLRS(62, -486, -Math.PI / 2);
-        const barr = S.every(16, () => { if (!ml.alive) return true; mlrsBarrage(S, 8, { rmin: 12 }); });
-        await S.radio('윤하린 중사', '다연장 발사대 확인! 오른쪽 교차로 안쪽입니다!', { dur: 2.4 });
-        await S.say('박도현 중위', '서한준! 표적지시기로 찍어라! 사단 포병 불러!', { dur: 2.6 });
-        S.hint('<kbd>4</kbd> 표적지시기 · 발사대를 조준하고 <kbd>좌클릭</kbd> — 포병 사격', 6);
-        S.obj('다연장 발사대에 포병 사격 유도', ml.pos.clone().add(v3(0, 3, 0)));
-        const mk = S.every(0.25, () => { if (ml.alive) G.objPos = ml.pos.clone().add(v3(0, 3, 0)); });
-        await S.until(() => !ml.alive);
-        S.stop(mk); S.stop(barr);
-        await S.radio('사단 포병', '효력사 확인. 발사대 소멸.', { dur: 2.2 });
-        S.every(0.5, () => { if (P.pos.z < -505) { pySquareGarrison(); return true; } }); /* the square's garrison goes in while it is still 140 m off and out of sight */
-        await S.lead('park', [[6, -520, { run: true, until: pastTanks(-520) }], [5, -580, { run: true, until: pastTanks(-580) }], [4, PY.sq0 + 30, { run: true }]], { follow: ['lee', 'yoon', 'han'], label: '평양역 광장 앞까지 진격', call: '서한준! 거의 다 왔다!' });
-        pr.stop(); air.stop();
-        if (G.pyHeli2 && G.pyHeli2.alive) await S.until(() => !G.pyHeli2.alive);
-        G.strikeMode = null;
-      },
-    },
-    /* 5. 평양역 광장 */
-    {
-      setup(S) { S.env(PY_DAWN); S.nvg(false); S.player(0, PY.sq0 + 28, 0); },
-      async run(S) {
-        squad(S, [{ key: 'park', name: '박도현 중위', x: -3, z: PY.sq0 + 24 }, { key: 'lee', name: '리선우 병장', x: 3, z: PY.sq0 + 26 }, { key: 'yoon', name: '윤하린 중사', x: -6, z: PY.sq0 + 28 }, { key: 'han', name: '한지운 하사', x: 6, z: PY.sq0 + 29 }]);
-        const SQ = PY.sq0;
-        const arm = S.armorPush([
-          { type: 'tank', x: -8, z: SQ + 40, path: [[-10, SQ + 14]], speed: 4 },
-          { type: 'k21', x: 8, z: SQ + 36, path: [[10, SQ + 12]], speed: 4, rpg: true, sam: true },
-        ], { lead: 8 });
-        G.armorHold = true;
-        const air = pyAirCover(S, arm, { every: 10 });
-        // the square: nests, armour, and men pouring out of the station
-        pySquareGarrison(); for (const e of G.pySqG) if (e.alive && !e.wantHold) e.hold = false; /* the garrison was put in while we were still far off: now it moves */
-        const pr = S.pressure({ from: [[-60, PY.station + 20], [0, PY.station + 20], [60, PY.station + 20], [-90, SQ - 60], [90, SQ - 60]], to: () => [rand(-50, 50), rand(SQ - 90, SQ - 30)], tag: 'sq', max: 26, every: 0.8, heavy: 0.3, rush: 0.3, view: 140 });
-        const dug = [[-24, SQ - 70], [24, SQ - 74]].map(([x, z]) => { sandbagRing(x, z + 4, 4.2, Math.PI); return new Vehicle('tank', x, z, { path: [[x, z + 2]], speed: 1, reload: 6, hp: 620 }); });
-        G.strikeMode = 'air'; S.give('desig');
-        await S.say('박도현 중위', '평양역이다! 광장에 전차가 묻혀 있다! 서한준, 공군 불러라!', { dur: 3 });
-        S.obj('표적지시기로 광장 전차 공습 (0/2)');
-        G.bossMusic = true; G.musicMin = 0.8;
-        const mk1 = S.every(0.25, () => { const t = dug.find((v) => v.alive); G.objPos = t ? t.pos.clone().add(v3(0, 3, 0)) : null; S.obj(`표적지시기로 광장 전차 공습 (${dug.filter((v) => !v.alive).length}/2)`); });
-        S.later(20, () => mlrsBarrage(S, 6, { rmin: 14 }));
-        await S.until(() => dug.every((v) => !v.alive)); S.stop(mk1);
-        await S.say('리선우 병장', '전차 둘 박살났슴다!', { dur: 1.8 });
-        // their counterattack: BMPs out of the station's flanks
-        G.armorHold = false;
-        await S.radio('윤하린 중사', '역 양쪽에서 BMP 세 대! 돌격해 옵니다!', { dur: 2.4 });
-        S.hint('K808 뒤에서 판처파우스트를 꺼내세요 — 아군 전차도 함께 사격해요', 5);
-        const bmps = [[-80, PY.station + 30, -20], [80, PY.station + 30, 20], [0, PY.station + 26, 0]].map(([x, z, tx], i) => new Vehicle('bmp', x, z, { path: [[tx, SQ - 60], [tx * 0.5, SQ - 20]], speed: 4.2, hp: 380 }));
-        S.obj('적 BMP 격파 (0/3)');
-        const mk2 = S.every(0.25, () => { const t = bmps.find((v) => v.alive); G.objPos = t ? t.pos.clone().add(v3(0, 2.5, 0)) : null; S.obj(`적 BMP 격파 (${bmps.filter((v) => !v.alive).length}/3)`); });
-        await S.until(() => bmps.every((v) => !v.alive)); S.stop(mk2);
-        // the last of their armour, and everyone converges
-        await S.radio('사령부', '전 부대, 평양역으로! 1여단 동쪽에서, 해병 서쪽에서 진입한다!', { dur: 3 });
-        const last = [[-14, PY.station + 26], [16, PY.station + 28]].map(([x, z]) => new Vehicle('tank', x, z, { path: [[x, SQ - 50]], speed: 2.6, hp: 640, reload: 7 }));
-        for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) S.later(3 + i * 2.5, () => { const v = i === 1 ? new Vehicle('tank', sx * 140, SQ - 40 - i * 10, { team: 'ally', armed: true, invuln: true, speed: 6, path: [[sx * 60, SQ - 40 - i * 10], [sx * 30, SQ - 60 - i * 8]], color: 0x4f5539, reload: 5, range: 170, accurate: true, yieldPeople: false }) : S.allyBMP(sx * 140, SQ - 40 - i * 10, sx < 0 ? Math.PI / 2 : -Math.PI / 2, { invuln: true, speed: 6, path: [[sx * 60, SQ - 40 - i * 10], [sx * 34, SQ - 56 - i * 8]], sam: false, rpg: false }); v.o.yieldPeople = false; });
-        for (const sx of [-1, 1]) for (let i = 0; i < 10; i++) S.later(5 + i * 0.8, () => { const a = ally(sx * 120, SQ - 50 + rand(-10, 10), { hp: 180 }); a.goTo = v3(sx * rand(20, 50), 0, rand(SQ - 90, SQ - 40)); });
-        S.later(4, () => { S.radio('항공 통제', '역 전면에 폭탄 투하. 고개 숙여라.', { dur: 2.4 }); for (let i = 0; i < 3; i++) S.later(i * 0.7, () => jetPass([-700, 80, PY.station + 30 - i * 6], [700, 90, PY.station + 30 - i * 6], { speed: 280, bombs: [[-50 + i * 30, PY.station + 26], [10 + i * 20, PY.station + 28]], noPlayer: true, src: PT })); });
-        S.obj('적 전차 격파 (0/2)');
-        const mk3 = S.every(0.25, () => { const t = last.find((v) => v.alive); G.objPos = t ? t.pos.clone().add(v3(0, 3, 0)) : null; S.obj(`적 전차 격파 (${last.filter((v) => !v.alive).length}/2)`); });
-        await S.until(() => last.every((v) => !v.alive)); S.stop(mk3);
-        pr.stop(); G.strikeMode = null; air.stop();
-        await S.say('박도현 중위', '쓸어버려! 광장 확보한다!', { dur: 2 });
-        const t0 = G.time;
-        const sweep = S.every(1.2, () => { const en = aliveEnemies('sq'); if (!en.length) return true; const a = pick(en); if (a.pos.distanceTo(P.pos) > 25 || G.time - t0 > 20) { const from = a.pos.clone().add(v3(rand(-20, 20), 3, rand(15, 30))); for (let q = 0; q < 4; q++) tracer(from, a.chest(v3()), [1, 0.6, 0.3], 400); SFX.shot('mg', a.pos); a.hurt(999, null); } });
-        await S.until(() => aliveEnemies('sq').length === 0 || G.time - t0 > 45);
-        S.stop(sweep); for (const a of aliveEnemies()) a.remove();
-        G.bossMusic = null; G.musicMin = 0;
-        await S.cut(async () => {
-          const roofY = 0.8 + 48; const g0 = G.groundAt; G.groundAt = () => roofY; const fp = flagPole(0, PY.station + 2, 8, 'kr'); G.groundAt = g0;
-          await S.cam(v3(10, 3, SQ - 30), v3(0, 46, PY.station), 0); S.camFov(48);
-          S.music('sad');
-          await S.cam(v3(4, 4, SQ - 40), v3(0, 50, PY.station), 6, (t) => t);
-          await S.say('서한준', '…올라갔습니다. 평양역 위에.', { dur: 2.6 });
-          await S.say('윤하린 중사', '소대장님. 볼코프 부대, 두만강 국경으로 퇴각 중입니다.', { dur: 3.2 });
-          await S.say('박도현 중위', '끝은 거기서 낸다.', { dur: 2.8 });
-          await S.fade(1, 2.5);
-        });
-      },
-    },
+    { setup(S) { S.player(PYR.x, 30, 0); }, async run(S) { await pyRiver(S); } },
+    { setup(S) { S.env({ ...PY_GREY, fogD: 0.0085 }); S.player(-1.5, -182.4, 0); }, async run(S) { await pyBank(S); await pyCross(S); } },
+    { setup(S) { S.env(PY_GREY); S.player(-1.2, -229, 0); }, async run(S) { await pyAvenue(S); } },
+    { setup(S) { S.env(PY_GREY); S.player(22.4, PA.z0 - 3.4, -0.6); }, async run(S) { await pyBlock2(S); } },
+    { setup(S) { S.env(PY_DAWN); S.player(12, PY.sq0 + 24, 0); }, async run(S) { await pySquare(S); } },
+    { setup(S) { S.env(PY_DAWN); S.player(14, PYS.f + 5, 0); }, async run(S) { await pyStation(S); } },
   ],
 });
-
-/* ========== MISSION 13 「해빙」 ========== */
-/* the 평양역 square: machine-gun nests and the men around them. Put in once, ahead of time and out of sight (not as we walk up),
-   all holding until the square fight starts */
-function pySquareGarrison() { if (G.pySqG && G.pySqG.some((a) => G.actors.includes(a))) return; const SQ = PY.sq0, out = G.pySqG = [];
-  for (const [x, z] of [[-30, SQ - 40], [0, SQ - 52], [30, SQ - 40], [-50, SQ - 80], [50, SQ - 80]]) { sandbagRing(x, z, 2.3, 0); for (let k = 0; k < 2; k++) { const e = enemy(x - 0.8 + k * 1.6, z, { tag: 'sq', kind: 'heavy', hold: true, view: 150, hp: 280 }); e.wantHold = true; out.push(e); } }
-  for (let i = 0; i < 26; i++) { const h = Math.random() < 0.4, e = enemy(rand(-60, 60), rand(SQ - 110, SQ - 20), { tag: 'sq', view: 120, crouch: Math.random() < 0.5, kind: Math.random() < 0.3 ? 'heavy' : 'rifle', hold: true }); e.wantHold = h; out.push(e); } }
 
 /* ========== 해빙, stage 1: the charge along the river bank ==========
    Everything runs toward +x (the river is on our left, -z). Two earth lines of theirs cross the bank; the gaps in them are the lanes:
@@ -33539,8 +33858,8 @@ window.__T.auto = async (maxSteps = 20000, dt = 1 / 30) => {
     P.hp = 100; P.god = true;
     const o = $('objText').textContent; if (o !== lastObj) { lastObj = o; log.push(G.time.toFixed(0) + 's ' + o); }
     if (!G.cut && !P.ride) {
-      if (G.interactables.length && i % 15 === 0) { const it = G.interactables.find((x) => x.once !== false) || null; if (it) { P.pos.set(it.pos.x, floorAt(it.pos.x, it.pos.z + 0.6, it.pos.y + 1), it.pos.z + 0.6); G.focusIt = it; interact(); } }
-      else if (G.objPos && i % 10 === 0) { P.pos.set(G.objPos.x + 0.3, 0, G.objPos.z + 0.3); P.pos.y = floorAt(P.pos.x, P.pos.z, G.objPos.y + 2); }
+      if (G.interactables.length && i % 15 === 0) { const it = G.interactables.find((x) => x.once !== false) || null; if (it) { P.pos.set(it.pos.x, floorAt(it.pos.x, it.pos.z + 0.6, it.pos.y + (G.botLow ? -0.1 : 1)), it.pos.z + 0.6); G.focusIt = it; interact(); } }
+      else if (G.objPos && i % 10 === 0) { P.pos.set(G.objPos.x + 0.3, 0, G.objPos.z + 0.3); P.pos.y = floorAt(P.pos.x, P.pos.z, G.objPos.y + (G.botLow ? -0.1 : 2)); }
       if (curId() === 'binoc') { MS.r = true; P.adsOn = true; P.yaw = 0; P.pitch = 0; } else { MS.r = false; P.adsOn = false; }
       if (G.onExplode && i % 60 === 0 && G.objPos) explode(G.objPos.clone(), { src: PT, radius: 12, noPlayer: true, dmg: 0, vdmg: 0 });
       if (i % 45 === 0) { for (const a of G.actors) if (a.alive && a.team === 'enemy' && !a.puppet && !a.passive) a.hurt(9999, PT); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') v.hurt(99999, 'explosive', PT); }

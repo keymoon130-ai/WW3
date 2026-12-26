@@ -18,8 +18,8 @@ window.__T.auto = async (maxSteps = 20000, dt = 1 / 30) => {
     P.hp = 100; P.god = true;
     const o = $('objText').textContent; if (o !== lastObj) { lastObj = o; log.push(G.time.toFixed(0) + 's ' + o); }
     if (!G.cut && !P.ride) {
-      if (G.interactables.length && i % 15 === 0) { const it = G.interactables.find((x) => x.once !== false) || null; if (it) { P.pos.set(it.pos.x, floorAt(it.pos.x, it.pos.z + 0.6, it.pos.y + 1), it.pos.z + 0.6); G.focusIt = it; interact(); } }
-      else if (G.objPos && i % 10 === 0) { P.pos.set(G.objPos.x + 0.3, 0, G.objPos.z + 0.3); P.pos.y = floorAt(P.pos.x, P.pos.z, G.objPos.y + 2); }
+      if (G.interactables.length && i % 15 === 0) { const it = G.interactables.find((x) => x.once !== false) || null; if (it) { P.pos.set(it.pos.x, floorAt(it.pos.x, it.pos.z + 0.6, it.pos.y + (G.botLow ? -0.1 : 1)), it.pos.z + 0.6); G.focusIt = it; interact(); } }
+      else if (G.objPos && i % 10 === 0) { P.pos.set(G.objPos.x + 0.3, 0, G.objPos.z + 0.3); P.pos.y = floorAt(P.pos.x, P.pos.z, G.objPos.y + (G.botLow ? -0.1 : 2)); }
       if (curId() === 'binoc') { MS.r = true; P.adsOn = true; P.yaw = 0; P.pitch = 0; } else { MS.r = false; P.adsOn = false; }
       if (G.onExplode && i % 60 === 0 && G.objPos) explode(G.objPos.clone(), { src: PT, radius: 12, noPlayer: true, dmg: 0, vdmg: 0 });
       if (i % 45 === 0) { for (const a of G.actors) if (a.alive && a.team === 'enemy' && !a.puppet && !a.passive) a.hurt(9999, PT); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') v.hurt(99999, 'explosive', PT); }

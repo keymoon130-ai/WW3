@@ -122,7 +122,7 @@
 | 8 | m9h | 작전명 쌍룡-고성 | 03.15 강원 고성 거진 (미 해병: 블랙호크 헬기 상륙 → 마을 시가전 → 7번 국도 고가 폭파). 헬기 상륙만 자기 것이고 맵·뒤 페이즈는 m9b 것을 씀 | act3/m9h-heli.js, m9h-beach.js, m9h-wreck.js + m9b-world.js(맵), m9b-goseong.js(진행) |
 | 9 | m10a | 수도 | 03.20 경인고속도로 서인천IC → 신월IC → 국회대로 → 여의도 국회의사당 (윤하린 전사: 이 뒤 미션에는 안 나옴, 공용 무전은 `YOON()`) | act3/m10a-capital.js(맵·진행), m10a-column.js(대열·램프), m10a-yoon.js(터널), m10a-chase.js(추격·국회) |
 | 10 | m10 | 북쪽으로 | 03.28 노량진역 → 한강대교 → 용산 → 경부선 → 서울역 → 숭례문 → 광화문 | act3/m10-north.js, m10-door.js, m10-plan.js, m10-shelter.js |
-| 11 | m10b | 평양 | 04.03 대동강 → 평양역 | act3/m10b-pyongyang.js |
+| 11 | m10b | 평양 | 04.03 대동강 도하 → 대로 → 아파트 벽 뚫기 → 평양역 | act3/m10b-world.js·m10b-square.js(맵·시계탑), m10b-river.js(도하·강둑), m10b-apt.js(대로·아파트), m10b-station.js(광장·역), m10b-pyongyang.js(진행) |
 | 12 | m11 | 해빙 | 04.09 두만강 국경 다리 터 | act3/m11-thaw.js |
 | 13 | ep | 에필로그 「이상 무」 | 2032.12.31 재건된 제3초소 | act3/ep-epilogue.js |
 | 시안 | m9b | 쌍룡-고성 · 상륙정 상륙 (이전 본편, 2026-12-24부터 시안 칸. m9h가 이 미션 위에 만들어져 있으니 지우면 안 됨) | 03.15 강원 고성 거진 | act3/m9b-goseong.js |
