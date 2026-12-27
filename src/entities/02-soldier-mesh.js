@@ -323,7 +323,13 @@ function armIK(sh, el, target, side) {
 const _gt = v3(), _gt2 = v3();
 const GRIP_R = v3(0, -0.08, -0.18), GRIP_L = v3(0, -0.04, -0.46);
 /* full-body pose. st: { moving, speed, crouch(0..1), aim(0..1), walk(phase), pitch, sprint, down } */
+/* something put on top of a pose (a stoop, a laugh, a jolt). poseSoldier eases every joint on from where it finds it, so a plain += was still in there on the
+   next frame and piled up: at 60 frames a second a stoop of 0.5 came to 3.2, at 144 to more than a somersault. What bend adds is taken off again before the
+   next pose; asked for twice in between, it replaces itself */
+function bend(o, ax, v, prop = 'rotation') { const k = prop + ax, b = o.bent || (o.bent = {}); o[prop][ax] += v - (b[k] || 0); b[k] = v; }
+function unbend(o) { const b = o.bent; if (!b) return; for (const k in b) if (b[k]) { o[k.slice(0, -1)][k.slice(-1)] -= b[k]; b[k] = 0; } }
 function poseSoldier(m, st, dt) {
+  unbend(m.torso); unbend(m.hips); unbend(m.legL); unbend(m.legR); if (m.gun) unbend(m.gun); if (m.head) unbend(m.head);
   const k = Math.min(1, dt * 12);
   const run = st.moving ? clamp((st.speed - 3.2) / 2, 0, 1) : 0;
   const cr = st.crouch || 0, mv = st.moving ? 1 : 0;

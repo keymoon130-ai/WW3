@@ -98,7 +98,7 @@ function wfGuardTick(g, dt) {
   a.pos.x -= Math.sin(a.yaw) * g.v * dt; a.pos.z -= Math.cos(a.yaw) * g.v * dt; a.pos.y = g.o.y ?? G.groundAt(a.pos.x, a.pos.z); a.walk += g.v * dt * 2.1; g.stepD += g.v * dt; if (g.stepD > 0.72) { g.stepD = 0; wfStep(a.pos); }
   const br = Math.sin(G.time * 1.5 + g.ph); a.flinch = damp(a.flinch || 0, 0, 5, dt);
   poseSoldier(m, { moving: g.v > 0.12, speed: g.v, crouch: g.o.sit && !(WF.alarm && WF.alarm.g === g) ? 1 : 0, walk: a.walk, aim: WF.alarm && WF.alarm.g === g && G.time - WF.alarm.t > 0.4 ? 1 : 0, pitch: 0, flinch: a.flinch }, dt);
-  m.root.position.copy(a.pos); m.root.rotation.set(0, a.yaw, 0); m.torso.rotation.x += br * 0.0015; if (g.o.sit) { m.hips.position.y = damp(m.hips.position.y, 0.52, 9, dt); }
+  m.root.position.copy(a.pos); m.root.rotation.set(0, a.yaw, 0); bend(m.torso, 'x', br * 0.008); if (g.o.sit) { m.hips.position.y = damp(m.hips.position.y, 0.52, 9, dt); }
   m.head.rotation.y = damp(m.head.rotation.y, Math.sin(G.time * 0.6 + g.ph * 2) * 0.35 * (g.v > 0.12 ? 0.6 : 1), 4, dt);
   if (!m.gun) { const t = (G.time + g.ph) % 6.5; let L = _wA.set(-0.2, 0.0 + br * 0.01, -0.14), R = _wB.set(0.2, 0.02 + br * 0.01, -0.16);
     if (g.act === 'smoke') { const k = smooth(clamp(t / 0.7, 0, 1)) * (1 - smooth(clamp((t - 2) / 0.8, 0, 1))); R.set(lerp(0.22, 0.045, k), lerp(0.08, 0.62, k), lerp(-0.24, -0.2, k)); if (t > 2.2 && t < 3 && Math.random() < dt * 14) { const h = m.head.getWorldPosition(v3()); particle({ x: h.x - Math.sin(a.yaw) * 0.22, y: h.y, z: h.z - Math.cos(a.yaw) * 0.22, vx: -Math.sin(a.yaw) * 0.5, vy: 0.2, vz: -Math.cos(a.yaw) * 0.5, life: 1.6, size: 0.1, size1: 0.5, alpha: 0.22, color: [0.6, 0.62, 0.66] }); } }

@@ -19,7 +19,7 @@ function dlFig(style, face, o = {}) {
   m.root.rotation.order = 'YXZ'; m.head.rotation.order = 'YXZ'; (o.on || G.world).add(m.root); return f;
 }
 function dlPose(f, dt) {
-  const m = f.m, c = f.c, q = f.q; if (!m.root.parent) return; for (const k in c) c[k] = damp(c[k], q[k] ?? DLQ[k], f.rate, dt);
+  const m = f.m, c = f.c, q = f.q; if (!m.root.parent) return; m.torso.bent = null; for (const k in c) c[k] = damp(c[k], q[k] ?? DLQ[k], f.rate, dt);
   let lL = c.lL, lR = c.lR, kL = c.kL, kR = c.kR, hy = c.hy; if (f.v > 0.05) { f.ph += f.v * dt * 3.1; const s = Math.sin(f.ph), e = Math.cos(f.ph), a = Math.min(0.5, 0.2 + f.v * 0.16); lL += a * s; lR -= a * s * (f.limp ? 0.55 : 1); kL -= 0.75 * a * 2 * Math.max(0, e); kR -= (f.limp ? 0.25 : 0.75) * a * 2 * Math.max(0, -e); hy -= Math.abs(s) * 0.035 + (f.limp ? 0.05 * Math.max(0, s) : 0); }
   const b = Math.sin(G.time * f.br * (f.pant || 1)) * 0.014 * (f.pant || 1);
   m.root.position.set(f.p.x, f.p.y + PB_TOP * (f.deck === false ? 0 : 1) + c.up, f.p.z); m.root.rotation.set(c.rx, f.yaw, c.rz); m.hips.position.y = hy;

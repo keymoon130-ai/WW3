@@ -399,7 +399,7 @@ function actPose(a, dt) {
   const fw = v3(-Math.sin(a.yaw), 0, -Math.cos(a.yaw)), rt = v3(-fw.z, 0, fw.x), up = v3(0, 1, 0);
   const lerpDir = (u, v, k) => u.clone().lerp(v, k).normalize();
   if (a.reloadT > 0 && m.gun) { const k = 1 - a.reloadT / (a.reloadDur || 2.4);
-    m.gun.rotation.x += 0.45; m.gun.rotation.z += 0.35; m.gun.updateMatrix();
+    bend(m.gun, 'x', 0.45); bend(m.gun, 'z', 0.35); m.gun.updateMatrix();
     const mag = v3(0, -0.1, -0.2).applyMatrix4(m.gun.matrix), pouch = v3(0.02, 0.28, -0.24), tgt = k < 0.25 ? mag : k < 0.55 ? mag.clone().lerp(pouch, Math.sin((k - 0.25) / 0.3 * Math.PI)) : k < 0.8 ? mag : mag.clone().add(v3(0, 0.03 * Math.sin(k * 40), 0));
     armIK(m.armL, m.elL, tgt, -1); }
   else if (a.act) { const A = a.act; A.t += dt; const k = A.t / A.dur; if (k >= 1) { a.act = null; m.head.rotation.z = 0; return; }
@@ -414,7 +414,7 @@ function actPose(a, dt) {
     /* the talking gestures (S.say(..., { act })): head and left hand; the rifle stays in the right */
     else if (A.kind === 'nod') m.head.rotation.x = -Math.abs(Math.sin(A.t * 6.5)) * 0.3 * env;
     else if (A.kind === 'glance') { const e = Math.min(1, Math.min(A.t, A.dur - A.t) * 3), q = e * e * (3 - 2 * e), d = A.at; if (d) m.head.rotation.y = clamp(angDiff(a.yaw, Math.atan2(-(d.x - a.pos.x), -(d.z - a.pos.z))), -1.05, 1.05) * q; m.head.rotation.x = 0.04 * q; } /* only the head goes round, and stays on him while he talks */
-    else if (A.kind === 'laugh') { const j = Math.max(0, Math.sin(A.t * 17)) * env; m.head.rotation.x = (0.16 - j * 0.09) * env; m.head.rotation.z = 0.07 * env; m.torso.rotation.x += 0.05 * env - j * 0.035; } /* shoulders going */
+    else if (A.kind === 'laugh') { const j = Math.max(0, Math.sin(A.t * 17)) * env; m.head.rotation.x = (0.16 - j * 0.09) * env; m.head.rotation.z = 0.07 * env; bend(m.torso, 'x', 0.09 * env - j * 0.06); } /* shoulders going */
     else if (A.kind === 'shake') { m.head.rotation.y = Math.sin(A.t * 9) * 0.38 * env; m.head.rotation.x = -0.08 * env; }
     else if (A.kind === 'shrug') { m.head.rotation.z = 0.2 * env; m.head.rotation.x = 0.06 * env; aimLimb(m.armL, lerpDir(_actDown, rt.clone().negate().multiplyScalar(0.55).addScaledVector(up, -0.8).addScaledVector(fw, 0.2), env)); m.armL.updateMatrixWorld(true); aimLimb(m.elL, lerpDir(_actDown, fw.clone().addScaledVector(rt, -0.6).addScaledVector(up, 0.25), env)); }
     else if (A.kind === 'chin') { const d = (A.dir || fw).clone().setY(0).normalize(); m.head.rotation.y = clamp(angDiff(a.yaw, Math.atan2(-d.x, -d.z)), -0.9, 0.9) * env; m.head.rotation.x = (0.05 + Math.max(0, Math.sin(Math.min(1, k * 2.2) * Math.PI)) * 0.3) * env; }

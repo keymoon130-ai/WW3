@@ -120,7 +120,7 @@ function supportWalk(S, helper, hurt) {
     ph += dt * Math.min(sp, 2.2) * 3.0; const m = a.m; m.root.position.copy(a.pos); m.root.rotation.set(0, a.yaw, 0);
     poseSoldier(m, { moving: sp > 0.25, speed: Math.min(sp, 1.6), crouch: 0, aim: 0, walk: ph, pitch: 0 }, dt);
     m.legR.rotation.x = m.legR.rotation.x * 0.3 + 0.05; m.kneeR.rotation.x = -0.08; /* the bad leg, stiff */
-    const dip = sp > 0.25 ? Math.max(0, Math.sin(ph)) : 0; m.hips.position.y -= dip * 0.06; m.torso.rotation.z = 0.14 + dip * 0.05; m.torso.rotation.x = -0.18; m.head.rotation.x = -0.3 + dip * 0.1;
+    const dip = sp > 0.25 ? Math.max(0, Math.sin(ph)) : 0; bend(m.hips, 'y', -dip * 0.06, 'position'); m.torso.rotation.z = 0.14 + dip * 0.05; m.torso.rotation.x = -0.18; m.head.rotation.x = -0.3 + dip * 0.1;
     m.root.updateMatrixWorld(true); const nape = helper.pos.clone().addScaledVector(up, 1.42).addScaledVector(rt, -0.22);
     const shp = m.armL.getWorldPosition(v3()); aimLimb(m.armL, nape.clone().sub(shp).normalize()); m.armL.updateMatrixWorld(true); aimLimb(m.elL, nape.clone().addScaledVector(rt, -0.3).addScaledVector(up, -0.35).sub(m.elL.getWorldPosition(v3())).normalize());
   };

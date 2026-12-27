@@ -99,7 +99,7 @@ function m7ShPose(o, dt) {
     m.torso.rotation.set(-0.12 + br * 0.012, 0, 0); m.head.rotation.set(-0.2, 0, 0.22);
     m.armL.rotation.set(2.5, 0, 0.15); m.elL.rotation.set(1.7, 0, 0); m.armR.rotation.set(0.55, 0, -0.35); m.elR.rotation.set(0.7, 0, 0);
     m.root.rotation.x = 0; m.root.rotation.z = Math.PI / 2; m.root.position.y = o.p.y + 0.21 + br * 0.004; }
-  else if (o.kind === 'sit') { poseSoldier(m, { moving: false, speed: 0, crouch: 1, aim: 0, walk: 0, pitch: -0.2 }, 1); m.root.rotation.x = 0.12; m.root.position.y = o.p.y - 0.35; m.torso.rotation.x += br * 0.015; }
+  else if (o.kind === 'sit') { poseSoldier(m, { moving: false, speed: 0, crouch: 1, aim: 0, walk: 0, pitch: -0.2 }, 1); m.root.rotation.x = 0.12; m.root.position.y = o.p.y - 0.35; bend(m.torso, 'x', br * 0.015); }
   else if (o.kind === 'curl') { // sitting on the floor, knees pulled up, arms wrapped round the shins, face down on the knees, rocking a little
     poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
     m.hips.position.y = 0.25; m.legL.rotation.set(1.95, 0, 0.1); m.legR.rotation.set(1.95, 0, -0.1); m.kneeL.rotation.x = -2.15; m.kneeR.rotation.x = -2.15;

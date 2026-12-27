@@ -5,11 +5,20 @@ const mmx = hud.mm.getContext('2d');
 /* two subtitle lanes: the radio line above, what someone near you says below. A new line replaces only the line in its own lane,
    so a radio call is never cut off by a squadmate talking over it (and the other way round) */
 const SUBT = { radio: null, say: null };
+/* one voice at a time (user, 2026-12-27: calls kept coming in on top of each other and lines were gone before they could be read). Every story line, spoken
+   or on the radio, keeps the floor for as long as it takes to read; the next one waits its turn and only then comes up. In game time, so it pauses with the game */
+const TALK = { tok: null, free: 0 };
+const talkRead = (text, dur) => Math.min(dur, 0.55 + text.length * 0.075);
+const talkFree = () => TALK.tok === G.token ? Math.max(0, TALK.free - G.time) : 0;
+/* takes the next turn; returns the seconds until it comes */
+function talkTurn(text, dur) { const w = talkFree(); TALK.tok = G.token; TALK.free = G.time + w + talkRead(text, dur); return w; }
+/* a new line has the floor: what is left of the radio (it has been read), and any background call, makes way for it */
+function talkClear() { const s = hud.subs.querySelector('.slot-radio'); if (s) for (const l of [...s.children]) if (l.firstChild && !l.firstChild.classList.contains('out')) { l.firstChild.classList.add('out'); setTimeout(() => l.remove(), 600); } }
 /* a squad bark (재장전!, 수류탄!, chatter, praise): never over a story line that is still up, which it would replace */
-function bark(who, text, dur = 1.6) { if (performance.now() < (G.storyUntil || 0)) return false; G.isBark = true; try { subtitle(who, text, dur); } finally { G.isBark = false; } return true; }
+function bark(who, text, dur = 1.6) { if (talkFree() > 0 || performance.now() < Math.max(G.storyUntil || 0, G.storyRadioUntil || 0)) return false; G.isBark = true; try { subtitle(who, text, dur); } finally { G.isBark = false; } return true; }
 /* written only when it says something else: the same words put back every frame had the page laid out and painted again every frame */
 function setTxt(e, t) { t = '' + t; if (e.textContent !== t) e.textContent = t; }
-function subtitle(who, text, dur = 3, radio = false, net = false) { G.lastSubT = G.time;
+function subtitle(who, text, dur = 3, radio = false, net = false) { G.lastSubT = G.time; if (!net && !G.isBark) { if (TALK.tok !== G.token) { TALK.tok = G.token; TALK.free = 0; } TALK.free = Math.max(TALK.free, G.time + talkRead(text, dur)); }
   if (radio && !net) G.storyRadioUntil = performance.now() + dur * 1000 / Math.max(G.timeScale || 1, 0.3) + 300; /* a story call (orders): the background net holds off till it is down */
   if (!radio && !G.isBark) G.storyUntil = performance.now() + dur * 1000 / Math.max(G.timeScale || 1, 0.3) + 300;
   if (radio) SFX.radio();
