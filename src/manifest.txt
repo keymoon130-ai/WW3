@@ -135,6 +135,7 @@ missions/act3/m10a-yoon.js
 missions/act3/m10a-sun.js
 missions/act3/m10a-assembly.js
 missions/act3/m10a-hall.js
+missions/act3/m10a-inside.js
 missions/act3/m10a-lawn.js
 missions/act3/m10a-chase.js
 missions/act3/m10-plan.js

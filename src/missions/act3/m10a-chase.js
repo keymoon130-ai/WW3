@@ -128,16 +128,16 @@ const V3 = (x, y, z) => v3(x, y, z);
 /* ================= the steps ================= */
 async function cpHall(S) {
   if (AS.tour) return asTour(S);
-  cpSun(); cpBurning(S); const H = G.cpHall && G.cpHall.tok === G.token ? G.cpHall : null, cp = S.cpGet ? S.cpGet() : 0; G.cpHall = null; G.cpNoFire = false; P.bounds = null; G.hitMul = 1; let V; lwSet(S);
+  cpSun(); cpBurning(S); const H = G.cpHall && G.cpHall.tok === G.token ? G.cpHall : null, cp = Math.max(S.cpGet ? S.cpGet() : 0, AS.from || 0); AS.from = 0; G.cpHall = null; G.cpNoFire = false; P.bounds = null; G.hitMul = 1; let V; lwSet(S);
   const O = cpOfficer(-872, -1880, 0); cpKeep(O); O.floor = true; O.m.root.visible = false; O.gun.visible = true;
   if (H) { V = H.k2;
   /* down off the tank */
   { const E = new THREE.Group(), p = P.pos.clone(); G.world.add(E); E.position.copy(p); P.ride = { obj: E, off: [0, 0, 0] }; P.locked = true; const R = V.m.root, a = R.localToWorld(v3(-0.3, 2.44, 1.4)), b = R.localToWorld(v3(-1.3, 1.7, 3.3)), c = R.localToWorld(v3(-1.5, 0, 5.0)); c.y = G.groundAt(c.x, c.z); handsSet('brace'); for (const [u, w, d, h] of [[p, a, 0.7, 0.1], [a, b, 0.55, 0.05], [b, c, 0.55, 0.25]]) { await S.tween(d, (k) => { E.position.lerpVectors(u, w, k); E.position.y += Math.sin(k * Math.PI) * h; HANDS.k = k; }); SFX.metal(P.pos); } G.shake = 0.2; SFX.impact(P.pos); handsSet(null); const y = P.yaw; P.ride = null; setPlayer(c.x, c.z, y); G.world.remove(E); P.locked = false; P.noFire = false; P.hideVM = false; P.crouchOn = false; P.switchT = 0.4; if (P.weapons.includes('k6')) S.take('k6'); }
   const A = S.sq, off = { park: [2.6, 1.8], han: [-2.4, 3.6], lee: [2.4, 4.6] }; for (const k in off) { const a = A[k]; if (a.puppet) { const f = a.pos.clone(), R = V.m.root, to = R.localToWorld(v3(off[k][0], 0, off[k][1])); to.y = G.groundAt(to.x, to.z); let t = -rand(0, 0.5); a.puppet = (q, dt) => { t += dt; const u = clamp(t / 0.8, 0, 1); q.pos.lerpVectors(f, to, smooth(u)); q.pos.y = lerp(f.y, to.y, u * u) + Math.sin(u * Math.PI) * 0.35; q.lastPos.copy(q.pos); q.m.root.position.copy(q.pos); q.m.root.rotation.set(0, q.yaw, 0); poseSoldier(q.m, { moving: u > 0 && u < 1, speed: 3, crouch: u >= 1 ? 0.6 : 0.3, aim: 0, walk: t * 8, pitch: 0 }, dt); if (u >= 1) { q.puppet = null; q.invuln = false; q.rideOn = q.landed = false; } }; } }
     for (const k of ['park', 'han', 'lee']) { const a = A[k]; a.hold = true; a.follow = null; } }
-  else { V = new Vehicle('tank', LW.x + LW.k2[0], LW.z + LW.k2[1], { team: 'ally', armed: false, invuln: true, speed: 0, yaw: LW.k2[2] }); V.unoverlap = V.unwall = () => {}; cpTC(V); V.tc.g.remove(V.tc.m.root); if (V.m.mg) V.m.mg.visible = false; lwSmokes(V); lwTrack(V.pos.clone(), LW.k2[2]); const p = [[5, 11], [-3, 88.4], [-12, 252.6]][cp]; S.player(LW.x + p[0], LW.z + p[1], Math.PI); squad(S, [{ key: 'park', name: '박도현 중위', x: LW.x + p[0] + 2.4, z: LW.z + p[1] + 0.4 }, { key: 'han', name: '한지운 하사', x: LW.x + p[0] - 2.2, z: LW.z + p[1] - 0.6 }, { key: 'lee', name: '리선우 병장', x: LW.x + p[0] + 1, z: LW.z + p[1] - 2.2 }]); S.fade(0, 1); }
-  P.speedMul = 1; await lwLawn(S, H, cp);
-  await cpFree(S); await cpLast(S, O); await cpQuiet(S); await cpRiver(S);
+  else { V = new Vehicle('tank', LW.x + LW.k2[0], LW.z + LW.k2[1], { team: 'ally', armed: false, invuln: true, speed: 0, yaw: LW.k2[2] }); V.unoverlap = V.unwall = () => {}; cpTC(V); V.tc.g.remove(V.tc.m.root); if (V.m.mg) V.m.mg.visible = false; lwSmokes(V); lwTrack(V.pos.clone(), LW.k2[2]); const p = [[5, 11], [-3, 88.4], [-12, 252.6]][Math.min(cp, 2)]; S.player(LW.x + p[0], LW.z + p[1], Math.PI); squad(S, [{ key: 'park', name: '박도현 중위', x: LW.x + p[0] + 2.4, z: LW.z + p[1] + 0.4 }, { key: 'han', name: '한지운 하사', x: LW.x + p[0] - 2.2, z: LW.z + p[1] - 0.6 }, { key: 'lee', name: '리선우 병장', x: LW.x + p[0] + 1, z: LW.z + p[1] - 2.2 }]); S.fade(0, 1); }
+  P.speedMul = 1; const B = lwSet(S); if (cp < 3) await lwLawn(S, H, cp); else aiSkip(S, B, cp); void O; /* the officer waits on the roof (next stage), and until that is built the river follows straight on */
+  await aiFight(S, B, cp); await cpQuiet(S); S.flashlight(false); await cpRiver(S);
 }
 /* he steps out from behind a column. The others lower their rifles; this one is not theirs */
 async function cpLast(S, O) {
@@ -181,13 +181,6 @@ function cpBurning(S) {
     if (Math.random() < dt * 14 && P.pos.distanceTo(v3(A.x, 0, A.front)) < 190) { const x = P.pos.x + rand(-26, 26), z = P.pos.z + rand(4, 34); particle({ add: true, x, y: P.pos.y + rand(3, 15), z, vx: rand(-1.4, 1.4), vy: rand(-0.7, 0.5), vz: rand(-3.4, -1), life: rand(2.5, 5), size: rand(0.03, 0.08), color: [1, rand(0.4, 0.65), 0.15] }); } });
   /* the sky over it goes with it: the haze takes the colour of the fire, what is not lit by it falls dark */
   const f0 = G.env.fogD; let n = 0; S.every(0.25, () => { n++; const k = smooth(Math.min(1, n / 26)); G.csFire = k; S.env({ fogD: lerp(f0, 0.0019, k) }); return n >= 26; });
-}
-/* the people who were shut in it: when the steps are ours the doors come open and they run, past us and behind the tank */
-async function cpFree(S) {
-  const A = AS, py = A.py, dz = A.front + 18.6, L = [], park = S.sq.park; S.obj('갇힌 사람들을 내보내라', v3(A.x, py + 1, A.front + 2)); S.sayBg('리선우 병장', '사람들입네다! 쏘지 마십쇼!', { dur: 1.6 }); await S.wait(0.7);
-  for (let i = 0; i < 10; i++) S.later(i * 0.42 + rand(0, 0.2), () => { const lane = [-1, 1][i % 2] * rand(1, 4.2), a = civ(A.x + rand(-2.6, 2.6), dz + rand(-0.6, 1.4), { y: py, look: ['suit', 'jacket', 'coat', 'puffer'][i % 4], color: [0x2a2e36, 0x5a4a3a, 0x4a4a4a, 0x3a4a5a][i % 4], goTo: [A.x + 5.7 + lane * 0.25, A.front - 3], then: [A.x + 24 + lane * 1.6, A.front - 92 - i], wait: 0, speed: rand(4.6, 6), vanish: 'hidden' }); a.invuln = true; L.push(a); });
-  S.later(1.0, () => S.sayBg('박도현 중위', '이쪽으로! 계단 아래로 뛰십시오! 머리 숙이고!', { dur: 2.2 })); S.later(3.4, () => S.sayBg('국회 직원', '콜록… 살았다… 안에 총 든 놈이 하나 남았어요!', { dur: 2.6 })); void park;
-  const t0 = G.time; await S.until(() => (L.length >= 10 && L.every((a) => !a.m.root.parent || a.pos.z < A.front - 5)) || G.time - t0 > 11); await S.wait(0.5);
 }
 /* the river, that evening */
 async function cpRiver(S) {

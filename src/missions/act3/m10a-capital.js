@@ -544,7 +544,7 @@ defMission({
     /* 5. the K2 and its gun */
     { setup(S) { S.player(-8, -1834, 0); }, run: cpChase },
     /* 6. the Assembly, and the river */
-    { setup(S) { S.player(LW.x + 5, LW.z + 11, Math.PI); }, run: cpHall, jumps: [{ name: '국회 안 둘러보기 (전투 없음)', before: () => { AS.tour = true; }, until: () => G.asm && G.asm.tour }] },
+    { setup(S) { S.player(LW.x + 5, LW.z + 11, Math.PI); }, run: cpHall, jumps: [{ name: '국회 큰 계단 (메인홀 통보 뒤)', before: () => { AS.from = 3; }, until: () => G.asmI && G.asmI.tok === G.token }, { name: '국회 본회의장', before: () => { AS.from = 4; }, until: () => G.asmI && G.asmI.tok === G.token }, { name: '국회 안 둘러보기 (전투 없음)', before: () => { AS.tour = true; }, until: () => G.asm && G.asm.tour }] },
   ],
 });
 

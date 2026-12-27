@@ -303,7 +303,7 @@ class Actor {
       const cv = Math.hypot(this.mvx || 0, this.mvz || 0);
       if (cv > 0.15) { const k = Math.max(0, 1 - dt * 7); this.mvx *= k; this.mvz *= k; moveCircle(this.pos, this.mvx * dt, this.mvz * dt, 0.32, this.pos.y, 1.7, 0.06); moving = cv > 0.9; if (moving) speed = cv; }
       else { this.mvx = this.mvz = 0; moveCircle(this.pos, 0, 0, 0.32, this.pos.y, 1.7, 0.06); } }
-    { const fy = floorAt(this.pos.x, this.pos.z, this.pos.y + 0.5); const dy = fy - this.pos.y; this.pos.y = Math.abs(dy) > 3 ? fy : damp(this.pos.y, fy, dy > 0 ? 16 : 10, dt); }
+    { const fy = floorAt(this.pos.x, this.pos.z, this.pos.y + 0.5); let dy = fy - this.pos.y; if (this.keepUp) { /* upstairs in a building: nobody squeezed against a wall drops to the storey under it */ const o = this._up || (this._up = { p: this.pos.clone(), t: 0 }); if (dy < -3) { this.pos.copy(o.p); this.lastPos.copy(o.p); dy = 0; } else if (G.time - o.t > 0.6 && Math.abs(dy) < 0.3) { o.p.copy(this.pos); o.t = G.time; } } this.pos.y = Math.abs(dy) > 3 ? fy : dy === 0 ? this.pos.y : damp(this.pos.y, fy, dy > 0 ? 16 : 10, dt); }
     if (faceYaw === null && !moveDir && this.faceYaw != null && this.state !== 'combat') faceYaw = this.faceYaw;
     if (faceYaw !== null) { const dd = angDiff(this.yaw, faceYaw) * Math.min(1, dt * 8), cap = (moving ? 4.2 : 6.5) * dt; this.yaw += clamp(dd, -cap, cap); } /* a turn takes a moment, never a snap */
     const cr = (!moving && !(G.mission && G.mission.atEase) && (this.wantCrouch || this.downT > 0)) ? 1 : 0;
