@@ -386,7 +386,7 @@ function jumpMark(text) {
   if (G.jumpCp && G.jumpCp.key === key && G.jumpCp.j > had) toast('체크포인트');
 }
 async function cpJump(mi, ph, j) {
-  const m = MISSIONS[mi], J = m.phases[ph].jumps[j]; startMission(mi, ph); G.jumping = true; const tok = G.token; /* not awaited: it resolves only when the mission ends; the token is taken at once */
+  const m = MISSIONS[mi], J = m.phases[ph].jumps[j]; if (J.before) J.before(); startMission(mi, ph); G.jumping = true; const tok = G.token; /* not awaited: it resolves only when the mission ends; the token is taken at once */
   await new Promise((r) => { const w = () => (G.token !== tok || (G.mode === 'play' && $('loading').hidden) ? r() : setTimeout(w, 50)); w(); }); if (G.token !== tok) { G.jumping = false; return; }
   const b = $('skipBlack'), txt = b.textContent; b.textContent = `체크포인트로 빨리 감는 중… (${J.name})`; b.classList.add('on'); audioHold(true);
   const dt = 1 / 30, t0 = G.time; let i = 0;

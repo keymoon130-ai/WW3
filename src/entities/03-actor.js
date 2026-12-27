@@ -190,18 +190,21 @@ class Actor {
         const lt = this.trail[this.trail.length - 1]; if (lt.distanceToSquared(this.pos) > 0.5) { this.trail.push(this.pos.clone()); if (this.trail.length > 300) this.trail.shift(); }
         const op = G.objPos, fx0 = -Math.sin(P.yaw), fz0 = -Math.cos(P.yaw); let dx = fx0, dz = fz0, lim = 9;
         if (op) { const ox = op.x - P.pos.x, oz = op.z - P.pos.z, ol = Math.hypot(ox, oz); if (ol > 3) { dx = ox / ol; dz = oz / ol; lim = Math.min(9, ol - 2); } else lim = 0; }
+        if (G.indoor) while (lim > 0 && !probeFree(P.pos, dx, dz, lim + 0.4, P.pos.y)) lim = Math.max(0, lim - 1.5); /* in a building the line ahead ends at the wall */
         const tx = P.pos.x + dx * lim, tz = P.pos.z + dz * lim, dd = Math.hypot(tx - this.pos.x, tz - this.pos.z), bd = this.bnd || (this.bnd = { on: false, t: 0 });
         if (!bd.on) { if (dd > 6 && G.time - bd.t > 1.2) { bd.on = true; bd.t = G.time; if (lim > 0) soldierAct(this, 'go'); } } else if (dd < 1.2 || G.time - bd.t > 8) { bd.on = false; bd.t = G.time; if (aliveEnemies().some((e) => e.pos.distanceTo(this.pos) < 60)) soldierAct(this, 'down'); else soldierAct(this, 'halt'); }
         if (bd.on && lim > 0) { gx = tx; gz = tz; run = dd > 7; this.lastDir = [dx, dz]; this.leadSpeed = run ? 5.2 : 3.6; }
         else { this.leadSpeed = 0; this.wantCrouch = !(this.sees && this.target); if (!(this.sees && this.target)) faceYaw = Math.atan2(-dx, -dz); }
-        if (dd > 30 && this.hero && hiddenFromView(this.pos) && hiddenFromView(v3(tx, this.pos.y, tz))) { this.pos.set(tx, floorAt(tx, tz, (G.upFloor || G.groundAt(tx, tz)) + 0.3), tz); this.lastPos.copy(this.pos); }
+        if (G.indoor) indoorCatch(this, dd);
+        else if (dd > 30 && this.hero && hiddenFromView(this.pos) && hiddenFromView(v3(tx, this.pos.y, tz))) { this.pos.set(tx, floorAt(tx, tz, (G.upFloor || G.groundAt(tx, tz)) + 0.3), tz); this.lastPos.copy(this.pos); }
       } else {
         const f = this.follow, Lr = f.leader; const T = Lr.trail || [Lr.pos]; let acc = 0, prev = Lr.pos, tp = T[0], ti = 0;
         for (let i = T.length - 1; i >= 0; i--) { acc += prev.distanceTo(T[i]); prev = T[i]; if (acc >= (f.back || 3)) { tp = T[i]; ti = i; break; } }
         const nx = T[Math.min(ti + 1, T.length - 1)], tx = (nx.x - tp.x) || -Math.sin(Lr.yaw), tz = (nx.z - tp.z) || -Math.cos(Lr.yaw), tl = Math.hypot(tx, tz) || 1;
-        const sd = f.side || 0; const fx = tp.x - (tz / tl) * sd, fz = tp.z + (tx / tl) * sd, dd = Math.hypot(fx - this.pos.x, fz - this.pos.z);
+        let sd = f.side || 0; if (G.indoor && sd && !probeFree(tp, -(tz / tl) * Math.sign(sd), (tx / tl) * Math.sign(sd), Math.abs(sd) + 0.3, tp.y)) sd = 0; const fx = tp.x - (tz / tl) * sd, fz = tp.z + (tx / tl) * sd, dd = Math.hypot(fx - this.pos.x, fz - this.pos.z);
         /* bounding overwatch: the followers are two fire teams. A team sits set (down, weapon on its sector) while the other bounds,
            then it gets up and bounds past at a run to its next spot; never a creep of two steps and a halt behind a slot */
+        if (G.indoor) indoorCatch(this, dd);
         const bd = this.bnd || (this.bnd = { on: false, t: 0 }), team = f.team ?? 0;
         const otherMoving = G.actors.some((a) => a !== this && a.alive && a.bnd && a.bnd.on && a.follow && a.follow.leader === Lr && (a.follow.team ?? 0) !== team);
         if (!bd.on) { if (dd > 10 || (dd > 4.5 && !otherMoving && G.time - bd.t > 0.6)) { bd.on = true; bd.t = G.time; bd.goal = G.coverPairs ? pairCover(this, Lr, team, fx, fz) : null; } }
@@ -210,7 +213,8 @@ class Actor {
         else { this.wantCrouch = !!Lr.wantCrouch || !(this.sees && this.target) || Lr.leadSpeed > 0;
           if (!(this.sees && this.target)) { const hx = Lr.lastDir ? Lr.lastDir[0] : tx / tl, hz = Lr.lastDir ? Lr.lastDir[1] : tz / tl; faceYaw = Math.atan2(-hx, -hz) + (sd > 0 ? -0.45 : sd < 0 ? 0.45 : 0); } } /* set: down on one knee, watching his side of the way ahead */
       }
-      if (gx !== null) { const gone = Math.hypot(gx - this.pos.x, gz - this.pos.z), w = this.name ? wayTo(this, gx, gz, dt) : null; moveDir = _md.set((w ? w[0] : gx) - this.pos.x, 0, (w ? w[1] : gz) - this.pos.z).normalize(); speed = run ? Math.max(this.speed, 5.2) : this.speed; if (this.follow || this.goTo) speed = catchUp(this, gone, speed); if (this.follow && this.follow.leader && this.follow.leader.leading) { const gd = Math.hypot(gx - this.pos.x, gz - this.pos.z); speed = Math.max(speed, Math.min(7.8, (this.follow.leader.leadSpeed || 0) + (gd > 3 ? 0.6 : 0))); } }
+      if (G.indoor && this.hero && this.follow) { this.stepTo = indoorStep(this); if (this.stepTo) { [gx, gz] = this.stepTo; run = true; this.wantCrouch = false; } } else this.stepTo = null;
+      if (gx !== null) { const gone = Math.hypot(gx - this.pos.x, gz - this.pos.z), w = this.name ? this.stepTo || wayTo(this, gx, gz, dt) : null; moveDir = _md.set((w ? w[0] : gx) - this.pos.x, 0, (w ? w[1] : gz) - this.pos.z).normalize(); speed = run ? Math.max(this.speed, 5.2) : this.speed; if (this.follow || this.goTo) speed = catchUp(this, gone, speed); if (this.follow && this.follow.leader && this.follow.leader.leading) { const gd = Math.hypot(gx - this.pos.x, gz - this.pos.z); speed = Math.max(speed, Math.min(7.8, (this.follow.leader.leadSpeed || 0) + (gd > 3 ? 0.6 : 0))); } }
       this.fireCd -= dt;
       if (!this.noShoot && this.sees && this.target && this.target.alive !== false && this.fireCd <= 0 && this.downT <= 0) { if (this.burst <= 0) this.burst = this.kind === 'heavy' ? randi(5, 9) : randi(2, 4); this.shoot(this.target); this.burst--; this.fireCd = this.burst > 0 ? (this.kind === 'heavy' ? 0.09 : 0.13) : rand(0.9, 1.9); }
       if (this.sees && this.target && (!moveDir || !run)) { const tp = this.target.isPlayer ? P.pos : this.target.pos; faceYaw = Math.atan2(-(tp.x - this.pos.x), -(tp.z - this.pos.z)); }

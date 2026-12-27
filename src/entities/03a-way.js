@@ -27,3 +27,15 @@ function wayTo(a, gx, gz, dt) {
 }
 /* he fell behind and nobody can see him: he makes up the ground at a dead run */
 const catchUp = (a, d, sp) => d > 15 && a.name && hiddenFromView(a.pos) ? Math.max(sp, 10.5) : d > 9 ? Math.max(sp, 6.6) : sp;
+/* inside a building of several floors (G.indoor): a man left far behind, or on another floor and out of sight, takes up again on the private's own
+   footsteps, never at a spot picked off the map (that may be inside a wall, or a storey down) */
+function indoorCatch(a, d) {
+  if (!a.hero || (d < 26 && !(d > 9 && Math.abs(a.pos.y - P.pos.y) > 3.4)) || !hiddenFromView(a.pos)) { a.lostT = 0; return; }
+  a.lostT = (a.lostT || 0) + 1; if (a.lostT < 90) return; const t = trailPoint(9 + ((a.follow && a.follow.back) || 0)); if (!t || !hiddenFromView(v3(t.x, t.y, t.z))) return;
+  a.pos.set(t.x, floorAt(t.x, t.z, t.y + 0.1), t.z); a.lastPos.copy(a.pos); a.way = null; a.trail = [a.pos.clone()]; a.lostT = 0;
+}
+/* a storey apart, a place on the map says nothing (the flights of a stairwell lie on top of each other): he climbs in the private's footsteps */
+function indoorStep(a) {
+  const T = G.trail || [], dy = Math.abs(a.pos.y - P.pos.y); if (dy < (a.stepTo ? 0.5 : 1.7) || T.length < 3) return null; let b = -1, bd = 9; for (let i = T.length - 1; i >= 0; i--) { const t = T[i], d = Math.hypot(t.x - a.pos.x, (t.y - a.pos.y) * 2.5, t.z - a.pos.z); if (d < bd) { bd = d; b = i; } }
+  if (b < 0) return null; let k = b; while (k < T.length - 1 && Math.hypot(T[k].x - a.pos.x, T[k].z - a.pos.z) < 0.9) k++; const t = T[k]; return Math.hypot(t.x - a.pos.x, t.z - a.pos.z) < 0.5 ? null : [t.x, t.z];
+}

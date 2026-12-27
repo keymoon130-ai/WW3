@@ -88,7 +88,7 @@ function buildAssembly() {
   const grp = G.asmGrp = [groupGeo(false), groupGeo(true)]; for (const s of [-1, 1]) { const x = A.x + s * 37; addBox(x, 0, zf - 11, 12, py + 0.6, 13, st, { tile: 8 }); addBox(x, py + 0.6, zf - 11, 12.6, 0.4, 13.6, dk, { tile: 8, ...nc }); addBox(x, py + 1, zf - 12, 5.4, 2.6, 4.6, st, { tile: 8 }); addBox(x, py + 3.6, zf - 12, 5.9, 0.35, 5.1, dk, { tile: 8, ...nc }); const g = addMesh(grp[s < 0 ? 0 : 1], asBronze(), x, py + 3.9, zf - 12, { dynamic: true }); g.scale.setScalar(1.35); }
   addBox(A.x, py - 0.03, zf + 6, A.w + 4, 0.05, 9.6, mat('asmarble', { map: 'concrete', color: 0x9c968a, rough: 0.35 }), { tile: 4, ...nc, cast: false });
   /* the body, and the deep doorway in the middle of it */
-  for (const s of [-1, 1]) addBox(A.x + s * (7 + (wx - 7) / 2), py, (wz + 0.8 + wb - 0.8) / 2, wx - 7 - 0.8, H - py, wb - wz - 1.6, dk, { tile: 8 }); addBox(A.x, py, (wz + 10 + wb - 0.8) / 2, 16, H - py, wb - wz - 10.8, dk, { tile: 8 }); addBox(A.x, py + 9, wz + 5.4, 15, H - py - 9, 9.4, dk, { tile: 8 });
+  addBox(A.x, py + 9, wz + 5.4, 15, H - py - 9, 9.4, dk, { tile: 8 });
   /* the seven floors: posts and bands of stone, and in every opening a window half a metre back */
   const post = [], band = [], pane = [[], [], []], hot = [], F = 7, fh = (H - py - 1.4) / F, face = (n, at, fire) => { for (let i = 0; i <= n; i++) post.push(at(i, 0, true)); for (let f = 0; f <= F; f++) band.push(at(n / 2, f, false, n)); for (let f = 0; f < F; f++) for (let i = 0; i < n; i++) { const w = at(i + 0.5, f); if (!w) continue; fire && fire(i, f) ? hot.push(w) : pane[rnd() < 0.62 ? 0 : rnd() < 0.55 ? 1 : 2].push(w); } };
   fixedDice('asface', () => { const P1 = 3.2, wh = fh - 1.35;
@@ -124,6 +124,7 @@ function buildAssembly() {
     const Hd = 24, pr = []; for (let i = 0; i <= 40; i++) { const a = i / 40 * Math.PI / 2; pr.push(new THREE.Vector2(Math.max(0.01, Math.cos(a) ** 0.94 * R), Math.sin(a) * Hd)); } const g = new THREE.LatheGeometry(pr, 144); const D = new THREE.Mesh(g, asCopper()); D.position.set(A.x, y + 9.1, zc); D.rotation.y = -0.4; D.castShadow = D.receiveShadow = true; G.world.add(D); G.asm.dm = D;
     const rb = []; for (let k = 0; k < 24; k++) { const c = new THREE.CatmullRomCurve3(pr.filter((_, i) => i % 4 === 0 && i < 38).map((v) => v3(v.x + 0.06, v.y + 0.03, 0))), t = new THREE.TubeGeometry(c, 14, 0.13, 5).toNonIndexed(); t.rotateY(k / 24 * TAU); rb.push(t); } const r = new THREE.Mesh(concatGeos(rb), asMt('asRib', { color: 0x5f8a7e, roughness: 0.5, metalness: 0.2 })); r.position.copy(D.position); r.castShadow = false; r.receiveShadow = true; G.world.add(r);
     cyl(1.6, 2.2, 0.8, y + 9 + Hd - 0.25, dk); addMesh(new THREE.CylinderGeometry(0.05, 0.12, 7, 8), MT.metal(), A.x, y + 9 + Hd + 3.8, zc); }
+  buildInside();
   /* what holds the plaza */
   for (const [x, z, y] of [[-889, -1909, 0], [-855, -1909, 0], [-872, -1921, 0], [-896, -1925, 0]]) sandbagWall(x, z, 4.4, y); for (const s of [-1, 0, 1]) sandbagWall(A.x + s * G.asm.sp, zf - 1.4, 5.0, py);
   carProp(-902, -1934, 0.6, 0x777777, true, true); carProp(-886, -1944, 2.1, 0x4a5560, true); carProp(-822, -1926, 1.1, 0x6a2a2a, true);

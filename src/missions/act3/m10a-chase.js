@@ -130,6 +130,7 @@ const V3 = (x, y, z) => v3(x, y, z);
 
 /* ================= the steps ================= */
 async function cpHall(S) {
+  if (AS.tour) return asTour(S);
   cpSun();   cpBurning(S); const H = G.cpHall && G.cpHall.tok === G.token ? G.cpHall : null, zf = AS.front, py = AS.py; G.cpHall = null; G.cpNoFire = false; let V, O; P.bounds = null; G.hitMul = 1;
   if (H) { V = H.k2; O = H.O; } else { V = new Vehicle('tank', -851, -1966, { team: 'ally', armed: false, invuln: true, speed: 0, yaw: 0.1 + Math.PI }); V.yaw = Math.atan2(5, -10); V.unoverlap = V.unwall = () => {}; cpTC(V); V.tc.g.remove(V.tc.m.root); if (V.m.mg) V.m.mg.visible = false; const b = new Vehicle('bmp', -852, -1922, { yaw: 2.9, speed: 0, armed: false, hp: 10 }); b.unoverlap = b.unwall = () => {}; b.die(); O = cpKeep(cpOfficer(-872, -1880, 0)); O.floor = true; await S.wait(0.05); cpSeat(V); P.yaw = Math.PI; squad(S, [{ key: 'park', name: '박도현 중위', x: -854, z: -1962 }, { key: 'han', name: '한지운 하사', x: -848, z: -1960 }, { key: 'lee', name: '리선우 병장', x: -847, z: -1964 }]); S.fade(0, 1); }
   /* what is left of his company, in among the columns */
