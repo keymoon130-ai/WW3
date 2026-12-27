@@ -87,7 +87,7 @@ async function aiFight(S, B, cp) {
   for (const a of [A.park, A.han, A.lee, ...first, ...J.C]) if (a) a.keepUp = true; J.wmax = 0; J.mark = false; aiMark(S, J); G.musicMin = 0.35;
   if (cp < 3) await aiHall(S, J, first, second, till);
   if (cp < 4) await aiClimb(S, J, first, second, till);
-  await aiChamber(S, J, till); J.end = true; { const sq = new Set([A.park, A.han, A.lee]); S.every(0.1, () => { if (P.pos.distanceTo(aiW(0, py, 40)) < 300) return; for (const a of sq) { a.keepUp = false; a._up = null; } for (const a of [...G.actors]) if (!sq.has(a) && a.pos.distanceTo(P.pos) > 200) a.remove(); return true; }); } G.musicMin = 0; G.objPos = null;
+  if (cp < 5) await aiChamber(S, J, till); J.end = true; await rfRoof(S, J, cp); { const sq = new Set([A.park, A.han, A.lee]); S.every(0.1, () => { if (P.pos.distanceTo(aiW(0, py, 40)) < 300) return; for (const a of sq) { a.keepUp = false; a._up = null; } for (const a of [...G.actors]) if (!sq.has(a) && a.pos.distanceTo(P.pos) > 200) a.remove(); return true; }); } G.musicMin = 0; G.objPos = null;
 }
 /* ---- the main hall ---- */
 async function aiHall(S, J, first, second, till) {
@@ -146,13 +146,13 @@ async function aiChamber(S, J, till) {
   SFX.metal(G.asm.ring.position); await S.wait(0.5); S.sayBg('리선우 병장', '천장! 천장 떨어집네다!', { dur: 1.5 }); hint('금색 테 아래에서 비켜나세요', 2.4); await aiRingFall(); duckSfx(0.35, 0.6); await S.wait(1.8); duckSfx(1, 2);
   S.radio('사령부', '포대 사격 준비 완료. 국회 내 전 병력, 즉시 이탈하라.', { dur: 3 }); const go = (a, p) => aiGo(a, p); go(A.park, [[2.2, 67.4], [-3.4, 70.6, { until: near(A.park, 13) }], [-9, 73], [-13, 75.4], [-19.6, 75.8, { until: near(A.park, 14) }], [-22.8, 77.8]]); S.later(0.8, () => go(A.han, [[4.9, 57], [2.2, 67], [-2, 70, { until: near(A.han, 14) }], [-9, 73.4], [-14, 75.6], [-20, 77.4]])); S.later(0.4, () => go(A.lee, [[-4.9, 57.2], [-2.2, 67.4], [-5, 71, { until: near(A.lee, 14) }], [-10, 73], [-15, 75], [-21, 75.2]])); third.forEach((a, i) => S.later(3 + i * 0.8, () => go(a, [[4.9, 56.8], [2 + (i % 2) * 0.3, 67.2], [-4.6, 71], [-9, 73], [-13, 75.6], [-17.4 - i * 1.1, 74.4 + (i % 2) * 2.2]])));
   J.wmax = AI_WAY.length - 1; S.obj('본회의장 건너편 문으로 가라', aiW(1.98, F + 1.6, 68.2)); await S.wait(3.1); await S.say('박도현 중위', '불가! 불가! 사격 보류! 안에 아군 있다!', { dur: 2.2, act: 'radio' }); await S.radio('사령부', '마지막 경고다. 이탈하라!', { dur: 1.8 }); await S.say('박도현 중위', '사격 보류! 반복한다, 사격 보류! 옥상이 코앞이다!', { dur: 2.6, act: 'radio' }); await S.wait(1.4); await S.radio('사령부', '…대기하라.', { dur: 1.6 }); SFX.radio(); stopMusic(3); G.musicMin = 0;
-  await S.until(() => M().u < -19.5 && M().v > 73); J.done.chamber = true; for (const a of aiOn(J.ch)) a.hurt(9999, A.lee); S.obj(null); J.mark = false; G.objPos = null; await S.wait(1.6);
+  await S.until(() => M().u < -19.5 && M().v > 73); J.done.chamber = true; for (const a of aiOn(J.ch)) a.hurt(9999, A.lee);
 }
 /* starting from a checkpoint in here: the lawn as we left it, without the men who fought on it */
 function aiSkip(S, B, cp) {
   lwGate(1); lwGateGo(true); for (const a of [...B.men, ...B.hall]) a.remove(); for (const q of B.guns) { lwGunOut(q, false); q.a.remove(); } lwColumn(S, true); lwEaves(S, true); if (MATS.asdesk) MATS.asdesk.visible = false; lwStep(B, 7); asOpenDoor(); G.asm.leaf.forEach((l) => l.open(0, true));
   const set = (a, u, v, y) => { a.pos.copy(aiW(u, y, v)); a.lastPos.copy(a.pos); a.m.root.position.copy(a.pos); a.route = null; a.home = a.pos.clone(); }, J = aiSet(S, cp), { L3 } = AI, py = AS.py;
-  const w = cp < 4 ? [[17.4, 24.4], [10.6, 24], [19.6, 27.4], [7.4, 23.4]] : [[55.2, 25], [55.4, 27.2], [53.2, 25.2], [53.4, 27]]; B.L.forEach((a, i) => { if (i < 4) set(a, ...w[i], cp < 4 ? py : L3); else a.remove(); }); B.R.forEach((a, i) => { if (i < 2) { set(a, i ? -9.4 : -4.4, i ? 23.2 : 31.4, py); } else a.remove(); });
+  if (cp > 4) return rfSkip(S, B, J, set); const w = cp < 4 ? [[17.4, 24.4], [10.6, 24], [19.6, 27.4], [7.4, 23.4]] : [[55.2, 25], [55.4, 27.2], [53.2, 25.2], [53.4, 27]]; B.L.forEach((a, i) => { if (i < 4) set(a, ...w[i], cp < 4 ? py : L3); else a.remove(); }); B.R.forEach((a, i) => { if (i < 2) { set(a, i ? -9.4 : -4.4, i ? 23.2 : 31.4, py); } else a.remove(); });
   const c = cp < 4 ? [[-12.4, 43.2], [-17.6, 42.6], [-19.2, 40.4], [-17.4, 37.8], [-19.6, 37]] : [[33, 57.2], [35, 58.8], [37, 57.2], [39, 58.8], [41, 57.2]]; c.forEach(([u, v], i) => { const a = ally(AS.x + u, AS.front + v, { hold: true, view: 60, acc: 0.4 }); set(a, u, v, cp < 4 ? py : L3); a.invuln = true; if (!i) a.name = '3분대장'; J.C.push(a); }); if (cp >= 4) J.wi = 14; else J.wi = 0;
   const y = cp < 4 ? py : L3, p = cp < 4 ? [[-4, 30], [-7, 32], [-2, 27.6], [-6, 27.4]] : [[31, 58], [28.4, 57.2], [33, 59], [29, 59.2]]; S.player(AS.x + p[0][0], AS.front + p[0][1], cp < 4 ? Math.PI : Math.PI / 2, y); P.pos.y = y; ['park', 'han', 'lee'].forEach((k, i) => set(S.sq[k], ...p[i + 1], y));
 }

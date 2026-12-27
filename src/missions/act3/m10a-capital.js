@@ -543,7 +543,7 @@ defMission({
   },
   /* what first shows itself in the middle: an officer's face and cap, the radio, the glove on the road, the people out of the Assembly */
   warmMen: [['enemy', {}], ['enemy', { heavy: true }], ['rok', { unarmed: true }], ['enemy', { bare: true, unarmed: true }], ...['suit', 'jacket', 'coat', 'puffer'].map((look, i) => ['rok', { look, civ: [0x2a2e36, 0x5a4a3a, 0x4a4a4a, 0x3a4a5a][i], unarmed: true }])],
-  warm(W) { asWarm(W); lwWarm(W); W.obj(cpBusMake()); W.obj(makeKamaz({})); W.obj(makeKamaz({ canvas: false })); W.truck(true, true); W.truck(false, true); { const h = makeK808Mesh(); vehFar(h, 'k808'); W.obj(h); } pfShape(pfModel('busB', () => { const b = makeElecCity(0x3f9a45, { burnt: true }); b.doors.forEach((d, i) => d.set(i ? 0.5 : 1)); return b; }, P.pos.x + 9000, -80, P.pos.z, 0, { cell: 0.24, scorch: 2.1, fixed: true }).def); /* the bus on the avenue */
+  warm(W) { asWarm(W); lwWarm(W); rfWarm(W); W.obj(cpBusMake()); W.obj(makeKamaz({})); W.obj(makeKamaz({ canvas: false })); W.truck(true, true); W.truck(false, true); { const h = makeK808Mesh(); vehFar(h, 'k808'); W.obj(h); } pfShape(pfModel('busB', () => { const b = makeElecCity(0x3f9a45, { burnt: true }); b.doors.forEach((d, i) => d.set(i ? 0.5 : 1)); return b; }, P.pos.x + 9000, -80, P.pos.z, 0, { cell: 0.24, scorch: 2.1, fixed: true }).def); /* the bus on the avenue */
     for (const m of [k2TrackMat(), asHotMat()]) W.mat(m); const f = dlFig('enemy', '그 장교', { bare: true, at: [P.pos.x, -80, P.pos.z] }); cpCap(f.m); f.m.root.userData.noGuard = true; const q = cpRadioSet(); q.position.set(P.pos.x, -80, P.pos.z); G.world.add(q); f.m.root.position.set(P.pos.x, -80, P.pos.z); const h = fpHand(1, fpLook(), G.world); h.pose(FPP.flat); h.place(v3(P.pos.x, -80, P.pos.z), new THREE.Quaternion(), v3(P.pos.x + 0.1, -79.8, P.pos.z + 0.5)); /* our own hand lying in the world */ setTimeout(() => { h.free(); f.m.root.removeFromParent(); q.removeFromParent(); }, 6000); },
   phases: [
     /* 1. the column on the expressway, already rolling */
@@ -557,7 +557,7 @@ defMission({
     /* 5. the K2 and its gun */
     { setup(S) { S.player(-8, -1834, 0); }, run: cpChase },
     /* 6. the Assembly, and the river */
-    { setup(S) { S.player(LW.x + 5, LW.z + 11, Math.PI); }, run: cpHall, jumps: [{ name: '국회 큰 계단 (메인홀 통보 뒤)', before: () => { AS.from = 3; }, until: () => G.asmI && G.asmI.tok === G.token }, { name: '국회 본회의장', before: () => { AS.from = 4; }, until: () => G.asmI && G.asmI.tok === G.token }, { name: '국회 안 둘러보기 (전투 없음)', before: () => { AS.tour = true; }, until: () => G.asm && G.asm.tour }] },
+    { setup(S) { S.player(LW.x + 5, LW.z + 11, Math.PI); }, run: cpHall, jumps: [{ name: '국회 큰 계단 (메인홀 통보 뒤)', before: () => { AS.from = 3; }, until: () => G.asmI && G.asmI.tok === G.token }, { name: '국회 본회의장', before: () => { AS.from = 4; }, until: () => G.asmI && G.asmI.tok === G.token }, { name: '국회 옥상 (2분)', before: () => { AS.from = 5; }, until: () => G.asmI && G.asmI.tok === G.token }, { name: '국회 안 둘러보기 (전투 없음)', before: () => { AS.tour = true; }, until: () => G.asm && G.asm.tour }] },
   ],
 });
 

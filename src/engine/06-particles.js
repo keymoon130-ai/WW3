@@ -104,7 +104,7 @@ function updateEmitters(dt) {
     const e = G.emitters[i]; e.life -= dt; if (e.life <= 0) { G.emitters.splice(i, 1); continue; }
     if (e.pos.distanceToSquared(camera.position) > 400 * 400) continue;
     e.acc += e.rate * dt;
-    while (e.acc >= 1) { e.acc--; if (e.kind === 'fire') FX.fire(e.pos, e.scale); else if (e.kind === 'smoke') particle({ x: e.pos.x + rand(-1, 1) * e.scale, y: e.pos.y, z: e.pos.z + rand(-1, 1) * e.scale, vx: (G.env.wind || 0.5) * 0.6 + rand(-0.3, 0.3), vy: rand(1.5, 3), vz: rand(-0.3, 0.3), life: rand(6, 10), size: 2 * e.scale, size1: 9 * e.scale, alpha: 0.5, color: [0.16, 0.15, 0.15], color1: [0.36, 0.35, 0.35], drag: 0.3, grav: -0.1 }); else if (e.kind === 'steam') particle({ x: e.pos.x, y: e.pos.y, z: e.pos.z, vy: 0.8, vx: rand(-0.2, 0.2), life: 3, size: 0.5, size1: 2.5, alpha: 0.2, color: [0.9, 0.9, 0.9], drag: 0.5 }); }
+    while (e.acc >= 1) { e.acc--; if (e.kind === 'fire') FX.fire(e.pos, e.scale); else if (e.kind === 'smoke') particle({ x: e.pos.x + rand(-1, 1) * e.scale, y: e.pos.y, z: e.pos.z + rand(-1, 1) * e.scale, vx: (G.env.wind || 0.5) * 0.6 + rand(-0.3, 0.3), vy: rand(1.5, 3), vz: rand(-0.3, 0.3), life: rand(6, 10), size: 2 * e.scale, size1: 9 * e.scale, alpha: 0.5, color: G.smokeDark > 0.5 ? [0.09, 0.075, 0.065] : [0.16, 0.15, 0.15], color1: G.smokeDark > 0.5 ? [0.15, 0.115, 0.095] : [0.36, 0.35, 0.35], drag: 0.3, grav: -0.1 }); else if (e.kind === 'steam') particle({ x: e.pos.x, y: e.pos.y, z: e.pos.z, vy: 0.8, vx: rand(-0.2, 0.2), life: 3, size: 0.5, size1: 2.5, alpha: 0.2, color: [0.9, 0.9, 0.9], drag: 0.5 }); }
   }
 }
 

@@ -102,7 +102,7 @@ function buildGukhoe() {
     fixedDice('ydfar', () => { for (let i = 0; i < 64; i++) { const p = ydRv(rand(-1090, -960), -2556 + rand(-620, 620)); building(p.x, p.z, rand(20, 40), rand(20, 40), rand(40, 130), { y: -1, hue: 210, lit: 0.06, broken: 0.3, fire: rnd() < 0.3 ? 2 : 0 }); } for (let i = 0; i < 12; i++) { const p = ydRv(rand(-1080, -960), -2556 + rand(-600, 600), rand(30, 90)); addEmitter(p, 'smoke', 4, 1.5); } }); }
   /* boards on the way in */
   for (const [s, t, sub] of [[2060, '당산 · 여의도', '여의도 1km'], [2352, '여의2교', '샛강'], [2640, '여의도', '국회의사당 · 63빌딩'], [2880, '← 국회의사당', '의사당대로 · KBS →']]) { const d = s - CPX, p = giAt(d, 17.6), q = giAt(d - 5, 17.6), ry = Math.atan2(q.x - p.x, q.z - p.z); addBox(p.x, 0, p.z, 0.3, 5.2, 0.3, MT.metal(), { collide: false }); signBoard(p.x, 5.4, p.z, t, { w: 6, bg: t === '여의2교' ? '#1e3a5a' : '#1e6a3c', sub, ry }); }
-  buildAssembly(); asGrounds(); ydSkyline();
+  buildAssembly(); asGrounds(); asScorched(); rfBuild(); ydSkyline();
   hg63('charred', { x: -1560, z: -3560, /* on its true bearing from the gate (it stands 900 m further off), clear of 파크원 */ yaw: -2.29, metal: 0.2 });
   giTunnel();
 }

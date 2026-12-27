@@ -1,6 +1,6 @@
 /* ---------------- environment ---------------- */
 function applyEnv(e) {
-  G.env = Object.assign({ sky: [0x0a0f16, 0x1c2430, 0x262c33], glow: 0x000000, glowDir: [0, 0.1, -1], fog: 0x1c2228, fogD: 0.012, hemi: [0x8090a8, 0x202020, 0.35], sun: [0x9fb0c8, 0.5], sunDir: [-0.4, 1, 0.3], exposure: 1, stars: false, snow: 0, wind: 0.5, viewDist: 70, flashes: 0, battle: 0.3, windSnd: 0.4 }, e);
+  G.smokeDark = 0; G.env = Object.assign({ sky: [0x0a0f16, 0x1c2430, 0x262c33], glow: 0x000000, glowDir: [0, 0.1, -1], fog: 0x1c2228, fogD: 0.012, hemi: [0x8090a8, 0x202020, 0.35], sun: [0x9fb0c8, 0.5], sunDir: [-0.4, 1, 0.3], exposure: 1, stars: false, snow: 0, wind: 0.5, viewDist: 70, flashes: 0, battle: 0.3, windSnd: 0.4 }, e);
   const E = G.env;
   skyMat.uniforms.top.value.set(E.sky[0]); skyMat.uniforms.mid.value.set(E.sky[1]); skyMat.uniforms.bot.value.set(E.sky[2]);
   skyMat.uniforms.glowCol.value.set(E.glow); skyMat.uniforms.glowDir.value.set(...E.glowDir).normalize();
