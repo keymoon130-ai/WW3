@@ -25,15 +25,18 @@ function aiLeaf(root, s, v) {
 /* ---- the great ring of gilt over the seats ---- it hangs by what is left of its cables; when the last on one side go it drops, breaks its back
    over the benches and lies there in eight lengths */
 function aiRingParts(root) {
-  const n = 8, L = [], r = 9.2; for (let i = 0; i < n; i++) { const a0 = i / n * TAU, am = a0 + Math.PI / n, g = new THREE.Group(), arc = TAU / n * 0.97, cx = Math.cos(am) * r, cz = Math.sin(am) * r; for (const [R, w, y, m] of [[9.2, 0.26, 0, aiGold()], [8.7, 0.12, -0.32, aiGold()]]) { const q = new THREE.TorusGeometry(R, w, 8, 12, arc); q.rotateX(Math.PI / 2); q.rotateY(-a0); q.translate(-cx, 0, -cz); mk(g, q, m, 0, y, 0); } g.visible = false; root.add(g); L.push({ g, am, cx, cz }); } return L;
+  /* where the two aisles and the way out pass under it, it breaks into a short piece that lies on the floor and is stepped over; the lengths between are walls */
+  const A = [[2.58, 2.9, -0.5], [2.9, 3.533], [3.533, 4.167], [4.167, 4.387, 1.2], [4.387, 5.037], [5.037, 5.257, -1.2]], L = [], r = 9.2; for (let i = 0; i < 5; i++) A.push([5.257 + i * 0.7212, 5.257 + (i + 1) * 0.7212]);
+  for (const [a0, a1, lie] of A) { const am = (a0 + a1) / 2, g = new THREE.Group(), arc = (a1 - a0) * (lie ? 0.86 : 0.97), cx = Math.cos(am) * r, cz = Math.sin(am) * r; for (const [R, w, y, m] of [[9.2, 0.26, 0, aiGold()], [8.7, 0.12, -0.32, aiGold()]]) { if (lie && y) continue; const q = new THREE.TorusGeometry(R, w, 8, 12, arc); q.rotateX(Math.PI / 2); q.rotateY(-am + arc / 2); q.translate(-cx, 0, -cz); mk(g, q, m, 0, y, 0); }
+    for (const e of [-1, 1]) { const a = am + e * (arc / 2 - 0.002); mk(g, new THREE.SphereGeometry(0.255, 10, 6).scale(1, 1, 0.25), mat('aiTorn', { color: 0x2a2018, rough: 0.9 }), Math.cos(a) * r - cx, 0, Math.sin(a) * r - cz, 0, -a, 0); } /* the torn ends are not hollow */ g.visible = false; root.add(g); L.push({ g, am, cx, cz, lie, arc, hl: arc * r / 2 }); } return L;
 }
 function aiRingRest(q, i) { /* where a length ends up: across the bench tops where there are benches, else on the floor */
-  const u = q.cx * 1.03, v = 69.2 + q.cz * 1.0, h = (a, b) => { const r = Math.hypot(a, AI.C - b), an = Math.atan2(a, AI.C - b); return aiLevel(a, b) + (r > AI.r0 - 0.8 && Math.abs(an) < 1.25 ? 0.78 : 0.03); }; const t = v3(-Math.sin(q.am), 0, Math.cos(q.am)), a = h(u + t.x * 3, v + t.z * 3), b = h(u - t.x * 3, v - t.z * 3), m = h(u, v), y = Math.max(m, (a + b) / 2) + 0.32;
-  return { p: aiW(u, y, v), r: Math.atan2(a - b, 6), t, roll: (i % 2 ? 1 : -1) * 0.12 };
+  const u = q.cx * 1.03, v = 69.2 + q.cz * 1.0, h = (a, b) => { const r = Math.hypot(a, AI.C - b), an = Math.atan2(a, AI.C - b); return aiLevel(a, b) + (r > AI.r0 - 0.8 && Math.abs(an) < 1.25 ? 0.78 : 0.03); }; const w = q.lie || 0, t = v3(-Math.sin(q.am), 0, Math.cos(q.am)).applyAxisAngle(v3(0, 1, 0), w), e = q.hl * 0.9, lv = q.lie ? aiLevel : h, a = lv(u + t.x * e, v + t.z * e), b = lv(u - t.x * e, v - t.z * e), m = lv(u, v), y = Math.max(m, (a + b) / 2) + (q.lie ? 0.27 : 0.32);
+  return { p: aiW(u, y, v), r: Math.atan2(a - b, e * 2), t, w, roll: (i % 2 ? 1 : -1) * 0.12 };
 }
 function aiRingFall(now) {
-  const Q = G.asm, R = Q.ring, L = Q.ringP; if (Q.ringT) return Promise.resolve(); Q.ringT = 1; for (const [i, q] of L.entries()) { q.to = aiRingRest(q, i); q.q1 = new THREE.Quaternion().setFromAxisAngle(v3(q.to.t.z, 0, -q.to.t.x).normalize(), -q.to.r); }
-  const rest = () => { for (const q of L) { q.g.visible = true; q.g.position.copy(q.to.p); q.g.quaternion.copy(q.q1); } R.visible = false; }; if (now) { rest(); return Promise.resolve(); }
+  const Q = G.asm, R = Q.ring, L = Q.ringP; if (Q.ringT) return Promise.resolve(); Q.ringT = 1; for (const [i, q] of L.entries()) { q.to = aiRingRest(q, i); q.q1 = new THREE.Quaternion().setFromAxisAngle(v3(q.to.t.z, 0, -q.to.t.x).normalize(), -q.to.r).multiply(new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), q.to.w)); }
+  const rest = () => { for (const q of L) { q.g.visible = true; q.g.position.copy(q.to.p); q.g.quaternion.copy(q.q1); } R.visible = false; aiRingSolid(L); }; if (now) { rest(); return Promise.resolve(); }
   const y0 = R.position.y, rx = R.rotation.x, rz = R.rotation.z, floor = AI.F + 1.6; let t = 0, vy = 0, br = -1; SFX.metal(R.position);
   return new Promise((res) => G.updaters.push((dt) => { t += dt; if (!R.parent) { res(); return true; }
     if (br < 0) { /* first it sags and swings on the far cables, a second of it, shedding plaster; then it all comes */
@@ -41,8 +44,13 @@ function aiRingFall(now) {
       else { vy += 9.8 * dt; R.position.y -= vy * dt; R.rotation.z = damp(R.rotation.z, 0.12, 1.4, dt); R.rotation.x = damp(R.rotation.x, rx + 0.08, 1.2, dt); }
       if (R.position.y > floor) return; br = 0; R.updateMatrixWorld(true); for (const q of L) { q.p0 = R.localToWorld(v3(q.cx, 0, q.cz)); q.q0 = R.quaternion.clone(); q.g.visible = true; } R.visible = false;
       G.shake = Math.max(G.shake, 1.5); for (const [qi, q] of L.entries()) setGameTimeout(() => { SFX.metal(q.to.p); SFX.explosion(q.to.p, 1.1); FX.sparks(q.to.p, 8); for (let i = 0; i < 9; i++) particle({ x: q.to.p.x + rand(-2.4, 2.4), y: q.to.p.y, z: q.to.p.z + rand(-2.4, 2.4), vx: rand(-5, 5), vy: rand(0.5, 4), vz: rand(-5, 5), life: rand(2.5, 5), size: 1.2, size1: 5.5, alpha: 0.42, color: [0.6, 0.55, 0.48], drag: 1.5 }); for (let i = 0; i < 7; i++) particle({ x: q.to.p.x + rand(-2, 2), y: q.to.p.y + 0.3, z: q.to.p.z + rand(-2, 2), vx: rand(-5, 5), vy: rand(2, 7), vz: rand(-5, 5), life: rand(0.8, 1.6), size: rand(0.08, 0.2), color: i % 2 ? [0.72, 0.45, 0.2] : [0.9, 0.86, 0.76], grav: 11 }); }, qi * 0.045);
-      const hit = (p) => L.some((q) => { const a = p.x - q.to.p.x, b = p.z - q.to.p.z, al = clamp(a * q.to.t.x + b * q.to.t.z, -3.4, 3.4); return Math.hypot(a - q.to.t.x * al, b - q.to.t.z * al) < 1.5; }); for (const a of aliveEnemies()) if (a.pos.z > AS.front + 58 && hit(a.pos)) a.hurt(9999, null); if (hit(P.pos) && P.pos.y < AI.L3 + 1) damagePlayer(45, R.position, true); res(); return; }
-    br += dt; const k = Math.min(1, br / 0.45), e = 1 - (1 - k) ** 2; for (const [i, q] of L.entries()) { q.g.position.lerpVectors(q.p0, q.to.p, e); q.g.position.y += Math.abs(Math.sin(k * Math.PI * 1.5)) * 0.28 * (1 - k * 0.6) * (1 + i % 3 * 0.3); q.g.quaternion.slerpQuaternions(q.q0, q.q1, e); } return k >= 1; }));
+      const hit = (p) => L.some((q) => { const a = p.x - q.to.p.x, b = p.z - q.to.p.z, al = clamp(a * q.to.t.x + b * q.to.t.z, -q.hl, q.hl); return Math.hypot(a - q.to.t.x * al, b - q.to.t.z * al) < 1.5; }); for (const a of aliveEnemies()) if (a.pos.z > AS.front + 58 && hit(a.pos)) a.hurt(9999, null); if (hit(P.pos) && P.pos.y < AI.L3 + 1) damagePlayer(45, R.position, true); res(); return; }
+    br += dt; const k = Math.min(1, br / 0.45), e = 1 - (1 - k) ** 2; for (const [i, q] of L.entries()) { q.g.position.lerpVectors(q.p0, q.to.p, e); q.g.position.y += Math.abs(Math.sin(k * Math.PI * 1.5)) * 0.28 * (1 - k * 0.6) * (1 + i % 3 * 0.3); q.g.quaternion.slerpQuaternions(q.q0, q.q1, e); } if (k >= 1) { aiRingSolid(L); return true; } }));
+}
+/* solid where it lies: small boxes along the curve of every length. One that would close on somebody standing there waits until they are clear of it */
+function aiRingSolid(L) {
+  const W = [], p = v3(); for (const q of L) { q.g.position.copy(q.to.p); q.g.quaternion.copy(q.q1); q.g.updateMatrixWorld(true); const n = Math.max(3, Math.ceil(q.hl * 2 / 0.4)); for (let i = 0; i <= n; i++) { const a = q.am + (i / n - 0.5) * q.arc, R = q.lie ? 9.2 : 9.05; p.set(Math.cos(a) * R - q.cx, 0, Math.sin(a) * R - q.cz); q.g.localToWorld(p); const h = q.lie ? 0.24 : 0.36; W.push([p.x - h, p.y - (q.lie ? 0.24 : 0.42), p.z - h, p.x + h, p.y + (q.lie ? 0.15 : 0.26), p.z + h]); } }
+  const tok = G.token; let t = 0; G.updaters.push((dt) => { if (G.token !== tok) return true; t -= dt; if (t > 0) return; t = 0.1; const near = (b) => (o, r) => o.x > b[0] - r && o.x < b[3] + r && o.z > b[2] - r && o.z < b[5] + r && o.y < b[4] && o.y + 1.8 > b[1]; for (let i = W.length - 1; i >= 0; i--) { const f = near(W[i]); if (f(P.pos, 0.42) || G.actors.some((a) => a.alive && f(a.pos, 0.38))) continue; addCollider(...W[i]); W.splice(i, 1); } return !W.length; });
 }
 
 /* ================= who is in there ================= */
@@ -74,7 +82,7 @@ function aiHold(S, L, from, to, on) { let t = 0; S.every(0.1, () => { if (!on())
 
 /* ================= the fight ================= */
 async function aiFight(S, B, cp) {
-  const J = aiSet(S, cp), A = S.sq, py = AS.py, { L2, L3 } = AI, M = aiMe, till = async (f, max) => { const t0 = G.time; await S.until(() => f() || G.time - t0 > max); }; J.tune = lwMusic(S); J.flush(); P.bounds = null; if (!G.asm.open) asOpenDoor(); S.stopLead && S.stopLead(); S.flashlight(true);
+  const J = aiSet(S, cp), A = S.sq, py = AS.py, { L2, L3 } = AI, M = aiMe, till = async (f, max) => { const t0 = G.time; await S.until(() => f() || G.time - t0 > max); }; J.tune = lwMusic(S); { const go = musicCue(AI_UP, 0); J.climb = () => { if (MUSIC.playing !== AI_UP) go(0.8, 0.5); G.musicMin = 0.8; }; } /* up the stair against the clock: the landing at 인천 (user, 2026-12-27) */ J.flush(); P.bounds = null; if (!G.asm.open) asOpenDoor(); S.stopLead && S.stopLead(); S.flashlight(true);
   const first = (B ? B.L : []).filter((a) => a.alive && !a.puppet).slice(0, 4), second = (B ? B.R : []).filter((a) => a.alive && !a.puppet).slice(-3); for (const a of [...first, ...second]) { a.invuln = true; a.view = 60; }
   for (const a of [A.park, A.han, A.lee, ...first, ...J.C]) if (a) a.keepUp = true; J.wmax = 0; J.mark = false; aiMark(S, J); G.musicMin = 0.35;
   if (cp < 3) await aiHall(S, J, first, second, till);
@@ -108,7 +116,7 @@ async function aiHall(S, J, first, second, till) {
 }
 /* ---- the great stair and the third floor ---- */
 async function aiClimb(S, J, first, second, till) {
-  const A = S.sq, py = AS.py, { L2, L3 } = AI, M = aiMe, near = (a, d) => () => a.pos.distanceTo(P.pos) < d || M().y > a.pos.y + 2 || aiAhead(a), up = (y) => () => M().y > y, third = J.C.slice(0, 5); G.musicMin = 0.4; J.mark = true; J.wmax = 6; S.obj('큰 계단을 올라가라', aiW(1.4, py + 1.2, 33)); aiWake(J.pair); for (const a of J.pair) a.noShoot = true;
+  const A = S.sq, py = AS.py, { L2, L3 } = AI, M = aiMe, near = (a, d) => () => a.pos.distanceTo(P.pos) < d || M().y > a.pos.y + 2 || aiAhead(a), up = (y) => () => M().y > y, third = J.C.slice(0, 5); J.climb(); J.mark = true; J.wmax = 6; S.obj('큰 계단을 올라가라', aiW(1.4, py + 1.2, 33)); aiWake(J.pair); for (const a of J.pair) a.noShoot = true;
   aiGo(A.park, [[-6.2, 33.2], [1.4, 33], [2.2, 38.2, { until: near(A.park, 13), crouch: false }], [2.6, 46.4], [3.6, 49.2, { until: near(A.park, 14) }], [3.8, 51.7], [7, 51.8], [17.4, 51.6], [19.2, 46, { until: near(A.park, 15) }], [18.7, 40]]);
   S.later(0.7, () => aiGo(A.han, [[8.6, 30], [1.4, 32], [3.8, 38.4], [4, 46.6], [4.4, 49.3, { until: up(9.6) }], [4.2, 52.2], [7.4, 52.3], [17.4, 52.2], [18.2, 44], [17.6, 34]])); S.later(1.6, () => aiGo(A.lee, [[16.4, 31.4], [7.8, 30.6], [1.2, 33.4], [0.8, 38.6], [1.2, 45.4], [4.6, 48.6, { until: up(10.2) }], [3.4, 51.8], [7, 51.6], [17, 51.6], [20, 45], [20.4, 36]]));
   S.say('박도현 중위', '사령부, 국회 포격을 지연해 달라. 현재 국회 내부를 국군 4개 분대가 수색 중이다. 관측대는 우리가 제거하겠다.', { dur: 5, act: 'radio' }).then(() => S.radio('사령부', '불가하다. 즉시 이탈하라.', { dur: 1.9 })); await S.wait(2.4); for (const a of J.pair) a.noShoot = false; aiMop(S, J.pair, 9, 0.4); S.later(3.2, () => aiOn(J.pair).length && S.sayBg('한지운 하사', '계단 위 둘!', { dur: 1 }));
@@ -130,9 +138,9 @@ async function aiClimb(S, J, first, second, till) {
 }
 /* ---- the chamber ---- */
 async function aiChamber(S, J, till) {
-  const A = S.sq, { L3, F } = AI, M = aiMe, near = (a, d) => () => a.pos.distanceTo(P.pos) < d || aiAhead(a), third = J.C; J.mark = true; J.wi = Math.max(J.wi ?? 0, 14); J.wmax = 16; G.musicMin = 0.6; S.obj('본회의장을 가로질러라', aiW(28.4, L3 + 1.2, 58));
+  const A = S.sq, { L3, F } = AI, M = aiMe, near = (a, d) => () => a.pos.distanceTo(P.pos) < d || aiAhead(a), third = J.C; J.mark = true; J.wi = Math.max(J.wi ?? 0, 14); J.wmax = 16; J.climb(); S.obj('본회의장을 가로질러라', aiW(28.4, L3 + 1.2, 58));
   await S.until(() => M().u < 31 && M().v > 54); aiGo(A.park, [[25.4, 58], [21, 57.2], [11, 57], [5.4, 56.4]]); S.later(0.7, () => aiGo(A.han, [[25.4, 58], [21, 58.2], [15, 58.6]])); S.later(1.5, () => aiGo(A.lee, [[25.4, 58], [20, 57], [6.4, 56.2], [-4.4, 56.4]]));
-  await S.until(() => M().u < 25.4); await S.say('한지운 하사', '여기 TV에서만 봤는데.', { dur: 1.7 }); aiWake(J.ch); J.tune(); S.sayBg('리선우 병장', '의자 뒤! 엎드리십쇼!', { dur: 1.5 }); aiMop(S, J.ch, 22, 0.2); const t0 = G.time; third.forEach((a, i) => S.later(1.5 + i * 0.7, () => aiGo(a, [[27.4, 58], [22, 57.4], [[17.4, 19.6, 12, 21.4, 9][i % 5], [59.2, 58, 57.4, 59.6, 56.4][i % 5]]])));
+  await S.until(() => M().u < 25.4); await S.say('한지운 하사', '여기 TV에서만 봤는데.', { dur: 1.7 }); aiWake(J.ch); S.sayBg('리선우 병장', '의자 뒤! 엎드리십쇼!', { dur: 1.5 }); aiMop(S, J.ch, 22, 0.2); const t0 = G.time; third.forEach((a, i) => S.later(1.5 + i * 0.7, () => aiGo(a, [[27.4, 58], [22, 57.4], [[17.4, 19.6, 12, 21.4, 9][i % 5], [59.2, 58, 57.4, 59.6, 56.4][i % 5]]])));
   await till(() => M().v > 60.5 || aiOn(J.ch).length < 6, 9); S.sayBg('박도현 중위', '가운데로 뚫어! 멈추지 마!', { dur: 1.7 }); J.wmax = 17; aiGo(A.park, [[4.7, 57.8], [3.6, 61.4]]); await till(() => M().v > 65 || G.time - t0 > 15, 12);
   /* the ring lets go */
   SFX.metal(G.asm.ring.position); await S.wait(0.5); S.sayBg('리선우 병장', '천장! 천장 떨어집네다!', { dur: 1.5 }); hint('금색 테 아래에서 비켜나세요', 2.4); await aiRingFall(); duckSfx(0.35, 0.6); await S.wait(1.8); duckSfx(1, 2);

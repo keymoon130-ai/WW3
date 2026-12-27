@@ -46,10 +46,10 @@ GI.snipers = [[-1, -1125, 24], [1, -1170, 30], [-1, -1240, 21], [1, -1305, 33], 
 /* the 신월IC ramps: |x| of the ramp's centre line and its height, from where it leaves the carriageway (z = ramp + 40) up to the overpass deck */
 function giRampX(z) { const t = clamp((GI.ramp + 40 - z) / 160, 0, 1), b = 0.16, q = t < b ? t * t / (2 * b) : t > 1 - b ? 1 - b - (1 - t) * (1 - t) / (2 * b) : t - b / 2; return 19 + 25 * q / (1 - b); } /* straight, with a short ease at each end */
 function giRampH(z) { return 7.8 * smooth(clamp((GI.ramp - 40 - z) / 154, 0, 1)); }
-const giOnRamp = (z) => z < GI.ramp + 46 && z > GI.nb + 6;
+const giOnRamp = (z) => z < GI.ramp + 80 && z > GI.nb + 6;
 function gyeonginGround(x, z) {
   const ax = Math.abs(x); let y = ax < 19.5 ? 0 : -Math.min(2.2, (ax - 19.5) * 0.16) + Math.sin(x * 0.05 + z * 0.02) * 0.2 * clamp((ax - 30) / 20, 0, 1);
-  if (giOnRamp(z) && !(x < 0 && z < CPR.z[0])) { const d = Math.abs(ax - giRampX(z)), h = giRampH(z); if (d < 4.4) y = Math.max(y, h); else if (d < 13) y = Math.max(y, lerp(h, y, smooth((d - 4.4) / 8.6))); } // the ramp on its embankment
+  if (giOnRamp(z) && !(x < 0 && z < CPR.z[0])) { const d = Math.abs(ax - giRampX(z)), h = giRampH(z); if (d < 4.4) y = Math.max(y, h - 0.15); /* under the road, never through it: giRampGround */ else if (d < 13) y = Math.max(y, lerp(h - 0.15, y, smooth((d - 4.4) / 8.6))); } // the ramp on its embankment
   if (z > GI.bank + 30) return y;
   // past 신월IC: flat city along 국회대로; 샛강 cuts across before 여의도, the 한강 runs past the back of it
   const kc = smooth(clamp((GI.bank + 30 - z) / 40, 0, 1)); return ydGround(x, z, lerp(y, 0, kc));
@@ -124,14 +124,27 @@ function giHills(cx, cz) {
     for (let i = 0; i <= n; i++) { const a = i / n * TAU, c = Math.cos(a), s = Math.sin(a), h = ht(i === n ? 0 : a); pos.push(cx + c * (r - 260), -14, cz + s * (r - 260), cx + c * (r - 90), h * 0.55, cz + s * (r - 90), cx + c * r, h, cz + s * r); if (i < n) { const b = i * 3; idx.push(b, b + 1, b + 3, b + 1, b + 4, b + 3, b + 1, b + 2, b + 4, b + 2, b + 5, b + 4); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat('gihill' + r, { color: col, rough: 1, side: THREE.DoubleSide })); m.frustumCulled = false; G.world.add(m); }
 }
-/* a ramp's road, laid over the embankment closely enough that the ground never shows through it */
-function giRampRoad(sx, z0, z1) {
-  const nz = Math.ceil((z1 - z0) / 2), nx = 8, pos = [], uv = [], idx = []; for (let i = 0; i <= nz; i++) { const z = lerp(z0, z1, i / nz), x = sx * giRampX(z), k = sx * (giRampX(z + 0.5) - giRampX(z - 0.5)), L = Math.hypot(k, 1); for (let j = 0; j <= nx; j++) { const u = j / nx, w = (u - 0.5) * 8, px = x + w / L, pz = z - k / L * w; let y = -99; for (const [a, b] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 1], [0, -1]]) y = Math.max(y, G.groundAt(px + a, pz + b)); pos.push(px, y + 0.06, pz); uv.push(u, z / 20); if (i < nz && j < nx) { const q = i * (nx + 1) + j; idx.push(q, q + nx + 1, q + 1, q + 1, q + nx + 1, q + nx + 2); } } }
+/* the road on a ramp is exact, whatever the ten-metre grid of the terrain makes of the bank under it: flat across, giRampH along. Before the ramp proper
+   it opens out of the shoulder in a taper. giRampOut: |x| of its outer edge */
+const GI_TAPER = 74; /* metres before GI.ramp that the shoulder starts to open */
+const giRampOut = (z) => (z < GI.ramp + 46 ? giRampX(z) + 4 : lerp(17.5, 23, clamp((GI.ramp + GI_TAPER - z) / (GI_TAPER - 46), 0, 1)));
+const giRampEnd = (sx) => (sx < 0 ? CPR.z[0] : GI.nb + 6);
+function giRampGround() {
+  const g0 = G.terrainAt = G.groundAt; G.groundAt = (x, z) => { if (z < GI.ramp + GI_TAPER && z > GI.nb + 6 && (x > 0 || z >= CPR.z[0])) { const ax = Math.abs(x), o = giRampOut(z); if (ax < o + 0.45 && ax > Math.max(o - 8.45, 17.3)) return giRampH(z) + 0.04; } return g0(x, z); };
+}
+function giRampRoad(sx) {
+  const z0 = giRampEnd(sx), z1 = GI.ramp + GI_TAPER, nz = Math.ceil((z1 - z0) / 2), pos = [], uv = [], idx = []; for (let i = 0; i <= nz; i++) { const z = lerp(z0, z1, i / nz), o = giRampOut(z), a = Math.max(o - 8, 17.3), y = giRampH(z) + 0.06; for (let j = 0; j < 2; j++) { const ax = (j === 1) === (sx > 0) ? o : a; pos.push(sx * ax, y, z); uv.push(0.5 + sx * (ax - o + 4) / 8, z / 20); } if (i < nz) { const q = i * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, MT.roadDiv(sx > 0)); m.receiveShadow = true; G.staticRoot.add(m);
+}
+/* where the left one goes over on to the bridge the bank ends in concrete: a wall down each side, back to where the bank is whole again */
+function giRampWalls() {
+  const za = CPR.z[0], zb = za + 14, n = 7, pos = [], uv = [], idx = []; for (const s of [-1, 1]) for (let i = 0; i <= n; i++) { const z = lerp(za, zb, i / n), x = -giRampX(z) + s * 4.7, y = giRampH(z) + 0.1; for (const h of [y, -3]) { pos.push(x, h, z); uv.push(z / 4, h / 4); } if (i < n) { const q = pos.length / 3 - 2; s > 0 ? idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3) : idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const c = MT.concrete().clone(); c.side = THREE.DoubleSide; const m = new THREE.Mesh(g, c); m.castShadow = m.receiveShadow = true; G.staticRoot.add(m);
+  for (let i = 0; i < n; i++) { const z = za + i * 2, x = -giRampX(z + 1); addCollider(x - 4.7, -3, z, x + 4.7, giRampH(z + 2), z + 2); }
 }
 function buildGyeongin() {
   G.groundAt = gyeonginGround;
-  giGrassTex(); buildTerrain(3800, 380, 'drygrass', 7, 0xffffff, 0, -1300);
+  giGrassTex(); buildTerrain(3800, 380, 'drygrass', 7, 0xffffff, 0, -1300); giRampGround();
   giHills(0, -1300);
   giXwayTex(); const xw = mat('xway', { map: 'xway' });
   const rc = (70 + GI.bank) / 2, rl = 70 - GI.bank; roadStrip(9.0, rc, 17.2, rl, 0, undefined, { mat: xw }); roadStrip(-9.0, rc, 17.2, rl, Math.PI, undefined, { mat: xw });
@@ -144,9 +157,9 @@ function buildGyeongin() {
   const lampM = mat('lamphead', { color: 0x2a2c2e, rough: 0.5, metal: 0.5 });
   for (let z = 30; z > GI.bank; z -= 50) { if (z < GI.xo0 + 4 && z > GI.xo1 - 4) continue; addBox(0, 0.95, z, 0.26, 9.4, 0.26, MT.metal(), { collide: false }); for (const s of [-1, 1]) { addBox(s * 1.6, 10.2, z, 3.2, 0.12, 0.12, MT.metal(), { collide: false }); addBox(s * 3.25, 10.0, z, 0.75, 0.2, 0.36, lampM, { collide: false }); } }
   // guardrails at the shoulder's edge (open where the ramps leave) and the noise walls behind them (open beside the ramps and at the blown gap)
-  for (const sx of [-1, 1]) { for (const [a, b] of sx > 0 ? [[60, GI.ramp + 46], [GI.ramp - 14, GI.gapZ + 16], [GI.gapZ - 16, GI.bank]] : [[60, GI.ramp + 46], [GI.ramp - 14, -1062], [-1100, GI.bank]]) giRail(sx * GI.rail, a, sx * GI.rail, b); }
+  for (const sx of [-1, 1]) { for (const [a, b] of sx > 0 ? [[60, GI.ramp + GI_TAPER], [GI.ramp - 14, GI.gapZ + 16], [GI.gapZ - 16, GI.bank]] : [[60, GI.ramp + GI_TAPER], [GI.ramp - 14, -1062], [-1100, GI.bank]]) giRail(sx * GI.rail, a, sx * GI.rail, b); }
   const wallLo = mat('noisewall', { color: 0x6a7a70, rough: 0.6, metal: 0.2 }), wallHi = mat('noiseclear', { color: 0x9db4bc, rough: 0.1, metal: 0.1, transparent: true, opacity: 0.32 });
-  for (const sx of [-1, 1]) for (let z = 40; z > GI.bank; z -= 22) { const c = z - 11; if (c < GI.ramp + 60 && c > GI.nb - 16) continue; if (sx > 0 && Math.abs(c - GI.gapZ) < 18) continue;
+  for (const sx of [-1, 1]) for (let z = 40; z > GI.bank; z -= 22) { const c = z - 11; if (c < GI.ramp + 80 && c > GI.nb - 16) continue; if (sx > 0 && Math.abs(c - GI.gapZ) < 18) continue;
     addBox(sx * GI.wall, 0, c, 0.4, 4.6, 22.2, wallLo, { tile: 2, cast: false });
     addBox(sx * (GI.wall + 0.01), 1.7, c, 0.12, 2.9, 22.0, wallHi, { collide: false, cast: false }); // the clear upper panels (the lower box is the collider for the whole height)
     for (let k = -2; k <= 2; k++) addBox(sx * (GI.wall - 0.1), 0, c + k * 4.4, 0.22, 4.8, 0.22, MT.metal(), { collide: false }); } // H-section posts
@@ -156,10 +169,10 @@ function buildGyeongin() {
   for (const z of [-150, -380, -820, -1300]) overpass(z);
   overpass(GI.nb, { gaps: true }); // the 남부순환로, which the 신월IC ramps climb up to
   // the 신월IC ramps on their embankments: exit on the right, the opposite carriageway's entry on the left
-  for (const sx of [-1, 1]) { giRampRoad(sx, sx < 0 ? CPR.z[0] : GI.nb + 6, GI.ramp + 46); // one-way ramps: no centre line
+  for (const sx of [-1, 1]) { giRampRoad(sx); giRail(sx * GI.rail, GI.ramp + GI_TAPER, sx * 23.4, GI.ramp + 46); giRail(sx * 23.4, GI.ramp + 46, sx * (giRampX(GI.ramp + 30) + 4.4), GI.ramp + 30); // one-way ramps: no centre line
     const pts = []; for (let z = GI.ramp + 30; z >= (sx < 0 ? CPR.z[0] : GI.nb + 6); z -= 8) pts.push(z);
     for (let i = 0; i < pts.length - 1; i++) { giRail(sx * (giRampX(pts[i]) + 4.4), pts[i], sx * (giRampX(pts[i + 1]) + 4.4), pts[i + 1]); if (pts[i] < GI.ramp - 10) giRail(sx * (giRampX(pts[i]) - 4.4), pts[i], sx * (giRampX(pts[i + 1]) - 4.4), pts[i + 1]); } }
-  cpSpans();
+  giRampWalls(); cpSpans();
   // (there used to be a collapsed overpass here that made us get out and walk; the column now drives on to the ramps)
   // the enemy line at the 신월IC ramps: jersey barriers across the carriageways, a burnt car slewed across each shoulder; the two lanes the armour needs stay open
   for (const [a, b] of [[-17, -14], [-2.5, -0.5], [0.5, 2.5], [14, 17]]) jersey((a + b) / 2, GI.ramp + 2, b - a, 0);
@@ -167,7 +180,7 @@ function buildGyeongin() {
   carProp(-15.6, GI.ramp + 6, Math.PI + 0.3, 0x4a5560, true, true); carProp(15.6, GI.ramp + 7, 0.25, 0x777777, true);
   // signs along the way (after the time skip we are past 부천IC, closing on 신월IC)
   hwSign(0, '신월 IC 13km', '부평 · 부천 · 서울'); hwSign(-480, '신월 IC 2km', '남부순환로 · 김포공항'); hwSign(-780, '신월 IC 1km', '남부순환로 · 김포공항');
-  hwSign(GI.ramp + 52, '신월 IC 출구', '남부순환로 ↗'); hwSign(-1240, '서울 →', '국회대로 · 여의도 · 목동');
+  hwSign(GI.ramp + 104, '신월 IC 출구', '남부순환로 ↗'); hwSign(-1240, '서울 →', '국회대로 · 여의도 · 목동');
   // burnt wrecks on the shoulders only (the lanes stay drivable), and the cover the enemy uses: pairs ahead of each roadside ambush, two trucks past the collapse
   for (let i = 0; i < 46; i++) { const z = rand(GI.bank + 30, 20), x = pick([-1, 1]) * rand(13.4, 16.0); if (Math.abs(z - GI.ramp) < 30 ||(x > 0 && Math.abs(z - GI.gapZ) < 20)) continue; Math.random() < 0.7 ? carProp(x, z, rand(-0.25, 0.25) + (Math.random() < 0.5 ? 0 : Math.PI), pick([0x4a5560, 0x6a2a2a, 0x2a3a5a, 0x777777]), true, Math.random() < 0.25) : truckProp(Math.sign(x) * 15.4, z, rand(-0.1, 0.1), 0x4d4a40, true); }
   for (const [x, z] of [[14, -235], [-14, -300], [-14, -455], [14, -515], [14, -600], [-14, -680]]) { carProp(Math.sign(x) * 14.2, z + 6, 0.35 * Math.sign(x), 0x4a5560, true); carProp(Math.sign(x) * 16.2, z + 9.5, -0.2, 0x6a2a2a, true, true); }
@@ -266,7 +279,7 @@ function giTunnelCollapse(S, fromZ, toZ, atZ, buried = []) {
     const roof = [], rib = [];
     // where each quarter of the roof ends up (A = its end a, B = its end b, both world x, y)
     { let A0, B0, A3, B3;
-      if (hxMax != null) { const bx = hxMax + 2.0, dx = bx + 18.75; A0 = [-18.75, Math.min(5.1, 0.12 + Math.sqrt(Math.max(0.5, L * L - dx * dx)))]; B0 = gtTo(A0, 0.12, L, 1); } /* the lean-to over the hole */
+      if (hxMax != null) { const bx = hxMax + 2.0, dx = bx + 18.75; A0 = [-18.75, Math.min(5.1, 0.12 + Math.sqrt(Math.max(0.5, L * L - dx * dx)))]; B0 = gtTo(A0, 0.12, L, 1); if (Math.abs(z - atZ) < 6) { B0 = [-9.5, 2.45]; A0 = gtTo(B0, 0.12, L, -1); } /* beside our carrier it came down across its roof, and we go in under it from the hole in the side */ } /* the lean-to over the hole */
       else { A0 = [-18.7, rand(1.0, 4.4)]; B0 = gtTo(A0, spanSup(-18, -11, z) + rand(0.1, 0.8), L, 1); }
       B3 = [18.7, rand(1.0, 4.4)]; A3 = gtTo(B3, spanSup(11, 18, z) + rand(0.1, 0.8), L, -1);
       const A1 = [Math.max(B0[0] + rand(-0.4, 0.8), hxMax != null ? hxMax + 2.4 : -99), 0], B2 = [A3[0] + rand(-0.8, 0.4), 0];
@@ -326,7 +339,7 @@ function giRubble(vs) {
   for (const { g, m, arr } of lists.values()) { const im = new THREE.InstancedMesh(g, m, arr.length); arr.forEach((mx, i) => im.setMatrixAt(i, mx)); im.castShadow = true; im.receiveShadow = true; G.world.add(im); }
   // cracks of daylight down into the hole
   const shaft = new THREE.MeshBasicMaterial({ color: 0xfff1d6, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false });
-  for (const z of [-1701, -1715.5]) { const h = gtHoleX(z); addMesh(new THREE.CylinderGeometry(0.05, 0.4, 2.6, 8, 1, true), shaft, h + 0.4, 1.1, z, { rot: [0.25, 0, -0.35], cast: false, receive: false, dynamic: true }); }
+  for (const z of [-1701, -1715.5]) { const h = gtHoleX(z); (G.noAO ||= []).push(addMesh(new THREE.CylinderGeometry(0.05, 0.4, 2.6, 8, 1, true), shaft, h + 0.4, 1.1, z, { rot: [0.25, 0, -0.35], cast: false, receive: false, dynamic: true })); }
   // and what stops anyone walking over the pile: solid either side of the hole, solid all the way across behind it
   for (let z = Z0; z > Z1 - 0.8; z -= 0.8) { const h = gtHoleX(z - 0.4); if (h == null) { if (z > GT.crawl[0][1]) addCollider(-19, 0, z - 0.8, 19, 2.4, z); continue; } addCollider(-19, 0, z - 0.8, h - 1.05, 2.4, z); addCollider(h + 1.05, 0, z - 0.8, 19, 2.4, z); }
 }
@@ -346,7 +359,7 @@ function giHullWreck(v) {
     /* seen from inside: the grey light of the outside coming in through it, and a dusty shaft of it across the floor towards us */
     const lit = new THREE.Mesh(hole.geometry, new THREE.MeshBasicMaterial({ color: 0x8a7c68, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })); lit.rotation.y = Math.PI / 2; lit.scale.x = -1; lit.position.x = -1.3; g.add(lit);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.6, 1.6, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xb8a888, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.set(-0.55, 0.85, 2.1); beam.rotation.set(0, 0, Math.PI / 2 + 0.25); g.add(beam);
-    if (G.noAO) G.noAO.push(lit, beam);
+    (G.noAO ||= []).push(lit, beam);
     for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + rand(-0.2, 0.2), zz = (z0 + z1) / 2 + Math.cos(a) * (z1 - z0) / 2 * 0.95, yy = (y0 + y1) / 2 + Math.sin(a) * (y1 - y0) / 2 * 0.92;
       const pl = new THREE.Mesh(boxGeo(0.03, rand(0.12, 0.26), rand(0.14, 0.3)), i % 3 ? edge : dark); pl.position.set(-1.4, yy, zz); pl.rotation.set(a + rand(-0.3, 0.3), rand(0.4, 0.9) * (Math.cos(a) > 0 ? -1 : 1), Math.sin(a) * rand(0.4, 0.8)); out.add(pl); } /* the torn plating round the edge, bent in */
     const w = m.wheels && m.wheels.find((q) => q.position.x < 0 && Math.abs(q.position.z - 2.5) < 0.1); if (w) { m.wheels.splice(m.wheels.indexOf(w), 1); w.position.set(-2.15, 0.22, 3.7); w.rotation.set(0.25, 0.7, 1.35); } /* the wheel in front of it, off its hub */
@@ -530,7 +543,7 @@ defMission({
   },
   /* what first shows itself in the middle: an officer's face and cap, the radio, the glove on the road, the people out of the Assembly */
   warmMen: [['enemy', {}], ['enemy', { heavy: true }], ['rok', { unarmed: true }], ['enemy', { bare: true, unarmed: true }], ...['suit', 'jacket', 'coat', 'puffer'].map((look, i) => ['rok', { look, civ: [0x2a2e36, 0x5a4a3a, 0x4a4a4a, 0x3a4a5a][i], unarmed: true }])],
-  warm(W) { asWarm(W); lwWarm(W); W.obj(makeKamaz({})); W.obj(makeKamaz({ canvas: false })); W.truck(true, true); W.truck(false, true); { const h = makeK808Mesh(); vehFar(h, 'k808'); W.obj(h); } pfShape(pfModel('busB', () => { const b = makeElecCity(0x3f9a45, { burnt: true }); b.doors.forEach((d, i) => d.set(i ? 0.5 : 1)); return b; }, P.pos.x + 9000, -80, P.pos.z, 0, { cell: 0.24, scorch: 2.1, fixed: true }).def); /* the bus on the avenue */
+  warm(W) { asWarm(W); lwWarm(W); W.obj(cpBusMake()); W.obj(makeKamaz({})); W.obj(makeKamaz({ canvas: false })); W.truck(true, true); W.truck(false, true); { const h = makeK808Mesh(); vehFar(h, 'k808'); W.obj(h); } pfShape(pfModel('busB', () => { const b = makeElecCity(0x3f9a45, { burnt: true }); b.doors.forEach((d, i) => d.set(i ? 0.5 : 1)); return b; }, P.pos.x + 9000, -80, P.pos.z, 0, { cell: 0.24, scorch: 2.1, fixed: true }).def); /* the bus on the avenue */
     for (const m of [k2TrackMat(), asHotMat()]) W.mat(m); const f = dlFig('enemy', '그 장교', { bare: true, at: [P.pos.x, -80, P.pos.z] }); cpCap(f.m); f.m.root.userData.noGuard = true; const q = cpRadioSet(); q.position.set(P.pos.x, -80, P.pos.z); G.world.add(q); f.m.root.position.set(P.pos.x, -80, P.pos.z); const h = fpHand(1, fpLook(), G.world); h.pose(FPP.flat); h.place(v3(P.pos.x, -80, P.pos.z), new THREE.Quaternion(), v3(P.pos.x + 0.1, -79.8, P.pos.z + 0.5)); /* our own hand lying in the world */ setTimeout(() => { h.free(); f.m.root.removeFromParent(); q.removeFromParent(); }, 6000); },
   phases: [
     /* 1. the column on the expressway, already rolling */

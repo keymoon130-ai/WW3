@@ -33,7 +33,9 @@ async function cpTunnel(S) { cpSun();
   S.obj('국회대로로 진격'); if (!G.cpSp.down) cpSpansDown();
   if (!jump) { S.radio('박도현 중위', '신월IC 넘었다! 여의도까지 안 선다!', { dur: 2.4 }); S.until(() => me.s > 1180).then(() => S.radio('윤하린 중사', '좌우 아파트, 창문마다 있습니다! 전차가 먼저 칩니다!', { dur: 2.8 })); }
   await S.until(() => me.s > 1590); for (const a of aliveEnemies()) a.remove();
-  await S.until(() => mine.pos.z < -1684);
+  await S.until(() => me.s > 1684 - me.sp * 0.4);
+  /* whoever is under it is brought up short where he is, ours at 1684 exactly: the gap in the wreck and the way we crawl are built round it there */
+  const skid = new Map(); for (const c of [...CP.cars]) { if (c.off || c.s < 1536 || c.s > -GT.z1 + 3) continue; const s0 = c.s, D = c === me ? 1684 - c.s : c.sp * 0.4, v0 = c.sp; skid.set(c.v, D); c.off = true; let t = 0; G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 0.8); c.sp = v0 * (1 - k); c.s = s0 + D * (1 - (1 - k) * (1 - k)); if (!c.v.m.root.parent) return true; cpPut(c, dt); return k >= 1; }); }
   const X = { arr, k21s, tanks, mine, under: null, tok: G.token };
     for (const v of [...arr, ...k21s]) { v.stopped = true; v.speed = 0; v.cs = 0; v.path = [v.pos.clone()]; v.pi = 1; }
     const under = [...arr, ...k21s, ...tanks].filter((v) => v.pos.z < -1536 && v.pos.z > GT.z1 - 3); /* the K2s too, if they had not got clear of it */
@@ -44,7 +46,7 @@ async function cpTunnel(S) { cpSun();
        tunnel folds in behind; slabs and ribs come straight down on top of us, and we are knocked half out under them:
        the picture swims and dims and comes back with the ears ringing, and he comes round with a groan */
     { const top = v3(mine.pos.x + 3, GT.wall + GT.rise, mine.pos.z - 10); explode(top, { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); flashLight(top, 0xffb060, 120, 120, 0.3); SFX.explosion(top, 3); }
-    G.shakeK = 1; S.later(5, () => { G.shakeK = 0.38; }); G.shake += 2.2; giTunnelCollapse(S, -1540, GT.z1, mine.pos.z, under); handsSet('brace'); S.tween(0.9, (k) => { HANDS.k = k; });
+    G.shakeK = 1; S.later(5, () => { G.shakeK = 0.38; }); G.shake += 2.2; for (const v of under) v.pos.z -= skid.get(v) || 0; giTunnelCollapse(S, -1540, GT.z1, mine.pos.z, under); for (const v of under) v.pos.z += skid.get(v) || 0; handsSet('brace'); S.tween(0.9, (k) => { HANDS.k = k; });
     { const over = G.giTun.bays.filter((b) => Math.abs(b.z - mine.pos.z) < 9), t0 = G.time; P.pitch = Math.max(P.pitch, 0.35); /* eyes go up to the bang */
       // what comes down on us: slabs of panel and a bent rib dropping out of the roof right onto the hatch, the last one into our face
       const heapM = mat('gtpaneD', { color: 0x8d8f8a, rough: 0.7, metal: 0.05, transparent: true, opacity: 0.88, side: THREE.DoubleSide }), ribM = mat('gtrib', { color: 0x2f5f90, rough: 0.6, metal: 0.4 }), cp = camera.position.clone(), fw = v3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), rt = v3(-fw.z, 0, fw.x);

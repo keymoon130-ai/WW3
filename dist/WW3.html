@@ -4075,7 +4075,7 @@ function buildPost() {
   /* what is painted on both sides (cabin linings, sheet metal) counts from both sides here too: with only its front drawn, the wall we sit against
      was missing from this pass and the landscape behind it was shaded onto it. Glass, smoke and cut-out leaves stay as they were */
   const two = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending }), draw0 = renderer.renderBufferDirect;
-  const twoSided = function (cam, sc, geo, m, o, group) { if (m === ao.normalMaterial) { const q = Array.isArray(o.material) ? o.material[group ? group.materialIndex : 0] : o.material; if (q && q.side === THREE.DoubleSide && !q.transparent && !q.alphaTest) m = two; } return draw0.call(renderer, cam, sc, geo, m, o, group); };
+  const twoSided = function (cam, sc, geo, m, o, group) { if (m === ao.normalMaterial) { const q = Array.isArray(o.material) ? o.material[group ? group.materialIndex : 0] : o.material; if (o.isSprite || (q && q.transparent && (q.blending === THREE.AdditiveBlending || !q.depthWrite))) return; /* light, glow, smoke and stains are no surface, wherever they hang: shaded as one they came out solid black */ if (q && q.side === THREE.DoubleSide && !q.transparent && !q.alphaTest) m = two; } return draw0.call(renderer, cam, sc, geo, m, o, group); };
   // the AO pass sees a short camera (0.2 .. 380 m): good depth precision up close, and nothing far away gets darkened
   { const r0 = ao.render.bind(ao); ao.render = (...args) => { const hid = (G.noAO || []).filter((o) => o.visible); for (const root of [scene, G.world]) if (root) for (const o of root.children) if ((o.isSprite || o.isPoints) && o.visible) hid.push(o); /* sprites and particles have no normals: drawn into the AO pass they come out NaN and get painted as black squares */ const cp = camera.position; for (const a of G.actors || []) if (a.m && a.m.root.visible && a.pos.distanceToSquared(cp) > 1600) hid.push(a.m.root); for (const v of G.vehicles || []) if (v.m && v.m.root.visible && v.pos.distanceToSquared(cp) > 8100) hid.push(v.m.root); /* the AO only darkens what is close (and it re-draws everything it sees): men past 40 m and vehicles past 90 m stay out of it */ for (const o of hid) o.visible = false; const n = camera.near, f = camera.far; camera.near = 0.2; camera.far = 380; camera.updateProjectionMatrix();
       try { ao.gtaoMaterial.uniforms.cameraNear.value = 0.2; ao.gtaoMaterial.uniforms.cameraFar.value = 380; ao.gtaoMaterial.uniforms.cameraProjectionMatrix.value.copy(camera.projectionMatrix); ao.gtaoMaterial.uniforms.cameraProjectionMatrixInverse.value.copy(camera.projectionMatrixInverse); renderer.renderBufferDirect = twoSided; r0(...args); }
@@ -24495,10 +24495,10 @@ GI.snipers = [[-1, -1125, 24], [1, -1170, 30], [-1, -1240, 21], [1, -1305, 33], 
 /* the 신월IC ramps: |x| of the ramp's centre line and its height, from where it leaves the carriageway (z = ramp + 40) up to the overpass deck */
 function giRampX(z) { const t = clamp((GI.ramp + 40 - z) / 160, 0, 1), b = 0.16, q = t < b ? t * t / (2 * b) : t > 1 - b ? 1 - b - (1 - t) * (1 - t) / (2 * b) : t - b / 2; return 19 + 25 * q / (1 - b); } /* straight, with a short ease at each end */
 function giRampH(z) { return 7.8 * smooth(clamp((GI.ramp - 40 - z) / 154, 0, 1)); }
-const giOnRamp = (z) => z < GI.ramp + 46 && z > GI.nb + 6;
+const giOnRamp = (z) => z < GI.ramp + 80 && z > GI.nb + 6;
 function gyeonginGround(x, z) {
   const ax = Math.abs(x); let y = ax < 19.5 ? 0 : -Math.min(2.2, (ax - 19.5) * 0.16) + Math.sin(x * 0.05 + z * 0.02) * 0.2 * clamp((ax - 30) / 20, 0, 1);
-  if (giOnRamp(z) && !(x < 0 && z < CPR.z[0])) { const d = Math.abs(ax - giRampX(z)), h = giRampH(z); if (d < 4.4) y = Math.max(y, h); else if (d < 13) y = Math.max(y, lerp(h, y, smooth((d - 4.4) / 8.6))); } // the ramp on its embankment
+  if (giOnRamp(z) && !(x < 0 && z < CPR.z[0])) { const d = Math.abs(ax - giRampX(z)), h = giRampH(z); if (d < 4.4) y = Math.max(y, h - 0.15); /* under the road, never through it: giRampGround */ else if (d < 13) y = Math.max(y, lerp(h - 0.15, y, smooth((d - 4.4) / 8.6))); } // the ramp on its embankment
   if (z > GI.bank + 30) return y;
   // past 신월IC: flat city along 국회대로; 샛강 cuts across before 여의도, the 한강 runs past the back of it
   const kc = smooth(clamp((GI.bank + 30 - z) / 40, 0, 1)); return ydGround(x, z, lerp(y, 0, kc));
@@ -24573,14 +24573,27 @@ function giHills(cx, cz) {
     for (let i = 0; i <= n; i++) { const a = i / n * TAU, c = Math.cos(a), s = Math.sin(a), h = ht(i === n ? 0 : a); pos.push(cx + c * (r - 260), -14, cz + s * (r - 260), cx + c * (r - 90), h * 0.55, cz + s * (r - 90), cx + c * r, h, cz + s * r); if (i < n) { const b = i * 3; idx.push(b, b + 1, b + 3, b + 1, b + 4, b + 3, b + 1, b + 2, b + 4, b + 2, b + 5, b + 4); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, mat('gihill' + r, { color: col, rough: 1, side: THREE.DoubleSide })); m.frustumCulled = false; G.world.add(m); }
 }
-/* a ramp's road, laid over the embankment closely enough that the ground never shows through it */
-function giRampRoad(sx, z0, z1) {
-  const nz = Math.ceil((z1 - z0) / 2), nx = 8, pos = [], uv = [], idx = []; for (let i = 0; i <= nz; i++) { const z = lerp(z0, z1, i / nz), x = sx * giRampX(z), k = sx * (giRampX(z + 0.5) - giRampX(z - 0.5)), L = Math.hypot(k, 1); for (let j = 0; j <= nx; j++) { const u = j / nx, w = (u - 0.5) * 8, px = x + w / L, pz = z - k / L * w; let y = -99; for (const [a, b] of [[0, 0], [0.5, 0], [-0.5, 0], [0, 1], [0, -1]]) y = Math.max(y, G.groundAt(px + a, pz + b)); pos.push(px, y + 0.06, pz); uv.push(u, z / 20); if (i < nz && j < nx) { const q = i * (nx + 1) + j; idx.push(q, q + nx + 1, q + 1, q + 1, q + nx + 1, q + nx + 2); } } }
+/* the road on a ramp is exact, whatever the ten-metre grid of the terrain makes of the bank under it: flat across, giRampH along. Before the ramp proper
+   it opens out of the shoulder in a taper. giRampOut: |x| of its outer edge */
+const GI_TAPER = 74; /* metres before GI.ramp that the shoulder starts to open */
+const giRampOut = (z) => (z < GI.ramp + 46 ? giRampX(z) + 4 : lerp(17.5, 23, clamp((GI.ramp + GI_TAPER - z) / (GI_TAPER - 46), 0, 1)));
+const giRampEnd = (sx) => (sx < 0 ? CPR.z[0] : GI.nb + 6);
+function giRampGround() {
+  const g0 = G.terrainAt = G.groundAt; G.groundAt = (x, z) => { if (z < GI.ramp + GI_TAPER && z > GI.nb + 6 && (x > 0 || z >= CPR.z[0])) { const ax = Math.abs(x), o = giRampOut(z); if (ax < o + 0.45 && ax > Math.max(o - 8.45, 17.3)) return giRampH(z) + 0.04; } return g0(x, z); };
+}
+function giRampRoad(sx) {
+  const z0 = giRampEnd(sx), z1 = GI.ramp + GI_TAPER, nz = Math.ceil((z1 - z0) / 2), pos = [], uv = [], idx = []; for (let i = 0; i <= nz; i++) { const z = lerp(z0, z1, i / nz), o = giRampOut(z), a = Math.max(o - 8, 17.3), y = giRampH(z) + 0.06; for (let j = 0; j < 2; j++) { const ax = (j === 1) === (sx > 0) ? o : a; pos.push(sx * ax, y, z); uv.push(0.5 + sx * (ax - o + 4) / 8, z / 20); } if (i < nz) { const q = i * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const m = new THREE.Mesh(g, MT.roadDiv(sx > 0)); m.receiveShadow = true; G.staticRoot.add(m);
+}
+/* where the left one goes over on to the bridge the bank ends in concrete: a wall down each side, back to where the bank is whole again */
+function giRampWalls() {
+  const za = CPR.z[0], zb = za + 14, n = 7, pos = [], uv = [], idx = []; for (const s of [-1, 1]) for (let i = 0; i <= n; i++) { const z = lerp(za, zb, i / n), x = -giRampX(z) + s * 4.7, y = giRampH(z) + 0.1; for (const h of [y, -3]) { pos.push(x, h, z); uv.push(z / 4, h / 4); } if (i < n) { const q = pos.length / 3 - 2; s > 0 ? idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3) : idx.push(q, q + 1, q + 2, q + 1, q + 3, q + 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); const c = MT.concrete().clone(); c.side = THREE.DoubleSide; const m = new THREE.Mesh(g, c); m.castShadow = m.receiveShadow = true; G.staticRoot.add(m);
+  for (let i = 0; i < n; i++) { const z = za + i * 2, x = -giRampX(z + 1); addCollider(x - 4.7, -3, z, x + 4.7, giRampH(z + 2), z + 2); }
 }
 function buildGyeongin() {
   G.groundAt = gyeonginGround;
-  giGrassTex(); buildTerrain(3800, 380, 'drygrass', 7, 0xffffff, 0, -1300);
+  giGrassTex(); buildTerrain(3800, 380, 'drygrass', 7, 0xffffff, 0, -1300); giRampGround();
   giHills(0, -1300);
   giXwayTex(); const xw = mat('xway', { map: 'xway' });
   const rc = (70 + GI.bank) / 2, rl = 70 - GI.bank; roadStrip(9.0, rc, 17.2, rl, 0, undefined, { mat: xw }); roadStrip(-9.0, rc, 17.2, rl, Math.PI, undefined, { mat: xw });
@@ -24593,9 +24606,9 @@ function buildGyeongin() {
   const lampM = mat('lamphead', { color: 0x2a2c2e, rough: 0.5, metal: 0.5 });
   for (let z = 30; z > GI.bank; z -= 50) { if (z < GI.xo0 + 4 && z > GI.xo1 - 4) continue; addBox(0, 0.95, z, 0.26, 9.4, 0.26, MT.metal(), { collide: false }); for (const s of [-1, 1]) { addBox(s * 1.6, 10.2, z, 3.2, 0.12, 0.12, MT.metal(), { collide: false }); addBox(s * 3.25, 10.0, z, 0.75, 0.2, 0.36, lampM, { collide: false }); } }
   // guardrails at the shoulder's edge (open where the ramps leave) and the noise walls behind them (open beside the ramps and at the blown gap)
-  for (const sx of [-1, 1]) { for (const [a, b] of sx > 0 ? [[60, GI.ramp + 46], [GI.ramp - 14, GI.gapZ + 16], [GI.gapZ - 16, GI.bank]] : [[60, GI.ramp + 46], [GI.ramp - 14, -1062], [-1100, GI.bank]]) giRail(sx * GI.rail, a, sx * GI.rail, b); }
+  for (const sx of [-1, 1]) { for (const [a, b] of sx > 0 ? [[60, GI.ramp + GI_TAPER], [GI.ramp - 14, GI.gapZ + 16], [GI.gapZ - 16, GI.bank]] : [[60, GI.ramp + GI_TAPER], [GI.ramp - 14, -1062], [-1100, GI.bank]]) giRail(sx * GI.rail, a, sx * GI.rail, b); }
   const wallLo = mat('noisewall', { color: 0x6a7a70, rough: 0.6, metal: 0.2 }), wallHi = mat('noiseclear', { color: 0x9db4bc, rough: 0.1, metal: 0.1, transparent: true, opacity: 0.32 });
-  for (const sx of [-1, 1]) for (let z = 40; z > GI.bank; z -= 22) { const c = z - 11; if (c < GI.ramp + 60 && c > GI.nb - 16) continue; if (sx > 0 && Math.abs(c - GI.gapZ) < 18) continue;
+  for (const sx of [-1, 1]) for (let z = 40; z > GI.bank; z -= 22) { const c = z - 11; if (c < GI.ramp + 80 && c > GI.nb - 16) continue; if (sx > 0 && Math.abs(c - GI.gapZ) < 18) continue;
     addBox(sx * GI.wall, 0, c, 0.4, 4.6, 22.2, wallLo, { tile: 2, cast: false });
     addBox(sx * (GI.wall + 0.01), 1.7, c, 0.12, 2.9, 22.0, wallHi, { collide: false, cast: false }); // the clear upper panels (the lower box is the collider for the whole height)
     for (let k = -2; k <= 2; k++) addBox(sx * (GI.wall - 0.1), 0, c + k * 4.4, 0.22, 4.8, 0.22, MT.metal(), { collide: false }); } // H-section posts
@@ -24605,10 +24618,10 @@ function buildGyeongin() {
   for (const z of [-150, -380, -820, -1300]) overpass(z);
   overpass(GI.nb, { gaps: true }); // the 남부순환로, which the 신월IC ramps climb up to
   // the 신월IC ramps on their embankments: exit on the right, the opposite carriageway's entry on the left
-  for (const sx of [-1, 1]) { giRampRoad(sx, sx < 0 ? CPR.z[0] : GI.nb + 6, GI.ramp + 46); // one-way ramps: no centre line
+  for (const sx of [-1, 1]) { giRampRoad(sx); giRail(sx * GI.rail, GI.ramp + GI_TAPER, sx * 23.4, GI.ramp + 46); giRail(sx * 23.4, GI.ramp + 46, sx * (giRampX(GI.ramp + 30) + 4.4), GI.ramp + 30); // one-way ramps: no centre line
     const pts = []; for (let z = GI.ramp + 30; z >= (sx < 0 ? CPR.z[0] : GI.nb + 6); z -= 8) pts.push(z);
     for (let i = 0; i < pts.length - 1; i++) { giRail(sx * (giRampX(pts[i]) + 4.4), pts[i], sx * (giRampX(pts[i + 1]) + 4.4), pts[i + 1]); if (pts[i] < GI.ramp - 10) giRail(sx * (giRampX(pts[i]) - 4.4), pts[i], sx * (giRampX(pts[i + 1]) - 4.4), pts[i + 1]); } }
-  cpSpans();
+  giRampWalls(); cpSpans();
   // (there used to be a collapsed overpass here that made us get out and walk; the column now drives on to the ramps)
   // the enemy line at the 신월IC ramps: jersey barriers across the carriageways, a burnt car slewed across each shoulder; the two lanes the armour needs stay open
   for (const [a, b] of [[-17, -14], [-2.5, -0.5], [0.5, 2.5], [14, 17]]) jersey((a + b) / 2, GI.ramp + 2, b - a, 0);
@@ -24616,7 +24629,7 @@ function buildGyeongin() {
   carProp(-15.6, GI.ramp + 6, Math.PI + 0.3, 0x4a5560, true, true); carProp(15.6, GI.ramp + 7, 0.25, 0x777777, true);
   // signs along the way (after the time skip we are past 부천IC, closing on 신월IC)
   hwSign(0, '신월 IC 13km', '부평 · 부천 · 서울'); hwSign(-480, '신월 IC 2km', '남부순환로 · 김포공항'); hwSign(-780, '신월 IC 1km', '남부순환로 · 김포공항');
-  hwSign(GI.ramp + 52, '신월 IC 출구', '남부순환로 ↗'); hwSign(-1240, '서울 →', '국회대로 · 여의도 · 목동');
+  hwSign(GI.ramp + 104, '신월 IC 출구', '남부순환로 ↗'); hwSign(-1240, '서울 →', '국회대로 · 여의도 · 목동');
   // burnt wrecks on the shoulders only (the lanes stay drivable), and the cover the enemy uses: pairs ahead of each roadside ambush, two trucks past the collapse
   for (let i = 0; i < 46; i++) { const z = rand(GI.bank + 30, 20), x = pick([-1, 1]) * rand(13.4, 16.0); if (Math.abs(z - GI.ramp) < 30 ||(x > 0 && Math.abs(z - GI.gapZ) < 20)) continue; Math.random() < 0.7 ? carProp(x, z, rand(-0.25, 0.25) + (Math.random() < 0.5 ? 0 : Math.PI), pick([0x4a5560, 0x6a2a2a, 0x2a3a5a, 0x777777]), true, Math.random() < 0.25) : truckProp(Math.sign(x) * 15.4, z, rand(-0.1, 0.1), 0x4d4a40, true); }
   for (const [x, z] of [[14, -235], [-14, -300], [-14, -455], [14, -515], [14, -600], [-14, -680]]) { carProp(Math.sign(x) * 14.2, z + 6, 0.35 * Math.sign(x), 0x4a5560, true); carProp(Math.sign(x) * 16.2, z + 9.5, -0.2, 0x6a2a2a, true, true); }
@@ -24715,7 +24728,7 @@ function giTunnelCollapse(S, fromZ, toZ, atZ, buried = []) {
     const roof = [], rib = [];
     // where each quarter of the roof ends up (A = its end a, B = its end b, both world x, y)
     { let A0, B0, A3, B3;
-      if (hxMax != null) { const bx = hxMax + 2.0, dx = bx + 18.75; A0 = [-18.75, Math.min(5.1, 0.12 + Math.sqrt(Math.max(0.5, L * L - dx * dx)))]; B0 = gtTo(A0, 0.12, L, 1); } /* the lean-to over the hole */
+      if (hxMax != null) { const bx = hxMax + 2.0, dx = bx + 18.75; A0 = [-18.75, Math.min(5.1, 0.12 + Math.sqrt(Math.max(0.5, L * L - dx * dx)))]; B0 = gtTo(A0, 0.12, L, 1); if (Math.abs(z - atZ) < 6) { B0 = [-9.5, 2.45]; A0 = gtTo(B0, 0.12, L, -1); } /* beside our carrier it came down across its roof, and we go in under it from the hole in the side */ } /* the lean-to over the hole */
       else { A0 = [-18.7, rand(1.0, 4.4)]; B0 = gtTo(A0, spanSup(-18, -11, z) + rand(0.1, 0.8), L, 1); }
       B3 = [18.7, rand(1.0, 4.4)]; A3 = gtTo(B3, spanSup(11, 18, z) + rand(0.1, 0.8), L, -1);
       const A1 = [Math.max(B0[0] + rand(-0.4, 0.8), hxMax != null ? hxMax + 2.4 : -99), 0], B2 = [A3[0] + rand(-0.8, 0.4), 0];
@@ -24775,7 +24788,7 @@ function giRubble(vs) {
   for (const { g, m, arr } of lists.values()) { const im = new THREE.InstancedMesh(g, m, arr.length); arr.forEach((mx, i) => im.setMatrixAt(i, mx)); im.castShadow = true; im.receiveShadow = true; G.world.add(im); }
   // cracks of daylight down into the hole
   const shaft = new THREE.MeshBasicMaterial({ color: 0xfff1d6, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false });
-  for (const z of [-1701, -1715.5]) { const h = gtHoleX(z); addMesh(new THREE.CylinderGeometry(0.05, 0.4, 2.6, 8, 1, true), shaft, h + 0.4, 1.1, z, { rot: [0.25, 0, -0.35], cast: false, receive: false, dynamic: true }); }
+  for (const z of [-1701, -1715.5]) { const h = gtHoleX(z); (G.noAO ||= []).push(addMesh(new THREE.CylinderGeometry(0.05, 0.4, 2.6, 8, 1, true), shaft, h + 0.4, 1.1, z, { rot: [0.25, 0, -0.35], cast: false, receive: false, dynamic: true })); }
   // and what stops anyone walking over the pile: solid either side of the hole, solid all the way across behind it
   for (let z = Z0; z > Z1 - 0.8; z -= 0.8) { const h = gtHoleX(z - 0.4); if (h == null) { if (z > GT.crawl[0][1]) addCollider(-19, 0, z - 0.8, 19, 2.4, z); continue; } addCollider(-19, 0, z - 0.8, h - 1.05, 2.4, z); addCollider(h + 1.05, 0, z - 0.8, 19, 2.4, z); }
 }
@@ -24795,7 +24808,7 @@ function giHullWreck(v) {
     /* seen from inside: the grey light of the outside coming in through it, and a dusty shaft of it across the floor towards us */
     const lit = new THREE.Mesh(hole.geometry, new THREE.MeshBasicMaterial({ color: 0x8a7c68, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })); lit.rotation.y = Math.PI / 2; lit.scale.x = -1; lit.position.x = -1.3; g.add(lit);
     const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.6, 1.6, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xb8a888, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.set(-0.55, 0.85, 2.1); beam.rotation.set(0, 0, Math.PI / 2 + 0.25); g.add(beam);
-    if (G.noAO) G.noAO.push(lit, beam);
+    (G.noAO ||= []).push(lit, beam);
     for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + rand(-0.2, 0.2), zz = (z0 + z1) / 2 + Math.cos(a) * (z1 - z0) / 2 * 0.95, yy = (y0 + y1) / 2 + Math.sin(a) * (y1 - y0) / 2 * 0.92;
       const pl = new THREE.Mesh(boxGeo(0.03, rand(0.12, 0.26), rand(0.14, 0.3)), i % 3 ? edge : dark); pl.position.set(-1.4, yy, zz); pl.rotation.set(a + rand(-0.3, 0.3), rand(0.4, 0.9) * (Math.cos(a) > 0 ? -1 : 1), Math.sin(a) * rand(0.4, 0.8)); out.add(pl); } /* the torn plating round the edge, bent in */
     const w = m.wheels && m.wheels.find((q) => q.position.x < 0 && Math.abs(q.position.z - 2.5) < 0.1); if (w) { m.wheels.splice(m.wheels.indexOf(w), 1); w.position.set(-2.15, 0.22, 3.7); w.rotation.set(0.25, 0.7, 1.35); } /* the wheel in front of it, off its hub */
@@ -24979,7 +24992,7 @@ defMission({
   },
   /* what first shows itself in the middle: an officer's face and cap, the radio, the glove on the road, the people out of the Assembly */
   warmMen: [['enemy', {}], ['enemy', { heavy: true }], ['rok', { unarmed: true }], ['enemy', { bare: true, unarmed: true }], ...['suit', 'jacket', 'coat', 'puffer'].map((look, i) => ['rok', { look, civ: [0x2a2e36, 0x5a4a3a, 0x4a4a4a, 0x3a4a5a][i], unarmed: true }])],
-  warm(W) { asWarm(W); lwWarm(W); W.obj(makeKamaz({})); W.obj(makeKamaz({ canvas: false })); W.truck(true, true); W.truck(false, true); { const h = makeK808Mesh(); vehFar(h, 'k808'); W.obj(h); } pfShape(pfModel('busB', () => { const b = makeElecCity(0x3f9a45, { burnt: true }); b.doors.forEach((d, i) => d.set(i ? 0.5 : 1)); return b; }, P.pos.x + 9000, -80, P.pos.z, 0, { cell: 0.24, scorch: 2.1, fixed: true }).def); /* the bus on the avenue */
+  warm(W) { asWarm(W); lwWarm(W); W.obj(cpBusMake()); W.obj(makeKamaz({})); W.obj(makeKamaz({ canvas: false })); W.truck(true, true); W.truck(false, true); { const h = makeK808Mesh(); vehFar(h, 'k808'); W.obj(h); } pfShape(pfModel('busB', () => { const b = makeElecCity(0x3f9a45, { burnt: true }); b.doors.forEach((d, i) => d.set(i ? 0.5 : 1)); return b; }, P.pos.x + 9000, -80, P.pos.z, 0, { cell: 0.24, scorch: 2.1, fixed: true }).def); /* the bus on the avenue */
     for (const m of [k2TrackMat(), asHotMat()]) W.mat(m); const f = dlFig('enemy', '그 장교', { bare: true, at: [P.pos.x, -80, P.pos.z] }); cpCap(f.m); f.m.root.userData.noGuard = true; const q = cpRadioSet(); q.position.set(P.pos.x, -80, P.pos.z); G.world.add(q); f.m.root.position.set(P.pos.x, -80, P.pos.z); const h = fpHand(1, fpLook(), G.world); h.pose(FPP.flat); h.place(v3(P.pos.x, -80, P.pos.z), new THREE.Quaternion(), v3(P.pos.x + 0.1, -79.8, P.pos.z + 0.5)); /* our own hand lying in the world */ setTimeout(() => { h.free(); f.m.root.removeFromParent(); q.removeFromParent(); }, 6000); },
   phases: [
     /* 1. the column on the expressway, already rolling */
@@ -25406,7 +25419,9 @@ async function cpTunnel(S) { cpSun();
   S.obj('국회대로로 진격'); if (!G.cpSp.down) cpSpansDown();
   if (!jump) { S.radio('박도현 중위', '신월IC 넘었다! 여의도까지 안 선다!', { dur: 2.4 }); S.until(() => me.s > 1180).then(() => S.radio('윤하린 중사', '좌우 아파트, 창문마다 있습니다! 전차가 먼저 칩니다!', { dur: 2.8 })); }
   await S.until(() => me.s > 1590); for (const a of aliveEnemies()) a.remove();
-  await S.until(() => mine.pos.z < -1684);
+  await S.until(() => me.s > 1684 - me.sp * 0.4);
+  /* whoever is under it is brought up short where he is, ours at 1684 exactly: the gap in the wreck and the way we crawl are built round it there */
+  const skid = new Map(); for (const c of [...CP.cars]) { if (c.off || c.s < 1536 || c.s > -GT.z1 + 3) continue; const s0 = c.s, D = c === me ? 1684 - c.s : c.sp * 0.4, v0 = c.sp; skid.set(c.v, D); c.off = true; let t = 0; G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 0.8); c.sp = v0 * (1 - k); c.s = s0 + D * (1 - (1 - k) * (1 - k)); if (!c.v.m.root.parent) return true; cpPut(c, dt); return k >= 1; }); }
   const X = { arr, k21s, tanks, mine, under: null, tok: G.token };
     for (const v of [...arr, ...k21s]) { v.stopped = true; v.speed = 0; v.cs = 0; v.path = [v.pos.clone()]; v.pi = 1; }
     const under = [...arr, ...k21s, ...tanks].filter((v) => v.pos.z < -1536 && v.pos.z > GT.z1 - 3); /* the K2s too, if they had not got clear of it */
@@ -25417,7 +25432,7 @@ async function cpTunnel(S) { cpSun();
        tunnel folds in behind; slabs and ribs come straight down on top of us, and we are knocked half out under them:
        the picture swims and dims and comes back with the ears ringing, and he comes round with a groan */
     { const top = v3(mine.pos.x + 3, GT.wall + GT.rise, mine.pos.z - 10); explode(top, { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); flashLight(top, 0xffb060, 120, 120, 0.3); SFX.explosion(top, 3); }
-    G.shakeK = 1; S.later(5, () => { G.shakeK = 0.38; }); G.shake += 2.2; giTunnelCollapse(S, -1540, GT.z1, mine.pos.z, under); handsSet('brace'); S.tween(0.9, (k) => { HANDS.k = k; });
+    G.shakeK = 1; S.later(5, () => { G.shakeK = 0.38; }); G.shake += 2.2; for (const v of under) v.pos.z -= skid.get(v) || 0; giTunnelCollapse(S, -1540, GT.z1, mine.pos.z, under); for (const v of under) v.pos.z += skid.get(v) || 0; handsSet('brace'); S.tween(0.9, (k) => { HANDS.k = k; });
     { const over = G.giTun.bays.filter((b) => Math.abs(b.z - mine.pos.z) < 9), t0 = G.time; P.pitch = Math.max(P.pitch, 0.35); /* eyes go up to the bang */
       // what comes down on us: slabs of panel and a bent rib dropping out of the roof right onto the hatch, the last one into our face
       const heapM = mat('gtpaneD', { color: 0x8d8f8a, rough: 0.7, metal: 0.05, transparent: true, opacity: 0.88, side: THREE.DoubleSide }), ribM = mat('gtrib', { color: 0x2f5f90, rough: 0.6, metal: 0.4 }), cp = camera.position.clone(), fw = v3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), rt = v3(-fw.z, 0, fw.x);
@@ -25988,7 +26003,8 @@ const aiShaftTex = () => asTex('aiShaft', 64, 256, (g, W, H) => { const d = g.cr
 
 /* a stuffed pad: a box with its edges drawn in; bend hollows it like a chair's back */
 function aiPad(w, h, d, x, y, z, bend = 0) { const g = new THREE.BoxGeometry(2, 2, 2, 5, 5, 2), p = g.attributes.position, n = g.attributes.normal; for (let i = 0; i < p.count; i++) { const a = p.getX(i), b = p.getY(i), c = p.getZ(i), e = 5, l = (Math.abs(a) ** e + Math.abs(b) ** e + Math.abs(c) ** e) ** (1 / e); p.setXYZ(i, a / l * w / 2, b / l * h / 2, c / l * d / 2 + bend * a * a * 0.5); const q = v3(Math.sign(a) * Math.abs(a / l) ** (e - 1) / w, Math.sign(b) * Math.abs(b / l) ** (e - 1) / h, Math.sign(c) * Math.abs(c / l) ** (e - 1) / d).normalize(); n.setXYZ(i, q.x, q.y, q.z); } return g.toNonIndexed().translate(x, y, z); }
-function buildInside() { musicLoad('m11-charge.mp3'); /* lwMusic */
+const AI_UP = 'm9-hatch.mp3'; /* the climb to the roof */
+function buildInside() { musicLoad('m11-charge.mp3'); /* lwMusic */ musicLoad(AI_UP);
   const A = AS, py = A.py, X = A.x, Z = A.front, { L2, L3, T, F, C } = AI, I = new THREE.Group(), nc = { collide: false }, live = new THREE.Group(); G.asm.inner = I; G.asm.live = live; I.visible = live.visible = false; G.world.add(I, live);
   const M = aiMarble(), PL = aiPlaster(), W = aiSlat(), TL = aiTile(), BZ = aiBrz(), GD = aiGold(), DK = aiDesk(), RD = aiRed(), dark = asMt('aiDark', { color: 0x0a0908, roughness: 1 }), BR = asMt('aiBrown', { map: aiMarble().map, color: 0x6e4436, roughness: 0.35 }), wh = asMt('aiWhite', { map: aiPlaster().map, color: 0xf6f0e6, roughness: 0.8 });
   const B = (u, y, v, w, h, d, m, o = {}) => addBox(X + u, y, Z + v, w, h, d, m, { tile: 4, cast: false, parent: I, ...o }), put = (g, m, u, y, v, o = {}) => addMesh(g, m, X + u, y, Z + v, { cast: false, parent: I, ...o }), col = (u0, y0, v0, u1, y1, v1) => addCollider(X + u0, y0, Z + v0, X + u1, y1, Z + v1);
@@ -26049,7 +26065,7 @@ function buildInside() { musicLoad('m11-charge.mp3'); /* lwMusic */
     for (const [u, v, w, d] of [[40, 26, 32, 2], [58.8, 42, 2, 30], [42, 58, 29, 2]]) B(u, L3 + 0.02, v, w, 0.02, d, RD, { ...nc, tile: 2 });
     wall(true, 23.85, 22.5, 61.4, L3, L3 + h, 0.3, PL, [[31, 1.6, 2.6], [46.4, 1.6, 2.6]]); wall(true, 28.15, 22.5, 56.3, L3, L3 + h, 0.3, PL, [[38, 1.6, 2.6]]); wall(false, 56.15, 28, 56, L3, L3 + h, 0.3, PL); wall(true, 55.85, 26.5, 56.3, L3, L3 + h, 0.3, PL); wall(true, 60.15, 26.5, 61.4, L3, L3 + h, 0.3, PL);
     /* wainscot, cornice, and doors all the way along */
-    for (const [a, v, u0, u1, s] of [[1, 24.03, 22.5, 61.3, 1], [1, 27.97, 22.5, 56, -1], [1, 56.03, 26.5, 61.3, 1], [1, 59.97, 26.5, 61.3, -1]]) { B((u0 + u1) / 2, L3 + h - 0.22, v, u1 - u0, 0.16, 0.1, wh, nc); void a; const op = v === 24.03 ? [31, 46.4] : v === 27.97 ? [38] : []; let p = u0; for (const c of [...op, null]) { const q = c == null ? u1 : c - 0.9; B((p + q) / 2, L3, v - s * 0.015, q - p, 1.05, 0.03, W, { ...nc, tile: 2.4 }); B((p + q) / 2, L3 + 1.05, v, q - p, 0.07, 0.07, BZ, nc); p = c == null ? q : c + 0.9; } } B(56.33, L3 + h - 0.22, 42, 0.1, 0.16, 28, wh, nc); B(56.32, L3, 42, 0.03, 1.05, 28, W, { ...nc, tile: 2.4 }); B(56.33, L3 + 1.05, 42, 0.07, 0.07, 28, BZ, nc);
+    for (const [a, v, u0, u1, s] of [[1, 24.03, 22.5, 61.3, 1], [1, 27.97, 22.5, 56, -1], [1, 56.03, 26.5, 56.35, 1] /* it ends with its wall: past that is the mouth of the east corridor */, [1, 59.97, 26.5, 61.3, -1]]) { B((u0 + u1) / 2, L3 + h - 0.22, v, u1 - u0, 0.16, 0.1, wh, nc); void a; const op = v === 24.03 ? [31, 46.4] : v === 27.97 ? [38] : []; let p = u0; for (const c of [...op, null]) { const q = c == null ? u1 : c - 0.9; B((p + q) / 2, L3, v - s * 0.015, q - p, 1.05, 0.03, W, { ...nc, tile: 2.4 }); B((p + q) / 2, L3 + 1.05, v, q - p, 0.07, 0.07, BZ, nc); p = c == null ? q : c + 0.9; } } B(56.33, L3 + h - 0.22, 42, 0.1, 0.16, 28, wh, nc); B(56.32, L3, 42, 0.03, 1.05, 28, W, { ...nc, tile: 2.4 }); B(56.33, L3 + 1.05, 42, 0.07, 0.07, 28, BZ, nc);
     for (const [v, us] of [[24.03, [26, 36.2, 41.4, 51.6]], [27.97, [27, 32.6, 43.4, 48.4, 53.4]], [56.03, [32, 38, 44, 50]], [59.97, [30, 36, 42, 48, 54]]]) for (const u of us) door(u, L3, v, 0, 1.5, 2.6); for (const v of [33, 40, 47]) door(56.33, L3, v, Math.PI / 2, 1.5, 2.6);
     for (let i = 0; i < 9; i++) { const v = 26 + i * 4; B(61.24, L3 + 0.75, v, 0.05, 2.5, 2.6, aiGlow(0), nc); for (const e of [-1, 1]) B(61.2, L3 + 0.65, v + e * 1.36, 0.2, 2.7, 0.14, BZ, nc); B(61.1, L3 + 0.62, v, 0.4, 0.12, 2.9, M, nc); B(61.2, L3 + 3.25, v, 0.2, 0.14, 2.9, BZ, nc); }
     /* two offices with their doors blown in, east windows; and one on the inner side, on fire */
@@ -26166,15 +26182,18 @@ function aiLeaf(root, s, v) {
 /* ---- the great ring of gilt over the seats ---- it hangs by what is left of its cables; when the last on one side go it drops, breaks its back
    over the benches and lies there in eight lengths */
 function aiRingParts(root) {
-  const n = 8, L = [], r = 9.2; for (let i = 0; i < n; i++) { const a0 = i / n * TAU, am = a0 + Math.PI / n, g = new THREE.Group(), arc = TAU / n * 0.97, cx = Math.cos(am) * r, cz = Math.sin(am) * r; for (const [R, w, y, m] of [[9.2, 0.26, 0, aiGold()], [8.7, 0.12, -0.32, aiGold()]]) { const q = new THREE.TorusGeometry(R, w, 8, 12, arc); q.rotateX(Math.PI / 2); q.rotateY(-a0); q.translate(-cx, 0, -cz); mk(g, q, m, 0, y, 0); } g.visible = false; root.add(g); L.push({ g, am, cx, cz }); } return L;
+  /* where the two aisles and the way out pass under it, it breaks into a short piece that lies on the floor and is stepped over; the lengths between are walls */
+  const A = [[2.58, 2.9, -0.5], [2.9, 3.533], [3.533, 4.167], [4.167, 4.387, 1.2], [4.387, 5.037], [5.037, 5.257, -1.2]], L = [], r = 9.2; for (let i = 0; i < 5; i++) A.push([5.257 + i * 0.7212, 5.257 + (i + 1) * 0.7212]);
+  for (const [a0, a1, lie] of A) { const am = (a0 + a1) / 2, g = new THREE.Group(), arc = (a1 - a0) * (lie ? 0.86 : 0.97), cx = Math.cos(am) * r, cz = Math.sin(am) * r; for (const [R, w, y, m] of [[9.2, 0.26, 0, aiGold()], [8.7, 0.12, -0.32, aiGold()]]) { if (lie && y) continue; const q = new THREE.TorusGeometry(R, w, 8, 12, arc); q.rotateX(Math.PI / 2); q.rotateY(-am + arc / 2); q.translate(-cx, 0, -cz); mk(g, q, m, 0, y, 0); }
+    for (const e of [-1, 1]) { const a = am + e * (arc / 2 - 0.002); mk(g, new THREE.SphereGeometry(0.255, 10, 6).scale(1, 1, 0.25), mat('aiTorn', { color: 0x2a2018, rough: 0.9 }), Math.cos(a) * r - cx, 0, Math.sin(a) * r - cz, 0, -a, 0); } /* the torn ends are not hollow */ g.visible = false; root.add(g); L.push({ g, am, cx, cz, lie, arc, hl: arc * r / 2 }); } return L;
 }
 function aiRingRest(q, i) { /* where a length ends up: across the bench tops where there are benches, else on the floor */
-  const u = q.cx * 1.03, v = 69.2 + q.cz * 1.0, h = (a, b) => { const r = Math.hypot(a, AI.C - b), an = Math.atan2(a, AI.C - b); return aiLevel(a, b) + (r > AI.r0 - 0.8 && Math.abs(an) < 1.25 ? 0.78 : 0.03); }; const t = v3(-Math.sin(q.am), 0, Math.cos(q.am)), a = h(u + t.x * 3, v + t.z * 3), b = h(u - t.x * 3, v - t.z * 3), m = h(u, v), y = Math.max(m, (a + b) / 2) + 0.32;
-  return { p: aiW(u, y, v), r: Math.atan2(a - b, 6), t, roll: (i % 2 ? 1 : -1) * 0.12 };
+  const u = q.cx * 1.03, v = 69.2 + q.cz * 1.0, h = (a, b) => { const r = Math.hypot(a, AI.C - b), an = Math.atan2(a, AI.C - b); return aiLevel(a, b) + (r > AI.r0 - 0.8 && Math.abs(an) < 1.25 ? 0.78 : 0.03); }; const w = q.lie || 0, t = v3(-Math.sin(q.am), 0, Math.cos(q.am)).applyAxisAngle(v3(0, 1, 0), w), e = q.hl * 0.9, lv = q.lie ? aiLevel : h, a = lv(u + t.x * e, v + t.z * e), b = lv(u - t.x * e, v - t.z * e), m = lv(u, v), y = Math.max(m, (a + b) / 2) + (q.lie ? 0.27 : 0.32);
+  return { p: aiW(u, y, v), r: Math.atan2(a - b, e * 2), t, w, roll: (i % 2 ? 1 : -1) * 0.12 };
 }
 function aiRingFall(now) {
-  const Q = G.asm, R = Q.ring, L = Q.ringP; if (Q.ringT) return Promise.resolve(); Q.ringT = 1; for (const [i, q] of L.entries()) { q.to = aiRingRest(q, i); q.q1 = new THREE.Quaternion().setFromAxisAngle(v3(q.to.t.z, 0, -q.to.t.x).normalize(), -q.to.r); }
-  const rest = () => { for (const q of L) { q.g.visible = true; q.g.position.copy(q.to.p); q.g.quaternion.copy(q.q1); } R.visible = false; }; if (now) { rest(); return Promise.resolve(); }
+  const Q = G.asm, R = Q.ring, L = Q.ringP; if (Q.ringT) return Promise.resolve(); Q.ringT = 1; for (const [i, q] of L.entries()) { q.to = aiRingRest(q, i); q.q1 = new THREE.Quaternion().setFromAxisAngle(v3(q.to.t.z, 0, -q.to.t.x).normalize(), -q.to.r).multiply(new THREE.Quaternion().setFromAxisAngle(v3(0, 1, 0), q.to.w)); }
+  const rest = () => { for (const q of L) { q.g.visible = true; q.g.position.copy(q.to.p); q.g.quaternion.copy(q.q1); } R.visible = false; aiRingSolid(L); }; if (now) { rest(); return Promise.resolve(); }
   const y0 = R.position.y, rx = R.rotation.x, rz = R.rotation.z, floor = AI.F + 1.6; let t = 0, vy = 0, br = -1; SFX.metal(R.position);
   return new Promise((res) => G.updaters.push((dt) => { t += dt; if (!R.parent) { res(); return true; }
     if (br < 0) { /* first it sags and swings on the far cables, a second of it, shedding plaster; then it all comes */
@@ -26182,8 +26201,13 @@ function aiRingFall(now) {
       else { vy += 9.8 * dt; R.position.y -= vy * dt; R.rotation.z = damp(R.rotation.z, 0.12, 1.4, dt); R.rotation.x = damp(R.rotation.x, rx + 0.08, 1.2, dt); }
       if (R.position.y > floor) return; br = 0; R.updateMatrixWorld(true); for (const q of L) { q.p0 = R.localToWorld(v3(q.cx, 0, q.cz)); q.q0 = R.quaternion.clone(); q.g.visible = true; } R.visible = false;
       G.shake = Math.max(G.shake, 1.5); for (const [qi, q] of L.entries()) setGameTimeout(() => { SFX.metal(q.to.p); SFX.explosion(q.to.p, 1.1); FX.sparks(q.to.p, 8); for (let i = 0; i < 9; i++) particle({ x: q.to.p.x + rand(-2.4, 2.4), y: q.to.p.y, z: q.to.p.z + rand(-2.4, 2.4), vx: rand(-5, 5), vy: rand(0.5, 4), vz: rand(-5, 5), life: rand(2.5, 5), size: 1.2, size1: 5.5, alpha: 0.42, color: [0.6, 0.55, 0.48], drag: 1.5 }); for (let i = 0; i < 7; i++) particle({ x: q.to.p.x + rand(-2, 2), y: q.to.p.y + 0.3, z: q.to.p.z + rand(-2, 2), vx: rand(-5, 5), vy: rand(2, 7), vz: rand(-5, 5), life: rand(0.8, 1.6), size: rand(0.08, 0.2), color: i % 2 ? [0.72, 0.45, 0.2] : [0.9, 0.86, 0.76], grav: 11 }); }, qi * 0.045);
-      const hit = (p) => L.some((q) => { const a = p.x - q.to.p.x, b = p.z - q.to.p.z, al = clamp(a * q.to.t.x + b * q.to.t.z, -3.4, 3.4); return Math.hypot(a - q.to.t.x * al, b - q.to.t.z * al) < 1.5; }); for (const a of aliveEnemies()) if (a.pos.z > AS.front + 58 && hit(a.pos)) a.hurt(9999, null); if (hit(P.pos) && P.pos.y < AI.L3 + 1) damagePlayer(45, R.position, true); res(); return; }
-    br += dt; const k = Math.min(1, br / 0.45), e = 1 - (1 - k) ** 2; for (const [i, q] of L.entries()) { q.g.position.lerpVectors(q.p0, q.to.p, e); q.g.position.y += Math.abs(Math.sin(k * Math.PI * 1.5)) * 0.28 * (1 - k * 0.6) * (1 + i % 3 * 0.3); q.g.quaternion.slerpQuaternions(q.q0, q.q1, e); } return k >= 1; }));
+      const hit = (p) => L.some((q) => { const a = p.x - q.to.p.x, b = p.z - q.to.p.z, al = clamp(a * q.to.t.x + b * q.to.t.z, -q.hl, q.hl); return Math.hypot(a - q.to.t.x * al, b - q.to.t.z * al) < 1.5; }); for (const a of aliveEnemies()) if (a.pos.z > AS.front + 58 && hit(a.pos)) a.hurt(9999, null); if (hit(P.pos) && P.pos.y < AI.L3 + 1) damagePlayer(45, R.position, true); res(); return; }
+    br += dt; const k = Math.min(1, br / 0.45), e = 1 - (1 - k) ** 2; for (const [i, q] of L.entries()) { q.g.position.lerpVectors(q.p0, q.to.p, e); q.g.position.y += Math.abs(Math.sin(k * Math.PI * 1.5)) * 0.28 * (1 - k * 0.6) * (1 + i % 3 * 0.3); q.g.quaternion.slerpQuaternions(q.q0, q.q1, e); } if (k >= 1) { aiRingSolid(L); return true; } }));
+}
+/* solid where it lies: small boxes along the curve of every length. One that would close on somebody standing there waits until they are clear of it */
+function aiRingSolid(L) {
+  const W = [], p = v3(); for (const q of L) { q.g.position.copy(q.to.p); q.g.quaternion.copy(q.q1); q.g.updateMatrixWorld(true); const n = Math.max(3, Math.ceil(q.hl * 2 / 0.4)); for (let i = 0; i <= n; i++) { const a = q.am + (i / n - 0.5) * q.arc, R = q.lie ? 9.2 : 9.05; p.set(Math.cos(a) * R - q.cx, 0, Math.sin(a) * R - q.cz); q.g.localToWorld(p); const h = q.lie ? 0.24 : 0.36; W.push([p.x - h, p.y - (q.lie ? 0.24 : 0.42), p.z - h, p.x + h, p.y + (q.lie ? 0.15 : 0.26), p.z + h]); } }
+  const tok = G.token; let t = 0; G.updaters.push((dt) => { if (G.token !== tok) return true; t -= dt; if (t > 0) return; t = 0.1; const near = (b) => (o, r) => o.x > b[0] - r && o.x < b[3] + r && o.z > b[2] - r && o.z < b[5] + r && o.y < b[4] && o.y + 1.8 > b[1]; for (let i = W.length - 1; i >= 0; i--) { const f = near(W[i]); if (f(P.pos, 0.42) || G.actors.some((a) => a.alive && f(a.pos, 0.38))) continue; addCollider(...W[i]); W.splice(i, 1); } return !W.length; });
 }
 
 /* ================= who is in there ================= */
@@ -26215,7 +26239,7 @@ function aiHold(S, L, from, to, on) { let t = 0; S.every(0.1, () => { if (!on())
 
 /* ================= the fight ================= */
 async function aiFight(S, B, cp) {
-  const J = aiSet(S, cp), A = S.sq, py = AS.py, { L2, L3 } = AI, M = aiMe, till = async (f, max) => { const t0 = G.time; await S.until(() => f() || G.time - t0 > max); }; J.tune = lwMusic(S); J.flush(); P.bounds = null; if (!G.asm.open) asOpenDoor(); S.stopLead && S.stopLead(); S.flashlight(true);
+  const J = aiSet(S, cp), A = S.sq, py = AS.py, { L2, L3 } = AI, M = aiMe, till = async (f, max) => { const t0 = G.time; await S.until(() => f() || G.time - t0 > max); }; J.tune = lwMusic(S); { const go = musicCue(AI_UP, 0); J.climb = () => { if (MUSIC.playing !== AI_UP) go(0.8, 0.5); G.musicMin = 0.8; }; } /* up the stair against the clock: the landing at 인천 (user, 2026-12-27) */ J.flush(); P.bounds = null; if (!G.asm.open) asOpenDoor(); S.stopLead && S.stopLead(); S.flashlight(true);
   const first = (B ? B.L : []).filter((a) => a.alive && !a.puppet).slice(0, 4), second = (B ? B.R : []).filter((a) => a.alive && !a.puppet).slice(-3); for (const a of [...first, ...second]) { a.invuln = true; a.view = 60; }
   for (const a of [A.park, A.han, A.lee, ...first, ...J.C]) if (a) a.keepUp = true; J.wmax = 0; J.mark = false; aiMark(S, J); G.musicMin = 0.35;
   if (cp < 3) await aiHall(S, J, first, second, till);
@@ -26249,7 +26273,7 @@ async function aiHall(S, J, first, second, till) {
 }
 /* ---- the great stair and the third floor ---- */
 async function aiClimb(S, J, first, second, till) {
-  const A = S.sq, py = AS.py, { L2, L3 } = AI, M = aiMe, near = (a, d) => () => a.pos.distanceTo(P.pos) < d || M().y > a.pos.y + 2 || aiAhead(a), up = (y) => () => M().y > y, third = J.C.slice(0, 5); G.musicMin = 0.4; J.mark = true; J.wmax = 6; S.obj('큰 계단을 올라가라', aiW(1.4, py + 1.2, 33)); aiWake(J.pair); for (const a of J.pair) a.noShoot = true;
+  const A = S.sq, py = AS.py, { L2, L3 } = AI, M = aiMe, near = (a, d) => () => a.pos.distanceTo(P.pos) < d || M().y > a.pos.y + 2 || aiAhead(a), up = (y) => () => M().y > y, third = J.C.slice(0, 5); J.climb(); J.mark = true; J.wmax = 6; S.obj('큰 계단을 올라가라', aiW(1.4, py + 1.2, 33)); aiWake(J.pair); for (const a of J.pair) a.noShoot = true;
   aiGo(A.park, [[-6.2, 33.2], [1.4, 33], [2.2, 38.2, { until: near(A.park, 13), crouch: false }], [2.6, 46.4], [3.6, 49.2, { until: near(A.park, 14) }], [3.8, 51.7], [7, 51.8], [17.4, 51.6], [19.2, 46, { until: near(A.park, 15) }], [18.7, 40]]);
   S.later(0.7, () => aiGo(A.han, [[8.6, 30], [1.4, 32], [3.8, 38.4], [4, 46.6], [4.4, 49.3, { until: up(9.6) }], [4.2, 52.2], [7.4, 52.3], [17.4, 52.2], [18.2, 44], [17.6, 34]])); S.later(1.6, () => aiGo(A.lee, [[16.4, 31.4], [7.8, 30.6], [1.2, 33.4], [0.8, 38.6], [1.2, 45.4], [4.6, 48.6, { until: up(10.2) }], [3.4, 51.8], [7, 51.6], [17, 51.6], [20, 45], [20.4, 36]]));
   S.say('박도현 중위', '사령부, 국회 포격을 지연해 달라. 현재 국회 내부를 국군 4개 분대가 수색 중이다. 관측대는 우리가 제거하겠다.', { dur: 5, act: 'radio' }).then(() => S.radio('사령부', '불가하다. 즉시 이탈하라.', { dur: 1.9 })); await S.wait(2.4); for (const a of J.pair) a.noShoot = false; aiMop(S, J.pair, 9, 0.4); S.later(3.2, () => aiOn(J.pair).length && S.sayBg('한지운 하사', '계단 위 둘!', { dur: 1 }));
@@ -26271,9 +26295,9 @@ async function aiClimb(S, J, first, second, till) {
 }
 /* ---- the chamber ---- */
 async function aiChamber(S, J, till) {
-  const A = S.sq, { L3, F } = AI, M = aiMe, near = (a, d) => () => a.pos.distanceTo(P.pos) < d || aiAhead(a), third = J.C; J.mark = true; J.wi = Math.max(J.wi ?? 0, 14); J.wmax = 16; G.musicMin = 0.6; S.obj('본회의장을 가로질러라', aiW(28.4, L3 + 1.2, 58));
+  const A = S.sq, { L3, F } = AI, M = aiMe, near = (a, d) => () => a.pos.distanceTo(P.pos) < d || aiAhead(a), third = J.C; J.mark = true; J.wi = Math.max(J.wi ?? 0, 14); J.wmax = 16; J.climb(); S.obj('본회의장을 가로질러라', aiW(28.4, L3 + 1.2, 58));
   await S.until(() => M().u < 31 && M().v > 54); aiGo(A.park, [[25.4, 58], [21, 57.2], [11, 57], [5.4, 56.4]]); S.later(0.7, () => aiGo(A.han, [[25.4, 58], [21, 58.2], [15, 58.6]])); S.later(1.5, () => aiGo(A.lee, [[25.4, 58], [20, 57], [6.4, 56.2], [-4.4, 56.4]]));
-  await S.until(() => M().u < 25.4); await S.say('한지운 하사', '여기 TV에서만 봤는데.', { dur: 1.7 }); aiWake(J.ch); J.tune(); S.sayBg('리선우 병장', '의자 뒤! 엎드리십쇼!', { dur: 1.5 }); aiMop(S, J.ch, 22, 0.2); const t0 = G.time; third.forEach((a, i) => S.later(1.5 + i * 0.7, () => aiGo(a, [[27.4, 58], [22, 57.4], [[17.4, 19.6, 12, 21.4, 9][i % 5], [59.2, 58, 57.4, 59.6, 56.4][i % 5]]])));
+  await S.until(() => M().u < 25.4); await S.say('한지운 하사', '여기 TV에서만 봤는데.', { dur: 1.7 }); aiWake(J.ch); S.sayBg('리선우 병장', '의자 뒤! 엎드리십쇼!', { dur: 1.5 }); aiMop(S, J.ch, 22, 0.2); const t0 = G.time; third.forEach((a, i) => S.later(1.5 + i * 0.7, () => aiGo(a, [[27.4, 58], [22, 57.4], [[17.4, 19.6, 12, 21.4, 9][i % 5], [59.2, 58, 57.4, 59.6, 56.4][i % 5]]])));
   await till(() => M().v > 60.5 || aiOn(J.ch).length < 6, 9); S.sayBg('박도현 중위', '가운데로 뚫어! 멈추지 마!', { dur: 1.7 }); J.wmax = 17; aiGo(A.park, [[4.7, 57.8], [3.6, 61.4]]); await till(() => M().v > 65 || G.time - t0 > 15, 12);
   /* the ring lets go */
   SFX.metal(G.asm.ring.position); await S.wait(0.5); S.sayBg('리선우 병장', '천장! 천장 떨어집네다!', { dur: 1.5 }); hint('금색 테 아래에서 비켜나세요', 2.4); await aiRingFall(); duckSfx(0.35, 0.6); await S.wait(1.8); duckSfx(1, 2);
@@ -26504,7 +26528,7 @@ function sandbagWall(x, z, w, y) { const m = mat('sbag', { map: 'sandbag', color
 function cpCurve(c, pts) { c.off = true; const cur = new THREE.CatmullRomCurve3([c.v.pos.clone().setY(0), ...pts.map(([x, z]) => v3(x, 0, z))], false, 'centripetal'), L = cur.getLength(); c.cu = 0; c.cl = L; const v = c.v, tok = G.token; return new Promise((res) => G.updaters.push((dt) => { if (G.token !== tok || !v.alive || !v.m.root.parent) { res(); return true; } const left = L - c.cu; if (c.cut) { res(); return true; } c.sp += clamp(Math.min(c.top || 9, Math.sqrt(2 * 2.4 * Math.max(0, left)) + 0.15) - c.sp, -5 * dt, 2 * dt); c.cu = Math.min(L, c.cu + c.sp * dt); const u = c.cu / L, p = cur.getPointAt(u), t = cur.getTangentAt(u); v.pos.x = p.x; v.pos.z = p.z; v.yaw += clamp(angDiff(v.yaw, Math.atan2(-t.x, -t.z)), -1.4 * dt, 1.4 * dt); v.cs = c.sp; v.syncCol(); if (left < 0.1) { c.sp = v.cs = 0; res(); return true; } })); }
 /* the cupola: its lid thrown open behind, the dark of the turret under it, and the man in it */
 function cpTC(v) {
-  const m = v.m, T = m.turret, g = new THREE.Group(), y = 0.82; g.position.set(0.62, 0, 0.05); T.add(g); mk(g, new THREE.CircleGeometry(0.335, 24), basicMat('k2hole', 0x050505), 0, y + 0.112, 0, -Math.PI / 2); mk(g, new THREE.CylinderGeometry(0.34, 0.36, 0.06, 24), mat('k2lid', { color: 0x4a5439, rough: 0.8 }), 0, y + 0.42, 0.42, 1.25); for (const q of g.children) q.castShadow = true;
+  const m = v.m, T = m.turret, g = new THREE.Group(), y = 0.82; g.position.set(0.62, 0, 0.05); T.add(g); mk(g, new THREE.CircleGeometry(0.335, 24), basicMat('k2hole', 0x050505), 0, y + 0.112, 0, -Math.PI / 2); mk(g, new THREE.CylinderGeometry(0.34, 0.36, 0.06, 24), mat('k2lid', { color: 0x4a5439, rough: 0.8 }), 0, y + 0.13, 0.74, 0.1); /* laid right over on the roof behind: standing up it would be a wall in our face when we look back */ for (const q of g.children) q.castShadow = true;
   const s = makeSoldierMesh(G.allyStyle || 'rok', { unarmed: true }); s.root.rotation.order = 'YXZ'; g.add(s.root); const q = { m: s, g, hit: 0, sink: 0 }; let ph = rand(0, 5);
   G.updaters.push((dt) => { if (!s.root.parent || !v.m.root.parent) return true; ph += dt; poseSoldier(s, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, dt); const h = smooth(q.hit); s.root.position.set(0, -0.22 - q.sink, 0.03); s.torso.rotation.x += -0.9 * h; s.torso.rotation.z += 0.35 * h; s.head.rotation.x = 0.55 * h * -1; s.head.rotation.y = Math.sin(ph * 0.6) * 0.5 * (1 - h); s.armL.rotation.set(-0.95 + 0.6 * h, 0, 0.25); s.armR.rotation.set(-1.05 + 0.7 * h, 0, -0.3); s.elL.rotation.x = s.elR.rotation.x = 0.9 * (1 - h); if (q.hit > 0) q.hit = Math.min(1, q.hit + dt / 0.5); if (q.sink > 0) { q.sink = Math.min(1.7, q.sink + dt * (0.2 + q.sink * 2)); if (q.sink >= 1.7) { g.remove(s.root); return true; } } });
   return (v.tc = q);
@@ -26542,7 +26566,7 @@ async function cpChase(S) { cpSun();
   /* them: well up the road and round the bend */
   const conv = [], add = (s, lat, type, o = {}) => { const c = cpCar(S, s, lat, { type, team: 'enemy', armed: type === 'bmp', reload: 5, canvas: false, hp: type === 'bmp' ? 620 : 950 }); c.fix = c.free = true; c.want = 0; c.v.invuln = !!o.inv; c.acc = 3; c.lat1 = Math.sign(lat) * 14.6; c.spin1 = pick([-1, 1]) * rand(0.2, 0.38); c.brk = 3.2; /* hit, it runs off on to the pavement: our lane stays ours */ conv.push(c); return c; };
   const t1 = add(2196, -6.8, 'truck'), t2 = add(2216, 5.6, 'truck'), b1 = add(2240, -5.2, 'bmp'), t3 = add(2262, 8.4, 'truck'), boss = add(2290, 5.0, 'bmp', { inv: true }); for (const t of [t1, t2, t3]) cpRiders(S, t, 6); cpHead(boss.v);
-  const drive = S.every(0.05, () => { if (G.cpEnd) return true; const liv = conv.filter((c) => !c.dead && !c.off && c !== boss); liv.forEach((c, i) => { const gap = c.s - kc.s; if (gap > 105 && kc.sp < 4) { c.want = 0; return; } c.want = clamp(kc.sp + (38 + i * 19 - gap) * 0.4, 0, 18); }); const gb = boss.s - kc.s, wb = Math.max(74, 52 + liv.length * 19); boss.want = clamp(kc.sp + (wb - gb) * 0.4, 0, 18); }); G.cpEnd = false; void drive;
+  const drive = S.every(0.05, () => { if (G.cpEnd) return true; for (const c of [t1, b1]) { const by = c.s > 2596 && c.s < 2654; if (by && c.f0 == null) { c.f0 = c.file; c.file = -12.4; } else if (!by && c.f0 != null && c.s > 2654) { c.file = c.f0; c.f0 = null; } } /* the two on our side of the median go round the bus */ const liv = conv.filter((c) => !c.dead && !c.off && c !== boss); liv.forEach((c, i) => { const gap = c.s - kc.s; if (gap > 105 && kc.sp < 4) { c.want = 0; return; } c.want = clamp(kc.sp + (38 + i * 19 - gap) * 0.4, 0, 18); }); const gb = boss.s - kc.s, wb = Math.max(74, 52 + liv.length * 19); boss.want = clamp(kc.sp + (wb - gb) * 0.4, 0, 18); }); G.cpEnd = false; void drive;
   /* all three away together */
   const base = 11.5; lead.want = me.want = kc.want = base; S.obj('도주하는 적 부대를 추격하라'); S.sayBg('박도현 중위', '밟아. 한 놈도 보내지 마.', { dur: 2 });
   const run = S.every(0.05, () => { if (G.cpEnd || me.dead) return true; lead.want = clamp(base + (me.s + 46 - lead.s) * 0.3, 3, 15); kc.want = clamp(base + (me.s + 22 - kc.s) * 0.3, 3, 15); }); 
@@ -26602,17 +26626,34 @@ function cpSides(S, kc) {
 }
 /* a bus burning across our lane: 55 tonnes do not go round it. The gun goes up over its roof, the bow takes it amidships, and from then on it is
    exactly where the bow has put it: pushed on ahead and swinging round until it comes off our left shoulder */
+function cpBusMake() {
+  const b = makeElecCity(0x3f9a45, { burnt: true }); b.doors.forEach((d, i) => d.set(i ? 0.5 : 1)); const r = b.root || b; r.position.set(0, 0, 0); r.rotation.set(0, 0, 0);
+  const g = new THREE.Group(), B = new THREE.Box3(); for (const [q, m, cast] of pfFlat(r)) { const k = new THREE.Mesh(q, m); k.castShadow = cast; k.receiveShadow = true; g.add(k); q.computeBoundingBox(); B.union(q.boundingBox); } g.userData.box = B; return g;
+}
 function cpBus(S, kc) {
-  const s0 = 2640, p = cpAt(s0, -5.6), y0 = p.yaw + 1.2, n0 = G.colliders.length; busProp(p.x, p.z, y0, 0x2f6a46, true); const add = G.colliders.slice(n0); for (const c of add) removeCollider(c); const g = G.world.children[G.world.children.length - 1], f = addEmitter(v3(p.x, 2.2, p.z), 'fire', 1.8, 24), sm = addEmitter(v3(p.x, 3, p.z), 'smoke', 2.6, 5), V = kc.v, B = V.m.barrel; kc.busS = s0;
-  const hw = 1.35, hl = 5.7; let on = false, up = 0, vx = 0, vz = 0, w = 0, t = 0, yaw = y0; const q = v3(p.x, g.position.y, p.z), gy = g.position.y;
-  G.updaters.push((dt) => { if (G.world !== g.parent || !V.m.root.parent) return true; const d = s0 - kc.s; if (d < 34 && !on) up = damp(up, 1, 2.6, dt); if (on) { t += dt; if (t > 1.7) up = damp(up, 0, 1.6, dt); } if (d < 40) B.rotation.x = 0.36 * smooth(clamp(up * 1.1, 0, 1)); if (d > 14) return;
-    /* the bow and flanks as a row of points along the hull's front, against the bus's box */
-    const fx = -Math.sin(V.yaw), fz = -Math.cos(V.yaw), rx = -fz, rz = fx, cb = Math.cos(yaw), sb = Math.sin(yaw); let best = 0, bp = null, bl = 0; for (const [a, b] of [[-1.85, 3.9], [-0.9, 3.95], [0, 3.95], [0.9, 3.95], [1.85, 3.9], [-1.85, 2.4], [1.85, 2.4], [-1.85, 0.4], [1.85, 0.4], [-1.85, -1.6], [-1.85, -3.4]]) { const x = V.pos.x + rx * a + fx * b, z = V.pos.z + rz * a + fz * b, dx = x - q.x, dz = z - q.z, lx = dx * cb - dz * sb, lz = dx * sb + dz * cb, px = hw - Math.abs(lx), pz = hl - Math.abs(lz); if (px > 0 && pz > 0) { const pen = Math.min(px, pz); if (pen > best) { best = pen; bp = px < pz ? [Math.sign(lx), 0] : [0, Math.sign(lz)]; bl = [lx, lz]; } } }
-    if (bp) { if (!on) { on = true; G.shake = Math.max(G.shake, 1.5); SFX.metal(q); SFX.explosion(q, 1.2); SFX.impact(q); kc.sp *= 0.72; for (let i = 0; i < 34; i++) particle({ add: true, x: q.x + rand(-2, 2), y: rand(0.5, 2.6), z: q.z + rand(-2, 2), vx: rand(-7, 7), vy: rand(2, 9), vz: rand(-9, 3), life: rand(0.4, 1.1), size: 0.12, color: [1, 0.7, 0.3], grav: 11 }); }
-      const nx = -(bp[0] * cb + bp[1] * sb), nz = -(-bp[0] * sb + bp[1] * cb); q.x += nx * best; q.z += nz * best; const k = Math.max(0, fx * nx + fz * nz) * kc.sp; vx = lerp(vx, nx * k + rx * -2.6, 0.5); vz = lerp(vz, nz * k + rz * -2.6, 0.5); const mx = bl[0] * cb + bl[1] * sb, mz = -bl[0] * sb + bl[1] * cb; w = clamp(w + (mz * nx - mx * nz) * k * dt * 0.5, -1.5, 1.5); if (Math.random() < 0.5) { SFX.metal(q); FX.sparks(v3(q.x - nx * 1.2, 0.5, q.z - nz * 1.2), 5); } }
-    else if (on) { const h = Math.exp(-dt * 2.4); vx *= h; vz *= h; w *= h; }
-    q.x += vx * dt; q.z += vz * dt; yaw += w * dt; { const c = cpAt(kc.s, 0), l = (q.x - c.x) * Math.cos(c.yaw) - (q.z - c.z) * Math.sin(c.yaw); if (l < -13.2) { q.x += (-13.2 - l) * Math.cos(c.yaw); q.z -= (-13.2 - l) * Math.sin(c.yaw); } }
-    g.position.set(q.x, gy, q.z); g.rotation.set(0, yaw, clamp(Math.hypot(vx, vz) * 0.012, 0, 0.09)); f.pos.set(q.x, 2.2, q.z); sm.pos.set(q.x, 3, q.z); if (on && t > 6) { B.rotation.x = 0; addCollider(q.x - 2.6, 0, q.z - 2.6, q.x + 2.6, 2.9, q.z + 2.6); return true; } });
+  const s0 = 2640, p = cpAt(s0, -5.6), g = G.cpBusM = cpBusMake(), B = g.userData.box, hw = Math.max(-B.min.x, B.max.x), hl = (B.max.z - B.min.z) / 2, zc = (B.max.z + B.min.z) / 2, gy = G.groundAt(p.x, p.z), V = kc.v, bar = V.m.barrel; kc.busS = s0;
+  let on = false, up = 0, vx = 0, vz = 0, w = 0, t = 0, yaw = p.yaw + 0.78; const q = v3(p.x, gy, p.z); /* q: the middle of the bus on the road */
+  const f = addEmitter(v3(p.x, gy + 2.2, p.z), 'fire', 1.8, 24), sm = addEmitter(v3(p.x, gy + 3, p.z), 'smoke', 2.6, 5);
+  const put = () => { g.position.set(q.x - Math.sin(yaw) * zc, gy, q.z - Math.cos(yaw) * zc); g.rotation.set(0, yaw, 0); f.pos.set(q.x, gy + 2.2, q.z); sm.pos.set(q.x, gy + 3, q.z); }; put(); G.world.add(g);
+  /* two boxes on the ground, hull and bus: how deep, and which way the bus has to go to be out of it */
+  const HW = 1.95, HL = 3.95, hit = () => {
+    const fx = -Math.sin(V.yaw), fz = -Math.cos(V.yaw), hx = V.pos.x, hz = V.pos.z, dx = q.x - hx, dz = q.z - hz, ax = [[fx, fz], [-fz, fx], [Math.sin(yaw), Math.cos(yaw)], [Math.cos(yaw), -Math.sin(yaw)]]; let best = 1e9, n = null;
+    for (const [x, z] of ax) { const d = dx * x + dz * z, r = HL * Math.abs(fx * x + fz * z) + HW * Math.abs(-fz * x + fx * z) + hl * Math.abs(Math.sin(yaw) * x + Math.cos(yaw) * z) + hw * Math.abs(Math.cos(yaw) * x - Math.sin(yaw) * z), o = r - Math.abs(d); if (o <= 0) return null; if (o < best) { best = o; n = d < 0 ? [-x, -z] : [x, z]; } }
+    return { o: best, n }; };
+  /* never through the median on our right nor the buildings on the left */
+  const keep = () => { const c = cpAt(kc.s, 0), cs = Math.cos(c.yaw), sn = Math.sin(c.yaw), l = (q.x - c.x) * cs - (q.z - c.z) * sn, a = yaw - c.yaw, e = hl * Math.abs(Math.sin(a)) + hw * Math.abs(Math.cos(a)), m = clamp(l, Math.min(-e - 0.45, Math.max(-13.2, e - 17.6)), -e - 0.45) - l; q.x += m * cs; q.z -= m * sn; };
+  G.updaters.push((dt) => { if (G.world !== g.parent || !V.m.root.parent) return true; const d = s0 - kc.s; if (d < 34 && !on) up = damp(up, 1, 2.6, dt); if (on) { t += dt; if (t > 1.7) up = damp(up, 0, 1.6, dt); } if (d < 40) bar.rotation.x = 0.36 * smooth(clamp(up * 1.1, 0, 1)); if (d > 14) return;
+    const fx = -Math.sin(V.yaw), fz = -Math.cos(V.yaw), rx = -fz, rz = fx; q.x += vx * dt; q.z += vz * dt; yaw += w * dt; let h = hit(), any = h;
+    for (let i = 0; h && i < 6; i++) { q.x += h.n[0] * (h.o + 0.01); q.z += h.n[1] * (h.o + 0.01); keep(); h = hit(); }
+    for (let i = 0; h && i < 60; i++) { q.x += fx * 0.1; q.z += fz * 0.1; keep(); h = hit(); } /* pinned against something: then it goes on ahead of the bow */
+    if (any) { if (!on) { on = true; G.shake = Math.max(G.shake, 1.5); SFX.metal(q); SFX.explosion(q, 1.2); SFX.impact(q); kc.sp *= 0.72; for (let i = 0; i < 34; i++) particle({ add: true, x: q.x + rand(-2, 2), y: gy + rand(0.5, 2.6), z: q.z + rand(-2, 2), vx: rand(-7, 7), vy: rand(2, 9), vz: rand(-9, 3), life: rand(0.4, 1.1), size: 0.12, color: [1, 0.7, 0.3], grav: 11 }); }
+      const front = Math.max(0, fx * any.n[0] + fz * any.n[1]), sp = kc.sp; vx = damp(vx, fx * sp * 0.96 * front - rx * 3.4, 7, dt); vz = damp(vz, fz * sp * 0.96 * front - rz * 3.4, 7, dt);
+      /* taken off its middle by the bow, it swings until it lies along the road */
+      const a = angDiff(yaw, V.yaw), al = Math.abs(a) > Math.PI / 2 ? a - Math.sign(a) * Math.PI : a; w = damp(w, clamp(al * 1.6, -1.1, 1.1), 4, dt);
+      if (Math.random() < 0.5) { SFX.metal(q); FX.sparks(v3(q.x - any.n[0] * 1.6, gy + 0.5, q.z - any.n[1] * 1.6), 5); } }
+    else if (on) { const e = Math.exp(-dt * 2.4); vx *= e; vz *= e; w *= e; }
+    put(); g.rotation.z = clamp(Math.hypot(vx, vz) * 0.012, 0, 0.09);
+    const gone = (V.pos.x - q.x) * fx + (V.pos.z - q.z) * fz; if (on && gone > 14 && Math.hypot(vx, vz) < 0.1) { bar.rotation.x = 0; addCollider(q.x - 2.6, gy, q.z - 2.6, q.x + 2.6, gy + 2.9, q.z + 2.6); return true; } });
 }
 /* one tank left behind to hold the bridge: he shoots first, and high */
 function cpRoadblock(S, kc, K) {
