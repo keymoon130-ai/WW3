@@ -155,11 +155,14 @@ const AIR_STOCK = { p: { jet: 1 }, m2: { jet: 2, hind: 1 }, m5: { jet: 4, hind: 
 /* the missions whose sky war is the one overhead (skyWar's see): their aircraft wear its own fog and lights, so some of the stock is dressed
    for it here, and flown first */
 const AIR_SEE = { m7: { dusk: true, more: [['skyjet', () => makeJetMesh(), 'jet'], ['skyjet' + 0x6a6458, () => makeJetMesh(0x6a6458), 'jet'], ['cobra', () => makeApache(), 'heli']] } };
+/* where the enemy's fighters fly: both their types are painted and sent to the card behind the loading screen too */
+const JET_FOES = ['p', 'm7', 'm9', 'm9b', 'm9h'];
 function airStock(id) {
+  const foes = JET_FOES.includes(id) ? ['su57', 'j35'].map((t) => { const r = makeJetMesh(t).root; r.userData.noGuard = true; r.position.set(P.pos.x, -80, P.pos.z); G.world.add(r); return r; }) : [];
   const out = [], L = AIR_STOCK[id] || {}; for (const k in L) for (let i = 0; i < L[k]; i++) { const m = k === 'jet' ? makeJetMesh() : k === 'il76' ? makeTransportMesh() : k === 'hind' ? makeHindMesh() : k === 'osprey' ? makeOsprey() : usCobra() ? makeSuperCobra() : makeApache(); m.root.userData.noGuard = true; m.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(m.root); out.push([k === 'cobra' && usCobra() ? 'cobraus' : k, m]); }
   const see = AIR_SEE[id]; if (see) { for (const [k, mk] of see.more) { const m = mk(); m.root.userData.noGuard = true; m.root.position.set(P.pos.x, -80, P.pos.z); G.world.add(m.root); out.push([k, m]); }
     const was = SKYFOG.on, n = {}; skySeeOn(true, see); for (const [k, m] of out) { n[k] = (n[k] || 0) + 1; if (n[k] > (L[k] || 0) / 2) skyDress(m.root, k === 'il76' ? 'big' : /jet/.test(k) ? 'jet' : 'heli'); } skySeeOn(was, see); }
-  return () => { for (const [k, m] of out) { G.world.remove(m.root); m.root.userData.noGuard = false; m.root.position.set(0, 0, 0); airPool(k).push(m); } if (id === 'm9') flyLineLift(v3(-250, 46, -640), v3(-470, 40, -1560), 14, 3); /* the heights under the gunship's run over the apron, looked up once here */ };
+  return () => { for (const r of foes) G.world.remove(r); for (const [k, m] of out) { G.world.remove(m.root); m.root.userData.noGuard = false; m.root.position.set(0, 0, 0); airPool(k).push(m); } if (id === 'm9') flyLineLift(v3(-250, 46, -640), v3(-470, 40, -1560), 14, 3); /* the heights under the gunship's run over the apron, looked up once here */ };
 }
 function airPool(kind) { const P0 = airPool.p || (airPool.p = {}); if (P0.tok !== G.token) { for (const k in P0) delete P0[k]; P0.tok = G.token; } return P0[kind] || (P0[kind] = []); }
 /* the hillside coastal battery: two casemated guns that fire at the boats until the destroyer flattens them */

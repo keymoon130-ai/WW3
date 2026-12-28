@@ -380,7 +380,8 @@ function m7AvenueGuns(S, H, list) {
 function m7Dogfight(S, H) {
   const tok = G.token, fwd = v3(-Math.sin(H.yaw), 0, -Math.cos(H.yaw)), left = v3(-Math.cos(H.yaw), 0, Math.sin(H.yaw)), h0 = H.pos.clone(), hv = 38;
   const sp = 215, meet = 1500 / (sp + hv), mp = h0.clone().addScaledVector(fwd, hv * meet); /* where we will be when they go by */
-  const jets = [['enemy', 18, 1, 0, 0], ['enemy', 30, 5, 0.45, 1], ['ally', 16, -1, 1.25, 0], ['ally', 28, 4, 1.6, 1]].map(([team, lat, up, lag, pair], i) => { /* right by the door (2026-12-16 user): 16-30 m off */
+  /* the first pair: ours behind theirs; the second: theirs behind ours (2026-12-28 user) */
+  const jets = [['enemy', 18, 1, 0, 0], ['ally', 30, 5, 0.45, 1], ['ally', 16, -1, 1.25, 0], ['enemy', 28, 4, 1.6, 1]].map(([team, lat, up, lag, pair], i) => { /* right by the door (2026-12-16 user): 16-30 m off */
     const j = makeJetMesh(team === 'enemy' ? 0x5a6066 : 0x6e747a); j.root.rotation.order = 'YXZ'; G.world.add(j.root); const yaw = Math.atan2(fwd.x, fwd.z); /* flying the other way */
     return { j, team, lat, up, lag, i, pair, yaw, ph: rand(0, 6), t: -lag, voice: null, fire: 0, dead: false, vy: 0, spin: 0 }; });
   S.later(meet - 1.2, () => { if (G.token === tok) S.sayBg('한지운 하사', '전투기! 바로 옆!', { dur: 1.4 }); });
@@ -402,8 +403,8 @@ function m7Dogfight(S, H) {
       if (!q.dead && Math.random() < 0.7) particle({ x: r.position.x, y: r.position.y, z: r.position.z, life: 0.5, size: 1.2, size1: 2.6, alpha: 0.12, color: [0.85, 0.85, 0.85] });
       /* guns: theirs at us as they close (rounds going past the door), ours at their pair ahead of them */
       if (!q.dead && (q.fire -= dt) <= 0) { const ahead = r.position.clone().addScaledVector(fwd, -1), nose = r.position.clone().addScaledVector(fwd, -6);
-        let aim = null; if (q.team === 'enemy' && s < -200 && s > -1200) aim = H.pos.clone().add(v3(rand(-14, 14), rand(-6, 10), rand(-14, 14)));
-        else if (q.team === 'ally') { const e = jets.find((x) => x.team === 'enemy' && !x.dead && !x.gone && x.pair === q.pair); if (e && Math.abs(s) < 1500) aim = e.j.root.position.clone().add(v3(rand(-6, 6), rand(-4, 4), rand(-6, 6))); }
+        let aim = null; if (q.team === 'enemy' && q.pair === 0 && s < -200 && s > -1200) aim = H.pos.clone().add(v3(rand(-14, 14), rand(-6, 10), rand(-14, 14)));
+        else { const e = jets.find((x) => x.team !== q.team && !x.dead && !x.gone && x.pair === q.pair && x.lag < q.lag); /* the one it is behind */ if (e && Math.abs(s) < 1500) aim = e.j.root.position.clone().add(v3(rand(-6, 6), rand(-4, 4), rand(-6, 6))); }
         if (aim) { q.fire = rand(0.9, 1.6); for (let k = 0; k < 14; k++) setGameTimeout(() => { if (G.token !== tok || q.dead) return; const a = q.j.root.position.clone().addScaledVector(fwd, -6); tracer(a, aim.clone().add(v3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), q.team === 'enemy' ? [1, 0.45, 0.3] : [1, 0.85, 0.45], 1100); if (k === 0 || k === 8) SFX.shot('hmg', a); }, k * 0.035); /* two reports a burst, not seven: they kept the mix compressor down */ }
         else q.fire = 0.2; }
       /* the near enemy comes apart right as it is level with the door: our lead's burst catches it */

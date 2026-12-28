@@ -156,10 +156,11 @@ const SKYEV = {
     if (h.o.see) { const c = skyBest(F, () => { const D = rand(300, 650), q = skyCross(F, D, rand(-0.4, 0.4) * D, rand(60, 100), 1800, 0.7); q.sp = 48; q.want = 8; return q; }, 6); if (c) { a = c.a; b = c.b; } }
     for (let k = 0; k < randi(2, 4); k++) setGameTimeout(() => { if (G.mode !== 'play') return; const lat = F.s.clone().multiplyScalar(k * rand(22, 40) * (k % 2 ? 1 : -1)), back = v3().subVectors(a, b).setLength(k * rand(20, 50));
       airPass('cobra', [a.x + lat.x + back.x, a.y + k * rand(2, 8), a.z + lat.z + back.z], [b.x + lat.x + rand(-40, 40), b.y + k * rand(2, 6), b.z + lat.z + rand(-40, 40)], { speed: rand(44, 52) }); }, k * rand(0.3, 1.1)); },
-  /* one of ours behind one of theirs, far over the enemy side: a missile, theirs blown apart, burning pieces falling */
+  /* one of ours behind one of theirs, far over the enemy side: a missile, theirs blown apart, burning pieces falling; or the other way
+     round, theirs behind ours (2026-12-28 user), skyTail */
   dogfight(h, S) { if (h.o.see) return skyDogfightSee(h, S); const F = skyFrame(h), y = rand(130, 240), [a, b] = skyEnds(F, rand(600, 1000), 0, y, 1300), dir = v3().subVectors(b, a).normalize(), sp = rand(220, 250);
-    const foe = skyJet(a, b, sp, 0x6a6458), ours = skyJet(a.clone().addScaledVector(dir, -rand(380, 480)).add(v3(rand(-30, 30), rand(10, 30), rand(-30, 30))), b.clone().add(v3(0, 30, 0)), sp * 1.06);
-    setGameTimeout(() => { if (!foe.alive || G.mode !== 'play') return; const from = ours.root.position.clone(); SFX.shot('rocket', from); skyMissile(from, () => foe.root.position, () => { if (!foe.alive) return; foe.kill(); }); }, rand(2.2, 3.6)); },
+    const rev = Math.random() < SKYREV, run = skyJet(a, b, sp, rev ? undefined : 0x6a6458), hunt = skyJet(a.clone().addScaledVector(dir, -rand(380, 480)).add(v3(rand(-30, 30), rand(10, 30), rand(-30, 30))), b.clone().add(v3(0, 30, 0)), sp * 1.06, rev ? 0x6a6458 : undefined);
+    setGameTimeout(() => skyTail(run, hunt, rev), rand(2.2, 3.6)); },
   /* a strike on the enemy side: Cobras with rockets, or a jet's bombs */
   strike(h, S) { const F = skyFrame(h), T = skyTargets(h, 3); if (!T.length) return; if (h.o.see) skyShout(h, S, 'strike', rand(6, 8)); /* they come in from behind: called as they come over */
     if (Math.random() < 0.6) { const n = Math.random() < 0.3 ? 3 : 2; for (let k = 0; k < n; k++) setGameTimeout(() => { if (G.mode !== 'play') return; const t0 = T[k % T.length], side = F.s.clone().multiplyScalar(rand(-120, 120) + k * 25);
@@ -196,11 +197,17 @@ function skyDogfightSee(h, S) {
   const F = skyFrame(h), near = Math.random() < 0.5, sp = rand(180, 210);
   const c = skyBest(F, () => { const D = near ? rand(250, 500) : rand(600, 950), q = skyCross(F, D, rand(-0.45, 0.45) * D, near ? rand(100, 180) : rand(150, 250), 2400); q.sp = sp; return q; }, 7); if (!c) return;
   const { a, b } = c, dir = v3().subVectors(b, a).normalize(), r = c.r;
-  const foe = skyJet(a, b, sp, 0x6a6458), oa = a.clone().addScaledVector(dir, -rand(330, 420)).add(v3(rand(-25, 25), rand(10, 25), rand(-25, 25))); let ours = null;
-  setGameTimeout(() => { if (G.mode === 'play') ours = skyJet(oa.addScaledVector(dir, sp * 1.06 / 30), b.clone().add(v3(0, 30, 0)), sp * 1.06); }, 1 / 30); /* ours a frame later, where she would be by then: the two lines' lifts not in one frame */
+  const rev = Math.random() < SKYREV, run = skyJet(a, b, sp, rev ? undefined : 0x6a6458), oa = a.clone().addScaledVector(dir, -rand(330, 420)).add(v3(rand(-25, 25), rand(10, 25), rand(-25, 25))); let hunt = null;
+  setGameTimeout(() => { if (G.mode === 'play') hunt = skyJet(oa.addScaledVector(dir, sp * 1.06 / 30), b.clone().add(v3(0, 30, 0)), sp * 1.06, rev ? 0x6a6458 : undefined); }, 1 / 30); /* the hunter a frame later, where she would be by then: the two lines' lifts not in one frame */
   const tk = r.run > 2.2 ? clamp((r.t1 + r.t2) / 2 + 0.5, r.t1 + 1.5, r.t2 - 0.3) : rand(3.5, 5);
-  skyShout(h, S, Math.random() < 0.6 ? 'foe' : 'ours', (r.run > 0 ? r.t1 : tk - 2) - 1.0);
-  setGameTimeout(() => { if (!foe.alive || !ours || G.mode !== 'play') return; const from = ours.root.position.clone(); SFX.shot('rocket', from); skyMissile(from, () => foe.root.position, () => { if (foe.alive) foe.kill(); }, { flares: foe }); }, Math.max(0.8, tk - 1.7));
+  skyShout(h, S, rev ? 'tail' : Math.random() < 0.6 ? 'foe' : 'ours', (r.run > 0 ? r.t1 : tk - 2) - 1.0);
+  setGameTimeout(() => skyTail(run, hunt, rev), Math.max(0.8, tk - 1.7));
+}
+/* the hunter's missile. Theirs in front: it gets there. Ours in front (rev): she drops flares, and two times in three it goes for them and bursts behind her */
+const SKYREV = 0.4;
+function skyTail(run, hunt, rev) {
+  if (!run.alive || !hunt || !hunt.alive || G.mode !== 'play') return; if (G.testMode) console.log('PROBE TAIL ' + (rev ? 'theirs behind ours' : 'ours behind theirs')); const from = hunt.root.position.clone(), away = rev && Math.random() < 0.67; SFX.shot('rocket', from);
+  skyMissile(from, () => run.root.position, (p) => { if (!away) { if (run.alive) run.kill(); return; } flashLight(p, 0xffb070, 60, 160, 0.15); particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.3, size: 14, size1: 22, color: [1, 0.7, 0.35] }); for (let i = 0; i < 4; i++) skyPuff(p.clone().add(v3(rand(-4, 4), rand(-4, 4), rand(-4, 4))), { life: rand(20, 35), s0: 3, s1: 12, c: FLAK_C, a: 0.55 }); if (p.distanceTo(camera.position) < 2500) setGameTimeout(() => SFX.boomFar(p), p.distanceTo(camera.position) / 340); }, { flares: rev || SKYFOG.on ? run : null, away });
 }
 /* a jet flown by the sky war itself (the dogfight): kill() blows it apart in the air */
 function skyJet(a, b, sp, color) {
@@ -220,12 +227,12 @@ function skyJet(a, b, sp, color) {
 }
 /* a missile from 'from' homing on tgt(): a bright motor, a trail that stays; onHit when it gets there */
 function skyMissile(from, tgt, onHit, o = {}) {
-  const p = from.clone(), d = v3().subVectors(tgt(), p).normalize(), lp = p.clone(); let sp = 120, t = 0, fl = false;
-  G.updaters.push((dt) => { t += dt; if (G.mode !== 'play') return true; const q = tgt(); _skA.subVectors(q, p).normalize(); if (t > 0.5 && d.dot(_skA) < 0.3) { if (p.distanceTo(q) < 60) onHit(); return true; } /* gone past: it does not loop back (2026-12-18 user) */ d.lerp(_skA, Math.min(1, dt * 3)).normalize(); sp = Math.min(520, sp + dt * 400); p.addScaledVector(d, sp * dt);
+  const p = from.clone(), d = v3().subVectors(tgt(), p).normalize(), lp = p.clone(); let sp = 120, t = 0, fl = false, lure = null; /* o.away: the flares draw it off */
+  G.updaters.push((dt) => { t += dt; if (G.mode !== 'play') return true; if (lure) lure.y -= 14 * dt; const q = lure || tgt(); _skA.subVectors(q, p).normalize(); if (t > 0.5 && d.dot(_skA) < 0.3) { if (p.distanceTo(q) < 60) onHit(p.clone()); return true; } /* gone past: it does not loop back (2026-12-18 user) */ d.lerp(_skA, Math.min(1, dt * 3)).normalize(); sp = Math.min(520, sp + dt * 400); p.addScaledVector(d, sp * dt);
     particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.12, size: SKYFOG.on ? 5 : 3, color: [1, 0.8, 0.5] });
-    if (o.flares && !fl && p.distanceTo(q) < 170 && o.flares.alive) { fl = true; const J = o.flares; for (let i = 0; i < 12; i++) setGameTimeout(() => { if (!J.alive) return; const f = J.root.position; particle({ add: true, x: f.x, y: f.y - 1, z: f.z, vx: rand(-18, 18), vy: rand(-10, 2), vz: rand(-18, 18), life: rand(1.4, 2.4), size: 2.4, size1: 1.0, color: [1, 0.9, 0.6], grav: 5 }); }, i * 0.05); } /* theirs puts out flares, too late */
+    if (o.flares && !fl && p.distanceTo(q) < 170 && o.flares.alive) { fl = true; const J = o.flares; if (o.away) lure = q.clone().add(v3(rand(-12, 12), -10, rand(-12, 12))); for (let i = 0; i < 12; i++) setGameTimeout(() => { if (!J.alive) return; const f = J.root.position; particle({ add: true, x: f.x, y: f.y - 1, z: f.z, vx: rand(-18, 18), vy: rand(-10, 2), vz: rand(-18, 18), life: rand(1.4, 2.4), size: 2.4, size1: 1.0, color: [1, 0.9, 0.6], grav: 5 }); }, i * 0.05); } /* theirs puts out flares, too late */
     if (p.distanceTo(lp) > 4) { skyTrail(lp, p, SKYFOG.on ? { step: 3, life: rand(22, 36), s0: 3, s1: 10, c: CON_W, a: 0.5 } : { step: 3.5, life: rand(18, 32), s0: 3.5, s1: 10, c: TRAIL_C, a: 0.24 }); lp.copy(p); } /* puffs closer than they are wide: one smooth line, not beads */
-    if (p.distanceTo(q) < 14 || t > 9) { if (t <= 9) onHit(); return true; } });
+    if (p.distanceTo(q) < 14 || t > 9) { if (t <= 9) onHit(p.clone()); return true; } });
 }
 
 
@@ -284,8 +291,8 @@ function skyLights(root, kind, on) {
   if (!L && on) { if (!SKYFOG.tex) SKYFOG.tex = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.2, 'rgba(255,255,255,.7)'); gr.addColorStop(0.5, 'rgba(255,255,255,.15)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
     const sp = (c, x, y, z, base, px, blink) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: SKYFOG.tex, color: c, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
       s.position.set(x, y, z); s.userData.skyLight = true; s.userData.base = base; s.userData.px = px; s.userData.blink = blink; s.renderOrder = 6; root.add(s); (G.noAO ||= []).push(s); return s; };
-    let pts; if (kind === 'jet') pts = [[0xff3020, -6.2, -0.15, 3.0, 0.9, 3], [0x30ff60, 6.2, -0.15, 3.0, 0.9, 3], [0xffffff, 0.75, 2.7, 5.4, 1.3, 5, 'strobe'], [0xff2a18, 0, -0.95, 0.5, 0.8, 3, 'beacon'],
-      [0xffb060, -0.55, -0.05, 7.2, 2.6, 6, 'burn'], [0xffb060, 0.55, -0.05, 7.2, 2.6, 6, 'burn'], [0xfff0d0, -0.55, -0.05, 6.8, 1.2, 3, 'burn'], [0xfff0d0, 0.55, -0.05, 6.8, 1.2, 3, 'burn']];
+    let pts; const J = root.userData.jet; if (kind === 'jet' && J) pts = [[0xff3020, -J.tip[0], J.tip[1], J.tip[2], 0.9, 3], [0x30ff60, J.tip[0], J.tip[1], J.tip[2], 0.9, 3], [0xffffff, ...J.fin, 1.3, 5, 'strobe'], [0xff2a18, 0, J.belly - 0.05, 0.5, 0.8, 3, 'beacon'],
+      ...J.burn.flatMap(([x, y, z]) => [[0xffb060, x, y, z + 0.5, 2.6, 6, 'burn'], [0xfff0d0, x, y, z + 0.1, 1.2, 3, 'burn']])]; /* where each type has them (03-jet.js) */
     else { const q = root.position.clone(), r = root.quaternion.clone(); root.position.set(0, 0, 0); root.quaternion.identity(); root.updateMatrixWorld(true); const B = new THREE.Box3().setFromObject(root); root.position.copy(q); root.quaternion.copy(r); root.updateMatrixWorld(true);
       const w = (B.max.x - B.min.x) * (kind === 'big' ? 0.5 : 0.32), cz = (B.min.z + B.max.z) / 2, cy = (B.min.y + B.max.y) / 2;
       pts = [[0xff3020, -w, cy, cz, 0.8, 3], [0x30ff60, w, cy, cz, 0.8, 3], [0xffffff, 0, cy, B.max.z, 1.1, 4, 'strobe'], [0xff2a18, 0, B.max.y, cz, 0.9, 4, 'beacon']]; }
@@ -328,6 +335,7 @@ function skyCross(F, D, lat, y, L, maxA = 0.9) { const m = F.at(D, lat, y), ang 
 const SKYSHOUT = {
   foe: [['적기다! 위!', '적기라우! 위에!'], ['하늘! 적 전투기!', '하늘에 적기입네다!'], ['머리 위, 적 전투기다!', '머리 위에 적 전투기!']],
   ours: [['아군 전투기! 붙었다!', '우리 전투기입네다! 붙었시오!'], ['우리 전투기다, 쫓아간다!', '아군기가 쫓습네다!']],
+  tail: [['적기가 뒤를 잡았다!', '적기가 뒤를 잡았습네다!'], ['아군기, 꼬리 물렸다!', '우리 전투기, 꼬리 물렸습네다!']],
   low: [['전투기 저공! 머리 숙여!', '저공이야요! 머리 숙이라우!'], ['낮게 온다, 엎드려!', '낮게 옵네다, 엎드리라우!'], ['저공 통과다!', '저공 통과입네다!']],
   strike: [['아군 코브라 들어온다!', '우리 코브라 들어옵네다!'], ['공격 헬기, 우리 편이다!', '공격 헬기, 우리 편이야요!']] };
 function skyShout(h, S, kind, at) {
