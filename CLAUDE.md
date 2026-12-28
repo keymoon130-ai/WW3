@@ -323,6 +323,7 @@ MI=11 PH=4 SHOTS=tools/examples/shots.js node tools/shots.cjs   # 조건 시점 
 | `docs/missions/m9.md` | 인천 6·8차 세부 메모 |
 | `docs/backlog.md` | 9-1 분대원 연기(대기), 9-2 아직 안 고친 피드백 |
 | `docs/plans.md` | 9-4 MW식 8단계 계획·보완 지시, F. 확정 기획(강태현 톤·혁명·장악 등) |
+| **`docs/mission-plan.md`** | **미션별 확정 구상(2026-12-29). 미션을 고치기 전에 그 미션 부분을 반드시 읽을 것.** 참고 그림 `docs/mission-refs/` |
 | `docs/tools.md`, `docs/testing.md` | §6·§7 원문 |
 - 새 작업 이력은 `docs/history.md` 맨 위에 추가하고, CLAUDE.md에는 규칙·구조·API가 바뀔 때만 반영.
 
