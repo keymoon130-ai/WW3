@@ -3,14 +3,15 @@
    glass of 여의도 is one draw. The glass throws back the sky as it is that minute (skyMat's own colours) and a skyline under it.
    uv: u = metres along the wall + 256 * (k % 16), v = metres up + 512 * floor(k / 16). k = kind + 6 * m; m % 4 === 3 has two floors alight.
    kinds: 0 blue glass, 1 pale stone piers, 2 bright bands floor by floor, 3 sea-green glass, 4 silver fins, 5 dark glass behind wide white piers */
-const YTW = { n: 0, tok: -1 };
+/* YT_ON: the mains coming back, as a ring running out from (x, y = z of the world) to the radius z; 0 = the city is dark. YTW.fires: where towers burn */
+const YTW = { n: 0, tok: -1, fires: [], far: [] }, YT_ON = { value: new THREE.Vector3(0, 0, 0) };
 const ytFireY = (k) => 4 * (6 + (Math.floor(k / 6) * 7) % 9);
 function ytGlass() {
   if (MATS.ytGlass) return MATS.ytGlass; const U = skyMat.uniforms;
   return (MATS.ytGlass = shaderPatch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.75, metalness: 0 }), (s) => {
-    Object.assign(s.uniforms, { ytTop: U.top, ytMid: U.mid, ytGlowC: U.glowCol, ytGlowD: U.glowDir });
+    Object.assign(s.uniforms, { ytTop: U.top, ytMid: U.mid, ytGlowC: U.glowCol, ytGlowD: U.glowDir, ytOn: YT_ON });
     s.vertexShader = 'varying vec2 vYu; varying vec3 vYw, vYn;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvYu = uv; vYw = (modelMatrix * vec4(position, 1.0)).xyz; vYn = mat3(modelMatrix) * normal;');
-    s.fragmentShader = `varying vec2 vYu; varying vec3 vYw, vYn; uniform vec3 ytTop, ytMid, ytGlowC, ytGlowD;
+    s.fragmentShader = `varying vec2 vYu; varying vec3 vYw, vYn; uniform vec3 ytTop, ytMid, ytGlowC, ytGlowD, ytOn;
 float yh(vec2 p) { p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y * 3.7); }
 float yn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(yh(i), yh(i + vec2(1, 0)), f.x), mix(yh(i + vec2(0, 1)), yh(i + vec2(1, 1)), f.x), f.y); }
 /* how much of this pixel a bar of width w covers, one every p metres; far off it is the mean */
@@ -32,16 +33,19 @@ vec3 ySky(vec3 R) { float h = max(R.y, 0.0); vec3 c = mix(ytMid, ytTop, smoothst
   float h1 = yh(vec2(ci + id * 3.0, fi)), h2 = yh(vec2(ci * 1.7 + 11.0, fi + id * 5.0)), fl = yh(vec2(fi + 5.0, id + 2.0));
   /* what the last three weeks did to it: a patch or two of blown panes, soot licking up from them; on some, two floors still burning */
   float patchy = smoothstep(0.82, 0.90, yn(vec2(u, y) / vec2(15.0, 11.0) + id * 7.3)), hole = max(step(0.996, h1), patchy * step(0.45, h2)) * (1.0 - span);
-  float burn = 0.0, soot = patchy * 0.45; if (mod(m, 4.0) > 2.5) { float y0 = 4.0 * (6.0 + mod(m * 7.0, 9.0)), c0 = 9.0 + mod(id * 5.0, 9.0), dx = abs(u - c0) + (yn(vec2(u * 0.4, id)) - 0.5) * 7.0; burn = step(y0, y) * step(y, y0 + 8.0) * step(dx, 8.0 + yh(vec2(ci, id)) * 2.0); soot = max(soot, (1.0 - smoothstep(6.0, 13.0, dx)) * smoothstep(y0 - 2.0, y0 + 5.0, y) * (1.0 - smoothstep(y0 + 12.0, y0 + 42.0, y)) * 0.92); hole = max(hole, burn * (1.0 - span)); }
+  float burn = 0.0, soot = patchy * 0.45; if (mod(m, 4.0) > 2.5) { float y0 = 4.0 * (6.0 + mod(m * 7.0, 9.0)), c0 = 9.0 + mod(id * 5.0, 9.0), dx = abs(u - c0) * 0.8 + (yn(vec2(u * 0.4, id)) - 0.5) * 7.0; burn = step(y0, y) * step(y, y0 + 16.0) * step(dx, 8.0 + yh(vec2(ci, id)) * 2.0); soot = max(soot, (1.0 - smoothstep(6.0, 13.0, dx)) * smoothstep(y0 - 2.0, y0 + 5.0, y) * (1.0 - smoothstep(y0 + 20.0, y0 + 56.0, y)) * 0.92); hole = max(hole, burn * (1.0 - span)); }
   /* the glass, each pane hung a hair out of true */
   vec3 V = normalize(vYw - cameraPosition), N = normalize(vYn), T = normalize(vec3(N.z, 0.0, -N.x)); N = normalize(N + (T * (h1 - 0.5) + vec3(0.0, 1.0, 0.0) * (h2 - 0.5)) * 0.035 * near);
   float F = 0.56 + 0.44 * pow(1.0 - clamp(-dot(V, N), 0.0, 1.0), 4.0); vec3 refl = ySky(reflect(V, N)) * tint * F;
   float lit = step(0.982, h2) + step(0.91, fl) * step(0.12, h1); lit = min(lit, 1.0) * (1.0 - hole) * step(8.0, y); vec3 lamp = mix(vec3(1.0, 0.70, 0.38), vec3(0.72, 0.86, 1.0), step(0.6, yh(vec2(id, fi * 0.5)))) * (0.20 + 0.22 * h1) * (0.6 + 0.4 * smoothstep(1.0, 3.9, y4));
-  lit = mix(0.07, lit, near); if (hall > 0.5) { lit = step(0.35, yh(vec2(id, 71.0))) * (1.0 - hole); tint *= 0.4; refl *= 0.4; lamp = vec3(1.0, 0.68, 0.36) * (0.02 + 0.15 * smoothstep(1.0, 6.0, y)) * (0.45 + 0.75 * yn(vec2(u * 0.35, id))); }
+  /* the power is back: floor after floor from the top, one block after the other. The grounds' own buildings nearly every window, the blocks over the road some */
+  float own = step(-2200.0, vYw.z), pw = ytOn.z > 0.0 ? smoothstep(0.0, 14.0, ytOn.z - distance(vYw.xz, ytOn.xy) + (fi - 10.0) * 2.5 * own - 40.0 * yh(vec2(id, 3.0)) - 14.0 * h2) : 0.0, share = mix(0.34, 0.82, own); lit = max(lit, pw * step(h1, share) * (1.0 - hole)); lamp = mix(lamp, mix(vec3(1.0, 0.40, 0.09), vec3(1.0, 0.56, 0.2), h2) * (0.22 + 0.55 * fract(h1 * 9.7)) * (0.55 + 0.45 * smoothstep(1.0, 3.9, y4)) * mix(1.25, 1.0, own), pw);
+  lit = mix(mix(0.07, share, pw), lit, near); if (hall > 0.5) { lit = step(0.35, yh(vec2(id, 71.0))) * (1.0 - hole); tint *= 0.4; refl *= 0.4; lamp = vec3(1.0, 0.68, 0.36) * (0.02 + 0.15 * smoothstep(1.0, 6.0, y)) * (0.45 + 0.75 * yn(vec2(u * 0.35, id))); }
   float solid = max(bar, max(tr, 0.0)), glassy = (1.0 - solid) * (1.0 - hole);
   vec3 body = mix(mix(vec3(0.012, 0.016, 0.02), spc, span), fr, solid); body = mix(body, vec3(0.006), hole * (1.0 - solid)); body *= 1.0 - soot * 0.85; diffuseColor.rgb = body;
   ytOut = (refl * mix(1.0, spR, span) + lamp * lit * (1.0 - span)) * glassy * (1.0 - soot * 0.8);
-  ytOut += mix(vec3(0.5, 0.07, 0.01), vec3(1.5, 0.6, 0.16), smoothstep(0.35, 0.8, yn(vec2(u * 0.9, y * 0.7 + id)))) * burn * (1.0 - span) * (1.0 - solid * 0.9) * (1.15 - 0.8 * mod(y, 4.0) / 4.0);
+  ytOut += mix(vec3(0.75, 0.11, 0.015), vec3(3.4, 1.25, 0.26), smoothstep(0.35, 0.8, yn(vec2(u * 0.9, y * 0.7 + id)))) * burn * (1.0 - span) * (1.0 - solid * 0.9) * (1.15 - 0.8 * mod(y, 4.0) / 4.0);
+  /* lamps at the foot of the grounds' buildings wash up their walls */ ytOut += (body + 0.03) * vec3(1.5, 0.85, 0.34) * exp(-max(y, 0.0) / 15.0) * pw * own * (1.0 - hole);
   ytG = glassy; }`)
       .replace('#include <opaque_fragment>', 'outgoingLight += ytOut;\n#include <opaque_fragment>')
       /* smoke lies in the streets: the heads of the towers stand out of it */
@@ -68,7 +72,7 @@ function ytPrism(x, z, y0, E, top, k, roof = true) {
 }
 /* one tower. o: { kind 0-5, shape: 'box' | 'round' | 'cut' | 'step' | 'slope' | 'twin', fire, low: no plant or mast, y } */
 function ytTower(x, z, w, d, h, o = {}) {
-  if (YTW.tok !== G.token) { YTW.tok = G.token; YTW.n = 0; } const kd = o.kind ?? Math.floor(rnd() * 5), sh = o.shape || 'box', y = o.y ?? 0; let m = (YTW.n++ * 5) % 40; m += (o.fire ? 3 : (YTW.n % 3)) - m % 4; const k = kd + 6 * m, R = Math.min(w, d), nb = { collide: false };
+  if (YTW.tok !== G.token) { YTW.tok = G.token; YTW.n = 0; YTW.fires = []; YTW.far = []; YT_ON.value.set(0, 0, 0); } const kd = o.kind ?? Math.floor(rnd() * 5), sh = o.shape || 'box', y = o.y ?? 0; let m = (YTW.n++ * 5) % 40; m += (o.fire || o.burn ? 3 : (YTW.n % 3)) - m % 4; const k = kd + 6 * m, R = Math.min(w, d), nb = { collide: false };
   let tw = w, td = d, ty = h;
   if (sh === 'step') { const a = Math.round(h * 0.56 / 4) * 4, b = Math.round(h * 0.82 / 4) * 4; ytPrism(x, z, y, ytPlan(w, d, 0), a, k); ytPrism(x, z, a - 1.4, ytPlan(w * 0.8, d * 0.8, 0), b, k); tw = w * 0.58; td = d * 0.58; ytPrism(x, z, b - 1.4, ytPlan(tw, td, 0), h, k); }
   else if (sh === 'slope') { const s = x > YD.x ? 1 : -1, r = Math.min(26, h * 0.2); ytPrism(x, z, y, ytPlan(w, d, 0), (a) => h - r * (0.5 + s * a / w), k); }
@@ -77,6 +81,7 @@ function ytTower(x, z, w, d, h, o = {}) {
   if (!o.low) { addBox(x, y + 6.4, z, w + 1.8, 0.45, d + 1.8, kd === 1 || kd === 5 ? ytStone() : ytSteel(), nb); /* the canopy round the lobby */
     if (tw && sh !== 'slope') { addBox(x + tw * 0.08, ty - 1.4, z, tw * 0.5, 5.2, td * 0.5, ytSteel(), nb); if (h > 90) { addBox(x - tw * 0.12, ty + 3.8, z, 0.35, 15, 0.35, ytSteel(), nb); addBox(x - tw * 0.12, ty + 18.8, z, 0.7, 0.7, 0.7, basicMat('ytRed', 0xff3020), { ...nb, cast: false }); } } }
   addCollider(x - w / 2, y, z - d / 2, x + w / 2, y + h, z + d / 2); if (h > 5) for (const sx of [-1, 1]) for (const sz of [-1, 1]) G.covers.push(v3(x + sx * (w / 2 + 0.7), 0, z + sz * (d / 2 - 0.5)));
+  if (o.fire || o.burn) YTW.fires.push([x, y + ytFireY(k) + 6, z + d / 2 + 1, w]); /* o.burn: burning too, but only its windows; no emitters */
   if (o.fire) { const fy = y + ytFireY(k); addEmitter(v3(x, fy + 7, z + d / 2 + 0.6), 'smoke', 2.2, 2.2); addEmitter(v3(x - w / 2 + 9, fy + 4, z + d / 2 + 0.4), 'fire', 1.5, 12); addEmitter(v3(x, h + 1, z), 'smoke', 3, 1.2); }
 }
 /* 파크원: two square towers with their frame outside. Every corner is cut away between a pair of red columns that run past the roof, and in

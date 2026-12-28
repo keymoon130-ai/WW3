@@ -41,22 +41,39 @@ function ydAve(x0, z0, x1, z1, half, y = 0.045, med = true) {
   for (const sd of [-1, 1]) { ydStrip(0, L, sd < 0 ? -half - 7 : half + 0.2, sd < 0 ? -half - 0.2 : half + 7, con, 0.1, { at, step: 60, tu: 4, tv: 4 }); ydStrip(0, L, sd * (half + 0.12) - 0.12, sd * (half + 0.12) + 0.12, MT.concrete(), 0, { at, h: 0.16, step: 60, tv: 4 }); }
 }
 /* a block of the map as the tower that stands on it: the grounds' own buildings keep their real height, the streets climb away from them */
+/* 여의도 is on fire: some with flames and smoke of their own, more only behind their windows */
+const ydBurn = (a, b) => { const r = rnd(); return { fire: r < a, burn: r >= a && r < b }; };
 function ydTower(x, z, w, d, h) {
   if (z > -2200) { if (w > 40 && d > 80 && x < YD.x) { ytTower(x, z, w, d, h, { kind: 1, shape: 'box', low: true }); addBox(x, h - 1.2, z, w + 2, 1.6, d + 2, ytStone(), { collide: false }); addBox(x, h + 0.4, z, w - 6, 0.3, d - 6, mat('ydlibG', { color: 0x4f8a5a, rough: 0.9 }), { collide: false, cast: false }); } /* 국회도서관 and its green roof */
     else ytTower(x, z, w, d, h, { kind: h > 30 ? 5 : 1, shape: 'box', low: h < 30, fire: rnd() < 0.3 }); return; }
   const R = Math.min(w, d), far = clamp((-2230 - z) / 280, 0, 1); if (h <= 20) { ytTower(x, z, w, d, Math.max(12, Math.round(h * 1.4 / 4) * 4), { kind: pick([2, 3]), low: true }); return; }
-  const H = Math.round(Math.min(58 + 62 * smooth(far) + rand(-8, 22), R * 4.4) / 4) * 4, big = R > 27; ytTower(x, z, w, d, H, { kind: pick([0, 0, 1, 2, 3, 4, 4]), shape: big ? pick(['box', 'round', 'cut', 'step', 'slope', 'twin']) : pick(['box', 'box', 'round', 'cut', 'slope']), fire: rnd() < 0.24 });
+  const H = Math.round(Math.min(58 + 62 * smooth(far) + rand(-8, 22), R * 4.4) / 4) * 4, big = R > 27; ytTower(x, z, w, d, H, { kind: pick([0, 0, 1, 2, 3, 4, 4]), shape: big ? pick(['box', 'round', 'cut', 'step', 'slope', 'twin']) : pick(['box', 'box', 'round', 'cut', 'slope']), ...ydBurn(0.24, 0.62) });
 }
 /* what stands further in: the blocks up to the park, and over them the heads everybody knows, about where they are on the map */
 function ydSkyline() {
   fixedDice('ydsky', () => {
-    for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const x = YD.x + sd * (62 + i * 58 + rand(-5, 5)), z = -2592 - j * 66 + rand(-6, 6), w = rand(28, 40), d = rand(30, 42); if (x > -505 || x < -1290) continue; ytTower(x, z, w, d, Math.round((104 + j * 14 + rand(-16, 24)) / 4) * 4, { kind: pick([0, 1, 2, 3, 4, 4]), shape: pick(['box', 'round', 'cut', 'step', 'slope', 'twin']), fire: rnd() < 0.16 }); }
+    for (const sd of [-1, 1]) for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) { const x = YD.x + sd * (62 + i * 58 + rand(-5, 5)), z = -2592 - j * 66 + rand(-6, 6), w = rand(28, 40), d = rand(30, 42); if (x > -505 || x < -1290) continue; ytTower(x, z, w, d, Math.round((104 + j * 14 + rand(-16, 24)) / 4) * 4, { kind: pick([0, 1, 2, 3, 4, 4]), shape: pick(['box', 'round', 'cut', 'step', 'slope', 'twin']), ...ydBurn(0.16, 0.5) }); }
     for (let i = 0; i < 40; i++) ytBG(YD.x + rand(-430, 330), rand(-3060, -2890));
     ytTower(-992, -3212, 46, 46, 244, { kind: 4, shape: 'cut' }); /* 전경련회관 */
     ytTower(-1318, -3222, 52, 48, 284, { kind: 0, shape: 'slope' }); ytTower(-1262, -3262, 44, 44, 200, { kind: 0, shape: 'slope' }); ytTower(-1250, -3196, 42, 42, 184, { kind: 0, shape: 'slope', fire: true }); /* IFC */
     ytParc(-1500, -3152, 58, 332); ytParc(-1594, -3150, 54, 256); /* 파크원, the taller one nearer to IFC; behind them 더현대서울, low, its red masts through the roof */
     ytTower(-1545, -3268, 128, 150, 36, { kind: 1, low: true }); for (const a of [-1, 1]) for (let i = 0; i < 4; i++) addBox(-1545 + a * 40, 0, -3325 + i * 38, 1.6, 60, 1.6, mat('ytRedCol'), { collide: false });
     for (const s of [-1, 1]) ytTower(-1779 + s * 34, -3112, 44, 44, 134, { kind: 5, shape: 'cut' }); /* LG 트윈타워 */
+  });
+}
+/* and the city all round it, out to where the haze takes it: the rest of 여의도, 영등포 and 신길 over 샛강, 노량진 behind, 마포 along the other bank.
+   Walls and a roof each, drawn with the towers' own glass; nobody gets there, so no colliders (the jets' line in is kept low) */
+function ydCity() {
+  const X = -2750, taken = [...G.colliders.filter((c) => c.max.y - c.min.y > 6 && c.min.z < -1900).map((c) => [c.min.x, c.min.z, c.max.x, c.max.z]), [-1625, -3625, -1495, -3495]], jx = AS.x + 2.7, jz = AS.front + 19.5; let n = 0;
+  addMesh(new THREE.PlaneGeometry(9000, 9000, 1, 1).rotateX(-Math.PI / 2), mat('ydFarG', { color: 0x35332e, rough: 1 }), YD.x, -4.6, -2600, { cast: false });
+  fixedDice('ydcity', () => { for (let gx = X; gx < 1500; gx += 62) for (let gz = -1960; gz > -4350; gz -= 58) {
+    const x = gx + rand(-9, 9), z = gz + rand(-8, 8), a = rnd(), b = rnd(), c = rnd(), e = rnd(), f = rnd(), k = pick([0, 1, 1, 2, 3, 4, 5, 5]), u = ydOff(x, z), far = Math.hypot(x - AS.x, z - AS.front); if (far > 2800) continue;
+    if (u > -55 && u < 985 || u > 1250 || z > -2240 && x < -200 || ydLineD(YD.ch, x, z) < 78 || giRoadDist(x, z) < 75) continue; if (Math.abs(x - YD.x) < 50 && z > -3500 || Math.abs(z + 2530) < 34 && x > -1340 && x < -460 || z < -2875 && z > -3075 && x > -1320 && x < -520) continue;
+    const slab = a < 0.52, w = slab ? (b < 0.5 ? 44 : 15) : lerp(18, 38, b), d = slab ? (b < 0.5 ? 14 : 42) : lerp(18, 36, c), in_ = u < 0 && x < -400 && z > -3450; let h = slab ? lerp(44, 78, c) : e < 0.14 ? lerp(84, 128, c) : e < 0.5 ? lerp(26, 52, c) : lerp(12, 26, c); if (in_) h = Math.max(h, lerp(30, 62, e));
+    const s = Math.abs((x - jx) * 0.835 + (z - jz) * 0.55); if (s < 150) h = Math.min(h, 58); if (taken.some((q) => x + w / 2 + 7 > q[0] && x - w / 2 - 7 < q[2] && z + d / 2 + 7 > q[1] && z - d / 2 - 7 < q[3])) continue;
+    const burn = f < 0.3 && h > 40, m = n++ % 40, id = (slab ? pick([1, 1, 5]) : k) + 6 * (m - m % 4 + (burn ? 3 : m % 3)); ytPrism(x, z, -5, ytPlan(w, d, 0), Math.round(h / 4) * 4, id); if (burn) YTW.far.push([x, Math.min(h, ytFireY(id) + 6), z + d / 2 + 1, w]);
+  }
+  /* 마포 and 성산, up and down the other bank from what already stands there, in front of the hills */ for (const sd of [-1, 1]) for (let w0 = 650; w0 < 2300; w0 += 46) for (let r = 0; r < 4; r++) { const p = ydRv(-798 - r * 60 + rand(-9, 9), -2556 + sd * (w0 + rand(-9, 9))), a = rnd(), b = rnd(), c = rnd(), m = n++ % 40, burn = c < 0.26; if (Math.hypot(p.x - AS.x, p.z - AS.front) > 2800 || b < 0.12) continue; const id = pick([0, 3, 4, 0, 5]) + 6 * (m - m % 4 + (burn ? 3 : m % 3)); ytPrism(p.x, p.z, -5, a < 0.55 ? ytPlan(40, 15, 0) : ytPlan(22, 24, 0), Math.round((r * 9 + lerp(28, 74, b)) / 4) * 4, id); if (burn) YTW.far.push([p.x, Math.min(40, ytFireY(id)), p.z + 9, 24]); }
   });
 }
 const ytBG = (x, z) => { if (Math.abs(x - YD.x) > 30) bareTree(x, z, rand(1.2, 1.7)); }; /* 여의도공원 */
@@ -95,7 +112,7 @@ function buildGukhoe() {
   for (const [d, sd] of GI.amb5) { if (d > b0 - 14) continue; const a = giAt(d - 5, sd * 16.4), b = giAt(d - 8.5, sd * 18.6), q = giAt(d - 4, sd * 16.4), ry = Math.atan2(q.x - a.x, q.z - a.z); carProp(a.x, a.z, ry + 0.3 * sd, 0x4a5560, true); carProp(b.x, b.z, ry - 0.2 * sd, 0x6a2a2a, true, true); }
   /* the water */
   { const c = YD.ch; for (let i = 0; i < c.length - 1; i++) { const [ax, az] = c[i], [bx, bz] = c[i + 1], l = Math.hypot(bx - ax, bz - az); const w = waterPlane((ax + bx) / 2, (az + bz) / 2, 46, l + 14, -2.2 - (i % 2) * 0.01, 0x34464e, false); w.rotation.y = Math.atan2(bx - ax, bz - az); } }
-  { const w = waterPlane(0, 0, 760, 1500, -3, 0x34464e, false); w.position.set(YD.sp[0] + YDR.nx * 372, -3, YD.sp[1] + YDR.nz * 372); w.rotation.y = Math.atan2(YD.shore[1][0] - YD.shore[0][0], YD.shore[1][1] - YD.shore[0][1]); }
+  { const w = waterPlane(0, 0, 760, 3500, -3, 0x34464e, false); /* on past 여의도 to where it is lost in the haze */ w.position.set(YD.sp[0] + YDR.nx * 372 - 559, -3, YD.sp[1] + YDR.nz * 372 - 829); w.rotation.y = Math.atan2(YD.shore[1][0] - YD.shore[0][0], YD.shore[1][1] - YD.shore[0][1]); }
   /* the look-out on the 한강: the promenade behind the grounds, its rail, a lamp or two; and the far bank */
   { const a = -Math.atan2(-YDR.nz, -YDR.nx), put = (x, z, w, h, d, m, y, o) => { const p = ydRv(x, z); return addBox(p.x, y, p.z, w, h, d, m, { rotY: a, collide: false, ...o }); }; put(-221, -2556, 20, 0.07, 260, con, -0.02, { tile: 4, cast: false }); for (const y of [0.42, 0.76, 1.12]) put(-231.7, -2556, y > 1 ? 0.12 : 0.05, y > 1 ? 0.07 : 0.05, 260, MT.metal(), y); put(-231.7, -2556, 0.5, 0.18, 260, MT.concrete(), 0, { tile: 2 });
     const n = 108, q = new THREE.InstancedMesh(new THREE.BoxGeometry(0.09, 1.1, 0.09), MT.metal(), n), M = new THREE.Matrix4(); for (let i = 0; i < n; i++) { const p = ydRv(-231.7, -2686 + i * 2.4); q.setMatrixAt(i, M.makeRotationY(a).setPosition(p.x, 0.6, p.z)); } q.frustumCulled = false; G.world.add(q); for (let i = 0; i < 7; i++) put(-213, -2668 + i * 36, 0.25, 9, 0.25, MT.metal(), 0); 
@@ -103,6 +120,6 @@ function buildGukhoe() {
   /* boards on the way in */
   for (const [s, t, sub] of [[2060, '당산 · 여의도', '여의도 1km'], [2352, '여의2교', '샛강'], [2640, '여의도', '국회의사당 · 63빌딩'], [2880, '← 국회의사당', '의사당대로 · KBS →']]) { const d = s - CPX, p = giAt(d, 17.6), q = giAt(d - 5, 17.6), ry = Math.atan2(q.x - p.x, q.z - p.z); addBox(p.x, 0, p.z, 0.3, 5.2, 0.3, MT.metal(), { collide: false }); signBoard(p.x, 5.4, p.z, t, { w: 6, bg: t === '여의2교' ? '#1e3a5a' : '#1e6a3c', sub, ry }); }
   buildAssembly(); asGrounds(); asScorched(); rfBuild(); ydSkyline();
-  hg63('charred', { x: -1560, z: -3560, /* on its true bearing from the gate (it stands 900 m further off), clear of 파크원 */ yaw: -2.29, metal: 0.2 });
+  hg63('charred', { x: -1560, z: -3560, /* on its true bearing from the gate (it stands 900 m further off), clear of 파크원 */ yaw: -2.29, metal: 0.2 }); ydCity(); rfCity();
   giTunnel();
 }
