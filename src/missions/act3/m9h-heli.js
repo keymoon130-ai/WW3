@@ -249,7 +249,7 @@ async function ghFlight(S) {
   S.tween(2.4, (k) => { H.spin = 0.42 * (1 - k) * (1 - k); eng.set(0.42 * (1 - k)); }, (k) => k).then(() => { eng.stop(); H.spin = 0; });
   await S.wait(1.5); ghWreckSmoke(BR); G.gsAshore = true;
   /* what is behind us now is not drawn any more */
-  if (G.ghFar) { G.world.remove(G.ghFar.g); for (const c of G.ghFar.sm.slice(0, 6)) { for (const q of [...c.parts, ...c.flames]) G.world.remove(q.s); const i = G.gsSmokes.indexOf(c); if (i >= 0) G.gsSmokes.splice(i, 1); } }
+  if (G.ghFar) { G.world.remove(G.ghFar.g); for (const c of G.ghFar.sm.slice(0, 6)) { const i = G.gsSmokes.indexOf(c); if (i >= 0) G.gsSmokes.splice(i, 1); } }
   S.later(1.3, () => S.sayBg('레예스 상병', '…하사님! …하사님!', { dur: 1.7 })); S.later(3.6, () => S.sayBg('레예스 상병', '콜 하사님! 정신 차리십시오! 불붙었습니다!', { dur: 2.3 })); S.later(6.0, () => S.sayBg('로페즈 중위', '다 살았나? 나가! 나가! 방파제까지 뛰어!', { dur: 2.2 }));
   /* out of the left door, one after another: Reyes off the sill, Lopez over the seat, us, then the other two */
   gsSq(S, GH.x - 1, GH.z - 5); for (const q of men) { const a = S.sq[q.key]; a.m.root.visible = false; a.hold = true; a.noShoot = true; }
@@ -272,7 +272,7 @@ function ghUnload(S, h) {
 }
 { const B = MISSIONS.find((m) => m.id === 'm9b');
   defMission(Object.assign({}, B, {
-    warm(W) { B.warm(W); GB_SHOPS.forEach((q, k) => W.mat(gbShopMat(k))); W.tex(gbGutTex()); },
+    warm(W) { B.warm(W); W.mat(gbBurnMat(), MT.burnt(), gbGutMat()); { const q = new THREE.InstancedMesh(boxGeo(0.1, 0.1, 0.1), gsWallPlain('brick'), 1); q.setMatrixAt(0, new THREE.Matrix4()); q.setColorAt(0, new THREE.Color(1, 1, 1)); q.castShadow = q.receiveShadow = true; q.frustumCulled = false; W.obj(q); } /* a wall in pieces, each its own colour */ GB_SHOPS.forEach((q, k) => W.mat(gbShopMat(k))); W.tex(gbGutTex()); },
     id: 'm9h', foe: 'ru', foeText: '러시아 태평양함대 해군보병', desc: '블랙호크를 타고 불타는 고성 해안으로 들어갑니다.', cardAt: null,
     landed: ghWreck, /* a restart on the beach finds the helicopter where the boat stands in m9b */
     build(S) { G.gbTall = GS_WALLS.find((w) => !w.startsWith('brick')) || GS_WALLS[0]; G.gbWide = 8; try { B.build(S); } finally { G.gbTall = null; G.gbWide = 0; } G.ghAir = null; G.ghFar = null;

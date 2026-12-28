@@ -61,9 +61,11 @@ float stN(vec3 x) { vec3 i = floor(x), f = fract(x); f = f * f * (3.0 - 2.0 * f)
   float up = max(0.62, smoothstep(0.35, 1.7, vSt.y + (a - 0.5) * 1.6)); vec3 c = mix(mix(paint, rust, smoothstep(0.42, 0.62, a + (b - 0.5) * 0.5)), soot, clamp(up * 0.8 + (streak - 0.5) * 0.7, 0.0, 0.96));
   c = mix(c, vec3(0.2, 0.19, 0.18), smoothstep(0.7, 0.95, vSn.y) * smoothstep(0.45, 0.75, b * 0.6 + a * 0.4) * 0.6); diffuseColor.rgb = c * (0.75 + b * 0.5); }`); }, 'gbSoot');
 }
+function gbGutMat() { return MATS.gbGut || (MATS.gbGut = new THREE.MeshStandardMaterial({ map: gbGutTex(), roughness: 1 })); }
+function gbBurnMat() { return MATS.gbBurn || (MATS.gbBurn = gbSoot(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.96, metalness: 0.08 }))); } /* made ready behind the loading screen (m9h's warm) */
 /* burnt right through: the paint gone to soot, its own shading left on it, fire in the hatches, its oil smoke going away north */
 function gbBurn(m, h, o = {}) {
-  const bm = MATS.gbBurn || (MATS.gbBurn = gbSoot(new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.96, metalness: 0.08 }))), b2 = MT.burnt(); m.root.traverse((q) => { if (!q.isMesh) return; if (q.material.transparent) q.visible = false; else q.material = q.geometry.attributes.color ? bm : b2; });
+  const bm = gbBurnMat(), b2 = MT.burnt(); m.root.traverse((q) => { if (!q.isMesh) return; if (q.material.transparent) q.visible = false; else q.material = q.geometry.attributes.color ? bm : b2; });
   /* nothing on it will move again: one mesh for the painted steel, one for the rest */
   { const r = m.root, inv = new THREE.Matrix4(), by = [[bm, []], [b2, []]], rm = []; r.updateMatrixWorld(true); inv.copy(r.matrixWorld).invert(); const walk = (q) => { if (!q.visible) return; if (q.isLOD) { rm.push(q); if (q.levels[0]) walk(q.levels[0].object); return; } if (q.isMesh) { rm.push(q); const g = q.geometry.index ? q.geometry.toNonIndexed() : q.geometry.clone(); g.applyMatrix4(q.matrixWorld).applyMatrix4(inv); by[q.material === bm ? 0 : 1][1].push(g); } for (const c of q.children) walk(c); }; walk(r);
     for (const q of rm) { if (q.isLOD) q.visible = false; else q.geometry = GB.none || (GB.none = new THREE.BufferGeometry()); } r.traverse((q) => { if (q.isMesh) q.visible = false; });
@@ -97,8 +99,7 @@ function gbFront() {
   if (cor) { const b = cor, y0 = b.y + (b.top - b.y > 8 ? 3.75 : 3.4), H = b.top - y0, nx = Math.max(5, (gsFrontGone(b, y0 - 0.2), Math.round(b.w / 0.95))), ny = Math.max(3, Math.round(H / 0.8)), cw = b.w / nx, ch = H / ny, C = [], z = b.z1 + 0.2;
     const win = (i, j) => i % 3 === 1 && (j % 4 === 1 || j % 4 === 2) && j < ny - 1; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if (!win(i, j)) C.push({ p: v3(b.x0 + (i + 0.5) * cw, y0 + (j + 0.5) * ch, z), i, j });
     F.wall = gbBits(boxGeo(cw * 1.002, ch * 1.002, 0.36, 3), gsWallPlain(b.wk), C.map((c) => (c.c = 0xffffff, c)), { r: 0.2, dirty: [0.4, 0.37, 0.33].map((v) => v * rand(0.95, 1.05)) }); Object.assign(F, { nx, ny, y0, H, z });
-    const T = gbGutTex();
-    const q = new THREE.Mesh(new THREE.PlaneGeometry(b.w - 0.06, H), new THREE.MeshStandardMaterial({ map: T, roughness: 1 })); q.position.set(b.x, y0 + H / 2, b.z1 + 0.055); G.world.add(q);
+    const q = new THREE.Mesh(new THREE.PlaneGeometry(b.w - 0.06, H), gbGutMat()); q.position.set(b.x, y0 + H / 2, b.z1 + 0.055); G.world.add(q);
     const gl = new THREE.InstancedMesh(new THREE.PlaneGeometry(cw, ch), mat('gbGlass', { color: 0x1c262c, rough: 0.15, metal: 0.4 }), nx * ny), M = new THREE.Matrix4(); let n = 0; for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) if (win(i, j)) gl.setMatrixAt(n++, M.makeTranslation(b.x0 + (i + 0.5) * cw, y0 + (j + 0.5) * ch, z + 0.05)); gl.count = n; gl.frustumCulled = false; G.world.add(gl); F.glass = gl; }
   /* a round lands on the row at p */
   F.hit = (p, big = 1) => { if (F.cope) F.cope.L.forEach((b, i) => { if (!b.v && Math.abs(b.p.x - p.x) < 0.75 * big && Math.abs(b.p.z - p.z) < 2 && p.y > b.p.y - 1.6) F.cope.hit(i, v3(rand(-2.5, 1), rand(1.5, 5), rand(-1.5, 4.5))); }); for (const s of F.signs) if (!s.hit && Math.abs(s.x - p.x) < s.w * 0.4 && Math.abs(s.z - p.z) < 3) { s.hit = true; gbSign(s); } };

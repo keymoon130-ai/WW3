@@ -35,6 +35,14 @@ function airKit(par) {
 function airRod(add, r, m, a, b, s = 12) { const d = b.clone().sub(a), c = add(new THREE.CylinderGeometry(r, r, d.length(), s), m); c.position.copy(a).addScaledVector(d, 0.5); c.quaternion.setFromUnitVectors(v3(0, 1, 0), d.normalize()); return c; }
 /* everything under g into one mesh per material (panes and markings too); the painted parts take their place on the paint's side picture:
    uvAt(point, lies flat) → [u, v] */
+/* the plain-coloured parts of a finished model in one mesh, each vertex keeping its own colour, gloss and metal (solJoin): it looks the
+   same and is one draw (and one in the shadow pass) in place of a dozen. Not for a model that is baked again into something else (a
+   ship's deck, the static map), nor one whose materials are looked through afterwards (the craft we ride): both would lose the colours */
+function plainJoin(g) {
+  if (G.wsNoMerge) return g; for (const sh of [true, false]) { const L = g.children.filter((o) => o.isMesh && o.visible && !o.userData.nomerge && !o.children.length && o.castShadow === sh && solIsPlain(o.material) && !o.material.flatShading && !o.material.polygonOffset); if (L.length < 2) continue;
+    for (const o of L) { o.updateMatrix(); g.remove(o); } const me = new THREE.Mesh(solJoin(L.map((o) => [o, 0, o.matrix]), true, false), solPlain(false)); me.castShadow = sh; me.receiveShadow = true; me.userData.merged = true; g.add(me); }
+  return g;
+}
 function airBake(g, paint, uvAt, shadow) {
   g.updateMatrixWorld(true); const inv = g.matrixWorld.clone().invert(), L = []; g.traverse((o) => { if (o.isMesh) L.push(o); });
   for (const o of L) { if (o.parent === g) continue; const m4 = inv.clone().multiply(o.matrixWorld); o.parent.remove(o); m4.decompose(o.position, o.quaternion, o.scale); g.add(o); }

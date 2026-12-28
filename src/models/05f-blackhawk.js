@@ -85,7 +85,7 @@ function bhBuild(liv, men = 'full') {
 }
 /* the same aircraft from far off: the outline only, five draws instead of twenty-six. A flight of twenty costs what four did */
 const BH_FAR = 120;
-function bhFar(liv, T) {
+function bhFar(liv, T, join) { /* join: flown past, never ridden or baked into a deck */
   const body = new THREE.Group(), rotor = new THREE.Group(), tail = new THREE.Group(), PT_ = bhPaint(liv), dk = mat('hindDk', { color: 0x17191a, rough: 0.8, metal: 0.2 }), bl = mat('hindBlade', { color: 0x2a2d2b, rough: 0.6, metal: 0.25 }), { add, box, cyl } = airKit(body);
   const S = airSkin(BH_HULL, 1), sh = airShell(S, bhWindows(S, 1).map((w) => w[0]), { rs: 24, sink: 0.03 }); add(sh.skin, PT_); for (const g of sh.panes) add(g, dk);
   add(hindLoft([[-2.35, 1.1, 0.12, 0.98, 2.6], [-1.0, 1.38, 1.24, 1.12, 3.2], [0.8, 1.36, 1.3, 1.14, 3.2], [3.4, 0.74, 0.84, 0.92, 2.6], [6.4, 0.18, 0.2, 0.7, 2]], { rs: 14, sub: 1 }), PT_);
@@ -93,7 +93,7 @@ function bhFar(liv, T) {
     box(0.5, 0.2, 1.6, PT_, s * 1.24, -0.72, -1.65); cyl(0.335, 0.335, 0.24, dk, s * 1.5, -1.315, -1.66, 0, 0, Math.PI / 2, 12); box(0.1, 0.6, 0.1, dk, s * 1.36, -1.0, -1.5); box(2.05, 0.12, 0.98, PT_, s * 1.1, 0.5, 9.45, 0.2); }
   add(plateZY([[8.15, 0.5], [9.75, 2.6], [10.6, 2.6], [9.9, 0.5]], 0.28), PT_); cyl(0.15, 0.19, 0.7, dk, 0, 2.0, 0, 0, 0, 0, 8); airRod(add, 0.05, dk, v3(0, 0.02, 7.1), v3(0, -1.3, 7.62), 6); cyl(0.2, 0.2, 0.14, dk, 0, -1.45, 7.64, 0, 0, Math.PI / 2, 10);
   for (let i = 0; i < 4; i++) { const q = new THREE.Group(); q.rotation.y = i * TAU / 4; rotor.add(q); const Q = airKit(q); Q.box(0.2, 0.12, 1.2, bl, 0, 0, 0.7); for (let j = 0; j < 4; j++) Q.box(0.52, 0.045, 1.6, bl, 0.03, -0.015 - j * j * 0.022, 2.0 + j * 1.585, 0.003 + j * 0.026); Q.box(0.5, 0.043, 0.63, bl, 0.08, -0.3, 7.82, 0.1, 0.3); const t = new THREE.Group(); t.rotation.x = i * TAU / 4 + 0.4; tail.add(t); airKit(t).box(0.05, 1.6, 0.24, bl, 0, 0.88, 0); }
-  for (const [k, g] of [['body', body], ['rotor', rotor], ['tail', tail]]) { airBake(g, PT_, bhUV, k === 'body'); const near = new THREE.Group(), L = new THREE.LOD(); for (const c of T[k].children.slice()) near.add(c); L.addLevel(near, 0); L.addLevel(g, BH_FAR); T[k].add(L); }
+  for (const [k, g] of [['body', body], ['rotor', rotor], ['tail', tail]]) { airBake(g, PT_, bhUV, k === 'body'); const near = new THREE.Group(), L = new THREE.LOD(); for (const c of T[k].children.slice()) near.add(c); if (join) { plainJoin(near); plainJoin(g); } L.addLevel(near, 0); L.addLevel(g, BH_FAR); T[k].add(L); }
   return T;
 }
 const bhUV = (q, top) => [(q.z + 5) / 16, ((top ? 0.1 + Math.abs(q.x) * 0.7 : q.y + Math.max(0, 0.6 - Math.abs(q.x)) * 0.2) + 1.2) / 4.5];
@@ -102,6 +102,6 @@ function bhRide(m) { m.root.scale.setScalar(1.5); for (const k of ['body', 'roto
 /* men: 'full' (crew and a squad on the seats), 'crew' (the squad is ours, or has got off), 'none' (parked) */
 function makeBlackHawkMesh(liv = 'us', men = 'full') {
   if (G.wsNoMerge) return bhBuild(liv, men);
-  const key = liv + men, T = BHAWK[key] || (BHAWK[key] = bhFar(liv, bhBuild(liv, men))), root = T.root.clone(true), at = (k) => root.children[T.root.children.indexOf(T[k])];
+  const key = liv + men, T = BHAWK[key] || (BHAWK[key] = bhFar(liv, bhBuild(liv, men), men === 'full')), root = T.root.clone(true), at = (k) => root.children[T.root.children.indexOf(T[k])];
   return { root, body: at('body'), rotor: at('rotor'), tail: at('tail'), disc: at('disc'), size: [1.4, 1.5, 5] };
 }

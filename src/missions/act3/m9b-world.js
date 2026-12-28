@@ -94,7 +94,14 @@ function gsSign(name, col, w, h) {
   const light = col === '#ffffff' || col === '#f2e6c8' || col === '#e0a020'; const key = 'gssign' + name;
   if (!GS_TX[key]) GS_TX[key] = canvasTex(512, 112, (c, cw, ch) => { c.fillStyle = col; c.fillRect(0, 0, cw, ch); c.fillStyle = light ? 'rgba(0,0,0,.25)' : 'rgba(255,255,255,.85)'; c.fillRect(0, 0, cw, 5); c.fillRect(0, ch - 5, cw, 5);
     c.font = signFont(70); c.textAlign = 'center'; c.textBaseline = 'middle'; const s = Math.min(1, 470 / c.measureText(name).width); c.save(); c.translate(cw / 2, ch / 2 + 3); c.scale(s, 1); c.fillStyle = light ? '#b01818' : '#ffffff'; c.fillText(name, 0, 0); c.restore(); });
-  return new THREE.MeshStandardMaterial({ map: GS_TX[key], emissive: 0xffffff, emissiveMap: GS_TX[key], emissiveIntensity: 0.18, roughness: 0.6 });
+  const m = new THREE.MeshStandardMaterial({ map: GS_TX[key], emissive: 0xffffff, emissiveMap: GS_TX[key], emissiveIntensity: 0.18, roughness: 0.6 }); m.userData.gsSign = true; return m;
+}
+/* the shop signs of the whole town on one sheet and in one mesh (each was a picture, a material and a draw of its own); run once the town stands */
+function gsSignSheet() {
+  if (G.wsNoMerge) return; const L = G.world.children.filter((o) => o.isMesh && o.material.userData.gsSign); if (L.length < 2) return; const T = [...new Set(L.map((o) => o.material.map))], w = 512, h = 112, R = Math.ceil(T.length / 4);
+  const sheet = canvasTex(w * 4, h * R, (c) => { T.forEach((t, i) => c.drawImage(t.image, (i % 4) * w, Math.floor(i / 4) * h)); }), geos = [];
+  for (const o of L) { const i = T.indexOf(o.material.map), g = o.geometry.toNonIndexed(), u = g.attributes.uv; for (let k = 0; k < u.count; k++) u.setXY(k, ((i % 4) * w + 1 + u.getX(k) * (w - 2)) / (w * 4), 1 - (Math.floor(i / 4) * h + 1 + (1 - u.getY(k)) * (h - 2)) / (h * R)); o.updateMatrix(); g.clearGroups(); g.applyMatrix4(o.matrix); geos.push(g); G.world.remove(o); }
+  const me = new THREE.Mesh(concatGeos(geos), new THREE.MeshStandardMaterial({ map: sheet, emissive: 0xffffff, emissiveMap: sheet, emissiveIntensity: 0.18, roughness: 0.6 })); G.world.add(me);
 }
 /* ---------------- one house: body, the flat green roof with its parapet and clutter, or a blue tin roof ---------------- */
 function gsHouse(x0, z0, x1, z1, o = {}) {
@@ -259,6 +266,7 @@ function gsBoat(x, z, rot, afloat) {
   const wh = new THREE.Mesh(boxGeo(2.2, 2, 2.4), white); wh.position.set(0, 2.6, 1.6); g.add(wh); const win = new THREE.Mesh(boxGeo(2.25, 0.5, 1.8), MT.glass()); win.position.set(0, 3.1, 1.4); g.add(win);
   const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 5, 6), white); mast.position.set(0, 4.4, -0.8); g.add(mast);
   for (let i = 0; i < 5; i++) { const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.2, 6, 5), mat('gssquidlamp', { color: 0xfff6d8, emissive: 0xfff0c0, ei: 0.2 })); lamp.position.set(0, 3.6, -3.5 + i * 0.8); g.add(lamp); } // the squid boats' lamp string
+  { const cast = new Set(g.children.filter((o) => o.castShadow).map((o) => o.material)); mergeLocal(g); for (const o of g.children) o.castShadow = cast.has(o.material); plainJoin(g); }
   if (afloat) { let t = rand(0, 9); G.updaters.push((dt) => { t += dt; g.position.y = -0.4 + Math.sin(t * 0.9) * 0.12; g.rotation.z = Math.sin(t * 0.7) * 0.05; if (G.mode !== 'play' && G.mode !== 'pause') return true; }); }
   else addCollider(x - 2.4, g.position.y, z - 4.8, x + 2.4, g.position.y + 1.8, z + 4.8);
 }
@@ -290,7 +298,7 @@ function gsViaduct() {
   const pier = (x, parent) => { const g = new THREE.Group(); g.position.set(x, 0, Z); (parent || G.staticRoot).add(g); const gy = G.groundAt(x, Z) - 0.5, H = D - 2.05 - gy;
     for (const zz of [-4, 4]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.15, H, 14), conc); c.position.set(0, gy + H / 2, zz); c.castShadow = true; g.add(c); }
     const cap = new THREE.Mesh(boxGeo(2.6, 1.6, 19, 3), conc); cap.position.set(0, D - 2.85, 0); cap.castShadow = true; g.add(cap); return g; };
-  for (let x = GS.vx0; x < GS.vx1; x += GS.span) { const xb = x + GS.span; if (x === GS.cutA || x === GS.pier0) { spans[x] = span(x, xb, G.world); continue; } span(x, xb); }
+  for (let x = GS.vx0; x < GS.vx1; x += GS.span) { const xb = x + GS.span; if (x === GS.cutA || x === GS.pier0) { mergeLocal(spans[x] = span(x, xb, G.world)); continue; } span(x, xb); }
   for (let x = GS.vx0 + GS.span; x < GS.vx1; x += GS.span) { if (x === GS.pier0) { G.gsPier = pier(x, G.world); continue; } pier(x);
     for (const zz of [-4, 4]) addCollider(x - 1, G.groundAt(x, Z) - 1, Z + zz - 1, x + 1, D - 2, Z + zz + 1); G.covers.push(v3(x, 0, Z + 6), v3(x, 0, Z - 6)); }
   for (const zz of [-4, 4]) G.gsPierCols = (G.gsPierCols || []).concat([addCollider(GS.pier0 - 1, G.groundAt(GS.pier0, Z) - 1, Z + zz - 1, GS.pier0 + 1, D - 2, Z + zz + 1)]);
@@ -311,21 +319,39 @@ function gsViaduct() {
 }
 /* ---------------- the hills, the forest on them, the smoke of the war beyond ---------------- */
 const GS_SM = {};
+/* every puff and flame of every column in one draw (it was a sprite each: some two hundred draws over the town). They are laid down far to near, as
+   the sprites were; the blend is premultiplied, so a puff covers what is behind it and a flame only adds its light */
+function gsSmokeBatch() {
+  if (GS_SM.me && GS_SM.me.parent === G.world) return GS_SM.me; const CAP = 900, geo = new THREE.InstancedBufferGeometry(), q = new THREE.PlaneGeometry(1, 1), at = (k, z) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(CAP * z), z).setUsage(THREE.DynamicDrawUsage); geo.setAttribute(k, a); return a; };
+  geo.index = q.index; geo.setAttribute('position', q.attributes.position); geo.setAttribute('uv', q.attributes.uv); geo.setAttribute('normal', q.attributes.normal); const A = { p: at('iP', 3), s: at('iS', 4), c: at('iC', 4) }; geo.instanceCount = 0;
+  const m = new THREE.MeshBasicMaterial({ map: GS_SM.t, transparent: true, depthWrite: false, fog: false, premultipliedAlpha: true });
+  m.onBeforeCompile = (sh) => { sh.uniforms.tFire = { value: GS_SM.f };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 iP; attribute vec4 iS, iC; varying vec4 vC; varying float vF;').replace('#include <project_vertex>', 'vec4 mvPosition = modelViewMatrix * vec4(iP, 1.0); vec2 qq = position.xy * iS.xy; float sc = cos(iS.z), ss = sin(iS.z); mvPosition.xy += vec2(sc * qq.x - ss * qq.y, ss * qq.x + sc * qq.y); gl_Position = projectionMatrix * mvPosition; vC = iC; vF = iS.w;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tFire; varying vec4 vC; varying float vF;').replace('#include <map_fragment>', 'diffuseColor *= (vF > 0.5 ? texture2D(tFire, vMapUv) : texture2D(map, vMapUv)) * vC;').replace('#include <premultiplied_alpha_fragment>', '#include <premultiplied_alpha_fragment>\ngl_FragColor.a *= 1.0 - vF;'); };
+  m.customProgramCacheKey = () => 'gssmoke'; const me = new THREE.Mesh(geo, m); me.frustumCulled = false; me.renderOrder = 2; me.userData.A = A; me.userData.shSkip = true; me.userData.CAP = CAP; G.world.add(me); (G.noAO ||= []).push(me); return GS_SM.me = me;
+}
+function gsSmokeDraw() {
+  const me = gsSmokeBatch(), { p, s, c } = me.userData.A, L = GS_SM.L ||= [], e = camera.matrixWorldInverse.elements; L.length = 0;
+  for (const C of G.gsSmokes) for (const K of [C.parts, C.flames]) for (const { s: q } of K) if (q.op > 0.002) { q.d = e[2] * q.position.x + e[6] * q.position.y + e[10] * q.position.z; L.push(q); }
+  L.sort((a, b) => a.d - b.d); const n = Math.min(L.length, me.userData.CAP);
+  for (let i = 0; i < n; i++) { const q = L[i], j = i * 4; p.array[i * 3] = q.position.x; p.array[i * 3 + 1] = q.position.y; p.array[i * 3 + 2] = q.position.z; s.array[j] = q.scale.x; s.array[j + 1] = q.scale.y; s.array[j + 2] = q.rot; s.array[j + 3] = q.fire || 0; c.array[j] = q.color.r; c.array[j + 1] = q.color.g; c.array[j + 2] = q.color.b; c.array[j + 3] = Math.min(1, q.op); }
+  me.geometry.instanceCount = n; p.needsUpdate = s.needsUpdate = c.needsUpdate = true;
+}
 function gsSmoke(x, y, z, o = {}) {
   if (!GS_SM.t) { GS_SM.t = canvasTex(128, 128, (c, w, h) => { for (let i = 0; i < 14; i++) { const px = rand(34, 94), py = rand(34, 94), r = rand(18, 34), g = c.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.6, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); } });
     GS_SM.f = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(32, 36, 0, 32, 36, 30); g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(0.35, 'rgba(255,160,50,.9)'); g.addColorStop(0.7, 'rgba(220,60,10,.45)'); g.addColorStop(1, 'rgba(120,20,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }); }
   const n = o.n ?? 16, H = o.h ?? 260, W = o.w ?? 24, sp = o.speed ?? 8, fogC = new THREE.Color(G.env.fog), wd = v3(-1, 0, -0.3).normalize(), col = { parts: [], flames: [] };
-  for (let i = 0; i < n; i++) { const m = new THREE.SpriteMaterial({ map: GS_SM.t, color: 0x222222, transparent: true, depthWrite: false, fog: false, rotation: rand(0, TAU) }); const s = new THREE.Sprite(m); s.renderOrder = 2; G.world.add(s); (G.noAO ||= []).push(s); col.parts.push({ s, p0: i / n, j: v3(rand(-1, 1), 0, rand(-1, 1)), sp: rand(-0.04, 0.04) }); }
-  if (o.fire !== false) for (let i = 0; i < Math.min(4, o.flames ?? 3); i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GS_SM.f, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })); G.world.add(s); (G.noAO ||= []).push(s); col.flames.push({ s, ox: rand(-W * 0.4, W * 0.4), oz: rand(-W * 0.4, W * 0.4), ph: rand(0, 10), k: rand(0.5, 1.1) }); }
+  for (let i = 0; i < n; i++) { const s = { position: v3(), scale: v3(1, 1, 1), rot: rand(0, TAU), color: new THREE.Color(), op: 0 }; col.parts.push({ s, p0: i / n, j: v3(rand(-1, 1), 0, rand(-1, 1)), sp: rand(-0.04, 0.04) }); }
+  if (o.fire !== false) for (let i = 0; i < Math.min(4, o.flames ?? 3); i++) { const s = { position: v3(), scale: v3(1, 1, 1), rot: 0, color: new THREE.Color(1, 1, 1), op: 0, fire: 1 }; col.flames.push({ s, ox: rand(-W * 0.4, W * 0.4), oz: rand(-W * 0.4, W * 0.4), ph: rand(0, 10), k: rand(0.5, 1.1) }); }
   const lo = new THREE.Color(0.32, 0.1, 0.02), mid = new THREE.Color(0.009, 0.008, 0.007), hi = new THREE.Color(0.035, 0.035, 0.037), tmp = new THREE.Color();
   col.update = (t) => {
     for (const q of col.parts) { const p = (q.p0 + t * sp / H) % 1, hgt = p * H, drift = Math.pow(p, 1.6) * H * (o.lean ?? 0.5), sz = W * (0.7 + p * 3.4);
-      q.s.position.set(x + wd.x * drift + q.j.x * W * 0.25 * (1 + p * 2), y + hgt, z + wd.z * drift + q.j.z * W * 0.25 * (1 + p * 2)); q.s.scale.setScalar(sz); q.s.material.rotation += q.sp * 0.016;
-      if (p < 0.1) tmp.copy(lo).lerp(mid, p / 0.1); else tmp.copy(mid).lerp(hi, (p - 0.1) / 0.9); tmp.lerp(fogC, 0.03 + p * p * 0.2); q.s.material.color.copy(tmp);
-      q.s.material.opacity = Math.min(1, p / 0.04) * Math.pow(1 - p, 0.8) * (o.alpha ?? 0.92) * (col.k ?? 1); }
-    for (const f of col.flames) { const fl = 0.75 + 0.25 * Math.sin(t * 9 + f.ph) * Math.sin(t * 5.3 + f.ph * 2); f.s.position.set(x + f.ox, y + W * 0.25 * f.k * fl, z + f.oz); f.s.scale.set(W * 0.7 * f.k * fl, W * 0.95 * f.k * fl, 1); f.s.material.opacity = 0.75 * fl * (col.k ?? 1); } };
-  if (!G.gsSmokes || G.gsSmokes.token !== G.token) { G.gsSmokes = []; G.gsSmokes.token = G.token; let t = 0; G.updaters.push((dt) => { if (G.mode !== 'play' && G.mode !== 'pause') return true; t += dt; for (const c of G.gsSmokes) c.update(t); }); }
-  G.gsSmokes.push(col); col.update(0); return col;
+      q.s.position.set(x + wd.x * drift + q.j.x * W * 0.25 * (1 + p * 2), y + hgt, z + wd.z * drift + q.j.z * W * 0.25 * (1 + p * 2)); q.s.scale.setScalar(sz); q.s.rot += q.sp * 0.016;
+      if (p < 0.1) tmp.copy(lo).lerp(mid, p / 0.1); else tmp.copy(mid).lerp(hi, (p - 0.1) / 0.9); tmp.lerp(fogC, 0.03 + p * p * 0.2); q.s.color.copy(tmp);
+      q.s.op = Math.min(1, p / 0.04) * Math.pow(1 - p, 0.8) * (o.alpha ?? 0.92) * (col.k ?? 1); }
+    for (const f of col.flames) { const fl = 0.75 + 0.25 * Math.sin(t * 9 + f.ph) * Math.sin(t * 5.3 + f.ph * 2); f.s.position.set(x + f.ox, y + W * 0.25 * f.k * fl, z + f.oz); f.s.scale.set(W * 0.7 * f.k * fl, W * 0.95 * f.k * fl, 1); f.s.op = 0.75 * fl * (col.k ?? 1); } };
+  if (!G.gsSmokes || G.gsSmokes.token !== G.token) { G.gsSmokes = []; G.gsSmokes.token = G.token; let t = 0; G.updaters.push((dt) => { if (G.mode !== 'play' && G.mode !== 'pause') return true; t += dt; for (const c of G.gsSmokes) c.update(t); gsSmokeDraw(); }); }
+  G.gsSmokes.push(col); col.update(0); gsSmokeBatch(); return col;
 }
 function gsHills() {
   /* hills from the shore plain south and north of the map, from behind the town inside it; the 46번 valley stays open between them */
@@ -370,6 +396,7 @@ function buildGoseongTown() {
   // smoke over the town: a burning block at the far end of the main street, the harbour fuel shed
   gsSmoke(-24, 9, -300, { h: 200, w: 14, flames: 3 }); gsSmoke(-170, 6, -62, { h: 160, w: 12, flames: 2 });
   for (const [x, z] of [[-40, -150], [60, -330], [-90, -240], [140, -200]]) addEmitter(v3(x, gsTownY(z) + 9, z), 'smoke', 2.6, 2.2);
+  gsSignSheet();
 }
 
 /* the house at the edge of the lot with its outside steel stair: one long flight up the lot side, a landing at the corner, a short

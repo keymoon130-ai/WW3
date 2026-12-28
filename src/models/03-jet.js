@@ -198,6 +198,6 @@ let jetTurn = 0;
 function jetKind(col) { if (JET_T[col]) return col; if (col == null || col === 0x6e747a) return usCobra() ? 'f35b' : 'kf21'; return jetTurn++ % 2 ? 'j35' : 'su57'; }
 function makeJetMesh(col) {
   const type = jetKind(col), pts = jetPoints(type); if (G.wsNoMerge) { const root = new THREE.Group(), b = jetBuild(type, false); for (const c of b.children.slice()) root.add(c); root.userData.jet = pts; return { root, type }; }
-  let T = JETS[type]; if (!T) { T = JETS[type] = new THREE.Group(); const L = new THREE.LOD(); L.addLevel(jetBuild(type, false), 0); L.addLevel(jetBuild(type, true), JET_FAR); T.add(L); }
+  let T = JETS[type]; if (!T) { T = JETS[type] = new THREE.Group(); const L = new THREE.LOD(); L.addLevel(plainJoin(jetBuild(type, false)), 0); L.addLevel(plainJoin(jetBuild(type, true)), JET_FAR); T.add(L); }
   const root = shipCopy(T); root.userData.jet = pts; return { root, type };
 }

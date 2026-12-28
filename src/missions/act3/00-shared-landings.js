@@ -11,6 +11,7 @@ function crushable(x, z, kind, o = {}) {
   else if (kind === 'tetra') { for (const d of [[0, 1, 0], [0.94, -0.33, 0], [-0.47, -0.33, 0.82], [-0.47, -0.33, -0.82]]) { const leg = M2(new THREE.CylinderGeometry(0.22, 0.3, 1.3, 6), MT.concrete(), d[0] * 0.55, 0.6 + d[1] * 0.55, d[2] * 0.55); leg.quaternion.setFromUnitVectors(v3(0, 1, 0), v3(...d)); } }
   else if (kind === 'wire') { g.rotation.y = 0; const len = o.len || 10; for (let px = -len / 2; px <= len / 2; px += 2.5) M2(boxGeo(0.08, 1.1, 0.08), MT.rust(), px, 0.55, 0); for (let px = -len / 2; px < len / 2; px += 0.9) { const c = M2(new THREE.TorusGeometry(0.42, 0.02, 4, 10), MT.rust(), px + 0.45, 0.45, 0); c.rotation.y = Math.PI / 2 + 0.3; } }
   mergeLocal(g); /* one draw per obstacle, not one per post and coil */
+  if (kind !== 'wire') crushDraw(g, kind);
   const sc = kind === 'wire' ? 1 : (o.s || 1); g.scale.setScalar(sc);
   const rx = kind === 'wire' ? (o.len || 10) / 2 : 0.8 * sc, rz = kind === 'wire' ? 0.35 : 0.8 * sc;
   const col = addCollider(x - rx, y, z - rz, x + rx, y + 1.3 * sc, z + rz, { bullet: kind !== 'wire' && kind !== 'hedgehog' }); /* nobody walks through it; rounds go through coils of wire, and between a hedgehog's beams */
@@ -20,6 +21,13 @@ function crushable(x, z, kind, o = {}) {
     const movers = [...G.vehicles.filter((v) => v.alive && v.team === 'ally' && !v.air && !v.stopped && v.path && v.pi < v.path.length).map((v) => v.pos), ...(G.crushers || []).filter((c) => c.moving).map((c) => c.root.position)];
     for (const it of G.crush) { if (!it.alive) continue; for (const p of movers) { const dx = p.x - it.x, dz = p.z - it.z; if (Math.abs(dz) < 7.4 && Math.abs(dx) < it.r + 5.9) { crushIt(it, p); break; } /* knocked down before the hull reaches it, never driven through standing; wider than the hull's own corner when it stands across (about 5 m + the obstacle): short of that the obstacle, still up, held the vehicle off like a wall for good */ } } }); }
   return it;
+}
+/* the hedgehogs, teeth and tetrapods, one instanced draw a kind: the group stays as its place and turn, and the batch follows it */
+function crushDraw(g, kind) {
+  if (G.wsNoMerge || g.children.length !== 1) return; const B = G.crushB && G.crushB.tok === G.token && G.crushB.w === G.world ? G.crushB : (G.crushB = { tok: G.token, w: G.world, k: {} }), CAP = 240; let b = B.k[kind];
+  if (!b) { const me = g.children[0], q = new THREE.InstancedMesh(me.geometry, me.material, CAP); q.count = 0; q.castShadow = q.receiveShadow = true; q.frustumCulled = false; G.world.add(q); b = B.k[kind] = { q, L: [] };
+    const O = new THREE.Matrix4().makeScale(0, 0, 0); G.updaters.push(() => { if (q.parent !== G.world) return true; let up = false; b.L.forEach((e, i) => { const o = e.g, on = o.visible && !!o.parent, r = o.rotation, k = on ? o.position.x + o.position.z * 3 + r.x * 7 + r.y * 5 + r.z * 11 + o.scale.x * 13 + o.scale.y * 17 : 1e9; if (k === e.k) return; e.k = k; o.updateMatrix(); q.setMatrixAt(i, on ? o.matrix : O); up = true; }); if (up) q.instanceMatrix.needsUpdate = true; }); }
+  if (b.L.length >= CAP) return; g.clear(); g.updateMatrix(); b.q.setMatrixAt(b.L.length, g.matrix); b.L.push({ g, k: null }); b.q.count = b.L.length; b.q.instanceMatrix.needsUpdate = true;
 }
 function crushIt(it, by) {
   it.alive = false; removeCollider(it.col); if (it.core) removeCollider(it.core);

@@ -52,7 +52,7 @@ function cobBuild(lo) {
 }
 function makeSuperCobra() {
   if (G.wsNoMerge) return cobBuild(false); let T = COBRA.t;
-  if (!T) { T = COBRA.t = cobBuild(false); const F = cobBuild(true); for (const k of ['body', 'rotor', 'tail', 'gun']) { const n = new THREE.Group(), L = new THREE.LOD(); for (const c of T[k].children.slice()) n.add(c); L.addLevel(n, 0); L.addLevel(F[k], COB_FAR); F[k].position.set(0, 0, 0); T[k].add(L); } }
+  if (!T) { T = COBRA.t = cobBuild(false); const F = cobBuild(true); for (const k of ['body', 'rotor', 'tail', 'gun']) { const n = new THREE.Group(), L = new THREE.LOD(); for (const c of T[k].children.slice()) n.add(c); plainJoin(n); plainJoin(F[k]); L.addLevel(n, 0); L.addLevel(F[k], COB_FAR); F[k].position.set(0, 0, 0); T[k].add(L); } }
   const root = shipCopy(T.root), at = (k) => root.children[T.root.children.indexOf(T[k])]; return { root, body: at('body'), rotor: at('rotor'), tail: at('tail'), gun: at('gun'), disc: at('disc'), size: [1, 1.4, 5] };
 }
 /* called while a mission loads: the model built and its paint sent to the card then, not as the first one flies into view (35 ms) */

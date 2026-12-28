@@ -265,7 +265,7 @@ function skyFogLive() { if (SKYFOG.on && SKYFOG.tok !== G.token) skySeeOn(false)
 /* an aircraft's material that takes SKYFOG.air of the fog (a clone, keyed by the original) */
 function skyFogMat(m) {
   if (!m || !m.isMaterial || m.fog === false || m.isShaderMaterial) return m; if (m.userData.skyFogOf) return m; let c = SKYFOG.mats.get(m.uuid); if (c) return c;
-  c = m.clone(); c.userData.skyFogOf = m; const k = SKYFOG.air.toFixed(3);
+  c = m.clone(); if (m === MATS.solPlain) { c.onBeforeCompile = m.onBeforeCompile; c.customProgramCacheKey = m.customProgramCacheKey; } /* its gloss per vertex goes with it */ c.userData.skyFogOf = m; const k = SKYFOG.air.toFixed(3);
   shaderPatch(c, (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <fog_fragment>', `#ifdef USE_FOG
   #ifdef FOG_EXP2
     float skyFd = fogDensity * ${k}; float fogFactor = 1.0 - exp(- skyFd * skyFd * vFogDepth * vFogDepth);
