@@ -3,6 +3,9 @@ dist/*
 !dist/WW3.html
 !dist/index.html
 !dist/before-remake.html
+!dist/old-demo.html
+!dist/old-1223.html
+!dist/versions/
 !dist/media/
 __pycache__/
 shots/

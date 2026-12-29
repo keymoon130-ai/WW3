@@ -7,6 +7,7 @@ if (matchMedia('(pointer: coarse)').matches && !matchMedia('(pointer: fine)').ma
 buildMenuScene();
 addEventListener('pointerdown', () => { if (!AU.ctx) { initAudio(); } if (G.mode === 'menu') playMusic('title.mp3'); }, { once: false });
 requestAnimationFrame(loop);
+verReturn();
 if (window.__SAMPLE) hgSampleMenu();
 window.__T = { G, P, SET, MISSIONS, startMission, toMenu, camera, renderer, fps: () => fpsEl.v, aliveEnemies, WD, MS, explode, v3, giveWeapon };
 /* test autopilot (dev only): advances the simulation without rendering */

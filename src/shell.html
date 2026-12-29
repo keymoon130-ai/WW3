@@ -287,6 +287,9 @@ body.menuOn #hud,body.menuOn #clickLock,body.menuOn #card,body.menuOn #skipUI,bo
 /* missions: the list on the left, the chosen one told on the right */
 #campaign .cols{flex:1 1 auto;grid-template-columns:minmax(0,40rem) minmax(0,42rem);margin-top:1.6rem;margin-bottom:1rem}
 #missionList h3{font-size:1.1rem;font-weight:700;color:var(--amber);margin:1.6rem 0 .3rem}#missionList h3:first-child{margin-top:0}
+.ver-h{display:flex;align-items:baseline;gap:1.6rem}.ver-h .m-kick{margin:0}#verNo{margin-left:auto;color:var(--dim);font-size:1.1rem}#verRooms{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2.4rem;margin-top:1.8rem;min-height:0;overflow:auto}
+.ver{display:flex;flex-direction:column;border-top:2px solid rgba(241,238,228,.28);padding-top:.9rem}.ver.on{border-color:var(--amber)}.ver-t{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:.8rem}.ver-t b{font-size:1.6rem;color:#f1eee4}.ver.on .ver-t b{color:var(--amber)}.ver-t span{color:#b5b2a7;font-size:1rem}
+.ver-p{aspect-ratio:16/9;background:#12140f center/cover;display:flex;align-items:center;justify-content:center;color:#8d8a7e;font-size:1.1rem;margin-bottom:.5rem}.ver h4{margin:.8rem 0 .2rem;font-size:.95rem;font-weight:700;color:var(--amber)}.ver p{margin:0;font-size:1.05rem;line-height:1.55;color:#e2dfd4;word-break:keep-all}.ver .go{margin:auto 0 0;align-self:flex-start;height:3rem;font-size:1.15rem;font-weight:700;padding:0 2.6rem 0 1.3rem!important}.ver:not(.on) .go{background:#cfcabb!important}.ver p:last-of-type{margin-bottom:1.3rem}.screen .ver-go{display:block;margin-top:1.2rem;color:var(--amber);font-size:1.05rem;font-weight:700;border-bottom:1px solid rgba(240,180,60,.5);cursor:pointer}
 #missionList .row{width:100%;height:4rem;padding:0 1.4rem 0 0;cursor:pointer;outline:none}
 #missionList .row span:first-child{font-size:1.4rem;font-weight:700}
 #missionList .row .mm{font-size:1rem;font-weight:400;color:#a9a79c;display:flex;gap:1rem;align-items:center}
@@ -419,6 +422,12 @@ body.menuOn #hud,body.menuOn #clickLock,body.menuOn #card,body.menuOn #skipUI,bo
   <h1 class="in">미션 선택</h1>
   <div class="cols"><div id="missionList" class="scr"></div><div id="mInfo" class="side up"></div></div>
   <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>선택</span><button data-act="ok"><kbd>Enter</kbd>작전 시작</button><button data-act="back"><kbd>Esc</kbd>뒤로</button><button id="btnReset">기록 초기화</button></div>
+</section>
+
+<section id="museum" class="screen page" hidden>
+  <div class="ver-h"><h1 id="verTitle"></h1><span class="m-kick">버전 전시</span><span id="verNo"></span></div>
+  <div id="verRooms"></div>
+  <div class="keys"><button id="verL"><kbd>←</kbd>앞 미션</button><button id="verR"><kbd>→</kbd>다음 미션</button><button data-act="back"><kbd>Esc</kbd>뒤로</button></div>
 </section>
 
 <section id="settings" class="screen page" hidden>

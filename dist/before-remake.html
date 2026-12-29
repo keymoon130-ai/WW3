@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>WW3 · 리메이크 전</title>
-<script>window.OLDLS = { getItem(k) { const v = localStorage.getItem('old1_' + k); return v == null && (k === 'tumen_set' || k === 'ww3_art') ? localStorage.getItem(k) : v; }, setItem(k, v) { localStorage.setItem('old1_' + k, v); } };</script>
-<style>.old-back{position:absolute;right:6rem;top:3rem;z-index:5;color:#f0b43c;font-size:1.2rem;font-weight:700;text-decoration:none;border:1px solid rgba(240,180,60,.5);padding:.7rem 1.2rem}.old-back:hover{background:rgba(240,180,60,.16)}</style>
+<title>WW3 · 이전 버전 · 12월 28일</title>
+<script>window.OLDLS = { getItem(k) { const v = localStorage.getItem('old1_' + k); return v == null && k === 'tumen_set' ? localStorage.getItem(k) : v; }, setItem(k, v) { localStorage.setItem('old1_' + k, v); } };</script>
+<style>#oldBar{position:fixed;right:24px;top:20px;z-index:9000;color:#f0b43c;background:rgba(8,10,9,.72);font:700 15px sans-serif;text-decoration:none;border:1px solid rgba(240,180,60,.55);padding:10px 16px}#oldBar:hover{background:#3a2c10}#oldBar[hidden],#oldGo[hidden]{display:none}
+#oldGo{position:fixed;inset:0;z-index:9001;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#070908;color:#f1eee4;font-family:'Noto Sans KR',sans-serif}#oldGo b{font-size:44px;font-weight:500}#oldGo span{color:#f0b43c;font-weight:700}#oldGo button{margin-top:14px;font:700 19px 'Noto Sans KR',sans-serif;background:#f0b43c;color:#14110a;border:0;padding:15px 38px;cursor:pointer}</style>
 
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -419,7 +420,6 @@ body.menuOn #hud,body.menuOn #clickLock,body.menuOn #card,body.menuOn #skipUI,bo
 
 <div id="veil"></div>
 <section id="menu" class="screen">
-  <a class="old-back" href="index.html">리메이크 전 버전 · 지금 게임으로 돌아가기</a>
   <h1 class="in">WW3</h1>
   <nav class="big-list"><i class="band"></i><button id="btnStart"><span>캠페인 시작</span></button><button id="btnMissions"><span>미션 선택</span></button><button id="btnSettings"><span>설정</span></button><button id="btnControls"><span>조작법</span></button></nav>
   <div class="m-corner up"><div class="m-kick">다음 작전</div><b id="menuNext"></b><span id="menuNextSub"></span></div>
@@ -427,7 +427,6 @@ body.menuOn #hud,body.menuOn #clickLock,body.menuOn #card,body.menuOn #skipUI,bo
 </section>
 
 <section id="campaign" class="screen page" hidden>
-  <a class="old-back" href="index.html">리메이크 전 버전 · 지금 게임으로 돌아가기</a>
   <h1 class="in">미션 선택</h1>
   <div class="cols"><div id="missionList" class="scr"></div><div id="mInfo" class="side up"></div></div>
   <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>선택</span><button data-act="ok"><kbd>Enter</kbd>작전 시작</button><button data-act="back"><kbd>Esc</kbd>뒤로</button><button id="btnReset">기록 초기화</button></div>
@@ -37242,7 +37241,7 @@ window.__T.auto = async (maxSteps = 20000, dt = 1 / 30) => {
   }
   return log;
 };
-G.admin = true; buildCampaignList(); window.__T.tickFn = tick; window.__T.ev = (code) => eval(code);
+window.__T.tickFn = tick; window.__T.ev = (code) => eval(code);
 window.__T.walkTo = async (x, z, maxSec = 20) => {
   const dt = 1 / 30; G.testMode = true;
   for (let i = 0; i < maxSec / dt; i++) {
@@ -37255,5 +37254,11 @@ window.__T.walkTo = async (x, z, maxSec = 20) => {
 window.__T.openGap = () => { G.world.remove(G.gapWall); const c = G.gapWall.userData.col; removeCollider(c); };
 
 </script>
+<a id="oldBar" href="index.html">이전 버전 · 12월 28일 · 지금 게임으로 돌아가기</a><div id="oldGo" hidden><span>이전 버전 · 12월 28일</span><b></b><button>시작</button></div>
+<script>(() => { const id = (/^#m=(\w+)/.exec(location.hash) || [])[1], bar = document.getElementById('oldBar'), go = document.getElementById('oldGo'); go.hidden = !id;
+  bar.onclick = () => { try { sessionStorage.setItem('ww3_ver', id || '-'); } catch (e) {} };
+  const T = setInterval(() => { const t = window.__T; if (!t) return; clearInterval(T); try { t.ev("G.admin = true; if (typeof buildCampaignList === 'function') buildCampaignList(); 0"); } catch (e) {}
+    setInterval(() => { bar.hidden = t.G.mode !== 'menu' && !t.G.paused && t.G.mode !== 'done'; }, 250); if (!id) return;
+    const i = t.MISSIONS.findIndex((m) => m.id === id); if (i < 0) { go.hidden = true; return; } go.querySelector('b').textContent = t.MISSIONS[i].title; go.querySelector('button').onclick = () => { go.hidden = true; t.startMission(i, 0); }; }, 100); })();</script>
 </body>
 </html>

@@ -90,6 +90,7 @@ game/09-squad-director.js
 game/09b-warm.js
 game/10-realism-intel.js
 game/11-menus.js
+game/11c-versions.js
 game/11b-auto-quality.js
 game/12-main-loop.js
 game/13-war-map.js

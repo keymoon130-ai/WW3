@@ -55,16 +55,17 @@ function buildCampaignList() {
     b.innerHTML = `<span>${m.title}</span><span class="mm">${m.dateShort || ''}${progress[m.id] ? '<span class="ok">완료</span>' : ''}</span>`;
     b.onclick = () => { if (MENU.mi === i) missionGo(); else missionPick(i); }; box.appendChild(b);
   });
-  if (G.admin) { /* the game as it was before the missions were remade: a file of its own (tools/keep-old.py), fetched only when opened */
-    const h = document.createElement('h3'); h.textContent = '리메이크 전 게임'; box.appendChild(h); const b = document.createElement('button'); b.className = 'row'; b.id = 'btnOld'; b.innerHTML = '<span>옛 게임 통째로 열기</span><span class="mm">모든 미션</span>'; b.onclick = () => { SFX.uiOk(); location.href = 'before-remake.html'; }; box.appendChild(b);
+  if (G.admin) { /* 11c-versions.js, tools/keep-old.py */
+    const h = document.createElement('h3'); h.textContent = '버전 전시'; box.appendChild(h); const row = (id, a, c, fn) => { const b = document.createElement('button'); b.className = 'row'; b.id = id; b.innerHTML = `<span>${a}</span><span class="mm">${c}</span>`; b.onclick = fn; box.appendChild(b); };
+    row('btnVer', '데모 · 이전 · 최신 비교하기', '', () => verOpen((MISSIONS[MENU.mi] || {}).id)); row('btnOld', '리메이크 전 게임 통째로 열기', '12월 28일', () => { SFX.uiOk(); location.href = 'before-remake.html'; });
   }
   missionPick(MENU.mi, true);
 }
 function missionPick(i, quiet) {
   const m = MISSIONS[i]; if (!m) return; MENU.mi = i; $('missionList').querySelectorAll('.row').forEach((r) => { const on = +r.dataset.mi === i; r.classList.toggle('sel', on); if (on) r.scrollIntoView({ block: 'nearest' }); });
   const d = $('mInfo'); d.innerHTML = `<div class="m-kick">${m.num}</div><h2>${m.title}</h2><p>${m.desc || ''}</p>
-    <dl><dt>일시</dt><dd>${m.dateText}</dd><dt>장소</dt><dd>${m.place}</dd><dt>인물</dt><dd>${m.who}</dd>${m.foeText ? `<dt>적</dt><dd>${m.foeText}</dd>` : ''}</dl><button class="go">작전 시작</button>`;
-  fitTitle(d.querySelector('h2')); d.querySelector('.go').onclick = missionGo; if (!quiet) SFX.uiMove();
+    <dl><dt>일시</dt><dd>${m.dateText}</dd><dt>장소</dt><dd>${m.place}</dd><dt>인물</dt><dd>${m.who}</dd>${m.foeText ? `<dt>적</dt><dd>${m.foeText}</dd>` : ''}</dl><button class="go">작전 시작</button>${G.admin && VERS.some((x) => x.id === m.id) ? '<button class="ver-go">이 미션의 옛 버전 보기</button>' : ''}`;
+  fitTitle(d.querySelector('h2')); d.querySelector('.go').onclick = missionGo; const vg = d.querySelector('.ver-go'); if (vg) vg.onclick = () => verOpen(m.id); if (!quiet) SFX.uiMove();
 }
 function missionGo() { if (!offered(MISSIONS[MENU.mi])) return; SFX.uiOk(); initAudio(); startMission(MENU.mi); }
 
@@ -131,7 +132,7 @@ function menuPreview(now) { if (!MENU.pv || $('settings').hidden || now - MENU.p
 /* ---- keys: every screen can be worked without the mouse ---- */
 function menuAct(a) {
   const id = SCREENS.find((s) => !$(s).hidden);
-  if (a === 'back') { if (!$('ask').hidden) { askClose(); SFX.ui(); } else if (id === 'pause') resume(); else if (['campaign', 'settings', 'controls', 'intel'].includes(id)) { SFX.ui(); menuBack(); } }
+  if (a === 'back') { if (!$('ask').hidden) { askClose(); SFX.ui(); } else if (id === 'pause') resume(); else if (['campaign', 'settings', 'controls', 'intel', 'museum'].includes(id)) { SFX.ui(); menuBack(); } }
   else if (a === 'next') tabPick(MENU.tab + 1); else if (a === 'def') { const o = optCur(); optSet(o, optDef[o.k]); } else if (a === 'ok') missionGo();
 }
 addEventListener('keydown', (e) => {
@@ -143,6 +144,7 @@ addEventListener('keydown', (e) => {
   if (L) { const i = +(L.dataset.i || 0); if (up || dn) listPick(L, i + (up ? -1 : 1)); else if (ok && !e.repeat) { const b = listItems(L)[i]; if (b) b.click(); } return; }
   if (id === 'settings') { if (up || dn) rowPick(MENU.row + (up ? -1 : 1)); else if (lf || rt) optStep(lf ? -1 : 1); else if (e.code === 'KeyQ') tabPick(MENU.tab - 1); else if (e.code === 'KeyE' || e.code === 'Tab') tabPick(MENU.tab + 1); else if (e.code === 'KeyR') menuAct('def'); }
   else if (id === 'campaign') { if (up || dn) { const R = [...$('missionList').querySelectorAll('.row')].map((r) => +r.dataset.mi), i = R.indexOf(MENU.mi); missionPick(R[clamp(i + (up ? -1 : 1), 0, R.length - 1)]); } else if (ok && !e.repeat) missionGo(); }
+  else if (id === 'museum') { if ((lf || rt || e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat) verStep(lf || e.code === 'KeyQ' ? -1 : 1); }
   else if (id === 'intel' && (up || dn)) $('intelBody').scrollBy({ top: up ? -140 : 140, behavior: 'smooth' });
 }, true);
 function bindMenus() {
@@ -161,6 +163,7 @@ function bindMenus() {
   $('btnRetry').onclick = () => retryCp();
   $('btnNext').onclick = () => startMission(G.missionIdx + 1);
   $('btnDoneMenu').onclick = () => toMenu();
+  $('verL').onclick = () => verStep(-1); $('verR').onclick = () => verStep(1);
   $('askNo').onclick = () => { askClose(); SFX.ui(); }; $('askYes').onclick = () => { const f = MENU.ask; askClose(); if (f) f(); };
   $('btnReset').onclick = () => askFirst('미션 기록을 지울까요?', '완료 표시가 모두 사라지고 프롤로그부터 시작해요. 되돌릴 수 없어요.', '기록 지우기', () => { progress = {}; store.set('tumen_prog', progress); MENU.mi = -1; buildCampaignList(); });
   addEventListener('resize', () => { const id = SCREENS.find((s) => !$(s).hidden); if (!id) return; const L = $(id).querySelector('.big-list'); if (L) listPick(L, +(L.dataset.i || 0), true); if (id === 'settings') { const r = MENU.row; tabPick(MENU.tab, true); rowPick(r, true); } });
