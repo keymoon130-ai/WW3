@@ -38,7 +38,7 @@ function fwOver(b, a) {
     a.pos.copy(b.pos); a.lastPos.copy(a.pos); }; over.k = 1; return over; }
 
 defMission({
-  id: 'm5', act: '1막 · 국경 붕괴', num: '미션 4', title: '철의 겨울', foe: 'ru', nades: false, hitMul: 0.75,
+  id: 'm5', act: '1막 · 국경 붕괴', num: '미션 3', title: '철의 겨울', foe: 'ru', nades: false, hitMul: 0.75,
   dateText: '2032년 1월 7일 17:40', dateShort: '2032.01.07', place: '무산 남쪽 고개 · 참호선', placeShort: '무산 고개', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: Object.assign({}, ENV.blizzard, FWE.storm, { battle: 0.2, flashes: 0.25, snowGround: true }), loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
   warmMen: [['enemy2', { unarmed: true }]],

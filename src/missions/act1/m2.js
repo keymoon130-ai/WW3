@@ -38,7 +38,7 @@ function illumFlare(x, z) {
    회령 is lost a block at a time: a roof, the store beside it, the post office, the lorries, the hill.
    The map: m2-world.js. The phases: m2-roof.js, m2-mall.js (the leaning building), m2-out.js. */
 defMission({
-  id: 'm2', act: '1막 · 국경 붕괴', num: '미션 2', title: '잿빛 도시',
+  id: 'm2', act: '1막 · 국경 붕괴', num: '미션 1', title: '잿빛 도시',
   dateText: '2032년 1월 2일 06:40', dateShort: '2032.01.02', place: '함경북도 회령 시가지', placeShort: '회령 시가지', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: GC_DAWN, loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 }, bounds: [-90, -120, 90, 640], hitMul: 0.8,
   warm(W) {

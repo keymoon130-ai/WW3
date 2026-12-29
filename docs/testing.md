@@ -10,7 +10,7 @@ PC의 GPU(RTX 5060)로 돌린다. (클라우드에선 GPU가 없어 `SOFTGL=1` �
 npm run build
 LIST='[10]' node tools/autoplay.cjs          # 미션 10(수도) 자동 플레이 → "mode":"done" 이면 클리어
 LIST='["m9","m9b"]' node tools/autoplay.cjs   # id로도 됨. PH=2 로 특정 페이즈부터
-MI=11 PH=4 SHOTS=tools/examples/shots.js node tools/shots.cjs   # 조건 시점 스크린샷 → shots/*.png
+MI=10 PH=4 SHOTS=tools/examples/shots.js node tools/shots.cjs   # 조건 시점 스크린샷 → shots/*.png
 SHOW=1 ...        # 브라우저 창을 띄워서 보기
 QUALITY=high ...  # 고품질 설정
 ```

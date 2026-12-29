@@ -39,11 +39,11 @@ const SITU = {
 };
 const BIOS = {
   '서한준': '제12국경수비대 3분대 이병. 전역까지 남은 날을 세는 게 버릇이다. 새해 첫날 두만강 다리를 날렸다.',
-  '강태현': '3분대 선임 부사관. 말수 적고 무뚝뚝하지만 분대원을 한 명도 버리고 가지 않는다. 0시에 쓰러진 서한준을 일으켜 다리까지 데려갔다.',
+  '강태현': '3분대 선임 부사관. 말수 적고 무뚝뚝하지만 분대원을 한 명도 버리고 가지 않는다. 회령에서 서한준을 자기 분대에 받았다.',
   '한지운': '서한준을 늘 자기 옆에 붙여 두는 사람. 1월 8일 강태현 상사에게서 무전기와 분대를 물려받았다.',
   '리선우': '회령 출신. 통일 전엔 북쪽 사람이었다. 고향 집 식탁엔 식은 밥과 편지만 남아 있었다.',
   '윤하린': '통신·드론 담당. 어떤 상황에서도 목소리가 흔들리지 않는다. 분대의 눈과 귀.',
-  '박도현': '반격 작전부터 3분대를 지휘하는 소대장. 앞에서 뛰는 장교.',
+  '박도현': '우리 소대의 소대장. 0시에 쓰러진 서한준을 일으켜 다리까지 데려갔다. 앞에서 뛰는 장교.',
   '에단 콜': '미 해병대 하사. 선발대로 먼저 들어와 볼코프의 작전 문서를 빼냈고, 고성 상륙 1파에 선다. 3분대와는 마지막 두만강에서 만난다.',
   '로페즈': '미 해병대 소대장. 고성 상륙을 이끈다.', '레예스': '미 해병대 상병. 에단 콜의 사수 짝.', '밀러': '미 해병대 일병. 소대 막내.', '브룩스': '미 해병대 관측병. 레이저 표적지시기 담당.',
 };
@@ -56,8 +56,8 @@ function renderIntel() {
   const add = (full) => { const key = Object.keys(BIOS).find((k) => full.startsWith(k)); if (!key || seen.has(key)) return; seen.add(key); people.push([full, BIOS[key]]); };
   for (const a of Object.values((G.S && G.S.sq) || {})) if (a && a.alive && a.name) add(a.name);
   // people who matter to the story even when they are not on the field this time
-  if (mi >= 2 && mi <= 13 && m.id !== 'm9b' && m.id !== 'm9h') { add('강태현 상사'); add('한지운 하사'); }
-  if (mi <= 1) add('강태현 상사');
+  if (mi >= 1 && mi <= 12 && !isTest(m) && m.id !== 'm9b' && m.id !== 'm9h') { add('강태현 상사'); add('한지운 하사'); }
+  if (m.id === 'p0' || m.id === 'm1') add('강태현 상사');
   const card = (n, rank, bio, cls = '') => `<div class="in-p ${cls}"><b>${n}</b><span>${rank}</span><p>${bio}</p></div>`;
   const myBio = BIOS[Object.keys(BIOS).find((k) => meName.startsWith(k))] || '';
   let html = `<div><h3>지금 상황</h3><div class="in-sit">${SITU[m.id] || m.desc || ''}</div><div class="in-meta">${m.dateText || ''} · ${m.place || ''}</div></div>`;

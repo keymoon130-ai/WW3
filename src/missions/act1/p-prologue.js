@@ -1,5 +1,5 @@
 defMission({
-  id: 'p', act: '1막 · 국경 붕괴', num: '프롤로그', title: '0시',
+  id: 'p0', act: '이전 버전 (테스트)', num: '이전', title: '0시 (옛 버전)',
   dateText: '2031년 12월 31일 23:52', dateShort: '2031.12.31', place: '두만강 제3초소', who: '서한준 이병 · 제12국경수비대', whoShort: '서한준',
   env: ENV.nightSnow, loadout: { weapons: ['rifle'], nades: 0, noFire: true },
   bounds: [-40, -36, 40, 10],

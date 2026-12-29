@@ -26,7 +26,7 @@ function wfFollow(S, text) { S.obj(text); const w = WF.mates.lopez; const h = S.
 const wfNear = (w, d) => Math.hypot(P.pos.x - w.a.pos.x, P.pos.z - w.a.pos.z) < d;
 
 defMission({
-  id: 'm4', act: '1막 · 국경 붕괴', num: '미션 3', title: '늑대의 이름', stealth: true, allyStyle: 'usmc', foe: 'ru', noChatter: true,
+  id: 'm4', act: '1막 · 국경 붕괴', num: '미션 2', title: '늑대의 이름', stealth: true, allyStyle: 'usmc', foe: 'ru', noChatter: true,
   dateText: '2032년 1월 5일 02:10', dateShort: '2032.01.05', place: '무산 인근 · 적 전방 지휘소 (폐공장)', placeShort: '적 전방 지휘소', who: '에단 콜 하사 · 미 해병대 선발대', whoShort: '에단 콜',
   env: Object.assign({}, ENV.nightSnow, { snow: 1.5, wind: 6, stars: false, exposure: 1.1, viewDist: 28, fogD: 0.0072, fog: 0x141a23, hemi: [0x6b7c9c, 0x232a36, 0.62], sun: [0x8494b8, 0.34], windSnd: 0.9 }),
   loadout: { weapons: ['usrifleSD', 'pistol'], nades: 2 }, bounds: [-90, -178, 90, 172], nades: false,

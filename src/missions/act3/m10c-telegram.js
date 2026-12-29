@@ -120,7 +120,7 @@ async function mxMessage(S) {
 FACES['소콜로프'] = { skin: 0xd0a68c, jaw: 0.98, long: 1.04, brow: 1.0, stub: 0.2, hairC: 0x4a3a2a, west: 1 };
 FACES['군의관'] = { skin: 0xcaa089, jaw: 1.0, long: 1.05, brow: 1.1, browA: -0.12, stub: 0.6, stubC: 0x7a746a, age: true, hairC: 0x6e6860, west: 1 };
 defMission({
-  id: 'm10c', act: '3막 · 반격', num: '미션 12', title: '마지막 전문',
+  id: 'm10c', act: '3막 · 반격', num: '미션 11', title: '마지막 전문',
   dateText: '2032년 4월 7일 22:40', dateShort: '2032.04.07', place: '두만강 · 볼코프 사령부', placeShort: '두만강', who: '알렉세이 소콜로프 중위 · 러시아군 통신장교', whoShort: '소콜로프', noChatter: true, handLook: 'rus',
   env: MX_ENV, loadout: { weapons: ['pistol'], nades: 0, noFire: true }, bounds: [106, -31, 200, 8],
   warmMen: [['enemy', { unarmed: true, bare: true }], ['enemy', { unarmed: true }], ['enemy2', { unarmed: true, bare: true }]],
