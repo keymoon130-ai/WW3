@@ -13,7 +13,7 @@ def put(g,t,x,y):
         m=np.roll(a,o,1); m[:,:2]=0; m[:,-2:]=a[:,-2:]; g[...,ch]=g[...,ch]*(1-m)+[228,226,214][ch]*m
 def finish(g):
     H=g.shape[0]; g*=np.where(np.arange(H)%4==0,.92,1)[:,None,None]; g+=np.random.normal(0,2,(H,W,1)); return Image.fromarray(g.clip(0,255).astype('uint8'))
-T='종로구 주민 여러분, 가능한 빨리 가까운 지하철역으로 이동하십시오. 대피소로 반입'
+T='종로구 주민 여러분, 가능한 빨리 가까운 지하철역으로 이동하십시오. 대피소 반입'
 opts=[('1  굴림체','gulim.ttc',1,1.0,0),('2  돋움체 굵게','gulim.ttc',3,1.0,1),('3  바탕체','batang.ttc',1,1.0,0),('4  궁서체','batang.ttc',3,1.0,0),('5  돋움체 가로로 늘림','gulim.ttc',3,1.25,1)]
 outs=[]
 for n,(name,f,i,sx,b) in enumerate(opts[4:]):
