@@ -61,10 +61,21 @@ function moWrap(from, to, s, pos, quat, sdf, give = 0.0008) {
 /* a pose with the numbers in one row, and back: tracks run on these */
 const moFlat = (p) => p.flat(), moPose = (v, o = 0) => [0, 4, 8, 12, 16].map((i) => Array.from(v.slice(o + i, o + i + (i === 16 ? 5 : 4))));
 /* go through a clip at 120 a second and say what is wrong: gaps where a hand should be touching, fingers inside things, jumps */
-function moCheck(clip, hz = 120) {
-  const out = { gap: [0, 0], deep: {}, when: {}, jump: [], wrist: [0, 0], far: 0 }, prev = {}, vel = {}; const n = Math.round(clip.dur * hz);
-  for (let i = 0; i <= n; i++) { const t = i / hz, c = clip.check(t); if (c.gap > out.gap[0]) out.gap = [c.gap, t]; if (c.wrist > out.wrist[0]) out.wrist = [c.wrist, t];
+function moCheck(clip, hz = 120, from = 0, to = 0) {
+  const out = { gap: [0, 0], deep: {}, when: {}, jump: [], wrist: [0, 0], far: 0 }, prev = {}, vel = {}; const n = Math.round((to || clip.dur) * hz);
+  for (let i = Math.round(from * hz); i <= n; i++) { const t = i / hz, c = clip.check(t); if (c.gap > out.gap[0]) out.gap = [c.gap, t]; if (c.wrist > out.wrist[0]) out.wrist = [c.wrist, t];
     for (const k in c.deep) { if (c.deep[k] < (out.deep[k] || [0])[0]) out.deep[k] = [c.deep[k], t]; if (c.deep[k] < -0.003) { const L = out.when[k] || (out.when[k] = []), l = L[L.length - 1]; if (l && t - l[1] < 0.03) { l[1] = t; l[2] = Math.min(l[2], c.deep[k]); } else L.push([t, t, c.deep[k]]); } }
-    for (const k in c.val) { const v = c.val[k]; if (prev[k]) { let d = 0; for (let j = 0; j < v.length; j++) d += (v[j] - prev[k][j]) ** 2; d = Math.sqrt(d); const lim = k[0] === 'p' ? 0.012 : 0.16; /* a frame at 120: 1.4 m/s, 19 rad/s */ if (d > lim) out.jump.push([k, +t.toFixed(3), +d.toFixed(4)]); const a = Math.abs(d - (vel[k] || 0)); if (a > lim * 0.5) out.jump.push([k + "'", +t.toFixed(3), +a.toFixed(4)]); vel[k] = d; } prev[k] = Array.from(v); } }
+    for (const k in c.val) { const v = c.val[k]; if (prev[k]) { let d = 0; for (let j = 0; j < v.length; j++) d += (v[j] - prev[k][j]) ** 2; d = Math.sqrt(d); if (k[0] === 'q') { let e = 0; for (let j = 0; j < v.length; j++) e += (v[j] + prev[k][j]) ** 2; d = Math.min(d, Math.sqrt(e)); } /* q and -q are the same turn */ const lim = k[0] === 'p' ? 0.012 : 0.16; /* a frame at 120: 1.4 m/s, 19 rad/s */ if (d > lim) out.jump.push([k, +t.toFixed(3), +d.toFixed(4)]); const a = Math.abs(d - (vel[k] || 0)); if (a > lim * 0.5) out.jump.push([k + "'", +t.toFixed(3), +a.toFixed(4)]); vel[k] = d; } prev[k] = Array.from(v); } }
   return out;
 }
+/* a hand's whole state in one row: place 0-2, turn 3-6, pose 7-27. moState: at p, fingers along f, palm facing n; moNear: the turn the short way round
+   from w; moWay: a track of such states; moOn / moOff: a state carried by a thing, and what it is in that thing's own space */
+const moState = (p, f, n, po) => { const q = fpTurn(f, n); return Float64Array.from([...p, q.x, q.y, q.z, q.w, ...moFlat(po)]); };
+const moNear = (v, w) => { let d = 0; for (let i = 3; i < 7; i++) d += v[i] * w[i]; if (d < 0) for (let i = 3; i < 7; i++) v[i] = -v[i]; return v; };
+const moShift = (v, dp, r, po) => { const q = new THREE.Quaternion(v[3], v[4], v[5], v[6]); if (r) q.premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...r))); return Float64Array.from([v[0] + dp[0], v[1] + dp[1], v[2] + dp[2], q.x, q.y, q.z, q.w, ...(po ? moFlat(po) : v.slice(7))]); };
+const moWay = (K) => { for (let i = 1; i < K.length; i++) K[i][1] = moNear(Float64Array.from(K[i][1]), K[i - 1][1]); return moTrack(K.map(([t, v, f, d]) => [t, Array.from(v), f, d && Array.from(d)])); };
+const _moP = v3(), _moR = new THREE.Quaternion();
+const moOn = (v, p, q) => { _moP.set(v[0], v[1], v[2]).applyQuaternion(q).add(p); _moR.set(v[3], v[4], v[5], v[6]).premultiply(q); return Float64Array.from([_moP.x, _moP.y, _moP.z, _moR.x, _moR.y, _moR.z, _moR.w, ...v.slice(7)]); };
+const moOff = (v, p, q) => { const i = q.clone().invert(); _moP.set(v[0], v[1], v[2]).sub(p).applyQuaternion(i); _moR.set(v[3], v[4], v[5], v[6]).premultiply(i); return Float64Array.from([_moP.x, _moP.y, _moP.z, _moR.x, _moR.y, _moR.z, _moR.w, ...v.slice(7)]); };
+/* a bar, a capsule from a to b */
+const moBar = (a, b, r) => { const ab = v3().subVectors(b, a), L = ab.lengthSq(), t = v3(); return (p) => { t.subVectors(p, a); const k = clamp(t.dot(ab) / L, 0, 1); return Math.hypot(t.x - ab.x * k, t.y - ab.y * k, t.z - ab.z * k) - r; }; };

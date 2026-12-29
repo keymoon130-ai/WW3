@@ -32,6 +32,6 @@ QUALITY=high ...  # 고품질 설정
 - **멈춤 재기**: `NOLOG=1 SEED=7 QUALITY=high LIST='["m7"]' node tools/hitch.cjs` — 미션 전체를 그리며 돌려 40 ms 넘는 멈춤, 로딩 시간, 메모리를 기록(다른 테스트와 같이 돌리지 말 것). `(black)`은 암전 뒤라 안 보이는 멈춤. 에필로그는 `play`로 끝나는 게 정상. 맨 아래 `late:`는 로딩 화면 뒤에 새로 올라온 텍스처(`tex`)·병사 종류(`sol`)·무거운 모델(`mk`)의 이름과 시각이다. **모든 미션 `textures 0`이 규칙**(2026-12-26). `(black)`은 로딩 직후 암전 동안.
 
 ## 모션 작업대 도구 (`tools/motion.cjs`, 2026-12-29)
-- `MODE=check node tools/motion.cjs`: 1/120초마다 손과 물체의 틈·겹침·관절 튐 검사.
+- `MODE=check node tools/motion.cjs`: 1/120초마다 손과 물체의 틈·겹침·관절 튐 검사. `FROM`·`TO`로 나눠 동시에 돌리면 빠름.
 - `MODE=sheet AT="0.5,1.3" CAM=0,2 COLS=2 OUT=shots/x.png`: 연속 사진(카메라 0 내 눈, 1 오른쪽, 2 맞은편, 3 위, 4 손끝).
 - `MODE=film K=0.3 FROM=1.2 TO=2.9 CAM=0 OUT=shots/x.mp4`: 영상(K 속도). ffmpeg 필요. `CLIP=번호`로 장면 고름(`MB.list`).

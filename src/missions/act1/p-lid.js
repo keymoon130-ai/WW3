@@ -69,5 +69,8 @@ function lidClip(parent, look = fpLook()) {
       { let far = 0; const M = moJoints(left.cur, -1), a = v3(), n = v3(); for (let f = 0; f < 5; f++) { moPad(M, f, -1, a, n); a.applyQuaternion(_lq).add(_lp); far = Math.max(far, inCup(a)); } if (lk(t) < 0.01) { clip.leftGap = far; clip.leftAll = [0, 1, 2, 3, 4].map((f) => { moPad(M, f, -1, a, n); return +(inCup(a.applyQuaternion(_lq).add(_lp)) * 1000).toFixed(1); }); } }
       const wr = (H) => 2 * Math.acos(Math.min(1, Math.abs(H.fore.w))) * 57.3;
       return { gap, wrist: Math.max(wr(right), wr(left)), deep: { 'right-cup': moDepth(po, 1, rp, rq, inCup), 'right-desk': moDepth(po, 1, rp, rq, desk), 'left-cup': moDepth(left.cur, -1, _lp, _lq, inCup), 'left-desk': moDepth(left.cur, -1, _lp, _lq, desk), 'right-lid': inLid(po, 1, rp, rq, h ? (t < 3 ? g1(t) : g2(t)) + 0.013 : 0), 'left-lid': inLid(left.cur, -1, _lp, _lq, 0) }, val: { pRight: rp.toArray(), pLeft: _lp.toArray(), pElbow: elR.toArray(), qRight: (() => { const q = rq.toArray(); if (q[3] < 0) return q.map((x) => -x * 2); return q.map((x) => x * 2); })(), index: po[0], middle: po[1], ring: po[2], little: po[3], thumb: po[4] } }; } };
-  clip.free = () => { right.free(); left.free(); parent.remove(root); }; clip.at(0); return clip;
+  clip.free = () => { right.free(); left.free(); parent.remove(root); }; clip.at(0);
+  /* what the scene goes on from (p-ramen.js): the things on the table, and where the hands are when the lid is off */
+  clip.kit = { cup, lid, right, left, tight, spread, ajar, loose, eye0: () => Array.from(eye(T.dur)), lid0: () => lidAt(T.dur), right0: () => Float64Array.from(rightAt(T.dur)), left0: (k = 0.5) => { cupAt(T.dur); return Float64Array.from([lAt.x - 0.0028 * k, lAt.y, lAt.z, lq.x, lq.y, lq.z, lq.w, ...moFlat(fpMix(lHold, lEase, k))]); }, elbows: () => { arms(T.dur); return [elR.clone(), elL.clone()]; } };
+  return clip;
 }
