@@ -5856,7 +5856,7 @@ const K = {
 };
 const IDS = Object.keys(K);
 function take(k, v) { s = 1000 * (IDS.indexOf(k) + 1) + 77 * v; return K[k](); }
-return { SR, IDS, take };
+return { SR, IDS, take, kit: { SR, buf, biq, noise, add, dec, thud, flesh, lay, soft, done, rnd, nz, seed: (v) => { s = v; } } };
 }
 const HURTSFX = { raw: {}, buf: {}, live: [], i: 0, n: 0, last: { heavy: -9, blast: -9, mid: -9 }, played: {} };
 const HURT_VOL = { light: 0.95, mid: 1.05, heavy: 1.15, blast: 1.15 };
@@ -5883,6 +5883,108 @@ function hurtPlay(dmg, explosive, from) {
   if (k === 'heavy' && P.hp < 35) G.hbT = 1.75; /* the take has its own two beats: the heart goes on after them */
   return true;
 }
+
+/* ================= small sounds close to the ear, made in code (as 08d-hurt-sfx.js, whose tools it borrows) =================
+   One take = a mono Float32Array, brought to a peak of 0.9; how loud it is in a scene is the cue's business.
+   A clip carries its cues: clip.snd = [[second, id, gain, pan, take], ...]; foleyRun(cues, from, to) starts the ones just passed.
+   foleyLoad() in a mission's build renders them in a worker (nothing is made for missions that do not ask).
+   MODE=snd tools/motion.cjs mixes the same takes into a WAV for a film. */
+function foleySynFactory(kit) { /* (a plain function: its source also goes to the worker) */
+const { SR, buf, biq, noise, add, dec, thud, lay, soft, done, rnd, nz, seed } = kit, PI2 = Math.PI * 2;
+const line = (K) => (t) => { if (t <= K[0][0]) return K[0][1]; for (let i = 1; i < K.length; i++) if (t < K[i][0]) return K[i - 1][1] + (K[i][1] - K[i - 1][1]) * (t - K[i - 1][0]) / (K[i][0] - K[i - 1][0]); return K[K.length - 1][1]; };
+const J = (k = 0.06) => 1 + (rnd() * 2 - 1) * k;
+/* a struck thing: its own pitches, each dying at its own pace, and the knock itself in front */
+function hit(sec, modes, knock = [2500, 0.0015, 0.5]) { const o = buf(sec), j = J(0.03); for (const [f, d, g] of modes) { const w = PI2 * f * j * J(0.01) / SR, p = rnd() * 6; for (let i = 0; i < o.length; i++) { const t = i / SR; if (t > d * 9) break; o[i] += Math.sin(w * i + p) * g * Math.min(1, t / 0.0004) * Math.exp(-t / d); } } if (knock) lay(o, biq(noise(Math.min(sec, 0.05), dec(knock[1], 0.0003)), 'bp', knock[0], 0.8), knock[2]); return o; }
+/* grains: many tiny breaks, as many a second as rate(t) says. paper, glue, dry noodles */
+function grains(sec, rate, lo, hi, d0, d1, q = 1.6) { const o = buf(sec); let t = 0; while (t < sec) { const r = rate(t); if (r < 1) { t += 0.004; continue; } const w = -Math.log(1 - rnd() * 0.999) / r; if (w > 0.02) { t += 0.02; continue; } /* the rate moves on: ask again */ t += w; if (t >= sec) break; const d = d0 + rnd() * (d1 - d0); add(o, biq(noise(d * 6, dec(d, 0.0002)), 'bp', lo * Math.pow(hi / lo, rnd()), q), 0.25 + 0.75 * Math.pow(rnd(), 2.5), t); } return o; }
+/* a bubble closing under water: a short sine sliding up */
+function bubble(f, d, up = 0.35) { const o = buf(d * 6); let p = 0; for (let i = 0; i < o.length; i++) { const t = i / SR; p += PI2 * f * (1 + up * t / d * 0.5) / SR; o[i] = Math.sin(p) * Math.min(1, t / 0.0008) * Math.exp(-t / d); } return o; }
+function bubbles(sec, rate, lo, hi, d0 = 0.004, d1 = 0.016) { const o = buf(sec); let t = 0; while (t < sec) { const r = rate(t); if (r < 0.5) { t += 0.004; continue; } const w = -Math.log(1 - rnd() * 0.999) / r; if (w > 0.02) { t += 0.02; continue; } /* the rate moves on: ask again */ t += w; if (t >= sec) break; const [a, b] = [lo, hi].map((v) => (typeof v === 'function' ? v(t) : v)); add(o, bubble(a * Math.pow(b / a, rnd()), d0 + rnd() * (d1 - d0)), 0.2 + 0.8 * Math.pow(rnd(), 2), t); } return o; }
+/* noise through a band that moves: worked out in short overlapping pieces */
+function sweep(sec, env, f, q) { const o = buf(sec), n = 0.03; for (let t = 0; t < sec; t += n / 2) { const g = env(t + n / 2); if (g < 1e-4) continue; add(o, biq(noise(n * 1.0, (u) => Math.sin(Math.PI * u / n) ** 2), 'bp', f(t), q), g * Math.sqrt(q), t); } return o; }
+/* a slow, uneven swell: hands are never even */
+const uneven = (hz) => { const n = 64, a = Array.from({ length: n }, rnd); return (t) => { const x = t * hz, i = Math.floor(x), k = x - i; return a[i % n] * (1 - k) + a[(i + 1) % n] * k; }; };
+const bell = (sec, a = 0.3) => (t) => (t < 0 || t > sec ? 0 : t < sec * a ? Math.sin(t / (sec * a) * Math.PI / 2) : Math.max(0, Math.cos((t - sec * a) / (sec * (1 - a)) * Math.PI / 2)) ** 1.5);
+const CUP = [[245, 0.018, 1], [410, 0.014, 0.7], [690, 0.008, 0.4]], WOOD = [[118, 0.03, 0.9], [236, 0.02, 0.7], [395, 0.012, 0.45], [820, 0.006, 0.25]], TIN = [[512, 0.1, 0.7], [1090, 0.13, 0.9], [1734, 0.1, 0.65], [2620, 0.075, 0.5], [3880, 0.05, 0.32], [5350, 0.03, 0.2]], TINLID = [[2310, 0.05, 0.8], [3640, 0.06, 0.7], [5120, 0.04, 0.5], [7100, 0.025, 0.3]], STICK = [[1650, 0.007, 0.9], [2780, 0.006, 0.7], [4350, 0.004, 0.45]];
+const voicey = (src, F) => { const o = buf(src.length / SR); for (const [f, q, g] of F) add(o, biq(src, 'bp', f, q), g * Math.sqrt(q)); return o; };
+const K = {
+  /* a sleeve moving */
+  cloth() { const sec = 0.55 * J(0.15), u = uneven(26), b = bell(sec, 0.35), e = (t) => b(t) * (0.25 + 0.75 * u(t)), o = noise(sec, e), r = biq(biq(o, 'bp', 1500 * J(0.15), 0.6), 'hp', 380); return done(r, 0.9); },
+  /* a gloved hand set down on or round something */
+  touch() { const o = buf(0.3); lay(o, thud(190 * J(), 95, 0.018, 0.2), 0.8); lay(o, biq(noise(0.12, dec(0.014, 0.002)), 'bp', 1100, 0.7), 0.5); lay(o, grains(0.16, (t) => 260 * Math.exp(-t / 0.05), 1200, 3800, 0.0006, 0.002), 0.3, 0.004); return done(o, 0.9); },
+  /* paper and foil creasing in the fingers */
+  crinkle() { const sec = 0.5 * J(0.1), b = bell(sec, 0.25), u = uneven(18), o = buf(sec + 0.05); lay(o, grains(sec, (t) => 420 * b(t) * u(t) ** 2 + 2, 1700, 7200, 0.0004, 0.0024, 2.4), 1); lay(o, grains(sec, (t) => 50 * b(t), 480, 1300, 0.003, 0.008, 2), 0.5); return done(o, 0.9); },
+  /* the tab snatched out of the fingers */
+  slip() { const o = buf(0.5); lay(o, sweep(0.07, (t) => t / 0.07, (t) => 1500 + 40000 * t, 1.4), 0.8); lay(o, hit(0.12, [[620, 0.008, 1], [1480, 0.006, 0.8]], [3600, 0.002, 1]), 1, 0.066); lay(o, grains(0.32, (t) => 420 * Math.exp(-t / 0.05), 1500, 6000, 0.0005, 0.002), 0.4, 0.07); return done(o, 0.9); },
+  /* the cup rocking back on the desk */
+  cup() { const o = hit(0.25, CUP, [1500, 0.002, 0.35]); lay(o, hit(0.2, WOOD, null), 0.35); return done(o, 0.9); },
+  /* the glue letting go: v is how fast the lid runs in p-lid.js, from 3.95 s to 6.05 s */
+  peel() { const v = line([[0, 0.02], [0.34, 0.06], [0.39, 0.3], [0.42, 1], [0.5, 0.85], [0.53, 0.2], [0.62, 0.22], [0.66, 0.75], [0.87, 0.7], [0.91, 0.36], [0.98, 0.36], [1.03, 0.62], [1.38, 0.58], [1.44, 0.32], [1.55, 0.32], [1.66, 0.36], [1.94, 0.26], [2.04, 0]]), sec = 2.12, u = uneven(34), o = buf(sec);
+    lay(o, grains(sec, (t) => 1500 * v(t) * (0.35 + 0.65 * u(t)), 900, 5600, 0.0005, 0.0022, 1.5), 1); const rip = noise(sec, (t) => v(t) ** 1.3 * (0.4 + 0.6 * u(t * 1.7 + 3)) * (0.55 + 0.45 * Math.sign(Math.sin(PI2 * (60 + 130 * v(t)) * t)))); lay(o, biq(rip, 'bp', 1900, 0.7), 0.62); lay(o, biq(rip, 'bp', 560, 1.6), 0.4); lay(o, hit(0.1, CUP, [2600, 0.002, 0.6]), 0.5, 0.39); return done(soft(o, 1.3), 0.9); },
+  /* stiff paper bending over without tearing */
+  fold() { const sec = 0.6, b = bell(sec, 0.4), o = buf(sec + 0.05); lay(o, grains(sec, (t) => 130 * b(t), 700, 3600, 0.0008, 0.004, 2), 1); lay(o, biq(noise(sec, (t) => b(t) * 0.7), 'bp', 900, 0.8), 0.28); return done(o, 0.9); },
+  /* the kettle: hand on the grip, off the wood, swinging, set down */
+  grip() { const o = buf(0.5); lay(o, K.touch(), 0.7); lay(o, hit(0.4, TINLID.map(([f, d, g]) => [f * 0.8, d * 0.6, g]), [3000, 0.001, 0.3]), 0.3, 0.02); lay(o, hit(0.3, TIN.map(([f, d, g]) => [f, d * 0.4, g]), null), 0.22, 0.03); return done(o, 0.9); },
+  lift() { const o = buf(0.95); lay(o, sweep(0.1, bell(0.1), () => 700, 1.2), 0.5); lay(o, hit(0.6, TIN.map(([f, d, g]) => [f, d * 0.6, g]), null), 0.4, 0.07); lay(o, hit(0.4, TINLID, [5000, 0.001, 0.2]), 0.26, 0.13); lay(o, hit(0.3, TINLID, null), 0.14, 0.2); lay(o, slosh(0.8), 0.6, 0.12); return done(o, 0.9); },
+  set() { const o = buf(1.0); lay(o, hit(0.5, WOOD, [900, 0.004, 0.6]), 1); lay(o, hit(0.8, TIN, [2400, 0.001, 0.3]), 0.42, 0.001); for (const [t, g] of [[0.035, 0.3], [0.083, 0.17], [0.12, 0.09]]) lay(o, hit(0.4, TINLID, null), g, t); lay(o, slosh(0.7), 0.4, 0.03); return done(o, 0.9); },
+  /* the water, 12.0 to 14.45 s: first on dry noodles, then into itself, and the note of the cup climbs as it fills */
+  pour() { const sec = 2.6, fl = line([[0, 0], [0.09, 0.05], [0.16, 0.5], [0.34, 0.8], [1.2, 1], [1.95, 1], [2.2, 0.3], [2.32, 0.04], [2.45, 0]]), full = line([[0.1, 0], [0.7, 0.25], [1.3, 0.6], [2.3, 1]]), u = uneven(19), g = (t) => fl(t) * (0.6 + 0.4 * u(t)), o = buf(sec);
+    lay(o, sweep(sec, g, (t) => 620 + 780 * full(t) ** 1.3, 5), 0.85); lay(o, sweep(sec, g, (t) => 1700 + 1500 * full(t), 2.2), 0.45); lay(o, biq(biq(noise(sec, (t) => g(t) * (1 - 0.45 * full(t))), 'hp', 2600), 'lp', 9000), 0.3);
+    lay(o, bubbles(sec, (t) => 210 * fl(t) * Math.min(1, full(t) * 3 + 0.1), (t) => 420 + 260 * full(t), (t) => 2100 + 900 * full(t)), 0.75); lay(o, grains(0.7, (t) => 420 * Math.exp(-(((t - 0.22) / 0.16) ** 2)), 2300, 7500, 0.0005, 0.002), 0.3); for (const [t, f, a] of [[2.38, 1250, 0.3], [2.5, 1480, 0.18]]) lay(o, bubble(f, 0.014), a, t); return done(soft(o, 1.15), 0.9); },
+  /* dry noodles drinking: tiny ticks, fewer and fewer */
+  soak() { const sec = 3, o = buf(sec); lay(o, grains(sec, (t) => 34 * Math.exp(-t / 1.1), 1900, 5200, 0.0005, 0.0016, 4), 1); lay(o, bubbles(sec, (t) => 9 * Math.exp(-t / 1.2), 900, 2600, 0.002, 0.006), 0.8); return done(o, 0.9); },
+  /* the lid pressed down: paper, then the palm on it and the cup under it */
+  press() { const o = buf(0.5); lay(o, grains(0.3, (t) => 200 * Math.exp(-t / 0.08), 900, 4200, 0.0008, 0.003, 2), 0.5); lay(o, hit(0.25, CUP.map(([f, d, g]) => [f * 0.85, d * 1.3, g]), [800, 0.006, 0.6]), 0.9, 0.012); lay(o, biq(noise(0.12, dec(0.02, 0.003)), 'lp', 900), 0.35, 0.01); return done(o, 0.9); },
+  /* field glasses: rubber and a loose strap ring; on the lid, on the desk */
+  take() { const o = buf(0.5); lay(o, K.touch(), 0.8); lay(o, sweep(0.16, bell(0.16, 0.3), () => 420, 1.6), 0.45, 0.05); lay(o, hit(0.2, [[3900, 0.012, 1], [6100, 0.009, 0.7]], null), 0.13, 0.12); return done(o, 0.9); },
+  onlid() { const o = buf(0.6); lay(o, hit(0.3, [[150, 0.03, 1], [310, 0.018, 0.7], [560, 0.01, 0.4]], [1100, 0.005, 0.6]), 1); lay(o, hit(0.2, CUP, null), 0.5, 0.002); lay(o, grains(0.3, (t) => 260 * Math.exp(-t / 0.06), 1300, 4800, 0.0006, 0.002, 2), 0.3, 0.004); lay(o, hit(0.15, [[210, 0.015, 1], [620, 0.008, 0.6]], [1400, 0.003, 0.5]), 0.36, 0.07); return done(o, 0.9); },
+  ondesk() { const o = buf(0.6); lay(o, hit(0.4, WOOD, [700, 0.006, 0.7]), 1); lay(o, hit(0.3, WOOD, [1300, 0.003, 0.5]), 0.4, 0.055); lay(o, hit(0.2, [[3900, 0.012, 1], [6100, 0.009, 0.7]], null), 0.1, 0.06); return done(o, 0.9); },
+  /* a gloved finger on the desk */
+  drum() { const o = buf(0.18); lay(o, hit(0.15, WOOD.map(([f, d, g]) => [f * 1.25, d * 0.7, g]), [650, 0.004, 0.8]), 1); return done(o, 0.9); },
+  /* wooden chopsticks: picked up, stood on the desk to even them, against the cup */
+  sticks() { const o = buf(0.5); for (const [t, g] of [[0, 0.5], [0.05, 0.9], [0.13, 0.6], [0.21, 0.4]]) lay(o, hit(0.08, STICK, [3800, 0.001, 0.4]), g * J(0.2), t + rnd() * 0.012); lay(o, sweep(0.2, bell(0.2), () => 2600, 1.3), 0.25, 0.03); return done(o, 0.9); },
+  tap() { const o = buf(0.3); lay(o, hit(0.2, WOOD.map(([f, d, g]) => [f * 1.6, d * 0.7, g]), [2200, 0.002, 0.6]), 0.8); lay(o, hit(0.08, STICK, null), 0.7, 0.001); lay(o, hit(0.08, STICK, null), 0.4, 0.011 + rnd() * 0.006); return done(o, 0.9); },
+  tick() { const o = hit(0.16, [...CUP, ...STICK.map(([f, d, g]) => [f, d, g * 0.5])], [2400, 0.001, 0.4]); return done(o, 0.9); },
+  /* round and round in the broth, 31.95 to 33.4 s */
+  stir() { const sec = 1.5, u = uneven(9), g = (t) => bell(sec, 0.2)(t) * (0.35 + 0.65 * Math.sin(PI2 * t / 0.88) ** 2) * (0.6 + 0.4 * u(t)), o = buf(sec); lay(o, sweep(sec, g, (t) => 520 + 260 * Math.sin(PI2 * t / 0.44), 2), 0.8); lay(o, bubbles(sec, (t) => 46 * g(t), 500, 1700, 0.005, 0.018), 0.8); return done(o, 0.9); },
+  /* a bundle of wet noodles drawn up out of it */
+  draw() { const sec = 0.8, b = bell(sec, 0.35), u = uneven(22), o = buf(sec); lay(o, sweep(sec, (t) => b(t) * (0.3 + 0.7 * u(t)), (t) => 700 + 900 * t, 1.5), 0.6); lay(o, bubbles(sec, (t) => 75 * b(t), 700, 2600, 0.003, 0.011), 1); return done(o, 0.9); },
+  drip() { const o = buf(0.2), f = 1100 * J(0.35); lay(o, bubble(f, 0.011, 0.6), 1, 0.004); lay(o, biq(noise(0.02, dec(0.002, 0.0003)), 'bp', 3200, 1), 0.2); return done(o, 0.9); },
+  /* breath: blowing on it, and out again after the first mouthful */
+  blow() { const sec = 0.78, e = line([[0, 0], [0.08, 0.7], [0.25, 1], [0.5, 0.8], [0.7, 0.12], [0.78, 0]]), u = uneven(30), n = noise(sec, (t) => e(t) * (0.75 + 0.25 * u(t))), o = buf(sec); lay(o, biq(n, 'bp', 950, 0.9), 0.8); lay(o, biq(n, 'lp', 260), 0.55); lay(o, biq(n, 'hp', 3500), 0.12); return done(o, 0.9); },
+  out() { const sec = 1.05, e = line([[0, 0], [0.06, 0.9], [0.18, 1], [0.6, 0.4], [1.05, 0]]), n = noise(sec, e); return done(voicey(n, [[620, 3, 1], [1180, 4, 0.7], [2550, 4, 0.28]]), 0.9); },
+  /* noodles going in: air and broth through nearly shut lips. it flutters, climbs, and stops with a smack */
+  slurp1() { return slurp(1.0, 0.86, [[0, 700], [0.5, 1050], [0.86, 1500]]); },
+  slurp2() { return slurp(0.95, 0.8, [[0, 820], [0.45, 1250], [0.8, 1950]]); },
+  /* inside the head: dull, wet, slow */
+  chew() { const o = buf(0.32); lay(o, biq(kit.flesh(0.22, 14, 300, 1000), 'lp', 1300), 1); lay(o, thud(150 * J(), 85, 0.02, 0.2), 0.35); return done(o, 0.9); },
+  gulp() { const o = buf(0.4); lay(o, bubble(260 * J(), 0.03, -0.5), 0.9); lay(o, bubble(420, 0.018, 0.8), 0.6, 0.085); lay(o, biq(noise(0.1, dec(0.01, 0.002)), 'bp', 900, 2), 0.4, 0.08); return done(biq(o, 'lp', 1500), 0.9); },
+  /* a shell opening over the village, through a shut window: the glass keeps the top of it out */
+  firework() { const o = buf(2.6), j = J(0.12); lay(o, thud(105 * j, 46, 0.13, 1.0), 0.9); lay(o, biq(noise(1.6, (t) => Math.min(1, t / 0.004) * Math.exp(-t / 0.22)), 'lp', 420 * j), 0.8); lay(o, biq(noise(2.4, (t) => Math.min(1, t / 0.25) * Math.exp(-t / 0.6)), 'lp', 190), 0.35); lay(o, biq(grains(2.3, (t) => (t < 0.35 ? 0 : 75 * Math.exp(-(t - 0.35) / 0.5)), 700, 2100, 0.002, 0.006, 1.2), 'lp', 1700), 0.17); return done(o, 0.9); },
+};
+function slosh(sec) { const e = (t) => Math.sin(PI2 * 2.3 * t) ** 2 * Math.exp(-t / (sec * 0.45)), o = buf(sec); lay(o, sweep(sec, e, (t) => 330 + 160 * Math.sin(PI2 * 2.3 * t), 2.5), 0.8); lay(o, bubbles(sec, (t) => 34 * e(t), 320, 950, 0.008, 0.02), 0.6); return o; }
+function slurp(sec, end, F) { const f = line(F), u = uneven(37), v = uneven(11), e = line([[0, 0], [0.05, 0.55], [end * 0.35, 0.8], [end - 0.03, 1], [end, 0]]), g = (t) => e(t) * (0.12 + 0.88 * u(t) ** 1.6) * (0.55 + 0.45 * v(t)), o = buf(sec); lay(o, sweep(end + 0.02, g, f, 3.2), 1); lay(o, sweep(end + 0.02, g, (t) => f(t) * 2.4, 3), 0.42); lay(o, bubbles(end, (t) => 120 * g(t), (t) => f(t) * 0.7, (t) => f(t) * 2, 0.002, 0.007), 0.6); lay(o, biq(noise(end, (t) => e(t) * 0.6), 'bp', 3800, 0.8), 0.14);
+  lay(o, bubble(900, 0.006, 1.6), 0.5, end); lay(o, biq(noise(0.03, dec(0.003, 0.0004)), 'bp', 2100, 1.2), 0.5, end); return done(o, 0.9); }
+const IDS = Object.keys(K), TAKES = { cloth: 4, touch: 3, crinkle: 3, cup: 2, drum: 4, tap: 2, tick: 2, drip: 4, chew: 4, firework: 4 };
+function take(k, v = 0) { seed(5000 * (IDS.indexOf(k) + 1) + 131 * v); return K[k](); }
+return { SR, IDS, TAKES, take };
+}
+const FOLEY = { raw: {}, buf: {}, live: new Set(), n: 0, want: 0, on: false };
+function foleyLoad() {
+  const F = FOLEY; if (F.on) return; F.on = true; const S = foleySynFactory(hurtSynFactory().kit), jobs = []; for (const id of S.IDS) for (let v = 0; v < (S.TAKES[id] || 1); v++) jobs.push([id, v]); F.want = jobs.length;
+  const done = (id, v, a) => { if ((F.raw[id] ||= [])[v]) return; F.raw[id][v] = a; F.n++; };
+  let fell = false; const main = () => { if (fell) return; fell = true; let i = 0; const step = () => { while (i < jobs.length && (F.raw[jobs[i][0]] || [])[jobs[i][1]]) i++; if (i >= jobs.length) return; const [id, v] = jobs[i++]; done(id, v, S.take(id, v)); setTimeout(step, 20); }; step(); };
+  try { const w = new Worker(URL.createObjectURL(new Blob([hurtSynFactory.toString() + foleySynFactory.toString() + '\nconst S = foleySynFactory(hurtSynFactory().kit); onmessage = (e) => { for (const [id, v] of e.data) { const a = S.take(id, v); postMessage([id, v, a], [a.buffer]); } close(); };'], { type: 'text/javascript' })));
+    w.onmessage = (e) => done(...e.data); w.onerror = (e) => { e.preventDefault && e.preventDefault(); main(); }; w.postMessage(jobs); } catch (e) { main(); }
+}
+/* one sound; wet = how much of the room. returns false when it is not ready */
+function foleyPlay(id, gain = 1, pan = 0, take = 0, wet = 0.06) {
+  const c = AU.ctx, L = FOLEY.raw[id]; if (!c || !L || !L.length) return false; const v = take % L.length, B = FOLEY.buf[id] ||= []; if (!L[v]) return false;
+  if (!B[v]) { B[v] = c.createBuffer(1, L[v].length, 48000); B[v].copyToChannel(L[v], 0); }
+  const s = c.createBufferSource(), g = c.createGain(), o = { s, g }; s.buffer = B[v]; g.gain.value = gain; s.connect(g); voiceOut(g, pan, wet); s.start(); FOLEY.live.add(o); s.onended = () => { FOLEY.live.delete(o); g.disconnect(); if (g._pan) g._pan.disconnect(); }; return true;
+}
+function foleyRun(cues, from, to) { for (const [t, id, g, pan, v] of cues) if (t > from && t <= to) foleyPlay(id, g, pan, v); }
+function foleyStop() { const c = AU.ctx; for (const { s, g } of FOLEY.live) try { g.gain.setTargetAtTime(0, c.currentTime, 0.015); s.stop(c.currentTime + 0.1); } catch (e) {} FOLEY.live.clear(); }
 
 /* =========================================================
    entities: soldiers, vehicles, projectiles, explosions, tracers
@@ -16258,6 +16360,16 @@ function lidClip(parent, look = fpLook()) {
 /* ---------------- 「0시」: the whole cup of noodles, from the lid to the first bite ----------------
    Goes on from lidClip (p-lid.js) with the same hands and cup: hot water from the kettle, the lid closed and the field glasses set on it,
    midnight in the window, chopsticks, the first bite. ramenClip(parent) -> a clip; RMT holds the seconds, RAMEN_CUTS the parts for the bench. */
+/* what is heard, by the second: [when, which (engine/08d-foley.js), how loud, left -1 .. right 1, take]. kept on the picture: change a time there, change it here */
+const RAMEN_SND = [
+  [0.45, 'cloth', 0.1, 0.25, 0], [0.95, 'touch', 0.16, -0.1, 0], [1.3, 'crinkle', 0.2, 0.1, 0], [1.72, 'crinkle', 0.15, 0.1, 1], [2.115, 'slip', 0.5, 0.12, 0], [2.165, 'cup', 0.42, 0, 0], [2.35, 'cup', 0.16, 0, 1], [2.6, 'cloth', 0.07, 0.3, 1], [2.72, 'touch', 0.05, 0.3, 1], [3.05, 'cloth', 0.08, 0.2, 2], [3.6, 'crinkle', 0.24, 0.1, 2], [3.95, 'peel', 0.55, 0.06, 0], [5.95, 'fold', 0.2, 0, 0], [6.6, 'touch', 0.06, 0.1, 2], [7.0, 'cloth', 0.09, 0.3, 3], [7.98, 'touch', 0.13, 0.35, 0],
+  [8.95, 'cloth', 0.1, 0.35, 1], [9.98, 'grip', 0.26, 0.42, 0], [10.42, 'lift', 0.3, 0.42, 0], [11.2, 'cloth', 0.07, 0.3, 2], [12.02, 'pour', 0.5, 0.06, 0], [14.3, 'soak', 0.1, 0, 0], [14.75, 'cloth', 0.08, 0.3, 0], [15.64, 'set', 0.5, 0.42, 0], [16.12, 'cloth', 0.08, 0.35, 3],
+  [17.05, 'touch', 0.08, 0.1, 1], [17.3, 'fold', 0.24, 0.05, 0], [18.0, 'press', 0.42, 0.02, 0], [18.05, 'cloth', 0.08, -0.3, 1], [18.78, 'take', 0.26, -0.42, 0], [19.74, 'onlid', 0.42, 0, 0], [20.15, 'cloth', 0.08, -0.15, 2], [20.58, 'touch', 0.1, 0.32, 2], [21.0, 'touch', 0.09, -0.35, 0],
+  ...[0, 1, 2].flatMap((r) => [0, 1, 2, 3].map((f) => [21.25 + r * 0.46 + (3 - f) * 0.075 + (r === 2 ? 0.05 : 0) + 0.2, 'drum', 0.17 + 0.05 * f + (r === 2 ? 0.04 : 0), 0.36 - f * 0.02, (r + f) % 4])),
+  [27.05, 'cloth', 0.09, -0.3, 3], [27.72, 'take', 0.2, 0, 0], [28.42, 'crinkle', 0.14, 0.08, 1], [28.6, 'fold', 0.22, 0.05, 0], [28.74, 'ondesk', 0.4, -0.42, 0], [29.35, 'cloth', 0.08, 0.25, 0], [29.78, 'touch', 0.1, -0.12, 1], [30.2, 'sticks', 0.24, 0.38, 0], [30.7, 'tick', 0.05, 0.3, 0], [31.115, 'tap', 0.32, 0.34, 0], [31.355, 'tap', 0.36, 0.34, 1], [31.6, 'cloth', 0.06, 0.25, 1],
+  [31.95, 'stir', 0.3, 0.02, 0], [32.62, 'tick', 0.1, -0.08, 1], [33.1, 'tick', 0.07, 0.06, 0], [33.62, 'tick', 0.08, 0.04, 1], [33.72, 'draw', 0.3, 0.03, 0], ...[34.34, 34.53, 34.68, 34.9, 35.14, 35.37, 35.67, 36.07].map((t, i) => [t, 'drip', 0.13 - i * 0.009, 0.03 * (i % 3 - 1), i % 4]), [35.22, 'blow', 0.32, 0, 0], [36.0, 'cloth', 0.08, -0.15, 2],
+  [36.98, 'slurp1', 0.46, 0, 0], [38.08, 'slurp2', 0.52, 0, 0], [39.0, 'touch', 0.05, 0.3, 1], [39.18, 'chew', 0.17, 0, 0], [39.52, 'chew', 0.15, 0, 1], [39.84, 'chew', 0.13, 0, 2], [40.12, 'gulp', 0.17, 0, 0], [40.42, 'out', 0.17, 0, 0], [40.1, 'cloth', 0.06, 0.25, 3],
+];
 const RMT = { pour: 8.6, kHold: 10.05, water: 12.0, dry: 14.25, kDown: 15.65, kOff: 15.8, flap: 17.1, shut: 18.05, gHold: 18.85, gDown: 19.75, gOff: 19.95, idle: 20.9, zero: 23.2, grab: 27.75, gBack: 28.75, tab: 28.5, off: 29.25, chop: 30.25, held: 31.0, dip: 31.95, catch: 33.7, mouth: 36.85, dur: 41.2 };
 const RK_AT = v3(0.315, 0, -0.11), RB_AT = v3(-0.245, 0, -0.105); /* where the kettle and the glasses stand on the table */
 function ramenClip(parent, look = fpLook()) {
@@ -16334,7 +16446,7 @@ function ramenClip(parent, look = fpLook()) {
   const props = (t) => { kettleAt(Math.max(T0, t)); kettle.g.position.copy(kp); kettle.g.quaternion.copy(kq); glassAt(Math.max(T0, t)); glass.g.position.copy(gp); glass.g.quaternion.copy(gq); sticks.forEach((s, i) => stickAt(t, i, s.position, s.quaternion)); };
   const place = (t) => { arms(t); putH(right, rightAt(t), rp, rq, elR); putH(left, leftAt(t), lp, lq, elL); cupAt(t); cup.g.position.copy(cp); cup.g.quaternion.copy(cq); lid.set(lidAt(t)); props(t); };
   const fluids = (t) => { const y = t < T0 ? 0 : level(t); jetAt(t); const f = t < T0 ? 0 : flow(t); broth.set(y, t < T0 ? 0 : red(t), f > 0.05 ? [[land.x, land.z, 1.3 * f], [land.x * 0.6, land.z - 0.03, 0.5 * f]] : t > 31.9 && t < 34.6 ? [[tipAt(t)[0], tipAt(t)[2], 0.7 * smooth(clamp((t - 31.9) / 0.2, 0, 1)) * (1 - smooth(clamp((t - 34.0) / 0.6, 0, 1)))]] : [[0.01, 0.02, 0.9 * Math.exp(-Math.max(0, t - RMT.dry) * 2.2)]], t); { const wet = t > 18.6; cup.soft.visible = strands.q.visible = wet; for (const c of cup.cake) c.visible = !wet; if (cup.powder) cup.powder.visible = !wet; const w = clamp(t - RMT.dip, 0, 1.4); cup.soft.rotation.y = 0.5 * smooth(w / 1.4); if (wet) strands.draw(t); for (const d of drops) { const a = t - d.t; d.m.visible = a > 0 && a < 0.3; if (d.m.visible) { d.m.position.copy(d.p); d.m.position.y -= 4.9 * a * a; d.m.scale.set(1, 1 + a * 4, 1); if (d.m.position.y < cp.y + RL_FULL) d.m.visible = false; } } } for (const b of cup.bits) { b.position.y = Math.max(0, y - 0.0405); b.rotation.y = y > 0.041 ? 0.25 * smooth(clamp((t - 13.6) / 2, 0, 1)) : 0; } steam.draw(t, clip.tint ? clip.tint(t) : undefined); };
-  const clip = { name: '라면 전체', dur: RMT.dur, root, zero: RMT.zero, marks: [...C0.marks, [T0 + 0.25, '주전자로 손을 뻗음'], [RMT.kHold, '주전자를 듦'], [RMT.water, '물을 부음'], [RMT.dry, '물을 끊음'], [RMT.kDown, '내려놓음'], [RMT.flap, '뚜껑을 덮음'], [18.0, '쌍안경으로 손을 뻗음'], [RMT.gDown, '쌍안경을 올림'], [RMT.idle, '기다림'], [RMT.zero, '0시'], [27.1, '쌍안경을 치움'], [RMT.tab, '뚜껑을 다시 엶'], [30.0, '젓가락을 집음'], [31.1, '끝을 맞춤'], [RMT.dip, '휘저음'], [RMT.catch, '면을 집음'], [35.3, '후 불기'], [RMT.mouth, '첫 입'], [39.0, '내려놓음']],
+  const clip = { name: '라면 전체', snd: RAMEN_SND, dur: RMT.dur, root, zero: RMT.zero, marks: [...C0.marks, [T0 + 0.25, '주전자로 손을 뻗음'], [RMT.kHold, '주전자를 듦'], [RMT.water, '물을 부음'], [RMT.dry, '물을 끊음'], [RMT.kDown, '내려놓음'], [RMT.flap, '뚜껑을 덮음'], [18.0, '쌍안경으로 손을 뻗음'], [RMT.gDown, '쌍안경을 올림'], [RMT.idle, '기다림'], [RMT.zero, '0시'], [27.1, '쌍안경을 치움'], [RMT.tab, '뚜껑을 다시 엶'], [30.0, '젓가락을 집음'], [31.1, '끝을 맞춤'], [RMT.dip, '휘저음'], [RMT.catch, '면을 집음'], [35.3, '후 불기'], [RMT.mouth, '첫 입'], [39.0, '내려놓음']],
     fov: (t) => (t < T0 ? 37 : fov(clamp(t, T0, RMT.dur))), cuts: { water: [8.6, 16.2], cover: [16.2, 21], midnight: [21, 27], eat: [27, RMT.dur] },
     at(t) { t = clamp(t, 0, RMT.dur); if (t < T0) { C0.at(t); props(T0); } else { place(t); lid.draw(); } fluids(t); }, eye(t, pos, at) { if (t < T0) return C0.eye(t, pos, at); const v = eye(clamp(t, T0, RMT.dur)); pos.set(v[0] + moNoise(t * 0.6, 51) * 0.0012, v[1] + Math.sin(t * 1.5) * 0.0011, v[2] + moNoise(t * 0.5, 53) * 0.0012); at.set(v[3] + moNoise(t * 0.7, 55) * 0.0015, v[4], v[5]); },
     check(t) { if (t < T0) return C0.check(t); place(t); const p1 = v3(), of = (sdf, p, q) => { const i = q.clone().invert(); return (x) => sdf(p1.copy(x).sub(p).applyQuaternion(i)); }, Kd = of(kettle.sdf, kp, kq), Gd = of(glass.sdf, gp, gq), D = {}; for (const [n, H, s, p, q] of [['right', right, 1, rp, rq], ['left', left, -1, lp, lq]]) { D[n + '-desk'] = moDepth(H.cur, s, p, q, desk); D[n + '-cup'] = moDepth(H.cur, s, p, q, of(ramenSdf, cp, cq)); D[n + '-kettle'] = moDepth(H.cur, s, p, q, Kd); D[n + '-glass'] = moDepth(H.cur, s, p, q, Gd); }
@@ -36593,20 +36705,20 @@ function mbStage() {
   const L = new THREE.SpotLight(0xffd6a0, 4.4, 4, 0.62, 0.7, 2); L.position.set(-0.3, 1.02, -0.2); L.target.position.set(0.02, 0, 0.02); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); L.shadow.camera.near = 0.4; L.shadow.camera.far = 1.8; L.shadow.bias = -0.0004; L.shadow.normalBias = 0.002; L.shadow.radius = 3; w.add(L, L.target);
   const F = new THREE.PointLight(0xb9c8e6, 0.75, 4, 2); F.position.set(0.55, 0.62, 0.6); w.add(F);
 }
-function mbSet(i) { if (MB.clip) MB.clip.root.parent.remove(MB.clip.root); MB.clip = MB.list[i][1](G.world); MB.t = 0; MB.zero = MB.clip.zero || 1e9; return MB.clip; }
+function mbSet(i) { if (MB.clip) MB.clip.root.parent.remove(MB.clip.root); MB.clip = MB.list[i][1](G.world); MB.t = 0; MB.zero = MB.clip.zero || 1e9; MB.snd = [...(MB.clip.snd || []), ...(MB.clip.zero ? MB_FW.map(([t0, x, y, c, k], i) => [MB.zero + t0, 'firework', 0.3 * k, clamp(x * 0.3, -0.7, 0.7), i % 4]) : [])]; return MB.clip; }
 function mbAt() { mbCam(); if (G.cut) { camera.position.copy(G.cut.pos); camera.lookAt(G.cut.look); } MB.sky(MB.t); MB.clip.at(MB.t); }
 function mbCam() { const c = MB_CAMS[MB.cam], C = G.cut; if (!C) return; C.fov = MB.cam === 0 && MB.clip.fov ? MB.clip.fov(MB.t) : c[1]; C.still = true; if (MB.cam === 0) MB.clip.eye(MB.t, C.pos, C.look); else if (c[2]) { C.pos.set(...c[2]); C.look.set(...c[3]); } else { C.look.set(0.02, 0.07, 0); C.pos.set(Math.sin(MB.yaw) * Math.cos(MB.pit), Math.sin(MB.pit), Math.cos(MB.yaw) * Math.cos(MB.pit)).multiplyScalar(0.5).add(C.look); } if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = C.fov; camera.updateProjectionMatrix(); } }
 defMission({
   id: 'mb', act: '제작 · 모션 작업대 (테스트)', num: '작업대', title: '모션 작업대', dateText: '제작용', dateShort: '제작용', place: '책상 하나', who: '서한준 이병', whoShort: '서한준', cardAt: 'manual', desc: '손 장면 하나만 느리게, 여러 각도로 돌려 봐요. Space 멈춤, 1~4 속도, 좌우 화살표 한 장면씩, C 카메라, R 처음부터.',
   env: { sky: [0x03060b, 0x0e141d, 0x141a22], fog: 0x10151c, fogD: 0.0001, hemi: [0x9aa6bc, 0x7a6656, 1.5], sun: [0x8a9cc0, 0], sunDir: [-0.3, 1, -0.5], snow: 0, night: true, exposure: 1.15, viewDist: 60, battle: 0, windSnd: 0.25 },
   loadout: { weapons: ['rifle'], nades: 0, noFire: true }, bounds: [-3, -3, 3, 3],
-  build() { newWorld(); G.groundAt = () => -0.75; mbStage(); mbSet(0); },
+  build() { newWorld(); foleyLoad(); G.groundAt = () => -0.75; mbStage(); mbSet(0); },
   warm(W) { /* everything the clip brings out later (noodles, water, steam) drawn once behind the loading picture */ const r = MB.clip.root.clone(true); r.traverse((o) => { o.visible = true; o.frustumCulled = false; if (o.geometry) o.geometry.userData.keep = true; }); W.obj(r); },
   phases: [{ setup(S) { S.player(0, 1.2, 0); }, async run(S) {
     Object.assign(MB, { t: 0, k: 1, run: true, cam: 0 }); P.hideVM = true; const skip = $('skipUI'); skip.style.display = 'none'; const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:60;font:600 15px var(--f-mono);color:#fff;text-shadow:0 1px 3px #000'; document.body.appendChild(bar);
-    const key = (e) => { if (G.paused) return; const n = { Digit1: 1, Digit2: 0.5, Digit3: 0.25, Digit4: 0.1 }[e.code]; if (n) MB.k = n; else if (e.code === 'Space') MB.run = !MB.run; else if (e.code === 'KeyC') MB.cam = (MB.cam + 1) % MB_CAMS.length; else if (e.code === 'KeyR') MB.t = 0; else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { MB.run = false; MB.t = clamp(MB.t + (e.code === 'ArrowRight' ? 1 : -1) / 60, 0, MB.clip.dur); } else return; e.preventDefault(); e.stopImmediatePropagation(); };
-    const mouse = (e) => { if (MB.cam === 5) { MB.yaw -= e.movementX * 0.005; MB.pit = clamp(MB.pit + e.movementY * 0.004, 0.05, 1.5); } }; addEventListener('keydown', key, true); addEventListener('mousemove', mouse); G.onLeave = () => { removeEventListener('keydown', key, true); removeEventListener('mousemove', mouse); bar.remove(); skip.style.display = ''; P.hideVM = false; };
-    S.fade(0, 0.4); await S.cut(async () => { G.cut.follow = (dt) => { if (MB.run) { MB.t += dt * MB.k; if (MB.t > MB.clip.dur + 0.6) MB.t = 0; } mbAt(); const m = MB.clip.marks.filter((q) => q[0] <= MB.t).pop(); setTxt(bar, MB.hide ? '' : `${MB_CAMS[MB.cam][0]} · ${Math.min(MB.t, MB.clip.dur).toFixed(2)}초 · ×${MB.k}${MB.run ? '' : ' 멈춤'} · ${m ? m[1] : ''}`); }; await S.until(() => false); });
+    const key = (e) => { if (G.paused) return; const n = { Digit1: 1, Digit2: 0.5, Digit3: 0.25, Digit4: 0.1 }[e.code]; if (n) MB.k = n; else if (e.code === 'Space') { MB.run = !MB.run; if (!MB.run) foleyStop(); } else if (e.code === 'KeyC') MB.cam = (MB.cam + 1) % MB_CAMS.length; else if (e.code === 'KeyR') { foleyStop(); MB.t = 0; } else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { MB.run = false; MB.t = clamp(MB.t + (e.code === 'ArrowRight' ? 1 : -1) / 60, 0, MB.clip.dur); } else return; e.preventDefault(); e.stopImmediatePropagation(); };
+    const mouse = (e) => { if (MB.cam === 5) { MB.yaw -= e.movementX * 0.005; MB.pit = clamp(MB.pit + e.movementY * 0.004, 0.05, 1.5); } }; addEventListener('keydown', key, true); addEventListener('mousemove', mouse); G.onLeave = () => { foleyStop(); removeEventListener('keydown', key, true); removeEventListener('mousemove', mouse); bar.remove(); skip.style.display = ''; P.hideVM = false; };
+    S.fade(0, 0.4); await S.cut(async () => { G.cut.follow = (dt) => { if (MB.run) { const was = MB.t; MB.t += dt * MB.k; foleyRun(MB.snd, was || -1, MB.t); if (MB.t > MB.clip.dur + 1.2) MB.t = 0; } mbAt(); const m = MB.clip.marks.filter((q) => q[0] <= MB.t).pop(); setTxt(bar, MB.hide ? '' : `${MB_CAMS[MB.cam][0]} · ${Math.min(MB.t, MB.clip.dur).toFixed(2)}초 · ×${MB.k}${MB.run ? '' : ' 멈춤'} · ${m ? m[1] : ''}`); }; await S.until(() => false); });
   } }],
 });
 
@@ -36623,6 +36735,7 @@ function sbList() {
     ['탈것 (반복)', [loop('디젤 공회전 (바퀴)', 'diesel', eng(0.1, 0.1, 0)), loop('디젤 가속 (바퀴)', 'diesel', eng(0.75, 0.95, 12)), loop('전차 공회전', 'diesel-t', eng(0.1, 0.1, 0)), loop('전차 가속', 'diesel-t', eng(0.75, 0.95, 11)), loop('헬기 날개', 'rotor'), loop('오스프리', 'tilt'), loop('엔진 (단순)', 'engine')]],
     ['항공기 녹음', [air('수송기 엔진', 'roar'), air('수송기 이륙', 'takeoff'), air('미사일 접근', 'inbound'), air('피격', 'hit'), air('불타며 추락', 'fall'), air('건물에 추락', 'crash'), air('공중 폭발', 'blast'), air('함대 미사일 (낮게)', 'navy-hoo'), air('함대 미사일 (열림)', 'navy-hwa')]],
     ['몸·주먹', [['맞음 (가벼움)', () => { P.hp = 100; SFX.hurt(6); }], ['맞음 (보통)', () => { P.hp = 100; HURTSFX.last.mid = -9; SFX.hurt(18); }], ['맞음 (심함)', () => { P.hp = 100; HURTSFX.last.heavy = -9; SFX.hurt(40); }], ['맞음 (폭발)', () => { P.hp = 100; HURTSFX.last.blast = -9; SFX.hurt(40, true); }], ['심장 소리', () => SFX.heartbeat()], ['귀울림', () => SFX.ring(4)], ['발소리', () => SFX.step(false)], ['눈 위 발소리', () => SFX.step(true)], ['비명', (p) => SFX.scream(p)], ['고함', (p) => SFX.shout(p)], ['함성', (p) => SFX.cheer(p)], ...[['주먹', 'punch0'], ['주먹 2', 'punch3'], ['발차기', 'kick0'], ['내동댕이침', 'slam0'], ['쓰러짐', 'fall0'], ['헛침', 'swish0'], ['붙잡음', 'grab0'], ['신음', 'pain0'], ['힘쓰는 소리', 'effort0'], ['목 졸림', 'choke0']].map(([n, f]) => fight(n, f))]],
+    ['라면·손', Object.entries({ peel: '뚜껑 뜯기', slip: '손잡이 놓침', crinkle: '종이 구김', fold: '뚜껑 접기', press: '뚜껑 누르기', cup: '컵이 책상에 닿음', grip: '주전자 잡기', lift: '주전자 들기', set: '주전자 내려놓기', pour: '물 붓기', soak: '면 불는 소리', take: '쌍안경 잡기', onlid: '쌍안경을 뚜껑에', ondesk: '쌍안경을 책상에', drum: '손가락 두드리기', sticks: '젓가락 집기', tap: '젓가락 끝 맞추기', tick: '젓가락이 컵에 닿음', stir: '휘젓기', draw: '면 들어 올리기', drip: '국물 방울', blow: '후 불기', slurp1: '후루룩 1', slurp2: '후루룩 2', chew: '씹기', gulp: '삼키기', out: '숨 내쉬기', cloth: '옷소매', touch: '장갑 닿음', firework: '창밖 불꽃' }).map(([id, n]) => [n, (p) => { const q = p ? spatial(p, 3) : { g: 1, pan: 0 }; if (!foleyPlay(id, 0.6 * q.g, q.pan, SB.fo = (SB.fo || 0) + 1)) SB.note = '아직 만드는 중이에요. 잠깐 뒤에 다시 눌러 주세요.'; }])],
     ['주변·화면', [loop('바람', 'wind'), loop('바다', 'sea'), loop('불', 'fire'), loop('전기 울림', 'hum'), ['사이렌', (p) => { if (!airBlow('base-siren', p || camera.position.clone())) SB.note = '녹음 파일을 못 읽었어요.'; }], ['총알이 벽에', (p) => SFX.impact(p)], ['총알이 쇠에', (p) => SFX.metal(p)], ['안전핀', () => SFX.pin()], ['무전 딸깍', () => SFX.radio()], ['타자', () => SFX.type()], ['목표 갱신', () => SFX.objective()], ['메뉴 이동', () => SFX.uiMove()], ['메뉴 선택', () => SFX.uiOk()]]],
     ['음악', [song('제목 화면', 'title.mp3'), song('전투 (낮음)', 'combat-low.mp3'), song('전투 (높음)', 'combat-high.mp3'), song('인천 해치', 'm9-hatch.mp3'), song('고성 상륙', 'm9b-landing.mp3'), song('수도 점등', 'm10a-rise.mp3'), song('해빙 돌격', 'm11-charge.mp3'), song('끝 자막', 'credits.mp3')]],
   ];
@@ -36673,7 +36786,7 @@ function sbView() {
 defMission({
   id: 'sb', act: '제작 · 소리 작업대 (테스트)', num: '작업대', title: '소리 작업대', dateText: '제작용', dateShort: '제작용', place: '소리 목록', who: '서한준 이병', whoShort: '서한준', cardAt: 'manual', desc: '게임의 소리를 하나씩 틀어 봐요. 느리게 듣고, 거리와 방향을 바꾸고, 두 소리를 비교해요.',
   env: { sky: [0, 0, 0], fog: 0, fogD: 0.0001, hemi: [0x808080, 0x404040, 0.5], sun: [0xffffff, 0], sunDir: [0, 1, 0], snow: 0, viewDist: 30, battle: 0, windSnd: 0 }, loadout: { weapons: ['rifle'], nades: 0, noFire: true }, bounds: [-3, -3, 3, 3],
-  build() { newWorld(); G.groundAt = () => 0; airSfxLoad([...AIR_PARTS, 'base-siren', 'fight-hits']); },
+  build() { newWorld(); foleyLoad(); G.groundAt = () => 0; airSfxLoad([...AIR_PARTS, 'base-siren', 'fight-hits']); },
   phases: [{ setup(S) { S.player(0, 0, 0); }, async run(S) {
     Object.assign(SB, { on: true, list: sbList(), g: 0, i: 0, k: 1, dist: 0, side: 0, rep: false, takes: {}, ref: null, shown: null, note: '' }); P.hideVM = true; G.truce = G.token;
     const el = SB.el = document.createElement('div'); el.id = 'sbench'; el.innerHTML = `<style>#sbench{position:fixed;inset:0;z-index:55;background:#14181c;color:#dfe5ea;font:16px/1.6 var(--f-body);padding:2.2rem 3rem;display:grid;grid-template:auto 1fr auto/17rem 1fr;gap:1rem 2rem}#sbench .g{grid-column:1/3;display:flex;gap:.4rem;font-size:1.05rem}#sbench .g span{padding:.25rem .9rem;opacity:.55}#sbench .g .on{opacity:1;background:#2c3740}#sbench .l{overflow:hidden;min-height:0}#sbench .l div{padding:.2rem .8rem;opacity:.75}#sbench .l .on{opacity:1;background:#e0b45a;color:#14181c;font-weight:700}#sbench h2{font-size:1.7rem;margin:0}#sbench p{margin:.15rem 0}#sbench .r{color:#e0b45a;min-height:1.6em}#sbench .v{min-height:0;display:flex;flex-direction:column;gap:.8rem}#sbench canvas{width:100%;flex:1;min-height:0}#sbench .h{grid-column:1/3;opacity:.7;font-size:.95rem}#sbench kbd{margin-left:.9rem}</style><div class="g"></div><div class="l"></div><div class="v"><div class="n"></div><canvas width="1280" height="560"></canvas></div><div class="h"><kbd>↑↓</kbd> 소리 <kbd>←→</kbd> 종류 <kbd>Space</kbd> 듣기 <kbd>1~4</kbd> 속도 <kbd>Q E</kbd> 거리 <kbd>A</kbd> 방향 <kbd>L</kbd> 되풀이 <kbd>B</kbd> 비교용으로 잡기 <kbd>V</kbd> 번갈아 듣기 <kbd>X</kbd> 멈춤</div>`; document.body.appendChild(el);

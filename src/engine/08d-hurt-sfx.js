@@ -35,7 +35,7 @@ const K = {
 };
 const IDS = Object.keys(K);
 function take(k, v) { s = 1000 * (IDS.indexOf(k) + 1) + 77 * v; return K[k](); }
-return { SR, IDS, take };
+return { SR, IDS, take, kit: { SR, buf, biq, noise, add, dec, thud, flesh, lay, soft, done, rnd, nz, seed: (v) => { s = v; } } };
 }
 const HURTSFX = { raw: {}, buf: {}, live: [], i: 0, n: 0, last: { heavy: -9, blast: -9, mid: -9 }, played: {} };
 const HURT_VOL = { light: 0.95, mid: 1.05, heavy: 1.15, blast: 1.15 };

@@ -33,5 +33,6 @@ QUALITY=high ...  # 고품질 설정
 
 ## 모션 작업대 도구 (`tools/motion.cjs`, 2026-12-29)
 - `MODE=check node tools/motion.cjs`: 1/120초마다 손과 물체의 틈·겹침·관절 튐 검사. `FROM`·`TO`로 나눠 동시에 돌리면 빠름.
+- `MODE=snd OUT=shots/x.wav`: 장면의 소리표(`clip.snd`)를 WAV로. 영상에 ffmpeg로 입힘.
 - `MODE=sheet AT="0.5,1.3" CAM=0,2 COLS=2 OUT=shots/x.png`: 연속 사진(카메라 0 내 눈, 1 오른쪽, 2 맞은편, 3 위, 4 손끝).
 - `MODE=film K=0.3 FROM=1.2 TO=2.9 CAM=0 OUT=shots/x.mp4`: 영상(K 속도). ffmpeg 필요. `CLIP=번호`로 장면 고름(`MB.list`).
