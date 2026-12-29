@@ -333,11 +333,11 @@ function skyCross(F, D, lat, y, L, maxA = 0.9) { const m = F.at(D, lat, y), ang 
 
 /* one of the squad calls what is coming, just before it shows: now and then, never over speech or a radio call, never the same words twice */
 const SKYSHOUT = {
-  foe: [['적기다! 위!', '적기라우! 위에!'], ['하늘! 적 전투기!', '하늘에 적기입네다!'], ['머리 위, 적 전투기다!', '머리 위에 적 전투기!']],
-  ours: [['아군 전투기! 붙었다!', '우리 전투기입네다! 붙었시오!'], ['우리 전투기다, 쫓아간다!', '아군기가 쫓습네다!']],
-  tail: [['적기가 뒤를 잡았다!', '적기가 뒤를 잡았습네다!'], ['아군기, 꼬리 물렸다!', '우리 전투기, 꼬리 물렸습네다!']],
-  low: [['전투기 저공! 머리 숙여!', '저공이야요! 머리 숙이라우!'], ['낮게 온다, 엎드려!', '낮게 옵네다, 엎드리라우!'], ['저공 통과다!', '저공 통과입네다!']],
-  strike: [['아군 코브라 들어온다!', '우리 코브라 들어옵네다!'], ['공격 헬기, 우리 편이다!', '공격 헬기, 우리 편이야요!']] };
+  foe: [['적기다! 위!', '적 전투기! 위쪽!'], ['하늘! 적 전투기!', '하늘에 적기입니다!'], ['머리 위, 적 전투기다!', '머리 위에 적 전투기!']],
+  ours: [['아군 전투기! 붙었다!', '우리 전투기입니다! 붙었습니다!'], ['우리 전투기다, 쫓아간다!', '아군기가 쫓습니다!']],
+  tail: [['적기가 뒤를 잡았다!', '적기가 뒤를 잡았습니다!'], ['아군기, 꼬리 물렸다!', '우리 전투기, 꼬리 물렸습니다!']],
+  low: [['전투기 저공! 머리 숙여!', '저공입니다! 머리 숙여!'], ['낮게 온다, 엎드려!', '낮게 옵니다, 엎드려!'], ['저공 통과다!', '저공 통과입니다!']],
+  strike: [['아군 코브라 들어온다!', '우리 코브라 들어옵니다!'], ['공격 헬기, 우리 편이다!', '공격 헬기, 우리 편입니다!']] };
 function skyShout(h, S, kind, at) {
   if (!SKYSHOUT[kind] || Math.random() > (h.o.shoutP ?? 0.6)) return; const said = (h.said ||= new Set()), left = SKYSHOUT[kind].filter((l) => !said.has(l[0])); if (!left.length) return; const line = pick(left);
   setGameTimeout(() => { if (G.mode !== 'play' || G.cut || G.time - (G.lastSubT ?? -99) < 3 || performance.now() < (G.storyUntil || 0)) return;

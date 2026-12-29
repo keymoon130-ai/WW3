@@ -300,7 +300,7 @@ async function m10RailRun(S) {
     if (i % 2 === 1) { const other = town.find((o) => o !== b && !used.has(o) && Math.abs(o.z - b.z) < 90 && o.side === b.side); const q = other ? (used.add(other), roof(other)) : p.clone().add(v3(0, 0, 4)); zu = m10ZU(q.x + 2, q.y, q.z + 2, 0); for (let k = 0; k < 2; k++) zu.crew.push(enemy(q.x + rand(-1, 1) + 2, q.z + 3.5 + k, { tag, y: q.y, hold: true, view: 400, kind: 'rifle', noShoot: true })); m10ZUFire(S, zu); }
     const lx = m10RX(b.z), vx = b.x + (lx - b.x) * 0.55; m10Armor(tag, ['bmp', 'tank', 'truck', 'bmp', 'tank', 'bmp'][i % 6], vx, b.z + rand(-12, 12)); /* and armour in the street below it, between the block and the line */
     return { b, p, tag, men, zu }; });
-  const calls = [['박도현 중위', '좌측 옥상, 기관총 진지! 쓸어버려!'], ['한지운 하사', '9시 방향 대공포! 저거부터 잡아!'], ['리선우 병장', '좌측 건물 옥상, 적 사수 다수임다!'], ['리선우 병장', '대공포 또 있습네다! 10시 방향!'], ['박도현 중위', '왼쪽 옥상! 기관총!'], ['한지운 하사', '9시 대공포! 서한준, 갈겨!']];
+  const calls = [['박도현 중위', '좌측 옥상, 기관총 진지! 쓸어버려!'], ['한지운 하사', '9시 방향 대공포! 저거부터 잡아!'], ['리선우 병장', '좌측 건물 옥상, 적 사수 다수입니다!'], ['리선우 병장', '대공포 또 있습니다! 10시 방향!'], ['박도현 중위', '왼쪽 옥상! 기관총!'], ['한지운 하사', '9시 대공포! 서한준, 갈겨!']];
   const done = ['진지 침묵!', '좋아, 정리됐다!', '대공포 격파!', '옥상 깨끗하다!', '다음!'];
   const lineYaw = (z) => Math.atan2(-(m10RX(z - 12) - m10RX(z)), 12); /* nose up the line, northbound */
   F.mode = 'goto'; G.heliT.follow = false;
@@ -421,7 +421,7 @@ async function m10Gwang(S) {
   /* 시청: men across 서울광장 — on the left of 세종대로, as it is — taken on the way past; then 광화문, all on the move (2026-12-17) */
   hgMenQ('sc', 14, V[4] + 60, V[4] + 240, { d0: -110, d1: -28 });
   let told = false;
-  await m10Avenue(S, T - 380, { v: 32, alt: 34, tick: (q) => { if (!told && q > V[4] + 20) { told = true; S.radio('리선우 병장', '서울광장에 적! 좌측임다!', { dur: 2 }); hgMenQ('gw', 12, V[4] + 700, T - 140, { d0: -75, d1: -20 }); hgMenQ('gw', 8, V[4] + 700, T - 140, { w: 16 }); } } });
+  await m10Avenue(S, T - 380, { v: 32, alt: 34, tick: (q) => { if (!told && q > V[4] + 20) { told = true; S.radio('리선우 병장', '서울광장에 적! 좌측입니다!', { dur: 2 }); hgMenQ('gw', 12, V[4] + 700, T - 140, { d0: -75, d1: -20 }); hgMenQ('gw', 8, V[4] + 700, T - 140, { w: 16 }); } } });
   S.later(3, () => { for (const a of aliveEnemies('sc')) a.alive && a.hurt(9999, null); });
   S.radio('박도현 중위', '광화문 광장! 착륙 지점 정리해!', { dur: 2.4 }); const lz = rtAt(T - 300, -30), hov = rtAt(T - 330, G.m10Ln ? G.m10Ln(T - 330) : 0);
   /* over the avenue short of the plaza, nose up it, the landing site on the left; their last men come out across it */
@@ -513,7 +513,7 @@ async function m10Flight(S) {
   await S.say('박도현 중위', '수신. …우리만 간다. 기장, 선로 쪽으로 빼!', { dur: 2.6, act: 'radio' });
   await S.radio('헬릭스 2-1', '알았다, 본대 이탈. 선로로 붙는다!', { dur: 2.2 });
   S.obj('경부선 선로변 적 진지·대공포 격파 → 서울역에서 본대 합류');
-  S.later(3, () => S.sayBg('한지운 하사', '우리만 따로? …좋지. 실컷 갈겨 보자.', { dur: 2.6 })); S.later(6.4, () => S.banter([['한지운 하사', '선우야, 너 서울 지리 좀 아냐?'], ['리선우 병장', '지도로는 매일 봤슴다.'], ['한지운 하사', '왜?', { dur: 1.2 }], ['리선우 병장', '포병이었슴다.', { gap: 0.9 }]]));
+  S.later(3, () => S.sayBg('한지운 하사', '우리만 따로? …좋지. 실컷 갈겨 보자.', { dur: 2.6 })); S.later(6.4, () => S.banter([['한지운 하사', '선우야, 너 서울 지리 좀 아냐?'], ['리선우 병장', '지도로는 매일 봤습니다.'], ['한지운 하사', '왜?', { dur: 1.2 }], ['리선우 병장', '포병이었습니다.', { gap: 0.9 }]]));
   S.view({ fogD: 0.0016 }, 5); /* low along the rails among the buildings: closer haze than the open-air view (the automatic air view is overridden here) */
   await m10RailRun(S);
   S.view('auto', 6); /* back to the air view over 서울역 */

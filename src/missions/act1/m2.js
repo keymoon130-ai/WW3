@@ -39,7 +39,7 @@ function illumFlare(x, z) {
    The map: m2-world.js. The phases: m2-roof.js, m2-mall.js (the leaning building), m2-out.js. */
 defMission({
   id: 'm2', act: '1막 · 국경 붕괴', num: '미션 1', title: '잿빛 도시',
-  dateText: '2032년 1월 2일 06:40', dateShort: '2032.01.02', place: '함경북도 회령 시가지', placeShort: '회령 시가지', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
+  dateText: '2032년 1월 1일 06:40', dateShort: '2032.01.01', place: '함경북도 회령 시가지', placeShort: '회령 시가지', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: GC_DAWN, loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 }, bounds: [-90, -120, 90, 640], hitMul: 0.8,
   warm(W) {
     const M = G.gc.mall; W.mat(gcTint(), MATS.gcGlass, M.tv, MATS.gcMapM, basicMat('gcEmber', 0xff7a2a), MATS.burntSkin || mat('burntSkin', { color: 0x1d1b19, rough: 1 }), MT.burnt()); W.truck(false, false); const t = makeKiaTruck({ canvas: false, gate: true }); W.obj(t.root); W.obj(makeKamaz({}).root); W.mat(gsConeMat(), mat('gcScar', { color: 0x0d0c0b, rough: 1, side: THREE.DoubleSide }));

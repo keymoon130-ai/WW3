@@ -3,7 +3,7 @@
    the apron: a transport shot down in front of us, a second one blown up in the air by our own charge -> the Black Hawk again, up the
    north road over their missile roofs, the fleet and 영종대교 under and beside us, the deck of 청라하늘대교 raked from the door.
    Everything heavy (aircraft, crews, ships, the pieces of the transport) is built with the mission and waits hidden: nothing is made in play. */
-const AP_MEN = [['park', '박도현 중위', [0.62, -0.91, 2.0], 0], ['lee', '리선우 병장', [0, -0.91, 2.0], 0], ['han', '한지운 하사', [-0.62, -0.91, 2.0], 0], ['yoon', '윤하린 중사', [0.62, -0.91, -0.4], Math.PI]];
+const AP_MEN = [['park', '박도현 중위', [0.62, -0.91, 2.0], 0], ['lee', '리선우 병장', [0, -0.91, 2.0], 0], ['han', '한지운 하사', [-0.62, -0.91, 2.0], 0], ['yoon', '윤성호 중사', [0.62, -0.91, -0.4], Math.PI]];
 const AP_LZ = { beach: [22, -447], kerb: [-779, -1000], apron: [-470, -1060], deck: [5, -2551] };
 function icnBuild(S) {
   const A = G.ap = { nap: false }; airSfxLoad();
@@ -85,7 +85,7 @@ async function icnFlyIn(S) {
   for (const [x, z, r] of [[-522, -855, 0.4], [-512, -842, 1.2], [-584, -1105, 2.4]]) { const v = new Vehicle('truck', x, z, { team: 'enemy', armed: false, speed: 0 }); v.yaw = r; v.m.root.rotation.y = r; v.stopped = true; }
   icnMen(S, 'kerb', F, [[-764, -1016], [-766, -988, 1], [-763, -972], [-765, -1032], [-782, -958]], { view: 160, yaw: -0.4 });
   t2On(F, () => { sandbags(-768, -1012, 3.2, 0.2); sandbags(-769, -985, 3.2, -0.3); });
-  S.until(() => H.pos.x < -200).then(() => S.sayBg('윤하린 중사', '인천공항입니다… 다 불타고 있습니다.', { dur: 2.6 }));
+  S.until(() => H.pos.x < -200).then(() => S.sayBg('윤성호 중사', '인천공항입니다… 다 불타고 있습니다.', { dur: 2.6 }));
   S.until(() => H.pos.z < -800).then(() => S.sayBg('박도현 중위', '왼쪽이 제2터미널이다! 계류장 적 보이면 갈겨!', { dur: 2.6 }));
   S.until(() => H.pos.x < -640).then(() => S.radio('헬릭스 2-1', '뒤로 돌아 출국장 앞 고가도로에 내린다. 문 앞에 적!', { dur: 2.8 }));
   const flak = S.every(0.5, () => { if (!P.ride || P.ride.obj !== H.root || G.phaseI !== 2) return true; if (rnd() < 0.45) return; const g = v3(H.pos.x + rand(-300, -60), YG.land + 1, H.pos.z + rand(-260, 160)), aim = H.pos.clone().add(v3(rand(-26, 26), rand(4, 26), rand(-40, 20))); for (let i = 0; i < 4; i++) S.later(i * 0.08, () => tracer(g, aim.clone().add(v3(rand(-5, 5), rand(-5, 5), rand(-5, 5))), [1, 0.5, 0.25], 520)); });
@@ -114,18 +114,18 @@ async function icnInside(S) {
   S.until(() => P.pos.x > -585).then(() => { icnMen(S, 'lg', T2.F1, [[-514, z + 6.4], [-517, z - 6.4, 1], [-512.6, z + 1.6], [-520, z + 10.6]]); });
   /* the fight goes on around the building: blows that shake dust from the ceiling, glass going, the lamps flickering */
   const rumble = S.every(7, () => { if (P.pos.x > -530) return true; const p = v3(P.pos.x + rand(-60, 60), F + 30, z + pick([-1, 1]) * rand(90, 160)); SFX.explosion(p, 1.4); G.shake += rand(0.08, 0.2); for (let i = 0; i < 14; i++) particle({ x: P.pos.x + rand(-9, 9), y: F + rand(5, 6.5), z: P.pos.z + rand(-9, 9), vx: rand(-0.2, 0.2), vy: rand(-1.4, -0.4), vz: rand(-0.2, 0.2), life: rand(2, 4), size: 0.25, size1: rand(0.8, 1.6), alpha: 0.35, color: [0.75, 0.73, 0.68], drag: 0.4 }); });
-  S.later(0.8, () => S.sayBg('윤하린 중사', '출국장에 적 다수! 탑승 수속 카운터 뒤입니다!', { dur: 2.4 }));
-  S.until(() => P.pos.x > -676).then(() => S.sayBg('리선우 병장', '건물 안에 숲이 다 있습네다…', { dur: 2 }));
-  G.ygPass = 0; S.until(() => P.pos.x > -634).then(() => S.sayBg('윤하린 중사', '오른쪽 창밖! 수송기에 병력을 싣고 있습니다!', { dur: 2.6 }));
+  S.later(0.8, () => S.sayBg('윤성호 중사', '출국장에 적 다수! 탑승 수속 카운터 뒤입니다!', { dur: 2.4 }));
+  S.until(() => P.pos.x > -676).then(() => S.sayBg('리선우 병장', '건물 안에 숲이 다 있습니다…', { dur: 2 }));
+  G.ygPass = 0; S.until(() => P.pos.x > -634).then(() => S.sayBg('윤성호 중사', '오른쪽 창밖! 수송기에 병력을 싣고 있습니다!', { dur: 2.6 }));
   await S.lead('park', [
     [-764.5, z - 1.5, { run: true, crouch: true, fight: 'kerb', leave: 1, fightMax: 5 }],
     [-754.5, z - 3, { run: true, crouch: true, fight: 'h1', leave: 5, fightMax: 11 }],
     [-738, z - 6, { run: true, crouch: true, fight: 'h1', leave: 2, fightMax: 9 }],
     [-717, z - 3, { run: true, say: ['박도현 중위', '정면 보안검색대! 통과해서 탑승동으로 간다!'], bg: true }],
     [-704, z - 1.4, { crouch: true, fight: 'h2', leave: 1, fightMax: 9 }],
-    [-697, z - 1.2, { until: () => { if (!G.ygPass) { G.ygPass = 1; S.banter([['윤하린 중사', '선우야, 북한은 여권 그런 거 없었지?'], ['리선우 병장', '또 시작입네까.', { gap: 0.8, dur: 1.4 }], ['윤하린 중사', '있었어?', { dur: 1.1 }], ['리선우 병장', '…내려올 땐 필요 없었습네다.', { gap: 0.9 }]]).then(() => { G.ygPass = 2; }); } return G.ygPass === 2; } }], /* the passport desks, with nobody at them */
+    [-697, z - 1.2, { until: () => { if (!G.ygPass) { G.ygPass = 1; S.banter([['윤성호 중사', '선우야, 북한은 여권 그런 거 없었지?'], ['리선우 병장', '또 시작입니까.', { gap: 0.8, dur: 1.4 }], ['윤성호 중사', '있었어?', { dur: 1.1 }], ['리선우 병장', '…내려올 땐 필요 없었습니다.', { gap: 0.9 }]]).then(() => { G.ygPass = 2; }); } return G.ygPass === 2; } }], /* the passport desks, with nobody at them */
     [-691, z - 0.9, { run: true }],
-    [-684, z + 0.6, { crouch: true, fight: 'gd', leave: 2, fightMax: 11, say: ['윤하린 중사', '실내정원입니다. 나무 뒤 조심하십시오!'], bg: true }],
+    [-684, z + 0.6, { crouch: true, fight: 'gd', leave: 2, fightMax: 11, say: ['윤성호 중사', '실내정원입니다. 나무 뒤 조심하십시오!'], bg: true }],
     [-662, z + 0.6, { run: true }],
     [-653, z - 4.6, { crouch: true, fight: 'p1', leave: 3, fightMax: 9, say: ['한지운 하사', '탑승동이다! 유리창에 붙지 마!'], bg: true }],
     [-628, z - 4.6, { run: true, crouch: true, fight: 'p1', leave: 1, fightMax: 7 }],
@@ -161,7 +161,7 @@ async function icnRunway(S) {
   await S.lead('park', [[-503.5, z - 1.2, { run: true }], [-489.5, z - 3.4, { run: true, crouch: true }]], { follow: ['han', 'lee', 'yoon'], label: '계류장으로 돌파', waitDist: 14 });
   /* nobody walks off while it goes down */
   await Promise.race([S.until(() => G.ygIlDown), S.wait(32)]); rush(); await S.wait(2.6); loose(); await S.wait(3.2);
-  await S.say('윤하린 중사', '수송기가 한 대 더 있습니다! 정면, 엔진 돌리고 있습니다!', { dur: 2.6 });
+  await S.say('윤성호 중사', '수송기가 한 대 더 있습니다! 정면, 엔진 돌리고 있습니다!', { dur: 2.6 });
   await S.say('한지운 하사', '저것도 확 쏴 버리죠!', { dur: 1.6 });
   await S.say('박도현 중위', '안 돼. 여기서 터지면 유류 배관까지 같이 간다. 폭탄을 심어서 하늘에서 날린다. 서한준, 연기 속으로 따라와!', { dur: 4.6 });
   await S.lead('park', [[-479, z - 7.6, { run: true, crouch: true, fight: 'ap', leave: 3, fightMax: 7 }], [-456.5, z + 0.4, { run: true }], [-445, z + 12, { run: true, crouch: true, fight: 'il', leave: 2, fightMax: 7 }], [-434.5, z + 32, { run: true, crouch: true }]], { follow: ['han', 'lee', 'yoon'], label: '연기에 숨어 수송기로 접근', waitDist: 13 });
@@ -242,7 +242,7 @@ async function icnNorth(S) {
   const W = A.wing[0]; if (!J) { icnCall(W, -420, 60, -930, 0.3); S.later(3, () => flyPath(W, [W.pos.clone(), v3(-440, 66, -1130), v3(-520, 76, -1270), v3(-640, 86, -1380), v3(-682, 88, -1500), v3(-690, 86, -1700), v3(-682, 90, -1880), v3(-690, 96, -2080), v3(-690, 100, -2330), v3(-560, 104, -2600), v3(-420, 110, -3000)], { speed: 27 }).then(() => icnPark(W))); }
   for (const U of G.t2Sam) S.until(() => H.pos.z < U.z - 62).then(() => { if (!U.alive || !U.on) return; const f = W.root.visible ? W.pos.clone() : H.pos.clone().add(v3(60, 10, 40)); for (let k = 0; k < 2; k++) S.later(k * 0.18, () => { const q = U.pos.clone().add(v3(rand(-1, 1), 0, rand(-1, 1))); new Proj('rocket', f.clone().add(v3(0, -1.5, 0)), q.sub(f).normalize().multiplyScalar(170), { look: 'hydra', team: 'ally', life: 4, noPlayer: true }); }); S.later(f.distanceTo(U.pos) / 190 + 0.1, () => t2SamKill(S, U, false)); });
   if (!J) { S.radio('헬릭스 2-1', '이륙한다! 북쪽 도로를 따라 영종대교 방면으로 빠진다!', { dur: 2.8 });
-    S.until(() => H.pos.z < -1330).then(() => S.sayBg('윤하린 중사', '전방 옥상마다 대공 미사일입니다! 한둘이 아닙니다!', { dur: 2.6 }));
+    S.until(() => H.pos.z < -1330).then(() => S.sayBg('윤성호 중사', '전방 옥상마다 대공 미사일입니다! 한둘이 아닙니다!', { dur: 2.6 }));
     S.until(() => H.pos.z < -1400).then(() => S.sayBg('박도현 중위', '서한준, 유탄으로 옥상을 싹 갈아 버려! 미사일 상자를 맞춰!', { dur: 2.8 }));
     S.until(() => G.t2Sam.filter((U) => !U.alive).length >= 3).then(() => S.sayBg('한지운 하사', '터진다, 터진다! 줄줄이 터진다!', { dur: 2 }));
     S.until(() => H.pos.z < -1900).then(() => S.radio('헬릭스 2-1', '대공망 뚫렸다! 바다로 나간다!', { dur: 2.2 })); }
@@ -250,7 +250,7 @@ async function icnNorth(S) {
   let fleet = null; S.until(() => H.pos.z < -1900).then(() => { fleet = G.ygFleetRun = ygFleet(S); for (const v of A.convoy || []) S.later(9, () => { if (v.alive) v.remove(); }); S.later(9, () => { for (const t of ['nr', 'sam']) for (const a of aliveEnemies(t)) a.remove(); }); });
   S.until(() => H.pos.z < -2130).then(() => { S.obj('해협 통과 — 청라하늘대교로'); S.radio('구축함 세종대왕', '여기는 세종대왕. 해협 진입한다. 머리 위 헬기는 아군, 사격 금지.', { dur: 3.4 }); });
   S.until(() => H.pos.z < -2290).then(async () => { icnFleetRoar(S); await S.wait(1.6); G.ygTalk = true; ygYjCollapse(S); await S.wait(3.2); await S.say('한지운 하사', 'ㅁ...뭐야... 씨발...', { dur: 2.2 });
-    await S.say('윤하린 중사', '사령부, 여기는 천둥 하나! 영종대교가 통째로 무너졌습니다! 호위함 한 척도 잔해에 깔렸습니다!', { radio: true, dur: 4.2 });
+    await S.say('윤성호 중사', '사령부, 여기는 천둥 하나! 영종대교가 통째로 무너졌습니다! 호위함 한 척도 잔해에 깔렸습니다!', { radio: true, dur: 4.2 });
     await S.radio('인천상륙작전사령부', '천둥 하나, 여기는 사령부! 퇴각하던 적이 영종대교를 폭파했다! 우리 기갑부대가 못 건너게 길을 끊은 것이다!', { dur: 5 });
     await S.radio('인천상륙작전사령부', '남은 길은 청라하늘대교뿐이다. 그 다리 밑에도 시한폭탄이 확인됐다! 상판을 쓸어 버리고 폭약을 해체하라, 이상!', { dur: 5 }); S.obj('청라하늘대교 확보 — 남은 유일한 길'); G.ygTalk = false; });
   S.until(() => H.pos.x > -560 && H.pos.z < -2400).then(() => icnDeckFoes(S));

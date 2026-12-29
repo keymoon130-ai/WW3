@@ -26,7 +26,7 @@ defMission({
       setup(S) { S.player(-9, -560, 0); },
       async run(S) {
         S.fade(0, 1.2); S.give('rifle'); G.hitMul = 0;
-        squad(S, [{ key: 'han', name: '한지운 하사', x: -7, z: -566 }, { key: 'lee', name: '리선우 병장', x: -11, z: -568 }, { key: 'yoon', name: '윤하린 중사', x: -5, z: -570 }]);
+        squad(S, [{ key: 'han', name: '한지운 하사', x: -7, z: -566 }, { key: 'lee', name: '리선우 병장', x: -11, z: -568 }, { key: 'yoon', name: '윤성호 중사', x: -5, z: -570 }]);
         for (const k of ['han', 'lee', 'yoon']) { const a = S.sq[k]; a.follow = { leader: { pos: P.pos, alive: true, isPlayer: true }, back: 4, side: k === 'lee' ? -3 : 3 }; }
         new Vehicle('tank', -6.5, -590, { team: 'ally', k2: true, armed: false, invuln: true, speed: 0 });
         S.allyBMP(-13, -610, 0, { k808: true, real: true, invuln: true, speed: 0, sam: false, rpg: false });

@@ -400,7 +400,7 @@ const HELMG = helmGeo('ach').clone().translate(0, -0.205, -0.015); HELMG.userDat
 const FACES = {
   '박도현': { skin: 0xc99d7d, jaw: 1.0, long: 1.03, brow: 1.1, browA: 0.05, stub: 0.12, cheek: 0.9, nose: 1.0, hairC: 0x1a1714 },
   '한지운': { skin: 0xb48664, jaw: 1.13, long: 0.98, brow: 1.6, browA: 0.2, stub: 0.75, cheek: 1.1, nose: 1.15, scar: true, hairC: 0x141210 },
-  '윤하린': { fem: true, skin: 0xd8ae8f, jaw: 0.88, long: 0.97, brow: 0.7, browA: 0.0, stub: 0, cheek: 1.0, nose: 0.85, bun: true, lipC: 0x9a5a52, hairC: 0x1c1612 },
+  '윤성호': { skin: 0xc79d7e, jaw: 0.92, long: 1.07, brow: 0.95, browA: 0.02, stub: 0.1, cheek: 1.18, nose: 1.02, glass: true, hairC: 0x181410 },
   '리선우': { skin: 0xc2946f, jaw: 0.93, long: 1.08, brow: 0.9, browA: 0.1, stub: 0.25, cheek: 1.3, nose: 1.0, hairC: 0x161311 },
   '강태현': { skin: 0xb38767, jaw: 1.09, long: 1.0, brow: 1.4, browA: 0.12, stub: 0.5, stubC: 0x6a645c, mus: true, musC: 0x55504a, cheek: 1.0, nose: 1.2, age: true, hairC: 0x5a5650 },
   '최민석': { skin: 0xc79a78, jaw: 1.05, long: 1.0, brow: 1.2, browA: 0.06, stub: 0.35, cheek: 1.0, nose: 1.05, hairC: 0x1a1714 },
@@ -444,6 +444,7 @@ function foreignFace(kind) {
   return Object.assign(b, { west: 1, tone: 'L', skin: pick(us ? [0xd6ab8f, 0xcda186, 0xdbb399, 0xc7997c] : [0xd8b097, 0xd0a58a, 0xddb8a2, 0xc99f84]), eyeC: pick([0x5a7a92, 0x6d8a9a, 0x56705c, 0x6a5a3c, 0x7d95a0]), hairC: h, browC: bc, stubC: bc, beard: us ? false : Math.random() < 0.15, cheek: us ? b.cheek : rand(1, 1.3) });
 }
 const FACEG = new WeakMap(), HATH = new WeakMap();
+const SPEC = { z: -0.0985, arm: 0.085 };
 /* the sculpted head of a face, and (bare-headed or a bun) its hair */
 function soldierFace(m, f, raw = false) {
   if (!f || !m.head) return; if (m.faceG) { for (const g of m.faceG) m.head.remove(g); m.det = m.det.filter((c) => !m.faceG.includes(c)); }
@@ -452,6 +453,9 @@ function soldierFace(m, f, raw = false) {
   const L = [], me = (g, mt) => { const q = new THREE.Mesh(g, mt); q.receiveShadow = true; q.castShadow = false; if (!raw) g.userData.keep = true; L.push(q); return q; };
   me(headGeo(f, null, raw), headMat()); const st = f.style || (f.bun ? 'back' : f.fem ? 'bob' : 'crop'), hc = f.hairC || 0x161311;
   if (bare || f.bun) { const hm = mat('hair' + hc.toString(16), { color: hc, rough: 0.62 }), P = []; if (bare) P.push([new THREE.Mesh(headGeo(f, st, raw), hm)]); if (f.bun) { const b = new THREE.Mesh(sphG(0.034, 1.15, 0.95, 0.9), hm); b.position.set(0, bare ? 0.15 : 0.085, bare ? 0.128 : 0.112); P.push([b]); } for (const [c] of P) c.updateMatrix(); me(solJoin(P.map(([c]) => [c, 0, c.matrix]), true, false), raw ? hm : solPlain(false)); }
+  if (f.glass) { const gm = mat('specs', { color: 0x14151a, rough: 0.42, metal: 0.25 }), P = [], q = (geo, x, y, z, ry = 0, sx = 1, sy = 1) => { const b = new THREE.Mesh(geo, gm); b.position.set(x, y, z); b.rotation.y = ry; b.scale.set(sx, sy, 1); b.updateMatrix(); P.push([b, 0, b.matrix]); }, z = SPEC.z; /* the signaller's glasses: two rims, the bridge, the arms back to the ears */
+    for (const s of [-1, 1]) { q(new THREE.TorusGeometry(0.0178, 0.0015, 5, 20), s * 0.0325, 0.1295, z, -s * 0.16, 1.14, 0.86); q(new THREE.BoxGeometry(0.0022, 0.003, SPEC.arm), s * 0.071, 0.134, z + 0.007 + SPEC.arm / 2, s * 0.24); q(new THREE.BoxGeometry(0.0105, 0.003, 0.0026), s * 0.0565, 0.134, z + 0.0055, -s * 0.55); } q(new THREE.BoxGeometry(0.0175, 0.0026, 0.0026), 0, 0.1335, z - 0.002);
+    me(solJoin(P, true, false), raw ? gm : solPlain(false)); }
   if (!raw) { const e = had || {}; e[hk] = L.map((g) => g.clone()); FACEG.set(f, e); }
   put(L);
 }

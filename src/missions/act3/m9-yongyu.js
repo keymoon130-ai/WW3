@@ -138,7 +138,7 @@ function ygTransportRun(S, o = {}) {
       const aim = () => m.localToWorld(engL.clone());
       pr = new Proj('missile', from, aim().sub(from).normalize().multiplyScalar(JS + 40), { team: 'ally', guide: aim, turn: 7, accel: 380, vmax: 620, prox: true, life: 8 }); }
     if (launched && !hit && pr && (!pr.alive || pr.pos.distanceTo(m.localToWorld(engL.clone())) < 8 || p.z < -1090)) { if (pr.alive) pr.kill(); hit = t;
-      const e = m.localToWorld(engL.clone()); if (inb) { inb.stop(0.02); inb = null; } const own = airBlow('hit', e, { gain: 1.3, ref: 520 }); explode(e, { noPlayer: true, size: 2.6, dmg: 0, vdmg: 0, mute: own }); if (!own) SFX.explosion(e, 2); fall = airVoice('fall', { ref: 480, gain: 2.1, rate: 8.5 / fallT }); if (fall) { fall.at(p, 1); duckSfx(0.45, 0.8); } /* the fight goes quieter under it, so heads turn */ S.later(0.8, () => S.sayBg('윤하린 중사', '맞았습니다! 수송기 엔진에 불!', { dur: 2.2 })); } });
+      const e = m.localToWorld(engL.clone()); if (inb) { inb.stop(0.02); inb = null; } const own = airBlow('hit', e, { gain: 1.3, ref: 520 }); explode(e, { noPlayer: true, size: 2.6, dmg: 0, vdmg: 0, mute: own }); if (!own) SFX.explosion(e, 2); fall = airVoice('fall', { ref: 480, gain: 2.1, rate: 8.5 / fallT }); if (fall) { fall.at(p, 1); duckSfx(0.45, 0.8); } /* the fight goes quieter under it, so heads turn */ S.later(0.8, () => S.sayBg('윤성호 중사', '맞았습니다! 수송기 엔진에 불!', { dur: 2.2 })); } });
 }
 /* the fleet comes east through the strait: 세종대왕 with two frigates and four fast patrol boats, already through under 영종대교 when we
    come out over the water, right beneath us as the bridge goes behind them. The big ships bend in and heave to off the 청라 shore, west
@@ -263,7 +263,7 @@ defMission({
           { const base = [-128, -96, -64, -36, -12, 6, 30, 54, 80, 104, 128, 150][i], c = base + rand(-9, 9); /* not a parade: each boat its own line, speed, landfall and angle — never into a hovercraft's lane */
             a.beachLane = i === 4 || [67, 116, -50, -112].some((hx) => Math.abs(c - hx) < 12.2) ? base : c; }
           a.stopZ = i === 4 ? -362 : -362 + rand(-10, 9); a.vmax = i === 4 ? 9 : rand(7.4, 10.6); a.yawT = i === 4 ? 0 : rand(-0.2, 0.2); a.lane = LX + col * 4.2; a.state = 'dock'; a.t0 = row * 2.4 + (col + 1) * 0.3; a.sp = 0; a.moving = false; acvs.push(a); G.crushers.push(a); }
-        const mine = acvs[4]; mine.mine = true; acvInterior(mine, 6, 'rok', ['박도현 중위', '한지운 하사', '리선우 병장', '윤하린 중사']);
+        const mine = acvs[4]; mine.mine = true; acvInterior(mine, 6, 'rok', ['박도현 중위', '한지운 하사', '리선우 병장', '윤성호 중사']);
         const HOVX = [67, 116, -50, -112]; const hovers = HOVX.map((x, i) => { const h = makeHover(); h.position.set(x, 0, 260 + i * 18); G.world.add(h); return h; });
         const sea = makeLoop('sea'); sea.set(0.35);
         let T = 0, go = false; const STOP = -362;
@@ -370,7 +370,7 @@ defMission({
         { const y0 = P.yaw, p0 = P.pitch; P.locked = true; S.tween(0.8, (k) => { P.yaw = y0 + angDiff(y0, Math.PI + 0.25) * smooth(k); P.pitch = lerp(p0, 0, k); }); } P.noFire = true; P.hideVM = true;
         await S.until(() => mine.state === 'beached');
         G.shake += 0.6; SFX.metal(mine.root.position); await S.wait(0.6);
-        const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' };
+        const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤성호 중사', han: '한지운 하사' };
         const mp = mine.root.position; const rearZ = mp.z + 6.5;
         await S.tween(0.9, (k) => { mine.ramp.rotation.x = k * 1.9; }, (t) => t * t); /* all the way down: past level until its lip bites into the sand */
         if (mine.redLight) mine.redLight.userData.I = 0;
@@ -397,7 +397,7 @@ defMission({
     {
       setup(S) { S.player(4, -352, 0); },
       async run(S) {
-        const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' };
+        const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤성호 중사', han: '한지운 하사' };
         if (!S.sq.park || !S.sq.park.alive) squad(S, [{ key: 'park', name: names.park, x: P.pos.x + 0.5, z: P.pos.z - 2.5 }, { key: 'lee', name: names.lee, x: P.pos.x - 1.5, z: P.pos.z - 1 }, { key: 'yoon', name: names.yoon, x: P.pos.x + 1.5, z: P.pos.z - 1 }, { key: 'han', name: names.han, x: P.pos.x, z: P.pos.z + 1 }]);
         // defenders: the two pillboxes on the dune, riflemen in the trench line, more coming down between the pensions
         for (const bx of [-12, 52]) for (let i = 0; i < 3; i++) enemy(bx - 1.5 + i * 1.5, -413, { tag: 'pill' + bx, kind: i === 1 ? 'heavy' : 'rifle', hold: true, view: 140, hp: 160, acc: 1.1 }).slot = true;
@@ -428,7 +428,7 @@ defMission({
         const right = allyTeam(S, 6, 86, -347, [[88, -366, { w: 10 }], [86, -384, { w: 9 }], [84, -398, { w: 8, gate: () => !aliveEnemies('pill52').length }], [82, -414, { w: 10 }], [76, -432, { w: 9 }], [66, -444, { w: 8 }]], { lead: 30, acc: 1.9, hp: 420 });
         /* they do not just sit in the trench: men shift along it to fresh firing spots, and when we reach the gap a section comes down from the pensions to throw us back */
         const shift = S.every(2.6, () => { const a = pick(aliveEnemies('dune').filter((e) => !e.rush && e.pos.z < -405 && e.pos.z > -425)); if (!a) return; const nx = clamp(a.pos.x + pick([-1, 1]) * rand(6, 16), -125, 145); a.goal = v3(nx, 0, -414 + rand(-1.2, 1.2)); a.home = a.goal.clone(); a.wantCrouch = false; });
-        S.until(() => P.pos.z < -384).then(() => { if (G.phaseI !== 1) return; S.sayBg('윤하린 중사', '언덕 너머 역습! 펜션 쪽에서 내려온다!', { dur: 2.4 }); for (let i = 0; i < 7; i++) S.later(i * 0.45, () => { const e = enemy(rand(-46, 14), -468 + rand(-5, 5), { tag: 'dune', rush: true, acc: 0.8 }); e.state = 'combat'; e.knownPos = P.pos.clone(); }); });
+        S.until(() => P.pos.z < -384).then(() => { if (G.phaseI !== 1) return; S.sayBg('윤성호 중사', '언덕 너머 역습! 펜션 쪽에서 내려온다!', { dur: 2.4 }); for (let i = 0; i < 7; i++) S.later(i * 0.45, () => { const e = enemy(rand(-46, 14), -468 + rand(-5, 5), { tag: 'dune', rush: true, acc: 0.8 }); e.state = 'combat'; e.knownPos = P.pos.clone(); }); });
         /* their other ally kills on the beach: a man of ours with a clear line drops a defender now and then, with his tracer */
         const others = S.every(2.2, () => { const us = G.actors.filter((a) => a.alive && a.team === 'ally' && (!a.name || a.fireTeam !== undefined) && a.pos.z > -430); const them = aliveEnemies('dune').filter((e) => !hiddenFromView(e.pos) || Math.random() < 0.5); if (!us.length || !them.length) return;
           const a = pick(us), e = them.sort((p, q) => p.pos.distanceTo(a.pos) - q.pos.distanceTo(a.pos))[0]; if (e.pos.distanceTo(a.pos) > 95) return; const f = a.m.muzzle ? a.m.muzzle.getWorldPosition(v3()) : a.chest(v3()); if (!rayWorld(f, e.chest(v3()).sub(f).normalize(), f.distanceTo(e.chest(v3())) - 0.6).c) { tracer(f, e.chest(v3())); SFX.shot('rifle', f); if (Math.random() < 0.55) e.hurt(999, a); } });
@@ -465,7 +465,7 @@ defMission({
         const mgFire = S.every(0.08, () => { const nx = pick([-12, 52]); if (!aliveEnemies('pill' + nx).length) return; const from = v3(nx + rand(-1, 1), YG.land + 2.6, -411); const to = v3(rand(-80, 90), rand(0.2, 1.6), rand(-395, -350)); tracer(from, to, [1, 0.55, 0.3], 480); if (Math.random() < 0.15) FX.dust(to, 2, [0.6, 0.56, 0.5], 0.3); if (Math.random() < 0.18) flashLight(from, 0xffc070, 14, 34, 0.06); }); // the pillbox guns' muzzle flash lights the dune
         S.later(16, () => { for (const nx of [-12, 52]) S.later(nx < 0 ? 0 : 2.2, () => { const p = v3(nx, YG.land + 1.5, -410); explode(p, { noPlayer: true, size: 2.6, radius: 6, dmg: 900, delayed: false }); for (const a of aliveEnemies('pill' + nx)) a.hurt(9999, null); /* the crew inside goes with it (they sit up to 3 m back in the slot, outside the blast radius) */ addEmitter(p.clone().add(v3(0, 2, 0)), 'smoke', 3, 2.2); S.sayBg('기갑 소대', nx < 0 ? '좌측 토치카 격파!' : '우측 토치카 격파!', { dur: 2 }); }); });
         // the gunships' rockets bring the pension down in front of us
-        S.later(24, () => { airPass('cobra', [140, 30, -150], [-200, 36, -700], { speed: 55, rockets: [[80, -474]] }); S.later(4, () => { if (G.ygPension) G.ygPension.fall(); S.sayBg('윤하린 중사', '건물 무너진다! 엎드려!', { dur: 2 }); }); });
+        S.later(24, () => { airPass('cobra', [140, 30, -150], [-200, 36, -700], { speed: 55, rockets: [[80, -474]] }); S.later(4, () => { if (G.ygPension) G.ygPension.fall(); S.sayBg('윤성호 중사', '건물 무너진다! 엎드려!', { dur: 2 }); }); });
         for (const [t, who, line] of [[5, '해병 2대대', '2대대 상륙! 을왕리 쪽 해변 확보 중!'], [13, '상륙함 통제', '2제대 출수 개시! 해안까지 4분!'], [30, '해병 2대대', '위생병! 위생병 어디 있어!']]) S.later(t, () => S.radio(who, line, { dur: 2.6 }));
         await S.lead('park', [
           [-2, -357, { run: true, say: ['박도현 중위', '장애물 뒤로! 뛰어!'], bg: true }],
@@ -533,7 +533,7 @@ async function ygDefuse(S) {
     B.led.visible = B.beacon.visible = pips.lit; if (lite) lite.intensity = pips.lit ? 1 + near * 3 : 0.1;
     return ready || left <= 0; });
   const until = Math.max(G.timerEnd, ready ? G.time + 26 : 0); /* reached at all: always time enough to do it, if the hands do not stop */ G.timerEnd = null; S.obj(''); G.objPos = null; B.beacon.visible = false; if (lite) { lite.color.set(0xffd9b0); lite.intensity = 1.6; }
-  const L = { open: ['윤하린 중사', '서한준, 덮개부터 뜯어. 상자는 기울이지 마!', { radio: true, dur: 2.6 }], wires: ['윤하린 중사', '노란 선 먼저, 다음이 파란 선. 빨간 선은 절대 건드리지 마!', { radio: true, dur: 3.4 }], first: ['서한준', '노란 선 절단!', { dur: 1.2 }], wrong: ['서한준', '이런, 순서가…!', { dur: 1.4 }], red: ['윤하린 중사', '빨간 선이었어?! 시간이 줄어든다, 서둘러!', { radio: true, dur: 2.2 }], quiet: ['서한준', '…멈췄나?', { dur: 1.3 }], second: ['윤하린 중사', '이중 회로다! 뇌관을 뽑아! 당장!', { radio: true, dur: 2.4 }], slip: ['서한준', '빠져라, 제발…!', { dur: 1.4 }], done: ['서한준', '…하아. 해체 완료.', { dur: 2 }] };
+  const L = { open: ['윤성호 중사', '서한준, 덮개부터 뜯어. 상자는 기울이지 마!', { radio: true, dur: 2.6 }], wires: ['윤성호 중사', '노란 선 먼저, 다음이 파란 선. 빨간 선은 절대 건드리지 마!', { radio: true, dur: 3.4 }], first: ['서한준', '노란 선 절단!', { dur: 1.2 }], wrong: ['서한준', '이런, 순서가…!', { dur: 1.4 }], red: ['윤성호 중사', '빨간 선이었어?! 시간이 줄어든다, 서둘러!', { radio: true, dur: 2.2 }], quiet: ['서한준', '…멈췄나?', { dur: 1.3 }], second: ['윤성호 중사', '이중 회로다! 뇌관을 뽑아! 당장!', { radio: true, dur: 2.4 }], slip: ['서한준', '빠져라, 제발…!', { dur: 1.4 }], done: ['서한준', '…하아. 해체 완료.', { dur: 2 }] };
   const ok = ready && await bombDefuse(S, B, { until, floor: B.floor + 0.02, say: (k) => { if (L[k]) S.sayBg(...L[k]); } });
   if (lite) releaseLight(lite); if (!ok) { explode(B.pos.clone(), { size: 8, radius: 14, dmg: 999 }); S.fail('청라하늘대교 폭파 — 기폭 장치를 해체하지 못했습니다'); await S.until(() => false); }
 }

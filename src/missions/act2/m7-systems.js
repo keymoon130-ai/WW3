@@ -151,14 +151,14 @@ function m7Departure(S, mine) {
   for (const a of G.actors) if (a.alive && a.team === 'civ') { const q = hgQ(a.pos, M7.q0 - 100), s = a.pos.x - hgPath(q, 0).x > 0 ? 1 : -1, t = hgPath(q + rand(40, 140), s * 21); a.goTo = v3(t.x, 0, t.z); a.o.then = null; a.waitT = 0; a.o.vanish = 'hidden'; a.o.speed = rand(6, 7.2); }
   for (let i = 0; i < 10; i++) S.later(0.4 + i * 0.35, () => { const q = L(rand(-18, 18), rand(-60, 0)), p = v3(q.x, 0.5, q.z); SFX.whistle(p); S.later(0.9, () => { explode(v3(p.x, 0.5, p.z), { noPlayer: true, size: 3.4, dmg: 0, vdmg: 0, radius: 1 }); addEmitter(v3(p.x, 1, p.z), 'fire', 1.0, 12, 16); if (Math.random() < 0.4) addEmitter(v3(p.x, 2, p.z), 'smoke', 1.8, 1.5, 14); G.shake += 0.2; }); });
   for (const [x, z, d] of [[-10, -130, 1], [12, -150, 3.5]]) S.later(d, () => { const c = L(x, z), dst = L(0, 40); m7Squad(v3(c.x, 0, c.z), 7, { dest: v3(dst.x, 0, dst.z), free: 30, tag: 'dep' }); });
-  S.later(6, () => { hgStrafe(S, mine.pos.clone(), { n: 2 }); S.later(0.6, () => S.say('리선우 병장', '서한준! 엎드리라!', { dur: 1.8 })); });
+  S.later(6, () => { hgStrafe(S, mine.pos.clone(), { n: 2 }); S.later(0.6, () => S.say('리선우 병장', '서한준! 엎드려!', { dur: 1.8 })); });
   for (const [x, z, d] of [[-34, 40, 2.5], [34, 90, 4.5], [-34, 150, 7]]) S.later(d, () => { const p = L(x, z); for (let k = 0; k < 3; k++) S.later(k * 0.25, () => { const q = v3(p.x + rand(-4, 4), rand(8, 26), p.z + rand(-6, 6)); explode(q, { noPlayer: true, size: 4.5, dmg: 0, vdmg: 0, radius: 1 }); addEmitter(q, 'fire', 2, 18, 60); addEmitter(q.clone().add(v3(0, 4, 0)), 'smoke', 3.5, 2, 90); }); G.shake += 0.5; });
   if (G.m7war) G.m7war.recent = []; 
 }
 /* the squad rides on our K21's deck: kneeling, rifles up, one watching each side and one the rear */
 function m7Riders(mine) {
   if (mine.riders) return; G.ridersName = '한지운 하사'; const sc = 1 / (mine.m.root.scale.x || 1);
-  mine.riders = [['lee', '리선우 병장', -0.85, 0.55, Math.PI / 2], ['yoon', '윤하린 중사', 0.85, 0.85, -Math.PI / 2], ['han', '한지운 하사', 0.7, 3.0, Math.PI]].map(([key, name, x, z, ry]) => {
+  mine.riders = [['lee', '리선우 병장', -0.85, 0.55, Math.PI / 2], ['yoon', '윤성호 중사', 0.85, 0.85, -Math.PI / 2], ['han', '한지운 하사', 0.7, 3.0, Math.PI]].map(([key, name, x, z, ry]) => {
     const m = makeSoldierMesh(G.allyStyle || 'rok'); for (let i = 0; i < 12; i++) poseSoldier(m, { moving: false, speed: 0, crouch: 1, aim: 0.7, walk: 0, pitch: 0 }, 0.2);
     m.root.scale.setScalar(sc); m.root.position.set(x, 1.55, z); m.root.rotation.y = ry; mine.m.root.add(m.root); return [key, name, m]; });
 }
@@ -251,7 +251,7 @@ function m7BridgeHelis(S, mine) {
     const h = { v, hp0: v.hp, big: B.n >= 2, leg: 'join', t: 0, jx: side * 10, d: rand(30, 55), ya: rand(16, 19), yg: rand(10, 14), wf: rand(0.35, 0.6), ph: rand(0, TAU), wx: side * 8, nextR: G.time + rand(4, 6), nextP: G.time + rand(12, 20) };
     B.live.push(h); B.n++; B.lastSpawn = G.time;
     if (B.n === 1) { S.say('한지운 하사', '헬기다! 다리 위로 붙는다! 서한준, 뒤! 미니건!', { dur: 2.8, act: 'point' }); S.obj('추격 헬기 격추 — 해치 미니건 (아치 철골 사이로)'); }
-    else if (G.time - B.said > 6) { B.said = G.time; S.sayBg('윤하린 중사', pick(MORE), { dur: 2 }); } };
+    else if (G.time - B.said > 6) { B.said = G.time; S.sayBg('윤성호 중사', pick(MORE), { dur: 2 }); } };
   const overOn = (h) => B.live.some((q) => q !== h && q.leg === 'over' && q.v.alive); /* one over our heads at a time */
   B.cs = 0; B.cz = mine.pos.z; /* the column's speed, from how far it went (+z) */
   const steer = S.every(0.2, () => { B.cs = lerp(B.cs, Math.max(0, (mine.pos.z - B.cz) / 0.2), 0.3); B.cz = mine.pos.z;

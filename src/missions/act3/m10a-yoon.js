@@ -1,7 +1,7 @@
 /* ================= 수도, stage 2: the noise tunnel =================
-   Aboard again past 신월IC and into the tunnel; it comes down on us. Out through the hole, and 윤하린 with us — until the last of the roof
-   goes, and she pushes us clear of it. Her legs are under it and her radio still works. What follows happens a few metres in front of our
-   eyes while we lie still. Then the sky she called in arrives, in the order it always did. */
+   Aboard again past 신월IC and into the tunnel; it comes down on us. Out through the hole, and 윤성호 with us — until the last of the roof
+   goes, and he pushes us clear of it. His legs are under it and his radio still works. What follows happens a few metres in front of our
+   eyes while we lie still. Then the sky he called in arrives, in the order it always did. */
 /* the ride up to it. jump: the admin key, a few seconds short of the tunnel */
 async function cpTunnel(S) { cpSun();
   P.bounds = null; G.armorFree = true; const jump = G.m10aJump; G.m10aJump = false; if (jump) G.giTunJumped = G.token;
@@ -12,7 +12,7 @@ async function cpTunnel(S) { cpSun();
   const mine = me.v, tk = [take('k2', 1138, -5.6), take('k2', 1146, 5.6)], ca = [me, take('k808', 1062, 8), take('k808', 1050, -8), take('k808', 1040, 8)], tanks = tk.map((c) => c.v), arr = ca.map((c) => c.v), k21s = []; G.cpMine = me;
   { const n = { '-1': 0, 1: 0 }, f = { '-1': 0, 1: 0 }; for (const c of old.sort((a, b) => b.s - a.s)) { const sd = Math.sign(c.file); c.off = false; c.free = false; if (c.s > me.s) { c.lead = true; c.to = 1236 - f[sd]++ * 16; } else c.to = 1016 - n[sd]++ * 16; } }
   const on = S.every(0.2, () => { let n = 0; for (const c of old) { if (!c.lead || c.gone) continue; n++; if (!G.cpGo) continue; c.want = 16; if (c.s - me.s > 210) { c.gone = true; cpDrop(c); c.v.remove(); } } return !n; }); void on;
-  if (!S.sq.park || !S.sq.park.alive) squad(S, [{ key: 'park', name: '박도현 중위', x: P.pos.x + 2, z: P.pos.z - 2 }, { key: 'yoon', name: '윤하린 중사', x: P.pos.x + 3, z: P.pos.z + 1 }, { key: 'lee', name: '리선우 병장', x: P.pos.x - 1, z: P.pos.z + 2 }, { key: 'han', name: '한지운 하사', x: P.pos.x + 1, z: P.pos.z + 3 }]);
+  if (!S.sq.park || !S.sq.park.alive) squad(S, [{ key: 'park', name: '박도현 중위', x: P.pos.x + 2, z: P.pos.z - 2 }, { key: 'yoon', name: '윤성호 중사', x: P.pos.x + 3, z: P.pos.z + 1 }, { key: 'lee', name: '리선우 병장', x: P.pos.x - 1, z: P.pos.z + 2 }, { key: 'han', name: '한지운 하사', x: P.pos.x + 1, z: P.pos.z + 3 }]);
   const all = [...tk, ...ca, ...old];
   if (jump) { for (const c of all) c.free = true; tk[0].s = 1622; tk[1].s = 1634; ca.forEach((c, i) => { c.s = 1560 - [0, 14, 26, 38][i]; }); for (const c of [...tk, ...ca]) { c.lat = c.file; c.sp = 9; c.want = null; } for (const c of old) { cpDrop(c); c.v.remove(); } for (const k of ['park', 'yoon', 'lee', 'han']) if (S.sq[k]) S.sq[k].remove(); P.ride = { obj: mine.m.root, off: CPO.slice() }; P.yaw = 0; P.locked = false; P.noFire = false; }
   else {
@@ -22,7 +22,7 @@ async function cpTunnel(S) { cpSun();
     S.sayBg('한지운 하사', '저 새끼들, 지들 있는 다리를 끊네…', { dur: 2.2 });
     const near = giRear(mine); S.obj('K808에 다시 탑승하라', v3(-8, 1, -1078 + 6)); S.route('park', [[-26, -1082, { run: true }], [-11, -1070, { run: true }]]); void near;
     await S.until(() => me.sp < 0.05 && me.s > 1070); for (const k of ['park', 'yoon', 'han', 'lee']) giEmbark(S, S.sq[k], mine);
-    await giBoard(S, mine, CPO.slice(), 'K808에 다시 탑승하라', ['박도현 중위', '윤하린 중사', '한지운 하사', '리선우 병장']); G.cpGo = true;
+    await giBoard(S, mine, CPO.slice(), 'K808에 다시 탑승하라', ['박도현 중위', '윤성호 중사', '한지운 하사', '리선우 병장']); G.cpGo = true;
     for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) a.remove(); }
   }
   S.give('k21mg'); G.hitMul = 0.6; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2.5) P.hp = Math.min(100, P.hp + 5); });
@@ -31,7 +31,7 @@ async function cpTunnel(S) { cpSun();
   CP.v = 11.5; for (const c of [...tk, ...ca]) { c.want = null; c.acc = c === me ? 2.4 : 2.6; }
   const keep = S.every(0.1, () => { if (G.tunStep) return true; tk.forEach((c, i) => { if (!c.off) c.want = clamp(CP.v + (me.s + 62 + i * 12 - c.s) * 0.35, 3, 17); }); ca.slice(1).forEach((c, i) => { if (!c.off) c.want = clamp(CP.v + (me.s - [16, 28, 42][i] - c.s) * 0.35, 0, 16); }); }); G.tunStep = null; void keep;
   S.obj('국회대로로 진격'); if (!G.cpSp.down) cpSpansDown();
-  if (!jump) { S.radio('박도현 중위', '신월IC 넘었다! 여의도까지 안 선다!', { dur: 2.4 }); S.until(() => me.s > 1180).then(() => S.radio('윤하린 중사', '좌우 아파트, 창문마다 있습니다! 전차가 먼저 칩니다!', { dur: 2.8 })); }
+  if (!jump) { S.radio('박도현 중위', '신월IC 넘었다! 여의도까지 안 선다!', { dur: 2.4 }); S.until(() => me.s > 1180).then(() => S.radio('윤성호 중사', '좌우 아파트, 창문마다 있습니다! 전차가 먼저 칩니다!', { dur: 2.8 })); }
   await S.until(() => me.s > 1590); for (const a of aliveEnemies()) a.remove();
   await S.until(() => me.s > 1684 - me.sp * 0.4);
   /* whoever is under it is brought up short where he is, ours at 1684 exactly: the gap in the wreck and the way we crawl are built round it there */
@@ -68,7 +68,7 @@ async function cpTunnel(S) { cpSun();
     S.fade(0.2, 1.1); S.blur(3, 1.5); await S.say('서한준 이병', '으...', { dur: 1.8 });
     S.fade(0, 1.4); S.blur(0, 2.2); await S.wait(1.0);
     await S.say('박도현 중위', '콜록... 콜록... 전원 살아있나?! 해치 막혔다, 옆구리 뚫린 데로 기어 나와!', { dur: 3.6 }); /* from outside, through the hole */
-    const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' };
+    const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤성호 중사', han: '한지운 하사' };
     for (const k of ['park', 'han', 'yoon', 'lee']) { const a = S.sq[k]; if (a) a.remove(); }
     G.tunStep = 'crawl'; for (const c of [...CP.cars]) cpDrop(c); const crawl = giCrawlers(S, names, true); /* our four are already down there in the gap, coughing, getting their breath: they wait for the order */
     /* out through the hole: roll over, eyes on the light coming in at the torn side, and drag ourselves on the forearms under the
@@ -178,7 +178,7 @@ function cpGuns(S, X) {
   };
   const all = [0, 1, 2, 3].map((i) => S.wait(1.9 + i * 0.8).then(() => one(i))); S.later(17, () => { for (const a of aliveEnemies('tz')) a.hurt(9999, null); for (const v of tg) boom(v); }); return Promise.all(all);
 }
-/* what she called in: the order is the one it has always had. prey: the tank it falls on */
+/* what he called in: the order is the one it has always had. prey: the tank it falls on */
 async function cpSky(S, X) {
   const { heli, hv, foes, escorts } = X, prey = foes[3];
     { const tail = () => heli.pos.clone().add(v3(Math.sin(heli.yaw) * 6.5, 0.4, Math.cos(heli.yaw) * 6.5)), pr = new Proj('missile', v3(-30, 70, -1560), v3(10, -14, -160), { team: 'ally', guide: tail, turn: 7, accel: 260, vmax: 520, life: 6, noPlayer: true });
@@ -225,7 +225,7 @@ async function cpScene(S) {
   $('fade').style.opacity = 1; const mine = S.allyBMP(-8, -1684, 0, { k808: true, real: true, invuln: true, speed: 0, sam: false, rpg: false }), arr = [mine, S.allyBMP(8, -1668, 0, { k808: true, real: true, invuln: true, speed: 0, sam: false, rpg: false }), S.allyBMP(-8, -1656, 0, { k808: true, real: true, invuln: true, speed: 0, sam: false, rpg: false })];
   for (const v of arr) { v.unoverlap = v.unwall = () => {}; } const env0 = Object.assign({}, G.env); giTunnelCollapse(S, -1540, GT.z1, -1684, arr); giHullWreck(mine); if (mine.m.inside) mine.m.inside.visible = false; if (mine.m.giWreck) mine.m.giWreck();
   setPlayer(GT.crawl[9][0], GT.crawl[9][1] + 0.6, 0); P.prone = 1; P.crouchOn = true; P.locked = true; P.speedMul = 0;
-  const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤하린 중사', han: '한지운 하사' }; for (const k in names) if (S.sq[k]) S.sq[k].remove();
+  const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤성호 중사', han: '한지운 하사' }; for (const k in names) if (S.sq[k]) S.sq[k].remove();
   const X = { arr, k21s: [], tanks: [], under: arr, mine, env0, tok: G.token }; X.crawl = giCrawlers(S, names, false); for (const c of X.crawl.crew) { c.s = X.crawl.tot; } cpField(S, X); G.cpX = X; await S.wait(3.4); return X;
 }
 /* a scripted man of theirs: walks a line of points at his own pace, rifle across him, eyes on the wreck */
@@ -239,7 +239,7 @@ function cpWalker(style, pts, o = {}) {
 }
 /* a boot on grit and glass, close to the ear */
 function cpBoot(p, sp = 1.4) { if (!AU.ctx) return; const s = spatial(p, 9), g = 0.55 * (s.gain ?? s.g ?? 1); noiseBurst({ dur: 0.07, f: 420, f2: 160, gain: g * 0.9, pan: s.pan || 0, wet: 0.1 }); noiseBurst({ t: 0.03, dur: 0.16, f: 3400, f2: 1800, type: 'bandpass', q: 1.2, gain: g * 0.5 * Math.min(1.4, sp), pan: s.pan || 0, wet: 0.08 }); }
-/* her radio, squawking on the road beside her */
+/* his radio, squawking on the road beside him */
 function cpSquelch(p, dur = 0.3, k = 1) { if (!AU.ctx) return; const s = spatial(p, 8); noiseBurst({ dur, f: 2400, f2: 1700, type: 'bandpass', q: 2.2, gain: 0.5 * k, pan: s.pan || 0, wet: 0.1 }); }
 function cpRadioSet() { const g = new THREE.Group(), k = mat('cprad', { color: 0x2c3128, rough: 0.7 }), d = mat('gunM', { color: 0x1a1b1c }); mk(g, sboxG(0.075, 0.05, 0.19), k, 0, 0.026, 0); mk(g, new THREE.CylinderGeometry(0.006, 0.009, 0.24, 8), d, 0.022, 0.034, -0.21, Math.PI / 2); mk(g, new THREE.CylinderGeometry(0.011, 0.011, 0.02, 10), d, -0.018, 0.034, -0.1, Math.PI / 2); mk(g, boxGeo(0.045, 0.004, 0.05), mat('cplcd', { color: 0x7fae72, emissive: 0x35502c, ei: 0.7 }), 0, 0.052, -0.03); mk(g, boxGeo(0.05, 0.004, 0.06), d, 0, 0.052, 0.045); return g; }
 /* what a heel leaves of it, and it stays there: the case split in two halves lying apart, the board and its wires between them, the battery
@@ -264,7 +264,7 @@ async function cpYoon(S) { cpSun();
   const X = G.cpX && G.cpX.tok === G.token ? G.cpX : await cpScene(S), { hv, k2a, k2b, foes, heli, env0, crawl } = X, crew = crawl.crew, cY = crew.find((c) => c.key === 'yoon'), cP = crew.find((c) => c.key === 'park'), Y0 = P.pos.clone();
   G.tunStep = 'exit'; P.bounds = null; G.hitMul = 0.4; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100) P.hp = Math.min(100, P.hp + 5); }); P.noFire = true; P.prone = 1; P.crouchOn = true; P.speedMul = 0; P.noSprint = true; P.locked = true; P.vel.set(0, 0, 0); for (const id of ['k21mg', 'rpg', 'sam', 'desig']) if (P.weapons.includes(id)) S.take(id);
   const E = new THREE.Group(); E.position.copy(P.pos); G.world.add(E); P.ride = { obj: E, off: [0, 0, 0] };
-  /* 윤하린 is out just ahead of us: from here she is ours to pose */
+  /* 윤성호 is out just ahead of us: from here he is ours to pose */
   cY.own = true; const Y = { m: cY.m, p: v3(cY.m.root.position.x, 0, cY.m.root.position.z), yaw: cY.m.root.rotation.y, q: {}, c: { ...DLQ, rx: -1.5, hy: 0.95, up: 0.16 }, rate: 6, L: null, R: null, hl: v3(-0.24, 0, -0.08), hr: v3(0.24, 0, -0.08), v: 0, ph: 0, look: null, br: 1.6, hands: 9, deck: false }; Y.m.root.rotation.order = Y.m.head.rotation.order = 'YXZ'; Y.p.set(-15.75, 0, -1726.0); Y.q = { hy: 0.5, tx: -0.75, lL: 1.35, kL: -1.7, lR: 0.35, kR: -1.8 }; Y.face = () => Math.atan2(-(E.position.x - Y.p.x), -(E.position.z - Y.p.z)); cpKeep(Y); if (Y.m.gun) Y.m.gun.visible = false; if (Y.m.muzzle) Y.m.muzzle.visible = false;
   crawl.finish(); cP.slot = [CPY.park[0], CPY.park[1]]; S.fade(0, 1.2); handsSet('reach'); S.tween(0.7, (k) => { HANDS.k = k; });
   S.env({ exposure: env0.exposure, fogD: env0.fogD * 1.8, fog: env0.fog }); S.later(5, () => S.env({ fogD: env0.fogD }));
@@ -272,35 +272,35 @@ async function cpYoon(S) { cpSun();
   const sl = new THREE.Group(), con = MT.concreteD(); sl.position.set(-15.5, 4.3, -1724.0); sl.rotation.set(0.5, 0.1, -0.5); G.world.add(sl); { const b = (w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(boxGeo(w, h, d, 2), m); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); q.castShadow = q.receiveShadow = true; sl.add(q); }; b(3.0, 0.34, 1.7, con, 0, 0, 0); b(0.9, 0.3, 0.9, con, 1.5, 0.05, 0.5, 0.1, 0.5, 0.1); b(3.6, 0.2, 0.22, mat('gtrib', { color: 0x2f5f90, rough: 0.6, metal: 0.4 }), 0.1, 0.27, -0.35, 0, 0.12, 0.05); const r = mat('gtrust', { color: 0x6a4a36, rough: 0.8 }); for (let i = 0; i < 7; i++) b(0.018, 0.018, rand(0.4, 0.9), r, -1.3 + i * 0.42, rand(-0.1, 0.1), -0.85 - rand(0.1, 0.35), rand(-0.4, 0.4), rand(-0.5, 0.5)); }
   const hand = () => { const g = v3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), r = v3(-g.z, 0, g.x); return P.eyePos.clone().addScaledVector(g, 0.5).addScaledVector(r, 0.05).setY(P.eyePos.y - 0.08); }; Y.R = hand; Y.look = () => P.eyePos;
   const turn = (yaw, pitch, d) => fwLook(S, yaw, pitch, d), toY = () => Math.atan2(-(Y.p.x - E.position.x), -(Y.p.z - 1.2 - E.position.z));
-  turn(Math.atan2(-(Y.p.x - E.position.x), -(Y.p.z - E.position.z)), 0.2, 0.8); await S.wait(0.75); S.sayBg('윤하린 중사', '잡았습니다! 당깁니다!', { dur: 1.4 }); SFX.impact(P.pos);
+  turn(Math.atan2(-(Y.p.x - E.position.x), -(Y.p.z - E.position.z)), 0.2, 0.8); await S.wait(0.75); S.sayBg('윤성호 중사', '잡았습니다! 당깁니다!', { dur: 1.4 }); SFX.impact(P.pos);
   { const a = E.position.clone(), b = v3(CPY.eye[0] - 0.5, 0, CPY.eye[1] + 0.45); await S.tween(1.3, (k) => { E.position.lerpVectors(a, b, k); E.position.y = Math.abs(Math.sin(k * 6)) * 0.03; }); }
   /* it lets go. She hears it before we do */
   dlThud && SFX.metal(sl.position); G.shake = Math.max(G.shake, 0.3); for (let i = 0; i < 30; i++) particle({ x: sl.position.x + rand(-1.6, 1.6), y: rand(2.8, 4.2), z: -1724.2 + rand(-0.8, 0.8), vy: rand(-3, -0.4), life: 1.3, size: rand(0.05, 0.14), color: [0.5, 0.48, 0.44], grav: 7 });
   Y.look = () => sl.position; S.tween(0.7, (k) => { sl.rotation.z = -0.5 + k * 0.16; sl.position.y = 4.3 - k * 0.3; }); await S.wait(0.72);
-  Y.rate = 16; Y.hands = 22; Y.L = hand; Y.look = () => P.eyePos; Y.q = { hy: 0.42, tx: -1.1, lL: 1.0, kL: -1.2, lR: -0.5, kR: -0.5 }; noiseBurst({ dur: 0.3, f: 700, f2: 300, gain: 0.5 }); S.sayBg('윤하린 중사', '비켜!', { dur: 0.9 });
+  Y.rate = 16; Y.hands = 22; Y.L = hand; Y.look = () => P.eyePos; Y.q = { hy: 0.42, tx: -1.1, lL: 1.0, kL: -1.2, lR: -0.5, kR: -0.5 }; noiseBurst({ dur: 0.3, f: 700, f2: 300, gain: 0.5 }); S.sayBg('윤성호 중사', '비켜!', { dur: 0.9 });
   { const a = E.position.clone(), b = v3(CPY.eye[0], 0, CPY.eye[1]), y0 = P.yaw; S.tween(0.34, (k) => { E.position.lerpVectors(a, b, k); P.yaw = y0 - 0.5 * Math.sin(k * Math.PI); P.roll = 0.35 * Math.sin(k * Math.PI); }, (k) => 1 - (1 - k) * (1 - k)); handsSet('floor'); G.shake = Math.max(G.shake, 0.5); }
   await S.wait(0.12); { const p0 = sl.position.clone(), r0 = sl.rotation.clone(); await S.tween(0.42, (k) => { sl.position.set(lerp(p0.x, -16.72, k), lerp(p0.y, 0.47, k), lerp(p0.z, -1724.75, k)); sl.rotation.set(lerp(r0.x, 0.05, k), lerp(r0.y, 0.22, k), lerp(r0.z, 0.07, k)); if (k > 0.6) { Y.q = { rx: -1.52, hy: 0.95, up: 0.17, tx: 0.12, lL: 0.05, lR: 0.02, kL: -0.05, kR: -0.05, hx: -0.5 }; Y.face = () => CPY.yoon[2]; Y.p.x = lerp(Y.p.x, CPY.yoon[0], 0.4); Y.p.z = lerp(Y.p.z, CPY.yoon[1], 0.4); } }, (k) => k * k); }
   Y.p.set(CPY.yoon[0], 0, CPY.yoon[1]); Y.yaw = CPY.yoon[2]; Y.L = null; Y.R = null; const G1 = () => { Y.L = () => v3(-16.45, 0.06, -1727.0); Y.R = () => v3(-15.62, 0.06, -1726.95); }; G1();
   G.shake = 1.4; SFX.explosion(sl.position, 1.1); SFX.impact(sl.position); SFX.metal(sl.position); FX.dust(v3(-16.4, 0.3, -1725), 20, [0.56, 0.53, 0.48], 1.6); scrFx(4, 0.7, 0.75, 0.05); S.later(0.3, () => scrFx(0, 1, 1, 1.4)); noiseBurst({ t: 0.12, dur: 0.5, f: 1500, f2: 700, type: 'bandpass', q: 3, gain: 0.35, wet: 0.1 });
-  S.later(0.5, () => { S.sayBg('윤하린 중사', '으윽…!', { dur: 1.2 }); }); turn(toY(), -0.02, 1.0); await S.wait(1.5);
-  Y.rate = 4; Y.hands = 7; Y.look = () => sl.position.clone().add(v3(0.6, 0, 0)); S.sayBg('리선우 병장', '중사님 다리! 다리 깔렸습네다!', { dur: 1.8 }); await S.wait(1.0);
+  S.later(0.5, () => { S.sayBg('윤성호 중사', '으윽…!', { dur: 1.2 }); }); turn(toY(), -0.02, 1.0); await S.wait(1.5);
+  Y.rate = 4; Y.hands = 7; Y.look = () => sl.position.clone().add(v3(0.6, 0, 0)); S.sayBg('리선우 병장', '중사님 다리! 다리 깔렸습니다!', { dur: 1.8 }); await S.wait(1.0);
   /* on to it with both hands, and it does not come */
   { const a = E.position.clone(), b = v3(-14.75, 0, -1725.55), yw = Math.atan2(-(sl.position.x + 0.9 - b.x), -(sl.position.z - b.z)); turn(yw, 0.02, 0.9); await S.tween(1.0, (k) => { E.position.lerpVectors(a, b, k); P.prone = 1 - k * 0.55; }); }
-  hint('<kbd>F</kbd> 누르고 있기 — 잔해 들어 올리기', 6); S.obj('윤하린 중사의 다리를 빼내라'); handsSet('grip'); let gr = 0; await dlHoldKey(S, 'KeyF', 3.6, (u, dt) => { HANDS.k = Math.min(0.55, u); HANDS.strain = 1; G.shake = Math.max(G.shake, 0.05 + u * 0.05); sl.position.y = 0.47 + Math.sin(u * 40) * 0.004 + 0.035 * Math.sin(Math.min(1, u * 1.25) * Math.PI); gr -= dt; if (gr < 0) { gr = 0.8; dlGasp(0.9, false); SFX.metal(sl.position); } });
-  sl.position.y = 0.47; SFX.impact(sl.position); Y.q = { ...Y.q, hx: 0.25 }; S.obj(null); handsSet('floor'); S.sayBg('윤하린 중사', '…안 됩니다. 그만하십시오.', { dur: 2 }); { const a = E.position.clone(), b = v3(CPY.eye[0], 0, CPY.eye[1]); turn(toY(), -0.02, 1.0); await S.tween(1.0, (k) => { E.position.lerpVectors(a, b, k); P.prone = 0.45 + 0.55 * k; }); }
+  hint('<kbd>F</kbd> 누르고 있기 — 잔해 들어 올리기', 6); S.obj('윤성호 중사의 다리를 빼내라'); handsSet('grip'); let gr = 0; await dlHoldKey(S, 'KeyF', 3.6, (u, dt) => { HANDS.k = Math.min(0.55, u); HANDS.strain = 1; G.shake = Math.max(G.shake, 0.05 + u * 0.05); sl.position.y = 0.47 + Math.sin(u * 40) * 0.004 + 0.035 * Math.sin(Math.min(1, u * 1.25) * Math.PI); gr -= dt; if (gr < 0) { gr = 0.8; dlGasp(0.9, false); SFX.metal(sl.position); } });
+  sl.position.y = 0.47; SFX.impact(sl.position); Y.q = { ...Y.q, hx: 0.25 }; S.obj(null); handsSet('floor'); S.sayBg('윤성호 중사', '…안 됩니다. 그만하십시오.', { dur: 2 }); { const a = E.position.clone(), b = v3(CPY.eye[0], 0, CPY.eye[1]); turn(toY(), -0.02, 1.0); await S.tween(1.0, (k) => { E.position.lerpVectors(a, b, k); P.prone = 0.45 + 0.55 * k; }); }
   /* he keeps on at the rubble with his bare hands. The ten of the trench (철의 겨울) come back; for once he has no answer */
-  await S.say('리선우 병장', '…파면 됩네다. 조금만 더 파면 됩네다.', { dur: 2.4 }); await S.wait(0.5); await S.say('윤하린 중사', '…이거까지 열한 개째다.', { dur: 2.6 }); await S.wait(2.2);
-  Y.q = { ...Y.q, hx: -0.55, tx: 0.2 }; Y.look = () => cP.m.head.getWorldPosition(v3()); await S.wait(0.6); await S.say('윤하린 중사', '소대장님. 무전기는 멀쩡합니다.', { dur: 2.2 });
-  /* her radio: she calls it in, one place after another, as if from a desk */
+  await S.say('리선우 병장', '…파면 됩니다. 조금만 더 파면 됩니다.', { dur: 2.4 }); await S.wait(0.5); await S.say('윤성호 중사', '…이거까지 열한 개째다.', { dur: 2.6 }); await S.wait(2.2);
+  Y.q = { ...Y.q, hx: -0.55, tx: 0.2 }; Y.look = () => cP.m.head.getWorldPosition(v3()); await S.wait(0.6); await S.say('윤성호 중사', '소대장님. 무전기는 멀쩡합니다.', { dur: 2.2 });
+  /* his radio: he calls it in, one place after another, as if from a desk */
   const rs = cpRadioSet(); G.world.add(rs); const inHand = () => { Y.m.elL.updateWorldMatrix(true, false); return Y.m.elL.localToWorld(v3(0, -0.3, -0.03)); }; let held = true; Y.L = () => { const h = Y.m.head.getWorldPosition(v3()); return h.add(v3(-0.09, -0.03, -0.12)); }; Y.look = () => v3(2, 4, -1800);
   G.updaters.push(() => { if (!rs.parent) return true; if (!held) return; rs.position.copy(inHand()); rs.rotation.set(1.2, 0.4, 0); });
   turn(-0.3, 0.05, 1.4); S.obj('엎드린 채 대기'); await S.wait(0.6); SFX.radio();
-  S.radio('윤하린 중사', '여기는 둘하나. 방음터널 북쪽 출구. 적 전차 넷, 공격헬기 셋, 보병 일개 중대. 화력 요청.', { dur: 4.6 }); await S.wait(3.2);
+  S.radio('윤성호 중사', '여기는 둘하나. 방음터널 북쪽 출구. 적 전차 넷, 공격헬기 셋, 보병 일개 중대. 화력 요청.', { dur: 4.6 }); await S.wait(3.2);
   S.sayBg('한지운 하사', '12시, 적 공격헬기!', { dur: 1.6 }); await cpK2a(S, X);
   /* with our tank burning, theirs come on: up from behind the armour one after another, at a run, then slower the nearer they get */
   X.go = G.time; X.W.forEach((w, i) => { w.wait = 0.3 + i * 0.55; w.cr = 0; }); S.later(1.6, () => { X.O.go = [[-9.6, -1800], [-9.8, -1756], [-12.7, -1737], [-12.9, -1734.6]]; X.O.sp = 3.6; S.until(() => X.O.p.z > -1764).then(() => { X.O.sp = 1.6; }); }); await S.wait(1.6);
   { const f = foes[0], a = k2b.pos.clone().add(v3(-0.6, 1.7, -2.2)); if (f.alive) cpFire({ v: f, kick: 0 }, a); await S.wait(0.25); k2b.invuln = false; k2b.die(); explode(a, { noPlayer: true, size: 5, dmg: 0, vdmg: 0 }); SFX.explosion(a, 3); flashLight(a, 0xffa040, 150, 90, 0.4); G.shake = Math.max(G.shake, 0.8); } hv.to.set(20, 30, -1840); hv.look.set(0, 0, -1760); hv.sp = 9;
-  await S.wait(1.4); turn(toY() * 0.6, 0.02, 1.4); S.radio('윤하린 중사', '좌표, 터널 출구에서 북쪽 백에서 이백. 도로 위 전부 적입니다. …전부입니다.', { dur: 4.2 }); await S.wait(4.4);
+  await S.wait(1.4); turn(toY() * 0.6, 0.02, 1.4); S.radio('윤성호 중사', '좌표, 터널 출구에서 북쪽 백에서 이백. 도로 위 전부 적입니다. …전부입니다.', { dur: 4.2 }); await S.wait(4.4);
   SFX.radio(); await S.radio('상황실', '둘하나, 수신했다. 확인 중이다. 대기하라.', { dur: 2.4 });
   /* the tank burning ten metres off is the light all this happens in */
   const glow = holdLight(); if (glow) { glow.color.set(0xff9a50); glow.distance = 17; glow.decay = 1.3; S.every(0.03, () => { glow.position.set(-13.2 + Math.sin(G.time * 7) * 0.1, 2.3, -1730.6); glow.intensity = 11 + Math.sin(G.time * 11) * 1.6 + Math.sin(G.time * 23) * 1.0; if (G.tunStep === 'wave' || G.tunStep === 'crash') { releaseLight(glow); return true; } }); }
@@ -317,10 +317,10 @@ async function cpYoon(S) { cpSun();
   await S.until(() => (X.O.go !== undefined && !O.go) || dead); if (dead) return new Promise(() => {}); O.look = () => k2a.pos.clone().setY(1.5); O.face = () => 0.35; await S.wait(1.6);
   await S.until(() => W[1].i >= 5); await S.wait(1.2); O.look = null; O.go = [[-11.3, -1738.6]]; await S.wait(0.9);
   /* and then it speaks */
-  cpSquelch(rs.position, 0.35, 1.1); await S.wait(0.3); S.sayBg('윤하린의 무전기', '둘하나. 둘하나. 좌표 확인했다. 항공 출격했다. …둘하나, 응답하라.', { dur: 4.4 }); { let n = 0; const q = S.every(0.16, () => { if (n++ > 24 || X.crush) return true; cpSquelch(rs.position, rand(0.06, 0.16), rand(0.3, 0.8)); }); void q; }
+  cpSquelch(rs.position, 0.35, 1.1); await S.wait(0.3); S.sayBg('윤성호의 무전기', '둘하나. 둘하나. 좌표 확인했다. 항공 출격했다. …둘하나, 응답하라.', { dur: 4.4 }); { let n = 0; const q = S.every(0.16, () => { if (n++ > 24 || X.crush) return true; cpSquelch(rs.position, rand(0.06, 0.16), rand(0.3, 0.8)); }); void q; }
   await S.wait(0.35); O.go = null; O.q = { ty: 0.5 }; O.look = () => rs.position; for (const w of W) { w.wait = 0; } W[1].pts.push([-10.6, -1733.2]); W[0].look = W[5].look = () => Y.p; await S.wait(0.9); O.q = {}; O.sp = 1.15; O.go = [[-13.6, -1732.6], [-15.0, -1729.4], [-15.35, -1728.55]]; pT = 1; duckSfx(0.35, 2);
   S.tween(1.6, (k) => { P.yawLim[0] = lerp(0.42, 0.72, k); P.yawLim[1] = lerp(0.95, 0.6, k); }); const y1 = P.yaw; if (Math.abs(angDiff(P.yaw, 0.9)) > 0.45) S.tween(1.5, () => { P.yaw += angDiff(P.yaw, 0.86) * 0.05; }); void y1;
-  /* her eyes find ours. A small shake of the head: no */
+  /* his eyes find ours. A small shake of the head: no */
   Y.rate = 3; Y.hk = 4; Y.q = { ...Y.q, hh: 0, hx: -0.35 }; let sh = 0; Y.look = () => { const e = P.eyePos.clone(), a = Math.atan2(e.z - Y.p.z, e.x - Y.p.x); e.x += -Math.sin(a) * sh; e.z += Math.cos(a) * sh; return e; };
   await S.wait(1.7); S.tween(1.9, (k) => { sh = Math.sin(k * Math.PI * 4) * 0.62 * Math.sin(k * Math.PI); }, (k) => k); await S.until(() => !O.go || dead); if (dead) return new Promise(() => {});
   sh = 0; O.face = () => Math.atan2(-(-16.0 - O.p.x), -(-1726.6 - O.p.z)); O.look = () => v3(-16.0, 0.25, -1726.6); O.q = { tx: -0.12 }; await S.wait(1.5); Y.look = null; Y.q = { ...Y.q, hh: 0.2, hx: -0.75, tx: 0.3 }; Y.look = () => O.m.head.getWorldPosition(v3()); await S.wait(1.1);
@@ -328,7 +328,7 @@ async function cpYoon(S) { cpSun();
   O.hands = 3.2; O.R = () => O.p.clone().add(v3(-0.34, 1.22, 0.62)); await S.wait(1.5);
   { const z = cpPt(O, 0, 0, 0).set(O.p.x - 0.42, 1.15, O.p.z + 0.86); SFX.shot('pistol', O.p.clone().setY(1.2)); flashLight(z, 0xffc070, 26, 9, 0.06); FX.muzzle(z, v3(-0.3, -0.6, 0.75).normalize(), 0.6); G.shake = Math.max(G.shake, 0.16); O.hands = 14; O.R = () => O.p.clone().add(v3(-0.32, 1.32, 0.56)); S.later(0.12, () => { O.hands = 4; O.R = () => O.p.clone().add(v3(-0.34, 1.2, 0.6)); }); }
   Y.rate = 10; Y.look = null; Y.br = 0; Y.hands = 4; Y.q = { rx: -1.55, hy: 0.95, up: 0.15, tx: -0.03, lL: 0.05, lR: 0.02, kL: -0.05, kR: -0.05, hx: 0.42, hh: 0.62 }; Y.L = () => v3(-16.55, 0.05, -1726.85); Y.R = () => v3(-15.6, 0.05, -1726.75); SFX.ring && SFX.ring(1.6); duckSfx(0.12, 0.3); pT = 1.0; S.tween(0.12, () => { G.shake = Math.max(G.shake, 0.08); }); dlGasp(0.5, true);
-  await S.wait(2.4); /* the case, rolling; the static, still going */ if (AU.ctx) for (const t of [0, 0.16, 0.27, 0.35]) tone({ t, dur: 0.05, f: 4200 - t * 900, type: 'triangle', gain: 0.05, wet: 0.2 }); cpSquelch(rs.position, 0.9, 0.7); S.sayBg('윤하린의 무전기', '둘하나, 응답하라. 둘하나.', { dur: 1.8 }); O.hands = 4; O.R = null; O.look = () => rs.position; await S.wait(1.0);
+  await S.wait(2.4); /* the case, rolling; the static, still going */ if (AU.ctx) for (const t of [0, 0.16, 0.27, 0.35]) tone({ t, dur: 0.05, f: 4200 - t * 900, type: 'triangle', gain: 0.05, wet: 0.2 }); cpSquelch(rs.position, 0.9, 0.7); S.sayBg('윤성호의 무전기', '둘하나, 응답하라. 둘하나.', { dur: 1.8 }); O.hands = 4; O.R = null; O.look = () => rs.position; await S.wait(1.0);
   /* his heel on it */
   { const d = Math.atan2(-(rs.position.x - O.p.x), -(rs.position.z - O.p.z)); O.face = () => d; O.rate = 6; const p0 = O.p.clone(), f = v3(-Math.sin(d), 0, -Math.cos(d)); S.tween(0.8, (k) => { O.p.copy(p0).addScaledVector(f, k * 0.72); }); O.q = { lR: 1.0, kR: -1.15, tx: -0.08 }; await S.wait(0.85); O.rate = 26; O.q = { lR: 0.34, kR: -0.2, tx: -0.2 }; await S.wait(0.1); X.crush = true; SFX.impact(rs.position); if (AU.ctx) { noiseBurst({ dur: 0.12, f: 2600, f2: 900, gain: 0.9, wet: 0.1 }); noiseBurst({ t: 0.09, dur: 0.22, f: 5200, f2: 2600, type: 'bandpass', q: 1.4, gain: 0.5, wet: 0.1 }); } cpRadioWreck(rs); O.rate = 6; await S.wait(0.7); O.q = { ty: 0.1 }; }
   /* his face goes along the row of us. It stays on ours a little too long */
@@ -352,10 +352,10 @@ async function cpFour(S, X, D) {
   const { Y, rs, E, mh } = D, crawl = X.crawl; await S.say('박도현 중위', '…일어나.', { dur: 1.6 }); mh.free(); handsSet('brace'); S.tween(1.3, (k) => { HANDS.k = k; });
   crawl.stand(['park', 'han', 'lee']); await S.tween(1.5, (k) => { P.prone = 1 - k; P.crouchOn = k < 0.7; }); handsSet(null); P.prone = 0; P.crouchOn = false; const px = E.position.x, pz = E.position.z, yw = P.yaw; P.ride = null; setPlayer(px, pz, yw); G.world.remove(E); P.locked = false; P.speedMul = 0.55; P.noSprint = true; P.hideVM = true; S.obj(null); await S.until(() => S.sq.park && S.sq.park.alive);
   const { park, han, lee } = S.sq; for (const a of [park, han, lee]) { a.follow = null; a.hold = true; a.noShoot = true; a.wantCrouch = false; }
-  /* 리선우 goes to her; 박도현 kneels by what is left of the radio; nobody says anything for a while */
+  /* 리선우 goes to him; 박도현 kneels by what is left of the radio; nobody says anything for a while */
   han.faceYaw = Math.PI * 0.75; S.route('lee', [[-15.3, -1727.6]]).then(() => { lee.wantCrouch = true; }); S.later(1.2, () => S.route('park', [[-13.9, -1728.3], [-14.6, -1727.7]]).then(() => { park.wantCrouch = true; }));
   { const y0 = Math.atan2(-(Y.p.x - P.pos.x), -(Y.p.z - 1.4 - P.pos.z)); fwLook(S, y0, -0.45, 1.8); } await S.wait(3.6);
-  /* he shuts her eyes; nobody covers her, nobody says anything. The radio stays where it was broken */
+  /* he shuts his eyes; nobody covers him, nobody says anything. The radio stays where it was broken */
   { let k = 0; const L = lee; const old = Y.look; void old; S.tween(0.9, (u) => { k = u; }); let on = true; S.later(2.6, () => { S.tween(0.8, (u) => { k = 1 - u; }).then(() => { on = false; }); }); const pz = lee.m.custom; lee.m.custom = (m, st, dt) => { if (pz) pz(m, st, dt); if (!on) { L.m.custom = pz; return; } m.root.updateMatrixWorld(true); const h = Y.m.head.getWorldPosition(v3()).add(v3(0, 0.06, 0)); if (h.distanceTo(L.pos) < 1.7) { const t = m.torso.worldToLocal(h); armIK(m.armL, m.elL, v3(-0.2, 0.05, -0.25).lerp(t, smooth(k)), -1); m.torso.rotation.x -= 0; } }; }
   await S.wait(2.4); park.wantCrouch = false; await S.wait(1.4); await S.say('박도현 중위', '…위치 표시해라. 데리러 온다.', { dur: 2.4 }); await S.say('한지운 하사', '…예.', { dur: 1.2 }); lee.wantCrouch = false; await S.wait(0.6);
   const v = X.rescue[2]; { const t0 = G.time; await S.until(() => (v.pi >= v.path.length && (v.cs || 0) < 0.3) || G.time - t0 > 30); } P.speedMul = 1; P.noSprint = false; P.hideVM = false; P.noFire = false; P.switchT = 0.45; for (const a of [park, han, lee]) { a.noShoot = false; a.faceYaw = null; a.hold = false; }

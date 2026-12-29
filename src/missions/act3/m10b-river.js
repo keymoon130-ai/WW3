@@ -88,7 +88,7 @@ async function pyRiver(S) {
   $('fade').style.opacity = 1; await S.black(['2032년 4월 3일 04시 10분', '평양 · 대동강 남쪽'], 2.8); S.fade(0, 2.6);
   const env0 = { ...G.env }, hush = S.every(1.9, () => { if (lit) return true; tone({ dur: 0.35, f: rand(170, 230), f2: 120, gain: 0.03, wet: 0.2 }); }); void hush;
   S.obj('대동강 도하'); await S.wait(2.2); await S.say('박도현 중위', '노만 저어라. 강 가운데까지 모터 걸지 마.', { dur: 2.8 }); await S.wait(2.6);
-  R.crew[1].over = (f) => { f.q.hh = 0.55; }; await S.say('리선우 병장', '…저 불빛 옆이 대동문입네다. 소학교 때 저기서 사진 찍었습네다.', { dur: 3.6 }); await S.wait(1.2); R.crew[1].over = null; await S.say('한지운 하사', '오늘은 저쪽에서 우릴 찍겠네.', { dur: 2.2 }); await S.wait(2.4);
+  R.crew[1].over = (f) => { f.q.hh = 0.55; }; await S.say('리선우 병장', '…저 불빛 옆이 대동문입니다. 소학교 때 저기서 사진 찍었습니다.', { dur: 3.6 }); await S.wait(1.2); R.crew[1].over = null; await S.say('한지운 하사', '오늘은 저쪽에서 우릴 찍겠네.', { dur: 2.2 }); await S.wait(2.4);
   /* one goes up, and every face on the river is white */
   st.row = 0; S.sayBg('박도현 중위', '…노 멈춰.', { dur: 1.2 }); want = 0.8; await S.wait(1.5);
   const flares = [], flare = (x, z, T = 30) => { const g = glow(x, 6, z, 0xfff2d0, 9); let u = 0, y = 4; SFX.whistle(v3(x, 2, z)); flares.push(g); G.updaters.push((dt) => { if (G.token !== tok || !g.parent) return true; u += dt; if (u < 1.5) { y = lerp(4, 74, Math.sin(u / 1.5 * Math.PI / 2)); } else y -= dt * 1.7; const w = u > 1.5 ? 1 + Math.sin(u * 19) * 0.05 + Math.sin(u * 7.3) * 0.05 : 0.35; g.position.set(x + Math.sin(u * 0.5) * 3, y, z); g.scale.setScalar(20 * w); if (Math.random() < 0.6) particle({ x: g.position.x, y: y + 0.8, z, vy: 0.7, life: 3.4, size: 0.8, size1: 2.8, alpha: 0.24, color: [0.85, 0.85, 0.8] }); if (u > T) { G.world.remove(g); return true; } }); };
@@ -104,8 +104,8 @@ async function pyRiver(S) {
   /* they go one after another, whoever they are */
   const lose = (i, line) => { const b = R.boats[i]; if (!b.on) return; pyGeyser(b.x, b.z, 1.7); explode(v3(b.x, 0, b.z), { noPlayer: true, noAlly: true, size: 2.2, dmg: 0, vdmg: 0 }); S.later(0.16, () => { b.on = false; S.tween(2.6, (k) => { b.m.rotation.z = 2.7 * smooth(Math.min(1, k * 2)) * (i % 2 ? 1 : -1); b.m.position.y = PY.water + Math.sin(Math.min(1, k * 2.5) * Math.PI) * 1.4 - k * 1.5; }).then(() => { b.m.visible = false; }); for (let q = 0; q < 14; q++) particle({ x: b.x, y: 0.4, z: b.z, vx: rand(-6, 6), vy: rand(5, 13), vz: rand(-6, 6), life: rand(1.2, 2.2), size: rand(0.1, 0.32), color: [0.1, 0.11, 0.11], grav: 12 }); }); if (line) S.later(0.8, () => S.sayBg(line[0], line[1], { dur: line[2] || 1.8 })); };
   const at = (z) => S.until(() => B.position.z < z);
-  await at(-34); lose(6); await at(-46); lose(3, ['리선우 병장', '오른쪽 보트 맞았습네다!']); await at(-60); lose(4); await at(-68); lose(8); await at(-80); lose(5, ['한지운 하사', '하나씩 찍고 있어! 다음은 우리야!']);
-  await at(-94); lose(0); st.kick = 0.22; await at(-102); S.sayBg('박도현 중위', '거의 다 왔다! 머리 숙이고 꽉 잡아!', { dur: 2 }); await at(-116); lose(2); await at(-127); lose(1); st.kick = -0.3; S.sayBg('리선우 병장', '…다 어디 갔습네까.', { dur: 1.5 });
+  await at(-34); lose(6); await at(-46); lose(3, ['리선우 병장', '오른쪽 보트 맞았습니다!']); await at(-60); lose(4); await at(-68); lose(8); await at(-80); lose(5, ['한지운 하사', '하나씩 찍고 있어! 다음은 우리야!']);
+  await at(-94); lose(0); st.kick = 0.22; await at(-102); S.sayBg('박도현 중위', '거의 다 왔다! 머리 숙이고 꽉 잡아!', { dur: 2 }); await at(-116); lose(2); await at(-127); lose(1); st.kick = -0.3; S.sayBg('리선우 병장', '…다 어디 갔습니까.', { dur: 1.5 });
   await at(PYR.hit + 4); { const x = B.position.x + 1.6; gsRoar(v3(x + 26, 60, B.position.z - 90), v3(x, 0, B.position.z), 0.85, 1.5); S.sayBg('박도현 중위', '뛰어내려!', { dur: 0.8 }); await S.wait(0.75); }
   P.yawLim = null; P.noFire = true; await pySink(S, { B, lift, env0, stop: () => { fire = 0; S.stop(shells); S.stop(mg); eng.stop(); for (const g of flares) G.world.remove(g); for (const L of R.lamps) { L.beam.visible = L.lens.visible = L.gl.visible = false; } sunk = true; } }); for (const m of men) if (m.alive) m.remove();
 }
@@ -147,7 +147,7 @@ async function pyBank(S) {
   P.locked = true; P.noFire = true; P.hideVM = true; P.weapons.includes('rifle') && S.take('rifle');
   if (from) { /* two pulls through the last of it, his hand, and the stone under us */
     handsSet('swim'); S.obj('돌계단으로'); S.tween(3.4, (k) => { HANDS.k = k * 2.2; }); const L = A.lee; L.puppet = (a, dt) => { a.pos.set(-2.3, floorAt(-2.3, -181.8, 0.4), -181.8); a.lastPos.copy(a.pos); a.yaw = Math.PI + 0.35; a.m.root.position.copy(a.pos); a.m.root.rotation.set(0, a.yaw, 0); poseSoldier(a.m, { moving: false, speed: 0, crouch: 1, aim: 0, walk: 0, pitch: -0.5 }, dt); a.m.torso.rotation.x = -0.75; a.m.root.updateMatrixWorld(true); const h = camera.position.clone().add(v3(0.1, -0.15, -0.5)); if (h.distanceTo(a.pos) < 2.6) armIK(a.m.armL, a.m.elL, a.m.torso.worldToLocal(h), -1); };
-    await S.tween(3.2, (k) => { from.position.z = lerp(PYR.up, -180.2, k); from.position.y = PY.water - 1.35 + Math.sin(k * 9) * 0.05 + k * 0.1; P.pitch = lerp(0.2, 0.12, k); P.yaw = lerp(0, 0.15, k); }, (k) => k); S.sayBg('리선우 병장', '한준아! 손! 손 잡으라우!', { dur: 1.8 }); handsSet('reach'); await S.tween(0.45, (k) => { HANDS.k = k; }); SFX.melee && SFX.melee(); G.shake = Math.max(G.shake, 0.2);
+    await S.tween(3.2, (k) => { from.position.z = lerp(PYR.up, -180.2, k); from.position.y = PY.water - 1.35 + Math.sin(k * 9) * 0.05 + k * 0.1; P.pitch = lerp(0.2, 0.12, k); P.yaw = lerp(0, 0.15, k); }, (k) => k); S.sayBg('리선우 병장', '서한준! 손! 손 잡아!', { dur: 1.8 }); handsSet('reach'); await S.tween(0.45, (k) => { HANDS.k = k; }); SFX.melee && SFX.melee(); G.shake = Math.max(G.shake, 0.2);
     const z1 = -182.4, y0 = from.position.y; await S.tween(1.5, (k) => { from.position.z = lerp(-180.2, z1, k); from.position.y = lerp(y0, y(z1), smooth(k)); P.crouchOn = true; }); L.puppet = null; L.m.root.rotation.set(0, L.yaw, 0); handsSet('floor'); HANDS.k = 0.4; dlGasp(1.5, false); fwLook(S, -0.2, -0.35, 0.7); await S.wait(0.8); P.ride = null; setPlayer(-1.5, z1, P.yaw); G.world.remove(from); G.pyE = null; }
   else { setPlayer(-1.5, -182.4, 0); P.crouchOn = true; }
   P.crouchOn = true; await S.wait(0.4); S.radio('박도현 중위', '몇 명이냐. …몇 명 올라왔어.', { dur: 2.2 }); await S.wait(2.3); S.sayBg('한지운 하사', '우리 보트 넷에, 옆 보트에서 여섯입니다. 나머지는… 없습니다.', { dur: 3.2 }); handsSet(null); P.locked = false; P.hideVM = false; P.noFire = false;
@@ -185,7 +185,7 @@ async function pyCross(S) {
   if (!(G.pyCol && G.pyCol.tok === G.token)) { G.pyBr.swing(1); pyColumn(S); } const C = G.pyCol.C, A = S.sq; P.bounds = [-60, -226, 80, -186]; S.obj(null);
   /* ours along the coping, out of the way of the tracks */
   const L = [['park', 2.6], ['lee', -1.4], ['han', 5.4]]; for (const [k, x] of L) { const a = A[k]; if (!a) continue; pyMan(a).fire = false; a.py.look = () => (C.A.v.pos.z > -196 ? v3(PY.pont, 1, -170) : C.G.v.pos); pyGo(a, [[x, -195.4, { cr: 0 }]], { v: 2.2, aim: 0.1, fire: false }); }
-  await S.until(() => C.A.v.pos.z < -60); S.sayBg('리선우 병장', '…K2가 대동강을 건넙네다. 살다 살다 이런 걸 다 봅네다.', { dur: 3.4 });
+  await S.until(() => C.A.v.pos.z < -60); S.sayBg('리선우 병장', '…K2가 대동강을 건넙니다. 살다 살다 이런 걸 다 봅니다.', { dur: 3.4 });
   await S.until(() => C.A.v.pos.x < 40 && C.A.v.pos.z < -198); await S.say('박도현 중위', '감탄은 역에서 해라. 저 전차 따라 대로로 들어간다.', { dur: 2.6 }); S.obj('기갑 대열이 지나가면 따라붙어라');
   await S.until(() => C.G.v.pos.z < -206); void L;
 }

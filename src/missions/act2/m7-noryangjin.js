@@ -55,7 +55,7 @@ function m7NyRun(S) {
   R.doorDown = () => {
       explode(v3(-34, 0.8, 355), { noPlayer: true, size: 4.2, dmg: 0, vdmg: 0, radius: 1 }); G.shake += 0.7; SFX.explosion(v3(-34, 1, 355), 1.3);
       S.later(0.35, () => { m7NyRubble(-45.6, -39.5, 349.5, 360.5, 3.4, R); FX.dust(v3(-44, 1.5, 355), 30, [0.7, 0.68, 0.62], 1.6); addEmitter(v3(-42, 1, 355), 'smoke', 1.4, 3, 20); });
-      S.later(0.8, () => S.say('윤하린 중사', '입구 무너졌어! 위로, 위로!', { dur: 2 }));
+      S.later(0.8, () => S.say('윤성호 중사', '입구 무너졌어! 위로, 위로!', { dur: 2 }));
       const fx = S.every(0.6, () => { if (R.st > 3 || !R.live) return true; if (P.pos.x < -40 && P.pos.x > -82) lobbyFx(); });
   };
   R.stop = () => { R.live = false; };

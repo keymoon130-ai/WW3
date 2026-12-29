@@ -155,7 +155,7 @@ defMission({
         await S.reach(D.landing, 2.5, '계단 아래로');
         await S.reach(D.stairFoot, 2.5, '계단 아래로');
         await S.reach(D.door2Pos, 3, '대피소 방폭문으로');
-        S.sayBg('리선우 병장', '안에서… 아이 우는 소리 들립네다.', { dur: 2.6 });
+        S.sayBg('리선우 병장', '안에서… 아이 우는 소리 들립니다.', { dur: 2.6 });
         await S.use(D.door2Pos, '대피소 방폭문 열기');
         // the hall: a moment of nothing, then they see the uniforms
         { const d = D.door2, y0 = d.position.y; SFX.metal(D.door2Pos); removeCollider(d.userData.col); const top = y0 + 1.7; await S.tween(2.4, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = top - 3.4 * s / 2; }); }
@@ -199,12 +199,12 @@ defMission({
           const f = F.poleBase, cA = rtAt(T - 140, -40); await S.cam(v3(cA.x, 1.8, cA.z), v3(f.x, 9, f.z), 0); S.camFov(52);
           await S.cam(v3(cA.x, 1.6, cA.z).lerp(v3(f.x, 1.6, f.z), 0.4), v3(f.x, 13, f.z), 6);
           await S.say('서한준', '…올라갔습니다.', { dur: 2.2 });
-          await S.say('리선우 병장', '어마이도 어디메서 이 깃발 보고 계실 검다.', { dur: 3 });
+          await S.say('리선우 병장', '어머니도 어디선가 이 깃발 보고 계실 겁니다.', { dur: 3 });
           await S.say('한지운 하사', '서한준. 약속 기억하지? 작전 끝나면 노량진부터 간다. 분대 전원.', { dur: 3.4 });
           await S.say('서한준', '…예, 하사님.', { dur: 2 });
-          await S.say('리선우 병장', '소대장님, 드론에 잡혔슴다. 볼코프 부대, 북쪽으로 빠지고 있슴다.', { dur: 3.5 });
+          await S.say('리선우 병장', '소대장님, 드론에 잡혔습니다. 볼코프 부대, 북쪽으로 빠지고 있습니다.', { dur: 3.5 });
           await S.say('박도현 중위', '어디로?', { dur: 1.4 });
-          await S.say('리선우 병장', '…평양임다. 대동강에 방어선을 치고 있슴다.', { dur: 3 });
+          await S.say('리선우 병장', '…평양입니다. 대동강에 방어선을 치고 있습니다.', { dur: 3 });
           await S.say('박도현 중위', '평양부터 되찾는다. 그다음이 두만강이다.', { dur: 3.2 });
           await S.fade(1, 2.5);
         });

@@ -41,7 +41,7 @@ const GIV = ['도윤', '서준', '민준', '하준', '지호', '준우', '현우
 const US_N = ['존슨', '가르시아', '데이비스', '로드리게스', '윌슨', '앤더슨', '토머스', '잭슨', '화이트', '해리스', '마틴', '톰슨', '클라크', '루이스', '워커', '홀', '영', '킹', '라이트', '스콧'];
 const RANKS_K = ['이병', '일병', '일병', '상병', '상병', '병장', '병장', '하사'], RANKS_U = ['이병', '일병', '상병', '상병', '병장'];
 /* random names never echo a named character's name (no 윤선우 next to 리선우) */
-const CAST_GIV = ['지운', '도현', '선우', '하린', '한준'], CAST_US = ['콜', '로페즈', '레예스', '밀러', '브룩스'];
+const CAST_GIV = ['지운', '도현', '선우', '성호', '한준'], CAST_US = ['콜', '로페즈', '레예스', '밀러', '브룩스'];
 function randSoldierName(style) {
   const sq = Object.values((G.S && G.S.sq) || {}).map((a) => personOf(a.name));
   if (style === 'usmc') { const pool = US_N.filter((n) => !CAST_US.includes(n) && !sq.includes(n)); return pick(pool) + ' ' + pick(RANKS_U); }

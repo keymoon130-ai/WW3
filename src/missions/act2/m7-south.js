@@ -184,7 +184,7 @@ function m7Hover(H, at, yaw, o = {}) {
   return { stop() { on = false; H.landed = false; H.root.userData.landing = false; } };
 }
 /* our Black Hawk (2026-12-23 user: not the 수리온), at its real size; mine: the one we ride, seen from inside, with the K4 bolted to her door (05i) */
-const M7UH = { y: 1.87, /* the square's paving is laid 0.22 over the ground */ roof: 35.66, seat: [-0.5, -1.31, 0.13], men: [['han', '한지운 하사', [-0.45, -0.91, 2.0], 0], ['lee', '리선우 병장', [0.42, -0.91, 2.0], 0], ['yoon', '윤하린 중사', [0.62, -0.91, -0.4], Math.PI]] };
+const M7UH = { y: 1.87, /* the square's paving is laid 0.22 over the ground */ roof: 35.66, seat: [-0.5, -1.31, 0.13], men: [['han', '한지운 하사', [-0.45, -0.91, 2.0], 0], ['lee', '리선우 병장', [0.42, -0.91, 2.0], 0], ['yoon', '윤성호 중사', [0.62, -0.91, -0.4], Math.PI]] };
 function m7Uh(x, y, z, yaw = 0, mine = false) { const m = makeBlackHawkMesh('rok', 'crew'); m.root.position.set(x, y, z); const H = m7HeliObj(m, { yaw }); H.root.userData.m7heli = true; if (mine) { bhInside(m); H.k4 = bhDoorK4(H.root); m.root.traverse((o) => { if (o.isMesh && o.material.transparent) o.castShadow = false; }); } m7HeliPose(H, v3(x, y, z), 0); return H; }
 /* the one that lands to take us aboard is solid, nose to tail, wheels included: [x, z, half width] measured off the model. Call it before
    she comes down: whoever stands under her is walked out to the side by the wash (never shoved in one frame), the boxes go in once she is
@@ -300,7 +300,7 @@ async function m7Rappel(S, o) {
   /* clip in at the edge, then step back off it: lean out over the drop until the body is near flat, feet on the glass */
   SFX.metal(o.top.clone()); await S.wait(0.5);
   { const y0 = P.pitch; await tween(1.6, (k) => { lean.d = lerp(0.85, 1.05, smooth(k)); lean.y = o.top.y + lerp(0.6, -0.55, smooth(k)); P.pitch = lerp(y0, -0.95, smooth(k)); }); }
-  await S.say('윤하린 중사', '브레이크 손 놓지 마. 천천히 끊어서 내려가.', { dur: 2.6 });
+  await S.say('윤성호 중사', '브레이크 손 놓지 마. 천천히 끊어서 내려가.', { dur: 2.6 });
   /* bounds: push off the glass, let the rope run through the brake hand for a couple of metres, plant the feet again; take up, settle */
   let y = lean.y; const drops = o.drops || [3.2, 4.4, 4.6, 4.8, 4.2];
   for (let i = 0; i < drops.length && y > o.yGlass + 1; i++) { const h = Math.min(drops[i], y - o.yGlass - 0.5), y0 = y;
@@ -408,7 +408,7 @@ function m7Dogfight(S, H) {
         if (aim) { q.fire = rand(0.9, 1.6); for (let k = 0; k < 14; k++) setGameTimeout(() => { if (G.token !== tok || q.dead) return; const a = q.j.root.position.clone().addScaledVector(fwd, -6); tracer(a, aim.clone().add(v3(rand(-3, 3), rand(-3, 3), rand(-3, 3))), q.team === 'enemy' ? [1, 0.45, 0.3] : [1, 0.85, 0.45], 1100); if (k === 0 || k === 8) SFX.shot('hmg', a); }, k * 0.035); /* two reports a burst, not seven: they kept the mix compressor down */ }
         else q.fire = 0.2; }
       /* the near enemy comes apart right as it is level with the door: our lead's burst catches it */
-      if (q.team === 'enemy' && q.pair === 0 && !q.dead && s > 15) { q.dead = true; q.vy = 3; r.userData.noGuard = true; explode(r.position.clone(), { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); SFX.explosion(r.position.clone(), 2); G.shake += 0.5; S.sayBg('리선우 병장', '하나 떨어졌습네다!', { dur: 1.5 }); }
+      if (q.team === 'enemy' && q.pair === 0 && !q.dead && s > 15) { q.dead = true; q.vy = 3; r.userData.noGuard = true; explode(r.position.clone(), { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); SFX.explosion(r.position.clone(), 2); G.shake += 0.5; S.sayBg('리선우 병장', '하나 떨어졌습니다!', { dur: 1.5 }); }
     }
     /* the wake: the moment the last of them is past */
     if (!upset && jets.some((q) => !q.gone && (q.t - meet) * sp > 8)) { upset = true; G.shake += 0.6; setGameTimeout(() => { if (G.token === tok) m7Wake(S, H); }, 0.15); } /* the moment the first pair is past the door (2026-12-16 user: the spin came too late) */
@@ -508,7 +508,7 @@ function m7RetreatTargets(S, H, z0, z1) {
     else if (T.kind === 'mortar') { T.mort = m7Mortar(T.at.x, T.at.y, T.at.z); T.men = []; for (let i = 0; i < 3; i++) { const a = enemy(T.at.x + rand(-1.6, 1.6), T.at.z + rand(0.6, 2.2), { tag, y: T.at.y, hold: true, view: 300, noShoot: i < 2, crouch: i === 0 }); a.yaw = Math.atan2(-(face.x - a.pos.x), -(face.z - a.pos.z)); T.men.push(a); } }
     else { const v = new Vehicle('tank', T.at.x, T.at.z, { team: 'enemy', speed: 0, armed: false, hp: 600, noDetour: true, spg: true, color: 0x666b62 }); v.yaw = rand(-0.2, 0.2); v.m.root.rotation.y = v.yaw; v.stopped = true; v.path = null; m7Spg(v); if (v.m.turret) v.m.turret.rotation.y = rand(-0.25, 0.25); T.v = v; } }
   /* each one: fires north while we are near; called out once as we come up on it; a mortar's crew gone, its ammunition goes up */
-  const lines = { mortar: [['윤하린 중사', '왼쪽 옥상! 박격포입니다!'], ['리선우 병장', '저 옥상, 박격포 사수입네다!']], nest: [['한지운 하사', '왼쪽 건물 옥상, 기관총 진지!'], ['윤하린 중사', '옥상 진지! 쓸어버려!']], spg: [['한지운 하사', '철길 위에 자주포! 쏴, 한준아!'], ['리선우 병장', '선로에 자주포입네다! 박살 내십시오!']] };
+  const lines = { mortar: [['윤성호 중사', '왼쪽 옥상! 박격포입니다!'], ['리선우 병장', '저 옥상, 박격포 사수입니다!']], nest: [['한지운 하사', '왼쪽 건물 옥상, 기관총 진지!'], ['윤성호 중사', '옥상 진지! 쓸어버려!']], spg: [['한지운 하사', '철길 위에 자주포! 쏴, 한준아!'], ['리선우 병장', '선로에 자주포입니다! 박살 내십시오!']] };
   const used = { mortar: 0, nest: 0, spg: 0 };
   G.updaters.push((dt) => { if (G.token !== tok || G.mode === 'menu') return true; if (G.mode !== 'play') return; const hz = (H.cp || H.pos).z, aboard = P.ride && P.ride.obj === H.root; let mk = null;
     for (const T of list) { const alive = T.kind === 'spg' ? T.v.alive : T.men.some((a) => a.alive), ahead = T.at.z - hz;

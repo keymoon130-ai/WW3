@@ -31,7 +31,7 @@ defMission({
     hbLife(S); chReady(); /* everyone at work: m8-life.js */
     squad(S, [
       { key: 'lee', name: '리선우 병장', x: 4.4, z: -178, yaw: Math.PI / 2 },
-      { key: 'yoon', name: '윤하린 중사', x: 6.6, z: -180, yaw: Math.PI / 2 },
+      { key: 'yoon', name: '윤성호 중사', x: 6.6, z: -180, yaw: Math.PI / 2 },
       { key: 'han', name: '한지운 하사', x: 2.6, z: -181, yaw: Math.PI / 2 },
     ]);
     // the operations room in the headquarters: rows of seated troops, a big screen
@@ -60,26 +60,26 @@ defMission({
         await S.lead('lee', [
           [7, -150, { say: ['서한준', '(아파치, 블랙호크… 셀 수가 없다. 전부 우리 편이다.)'], bg: true }],
           [7, -124], [6, -92, { say: ['한지운 하사', '여긴 전쟁 준비를 공장처럼 하는구만.'], bg: true }], [6, -58],
-        ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라가기', call: '서한준! 이짝입네다!' });
+        ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라가기', call: '서한준! 이쪽이다!' });
         /* the road: the MP holds us for a column, then holds the column for us */
         { const T = HBL.traffic; T.st = 1; S.sayBg('헌병', '정지! 대열 먼저 보낸다!', { dur: 2 }); const t0 = G.time; await S.until(() => { const t = G.time - t0; return P.pos.z > -50 || ((T.passed() || t > 30) && t > 3 && P.pos.z > -72); });
           T.hold = true; const t1 = G.time; await S.until(() => !T.busy() || P.pos.z > -50 || G.time - t1 > 14); T.st = 2; S.sayBg('헌병', '됐다, 건너! 빨리!', { dur: 1.8 }); S.until(() => P.pos.z > -33 && S.sq.han.pos.z > -34 && S.sq.yoon.pos.z > -34).then(() => { T.st = 0; T.hold = false; T.over = true; }); }
         await S.lead('lee', [
-          [10, -44], [22, -16], [38, 14, { say: ['서한준', '저기 K2 좀 보십시오… 엔진을 통째로 갈고 있습니다!'], bg: true }], [58, 31, { say: ['윤하린 중사', '저거 오늘 안에 굴러갑니다. 여긴 스물네 시간 안 쉽니다.'], bg: true }],
+          [10, -44], [22, -16], [38, 14, { say: ['서한준', '저기 K2 좀 보십시오… 엔진을 통째로 갈고 있습니다!'], bg: true }], [58, 31, { say: ['윤성호 중사', '저거 오늘 안에 굴러갑니다. 여긴 스물네 시간 안 쉽니다.'], bg: true }],
           [46, 44], [42.5, 60, { say: ['한지운 하사', '브리핑까지 조금 남았다. 한숨 돌려.'], bg: true }],
-        ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라가기', call: '서한준! 이짝입네다!' });
+        ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라가기', call: '서한준! 이쪽이다!' });
         // a breather among the others off duty: the squad, one by one
         S.stopLead && S.stopLead('lee'); for (const [k, x, z] of [['yoon', 45.5, 57], ['han', 46, 63.5]]) moveSq(S, k, x, z);
         let go = false;
         const cY = S.chat('yoon', [['them', '서한준. 무전기 예비 배터리 몇 개 챙겼어?'], ['me', '두 개 챙겼습니다.'], ['them', '네 개 챙겨. 서울 들어가면 보급 없다.'], ['them', '배터리 죽으면 포병도 항공도 못 부른다. 회령에서 무전 끊긴 2소대, 어떻게 됐는지 봤지?'], ['me', '…예. 네 개 챙기겠습니다.']]);
         const cH = S.chat('han', [['them', '어머니 소식은 있냐?'], ['me', '…아직 없습니다. 서울 빠지기 전날 통화한 게 마지막입니다.'], ['them', '서울 다시 들어가면 제일 먼저 찾으러 가자. 분대 전원 데리고.'], ['me', '…감사합니다, 하사님.'], ['them', '감사는 찾고 나서 해라.']]);
-        const cL = S.chat('lee', [['them', '서한준, 평택은 처음입네까?'], ['me', '예. 훈련소 말고 남쪽 부대는 처음입니다.'], ['them', '내레 통일 전엔 평택이 지도에만 있는 덴 줄 알았습네다.'], ['them', '미군 식당 햄버거 먹어 봤습네까? 내레 두 개 먹었습네다. …적을 알아야 이깁네다.'], ['me', '…미군은 우리 편입니다.'], ['them', '그럼 두 개 더 먹갔습네다.'], ['them', '…우리 어마이도 어디메 이런 데 계시갔습네다. 가야 됩네다, 브리핑 늦갔습네다.']], { label: '리선우와 이야기하기 · 브리핑으로 출발', then: () => { go = true; } });
+        const cL = S.chat('lee', [['them', '서한준, 평택은 처음이냐?'], ['me', '예. 훈련소 말고 남쪽 부대는 처음입니다.'], ['them', '난 통일 전엔 평택이 지도에만 있는 덴 줄 알았다.'], ['them', '미군 식당 햄버거 먹어 봤냐? 난 두 개 먹었다. …적을 알아야 이긴다.'], ['me', '…미군은 우리 편입니다.'], ['them', '그럼 두 개 더 먹어야겠다.'], ['them', '…우리 어머니도 어디 이런 데 계시겠지. 가자, 브리핑 늦는다.']], { label: '리선우와 이야기하기 · 브리핑으로 출발', then: () => { go = true; } });
         S.obj('분대원들과 이야기하기 · 준비되면 리선우 병장에게', S.sq.lee.pos.clone().add(v3(0, 1.6, 0)));
         { const t0 = G.time; await S.until(() => go || G.time - t0 > 75); }
         await S.lead('lee', [
-          [42, 84], [14, 106], [-14, 112, { say: ['윤하린 중사', '브리핑은 저 벽돌 건물입니다. 다들 모였습니다.'], bg: true }],
+          [42, 84], [14, 106], [-14, 112, { say: ['윤성호 중사', '브리핑은 저 벽돌 건물입니다. 다들 모였습니다.'], bg: true }],
           [-62, 120], [-78, 120], [-91.5, 120],
-        ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 본부 상황실로', call: '서한준! 이짝입네다!' });
+        ], { follow: ['yoon', 'han'], label: '리선우 병장을 따라 본부 상황실로', call: '서한준! 이쪽이다!' });
         for (const c of [cY, cH, cL]) if (c) c.stop();
         await hbBrief(S); await hbMarch(S);
       },

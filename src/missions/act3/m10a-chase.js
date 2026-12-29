@@ -65,7 +65,7 @@ async function cpChase(S) { cpSun();
   await fwLook(S, Y + 1.5, 0.05, 0.6); cpHang(S, 'park', V, roof(0.2)); await S.wait(0.55); cpHang(S, 'han', V, roof(1.1)); await S.wait(0.6); cpHang(S, 'lee', V, roof(2.0)); await S.wait(1.2);
   cpKill(S, me, -13.6, 0.7); kc.fix = false; kc.file = -5.2; kc.want = 9; G.shake = 1; S.sayBg('한지운 하사', '다 탔습니다! 가십쇼!', { dur: 1.4 }); await S.wait(0.7);
   /* a burst across the turret, and the man in the cupola goes back in his hatch */
-  fwLook(S, V.yaw - 0.15, 0.12, 0.8); await S.wait(0.7); const tc = V.tc, tp = tc.g.getWorldPosition(v3()).add(v3(0, 1.2, 0)); for (let i = 0; i < 9; i++) S.later(i * 0.06, () => { const q = tc.g.getWorldPosition(v3()).add(v3(rand(-0.7, 0.7), rand(0.7, 1.5), rand(-0.3, 0.3))), a = cpAt(kc.s + 70, 13); tracer(v3(a.x, 2.4, a.z), q, [0.6, 1, 0.5], 420); FX.sparks(q, 4); SFX.metal(q); }); void tp; S.later(0.2, () => { tc.hit = 0.01; FX.blood(tc.g.getWorldPosition(v3()).add(v3(0, 1.3, 0))); }); await S.wait(1.3); S.sayBg('리선우 병장', '전차장이 맞았습네다!', { dur: 1.4 }); tc.sink = 0.01; await S.wait(1.3);
+  fwLook(S, V.yaw - 0.15, 0.12, 0.8); await S.wait(0.7); const tc = V.tc, tp = tc.g.getWorldPosition(v3()).add(v3(0, 1.2, 0)); for (let i = 0; i < 9; i++) S.later(i * 0.06, () => { const q = tc.g.getWorldPosition(v3()).add(v3(rand(-0.7, 0.7), rand(0.7, 1.5), rand(-0.3, 0.3))), a = cpAt(kc.s + 70, 13); tracer(v3(a.x, 2.4, a.z), q, [0.6, 1, 0.5], 420); FX.sparks(q, 4); SFX.metal(q); }); void tp; S.later(0.2, () => { tc.hit = 0.01; FX.blood(tc.g.getWorldPosition(v3()).add(v3(0, 1.3, 0))); }); await S.wait(1.3); S.sayBg('리선우 병장', '전차장이 맞았습니다!', { dur: 1.4 }); tc.sink = 0.01; await S.wait(1.3);
   await S.say('박도현 중위', '…기관총이 비었다.', { dur: 1.5 }); await S.wait(0.35); S.sayBg('박도현 중위', '서한준. …잡아라.', { dur: 2.2 }); await S.wait(0.6);
   hint('<kbd>F</kbd> 포탑 기관총 잡기', 5); S.obj('포탑 기관총을 잡아라'); { const t0 = G.time; let r = false; await S.until(() => { r = r || K0('KeyF'); return r || (G.testMode && G.time - t0 > 0.6) || G.time - t0 > 6; }); } hint('', 0.01);
   /* up the bustle, over the roof and down into the ring */
@@ -75,14 +75,14 @@ async function cpChase(S) { cpSun();
   kc.want = 12.4; kc.acc = 1.6; S.later(0.5, () => { if (MUSIC.playing !== GI.bgm) S.music(GI.bgm); });
   cpSides(S, kc); cpBus(S, kc); cpRoadblock(S, kc, K); S.until(() => kc.s > 2760).then(() => { const L = conv.filter((c) => c !== boss && !c.dead); L.forEach((c, i) => S.later(i * 3.2, () => { if (c.dead) return; cpShell(S, K, c.v.pos.clone().add(v3(0, 1.2, 0)), () => cpWreck(S, c)); })); });
   for (const c of conv) if (c !== boss) S.until(() => c.dead).then(() => { for (const a of c.men || []) if (a.alive) a.hurt(9999, PT); });
-  const said = [['한지운 하사', '1호 트럭 잡았다!'], ['리선우 병장', '더 있습네다! 앞에!'], ['한지운 하사', '계속 쏴! 멈추지 마!']]; let nd = 0; S.every(0.3, () => { const n = conv.filter((c) => c.dead).length; if (n > nd && n <= 3) { S.sayBg(said[n - 1][0], said[n - 1][1], { dur: 1.4 }); } nd = Math.max(nd, n); return G.cpEnd; });
+  const said = [['한지운 하사', '1호 트럭 잡았다!'], ['리선우 병장', '더 있습니다! 앞에!'], ['한지운 하사', '계속 쏴! 멈추지 마!']]; let nd = 0; S.every(0.3, () => { const n = conv.filter((c) => c.dead).length; if (n > nd && n <= 3) { S.sayBg(said[n - 1][0], said[n - 1][1], { dur: 1.4 }); } nd = Math.max(nd, n); return G.cpEnd; });
   S.until(() => kc.s > 2570).then(() => S.sayBg('박도현 중위', '저 맨 앞 장갑차. …저놈이다.', { dur: 2.4 }));
   S.until(() => kc.s > 2340).then(() => ydAir(S)); S.until(() => kc.s > 2660).then(() => cpBurning(S));
   await S.until(() => kc.s > 2872); G.cpEnd = true; for (const c of conv) if (c !== boss && !c.dead) cpWreck(S, c);
   /* left at the crossing and in at the gate, his carrier first: m10a-lawn.js */
   boss.top = 13; kc.top = 10.5; lwSet(S); boss.want = 13; await S.until(() => boss.s > 2930);
   S.later(4.4, async () => { SFX.radio(); await S.radio('상황실', '교전 중에 국회에 불이 붙었다. 국회 경비대와 직원 서른여 명이 안에 갇혀 있다. 서둘러라.', { dur: 3.8 }); S.sayBg('박도현 중위', '들었지. 다 타기 전에 꺼내 온다.', { dur: 2 }); });
-  S.later(0.2, () => S.sayBg('리선우 병장', '국회로 들어갑네다!', { dur: 1.6 }));
+  S.later(0.2, () => S.sayBg('리선우 병장', '국회로 들어갑니다!', { dur: 1.6 }));
   await lwGateIn(S, kc, boss, K); S.stop(regen); S.take('k6'); G.cpHall = { tok: G.token, k2: V }; G.hitMul = 1; G.armorFree = false; G.cpNoFire = true;
 }
 const K0 = (k) => !!K[k];

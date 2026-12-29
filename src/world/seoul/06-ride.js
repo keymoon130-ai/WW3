@@ -111,7 +111,7 @@ function hgBeatB(S) {
     if (!a.alive) return; hgQuiet(true); a.wantCrouch = false; a.yaw = Math.atan2(-(G.m11H.pos.x - a.pos.x), -(G.m11H.pos.z - a.pos.z));
     S.radio('한지운 하사', '갈대밭! 휴대용 대공미사일! 우리를 노린다!', { dur: 2.4 }); hgWarn('미사일 조준 경고', () => a.alive ? a.chest(v3()) : null); hgLook(a.pos.clone().add(v3(0, 1.6, 0)), 0.9); G.beatFov = 24;
     await S.wait(1.7);
-    if (!a.alive) { hgEnd(); S.radio('리선우 병장', '잡았습네다! 잘 쐈습네다!', { dur: 2.2 }); return; }
+    if (!a.alive) { hgEnd(); S.radio('리선우 병장', '잡았다! 잘 쐈다!', { dur: 2.2 }); return; }
     hgSlow(900, 0.25); const H = G.m11H;
     for (let n = 0; n < 9; n++) S.later(n * 0.06, () => { const from = H.pos.clone().add(v3(Math.sign(a.pos.x - H.pos.x) * 1.7, -0.7, -1.2)); const to = a.alive ? a.chest(v3()).add(v3(rand(-0.5, 0.5), rand(-0.4, 0.4), rand(-0.5, 0.5))) : a.pos.clone(); tracer(from, to, [1, 0.6, 0.3], 520); hgMuzzle(from, 0.8); SFX.shot('mg', from); if (n === 5 && a.alive) { a.hurt(9999, null); FX.blood(to); } });
     await S.wait(0.7); hgEnd(); S.radio('측면 사수', '사수 제압! 발사 전에 잡았다!', { dur: 2.4 });
@@ -332,7 +332,7 @@ async function hgFlight(S, o = {}) {
     await hgSeg(S, zq(V[0] + 450), 'h6', '남영 · 바리케이드 돌파', 34, '남영 방향 진격');
     // 서울역: the forecourt, a tank on the avenue, men on the station steps
     hgMenQ('h7', 12, SS - 40, SS + 160, { d0: -70, d1: -30 }); hgMenQ('h7', 8, SS - 40, SS + 160, { w: 15 }); hgArmorQ('tank', SS + 120, 7); hgArmorQ('bmp', SS + 180, -8);
-    S.radio(YOON(), '서울역 광장에 적 보병 다수, 전차 한 대!', { dur: 2.6 }); if (o.story) S.later(4, () => S.sayBg('리선우 병장', '서울역… 무너진 그대로임다.', { dur: 2.4 }));
+    S.radio(YOON(), '서울역 광장에 적 보병 다수, 전차 한 대!', { dur: 2.6 }); if (o.story) S.later(4, () => S.sayBg('리선우 병장', '서울역… 무너진 그대로입니다.', { dur: 2.4 }));
     await hgSeg(S, zq(SS - 120), 'h7', '서울역 광장 제압', 40, '서울역까지 진격');
     // 숭례문: men round the gate's park and on the east road, a tank at the junction
     hgMenQ('h8', 10, V[3] - 260, V[3] - 60, { d0: 30, d1: 100 }); hgMenQ('h8', 7, V[3] - 120, V[3] + 40, { w: 16 }); hgArmorQ('tank', V[3] + 30, -8);

@@ -111,10 +111,10 @@ async function hbMarch(S) {
   S.sayBg('한지운 하사', '우리 차다! 뒤로 타!', { dur: 1.8 }); ks.forEach((k, i) => S.later(i * 0.9, () => { S.sq[k].follow = null; giEmbark(S, S.sq[k], me); }));
   /* those who are aboard their own shut the ramps */
   for (const v of [V.a1, V.a2]) { const t0 = G.time; S.every(0.5, () => { if (v.k8n > 0 && G.time - t0 < 45) return; k808Shut(S, v); return true; }); }
-  P.hideVM = true; await giBoard(S, me, [0.45, 2.0, 1.0], '탑승 — K808 뒷문으로', ['한지운 하사', '리선우 병장', '윤하린 중사']); P.noFire = true; P.hideVM = true;
+  P.hideVM = true; await giBoard(S, me, [0.45, 2.0, 1.0], '탑승 — K808 뒷문으로', ['한지운 하사', '리선우 병장', '윤성호 중사']); P.noFire = true; P.hideVM = true;
   { let y = me.yaw; G.updaters.push(() => { if (HBL.tok !== G.token || !P.ride || P.ride.obj !== me.m.root) return true; P.yaw += angDiff(y, me.yaw); y = me.yaw; }); } /* the hull turns and we turn with it */
   S.obj('출동'); S.radio('선두 전차', '쌍룡 하나, 선두 출발한다. 간격 유지해라.', { dur: 2.8 }); T.roll(); T.lift();
-  await S.until(() => me.pos.z > 142); S.sayBg('윤하린 중사', '위에 보십시오. 항공대도 전부 뜹니다.', { dur: 2.6 }); await S.until(() => me.pos.z > 235); S.sayBg('서한준', '(한 달 동안 뒤로만 걸었다. 오늘은, 앞으로 간다.)', { dur: 3.4 });
-  await S.until(() => me.pos.z > 345); S.sayBg('리선우 병장', '평택항까지 이십 분이랍네다. 거기서 배를 탑네다.', { dur: 3 }); await S.until(() => me.pos.z > 440); S.sayBg('한지운 하사', '서한준. 다음에 이 문 열릴 땐, 인천이다.', { dur: 3.2 });
+  await S.until(() => me.pos.z > 142); S.sayBg('윤성호 중사', '위에 보십시오. 항공대도 전부 뜹니다.', { dur: 2.6 }); await S.until(() => me.pos.z > 235); S.sayBg('서한준', '(한 달 동안 뒤로만 걸었다. 오늘은, 앞으로 간다.)', { dur: 3.4 });
+  await S.until(() => me.pos.z > 345); S.sayBg('리선우 병장', '평택항까지 이십 분이랍니다. 거기서 배를 탑니다.', { dur: 3 }); await S.until(() => me.pos.z > 440); S.sayBg('한지운 하사', '서한준. 다음에 이 문 열릴 땐, 인천이다.', { dur: 3.2 });
   await S.until(() => me.pos.z > 531); await S.fade(1, 2.4); P.ride = null;
 }

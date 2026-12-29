@@ -12,7 +12,7 @@ function ambushRun(S, ride, groups, o = {}) {
         for (let k = 0; k < g.n; k++) { const gw = g.w ?? 4; const a = enemy(g.x + rand(-gw, gw), g.z + rand(-3, 3), { tag: 'amb' + i, hold: true, view: 160, y: g.y, crouch: true, kind: k === 0 ? 'heavy' : 'rifle' }); s.men.push(a); }
         const at = s.men[s.men.length - 1]; at.isAT = true; at.tube = soldierTube(at, 'rpg', { aim: () => ride.pos });
       }
-      if (s.on && !s.called && ahead < 140) { s.called = true; { const who = pick(['윤하린 중사', '리선우 병장', '한지운 하사']), nk = who === '리선우 병장'; S.sayBg(who, `${g.y ? '고가도로 위' : '전방 ' + side(g.x)}! ${nk ? '매복입네다!' : '매복이다!'}${g.n >= 5 ? (nk ? ' 다수입네다!' : ' 다수다!') : ''}`, { dur: 2 }); } }
+      if (s.on && !s.called && ahead < 140) { s.called = true; { const who = pick(['윤성호 중사', '리선우 병장', '한지운 하사']), nk = who === '리선우 병장'; S.sayBg(who, `${g.y ? '고가도로 위' : '전방 ' + side(g.x)}! ${nk ? '매복입니다!' : '매복이다!'}${g.n >= 5 ? (nk ? ' 다수입니다!' : ' 다수다!') : ''}`, { dur: 2 }); } }
       if (s.on && !s.done && ahead < -10) {
         s.done = true;
         const byMe = s.men.filter((a) => !a.alive && a.killer === PT).length;
@@ -22,7 +22,7 @@ function ambushRun(S, ride, groups, o = {}) {
           if (left.length) S.sayBg('박도현 중위', pick(['뒤에서 처리한다! 앞만 봐라!', '좋다, 나머지는 후속 차량이 쓸어버린다!']), { dur: 2 });
         } else { // nobody shot at them: the AT man gets his shot off
           const at = left.find((a) => a.isAT) || left[0];
-          S.sayBg(pick(['리선우 병장', '윤하린 중사']), '대전차병! 쏴라, 쏴!', { dur: 1.6 }); if (at.tube) at.tube.raise();
+          S.sayBg(pick(['리선우 병장', '윤성호 중사']), '대전차병! 쏴라, 쏴!', { dur: 1.6 }); if (at.tube) at.tube.raise();
           S.later(0.8, () => { if (!at.alive) return; if (at.tube) at.tube.fired(); const from = at.eye(v3()); const to = ride.pos.clone().add(v3(rand(-1.5, 1.5), 2.2, 0)); const pr = new Proj('rocket', from, to.clone().sub(from).normalize().multiplyScalar(70), { team: 'enemy', owner: at }); SFX.shot('rpg', from);
             S.later(Math.max(0.2, from.distanceTo(to) / 70), () => { if (pr.alive) pr.kill(); explode(to, { noPlayer: true, size: 1.8, radius: 3, dmg: 0, vdmg: 0 }); damagePlayer(o.hit ?? 34, to, true); G.shake += 0.9; SFX.ring && SFX.ring(2); }); });
           S.later(6, () => { for (const a of left) if (a.alive && hiddenFromView(a.pos)) a.remove(); });
@@ -457,7 +457,7 @@ async function giBoard(S, v, off, label = '탑승 — K808 후방 해치로', na
   S.stop(mk); G.objPos = null;
   if (!v.m.ramp) { await S.cut(async () => { v.m.root.updateMatrixWorld(); const seat = v3(off[0], off[1], off[2]).applyMatrix4(v.m.root.matrixWorld), fwd = v3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw)); const mid = giRear(v, 0.4).add(v3(0, 1.9, 0)); await S.cam(mid, mid.clone().addScaledVector(fwd, 10), 0.6); SFX.metal(mid); await S.cam(seat.clone().add(v3(0, 1.62, 0)), seat.clone().add(v3(0, 1.4, 0)).addScaledVector(fwd, 14), 0.9); SFX.impact(seat); G.shake += 0.3; }); P.ride = { obj: v.m.root, off }; P.yaw = v.yaw; P.pitch = -0.05; P.noFire = false; return; }
   await k808Ramp(v, true, 0.9);
-  const root = v.m.root; root.updateMatrixWorld(true); const here = root.worldToLocal(P.pos.clone()), who = names || ['박도현 중위', '윤하린 중사'];
+  const root = v.m.root; root.updateMatrixWorld(true); const here = root.worldToLocal(P.pos.clone()), who = names || ['박도현 중위', '윤성호 중사'];
   for (const k in S.sq) { const a = S.sq[k]; if (a && a.alive && a.emb === v && !a.puppet && G.actors.includes(a)) a.remove(); } /* still on his way round behind us as we go up: he is the one already sitting there */
   { const come = G.actors.filter((a) => a.emb === v && a.alive && a.puppet).map((a) => a.name); for (const n of who) if (!come.includes(n)) k808Rider(v, n); }
   const lamp = holdLight(); if (lamp) { lamp.color.set(0xffe6c4); lamp.distance = 6.5; lamp.decay = 1.5; lamp.intensity = 0; let on = true; const L0 = v3(0, 1.62, 1.75); G.updaters.push((dt) => { if (!on || !lamp.userData.held) return true; lamp.intensity = Math.min(1.6, lamp.intensity + dt * 3); root.localToWorld(lamp.position.copy(L0)); }); lamp.userData.off = () => { on = false; }; } /* the cabin's lights, on before we are in, and staying with the hull */
@@ -538,7 +538,7 @@ defMission({
     buildGyeongin(); G.cpGrid = G.cpMine = G.cpX = G.cpChase = G.cpHall = G.cpE = null; CP.cars = []; G.tunStep = null; G.vehWalls = true; G.strictDetour = true; // no hull ever ends up inside a noise wall, pier or building here
     squad(S, [
       { key: 'park', name: '박도현 중위', x: -4, z: 52 }, { key: 'lee', name: '리선우 병장', x: 4, z: 52 },
-      { key: 'yoon', name: '윤하린 중사', x: -4, z: 56 }, { key: 'han', name: '한지운 하사', x: 4, z: 56 },
+      { key: 'yoon', name: '윤성호 중사', x: -4, z: 56 }, { key: 'han', name: '한지운 하사', x: 4, z: 56 },
     ]);
   },
   /* what first shows itself in the middle: an officer's face and cap, the radio, the glove on the road, the people out of the Assembly */
@@ -552,7 +552,7 @@ defMission({
     { setup(S) { S.player(-16.6, -859, 0); S.fade(0, 1); }, run: cpRamp },
     /* 3. aboard again, and the noise tunnel */
     { setup(S) { S.player(-24, -1074, 1.2); S.fade(0, 1); }, run: cpTunnel },
-    /* 4. 윤하린 */
+    /* 4. 윤성호 */
     { setup(S) { S.player(-14.4, -1724, 0); }, run: cpYoon },
     /* 5. the K2 and its gun */
     { setup(S) { S.player(-8, -1834, 0); }, run: cpChase },
