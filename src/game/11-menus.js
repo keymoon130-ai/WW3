@@ -55,7 +55,7 @@ function buildCampaignList() {
     b.innerHTML = `<span>${m.title}</span><span class="mm">${m.dateShort || ''}${progress[m.id] ? '<span class="ok">완료</span>' : ''}</span>`;
     b.onclick = () => { if (MENU.mi === i) missionGo(); else missionPick(i); }; box.appendChild(b);
   });
-  { /* 11c-versions.js: the exhibition is for whoever has finished the campaign; the whole old game (tools/keep-old.py) stays with admin mode */
+  { /* 11c-versions.js: the exhibition is for whoever has finished the campaign, and for admin mode; the whole old game (tools/keep-old.py) stays with admin mode */
     const head = (t) => { const h = document.createElement('h3'); h.textContent = t; box.appendChild(h); }, row = (id, a, c, fn) => { const b = document.createElement('button'); b.className = 'row'; b.id = id; b.innerHTML = `<span>${a}</span><span class="mm">${c}</span>`; b.onclick = fn; box.appendChild(b); };
     if (verOn()) { head('버전 전시'); row('btnVer', '데모 · 이전 · 최신 비교하기', '', () => verOpen((MISSIONS[MENU.mi] || {}).id)); }
     if (G.admin) { head('리메이크 전 게임'); row('btnOld', '리메이크 전 게임 통째로 열기', '12월 28일', () => { SFX.uiOk(); verLeave('before-remake.html'); }); }

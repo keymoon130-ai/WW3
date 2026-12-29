@@ -1,4 +1,4 @@
-/* ---------------- the exhibition (opens once every campaign mission has been finished): every mission as it was, side by side ----------------
+/* ---------------- the exhibition (opens once every campaign mission has been finished, or in admin mode): every mission as it was, side by side ----------------
    Three rooms a mission: the demo of 3 November, the version before its last big change, and today's. The old ones are whole builds of their own in dist/
    (tools/keep-old.py), opened at the mission by #m=<id>; the pictures are dist/versions/<id>-<0|1|2>.jpg. None of it is fetched until it is opened here.
    w: what it was like, b: against the version before, a: what the next one did. When a mission is remade again: move its middle entry on */
@@ -63,7 +63,7 @@ const VERS = [
 ];
 SCREENS.push('museum');
 let VER_I = 0;
-const verOn = () => VERS.every((x) => progress[x.id]);
+const verOn = () => !!G.admin || VERS.every((x) => progress[x.id]);
 /* admin mode goes along to the old build and back, and is not handed to anyone who came without it */
 function verLeave(url) { try { if (G.admin) sessionStorage.setItem('ww3_adm', '1'); else sessionStorage.removeItem('ww3_adm'); } catch (e) {} location.href = url; }
 function verOpen(id) { const i = VERS.findIndex((x) => x.id === id || x.v.some((q) => q.m === id)); if (!verOn()) return; VER_I = i < 0 ? 0 : i; if ($('museum').hidden) openScreen('museum'); verFill(); }

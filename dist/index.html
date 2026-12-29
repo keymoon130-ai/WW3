@@ -15688,7 +15688,7 @@ function buildCampaignList() {
     b.innerHTML = `<span>${m.title}</span><span class="mm">${m.dateShort || ''}${progress[m.id] ? '<span class="ok">완료</span>' : ''}</span>`;
     b.onclick = () => { if (MENU.mi === i) missionGo(); else missionPick(i); }; box.appendChild(b);
   });
-  { /* 11c-versions.js: the exhibition is for whoever has finished the campaign; the whole old game (tools/keep-old.py) stays with admin mode */
+  { /* 11c-versions.js: the exhibition is for whoever has finished the campaign, and for admin mode; the whole old game (tools/keep-old.py) stays with admin mode */
     const head = (t) => { const h = document.createElement('h3'); h.textContent = t; box.appendChild(h); }, row = (id, a, c, fn) => { const b = document.createElement('button'); b.className = 'row'; b.id = id; b.innerHTML = `<span>${a}</span><span class="mm">${c}</span>`; b.onclick = fn; box.appendChild(b); };
     if (verOn()) { head('버전 전시'); row('btnVer', '데모 · 이전 · 최신 비교하기', '', () => verOpen((MISSIONS[MENU.mi] || {}).id)); }
     if (G.admin) { head('리메이크 전 게임'); row('btnOld', '리메이크 전 게임 통째로 열기', '12월 28일', () => { SFX.uiOk(); verLeave('before-remake.html'); }); }
@@ -15851,7 +15851,7 @@ function ambientBattle(dt) { if (truceOn()) return;
   if (bat && Math.random() < dt * bat * 0.15) { const a = rand(0, TAU); SFX.boomFar(v3(P.pos.x + Math.cos(a) * rand(200, 500), 0, P.pos.z + Math.sin(a) * rand(200, 500))); }
 }
 
-/* ---------------- the exhibition (opens once every campaign mission has been finished): every mission as it was, side by side ----------------
+/* ---------------- the exhibition (opens once every campaign mission has been finished, or in admin mode): every mission as it was, side by side ----------------
    Three rooms a mission: the demo of 3 November, the version before its last big change, and today's. The old ones are whole builds of their own in dist/
    (tools/keep-old.py), opened at the mission by #m=<id>; the pictures are dist/versions/<id>-<0|1|2>.jpg. None of it is fetched until it is opened here.
    w: what it was like, b: against the version before, a: what the next one did. When a mission is remade again: move its middle entry on */
@@ -15916,7 +15916,7 @@ const VERS = [
 ];
 SCREENS.push('museum');
 let VER_I = 0;
-const verOn = () => VERS.every((x) => progress[x.id]);
+const verOn = () => !!G.admin || VERS.every((x) => progress[x.id]);
 /* admin mode goes along to the old build and back, and is not handed to anyone who came without it */
 function verLeave(url) { try { if (G.admin) sessionStorage.setItem('ww3_adm', '1'); else sessionStorage.removeItem('ww3_adm'); } catch (e) {} location.href = url; }
 function verOpen(id) { const i = VERS.findIndex((x) => x.id === id || x.v.some((q) => q.m === id)); if (!verOn()) return; VER_I = i < 0 ? 0 : i; if ($('museum').hidden) openScreen('museum'); verFill(); }
