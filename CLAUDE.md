@@ -311,6 +311,8 @@ python build.py                  # (Windows) / python3 build.py
 ```bash
 python build.py
 LIST='["m9","m9b"]' node tools/autoplay.cjs       # "mode":"done" = 클리어 (PH=n 페이즈부터, PRE=스크립트)
+BRIEF=1 LIST='["m2","m2:1","m2:2"]' node tools/autoplay.cjs   # "미션:페이즈". 기본 3개 동시(JOBS=n), 화면 준비는 건너뜀. FULL=1 = 진짜 로딩으로 하나씩
+JOBS=5 BRIEF=1 LIST=all node tools/autoplay.cjs   # 캠페인 전체 약 3분 (ep는 원래 "play"로 끝남). 성능 잴 때는 같이 돌리지 말 것
 MI=10 PH=4 SHOTS=tools/examples/shots.js node tools/shots.cjs   # 조건 시점 스크린샷 (QUALITY=high, SEED=7, NOBOT=1, FILE=)
 ```
 - PowerShell: `$env:LIST='[10]'; node tools/autoplay.cjs`. 미션 번호는 §2 캠페인 표(식은 밥상 삭제로 당겨짐).
