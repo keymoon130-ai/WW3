@@ -1,4 +1,4 @@
-/* ---------------- the exhibition (admin mode): every mission as it was, side by side ----------------
+/* ---------------- the exhibition (opens once every campaign mission has been finished): every mission as it was, side by side ----------------
    Three rooms a mission: the demo of 3 November, the version before its last big change, and today's. The old ones are whole builds of their own in dist/
    (tools/keep-old.py), opened at the mission by #m=<id>; the pictures are dist/versions/<id>-<0|1|2>.jpg. None of it is fetched until it is opened here.
    w: what it was like, b: against the version before, a: what the next one did. When a mission is remade again: move its middle entry on */
@@ -63,16 +63,19 @@ const VERS = [
 ];
 SCREENS.push('museum');
 let VER_I = 0;
-function verOpen(id) { const i = VERS.findIndex((x) => x.id === id || x.v.some((q) => q.m === id)); if (!G.admin) return; VER_I = i < 0 ? 0 : i; if ($('museum').hidden) openScreen('museum'); verFill(); }
+const verOn = () => VERS.every((x) => progress[x.id]);
+/* admin mode goes along to the old build and back, and is not handed to anyone who came without it */
+function verLeave(url) { try { if (G.admin) sessionStorage.setItem('ww3_adm', '1'); else sessionStorage.removeItem('ww3_adm'); } catch (e) {} location.href = url; }
+function verOpen(id) { const i = VERS.findIndex((x) => x.id === id || x.v.some((q) => q.m === id)); if (!verOn()) return; VER_I = i < 0 ? 0 : i; if ($('museum').hidden) openScreen('museum'); verFill(); }
 function verFill() {
   const E = VERS[VER_I], mi = MISSIONS.findIndex((m) => m.id === E.id), M = MISSIONS[mi], box = $('verRooms'); $('verTitle').textContent = M.title; $('verNo').textContent = `${VER_I + 1} / ${VERS.length}`; box.innerHTML = '';
   E.v.forEach((v, k) => {
     const [file, name, date] = v.none ? [null, v.none, v.d] : VER_FILES[v.f], c = document.createElement('article'); c.className = 'ver' + (v.f === 'now' ? ' on' : '');
     c.innerHTML = `<div class="ver-t"><b>${name}</b><span>${date}</span></div><div class="ver-p"></div><h4>이 버전에선</h4><p>${v.w}</p>${v.b ? `<h4>전 버전과 달라진 점</h4><p>${v.b}</p>` : ''}${v.a ? `<h4>다음 버전에서는</h4><p>${v.a}</p>` : ''}`; const p = c.querySelector('.ver-p');
-    if (v.none) p.textContent = '아직 없던 미션'; else { p.style.backgroundImage = `url(versions/${E.id}-${k}.jpg)`; const b = document.createElement('button'); b.className = 'go'; b.textContent = '이 버전 해 보기'; b.onclick = () => { SFX.uiOk(); if (file) location.href = `${file}.html#m=${v.m || E.id}`; else { initAudio(); startMission(mi); } }; c.appendChild(b); }
+    if (v.none) p.textContent = '아직 없던 미션'; else { p.style.backgroundImage = `url(versions/${E.id}-${k}.jpg)`; const b = document.createElement('button'); b.className = 'go'; b.textContent = '이 버전 해 보기'; b.onclick = () => { SFX.uiOk(); if (file) verLeave(`${file}.html#m=${v.m || E.id}`); else { initAudio(); startMission(mi); } }; c.appendChild(b); }
     box.appendChild(c);
   });
 }
 function verStep(d) { VER_I = (VER_I + d + VERS.length) % VERS.length; SFX.uiMove(); verFill(); }
 /* back from an old build: to the room it was opened from */
-function verReturn() { let id = null; try { id = sessionStorage.getItem('ww3_ver'); sessionStorage.removeItem('ww3_ver'); } catch (e) {} if (!id) return; G.admin = true; verOpen(id); }
+function verReturn() { let id = null; try { if (sessionStorage.getItem('ww3_adm')) G.admin = true; sessionStorage.removeItem('ww3_adm'); id = sessionStorage.getItem('ww3_ver'); sessionStorage.removeItem('ww3_ver'); } catch (e) {} if (id) verOpen(id); }

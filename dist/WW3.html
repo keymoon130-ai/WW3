@@ -15688,16 +15688,17 @@ function buildCampaignList() {
     b.innerHTML = `<span>${m.title}</span><span class="mm">${m.dateShort || ''}${progress[m.id] ? '<span class="ok">완료</span>' : ''}</span>`;
     b.onclick = () => { if (MENU.mi === i) missionGo(); else missionPick(i); }; box.appendChild(b);
   });
-  if (G.admin) { /* 11c-versions.js, tools/keep-old.py */
-    const h = document.createElement('h3'); h.textContent = '버전 전시'; box.appendChild(h); const row = (id, a, c, fn) => { const b = document.createElement('button'); b.className = 'row'; b.id = id; b.innerHTML = `<span>${a}</span><span class="mm">${c}</span>`; b.onclick = fn; box.appendChild(b); };
-    row('btnVer', '데모 · 이전 · 최신 비교하기', '', () => verOpen((MISSIONS[MENU.mi] || {}).id)); row('btnOld', '리메이크 전 게임 통째로 열기', '12월 28일', () => { SFX.uiOk(); location.href = 'before-remake.html'; });
+  { /* 11c-versions.js: the exhibition is for whoever has finished the campaign; the whole old game (tools/keep-old.py) stays with admin mode */
+    const head = (t) => { const h = document.createElement('h3'); h.textContent = t; box.appendChild(h); }, row = (id, a, c, fn) => { const b = document.createElement('button'); b.className = 'row'; b.id = id; b.innerHTML = `<span>${a}</span><span class="mm">${c}</span>`; b.onclick = fn; box.appendChild(b); };
+    if (verOn()) { head('버전 전시'); row('btnVer', '데모 · 이전 · 최신 비교하기', '', () => verOpen((MISSIONS[MENU.mi] || {}).id)); }
+    if (G.admin) { head('리메이크 전 게임'); row('btnOld', '리메이크 전 게임 통째로 열기', '12월 28일', () => { SFX.uiOk(); verLeave('before-remake.html'); }); }
   }
   missionPick(MENU.mi, true);
 }
 function missionPick(i, quiet) {
   const m = MISSIONS[i]; if (!m) return; MENU.mi = i; $('missionList').querySelectorAll('.row').forEach((r) => { const on = +r.dataset.mi === i; r.classList.toggle('sel', on); if (on) r.scrollIntoView({ block: 'nearest' }); });
   const d = $('mInfo'); d.innerHTML = `<div class="m-kick">${m.num}</div><h2>${m.title}</h2><p>${m.desc || ''}</p>
-    <dl><dt>일시</dt><dd>${m.dateText}</dd><dt>장소</dt><dd>${m.place}</dd><dt>인물</dt><dd>${m.who}</dd>${m.foeText ? `<dt>적</dt><dd>${m.foeText}</dd>` : ''}</dl><button class="go">작전 시작</button>${G.admin && VERS.some((x) => x.id === m.id) ? '<button class="ver-go">이 미션의 옛 버전 보기</button>' : ''}`;
+    <dl><dt>일시</dt><dd>${m.dateText}</dd><dt>장소</dt><dd>${m.place}</dd><dt>인물</dt><dd>${m.who}</dd>${m.foeText ? `<dt>적</dt><dd>${m.foeText}</dd>` : ''}</dl><button class="go">작전 시작</button>${verOn() && VERS.some((x) => x.id === m.id) ? '<button class="ver-go">이 미션의 옛 버전 보기</button>' : ''}`;
   fitTitle(d.querySelector('h2')); d.querySelector('.go').onclick = missionGo; const vg = d.querySelector('.ver-go'); if (vg) vg.onclick = () => verOpen(m.id); if (!quiet) SFX.uiMove();
 }
 function missionGo() { if (!offered(MISSIONS[MENU.mi])) return; SFX.uiOk(); initAudio(); startMission(MENU.mi); }
@@ -15850,7 +15851,7 @@ function ambientBattle(dt) { if (truceOn()) return;
   if (bat && Math.random() < dt * bat * 0.15) { const a = rand(0, TAU); SFX.boomFar(v3(P.pos.x + Math.cos(a) * rand(200, 500), 0, P.pos.z + Math.sin(a) * rand(200, 500))); }
 }
 
-/* ---------------- the exhibition (admin mode): every mission as it was, side by side ----------------
+/* ---------------- the exhibition (opens once every campaign mission has been finished): every mission as it was, side by side ----------------
    Three rooms a mission: the demo of 3 November, the version before its last big change, and today's. The old ones are whole builds of their own in dist/
    (tools/keep-old.py), opened at the mission by #m=<id>; the pictures are dist/versions/<id>-<0|1|2>.jpg. None of it is fetched until it is opened here.
    w: what it was like, b: against the version before, a: what the next one did. When a mission is remade again: move its middle entry on */
@@ -15915,19 +15916,22 @@ const VERS = [
 ];
 SCREENS.push('museum');
 let VER_I = 0;
-function verOpen(id) { const i = VERS.findIndex((x) => x.id === id || x.v.some((q) => q.m === id)); if (!G.admin) return; VER_I = i < 0 ? 0 : i; if ($('museum').hidden) openScreen('museum'); verFill(); }
+const verOn = () => VERS.every((x) => progress[x.id]);
+/* admin mode goes along to the old build and back, and is not handed to anyone who came without it */
+function verLeave(url) { try { if (G.admin) sessionStorage.setItem('ww3_adm', '1'); else sessionStorage.removeItem('ww3_adm'); } catch (e) {} location.href = url; }
+function verOpen(id) { const i = VERS.findIndex((x) => x.id === id || x.v.some((q) => q.m === id)); if (!verOn()) return; VER_I = i < 0 ? 0 : i; if ($('museum').hidden) openScreen('museum'); verFill(); }
 function verFill() {
   const E = VERS[VER_I], mi = MISSIONS.findIndex((m) => m.id === E.id), M = MISSIONS[mi], box = $('verRooms'); $('verTitle').textContent = M.title; $('verNo').textContent = `${VER_I + 1} / ${VERS.length}`; box.innerHTML = '';
   E.v.forEach((v, k) => {
     const [file, name, date] = v.none ? [null, v.none, v.d] : VER_FILES[v.f], c = document.createElement('article'); c.className = 'ver' + (v.f === 'now' ? ' on' : '');
     c.innerHTML = `<div class="ver-t"><b>${name}</b><span>${date}</span></div><div class="ver-p"></div><h4>이 버전에선</h4><p>${v.w}</p>${v.b ? `<h4>전 버전과 달라진 점</h4><p>${v.b}</p>` : ''}${v.a ? `<h4>다음 버전에서는</h4><p>${v.a}</p>` : ''}`; const p = c.querySelector('.ver-p');
-    if (v.none) p.textContent = '아직 없던 미션'; else { p.style.backgroundImage = `url(versions/${E.id}-${k}.jpg)`; const b = document.createElement('button'); b.className = 'go'; b.textContent = '이 버전 해 보기'; b.onclick = () => { SFX.uiOk(); if (file) location.href = `${file}.html#m=${v.m || E.id}`; else { initAudio(); startMission(mi); } }; c.appendChild(b); }
+    if (v.none) p.textContent = '아직 없던 미션'; else { p.style.backgroundImage = `url(versions/${E.id}-${k}.jpg)`; const b = document.createElement('button'); b.className = 'go'; b.textContent = '이 버전 해 보기'; b.onclick = () => { SFX.uiOk(); if (file) verLeave(`${file}.html#m=${v.m || E.id}`); else { initAudio(); startMission(mi); } }; c.appendChild(b); }
     box.appendChild(c);
   });
 }
 function verStep(d) { VER_I = (VER_I + d + VERS.length) % VERS.length; SFX.uiMove(); verFill(); }
 /* back from an old build: to the room it was opened from */
-function verReturn() { let id = null; try { id = sessionStorage.getItem('ww3_ver'); sessionStorage.removeItem('ww3_ver'); } catch (e) {} if (!id) return; G.admin = true; verOpen(id); }
+function verReturn() { let id = null; try { if (sessionStorage.getItem('ww3_adm')) G.admin = true; sessionStorage.removeItem('ww3_adm'); id = sessionStorage.getItem('ww3_ver'); sessionStorage.removeItem('ww3_ver'); } catch (e) {} if (id) verOpen(id); }
 
 /* ---------------- picture quality: the player's choice (SET.gfx) and what it comes to (SET.quality) ----------------
    Everything in the game reads SET.quality (low / medium / high / ultra). SET.gfx is what was picked in the settings: 'auto' or one of those.

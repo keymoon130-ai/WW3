@@ -1,4 +1,4 @@
-"""Earlier builds kept whole beside the game, for the exhibition in admin mode (src/game/11c-versions.js).
+"""Earlier builds kept whole beside the game, for the exhibition (src/game/11c-versions.js).
    python tools/keep-old.py      writes them all into dist/ again
 Each keeps its records under its own name, shares media/ with the game, starts the mission named in its address (#m=m2) and leads back.
 To add one: a line in BUILDS, and !dist/<name>.html in .gitignore."""
@@ -17,7 +17,7 @@ HEAD = """<script>window.OLDLS = { getItem(k) { const v = localStorage.getItem('
 TAIL = """<a id="oldBar" href="index.html">%s · 지금 게임으로 돌아가기</a><div id="oldGo" hidden><span>%s</span><b></b><button>시작</button></div>
 <script>(() => { const id = (/^#m=(\\w+)/.exec(location.hash) || [])[1], bar = document.getElementById('oldBar'), go = document.getElementById('oldGo'); go.hidden = !id;
   bar.onclick = () => { try { sessionStorage.setItem('ww3_ver', id || '-'); } catch (e) {} };
-  const T = setInterval(() => { const t = window.__T; if (!t) return; clearInterval(T); try { t.ev("G.admin = true; if (typeof buildCampaignList === 'function') buildCampaignList(); 0"); } catch (e) {}
+  const T = setInterval(() => { const t = window.__T; if (!t) return; clearInterval(T); try { if (sessionStorage.getItem('ww3_adm')) t.ev("G.admin = true; if (typeof buildCampaignList === 'function') buildCampaignList(); 0"); } catch (e) {}
     setInterval(() => { bar.hidden = t.G.mode !== 'menu' && !t.G.paused && t.G.mode !== 'done'; }, 250); if (!id) return;
     const i = t.MISSIONS.findIndex((m) => m.id === id); if (i < 0) { go.hidden = true; return; } go.querySelector('b').textContent = t.MISSIONS[i].title; go.querySelector('button').onclick = () => { go.hidden = true; t.startMission(i, 0); }; }, 100); })();</script>
 """

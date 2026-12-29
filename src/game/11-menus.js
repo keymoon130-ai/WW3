@@ -55,16 +55,17 @@ function buildCampaignList() {
     b.innerHTML = `<span>${m.title}</span><span class="mm">${m.dateShort || ''}${progress[m.id] ? '<span class="ok">완료</span>' : ''}</span>`;
     b.onclick = () => { if (MENU.mi === i) missionGo(); else missionPick(i); }; box.appendChild(b);
   });
-  if (G.admin) { /* 11c-versions.js, tools/keep-old.py */
-    const h = document.createElement('h3'); h.textContent = '버전 전시'; box.appendChild(h); const row = (id, a, c, fn) => { const b = document.createElement('button'); b.className = 'row'; b.id = id; b.innerHTML = `<span>${a}</span><span class="mm">${c}</span>`; b.onclick = fn; box.appendChild(b); };
-    row('btnVer', '데모 · 이전 · 최신 비교하기', '', () => verOpen((MISSIONS[MENU.mi] || {}).id)); row('btnOld', '리메이크 전 게임 통째로 열기', '12월 28일', () => { SFX.uiOk(); location.href = 'before-remake.html'; });
+  { /* 11c-versions.js: the exhibition is for whoever has finished the campaign; the whole old game (tools/keep-old.py) stays with admin mode */
+    const head = (t) => { const h = document.createElement('h3'); h.textContent = t; box.appendChild(h); }, row = (id, a, c, fn) => { const b = document.createElement('button'); b.className = 'row'; b.id = id; b.innerHTML = `<span>${a}</span><span class="mm">${c}</span>`; b.onclick = fn; box.appendChild(b); };
+    if (verOn()) { head('버전 전시'); row('btnVer', '데모 · 이전 · 최신 비교하기', '', () => verOpen((MISSIONS[MENU.mi] || {}).id)); }
+    if (G.admin) { head('리메이크 전 게임'); row('btnOld', '리메이크 전 게임 통째로 열기', '12월 28일', () => { SFX.uiOk(); verLeave('before-remake.html'); }); }
   }
   missionPick(MENU.mi, true);
 }
 function missionPick(i, quiet) {
   const m = MISSIONS[i]; if (!m) return; MENU.mi = i; $('missionList').querySelectorAll('.row').forEach((r) => { const on = +r.dataset.mi === i; r.classList.toggle('sel', on); if (on) r.scrollIntoView({ block: 'nearest' }); });
   const d = $('mInfo'); d.innerHTML = `<div class="m-kick">${m.num}</div><h2>${m.title}</h2><p>${m.desc || ''}</p>
-    <dl><dt>일시</dt><dd>${m.dateText}</dd><dt>장소</dt><dd>${m.place}</dd><dt>인물</dt><dd>${m.who}</dd>${m.foeText ? `<dt>적</dt><dd>${m.foeText}</dd>` : ''}</dl><button class="go">작전 시작</button>${G.admin && VERS.some((x) => x.id === m.id) ? '<button class="ver-go">이 미션의 옛 버전 보기</button>' : ''}`;
+    <dl><dt>일시</dt><dd>${m.dateText}</dd><dt>장소</dt><dd>${m.place}</dd><dt>인물</dt><dd>${m.who}</dd>${m.foeText ? `<dt>적</dt><dd>${m.foeText}</dd>` : ''}</dl><button class="go">작전 시작</button>${verOn() && VERS.some((x) => x.id === m.id) ? '<button class="ver-go">이 미션의 옛 버전 보기</button>' : ''}`;
   fitTitle(d.querySelector('h2')); d.querySelector('.go').onclick = missionGo; const vg = d.querySelector('.ver-go'); if (vg) vg.onclick = () => verOpen(m.id); if (!quiet) SFX.uiMove();
 }
 function missionGo() { if (!offered(MISSIONS[MENU.mi])) return; SFX.uiOk(); initAudio(); startMission(MENU.mi); }
