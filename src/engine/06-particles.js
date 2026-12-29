@@ -11,14 +11,14 @@ function makePSystem(additive) {
   geo.userData.keep = true;
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    uniforms: { uScale: { value: 500 }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 }, uSkyY: { value: 1e5 }, uSkyK: { value: 1 } }, /* uSkyY/uSkyK: sparks well above the camera take uSkyK of the fog (the sky war's o.see) */
+    uniforms: { uScale: { value: 500 }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 }, uSkyY: { value: 1e5 }, uSkyK: { value: 1 }, uVeil: { value: 0 } }, /* uVeil: 1 = inside a dust cloud, what the fog covers is gone altogether; */ /* uSkyY/uSkyK: sparks well above the camera take uSkyK of the fog (the sky war's o.see) */
     vertexShader: `attribute float size; attribute float alpha; attribute vec3 pcolor; uniform float uScale; uniform float uSkyY;
       varying float vA; varying vec3 vC; varying float vD; varying float vSky;
       void main(){ vA=alpha; vC=pcolor; vSky=smoothstep(uSkyY, uSkyY+40.0, position.y); vec4 mv=modelViewMatrix*vec4(position,1.); vD=-mv.z; gl_PointSize=min(size*uScale/max(-mv.z,0.1), 900.0); gl_Position=projectionMatrix*mv; }`,
-    fragmentShader: `uniform vec3 fogColor; uniform float fogDensity; uniform float uSkyK; varying float vA; varying vec3 vC; varying float vD; varying float vSky;
+    fragmentShader: `uniform vec3 fogColor; uniform float fogDensity; uniform float uSkyK; uniform float uVeil; varying float vA; varying vec3 vC; varying float vD; varying float vSky;
       void main(){ vec2 p=gl_PointCoord-0.5; float d=length(p); if(d>0.5) discard;
         float a=vA*smoothstep(0.5,${additive ? '0.0' : '0.15'},d); float fd=fogDensity*mix(1.0,uSkyK,vSky); float f=1.0-exp(-fd*fd*vD*vD);
-        ${additive ? 'gl_FragColor=vec4(vC*a*(1.0-f),1.0);' : 'gl_FragColor=vec4(mix(vC,fogColor,f),a);'} }`,
+        ${additive ? 'gl_FragColor=vec4(vC*a*(1.0-f),1.0);' : 'gl_FragColor=vec4(mix(vC,fogColor,f),a*(1.0-f*uVeil));'} }`,
   });
   const pts = new THREE.Points(geo, m); pts.frustumCulled = false; pts.renderOrder = additive ? 5 : 4;
   scene.add(pts);
@@ -30,7 +30,7 @@ function updateParticleScale() {
   const s = renderer.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2));
   PS.add.mat.uniforms.uScale.value = PS.norm.mat.uniforms.uScale.value = s;
 }
-function clearParticles() { for (const s of [PS.add, PS.norm]) { s.d.life.fill(0); s.alpha.fill(0); } }
+function clearParticles() { PS.norm.mat.uniforms.uVeil.value = 0; for (const s of [PS.add, PS.norm]) { s.d.life.fill(0); s.alpha.fill(0); } }
 /* spawn one particle. o: {x,y,z,vx,vy,vz,life,size,size1,alpha,color,color1,grav,drag,add} */
 function particle(o) {
   const S = o.add ? PS.add : PS.norm; const i = S.head; S.head = (S.head + 1) % PMAX; const d = S.d;

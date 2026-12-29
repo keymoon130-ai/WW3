@@ -6,7 +6,7 @@
 const GC_DAWN = { sky: [0x46505e, 0x7a7a82, 0xb08a72], glow: 0x7a3416, glowDir: [0, 0.03, -1], fog: 0x5c5e66, fogD: 0.0031, hemi: [0xb4c0d4, 0x4a4a4e, 1.15], sun: [0xc8c4d4, 0.55], sunDir: [0.6, 1, -0.2], stars: false, night: true, snow: 0.35, snowGround: true, ash: true, exposure: 1.42, viewDist: 130, battle: 0.5, flashes: 0.3, flashDir: [0, -1] };
 const GC_MORN = { sky: [0x66707c, 0x98989a, 0xc0a890], glow: 0x6a3820, glowDir: [0, 0.03, -1], fog: 0x7c7c80, fogD: 0.0034, hemi: [0xc4ccd8, 0x5a5854, 1.3], sun: [0xdcd4cc, 0.85], sunDir: [0.7, 1, 0.1], stars: false, night: false, snow: 0.3, snowGround: true, ash: true, exposure: 1.2, viewDist: 130, battle: 0.55, flashes: 0.12, flashDir: [0, -1] };
 const GC_NOON = { sky: [0x6e7278, 0x9a948c, 0xb09a84], glow: 0x5a3018, glowDir: [0, 0.03, -1], fog: 0x8a857e, fogD: 0.0030, hemi: [0xccd0d6, 0x605c56, 1.35], sun: [0xe4d8c8, 0.95], sunDir: [0.4, 1, 0.5], stars: false, night: false, snow: 0.25, snowGround: true, ash: true, exposure: 1.12, viewDist: 150, battle: 0.55, flashes: 0.08, flashDir: [0, -1] };
-const GC = { x0: -38, x1: -12, roof: 20, posts: [-34, -74, -122], hill: [300, 520, 36] };
+const GC = { x0: -38, x1: -12, roof: 20, posts: [-34, -74, -122], hill: [660, 880, 36] };
 const gcF = (f) => (f - 1) * 4; /* the floor of storey f of the store (6: its roof) */
 const gcGround = (x, z) => { const k = clamp((z - GC.hill[0]) / (GC.hill[1] - GC.hill[0]), 0, 1); return k <= 0 ? 0 : GC.hill[2] * smooth(k) * (1 + 0.08 * Math.sin(Math.max(0, Math.abs(x) - 24) * 0.021)) + smooth(clamp((Math.abs(x) - 24) / 26, 0, 1)) * Math.min(1, k * 6) * (Math.sin(x * 0.05) + Math.sin(z * 0.043 + x * 0.02)) * 1.6; };
 
@@ -62,14 +62,14 @@ function gcTvTex() { return TX.gcTv || (TX.gcTv = canvasTex(512, 288, (g) => { g
 
 /* hills round the other three sides, in the same woods and the same air as those to the north */
 function gcHills() {
-  const N = 200, R = 12, P0 = [], ix = []; for (let j = 0; j <= R; j++) for (let i = 0; i <= N; i++) { const a = lerp(-0.42, Math.PI + 0.42, i / N), r = 800 + 1150 * Math.pow(j / R, 1.2), x = Math.cos(a) * r, z = 60 + Math.sin(a) * r, u = smooth(clamp(j / 4, 0, 1)), e = smooth(clamp(Math.min(i, N - i) / 16, 0, 1)); P0.push(x, lerp(-12, gcGround(0, clamp(z, 0, 520)) * 0.5 + (60 + 190 * j / R) * rgShape(x + 700, z + 5200) * 1.15 * lerp(0.35, 1, e), u), z); }
+  const N = 200, R = 12, P0 = [], ix = []; for (let j = 0; j <= R; j++) for (let i = 0; i <= N; i++) { const a = lerp(-0.42, Math.PI + 0.42, i / N), r = 800 + 1150 * Math.pow(j / R, 1.2), x = Math.cos(a) * r, z = 60 + Math.sin(a) * r + 360 * Math.max(0, Math.sin(a)), u = smooth(clamp(j / 4, 0, 1)), e = smooth(clamp(Math.min(i, N - i) / 16, 0, 1)); P0.push(x, lerp(-12, gcGround(0, clamp(z, 0, 880)) * 0.5 + (60 + 190 * j / R) * rgShape(x + 700, z + 5200) * 1.15 * lerp(0.35, 1, e), u), z); }
   for (let j = 0; j < R; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; ix.push(a, a + 1, b, a + 1, b + 1, b); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P0, 3)); g.setIndex(ix); g.computeVertexNormals(); g.userData.keep = true; if (g.attributes.normal.getY(5 * (N + 1) + 50) < 0) { for (let i = 0; i < ix.length; i += 3) { const t = ix[i + 1]; ix[i + 1] = ix[i + 2]; ix[i + 2] = t; } g.setIndex(ix); g.computeVertexNormals(); }
   const m = new THREE.Mesh(g, MATS.ridge || (MATS.ridge = rgMat(false))); m.castShadow = m.receiveShadow = false; m.userData.noMerge = true; G.world.add(m); (G.noAO ||= []).push(m);
 }
 function gcBuild(S) {
-  G.groundAt = gcGround; gcTileTex(); buildTerrain(1700, 280, 'snowdirt', 6, 0xc8c6c4, 0, 60); gcHills(); coastRidges({ x0: -2300, x1: 2300, z1: -462, z0: -1800, hole: 860, start: () => -474, gain: () => 1.15 }); /* hills right across the north, ridge behind ridge */
-  fixedDice('gcCity', () => { gcCity(); }); gcOurs(); gcNorth(); gcMall(); gcBoard(); gcLift(); gcPost(); gcPlaza(); hgSmokeBatch(false);
+  G.groundAt = gcGround; gcTileTex(); buildTerrain(1900, 312, 'snowdirt', 6, 0xc8c6c4, 0, 330); gcHills(); coastRidges({ x0: -2300, x1: 2300, z1: -462, z0: -1800, hole: 860, start: () => -474, gain: () => 1.15 }); /* hills right across the north, ridge behind ridge */
+  fixedDice('gcCity', () => { gcCity(); }); fixedDice('gcSouth', () => { gcSouthTown(); }); gcSouth(); gcOurs(); gcNorth(); gcMall(); gcBoard(); gcLift(); gcPost(); gcPlaza(); hgSmokeBatch(false);
   for (const [x, z, h, r] of [[-90, -330, 330, 26], [70, -290, 280, 22], [150, -400, 420, 34], [-170, -260, 360, 28], [-60, -220, 240, 17], [110, -170, 260, 20], [40, -430, 380, 30]]) hgSmokeCol(v3(x, 8, z), { h, r, n: 22, period: 46, drift: [0.3, -0.12], color: new THREE.Color(0x34302e), op: 0.62 });
   G.gc.anchor = [0, 1, 2, 3, 4, 5].map(() => { const o = new THREE.Object3D(); G.world.add(o); return { o, l: hostLamp(o, 0xffd9a8, 0, 12, 1.6, 0, 0, 0) }; });
 }
@@ -82,11 +82,11 @@ function gcCity() {
     if (sx < 0 && c === 0 && z0 > -60 && z1 < 90) continue; /* ours, the store, the post office */
     const mid = (x0 + x1) / 2 * sx, cz = (z0 + z1) / 2, d = z1 - z0; if (c > 1) { far(mid, cz, x1 - x0 - rand(2, 9), d - rand(3, 12), z1 < 60 ? rand(18.2, 20.4) : rand(8, 24)); continue; }
     const n = c === 0 && d > 42 ? 2 : 1; for (let i = 0; i < n; i++) { const dd = d / n - 2.4, z = z0 + (i + 0.5) * d / n, h = z1 < 60 ? rand(18.2, 20.4) : rand(9, 21) /* every roof about ours stands within a metre or two of it: we look over them, and into no street behind them */, ruin = Math.random() < 0.4, back = c === 0 && sx > 0 && z0 === 2 ? 5 : 0 /* across from the store the front stands back: the gunship turns there */, bx = c === 0 ? sx * (12.5 + (x1 - x0 + back) / 2) : mid, bw = x1 - x0 - back - (c ? rand(1, 6) : 0); if (!ruin) top.push([bx, z, bw, dd, h + 0.35]); building(bx, z, bw, dd, h, { hue: pick(hs), lit: 0.02, broken: 0.45, ruin, crown: z1 < 60 ? 0.3 : 1, fire: z < -60 && Math.random() < 0.4 ? (c === 0 ? 2 : 1) : 0, snowRoof: true }); } }
-  roadStrip(0, -65, 16, 730); for (const sx of [-1, 1]) roadStrip(sx * 10.2, -65, 4.2, 730, 0, 0.035); for (const z of [-307, -211, -122, 95]) roadStrip(0, z, 14, 400, Math.PI / 2, 0.02); roadRibbon(() => 0, () => 16, 296, 620, { lift: 0.14 });
+  roadStrip(0, 115, 16, 1090); for (const sx of [-1, 1]) roadStrip(sx * 10.2, 115, 4.2, 1090, 0, 0.035); for (const z of [-307, -211, -122, 95]) roadStrip(0, z, 14, 400, Math.PI / 2, 0.02); roadRibbon(() => 0, () => 16, 656, 990, { lift: 0.14 });
   /* what is left standing on the street: at its edges, the middle is kept for the lorries */
   for (let i = 0; i < 40; i++) { const z = rand(-390, 285), s = i % 2 ? 1 : -1; if (Math.abs(z + 122) < 12 || (z > 30 && z < 112)) continue; const x = s * rand(5.6, 7.6); Math.random() < 0.62 ? carProp(x, z, rand(-0.25, 0.25) + (Math.random() < 0.5 ? 0 : Math.PI), pick([0x4a5560, 0x6a2a2a, 0x2a3a5a, 0x777777, 0x2d2d2d]), Math.random() < 0.55, z < -80 && Math.random() < 0.25) : rubble(x + s * 1.5, z, rand(0.6, 1)); }
   const LP = gcVC(); for (let z = -380; z < 290; z += 24) for (const s of [-1, 1]) if (z < 40 || z > 112) gcLampPost(LP, s * 8.6, z + (s > 0 ? 12 : 0), s, Math.random() < 0.3); LP.mesh(G.world);
-  for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; bareTree(s * rand(24, 120), rand(330, 560), rand(0.9, 1.6)); }
+  for (let i = 0; i < 26; i++) { const s = i % 2 ? 1 : -1; bareTree(s * rand(24, 120), rand(690, 920), rand(0.9, 1.6)); }
   gcRoofs(top); gcBanks();
   /* the three places held on the cross street to the north, behind the houses: heard, never seen */
   for (const x of GC.posts) { sandbags(x - 4, -127, 5.5, 0); sandbags(x + 4, -127, 5.5, 0); }

@@ -42,12 +42,12 @@ const gcHave = () => { if (!P.weapons.includes('sniper')) giveWeapon('sniper', f
 defMission({
   id: 'm2', act: '1막 · 국경 붕괴', num: '미션 1', title: '잿빛 도시',
   dateText: '2032년 1월 1일 06:40', dateShort: '2032.01.01', place: '함경북도 회령 시가지', placeShort: '회령 시가지', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
-  env: GC_DAWN, loadout: { weapons: ['rifle', 'pistol'], nades: 4 }, bounds: [-90, -120, 90, 640], hitMul: 0.8,
+  env: GC_DAWN, loadout: { weapons: ['rifle', 'pistol'], nades: 4 }, bounds: [-90, -120, 90, 1000], hitMul: 0.8,
   warm(W) {
     const M = G.gc.mall; W.mat(gcTint(), MATS.gcGlass, M.tv, MATS.gcMapM, basicMat('gcEmber', 0xff7a2a), MATS.burntSkin || mat('burntSkin', { color: 0x1d1b19, rough: 1 }), MT.burnt()); W.truck(false, false); const t = makeKiaTruck({ canvas: false, gate: true }); W.obj(t.root); W.obj(makeKamaz({}).root); W.mat(gsConeMat(), mat('gcScar', { color: 0x0d0c0b, rough: 1, side: THREE.DoubleSide }));
   },
   warmMen: [...[0x6b3b33, 0x2f4a6b, 0x7a6a50, 0x3d5a45, 0x5a4a6a, 0x4a4a4a, 0x3d4a45].map((c) => ['rok', { civ: c, unarmed: true }]), ['rok', { civ: 0xa83a34, unarmed: true, look: 'puffer' }], ['rok', { unarmed: true }], ['rok', { bare: true, unarmed: true }]],
-  build(S) { G.gc = {}; gcBuild(S); G.gc.scar = gcScarMesh(); },
+  build(S) { G.gc = {}; PS.norm.mat.uniforms.uVeil.value = 0; musicLoad('sad.mp3'); gcBuild(S); G.gc.scar = gcScarMesh(); },
   phases: [
     { setup(S) { S.player(2, 60, 0.6, 0); }, async run(S) { await gcRoof(S); } },
     { setup(S) { gcHave(); if (G.gc.tok !== G.token) S.env(GC_MORN); S.player(-19.4, -8, Math.PI, GC.roof); }, async run(S) { await gcMallRun(S); } },

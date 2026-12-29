@@ -111,6 +111,7 @@ missions/act1/m2-come.js
 missions/act1/m2-board.js
 missions/act1/m2-mall.js
 missions/act1/m2-out.js
+missions/act1/m2-bomb.js
 missions/act1/m2.js
 missions/act1/m4-world.js
 missions/act1/m4-ghillie.js
