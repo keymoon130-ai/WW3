@@ -2,6 +2,7 @@ node_modules/
 dist/*
 !dist/WW3.html
 !dist/index.html
+!dist/before-remake.html
 !dist/media/
 __pycache__/
 shots/

@@ -15679,6 +15679,9 @@ function buildCampaignList() {
     b.innerHTML = `<span>${m.title}</span><span class="mm">${m.dateShort || ''}${progress[m.id] ? '<span class="ok">완료</span>' : ''}</span>`;
     b.onclick = () => { if (MENU.mi === i) missionGo(); else missionPick(i); }; box.appendChild(b);
   });
+  if (G.admin) { /* the game as it was before the missions were remade: a file of its own (tools/keep-old.py), fetched only when opened */
+    const h = document.createElement('h3'); h.textContent = '리메이크 전 게임'; box.appendChild(h); const b = document.createElement('button'); b.className = 'row'; b.id = 'btnOld'; b.innerHTML = '<span>옛 게임 통째로 열기</span><span class="mm">모든 미션</span>'; b.onclick = () => { SFX.uiOk(); location.href = 'before-remake.html'; }; box.appendChild(b);
+  }
   missionPick(MENU.mi, true);
 }
 function missionPick(i, quiet) {

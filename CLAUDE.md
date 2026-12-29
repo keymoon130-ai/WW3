@@ -302,6 +302,7 @@ python build.py                  # (Windows) / python3 build.py
 
 ## 6. 관리자 모드 · 작업실 · 미디어 (요약 — 원문 `docs/tools.md`)
 - **Ctrl+O+P** 관리자 모드(화면 안내 없음). **테스트 미션(act에 '테스트')은 관리자 모드에서만 메뉴에 나옴**(2026-12-29 사용자, `offered(m)`). 같은 칸에 **모션 작업대**(`mb`)·**소리 작업대**(`sb`). **T** 다음 구간, **F3** 체크포인트 이동 패널(페이즈·`jumps`), **F2** 작업실(모델·재질·텍스처 → localStorage `ww3_art`, "값 복사" JSON은 `src/engine/04b-art.js`의 `ART_BAKED`에).
+- **리메이크 전 게임**(2026-12-29 사용자): `dist/before-remake.html` = 새 「0시」 전 빌드(`cffcea8`) 통째. 관리자 모드 미션 목록 맨 끝 버튼으로 열림. 기록은 `old1_` 이름으로 따로 저장. 다시 만들기 `python tools/keep-old.py [커밋]`. 영상·음악은 지금 게임과 같이 쓰므로 `src/media/`의 파일을 지우거나 이름을 바꾸지 말 것.
 - 미디어: `src/media/`에 넣고 빌드(사이트는 `media/`, 아티팩트는 16MB 한도 안에서 base64). `runVideo`, `S.music('파일.mp3')`.
 
 ---
