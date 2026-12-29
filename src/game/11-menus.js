@@ -22,7 +22,9 @@ function toMenu() {
 }
 /* long mission names step down in size to stay on one line */
 function fitTitle(el) { const n = [...el.textContent].reduce((a, c) => a + (c === ' ' || c === '·' || c === '-' ? 0.45 : 1), 0); el.style.setProperty('--k', Math.min(1, 9.2 / Math.max(1, n)).toFixed(3)); }
-function nextMission() { const i = MISSIONS.findIndex((m) => !m.hidden && !/테스트/.test(m.act) && !progress[m.id]); return i < 0 ? MISSIONS.findIndex((m) => m.id === 'p') : i; }
+/* drafts and test missions (their act says 테스트) are for admin mode (Ctrl+O+P) only: not in the list, not as the next mission */
+const isTest = (m) => /테스트/.test(m.act), offered = (m) => !!m && !m.hidden && (!isTest(m) || !!G.admin);
+function nextMission() { const i = MISSIONS.findIndex((m) => !m.hidden && !isTest(m) && !progress[m.id]); return i < 0 ? MISSIONS.findIndex((m) => m.id === 'p') : i; }
 function menuNextFill() { const m = MISSIONS[nextMission()], any = Object.keys(progress).length > 0; $('btnStart').firstChild.textContent = any ? '이어하기' : '캠페인 시작'; $('menuNext').textContent = m.title; $('menuNextSub').textContent = m.dateText + ', ' + (m.placeShort || m.place); }
 function pauseFill() {
   const m = G.mission || {}; $('pauseTitle').textContent = m.title || ''; fitTitle($('pauseTitle')); $('pauseSub').textContent = `${m.dateText || ''}, ${m.place || ''}`;
@@ -45,9 +47,9 @@ function retryCp() { const J = G.jumpCp; if (J && J.key === G.missionIdx + ':' +
 
 /* ---- missions ---- */
 function buildCampaignList() {
-  const box = $('missionList'); box.innerHTML = ''; let act = null; if (MENU.mi < 0) MENU.mi = nextMission();
+  const box = $('missionList'); box.innerHTML = ''; let act = null; if (MENU.mi < 0 || !offered(MISSIONS[MENU.mi])) MENU.mi = nextMission();
   MISSIONS.forEach((m, i) => {
-    if (m.hidden) return;
+    if (!offered(m)) return;
     if (m.act !== act) { act = m.act; const h = document.createElement('h3'); h.textContent = m.act; box.appendChild(h); }
     const b = document.createElement('button'); b.className = 'row'; b.dataset.mi = i;
     b.innerHTML = `<span>${m.title}</span><span class="mm">${m.dateShort || ''}${progress[m.id] ? '<span class="ok">완료</span>' : ''}</span>`;
@@ -61,7 +63,7 @@ function missionPick(i, quiet) {
     <dl><dt>일시</dt><dd>${m.dateText}</dd><dt>장소</dt><dd>${m.place}</dd><dt>인물</dt><dd>${m.who}</dd>${m.foeText ? `<dt>적</dt><dd>${m.foeText}</dd>` : ''}</dl><button class="go">작전 시작</button>`;
   fitTitle(d.querySelector('h2')); d.querySelector('.go').onclick = missionGo; if (!quiet) SFX.uiMove();
 }
-function missionGo() { SFX.uiOk(); initAudio(); startMission(MENU.mi); }
+function missionGo() { if (!offered(MISSIONS[MENU.mi])) return; SFX.uiOk(); initAudio(); startMission(MENU.mi); }
 
 /* ---- settings ---- */
 const pct = (v) => Math.round(v * 100) + '%', ONOFF = [[true, '켜기'], [false, '끄기']];

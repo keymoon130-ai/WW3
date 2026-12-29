@@ -204,6 +204,8 @@ python build.py                  # (Windows) / python3 build.py
 | `src/game/05` | 사격·피해, LD-1 표적지시기(`fireDesignator`, `navalSalvo`, `navalFlight`, `desigSupport`) |
 | `src/game/06` | HUD, 자막(2단: 무전 최대 2개 쌓임 / 대사는 교체), 압박(`pressure`) |
 | `src/game/07-scripting.js` | 미션 스크립트 API `S` (§5) |
+| `src/game/03d-motion.js` | 손 장면 도구: 시간만 넣으면 자세가 나오는 장면(`{ dur, at(t), check(t) }`), `moTrack`(흐름), `moGrip`(잡은 점에 손 붙임), `moWrap`(닿을 때까지 손가락 접기), `moCheck`(검사). 장면은 `src/missions/bench/bench.js`의 `MB.list`에 추가 |
+| `src/missions/bench/` | 모션·소리 작업대. 새 소리는 sound.js `sbList()`에 추가 |
 | `src/game/09b-warm.js` | 로딩 때 미리 올리기: `warmLate`, 미션의 `warm(W)`·`warmMen` |
 | `src/game/09-squad-director.js` | 미션 시작(`startMission`), 미션 카드, 인트로 영상, 분대 반응 |
 | `src/game/12~13` | 메인 루프, 작전 지도·브리핑(`runBrief`), 영상 재생(`runVideo`) |
@@ -298,7 +300,7 @@ python build.py                  # (Windows) / python3 build.py
 ---
 
 ## 6. 관리자 모드 · 작업실 · 미디어 (요약 — 원문 `docs/tools.md`)
-- **Ctrl+O+P** 관리자 모드(화면 안내 없음). **T** 다음 구간, **F3** 체크포인트 이동 패널(페이즈·`jumps`), **F2** 작업실(모델·재질·텍스처 → localStorage `ww3_art`, "값 복사" JSON은 `src/engine/04b-art.js`의 `ART_BAKED`에).
+- **Ctrl+O+P** 관리자 모드(화면 안내 없음). **테스트 미션(act에 '테스트')은 관리자 모드에서만 메뉴에 나옴**(2026-12-29 사용자, `offered(m)`). 같은 칸에 **모션 작업대**(`mb`)·**소리 작업대**(`sb`). **T** 다음 구간, **F3** 체크포인트 이동 패널(페이즈·`jumps`), **F2** 작업실(모델·재질·텍스처 → localStorage `ww3_art`, "값 복사" JSON은 `src/engine/04b-art.js`의 `ART_BAKED`에).
 - 미디어: `src/media/`에 넣고 빌드(사이트는 `media/`, 아티팩트는 16MB 한도 안에서 base64). `runVideo`, `S.music('파일.mp3')`.
 
 ---

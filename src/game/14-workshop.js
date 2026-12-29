@@ -185,7 +185,7 @@ function wsUp(e) {
 
 /* ---- keys: the workshop takes the keyboard while it is open ---- */
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey && (e.code === 'KeyO' || e.code === 'KeyP')) { e.preventDefault(); if ((e.code === 'KeyP' && K.KeyO) || (e.code === 'KeyO' && K.KeyP)) { G.admin = !G.admin; toast(G.admin ? '관리자 모드 · F2 작업실' : '관리자 모드 해제'); if (!G.admin && WS.open) wsClose(); } return; }
+  if (e.ctrlKey && (e.code === 'KeyO' || e.code === 'KeyP')) { e.preventDefault(); if ((e.code === 'KeyP' && K.KeyO) || (e.code === 'KeyO' && K.KeyP)) { G.admin = !G.admin; toast(G.admin ? '관리자 모드 · F2 작업실' : '관리자 모드 해제'); buildCampaignList(); if (G.mode === 'done') $('btnNext').hidden = !offered(MISSIONS[G.missionIdx + 1]); if (!G.admin && WS.open) wsClose(); } return; }
   if (e.code === 'F2' && G.admin) { e.preventDefault(); e.stopImmediatePropagation(); if (WS.open) wsClose(); else wsOpen(); return; }
   if (!WS.open) return;
   e.stopImmediatePropagation();

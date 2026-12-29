@@ -68,12 +68,14 @@ models/14-launchers.js
 world/propfield.js
 world/props.js
 world/gunship.js
+world/ramen.js
 game/01-weapons-player.js
 game/02-tutorial.js
 game/02b-fp-hand.js
 game/03-viewmodel.js
 game/03b-hands.js
 game/03c-bomb.js
+game/03d-motion.js
 game/04-input-player.js
 game/05-weapons-damage.js
 game/06-hud-pressure.js
@@ -91,6 +93,7 @@ game/12-main-loop.js
 game/13-war-map.js
 missions/act1/00-shared.js
 missions/act1/p-prologue.js
+missions/act1/p-lid.js
 missions/act1/m1.js
 missions/act1/m2-world.js
 missions/act1/m2-roof.js
@@ -185,5 +188,7 @@ missions/act0/jk-takeover.js
 missions/act3/m9h-beach.js
 missions/act3/m9h-heli.js
 missions/act3/m9h-wreck.js
+missions/bench/bench.js
+missions/bench/sound.js
 game/14-workshop.js
 boot.js

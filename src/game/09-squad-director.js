@@ -301,6 +301,6 @@ function missionComplete() {
   $('doneTitle').textContent = m.title; $('doneNum').textContent = m.num;
   $('doneStats').innerHTML = `<div><b>${s.kills}</b><span>사살</span></div><div><b>${s.heads}</b><span>헤드샷</span></div><div><b>${acc}%</b><span>명중률</span></div><div><b>${DIFF[SET.diff].name}</b><span>난이도</span></div>`;
   const next = MISSIONS[G.missionIdx + 1];
-  $('btnNext').hidden = !next || !!next.hidden; if (next) $('btnNext').firstChild.textContent = `다음 작전, ${next.title}`;
+  $('btnNext').hidden = !offered(next); if (next) $('btnNext').firstChild.textContent = `다음 작전, ${next.title}`;
   $('hud').hidden = true; showScreen('done'); stopMusic(); playMusic('sad');
 }

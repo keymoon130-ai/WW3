@@ -11907,6 +11907,69 @@ function gsHit(p) { for (let i = 0; i < 3; i++) particle({ x: p.x, y: p.y + 0.05
 /* the air she pushes down on us */
 function gsWash(k = 1) { const e = P.eyePos; for (let i = 0; i < 10 * k; i++) { const a = rand(0, TAU), r = rand(1, 6); particle({ x: e.x + Math.cos(a) * r, y: P.pos.y + 0.15, z: e.z + Math.sin(a) * r, vx: Math.cos(a) * rand(6, 12), vy: rand(0.2, 1.4), vz: Math.sin(a) * rand(6, 12), life: rand(0.6, 1.3), size: 0.5, size1: 2, alpha: 0.2, color: [0.8, 0.8, 0.8], drag: 1.5 }); } }
 
+/* ---------------- a big cup of instant noodles, at its real size (14 cm across) ----------------
+   ramenCup() -> { g, lid, soup.. }: g stands on y = 0. The lid is one sheet of paper and foil that is worked out from how far it has been
+   peeled: it stays as long as it is, curls up along the line where the glue still holds, and lid.at(q, w) says where any point of it is now,
+   so the fingers that pull it are put exactly there. */
+const RC = { h: 0.074, r0: 0.0525, r1: 0.0688, rim: 0.0722, lid: 0.0728, tab: 0.016, tabW: 0.0115, az: 0.14 }; /* az: the tab's side, from the near edge towards the right */
+RC.d = [-Math.sin(RC.az), -Math.cos(RC.az)]; RC.w = [Math.cos(RC.az), -Math.sin(RC.az)]; /* the way it peels, and across it (x, z) */
+RC.len = RC.tab + RC.lid * 2;
+const ramenSdf = (p) => { const r = Math.hypot(p.x, p.z), k = (RC.r1 - RC.r0) / RC.h, y = clamp(p.y, 0, RC.h), wall = (r - (RC.r0 + k * y)) / Math.sqrt(1 + k * k), top = p.y - RC.h, lip = Math.hypot(r - RC.rim + 0.0022, p.y - RC.h + 0.002) - 0.0024; const body = top > 0 && wall > 0 ? Math.hypot(top, wall) : Math.max(top, wall); return Math.min(body, lip); };
+let RCM = null;
+function ramenMats() {
+  if (RCM) return RCM; const R = mulberry32(812), st = (o) => { const m = new THREE.MeshStandardMaterial(o); m.userData.hgDone = true; for (const k of ['map', 'bumpMap', 'roughnessMap']) if (m[k]) { m[k].anisotropy = 8; } return m; }, F = '"Black Han Sans","Noto Sans KR","Malgun Gothic",sans-serif';
+  /* a bowl of noodles as they print it: broth, strands, an egg half, spring onion, chilli */
+  const picture = (g, x, y, r) => { g.save(); g.translate(x, y); g.beginPath(); g.arc(0, 0, r, 0, 7); g.fillStyle = '#1a1110'; g.fill(); g.beginPath(); g.arc(0, 0, r * 0.92, 0, 7); g.clip(); const b = g.createRadialGradient(-r * 0.2, -r * 0.3, 0, 0, 0, r); b.addColorStop(0, '#d4551c'); b.addColorStop(1, '#8a1c0b'); g.fillStyle = b; g.fillRect(-r, -r, r * 2, r * 2);
+    for (let i = 0; i < 90; i++) { const a = R() * 7, q = R() * r * 0.7, w = r * (0.25 + R() * 0.4); g.strokeStyle = ['#f3cf7c', '#e8b95c', '#f9e0a0', '#d99f45'][R() * 4 | 0]; g.lineWidth = r * 0.032; g.beginPath(); g.arc(Math.cos(a) * q, Math.sin(a) * q, w, R() * 7, R() * 7 + 1.4); g.stroke(); }
+    for (let i = 0; i < 46; i++) { g.fillStyle = R() < 0.6 ? '#4f8f35' : '#c22a18'; g.save(); g.translate((R() - 0.5) * r * 1.6, (R() - 0.5) * r * 1.6); g.rotate(R() * 7); g.fillRect(0, 0, r * 0.1, r * 0.045); g.restore(); }
+    g.fillStyle = '#fbf7ee'; g.beginPath(); g.ellipse(r * 0.3, -r * 0.18, r * 0.3, r * 0.24, 0.5, 0, 7); g.fill(); g.fillStyle = '#f0a21e'; g.beginPath(); g.ellipse(r * 0.31, -r * 0.18, r * 0.16, r * 0.14, 0.5, 0, 7); g.fill(); g.restore(); };
+  const lidT = canvasTex(1024, 1024, (g, w) => { const c = w / 2; g.fillStyle = '#a81410'; g.fillRect(0, 0, w, w); const q = g.createRadialGradient(c, c, 60, c, c, 520); q.addColorStop(0, '#e23a1c'); q.addColorStop(1, '#8f0f0d'); g.fillStyle = q; g.fillRect(0, 0, w, w); g.strokeStyle = '#e7c169'; g.lineWidth = 9; g.beginPath(); g.arc(c, c, 452, 0, 7); g.stroke(); g.lineWidth = 3; g.beginPath(); g.arc(c, c, 434, 0, 7); g.stroke();
+    g.textAlign = 'center'; g.fillStyle = '#fff6e2'; g.strokeStyle = '#3a0604'; g.lineJoin = 'round'; g.font = `900 188px ${F}`; g.lineWidth = 26; g.strokeText('소고기면', c, 372); g.fillText('소고기면', c, 372); g.font = `800 58px ${F}`; g.fillStyle = '#f5d27c'; g.fillText('얼큰한 국물 · 큰사발', c, 200);
+    picture(g, c + 150, 640, 205); g.fillStyle = '#f5d27c'; g.beginPath(); g.arc(c - 235, 600, 112, 0, 7); g.fill(); g.fillStyle = '#7d0d0b'; g.font = `900 120px ${F}`; g.fillText('3분', c - 235, 640); g.font = `700 32px ${F}`; g.fillText('끓는 물', c - 235, 545); g.fillStyle = '#f7e2b8'; g.font = `600 27px ${F}`; g.fillText('뚜껑을 점선까지 뜯고', c - 235, 762); g.fillText('안쪽 선까지 물을 부으세요', c - 235, 798); g.setLineDash([16, 12]); g.strokeStyle = 'rgba(255,240,210,.75)'; g.lineWidth = 4; g.beginPath(); g.moveTo(130, 130); g.lineTo(560, 66); g.stroke(); g.setLineDash([]);
+    for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '0,0,0' : '255,255,255'},.035)`; g.fillRect(R() * w, R() * w, 1 + R() * 3, 1 + R() * 3); } });
+  const sideT = canvasTex(2048, 512, (g, w, h) => { const q = g.createLinearGradient(0, 0, 0, h); q.addColorStop(0, '#c3241a'); q.addColorStop(1, '#7f0d0b'); g.fillStyle = q; g.fillRect(0, 0, w, h); g.fillStyle = '#e7c169'; g.fillRect(0, 34, w, 7); g.fillRect(0, h - 60, w, 7); g.textAlign = 'center'; for (const x of [330, 1354]) { g.font = `900 190px ${F}`; g.lineWidth = 24; g.lineJoin = 'round'; g.strokeStyle = '#3a0604'; g.fillStyle = '#fff6e2'; g.strokeText('소고기면', x, 320); g.fillText('소고기면', x, 320); picture(g, x + 500, 262, 165); g.font = `700 40px ${F}`; g.fillStyle = '#f5d27c'; g.fillText('얼큰한 국물 · 큰사발', x, 400); } });
+  const foilB = canvasTex(256, 256, (g) => { g.fillStyle = '#808080'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 90; i++) { g.strokeStyle = `rgba(${R() < 0.5 ? '30,30,30' : '230,230,230'},.22)`; g.lineWidth = 1 + R() * 2; let x = R() * 256, y = R() * 256; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 3; k++) g.lineTo(x += R() * 60 - 30, y += R() * 60 - 30); g.stroke(); } }, false); foilB.wrapS = foilB.wrapT = THREE.RepeatWrapping;
+  return RCM = { lid: st({ map: lidT, bumpMap: foilB, bumpScale: 0.25, roughness: 0.42, metalness: 0.05 }), foil: st({ color: 0xc9cbcc, bumpMap: foilB, bumpScale: 0.7, roughness: 0.36, metalness: 0.55 }), side: st({ map: sideT, roughness: 0.48 }), foam: st({ color: 0xf1ede3, roughness: 0.78 }), glue: st({ color: 0xdcd6c8, roughness: 0.6 }),
+    noodle: st({ color: 0xe6bd6c, roughness: 0.62 }), green: st({ color: 0x5d8a3c, roughness: 0.85 }), beef: st({ color: 0x5c3222, roughness: 0.9 }), egg: st({ color: 0xe9c64c, roughness: 0.85 }), chilli: st({ color: 0xb3271a, roughness: 0.75 }),
+    sachet: st({ map: canvasTex(256, 192, (g, w, h) => { g.fillStyle = '#b01912'; g.fillRect(0, 0, w, h); g.fillStyle = '#d8d9d8'; g.fillRect(0, 0, w, 16); g.fillRect(0, h - 16, w, 16); g.fillStyle = '#fff3d8'; g.textAlign = 'center'; g.font = `900 52px ${F}`; g.fillText('분말스프', w / 2, 100); g.font = `600 22px ${F}`; g.fillText('얼큰한맛', w / 2, 138); }), roughness: 0.34, metalness: 0.15 }) };
+}
+/* the lid's shape for one moment. L: { S how much is up (from the tip of the tab), a the slope of the pulled part, e the slope where it is held, load how hard the glue is pulled, held: 0 loose .. 1 in the fingers } */
+const RL = { S: RC.tab, a: 0.1, e: 0.1, load: 0, held: 0, buzz: 0 };
+function ramenLidRow(S, L, row) { /* the strip along the middle, from the glue to the tip: [forward, up] every 1/64 */
+  const n = 64, h = S / n, turn = Math.min(0.0085, S * 0.32), flat = Math.min(0.034, S * 0.42), end = flat + Math.min(0.026, S * 0.28); let x = 0, y = 0; row[0] = 0; row[1] = 0;
+  for (let i = 0; i < n; i++) { const u = (i + 0.5) * h, k = 1 - Math.exp(-Math.pow(u / turn, 1.6)), z = clamp((u - (S - end)) / (end - flat), 0, 1), sag = L.a * k + (1 - L.held) * 0.5 * Math.min(1, S / 0.06) * (u / S) * (u / S) * (L.a > 1.2 ? 1 : 0.2), ph = lerp(sag, L.e, z * z * (3 - 2 * z) * L.held) + L.buzz * (u / S); x += Math.cos(ph) * h; y += Math.sin(ph) * h; row[(i + 1) * 2] = x; row[(i + 1) * 2 + 1] = y; row[130 + i] = ph; }
+}
+function ramenLid() {
+  const M = ramenMats(), g = new THREE.Group(), NQ = 78, NW = 40, P = [], U = [], I = [], add = (q, w) => { P.push([q, w]); const f = q - RC.tab - RC.lid; /* the print stands upright for whoever sits before it */ const x = RC.d[0] * f + RC.w[0] * w, z = RC.d[1] * f + RC.w[1] * w; U.push(0.5 + x / (RC.lid * 2), 0.5 - z / (RC.lid * 2)); };
+  for (let j = 0; j <= NW; j++) { const a = -1 + 2 * j / NW, w = RC.lid * Math.sin(a * Math.PI / 2), hf = Math.sqrt(Math.max(0, RC.lid * RC.lid - w * w)); for (let i = 0; i <= NQ; i++) { const u = i / NQ; add(RC.tab + RC.lid - hf + 2 * hf * u, w); } }
+  for (let j = 0; j < NW; j++) for (let i = 0; i < NQ; i++) { const a = j * (NQ + 1) + i, b = a + NQ + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
+  const n0 = P.length, TQ = 16, TW = 12; for (let j = 0; j <= TW; j++) { const w = (-1 + 2 * j / TW), q1 = RC.tab + RC.lid - Math.sqrt(RC.lid * RC.lid - (w * RC.tabW) ** 2) + 0.0006, q0 = 0.0042 * (1 - Math.sqrt(Math.max(0, 1 - w * w * 0.98))); for (let i = 0; i <= TQ; i++) add(lerp(q0, q1, i / TQ), w * RC.tabW * (1 + 0.18 * Math.pow(i / TQ, 6))); }
+  for (let j = 0; j < TW; j++) for (let i = 0; i < TQ; i++) { const a = n0 + j * (TQ + 1) + i, b = a + TQ + 1; I.push(a, b, a + 1, a + 1, b, b + 1); }
+  const n = P.length, pa = new Float32Array(n * 3), pb = new Float32Array(n * 3), geo = (p, idx) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(p, 3).setUsage(THREE.DynamicDrawUsage)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U.flat(), 2)); q.setIndex(idx); return q; };
+  const back = []; for (let i = 0; i < I.length; i += 3) back.push(I[i], I[i + 2], I[i + 1]); const top = geo(pa, I), und = geo(pb, back), mt = new THREE.Mesh(top, M.lid), mu = new THREE.Mesh(und, M.foil); for (const m of [mt, mu]) { m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); }
+  const row = new Float64Array(200), crease = P.map(([q, w]) => moNoise(q * 95 + Math.sin(w * 70) * 1.7, 61) * 0.6 + moNoise(w * 80 + q * 45, 67) * 0.6);
+  /* one point: q along from the tip of the tab, w across; out { p, a the slope there } in the cup's space */
+  const L = Object.assign({}, RL), out = { p: v3(), a: 0 };
+  const at = (q, w, cr = 0) => { const lag = w / RC.lid, S = L.S - 0.013 * lag * lag * smooth(clamp((L.S - 0.02) / 0.04, 0, 1)), u = S - q; let f, y; if (u <= 0) { const k = -u, r2 = Math.max(0, 1 - ((q - RC.tab - RC.lid) ** 2 + w * w) / (RC.lid * RC.lid)); f = q; y = L.load * 0.0042 * Math.exp(-k / 0.013) * Math.min(1, r2 * 5) - 0.0006 * r2; out.a = 0; } else { const i = Math.min(63.999, u / L.S * 64), i0 = i | 0, k = i - i0; f = S - lerp(row[i0 * 2], row[i0 * 2 + 2], k); y = lerp(row[i0 * 2 + 1], row[i0 * 2 + 3], k); out.a = row[130 + i0]; const e = cr * 0.0007 * smooth(clamp(u / 0.03, 0, 1)); f += Math.sin(out.a) * e; y += Math.cos(out.a) * e; }
+    const c = f - RC.tab - RC.lid; out.p.set(RC.d[0] * c + RC.w[0] * w, RC.h + 0.0012 + y, RC.d[1] * c + RC.w[1] * w); return out; };
+  const set = (o) => { Object.assign(L, o); ramenLidRow(L.S, L, row); };
+  const draw = () => { for (let i = 0; i < n; i++) { const o = at(P[i][0], P[i][1], crease[i]); pa[i * 3] = o.p.x; pa[i * 3 + 1] = o.p.y; pa[i * 3 + 2] = o.p.z; } top.attributes.position.needsUpdate = true; top.computeVertexNormals(); const N = top.attributes.normal.array, un = und.attributes.normal || new THREE.BufferAttribute(new Float32Array(n * 3), 3); for (let i = 0; i < n * 3; i++) { pb[i] = pa[i] - N[i] * 0.00035; un.array[i] = -N[i]; } if (!und.attributes.normal) und.setAttribute('normal', un); un.needsUpdate = true; und.attributes.position.needsUpdate = true; };
+  set({}); draw(); return { g, set, draw, at, L };
+}
+function ramenCup() {
+  const M = ramenMats(), g = new THREE.Group(), R = mulberry32(37), add = (geo, m, x = 0, y = 0, z = 0) => { const q = new THREE.Mesh(geo, m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; g.add(q); return q; }, lathe = (pts) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), 72);
+  add(lathe([[RC.r0, 0.0035], [RC.r1, RC.h - 0.005]]), M.side).rotation.y = -0.5; add(lathe([[0, 0.0015], [RC.r0 - 0.004, 0.0015], [RC.r0 - 0.003, 0], [RC.r0 - 0.0006, 0.0004], [RC.r0, 0.0035]]), M.foam);
+  add(lathe([[RC.r1, RC.h - 0.005], [RC.rim - 0.0008, RC.h - 0.0046], [RC.rim, RC.h - 0.0028], [RC.rim - 0.0006, RC.h - 0.0006], [RC.rim - 0.002, RC.h], [RC.r1 - 0.0022, RC.h - 0.0004], [RC.r1 - 0.0034, RC.h - 0.003], [RC.r0 - 0.002, 0.006], [0, 0.005]]), M.foam); add(new THREE.TorusGeometry(RC.rim - 0.0026, 0.0007, 6, 72).rotateX(Math.PI / 2), M.glue, 0, RC.h + 0.0001, 0);
+  add(new THREE.TorusGeometry(RC.r0 + (RC.r1 - RC.r0) * 0.7 - 0.0032, 0.0005, 5, 60).rotateX(Math.PI / 2), M.glue, 0, RC.h * 0.7, 0); /* the line to fill it to */
+  /* the block of noodles: crimped strands lying in loops, pressed into a cake */
+  const geos = []; for (let i = 0; i < 74; i++) { const lay = (i % 6) / 5, y0 = 0.017 + lay * 0.021, cx = (R() - 0.5) * 0.05, cz = (R() - 0.5) * 0.05, rr = 0.011 + R() * 0.026, a0 = R() * 7, sw = 3 + R() * 3, wv = 0.0016 + R() * 0.001, fr = 15 + R() * 6, pts = []; for (let k = 0; k <= 84; k++) { const a = a0 + sw * k / 84, w = Math.sin(a * fr) * wv; let x = cx + Math.cos(a) * (rr + w), z = cz + Math.sin(a) * (rr * 0.85 + w); const q = Math.hypot(x, z), mx = 0.0535; if (q > mx) { x *= mx / q; z *= mx / q; } pts.push(new THREE.Vector3(x, y0 + Math.cos(a * fr + 1) * 0.0013 + Math.sin(a * 2 + i) * 0.0012, z)); } geos.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 150, 0.00115, 6).toNonIndexed()); }
+  add(concatGeos(geos), M.noodle); add(new THREE.CylinderGeometry(0.0515, 0.0485, 0.022, 40), M.noodle, 0, 0.0195, 0);
+  const bits = (m, k, f) => { const L = []; for (let i = 0; i < k; i++) { const q = f().toNonIndexed(), a = R() * 7, r = Math.sqrt(R()) * 0.046; q.rotateX(R() * 0.8 - 0.4); q.rotateY(R() * 7); q.translate(Math.cos(a) * r, 0.0408 + R() * 0.0018, Math.sin(a) * r); L.push(q); } add(concatGeos(L), m); };
+  bits(M.green, 34, () => new THREE.TorusGeometry(0.0017 + R() * 0.001, 0.0006, 5, 9)); bits(M.beef, 13, () => new THREE.DodecahedronGeometry(0.0026 + R() * 0.0016, 0)); bits(M.egg, 12, () => new THREE.IcosahedronGeometry(0.0024 + R() * 0.0014, 0)); bits(M.chilli, 16, () => new THREE.BoxGeometry(0.0045, 0.0007, 0.0018));
+  { const q = new THREE.PlaneGeometry(0.052, 0.038, 16, 12), p = q.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i) / 0.026, y = p.getY(i) / 0.019; p.setZ(i, 0.0042 * Math.sqrt(Math.max(0, (1 - x * x) * (1 - y * y))) + 0.0006 * Math.sin(x * 9 + y * 5)); } q.computeVertexNormals(); const s = add(q, M.sachet, -0.012, 0.0428, -0.008); s.rotation.set(-Math.PI / 2 + 0.07, 0.04, 0.45); }
+  const lid = ramenLid(); g.add(lid.g); return { g, lid };
+}
+
 /* =========================================================
    player, weapons, viewmodel, HUD, scripting, menus, loop
    ========================================================= */
@@ -12782,6 +12845,77 @@ function warmHands(id) {
   const out = [], both = (mk) => { for (const [par, y, z] of [[vmScene, 0, -0.6], [G.world, -80, 0]]) { const q = new THREE.Group(); q.userData.noGuard = true; q.userData.warm = 1; q.position.set(par === vmScene ? 0 : P.pos.x, y, par === vmScene ? z : P.pos.z); q.add(mk().g); q.traverse((o) => { o.frustumCulled = false; }); par.add(q); out.push(q); } };
   try { handsLook(); if (!NADE) { NADE = nadeParts(); NADE.g.visible = NADE.ring.visible = false; } if (NADE.g.parent !== HANDS.arms[1].h.g) HANDS.arms[1].h.g.add(NADE.g);
     if (id === 'm9') { both(bombDevice); BOMBRED(); } else if (_bombRed) { _bombRed.remove(); _bombRed = null; } if (id === 'm9' || id === 'm9b' || id === 'm9h' || id === 'm10b') { both(bombCharge); if (!CLACK) { CLACK = clackerParts(); CLACK.g.visible = false; HANDS.arms[1].h.g.add(CLACK.g); } } } catch (e) { console.warn('warmHands', e); }
+  return out;
+}
+
+/* ---------------- motion tools: close work of the hands as a clip that can be stopped at any moment ----------------
+   A clip is { dur, at(t), check(t) }: at(t) puts everything where it is at that second and depends on nothing else, so it can be run
+   slowly, backwards or from any side (the bench: missions/bench), and gone through frame by frame by a machine (moCheck).
+   Hands are not placed by hand-written numbers where they touch something: the point between the finger tips is worked out from the pose
+   (moJoints), and the hand is put so that this point lies on the thing (moGrip); fingers close until they touch (moWrap). */
+/* a track: [[t, v | [v..], flags]..]. Runs through its keys without stopping at each, never overshoots; 'hold' = at rest there */
+function moTrack(K) {
+  const T = K.map((k) => k[0]), V = K.map((k) => (Array.isArray(k[1]) ? k[1] : [k[1]])), one = !Array.isArray(K[0][1]), n = K.length, m = V[0].length, D = V.map(() => new Float64Array(m));
+  for (let c = 0; c < m; c++) for (let i = 0; i < n; i++) {
+    const given = K[i][3]; if (given) { D[i][c] = given[c]; continue; } if (K[i][2] === 'hold' || i === 0 || i === n - 1) continue;
+    const h0 = T[i] - T[i - 1], h1 = T[i + 1] - T[i], a = (V[i][c] - V[i - 1][c]) / h0, b = (V[i + 1][c] - V[i][c]) / h1; if (a * b <= 0) continue; const w1 = 2 * h1 + h0, w2 = h1 + 2 * h0; D[i][c] = (w1 + w2) / (w1 / a + w2 / b); }
+  const out = new Float64Array(m);
+  return (t) => { let i = 0; while (i < n - 2 && t > T[i + 1]) i++; const h = T[i + 1] - T[i], u = clamp((t - T[i]) / h, 0, 1), u2 = u * u, u3 = u2 * u, a = 2 * u3 - 3 * u2 + 1, b = u3 - 2 * u2 + u, c = 3 * u2 - 2 * u3, d = u3 - u2;
+    for (let k = 0; k < m; k++) out[k] = a * V[i][k] + b * h * D[i][k] + c * V[i + 1][k] + d * h * D[i + 1][k]; return one ? out[0] : out; };
+}
+/* smooth unrest: a live hand is never quite still. Two octaves of value noise, -1..1 */
+function moNoise(t, seed) { const f = (x) => { const i = Math.floor(x), h = (q) => { const s = Math.sin(q * 127.1 + seed * 311.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; }, u = x - i; return lerp(h(i), h(i + 1), u * u * u * (u * (u * 6 - 15) + 10)); }; return f(t) * 0.7 + f(t * 2.3 + 17) * 0.3; }
+/* something let go: a decaying swing that starts at 1 when t = 0 */
+const moRing = (t, hz, die) => (t < 0 ? 1 : Math.exp(-die * t) * Math.cos(t * hz * TAU));
+
+/* the joints of a posed hand in its own space: [index, middle, ring, little, thumb], three each. Same chain as fpHand's own bending */
+const _moJ = Array.from({ length: 5 }, () => [0, 1, 2].map(() => new THREE.Matrix4())), _moE = new THREE.Euler(), _moQ = new THREE.Quaternion(), _moV = v3(), _mo1 = v3(1, 1, 1);
+function moJoints(p, s, M = _moJ) {
+  const put = (m, par, x, y, z) => { m.compose(_moV.set(x, y, z), _moQ.setFromEuler(_moE), _mo1); if (par) m.premultiply(par); };
+  FPF.forEach(([x, z0, L], f) => { for (let j = 0; j < 3; j++) { _moE.set(-p[f][j], j ? 0 : p[f][3] * s, 0, 'YXZ'); put(M[f][j], j ? M[f][j - 1] : null, j ? 0 : x * s, 0, j ? -L[j - 1] : z0); } });
+  const t = p[4]; for (let j = 0; j < 3; j++) { if (!j) _moE.set(-t[1], t[0] * s, t[2] * s, 'YXZ'); else _moE.set(j === 1 ? -t[3] * 0.35 : 0, -t[2 + j] * s, 0, 'YXZ'); put(M[4][j], j ? M[4][j - 1] : null, j ? 0 : FPT.at[0] * s, j ? 0 : FPT.at[1], j ? -FPT.L[j - 1] : FPT.at[2]); }
+  return M;
+}
+const moLen = (f, j) => (f < 4 ? FPF[f][2][j] : FPT.L[j]), moRad = (f, j) => (f < 4 ? FPF[f][3] * [0.98, 0.9, 0.84][j] : FPT.r * [1.05, 0.95, 0.84][j]) + 0.0011;
+/* the middle of a finger's pad (f 4 the thumb) and the way it faces */
+function moPad(M, f, s, p, n) { const u = f < 4 ? 0.5 : 0.55; n.set(f < 4 ? 0 : 0.45 * s, -1, 0).normalize(); p.set(0, 0, -moLen(f, 2) * u).addScaledVector(n, moRad(f, 2)); p.applyMatrix4(M[f][2]); n.transformDirection(M[f][2]); return p; }
+/* the way a key is held: the thumb's pad on the side of the bent forefinger, by its middle joint. The hand stays in line with the arm */
+const MO_KEY = { u: 0.1, b: 0.13 }; /* how far along that bone, and how much towards the back of the finger */
+function moSide(M, s, p, n) { n.set(-s, MO_KEY.b, 0).normalize(); p.set(0, 0, -moLen(0, 1) * MO_KEY.u).addScaledVector(n, moRad(0, 1)); p.applyMatrix4(M[0][1]); n.transformDirection(M[0][1]); return p; }
+/* a hold in which the thumb's pad really meets that side, as near as it can be to the pose given */
+function moPinch(p0, s = 1, squash = 0.0016) {
+  const p = p0.map((r) => r.slice()), a = v3(), b = v3(), na = v3(), nb = v3(), W = [[4, 0], [4, 1], [4, 2], [4, 3], [4, 4], [0, 0], [0, 1]], HI = [1.1, 1.25, 1.5, 0.7, 0.8, 1.2, 1.5], LO = [0, -0.2, 0.1, -0.1, -0.1, 0.5, 0.9];
+  const cost = () => { const M = moJoints(p, s); moSide(M, s, a, na); moPad(M, 4, s, b, nb); const gx = a.x - b.x + na.x * squash, gy = a.y - b.y + na.y * squash, gz = a.z - b.z + na.z * squash; let c = (gx * gx + gy * gy + gz * gz) * 4e5 + (na.dot(nb) + 1) * 3; for (const [i, j] of W) { const d = p[i][j] - p0[i][j]; c += d * d * 0.25; } return c; };
+  let best = cost(); for (let step = 0.25; step > 0.0008; step *= 0.6) for (let pass = 0; pass < 14; pass++) { let went = false; W.forEach(([i, j], k) => { for (const d of [step, -step]) { const was = p[i][j]; p[i][j] = clamp(was + d, LO[k], HI[k]); const c = cost(); if (c < best - 1e-9) { best = c; went = true; } else p[i][j] = was; } }); if (!went) break; }
+  p.gap = a.distanceTo(b); return p;
+}
+/* where the hand has to be so that what it holds is at c, the thumb on the side n points to and the hand pointing along d */
+const _mgA = v3(), _mgB = v3(), _mgN = v3(), _mgM = v3(), _mgU = v3(), _mgT = v3(), _mgX = v3(), _mgY = v3(), _mgZ = v3(), _mgM1 = new THREE.Matrix4(), _mgM2 = new THREE.Matrix4();
+function moFrame(m, y, z) { _mgY.copy(y).normalize(); _mgZ.copy(z).addScaledVector(_mgY, -z.dot(_mgY)).normalize(); _mgX.crossVectors(_mgY, _mgZ); return m.makeBasis(_mgX, _mgY, _mgZ); }
+function moGrip(pose, s, c, n, d, pos, quat) {
+  const M = moJoints(pose, s); moSide(M, s, _mgA, _mgN); moPad(M, 4, s, _mgB, _mgM); _mgU.copy(_mgN); _mgT.set(0, 0, -1);
+  moFrame(_mgM1, _mgU, _mgT); moFrame(_mgM2, n, d); quat.setFromRotationMatrix(_mgM2.multiply(_mgM1.transpose()));
+  _mgA.add(_mgB).multiplyScalar(0.5); pos.copy(_mgA).applyQuaternion(quat).negate().add(c); return pos;
+}
+/* how deep a hand is in something: sdf(point) is the distance to it (below 0 inside); returns the least over the whole hand */
+function moDepth(pose, s, pos, quat, sdf, skip) {
+  const M = moJoints(pose, s), q = v3(); let least = 9; for (let f = 0; f < 5; f++) { if (skip && skip.includes(f)) continue; for (let j = 0; j < 3; j++) for (const u of [0.35, 0.75, 1]) { q.set(0, 0, -moLen(f, j) * u + (j === 2 && u === 1 ? moRad(f, 2) * 0.9 : 0)).applyMatrix4(M[f][j]).applyQuaternion(quat).add(pos); least = Math.min(least, sdf(q) - moRad(f, j)); } }
+  for (const x of [-0.026, 0, 0.026]) for (const z of [-0.026, 0, 0.026]) { q.set(x * s, 0, z).applyQuaternion(quat).add(pos); least = Math.min(least, sdf(q) - 0.0155); } return least;
+}
+/* close each finger round a thing until it touches: first the knuckle, then the next joint, then the last. from: the open hand, to: how far it may close */
+function moWrap(from, to, s, pos, quat, sdf, give = 0.0008) {
+  const p = from.map((r) => r.slice()), q = v3(), hit = (f, j) => { const M = moJoints(p, s); let d = 9; for (let i = j; i < 3; i++) for (const u of i === 2 ? [0.3, 0.6, 0.85] : [0.4, 0.8]) { q.set(0, 0, -moLen(f, i) * u).applyMatrix4(M[f][i]).applyQuaternion(quat).add(pos); d = Math.min(d, sdf(q) - moRad(f, i) + give); } return d < 0; };
+  for (let f = 0; f < 5; f++) { const J = f < 4 ? [0, 1, 2] : [1, 3, 4]; let on = 0; for (let k = 0; k <= 160 && on < 3; k++) { const was = p[f].slice(); for (let i = on; i < 3; i++) { const c = J[i]; p[f][c] = Math.min(Math.max(to[f][c], from[f][c]), p[f][c] + Math.max(0.0001, (to[f][c] - from[f][c]) / 160)); } if (hit(f, on)) { p[f] = was; on++; } } }
+  return p;
+}
+/* a pose with the numbers in one row, and back: tracks run on these */
+const moFlat = (p) => p.flat(), moPose = (v, o = 0) => [0, 4, 8, 12, 16].map((i) => Array.from(v.slice(o + i, o + i + (i === 16 ? 5 : 4))));
+/* go through a clip at 120 a second and say what is wrong: gaps where a hand should be touching, fingers inside things, jumps */
+function moCheck(clip, hz = 120) {
+  const out = { gap: [0, 0], deep: {}, when: {}, jump: [], wrist: [0, 0], far: 0 }, prev = {}, vel = {}; const n = Math.round(clip.dur * hz);
+  for (let i = 0; i <= n; i++) { const t = i / hz, c = clip.check(t); if (c.gap > out.gap[0]) out.gap = [c.gap, t]; if (c.wrist > out.wrist[0]) out.wrist = [c.wrist, t];
+    for (const k in c.deep) { if (c.deep[k] < (out.deep[k] || [0])[0]) out.deep[k] = [c.deep[k], t]; if (c.deep[k] < -0.003) { const L = out.when[k] || (out.when[k] = []), l = L[L.length - 1]; if (l && t - l[1] < 0.03) { l[1] = t; l[2] = Math.min(l[2], c.deep[k]); } else L.push([t, t, c.deep[k]]); } }
+    for (const k in c.val) { const v = c.val[k]; if (prev[k]) { let d = 0; for (let j = 0; j < v.length; j++) d += (v[j] - prev[k][j]) ** 2; d = Math.sqrt(d); const lim = k[0] === 'p' ? 0.012 : 0.16; /* a frame at 120: 1.4 m/s, 19 rad/s */ if (d > lim) out.jump.push([k, +t.toFixed(3), +d.toFixed(4)]); const a = Math.abs(d - (vel[k] || 0)); if (a > lim * 0.5) out.jump.push([k + "'", +t.toFixed(3), +a.toFixed(4)]); vel[k] = d; } prev[k] = Array.from(v); } }
   return out;
 }
 
@@ -15148,7 +15282,7 @@ function missionComplete() {
   $('doneTitle').textContent = m.title; $('doneNum').textContent = m.num;
   $('doneStats').innerHTML = `<div><b>${s.kills}</b><span>사살</span></div><div><b>${s.heads}</b><span>헤드샷</span></div><div><b>${acc}%</b><span>명중률</span></div><div><b>${DIFF[SET.diff].name}</b><span>난이도</span></div>`;
   const next = MISSIONS[G.missionIdx + 1];
-  $('btnNext').hidden = !next || !!next.hidden; if (next) $('btnNext').firstChild.textContent = `다음 작전, ${next.title}`;
+  $('btnNext').hidden = !offered(next); if (next) $('btnNext').firstChild.textContent = `다음 작전, ${next.title}`;
   $('hud').hidden = true; showScreen('done'); stopMusic(); playMusic('sad');
 }
 /* ---------------- nothing comes after the loading screen (2026-12-26 user: every texture of every mission belongs to it) ----------------
@@ -15317,7 +15451,9 @@ function toMenu() {
 }
 /* long mission names step down in size to stay on one line */
 function fitTitle(el) { const n = [...el.textContent].reduce((a, c) => a + (c === ' ' || c === '·' || c === '-' ? 0.45 : 1), 0); el.style.setProperty('--k', Math.min(1, 9.2 / Math.max(1, n)).toFixed(3)); }
-function nextMission() { const i = MISSIONS.findIndex((m) => !m.hidden && !/테스트/.test(m.act) && !progress[m.id]); return i < 0 ? MISSIONS.findIndex((m) => m.id === 'p') : i; }
+/* drafts and test missions (their act says 테스트) are for admin mode (Ctrl+O+P) only: not in the list, not as the next mission */
+const isTest = (m) => /테스트/.test(m.act), offered = (m) => !!m && !m.hidden && (!isTest(m) || !!G.admin);
+function nextMission() { const i = MISSIONS.findIndex((m) => !m.hidden && !isTest(m) && !progress[m.id]); return i < 0 ? MISSIONS.findIndex((m) => m.id === 'p') : i; }
 function menuNextFill() { const m = MISSIONS[nextMission()], any = Object.keys(progress).length > 0; $('btnStart').firstChild.textContent = any ? '이어하기' : '캠페인 시작'; $('menuNext').textContent = m.title; $('menuNextSub').textContent = m.dateText + ', ' + (m.placeShort || m.place); }
 function pauseFill() {
   const m = G.mission || {}; $('pauseTitle').textContent = m.title || ''; fitTitle($('pauseTitle')); $('pauseSub').textContent = `${m.dateText || ''}, ${m.place || ''}`;
@@ -15340,9 +15476,9 @@ function retryCp() { const J = G.jumpCp; if (J && J.key === G.missionIdx + ':' +
 
 /* ---- missions ---- */
 function buildCampaignList() {
-  const box = $('missionList'); box.innerHTML = ''; let act = null; if (MENU.mi < 0) MENU.mi = nextMission();
+  const box = $('missionList'); box.innerHTML = ''; let act = null; if (MENU.mi < 0 || !offered(MISSIONS[MENU.mi])) MENU.mi = nextMission();
   MISSIONS.forEach((m, i) => {
-    if (m.hidden) return;
+    if (!offered(m)) return;
     if (m.act !== act) { act = m.act; const h = document.createElement('h3'); h.textContent = m.act; box.appendChild(h); }
     const b = document.createElement('button'); b.className = 'row'; b.dataset.mi = i;
     b.innerHTML = `<span>${m.title}</span><span class="mm">${m.dateShort || ''}${progress[m.id] ? '<span class="ok">완료</span>' : ''}</span>`;
@@ -15356,7 +15492,7 @@ function missionPick(i, quiet) {
     <dl><dt>일시</dt><dd>${m.dateText}</dd><dt>장소</dt><dd>${m.place}</dd><dt>인물</dt><dd>${m.who}</dd>${m.foeText ? `<dt>적</dt><dd>${m.foeText}</dd>` : ''}</dl><button class="go">작전 시작</button>`;
   fitTitle(d.querySelector('h2')); d.querySelector('.go').onclick = missionGo; if (!quiet) SFX.uiMove();
 }
-function missionGo() { SFX.uiOk(); initAudio(); startMission(MENU.mi); }
+function missionGo() { if (!offered(MISSIONS[MENU.mi])) return; SFX.uiOk(); initAudio(); startMission(MENU.mi); }
 
 /* ---- settings ---- */
 const pct = (v) => Math.round(v * 100) + '%', ONOFF = [[true, '켜기'], [false, '끄기']];
@@ -15949,6 +16085,80 @@ defMission({
 });
 
 /* ========== MISSION 1 「배수진」 ========== */
+/* ---------------- 「0시」: tearing the lid off a cup of noodles ----------------
+   The left hand holds the cup, the right one takes the tab in thick gloves, pulls, slips off it, comes back with a deeper hold and
+   peels the lid open, folds it over and lets go. lidClip(cup, desk) -> a clip (game/03d-motion.js): at(t) for any second.
+   All in the space of the table: the cup's middle on it is 0, 0, 0; the player sits on the +z side. */
+const LID_K = { roll: -0.6, psi: 0.11, pitch: 0.43, curl: -0.03, side: -0.085 }; /* how the hand sits while it is low, by the cup */
+const LID_T = { grip: 1.32, slip: 2.12, grip2: 3.6, open: 6.55, dur: 8.6 };
+function lidClip(parent, look = fpLook()) {
+  const T = LID_T, cup = ramenCup(), root = new THREE.Group(); root.add(cup.g); parent.add(root); const lid = cup.lid, right = fpHand(1, look, root), left = fpHand(-1, look, root); for (const h of [right, left]) for (const m of [h.hand, h.sleeve]) { m.castShadow = m.receiveShadow = true; }
+  if (FPLOOK[look].glove) { const m = fpHandMat().clone(); m.color.setScalar(2.1); m.normalScale.set(0.55, 0.55); m.userData.hgDone = true; right.hand.material = left.hand.material = m; } /* made for the gun's own bright light: under a desk lamp they went black */
+  const desk = (p) => p.y, tr = moTrack;
+  /* ---- the lid, by the second ---- */
+  const S = tr([[0, 0.016], [1.6, 0.016, 'hold'], [2.02, 0.0205], [2.1, 0.021], [3.95, 0.021, 'hold'], [4.34, 0.0238], [4.46, 0.037], [4.57, 0.0395], [4.84, 0.0615], [4.93, 0.065], [5.36, 0.093], [5.5, 0.098], [5.95, 0.112], [T.dur, 0.112]]);
+  const a1 = tr([[0, 0.3], [1.2, 0.3, 'hold'], [1.42, 0.62], [1.6, 0.66], [T.slip, 1.02]]), a2 = tr([[T.grip2 - 0.1, 0.44], [3.95, 0.62], [4.34, 0.86], [4.6, 1.16], [5.0, 1.5], [5.36, 1.82], [5.95, 2.2], [6.4, 2.46], [T.open, 2.45]]);
+  const e1 = tr([[0, 0.3], [1.2, 0.3, 'hold'], [1.42, 0.55], [1.6, 0.56], [T.slip, 0.66]]), e2 = tr([[T.grip2 - 0.1, 0.44], [3.95, 0.56], [4.34, 0.72], [4.6, 0.92], [5.0, 1.2], [5.36, 1.36], [5.95, 1.5], [T.open, 1.58]]);
+  const ld = tr([[0, 0], [1.6, 0, 'hold'], [T.slip, 1], [T.slip + 0.05, 0, 'hold'], [3.95, 0, 'hold'], [4.34, 1], [4.45, 0.3], [4.57, 0.75], [4.7, 0.3], [4.93, 0.65], [5.1, 0.3], [5.5, 0.5], [5.95, 0], [T.dur, 0]]);
+  const t1 = tr([[0, 0], [1.6, 0, 'hold'], [T.slip, 0.05]]), t2 = tr([[3.9, 0], [4.34, 0.034], [4.46, 0.01], [4.57, 0.02], [4.75, 0.008], [4.93, 0.016], [5.5, 0.01], [5.95, 0, 'hold'], [T.dur, 0]]);
+  const g1 = tr([[T.grip, 0.0046], [1.42, 0.0066], [1.54, 0.0054], [1.98, 0.0052], [T.slip, 0.0002]]), g2 = tr([[T.grip2, 0.0078], [3.78, 0.0092], [3.95, 0.0086], [T.open, 0.0086]]);
+  const lidAt = (t) => { const slip = t - T.slip, off = t - T.open; let a, e, held;
+    if (t < T.slip) { a = a1(t); e = e1(t); held = smooth(clamp((t - 1.24) / 0.12, 0, 1)); } else if (t < T.grip2 - 0.1) { const r = moRing(slip, 13, 8.5); a = 0.44 + 0.58 * r; e = 0.44 + 0.22 * r; held = 1 - smooth(clamp(slip / 0.04, 0, 1)); } else if (t < T.open) { a = a2(t); e = e2(t); held = smooth(clamp((t - T.grip2 + 0.1) / 0.12, 0, 1)); } else { const r = moRing(off, 2.7, 4.6); a = 2.24 + 0.21 * r; e = 1.58; held = 1 - smooth(clamp(off / 0.16, 0, 1)); }
+    const hard = ld(t), work = held * (0.35 + hard); return { S: S(t), a: a + moNoise(t * 9, 3) * 0.012 * work, e: e + moNoise(t * 9.5, 5) * 0.012 * work, load: hard + (slip > 0 && slip < 0.6 ? 0.5 * Math.exp(-9 * slip) * Math.sin(slip * 80) : 0), held, buzz: slip > 0 && slip < 1 ? 0.1 * Math.exp(-7 * slip) * Math.sin(slip * 118) : t > 4.3 && t < 5.95 ? 0.012 * hard * Math.sin(t * 190) : 0 }; };
+  /* the cup is pulled up on the tab's side and rocks back when it is let go */
+  const axis = v3(-RC.w[0], 0, -RC.w[1]), piv = v3(RC.d[0] * RC.r0, 0, RC.d[1] * RC.r0), cupQ = new THREE.Quaternion(), cupP = v3();
+  const cupAt = (t) => { let k = t < T.slip ? t1(t) : t < 3.9 ? 0.05 * Math.max(0, moRing(t - T.slip, 5.5, 11)) : t2(t); k += moNoise(t * 8, 9) * 0.0016 * ld(t); cupQ.setFromAxisAngle(axis, Math.max(0, k)); cupP.copy(piv).applyQuaternion(cupQ).negate().add(piv); };
+  /* ---- the right hand ---- */
+  const cu = (k, sp, a, b, c) => [clamp(a + LID_K.curl * k, 0, 1.4), clamp(b + LID_K.curl * k * 0.7, 0, 1.6), c, sp + LID_K.side * k];
+  const pinch = moPinch([[0.78, 1.12, 0.6, 0.0], cu(0.4, 0.03, 0.94, 1.26, 0.7), cu(0.8, 0.07, 1.06, 1.34, 0.72), cu(1, 0.12, 1.14, 1.36, 0.7), [0.42, 0.3, 0.85, 0.12, 0.22]]), tight = moPinch([[0.9, 1.26, 0.72, 0.0], cu(0.4, 0.03, 1.1, 1.4, 0.8), cu(0.8, 0.07, 1.2, 1.44, 0.8), cu(1, 0.12, 1.26, 1.44, 0.76), [0.42, 0.34, 0.9, 0.05, 0.42]]);
+  const spread = pinch.map((r, i) => r.map((v, j) => v + [[-0.3, -0.34, -0.2, 0.02], [-0.3, -0.34, -0.2, 0], [-0.3, -0.32, -0.2, -0.01], [-0.3, -0.3, -0.2, -0.03], [0.22, -0.34, -0.1, -0.06, -0.14]][i][j]));
+  const psi = tr([[0, 0.62], [4.3, 0.66], [5.2, 1.02], [T.open, 1.2], [T.dur, 1.2]]), _c = v3(), _n = v3(), _d = v3(), _m = v3();
+  const roll = tr([[0, 0.06], [4.0, 0.06, 'hold'], [5.2, 0], [T.dur, 0]]);
+  const gripPose = (t) => (t < 3 ? fpMix(pinch, tight, 0.45 * smooth(clamp((t - 1.55) / 0.45, 0, 1))) : fpMix(pinch, tight, smooth(clamp((t - T.grip2) / 0.35, 0, 1)) * (1 - 0.5 * smooth(clamp((t - 6) / 0.5, 0, 1)))));
+  /* the hand on the tab at t: position 0-2, turn 3-6, pose 7-27 */
+  const onTab = (t, po = gripPose(t), out = new Float64Array(28), lift = null) => { const L = lidAt(t); cupAt(t); lid.set(L); const q = t < 3 ? g1(t) : g2(t); lid.at(q, 0); _c.copy(lid.at(q, 0).p); const e = L.e * smooth(clamp((L.e - 0.35) / 0.75, 0, 1)), /* the hand stays level while the tab bends up in it, and turns with it later */ up = _n.set(RC.d[0] * Math.sin(e), Math.cos(e), RC.d[1] * Math.sin(e)), dn = _d.set(RC.d[0] * Math.cos(e), -Math.sin(e), RC.d[1] * Math.cos(e)); { const w = 1 - smooth(clamp((t - 4.45) / 0.8, 0, 1)); dn.applyAxisAngle(up, psi(t) + LID_K.psi * w); up.applyAxisAngle(dn, -roll(t) - LID_K.roll * w); _m.crossVectors(up, dn); dn.applyAxisAngle(_m, LID_K.pitch * w); up.applyAxisAngle(_m, LID_K.pitch * w); } /* the palm half down while it is low: the little finger clear of the desk */
+    _c.addScaledVector(up, -0.0002); if (lift) _c.add(lift); _c.applyQuaternion(cupQ).add(cupP); up.applyQuaternion(cupQ); dn.applyQuaternion(cupQ); const pos = v3(), qu = new THREE.Quaternion(); moGrip(po, 1, _c, up, dn, pos, qu); out.set([pos.x, pos.y, pos.z, qu.x, qu.y, qu.z, qu.w]); out.set(moFlat(po), 7); return out; };
+  const near = (v, w) => { let d = 0; for (let i = 3; i < 7; i++) d += v[i] * w[i]; if (d < 0) for (let i = 3; i < 7; i++) v[i] = -v[i]; return v; };
+  const state = (p, f, n, po) => { const q = fpTurn(f, n); return Float64Array.from([...p, q.x, q.y, q.z, q.w, ...moFlat(po)]); };
+  const turned = (v, dp, r, po) => { const q = new THREE.Quaternion(v[3], v[4], v[5], v[6]).premultiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...r))); return Float64Array.from([v[0] + dp[0], v[1] + dp[1], v[2] + dp[2], q.x, q.y, q.z, q.w, ...(po ? moFlat(po) : v.slice(7))]); };
+  const rate = (t, h = 0.008) => { const a = onTab(t - h), b = near(onTab(t + h), a); return b.map((v, i) => (v - a[i]) / (2 * h)); }, rest0 = [0.165, 0.036, 0.12], lay = [[-0.1, 0.14, 0.1, 0.07], [-0.1, 0.18, 0.12, 0.01], [-0.08, 0.2, 0.14, -0.05], [-0.06, 0.22, 0.16, -0.12], [0.7, -0.25, 0.4, 0.1, 0.1]];
+  const onDesk = (p, f, n) => { const q = fpTurn(f, n); return state(p, f, n, moWrap(lay, FPP.fist.map((r, i) => (i < 4 ? [0.9, 0.95, 0.6, r[3]] : [0.62, 0.7, 0.5, 0.35, 0.35])), 1, v3(...p), q, desk)); };
+  const G1 = onTab(T.grip), pre1 = onTab(T.grip, spread, undefined, v3(-RC.d[0] * 0.03 + 0.006, 0.013, -RC.d[1] * 0.03)), rest = onDesk(rest0, [-0.66, -0.16, -0.72], [-0.1, -1, 0]); near(pre1, G1); near(rest, pre1);
+  const way = (K) => tr(K.map(([t, v, f, d]) => [t, Array.from(v), f, d && Array.from(d)]));
+  const A = way([[0, rest], [0.42, rest, 'hold'], [0.56, turned(rest, [-0.004, 0.018, 0], [0.03, 0, 0])], [0.76, near(turned(rest, [-0.03, 0.082, -0.002], [0.12, 0.1, 0.1], fpMix(FPP.relax, spread, 0.5)), pre1)], [1.1, pre1], [T.grip, G1, 0, rate(T.grip + 0.01).fill(0, 7)]]);
+  /* off the tab: the pull it was giving throws the hand up and out, the fingers snap shut on nothing; it hangs, the thumb rubs the glove, and goes back */
+  const off = onTab(T.slip), snap = fpMix(tight, FPP.fist, 0.16), v0 = rate(T.slip - 0.012); { const b = moFlat(tight); for (let i = 0; i < 7; i++) v0[i] *= i < 3 ? 1.6 : 1; for (let i = 7; i < 28; i++) v0[i] = 0; void b; }
+  const G2 = near(onTab(T.grip2), off), pre2 = near(onTab(T.grip2, spread, undefined, v3(-RC.d[0] * 0.026 + 0.005, 0.014, -RC.d[1] * 0.026)), G2), rub = (k) => snap.map((r, i) => (i === 4 ? [r[0] - 0.05 * k, r[1] + 0.03 * k, r[2], r[3] + 0.16 * k, r[4] + 0.2 * k] : i === 0 ? [r[0] - 0.06 * k, r[1] - 0.05 * k, r[2], r[3]] : r));
+  const B = way([[T.slip, off, 0, v0], [2.22, turned(off, [0.034, 0.062, 0.03], [0.3, 0.1, -0.34], snap)], [2.44, turned(off, [0.041, 0.056, 0.042], [0.2, 0.16, -0.26], fpMix(snap, FPP.relax, 0.3))], [2.68, turned(off, [0.034, 0.041, 0.04], [0.1, 0.12, -0.16], rub(0.9))], [2.82, turned(off, [0.033, 0.039, 0.039], [0.1, 0.1, -0.15], rub(-0.7))], [2.97, turned(off, [0.031, 0.037, 0.037], [0.08, 0.1, -0.13], rub(0.7))], [3.38, pre2], [T.grip2, G2, 0, rate(T.grip2 + 0.01).fill(0, 7)]].map((k) => [k[0], near(k[1], off), k[2], k[3]]));
+  /* let go: the fingers open first, the hand drifts back and comes down beside the cup */
+  const last = onTab(T.open), v1 = rate(T.open - 0.012); for (let i = 7; i < 28; i++) v1[i] = 0; const down = near(onDesk([0.176, 0.036, 0.112], [-0.7, -0.16, -0.68], [-0.12, -1, 0.02]), last), loose = fpMix(spread, FPP.relax, 0.35), ajar = tight.map((r, i) => (i < 4 ? r.map((v, j) => v * (j < 3 ? 1.04 : 1)) : [r[0] + 0.3, r[1] - 0.3, r[2] - 0.05, 0, 0.1]));
+  const mixed = (k, p, po) => { const m = Float64Array.from(last.map((v, i) => lerp(v, down[i], k))); m[0] = p[0]; m[1] = p[1]; m[2] = p[2]; m.set(moFlat(po), 7); return m; };
+  const C = way([[T.open, last, 0, v1], [6.68, turned(last, [0.014, 0.003, 0.009], [0.02, 0, -0.02], ajar)], [6.84, turned(last, [0.05, 0.012, 0.024], [0.06, -0.05, -0.08], fpMix(ajar, loose, 0.4))], [7.12, mixed(0.42, [lerp(last[0], down[0], 0.78), last[1] + 0.016, lerp(last[2], down[2], 0.4)], loose)], [7.4, mixed(0.72, [down[0] + 0.024, 0.13, down[2] - 0.022], fpMix(moPose(down, 7), FPP.relax, 0.45))], [7.72, mixed(0.97, [down[0] + 0.006, 0.054, down[2] - 0.002], fpMix(moPose(down, 7), FPP.relax, 0.22))], [8.0, down, 'hold'], [T.dur, down]]);
+  const _r = new Float64Array(28), rightAt = (t) => { const held = (t >= T.grip && t < T.slip) || (t >= T.grip2 && t < T.open); if (held) return onTab(t, undefined, _r); const W = t < T.grip ? A : t < T.grip2 ? B : C, v = W(t); _r.set(v);
+    /* the two outer fingers a little behind the forefinger, all of it never quite still */ const lo = t < T.grip ? 0 : t < T.grip2 ? T.slip : T.open, l = W(Math.max(lo, t - 0.035)); for (let i = 15; i < 23; i++) _r[i] = l[i]; const edge = Math.min(1, Math.min(Math.abs(t - T.grip), Math.abs(t - T.slip), Math.abs(t - T.grip2), Math.abs(t - T.open)) / 0.2), k = 0.0011 * edge * (_r[1] > 0.03 ? 1 : 0.15); for (let i = 0; i < 3; i++) _r[i] += moNoise(t * 3.1, 20 + i) * k; const q = Math.hypot(_r[3], _r[4], _r[5], _r[6]); for (let i = 3; i < 7; i++) _r[i] /= q; return _r; };
+  /* ---- the left hand round the cup, in the cup's own space so it goes with it ---- */
+  const lOpen = [[0.05, 0.1, 0.05, 0.08], [0.05, 0.1, 0.05, 0.01], [0.05, 0.1, 0.05, -0.05], [0.05, 0.1, 0.05, -0.12], [0.62, 0.0, 0.4, 0.0, 0.0]], ln = v3(0.9, 0.14, -0.34).normalize(), lf = v3(-0.3, -0.06, -0.95), lq = fpTurn(lf.toArray(), ln.toArray()), lAt = v3(); { const pm = v3(0, -0.0168, 0.004).applyQuaternion(lq); for (let k = 0; k < 0.05; k += 0.0005) { lAt.set(-0.045 - k, 0.05, 0.028 + k * 0.35).sub(pm); if (moDepth(lOpen, -1, lAt, lq, ramenSdf, [0, 1, 2, 3]) >= -0.0008) break; } }
+  const lShut = [[1.2, 1.3, 0.8, 0.08], [1.2, 1.3, 0.8, 0.01], [1.2, 1.3, 0.8, -0.05], [1.2, 1.3, 0.8, -0.12], [0.62, 1.15, 0.4, 0.7, 0.7]], lHold = moWrap(lOpen, lShut, -1, lAt, lq, ramenSdf), lEase = fpMix(lHold, lOpen, 0.16);
+  const lk = tr([[0, 0.55], [0.5, 0.6, 'hold'], [0.95, 0], [2.15, 0, 'hold'], [2.36, 0.35], [2.9, 0.3], [3.4, 0], [5.95, 0, 'hold'], [6.9, 0.45], [T.dur, 0.5]]), _lp = v3(), _lq = new THREE.Quaternion(), _ls = v3();
+  const leftAt = (t) => { const k = lk(t); cupAt(t); _lp.copy(lAt); _lp.x -= 0.0028 * k; _lp.y += moNoise(t * 0.8, 31) * 0.0005 * k; _lp.applyQuaternion(cupQ).add(cupP); _lq.copy(cupQ).multiply(lq); return fpMix(lHold, lEase, k); };
+  /* ---- the arms: the elbow comes along late and less ---- */
+  const _p = v3(), _q = new THREE.Quaternion(), elR = v3(), elL = v3(), el0 = v3(0.335, 0.085, 0.235), elUp = tr([[0, 0], [0.42, 0, 'hold'], [1.2, 1], [T.open, 1.25], [7.7, 0], [T.dur, 0]]);
+  const arms = (t) => { const v = rightAt(Math.max(0, t - 0.07)), k = elUp(t); elR.set(lerp(0.35, el0.x, k) + (v[0] - 0.06) * 0.35, lerp(0.06, el0.y, k) + (v[1] - 0.08) * 0.1, lerp(0.36, el0.z, k) + (v[2] - 0.09) * 0.3); elL.set(-0.235, 0.075 + moNoise(t * 0.7, 41) * 0.002, 0.33); };
+  const eye = tr([[0, [0.004, 0.475, 0.345, 0.012, 0.03, 0.012]], [0.5, [0.004, 0.473, 0.343, 0.016, 0.034, 0.018]], [1.2, [0.008, 0.452, 0.328, 0.018, 0.045, 0.026]], [T.slip, [0.008, 0.446, 0.323, 0.018, 0.048, 0.028], 0, [0, 0, 0, 0, 0, 0]], [2.32, [0.004, 0.463, 0.338, 0.024, 0.058, 0.028]], [2.9, [0.004, 0.46, 0.335, 0.018, 0.046, 0.024]], [3.6, [0.006, 0.446, 0.322, 0.016, 0.046, 0.024]], [4.34, [0.005, 0.442, 0.318, 0.012, 0.05, 0.02]], [5.4, [0.0, 0.456, 0.33, 0.004, 0.06, 0.0]], [6.5, [-0.002, 0.46, 0.335, 0.002, 0.058, -0.004]], [7.6, [0.002, 0.442, 0.312, 0.004, 0.036, 0.004]], [T.dur, [0.002, 0.44, 0.31, 0.004, 0.034, 0.004]]]);
+  const place = (t) => { arms(t); const lpz = leftAt(t); left.pose(lpz); left.place(_lp, _lq, elL); const v = rightAt(t); right.pose(moPose(v, 7)); right.place(_p.set(v[0], v[1], v[2]), _q.set(v[3], v[4], v[5], v[6]), elR); cupAt(t); cup.g.position.copy(cupP); cup.g.quaternion.copy(cupQ); lid.set(lidAt(t)); };
+  /* how far the lid's paper is inside a hand (q0: from here on, past what the fingers hold) */
+  const inLid = (po, s, pos, quat, q0) => { const M = moJoints(po, s), seg = [], iq = quat.clone().invert(), p = v3(), a = v3(), b = v3(); for (let f = 0; f < 5; f++) for (let j = 0; j < 3; j++) seg.push([v3().setFromMatrixPosition(M[f][j]), v3(0, 0, -moLen(f, j) + (j === 2 ? moRad(f, 2) : 0)).applyMatrix4(M[f][j]), moRad(f, j)]); let d = 9;
+    for (let q = q0 + 0.001; q < RC.len; q += 0.005) for (let w = -0.07; w <= 0.0701; w += 0.005) { if (q < RC.tab ? Math.abs(w) > RC.tabW : (q - RC.tab - RC.lid) ** 2 + w * w > RC.lid * RC.lid) continue; p.copy(lid.at(q, w).p).applyQuaternion(cupQ).add(cupP).sub(pos).applyQuaternion(iq); if (p.lengthSq() > 0.02) continue; for (const [A, B, rd] of seg) { b.subVectors(B, A); a.subVectors(p, A); const k = clamp(a.dot(b) / b.lengthSq(), 0, 1); d = Math.min(d, a.addScaledVector(b, -k).length() - rd); } } return d; };
+  const clip = { name: '라면 뚜껑 뜯기', dur: T.dur, root, marks: [[0, '숨 고르기'], [0.42, '손을 뻗음'], [T.grip, '손잡이를 잡음'], [1.6, '당김'], [T.slip, '미끄러짐'], [3.0, '다시 잡으러'], [T.grip2, '깊게 잡음'], [4.34, '뜯김'], [5.95, '뒤로 접음'], [T.open, '놓음'], [8.0, '정착']],
+    at(t) { place(clamp(t, 0, T.dur)); lid.draw(); }, eye(t, pos, at) { const v = eye(clamp(t, 0, T.dur)); pos.set(v[0] + moNoise(t * 0.6, 51) * 0.0012, v[1] + Math.sin(t * 1.5) * 0.0011, v[2] + moNoise(t * 0.5, 53) * 0.0012); at.set(v[3] + moNoise(t * 0.7, 55) * 0.0015, v[4], v[5]); },
+    check(t) { place(t); const h = (t > T.grip && t < T.slip - 0.1) || (t > T.grip2 && t < T.open), rp = _p.clone(), rq = _q.clone(), inCup = (p) => { _m.copy(p).sub(cupP).applyQuaternion(_ls2.copy(cupQ).invert()); return ramenSdf(_m); }, _ls2 = new THREE.Quaternion(); let gap = 0; const po = right.cur;
+      if (h) { const q = t < 3 ? g1(t) : g2(t), c = v3().copy(lid.at(q, 0).p).applyQuaternion(cupQ).add(cupP), n = v3(), a = v3(); for (const f of [0, 4]) { if (f) moPad(moJoints(po, 1), 4, 1, a, n); else moSide(moJoints(po, 1), 1, a, n); a.applyQuaternion(rq).add(rp); gap = Math.max(gap, a.distanceTo(c)); } }
+      { let far = 0; const M = moJoints(left.cur, -1), a = v3(), n = v3(); for (let f = 0; f < 5; f++) { moPad(M, f, -1, a, n); a.applyQuaternion(_lq).add(_lp); far = Math.max(far, inCup(a)); } if (lk(t) < 0.01) { clip.leftGap = far; clip.leftAll = [0, 1, 2, 3, 4].map((f) => { moPad(M, f, -1, a, n); return +(inCup(a.applyQuaternion(_lq).add(_lp)) * 1000).toFixed(1); }); } }
+      const wr = (H) => 2 * Math.acos(Math.min(1, Math.abs(H.fore.w))) * 57.3;
+      return { gap, wrist: Math.max(wr(right), wr(left)), deep: { 'right-cup': moDepth(po, 1, rp, rq, inCup), 'right-desk': moDepth(po, 1, rp, rq, desk), 'left-cup': moDepth(left.cur, -1, _lp, _lq, inCup), 'left-desk': moDepth(left.cur, -1, _lp, _lq, desk), 'right-lid': inLid(po, 1, rp, rq, h ? (t < 3 ? g1(t) : g2(t)) + 0.013 : 0), 'left-lid': inLid(left.cur, -1, _lp, _lq, 0) }, val: { pRight: rp.toArray(), pLeft: _lp.toArray(), pElbow: elR.toArray(), qRight: (() => { const q = rq.toArray(); if (q[3] < 0) return q.map((x) => -x * 2); return q.map((x) => x * 2); })(), index: po[0], middle: po[1], ring: po[2], little: po[3], thumb: po[4] } }; } };
+  clip.free = () => { right.free(); left.free(); parent.remove(root); }; clip.at(0); return clip;
+}
+
 defMission({
   warmMen: [['rok', { unarmed: true }]], id: 'm1', act: '1막 · 국경 붕괴', num: '미션 1', title: '배수진',
   dateText: '2032년 1월 1일 00:20', dateShort: '2032.01.01', place: '두만강 국경 다리 일대', placeShort: '국경 다리', who: '서한준 이병 · 제12국경수비대', whoShort: '서한준',
@@ -36175,6 +36385,112 @@ function ghBladesOff(D, live) {
   const h = R.getWorldPosition(v3()); for (let i = 0; i < 24; i++) particle({ add: true, x: h.x, y: h.y, z: h.z, vx: rand(-12, 12), vy: rand(-1, 7), vz: rand(-12, 12), life: rand(0.3, 0.9), size: 0.1, color: [1, 0.8, 0.45], grav: 9 });
 }
 
+/* ---------------- the motion bench (admin mode only): one scene on a desk, to be looked at slowly and from every side ----------------
+   Space stop / run, 1-4 speed, left / right a frame, C the next camera, mouse turns the free one, R from the start */
+const MB = { t: 0, k: 1, run: true, cam: 0, yaw: 0.6, pit: 0.5, clip: null, list: [['lid', (g) => lidClip(g)]] };
+const MB_CAMS = [['내 눈', 37], ['오른쪽 옆', 34, [0.46, 0.13, 0.1], [0.02, 0.075, 0.0]], ['맞은편', 36, [-0.2, 0.26, -0.44], [0.01, 0.07, 0.01]], ['바로 위', 34, [0.02, 0.62, 0.03], [0.02, 0.05, 0.0]], ['손끝', 22, [0.34, 0.2, 0.34], [0.045, 0.085, 0.05]], ['자유', 38]];
+function mbStage() {
+  const w = G.world, box = (a, b, c, m, x, y, z) => { const q = new THREE.Mesh(new THREE.BoxGeometry(a, b, c), m); q.position.set(x, y, z); q.castShadow = q.receiveShadow = true; w.add(q); return q; }, st = (o) => { const m = new THREE.MeshStandardMaterial(o); m.userData.hgDone = true; return m; }, R = mulberry32(5);
+  const wood = canvasTex(2048, 1024, (g, W, H) => { g.fillStyle = '#6b4a2e'; g.fillRect(0, 0, W, H); for (let p = 0; p < 4; p++) { const y0 = p * H / 4, c = 88 + R() * 26; g.fillStyle = `rgb(${c + 22},${c - 10},${c - 42})`; g.fillRect(0, y0, W, H / 4); for (let i = 0; i < 150; i++) { const y = y0 + R() * H / 4; g.strokeStyle = `rgba(${R() < 0.6 ? '38,20,8' : '190,140,90'},${0.05 + R() * 0.13})`; g.lineWidth = 0.6 + R() * 2.4; g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= W; x += 128) g.lineTo(x, y + Math.sin(x * 0.004 + p * 3 + i * 0.1) * 5); g.stroke(); } g.fillStyle = 'rgba(12,6,2,.75)'; g.fillRect(0, y0, W, 3); } for (let i = 0; i < 80; i++) { g.strokeStyle = `rgba(${R() < 0.5 ? '25,14,6' : '205,165,120'},.3)`; g.lineWidth = 0.8 + R(); const x = R() * W, y = R() * H; g.beginPath(); g.moveTo(x, y); g.lineTo(x + R() * 130 - 65, y + R() * 50 - 25); g.stroke(); } });
+  wood.anisotropy = 8; box(1.3, 0.03, 0.64, st({ map: wood, roughness: 0.62 }), 0, -0.015, -0.1); box(1.3, 0.09, 0.02, st({ color: 0x3d2a1a, roughness: 0.8 }), 0, -0.075, 0.2); box(3.4, 2.6, 0.1, st({ color: 0x6d6f6a, roughness: 0.95 }), 0, 0.2, -0.62); box(3.4, 0.1, 3, st({ color: 0x3a3b39, roughness: 0.95 }), 0, -0.8, 0.6);
+  const paper = st({ color: 0xe9e4d6, roughness: 0.85 }), ch = box(0.021, 0.004, 0.215, paper, 0.215, 0.002, -0.09); ch.rotation.y = -0.5; const steel = st({ color: 0x8d9294, roughness: 0.3, metalness: 0.75 }), fl = (r0, r1, h, y, m) => { const q = new THREE.Mesh(new THREE.CylinderGeometry(r0, r1, h, 40), m); q.position.set(-0.27, y, -0.2); q.castShadow = q.receiveShadow = true; w.add(q); }; fl(0.043, 0.043, 0.2, 0.1, st({ color: 0x3e4a34, roughness: 0.55 })); fl(0.036, 0.043, 0.02, 0.21, steel); fl(0.036, 0.036, 0.05, 0.245, steel);
+  /* the lamp over the desk, a cold fill from the window */
+  const L = new THREE.SpotLight(0xffd6a0, 4.4, 4, 0.62, 0.7, 2); L.position.set(-0.3, 1.02, -0.2); L.target.position.set(0.02, 0, 0.02); L.castShadow = true; L.shadow.mapSize.set(2048, 2048); L.shadow.camera.near = 0.4; L.shadow.camera.far = 1.8; L.shadow.bias = -0.0004; L.shadow.normalBias = 0.002; L.shadow.radius = 3; w.add(L, L.target);
+  const F = new THREE.PointLight(0xb9c8e6, 0.75, 4, 2); F.position.set(0.55, 0.62, 0.6); w.add(F);
+}
+function mbSet(i) { if (MB.clip) MB.clip.root.parent.remove(MB.clip.root); MB.clip = MB.list[i][1](G.world); MB.t = 0; return MB.clip; }
+function mbCam() { const c = MB_CAMS[MB.cam], C = G.cut; if (!C) return; C.fov = c[1]; C.still = true; if (MB.cam === 0) MB.clip.eye(MB.t, C.pos, C.look); else if (c[2]) { C.pos.set(...c[2]); C.look.set(...c[3]); } else { C.look.set(0.02, 0.07, 0); C.pos.set(Math.sin(MB.yaw) * Math.cos(MB.pit), Math.sin(MB.pit), Math.cos(MB.yaw) * Math.cos(MB.pit)).multiplyScalar(0.5).add(C.look); } if (Math.abs(camera.fov - C.fov) > 0.01) { camera.fov = C.fov; camera.updateProjectionMatrix(); } }
+defMission({
+  id: 'mb', act: '제작 · 모션 작업대 (테스트)', num: '작업대', title: '모션 작업대', dateText: '제작용', dateShort: '제작용', place: '책상 하나', who: '서한준 이병', whoShort: '서한준', cardAt: 'manual', desc: '손 장면 하나만 느리게, 여러 각도로 돌려 봐요. Space 멈춤, 1~4 속도, 좌우 화살표 한 장면씩, C 카메라, R 처음부터.',
+  env: { sky: [0x03060b, 0x0e141d, 0x141a22], fog: 0x10151c, fogD: 0.0001, hemi: [0x9aa6bc, 0x7a6656, 1.5], sun: [0x8a9cc0, 0], sunDir: [-0.3, 1, -0.5], snow: 0, night: true, exposure: 1.15, viewDist: 60, battle: 0, windSnd: 0.25 },
+  loadout: { weapons: ['rifle'], nades: 0, noFire: true }, bounds: [-3, -3, 3, 3],
+  build() { newWorld(); G.groundAt = () => -0.75; mbStage(); mbSet(0); },
+  phases: [{ setup(S) { S.player(0, 1.2, 0); }, async run(S) {
+    Object.assign(MB, { t: 0, k: 1, run: true, cam: 0 }); P.hideVM = true; const skip = $('skipUI'); skip.style.display = 'none'; const bar = document.createElement('div'); bar.style.cssText = 'position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:60;font:600 15px var(--f-mono);color:#fff;text-shadow:0 1px 3px #000'; document.body.appendChild(bar);
+    const key = (e) => { if (G.paused) return; const n = { Digit1: 1, Digit2: 0.5, Digit3: 0.25, Digit4: 0.1 }[e.code]; if (n) MB.k = n; else if (e.code === 'Space') MB.run = !MB.run; else if (e.code === 'KeyC') MB.cam = (MB.cam + 1) % MB_CAMS.length; else if (e.code === 'KeyR') MB.t = 0; else if (e.code === 'ArrowRight' || e.code === 'ArrowLeft') { MB.run = false; MB.t = clamp(MB.t + (e.code === 'ArrowRight' ? 1 : -1) / 60, 0, MB.clip.dur); } else return; e.preventDefault(); e.stopImmediatePropagation(); };
+    const mouse = (e) => { if (MB.cam === 5) { MB.yaw -= e.movementX * 0.005; MB.pit = clamp(MB.pit + e.movementY * 0.004, 0.05, 1.5); } }; addEventListener('keydown', key, true); addEventListener('mousemove', mouse); G.onLeave = () => { removeEventListener('keydown', key, true); removeEventListener('mousemove', mouse); bar.remove(); skip.style.display = ''; P.hideVM = false; };
+    S.fade(0, 0.4); await S.cut(async () => { G.cut.follow = (dt) => { if (MB.run) { MB.t += dt * MB.k; if (MB.t > MB.clip.dur + 0.6) MB.t = 0; } MB.clip.at(MB.t); mbCam(); const m = MB.clip.marks.filter((q) => q[0] <= MB.t).pop(); setTxt(bar, MB.hide ? '' : `${MB_CAMS[MB.cam][0]} · ${Math.min(MB.t, MB.clip.dur).toFixed(2)}초 · ×${MB.k}${MB.run ? '' : ' 멈춤'} · ${m ? m[1] : ''}`); }; await S.until(() => false); });
+  } }],
+});
+
+/* ---------------- the sound bench (admin mode only): every sound of the game one at a time ----------------
+   What is played is taken down as it comes out of the effects bus, so it can be heard again slower, looked at and set against another one.
+   Keys only: the game holds the mouse. sbList() is the list; add a new sound there as [name, (pos) => play it] (or a loop: { loop }) */
+const SB = { on: false, g: 0, i: 0, k: 1, dist: 0, side: 0, rep: false, takes: {}, ref: null, rec: null, note: '', live: null };
+const SB_SIDE = [['앞', 0], ['오른쪽', Math.PI / 2], ['왼쪽', -Math.PI / 2]], SB_DIST = [0, 5, 15, 40, 80, 150, 300], SB_K = [1, 0.5, 0.25, 0.1];
+function sbList() {
+  const shot = (n, k, w) => [n, (p) => SFX.shot(k, p, w)], air = (n, f) => [n, (p) => { if (!airBlow(f, p || camera.position.clone())) SB.note = '녹음 파일을 못 읽었어요(파일로 바로 연 화면에서는 안 나와요).'; }], fight = (n, f) => [n, () => { if (!fightHit(f)) SB.note = '녹음 파일을 아직 못 읽었어요.'; }], loop = (n, kind, f) => [n, null, { loop: kind, set: f }], song = (n, f) => [n, null, { song: f }], eng = (r, l, s) => (L) => L.eng(r, l, s);
+  return [
+    ['총', [shot('K-34 소총 (나)', 'rifle'), shot('M-27 소총 (미 해병)', 'rifle', 'usrifle'), shot('적 소총', 'enemy'), shot('권총', 'pistol'), shot('저격총', 'sniper'), shot('기관총', 'mg'), shot('중기관총', 'hmg'), shot('소음기 권총', 'sd'), ['먼 총소리', (p) => SFX.farFire(p || camera.position.clone().add(v3(0, 0, -120)), 5)], ['재장전', () => SFX.reload('rifle')], ['총알 스침', () => SFX.crack(0)], ['총알 지나감', () => SFX.whiz(0.4)], ['명중', () => SFX.hit()], ['머리 명중', () => SFX.head()]]],
+    ['포·폭발', [['폭발 (작음)', (p) => SFX.explosion(p, 0.6)], ['폭발 (보통)', (p) => SFX.explosion(p, 1)], ['폭발 (큼)', (p) => SFX.explosion(p, 2)], ['먼 폭발', (p) => SFX.boomFar(p || camera.position.clone().add(v3(0, 0, -250)))], ['포탄 날아옴', (p) => SFX.incoming(p, 1.7)], shot('전차포', 'cannon'), shot('RPG 발사', 'rpg'), shot('로켓', 'rocket'), shot('대공포', 'flak'), ['유탄 발사', (p) => { if (!gunPlay('gl40', p)) SFX.shot('gl', p); }], ['미사일 사출', () => SFX.javPop()], ['미사일 점화', (p) => SFX.jav(p)], ['로켓이 지나감', () => gsRoar(camera.position.clone().add(v3(-60, 20, -80)), camera.position.clone().add(v3(12, 0, 20)), 1.1)], ['함포', (p) => { if (!airBlow('navy-gun', p || camera.position.clone())) SB.note = '녹음 파일을 못 읽었어요.'; }], air('함대 미사일 발사', 'navy-launch'), ['조명탄 발사', (p) => SFX.flareLaunch(p)], ['조명탄 터짐', (p) => SFX.flarePop(p)]]],
+    ['탈것 (반복)', [loop('디젤 공회전 (바퀴)', 'diesel', eng(0.1, 0.1, 0)), loop('디젤 가속 (바퀴)', 'diesel', eng(0.75, 0.95, 12)), loop('전차 공회전', 'diesel-t', eng(0.1, 0.1, 0)), loop('전차 가속', 'diesel-t', eng(0.75, 0.95, 11)), loop('헬기 날개', 'rotor'), loop('오스프리', 'tilt'), loop('엔진 (단순)', 'engine')]],
+    ['항공기 녹음', [air('수송기 엔진', 'roar'), air('수송기 이륙', 'takeoff'), air('미사일 접근', 'inbound'), air('피격', 'hit'), air('불타며 추락', 'fall'), air('건물에 추락', 'crash'), air('공중 폭발', 'blast'), air('함대 미사일 (낮게)', 'navy-hoo'), air('함대 미사일 (열림)', 'navy-hwa')]],
+    ['몸·주먹', [['맞음 (가벼움)', () => { P.hp = 100; SFX.hurt(6); }], ['맞음 (보통)', () => { P.hp = 100; HURTSFX.last.mid = -9; SFX.hurt(18); }], ['맞음 (심함)', () => { P.hp = 100; HURTSFX.last.heavy = -9; SFX.hurt(40); }], ['맞음 (폭발)', () => { P.hp = 100; HURTSFX.last.blast = -9; SFX.hurt(40, true); }], ['심장 소리', () => SFX.heartbeat()], ['귀울림', () => SFX.ring(4)], ['발소리', () => SFX.step(false)], ['눈 위 발소리', () => SFX.step(true)], ['비명', (p) => SFX.scream(p)], ['고함', (p) => SFX.shout(p)], ['함성', (p) => SFX.cheer(p)], ...[['주먹', 'punch0'], ['주먹 2', 'punch3'], ['발차기', 'kick0'], ['내동댕이침', 'slam0'], ['쓰러짐', 'fall0'], ['헛침', 'swish0'], ['붙잡음', 'grab0'], ['신음', 'pain0'], ['힘쓰는 소리', 'effort0'], ['목 졸림', 'choke0']].map(([n, f]) => fight(n, f))]],
+    ['주변·화면', [loop('바람', 'wind'), loop('바다', 'sea'), loop('불', 'fire'), loop('전기 울림', 'hum'), ['사이렌', (p) => { if (!airBlow('base-siren', p || camera.position.clone())) SB.note = '녹음 파일을 못 읽었어요.'; }], ['총알이 벽에', (p) => SFX.impact(p)], ['총알이 쇠에', (p) => SFX.metal(p)], ['안전핀', () => SFX.pin()], ['무전 딸깍', () => SFX.radio()], ['타자', () => SFX.type()], ['목표 갱신', () => SFX.objective()], ['메뉴 이동', () => SFX.uiMove()], ['메뉴 선택', () => SFX.uiOk()]]],
+    ['음악', [song('제목 화면', 'title.mp3'), song('전투 (낮음)', 'combat-low.mp3'), song('전투 (높음)', 'combat-high.mp3'), song('인천 해치', 'm9-hatch.mp3'), song('고성 상륙', 'm9b-landing.mp3'), song('수도 점등', 'm10a-rise.mp3'), song('해빙 돌격', 'm11-charge.mp3'), song('끝 자막', 'credits.mp3')]],
+  ];
+}
+/* what comes out of the effects, taken down: from the first sound to half a second of quiet after it */
+function sbTap() {
+  const c = AU.ctx, n = c.createScriptProcessor(2048, 2, 1), mute = c.createGain(); mute.gain.value = 0; AU.out.connect(n); n.connect(mute); mute.connect(c.destination);
+  n.onaudioprocess = (e) => { const R = SB.rec; if (!R) return; const l = e.inputBuffer.getChannelData(0), r = e.inputBuffer.getChannelData(1); let m = 0; for (let i = 0; i < l.length; i++) m = Math.max(m, Math.abs(l[i]), Math.abs(r[i])); const d = l.length / c.sampleRate; R.t += d;
+    if (!R.on) { if (m > 0.0015) R.on = true; else { if (R.t > 3) sbDone(null); return; } } R.L.push(l.slice()); R.R.push(r.slice()); R.len += d; R.quiet = m < 0.0015 ? R.quiet + d : 0; if (R.quiet > 0.5 || R.len > (R.max || 9)) sbDone(R); };
+  return () => { try { AU.out.disconnect(n); n.disconnect(); mute.disconnect(); } catch (e) {} };
+}
+function sbDone(R) {
+  SB.rec = null; if (SB.live) { SB.live.stop(); SB.live = null; } if (!R) { SB.note = SB.note || '소리가 나지 않았어요(너무 멀거나 작아요).'; return; }
+  const c = AU.ctx, n = R.L.length * 2048, b = c.createBuffer(2, n, c.sampleRate); [R.L, R.R].forEach((Q, ch) => { const d = b.getChannelData(ch); Q.forEach((q, i) => d.set(q, i * 2048)); });
+  const T = SB.takes[R.key] = { name: R.name, b, ...sbMeasure(b) }; SB.shown = T; sbDraw(); if (R.then) R.then(T);
+}
+/* the numbers one compares by: the loudest instant, how loud it feels (the loudest 0.4 s), how long until it has all but gone, how bright */
+function sbMeasure(b) {
+  const x = b.getChannelData(0), y = b.getChannelData(1), sr = b.sampleRate, n = x.length, N = 512, cols = 640, S = new Float32Array(cols * (N / 2)), re = new Float32Array(N), im = new Float32Array(N); let pk = 0, W = Math.round(0.02 * sr), E = []; for (let i = 0; i < n; i += W) { let s = 0; for (let k = i; k < Math.min(n, i + W); k++) { s += (x[k] * x[k] + y[k] * y[k]) / 2; pk = Math.max(pk, Math.abs(x[k]), Math.abs(y[k])); } E.push(s / W); }
+  let loud = 0; for (let i = 0; i < E.length; i++) { let s = 0; for (let k = 0; k < 20; k++) s += E[i + k] || 0; loud = Math.max(loud, s / 20); } const top = Math.max(...E); let end = 0; E.forEach((e, i) => { if (e > top * 1e-4) end = i + 1; }); let num = 0, den = 0;
+  for (let q = 0; q < cols; q++) { const o = Math.floor(q / cols * Math.max(0, n - N)); for (let i = 0; i < N; i++) { re[i] = (x[o + i] + y[o + i]) / 2 * (0.5 - 0.5 * Math.cos(TAU * i / N)); im[i] = 0; } sbFft(re, im); for (let k = 0; k < N / 2; k++) { const p = re[k] * re[k] + im[k] * im[k]; S[q * (N / 2) + k] = p; num += p * k * sr / N; den += p; } }
+  const dB = (v) => 20 * Math.log10(Math.max(1e-5, v)); return { peak: dB(pk), loud: dB(Math.sqrt(loud)), dur: end * 0.02, mid: num / (den || 1), S, cols, bins: N / 2 };
+}
+function sbFft(re, im) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; } } for (let l = 2; l <= n; l <<= 1) { const a = -TAU / l; for (let i = 0; i < n; i += l) for (let k = 0; k < l / 2; k++) { const c = Math.cos(a * k), s = Math.sin(a * k), p = i + k, q = p + l / 2, x = re[q] * c - im[q] * s, y = re[q] * s + im[q] * c; re[q] = re[p] - x; im[q] = im[p] - y; re[p] += x; im[p] += y; } } }
+/* top: the wave; below: which pitches it is made of, low at the bottom; the held one is drawn beside it */
+function sbDraw() {
+  const cv = SB.cv; if (!cv) return; const g = cv.getContext('2d'), w = cv.width, h = cv.height; g.fillStyle = '#0b0e11'; g.fillRect(0, 0, w, h); const L = [SB.ref && SB.ref !== SB.shown ? SB.ref : null, SB.shown].filter(Boolean); if (!L.length) return; const cw = w / L.length;
+  L.forEach((T, j) => { const x0 = j * cw, W = cw - 14, d = T.b.getChannelData(0), n = d.length; g.strokeStyle = T === SB.ref ? '#e0b45a' : '#7fc4e8'; g.beginPath(); for (let x = 0; x < W; x++) { let a = 0, b = 0; const s = Math.floor(x / W * n), e = Math.floor((x + 1) / W * n), st = Math.max(1, (e - s) >> 6); for (let i = s; i < e; i += st) { a = Math.min(a, d[i]); b = Math.max(b, d[i]); } g.moveTo(x0 + x + 0.5, 92 - b * 84); g.lineTo(x0 + x + 0.5, 92 - a * 84 + 1); } g.stroke();
+    const H = h - 230, im = g.createImageData(Math.floor(W), H), sr = T.b.sampleRate; let mx = 1e-12; for (const v of T.S) if (v > mx) mx = v; for (let y = 0; y < H; y++) { const f = 40 * Math.pow(400, 1 - y / H), k = Math.min(T.bins - 1, Math.max(0, Math.round(f * T.bins * 2 / sr))); for (let x = 0; x < im.width; x++) { const v = clamp(1 + Math.log10(T.S[Math.floor(x / im.width * T.cols) * T.bins + k] / mx + 1e-9) / 6.5, 0, 1), o = (y * im.width + x) * 4; im.data[o] = 255 * Math.min(1, v * v * 1.7); im.data[o + 1] = 255 * v * v * v; im.data[o + 2] = 90 * v + 120 * Math.max(0, v - 0.8); im.data[o + 3] = 255; } } g.putImageData(im, x0, 196);
+    g.font = '15px "Noto Sans KR",sans-serif'; g.fillStyle = 'rgba(255,255,255,.55)'; for (const f of [100, 1000, 8000]) { const y = 196 + H * (1 - Math.log(f / 40) / Math.log(400)); g.fillText(f >= 1000 ? f / 1000 + 'kHz' : f + 'Hz', x0 + 4, y); g.fillRect(x0, y + 2, W, 0.6); } g.fillText(`${(n / sr).toFixed(1)}초`, x0 + W - 42, h - 14); });
+}
+const sbItem = () => SB.list[SB.g][1][SB.i], sbKey = () => `${SB.g}.${SB.i}.${SB.dist}.${SB.side}`;
+function sbPos() { if (!SB_DIST[SB.dist]) return null; const a = SB_SIDE[SB.side][1] - camera.rotation.y; return camera.position.clone().add(v3(Math.sin(a), 0, -Math.cos(a)).multiplyScalar(SB_DIST[SB.dist])); }
+function sbStop() { SB.rec = null; if (SB.live) { SB.live.stop(); SB.live = null; } if (SB.play) { SB.play.onended = null; try { SB.play.stop(); } catch (e) {} SB.play = null; } for (const L of [...(AU.loops || [])]) L.stop(); if (SB.song) { stopMusic(0.1); SB.song = null; } }
+/* a take again, at any speed: straight to the speakers, past the tap */
+function sbAgain(T, k, then) { const s = AU.ctx.createBufferSource(); s.buffer = T.b; s.playbackRate.value = k; s.connect(AU.hold); s.start(); SB.play = s; s.onended = () => { if (SB.play !== s) return; SB.play = null; if (then) then(); }; }
+function sbPlay() {
+  const it = sbItem(), o = it[2] || {}; SB.note = ''; if (o.song) { const was = SB.song; sbStop(); if (was !== o.song) { SB.song = o.song; playMusic(o.song); SB.note = '음악은 다시 누르면 멈춰요. 느리게 듣기와 비교는 효과음만 돼요.'; } return; }
+  sbStop(); const T = SB.takes[sbKey()], k = SB_K[SB.k - 1], again = (Q) => { SB.shown = Q; sbDraw(); sbAgain(Q, k, () => { if (SB.rep) sbPlay(); }); }; if (k < 1 && T) { again(T); return; }
+  SB.rec = { key: sbKey(), name: it[0], L: [], R: [], t: 0, len: 0, quiet: 0, on: false, max: o.loop ? 4 : 9, then: (Q) => { if (k < 1) again(Q); else if (SB.rep) sbPlay(); } };
+  if (o.loop) { const L = SB.live = makeLoop(o.loop), sp = spatial(sbPos(), 40); if (o.set) o.set(L); L.set(0.7 * sp.g, sp.pan); if (o.loop === 'wind') L.set(0.35 * sp.g, sp.pan); } else it[1](sbPos());
+}
+function sbView() {
+  const E = SB.el, T = SB.takes[sbKey()], num = (Q) => (Q ? `가장 큰 순간 <b>${Q.peak.toFixed(1)}dB</b> · 느껴지는 크기 <b>${Q.loud.toFixed(1)}dB</b> · 길이 <b>${Q.dur.toFixed(2)}초</b> · 밝기 <b>${Math.round(Q.mid)}Hz</b>` : '아직 안 틀었어요');
+  E.querySelector('.g').innerHTML = SB.list.map((q, i) => `<span class="${i === SB.g ? 'on' : ''}">${q[0]}</span>`).join(''); E.querySelector('.l').innerHTML = SB.list[SB.g][1].map((q, i) => `<div class="${i === SB.i ? 'on' : ''}">${q[0]}</div>`).join(''); const on = E.querySelector('.l .on'); if (on) on.scrollIntoView({ block: 'nearest' });
+  E.querySelector('.n').innerHTML = `<h2>${sbItem()[0]}</h2><p>속도 <b>×${SB_K[SB.k - 1]}</b> · 거리 <b>${SB_DIST[SB.dist] || '바로 옆'}${SB_DIST[SB.dist] ? 'm' : ''}</b> · 방향 <b>${SB_SIDE[SB.side][0]}</b> · 되풀이 <b>${SB.rep ? '켜짐' : '꺼짐'}</b></p><p>${num(T)}</p>${SB.ref ? `<p class="r">비교용: ${SB.ref.name} · ${num(SB.ref)}</p>` : ''}<p class="r">${SB.note}</p>`;
+}
+defMission({
+  id: 'sb', act: '제작 · 소리 작업대 (테스트)', num: '작업대', title: '소리 작업대', dateText: '제작용', dateShort: '제작용', place: '소리 목록', who: '서한준 이병', whoShort: '서한준', cardAt: 'manual', desc: '게임의 소리를 하나씩 틀어 봐요. 느리게 듣고, 거리와 방향을 바꾸고, 두 소리를 비교해요.',
+  env: { sky: [0, 0, 0], fog: 0, fogD: 0.0001, hemi: [0x808080, 0x404040, 0.5], sun: [0xffffff, 0], sunDir: [0, 1, 0], snow: 0, viewDist: 30, battle: 0, windSnd: 0 }, loadout: { weapons: ['rifle'], nades: 0, noFire: true }, bounds: [-3, -3, 3, 3],
+  build() { newWorld(); G.groundAt = () => 0; airSfxLoad([...AIR_PARTS, 'base-siren', 'fight-hits']); },
+  phases: [{ setup(S) { S.player(0, 0, 0); }, async run(S) {
+    Object.assign(SB, { on: true, list: sbList(), g: 0, i: 0, k: 1, dist: 0, side: 0, rep: false, takes: {}, ref: null, shown: null, note: '' }); P.hideVM = true; G.truce = G.token;
+    const el = SB.el = document.createElement('div'); el.id = 'sbench'; el.innerHTML = `<style>#sbench{position:fixed;inset:0;z-index:55;background:#14181c;color:#dfe5ea;font:16px/1.6 var(--f-body);padding:2.2rem 3rem;display:grid;grid-template:auto 1fr auto/17rem 1fr;gap:1rem 2rem}#sbench .g{grid-column:1/3;display:flex;gap:.4rem;font-size:1.05rem}#sbench .g span{padding:.25rem .9rem;opacity:.55}#sbench .g .on{opacity:1;background:#2c3740}#sbench .l{overflow:hidden;min-height:0}#sbench .l div{padding:.2rem .8rem;opacity:.75}#sbench .l .on{opacity:1;background:#e0b45a;color:#14181c;font-weight:700}#sbench h2{font-size:1.7rem;margin:0}#sbench p{margin:.15rem 0}#sbench .r{color:#e0b45a;min-height:1.6em}#sbench .v{min-height:0;display:flex;flex-direction:column;gap:.8rem}#sbench canvas{width:100%;flex:1;min-height:0}#sbench .h{grid-column:1/3;opacity:.7;font-size:.95rem}#sbench kbd{margin-left:.9rem}</style><div class="g"></div><div class="l"></div><div class="v"><div class="n"></div><canvas width="1280" height="560"></canvas></div><div class="h"><kbd>↑↓</kbd> 소리 <kbd>←→</kbd> 종류 <kbd>Space</kbd> 듣기 <kbd>1~4</kbd> 속도 <kbd>Q E</kbd> 거리 <kbd>A</kbd> 방향 <kbd>L</kbd> 되풀이 <kbd>B</kbd> 비교용으로 잡기 <kbd>V</kbd> 번갈아 듣기 <kbd>X</kbd> 멈춤</div>`; document.body.appendChild(el);
+    SB.cv = el.querySelector('canvas'); SB.cv.getContext('2d', { willReadFrequently: true }); const untap = AU.ctx ? sbTap() : () => {}; sbView(); sbDraw();
+    const key = (e) => { if (G.paused || e.ctrlKey) return; const c = e.code, N = SB.list[SB.g][1].length, move = () => { SB.note = ''; const T = SB.takes[sbKey()]; if (T) { SB.shown = T; sbDraw(); } };
+      if (c === 'ArrowUp' || c === 'ArrowDown') { SB.i = (SB.i + (c === 'ArrowDown' ? 1 : N - 1)) % N; move(); } else if (c === 'ArrowLeft' || c === 'ArrowRight') { SB.g = (SB.g + (c === 'ArrowRight' ? 1 : SB.list.length - 1)) % SB.list.length; SB.i = 0; move(); }
+      else if (c === 'Space' || c === 'Enter') { if (!e.repeat) sbPlay(); } else if (/^Digit[1-4]$/.test(c)) SB.k = +c[5]; else if (c === 'KeyQ' || c === 'KeyE') SB.dist = clamp(SB.dist + (c === 'KeyE' ? 1 : -1), 0, SB_DIST.length - 1); else if (c === 'KeyA') SB.side = (SB.side + 1) % 3; else if (c === 'KeyL') SB.rep = !SB.rep; else if (c === 'KeyX') { SB.rep = false; sbStop(); }
+      else if (c === 'KeyB') { if (SB.shown) { SB.ref = SB.shown; sbDraw(); } else SB.note = '먼저 소리를 한 번 틀어 주세요.'; } else if (c === 'KeyV') { const a = SB.ref, b = SB.takes[sbKey()], k = SB_K[SB.k - 1]; if (a && b) { sbStop(); sbAgain(a, k, () => sbAgain(b, k)); } else SB.note = 'B로 비교용을 잡고, 다른 소리를 한 번 튼 다음 눌러 주세요.'; } else return;
+      e.preventDefault(); e.stopImmediatePropagation(); sbView(); };
+    addEventListener('keydown', key, true); G.onLeave = () => { removeEventListener('keydown', key, true); sbStop(); untap(); el.remove(); SB.on = false; SB.takes = {}; SB.cv = SB.el = SB.shown = SB.ref = null; P.hideVM = false; };
+    let was = null; S.every(0.1, () => { const st = SB.shown + SB.note + (SB.rec ? 1 : 0) + Object.keys(SB.takes).length; if (st !== was) { was = st; sbView(); } }); S.fade(0, 0.3); await S.until(() => false);
+  } }],
+});
+
 /* ---------------- workshop (developer only) ----------------
    Ctrl + O + P toggles admin mode in any mission or the title screen (nothing on screen advertises it); in admin mode F2 opens the workshop:
    - 모델: every vehicle / aircraft / ship / soldier model, part by part — move, turn, scale, recolour, hide
@@ -36362,7 +36678,7 @@ function wsUp(e) {
 
 /* ---- keys: the workshop takes the keyboard while it is open ---- */
 addEventListener('keydown', (e) => {
-  if (e.ctrlKey && (e.code === 'KeyO' || e.code === 'KeyP')) { e.preventDefault(); if ((e.code === 'KeyP' && K.KeyO) || (e.code === 'KeyO' && K.KeyP)) { G.admin = !G.admin; toast(G.admin ? '관리자 모드 · F2 작업실' : '관리자 모드 해제'); if (!G.admin && WS.open) wsClose(); } return; }
+  if (e.ctrlKey && (e.code === 'KeyO' || e.code === 'KeyP')) { e.preventDefault(); if ((e.code === 'KeyP' && K.KeyO) || (e.code === 'KeyO' && K.KeyP)) { G.admin = !G.admin; toast(G.admin ? '관리자 모드 · F2 작업실' : '관리자 모드 해제'); buildCampaignList(); if (G.mode === 'done') $('btnNext').hidden = !offered(MISSIONS[G.missionIdx + 1]); if (!G.admin && WS.open) wsClose(); } return; }
   if (e.code === 'F2' && G.admin) { e.preventDefault(); e.stopImmediatePropagation(); if (WS.open) wsClose(); else wsOpen(); return; }
   if (!WS.open) return;
   e.stopImmediatePropagation();
