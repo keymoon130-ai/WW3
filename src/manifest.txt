@@ -193,5 +193,11 @@ missions/act3/m9h-heli.js
 missions/act3/m9h-wreck.js
 missions/bench/bench.js
 missions/bench/sound.js
+missions/act1/z-land.js
+missions/act1/z-post.js
+missions/act1/z-ramen.js
+missions/act1/z-out.js
+missions/act1/z-run.js
+missions/act1/z.js
 game/14-workshop.js
 boot.js

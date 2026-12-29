@@ -119,7 +119,7 @@ const SOLT = {}, SOLK = ['hips', 'legL', 'legR', 'kneeL', 'kneeR', 'torso', 'hea
 function makeSoldierMesh(styleName, o = {}) {
   const fc = o.face || randomFace(faceKind(styleName, o.civ)); o = Object.assign({}, o, { face: fc }); if (!o.skin && fc.tone) o.skin = FTONE[fc.tone];
   if (G.wsNoMerge) return buildSoldierMesh(styleName, o);
-  const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || '', o.ak ? 1 : 0, o.look || '', o.bare ? 1 : 0].join('|'); let t = SOLT[key];
+  const key = [styleName, o.civ || '', o.heavy ? 1 : 0, o.unarmed ? 1 : 0, o.armband ? 1 : 0, o.skin || '', o.ak ? 1 : 0, o.look || '', o.bare ? 1 : 0, o.nopack ? 1 : 0].join('|'); let t = SOLT[key];
   if (!t || t.tok !== G.token) { const m0 = buildSoldierMesh(styleName, Object.assign({}, o, { _tpl: true })); for (const k of SOLK) if (m0[k]) m0[k].userData.sk = k;
     solSkin(m0); for (const c of m0.det) c.userData.solDet = true;
     /* the smallest parts (buckles, grip, chin strap: under 7 cm) cast no shadow of their own: it falls inside the body's, a draw each in the shadow pass for nothing */
