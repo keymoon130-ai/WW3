@@ -211,6 +211,7 @@ missions/act3/m9h-heli.js
 missions/act3/m9h-wreck.js
 missions/act2/al-world.js
 missions/act2/al-hand.js
+missions/act2/al-fight.js
 missions/act2/al.js
 missions/bench/bench.js
 missions/bench/sound.js

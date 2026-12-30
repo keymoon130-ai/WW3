@@ -138,6 +138,10 @@ function awBuild() {
   K.done(); awWires(root);
   return root;
 }
+/* the piece of the yard wall one of them comes through (x -88 .. -80), and what it breaks into */
+function awBreak() { const g = new THREE.Group(), n = G.colliders.length, K = awKit(g, true); G.world.add(g); K.at(-88, -11.2, 0); awWall(K, 8); K.done(); const b = boxGeo(1, 1, 1, 2).clone(); b.setAttribute('color', new THREE.BufferAttribute(new Float32Array(b.attributes.position.count * 3).fill(1), 3)); const I = new THREE.InstancedMesh(b, awMats().wall, 90); I.frustumCulled = false; I.castShadow = I.receiveShadow = true; I.userData.nomerge = I.userData.noMerge = true; const M = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < 90; i++) I.setMatrixAt(i, M); G.world.add(I); AW.brk = { g, cols: G.colliders.slice(n), bits: I, gone: false }; }
+/* where he may stand while the post is held */
+const awPost = (x, z) => Math.hypot(Math.max(-62.75 - x, 0, x + 57), Math.max(-9 - z, 0, z + 0.2));
 /* concertina wire from a to b: tanks go over it, a man does not */
 function awCoil(K, x0, z0, x1, z1) { const m = awMats(), L = Math.hypot(x1 - x0, z1 - z0), n = Math.floor(L / 0.34), g = vg('awCoilG', () => new THREE.TorusGeometry(0.46, 0.012, 4, 16)); K.at(); for (let i = 0; i <= n; i++) { const k = i / n; K.geo(m.wire, g, lerp(x0, x1, k), 0.46, lerp(z0, z1, k), 0, Math.atan2(x1 - x0, z1 - z0) + (i % 2 ? 0.42 : -0.42)); } K.col((x0 + x1) / 2, (z0 + z1) / 2, Math.max(0.7, Math.abs(x1 - x0)), Math.max(0.7, Math.abs(z1 - z0)), 0, 1.5); }
 function awWest({ K, R, m, hut, wall, blk, at, X, H }) {
@@ -145,16 +149,17 @@ function awWest({ K, R, m, hut, wall, blk, at, X, H }) {
   /* the street to the west */
   N(-121, 20, 0, { ruin: 1 }); N(-142, 20, 1); N(-163, 20, 2); N(-185, 20, 0); S(-95, 19, 1); S(-116, 20, 0, { ruin: 1 }); S(-137.4, 20, 2); S(-159, 20, 1); S(-181, 20, 0);
   /* the yard at the corner, whose wall one of them comes through, and the lane beside it (x -101 .. -95) */
-  wall(-94.9, -11.2, 18.9, 0); wall(-95, -11.3, 26, H); wall(-76, -11.3, 22, H); hut(-93, -22, 13, 0); hut(-120, -20.4, 15, 0, { d: 5 }); wall(-104.8, -20.6, 3.8, 0, { block: 1 }); wall(-101, -20.6, 24, H, { block: 1 }); at(); awCoal(K, -80, -15, 1.3); awSacks(K, R, -91, -13, 5);
+  wall(-94.9, -11.2, 6.9, 0); wall(-80, -11.2, 4, 0); awBreak(); wall(-95, -11.3, 26, H); wall(-76, -11.3, 22, H); hut(-94.2, -22, 7.4, 0); hut(-120, -20.4, 15, 0, { d: 5 }); wall(-104.8, -20.6, 3.8, 0, { block: 1 }); wall(-101, -20.6, 24, H, { block: 1 }); at(); awCoal(K, -92, -19, 1.3); awSacks(K, R, -91, -13, 5);
   /* the cross road, north and south */
   hut(-76, -35, 13, H); hut(-76, -49.5, 13, H, { green: 1 }); blk(-76, -64, 22, H, { k: 1 }); blk(-76, -88, 22, H, { k: 0 }); hut(-64, -47, 12.6, -H); blk(-64, -70, 21, -H, { k: 2 }); blk(-64, -94, 22, -H, { k: 0 }); blk(-81, -112, 22, 0, { k: 1 });
   blk(-76, 31, 20, H, { k: 2 }); blk(-64, 10.6, 20, -H, { k: 0 }); hut(-76, 45, 13, H); hut(-64, 33, 14, -H); blk(-58, 58, 24, X, { k: 1 }); blk(-124, 40, 22, 0, { k: 1 });
   /* what we hold: sandbags across the street, the wire behind us and to the south */
-  for (const [x, z, len, rows, ry] of [[-63.4, -7.9, 3.0, 5, H], [-63.4, -1.4, 3.2, 5, H], [-62.2, -9.3, 2.2, 5, 0], [-65.6, -4.4, 1.9, 4, H]]) { gcBags(K.root || G.world, x, 0, z, len, rows, ry); at(); K.col(x, z, ry ? 0.8 : len, ry ? len : 0.8, 0, rows * 0.21); G.covers.push(v3(x + 1, 0, z)); }
+  for (const [x, z, len, rows, ry] of [[-63.4, -7.9, 3.0, 5, H], [-63.4, -1.4, 3.2, 5, H], [-62.2, -9.3, 2.2, 5, 0]]) { gcBags(K.root || G.world, x, 0, z, len, rows, ry); at(); K.col(x, z, ry ? 0.8 : len, ry ? len : 0.8, 0, rows * 0.21); G.covers.push(v3(x + 1, 0, z)); }
+  { const g = new THREE.Group(); (K.root || G.world).add(g); gcBags(g, -65.6, 0, -4.4, 1.9, 4, H); g.traverse((q) => { q.userData.nomerge = q.userData.noMerge = true; }); const n = G.colliders.length; at(); K.col(-65.6, -4.4, 0.8, 1.9, 0, 0.84); AW.front = { g, col: G.colliders[n], gone: false }; }
   awCoil(K, -47, -9.4, -47, 0.3); awCoil(K, -74.8, 8, -65.2, 8); awCoil(K, -74.8, 9.1, -65.2, 9.1);
   /* a burnt lorry and cars in the west street: something for them to come round */
-  carProp(-86, -8.8, 1.5, 0x777777, true, true); carProp(-108, -0.75, 1.62, 0x4a5560, true); truckProp(-128, -9.1, 1.5708, 0x4d5340, true); carProp(-73.6, -36, 0.1, 0x6a2a2a, true); carProp(-66.2, 4.6, 0.1, 0x2a3a5a);
-  bareTree(-61.4, 1.6 - 11.9, 0.9); bareTree(-90, -14, 1.1); bareTree(-79.5, -25, 1.2);
+  carProp(-92.6, -8.8, 1.5, 0x777777, true, true); carProp(-108, -0.75, 1.62, 0x4a5560, true); truckProp(-128, -9.1, 1.5708, 0x4d5340, true); carProp(-73.6, -36, 0.1, 0x6a2a2a, true); carProp(-66.2, 4.6, 0.1, 0x2a3a5a);
+  bareTree(-61.4, 1.6 - 11.9, 0.9); bareTree(-90, -14, 1.1); bareTree(-77.6, -29, 1.0);
 }
 function awMarket({ K, R, m, wall, blk, at, X, H }) {
   /* the gate and the way in */
