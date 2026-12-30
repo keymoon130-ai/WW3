@@ -25,13 +25,23 @@ function wfLamps(inside) { if (!inside) for (const L of WF.lights) L.hl = hostLa
 function wfFollow(S, text) { S.obj(text); const w = WF.mates.lopez; const h = S.every(0.1, () => { if (!WF) return true; G.objPos = w.a.pos.clone().add(v3(0, w.prone ? 0.9 : 1.7, 0)); }); return () => { S.stop(h); G.objPos = null; }; }
 const wfNear = (w, d) => Math.hypot(P.pos.x - w.a.pos.x, P.pos.z - w.a.pos.z) < d;
 
+/* the first thing we see: 회령 burning beyond the hills, with the naked eye and without a word. Then the tubes come down and we turn to the works */
+async function wfRedSky(S, lo, re) {
+  const Y = -1.02, dx = -Math.sin(Y), dz = -Math.cos(Y), old = { c: skyMat.uniforms.glowCol.value.clone(), d: skyMat.uniforms.glowDir.value.clone(), v: G.env.viewDist, f: scene.fog.density }, gl = [], e = P.eyePos.clone(); P.pitch = 0.06; P.yaw = Y; lo.yaw = Y - 0.1; re.yaw = Y + 0.12; skyMat.uniforms.glowDir.value.set(dx, 0.02, dz).normalize(); let on = true, t = 0;
+  for (const [a, y, w, c] of [[0, 26, 300, 0xb02a0c], [-0.26, 24, 150, 0xc84014], [0.28, 26, 170, 0xb83410], [0.07, 24, 70, 0xffa050], [-0.4, 24, 60, 0xe05a20], [-0.13, 24, 44, 0xffb468]]) { const g = glow(e.x + Math.sin(-(Y + a)) * 420, e.y + y, e.z - Math.cos(Y + a) * 420, c, w); g.userData.w = w; gl.push(g); }
+  G.updaters.push((dt) => { if (!on || G.mode !== 'play') { for (const g of gl) G.world.remove(g); skyMat.uniforms.glowCol.value.copy(old.c); skyMat.uniforms.glowDir.value.copy(old.d); return true; } t += dt; const f = 0.86 + 0.1 * moNoise(t * 1.3, 3) + 0.06 * moNoise(t * 5, 8); skyMat.uniforms.glowCol.value.setRGB(0.34 * f, 0.062 * f, 0.014 * f); gl.forEach((g, i) => { const k = g.userData.w * (0.88 + 0.16 * moNoise(t * (1 + i * 0.4), i)); g.scale.set(k * 2.1, k * 0.5, 1); }); });
+  for (const [s, k] of [[1.1, 0.5], [2.3, 0.7], [3.0, 0.4], [4.4, 0.6]]) S.later(s, () => { const a = Y + rand(-0.3, 0.3); SFX.explosion(e.clone().add(v3(-Math.sin(a) * 120, 8, -Math.cos(a) * 120)), k); }); await S.wait(4.6);
+  SFX.click(); await S.fade(1, 0.16); on = false; S.nvg(true); P.pitch = -0.1; P.yaw = -0.34; lo.yaw = 0; re.yaw = -0.1; re.head = -0.25; await S.wait(0.12); S.fade(0, 0.35); await S.tween(1.1, (k) => { P.yaw = lerp(-0.34, -0.12, smooth(k)); }); await S.wait(0.7);
+}
+
 defMission({
   id: 'm4', act: '1막 · 국경 붕괴', num: '미션 2', title: '늑대의 이름', stealth: true, allyStyle: 'usmc', foe: 'ru', noChatter: true,
   dateText: '2032년 1월 5일 02:10', dateShort: '2032.01.05', place: '무산 인근 · 적 전방 지휘소 (폐공장)', placeShort: '적 전방 지휘소', who: '에단 콜 하사 · 미 해병대 선발대', whoShort: '에단 콜',
+  warm(W) { W.mat(wfWetMat()); },
   env: Object.assign({}, ENV.nightSnow, { snow: 1.5, wind: 6, stars: false, exposure: 1.1, viewDist: 28, fogD: 0.0072, fog: 0x141a23, hemi: [0x6b7c9c, 0x232a36, 0.62], sun: [0x8494b8, 0.34], windSnd: 0.9 }),
   loadout: { weapons: ['usrifleSD', 'pistol'], nades: 2 }, bounds: [-90, -178, 90, 172], nades: false,
   build(S) {
-    buildFactory(); ghSelf(); if (G.phaseI < 1) airSfxLoad(['base-siren']); if (G.phaseI < 4) wfSet(S);
+    buildFactory(); ghSelf(); musicLoad('combat-high.mp3'); airSfxLoad(['base-siren']); if (G.phaseI < 4) wfSet(S);
     for (const p of [[[-20, -58], [30, -58]], [[56, -28], [56, -46]]]) enemy(p[0][0], p[0][1], { patrol: p, tag: 'g', view: 20 }).o.old = true;
     if (G.phaseI > 3) { const c = [23, -34]; for (const [key, name, dx, dz, kind] of [['lopez', WF_LO, 0.4, 0.9], ['reyes', WF_RE, -0.5, -0.4, 'heavy']]) { const a = ally(c[0] + dx, c[1] + dz, { hero: true, style: 'usmc', kind }); a.name = name; ghWear(a.m); S.sq[key] = a; } }
     S.paper = wfPaper(); wfChReady(S.paper.map); WFM.hosts = []; WFO.bmps = null;
@@ -44,13 +54,13 @@ defMission({
       /* the ridge, the gully, the snow under the searchlights, the hole in the wire */
       setup(S) { S.player(S.wfAt[0], S.wfAt[1], 0); WF.flat = true; WF.prone = P.prone = 1; P.noSprint = true; wfLamps(); },
       async run(S) {
-        const lo = WF.mates.lopez, re = WF.mates.reyes; S.nvg(true); let un;
+        const lo = WF.mates.lopez, re = WF.mates.reyes; if (S.cpGet()) S.nvg(true); let un;
         if (!S.cpGet()) {
-          P.locked = true; P.pitch = -0.1; P.yaw = -0.12; lo.yaw = 0; re.yaw = -0.1; re.head = -0.25; await S.wait(2.4);
+          P.locked = true; await wfRedSky(S, lo, re);
           lo.look = () => P.eyePos; await S.say(WF_LO, '무산 폐공장. 러시아군이 전방 지휘소로 쓰고 있다.', { dur: 3 });
           await S.say(WF_LO, '저기 주인이 누군지, 다음엔 어디로 가는지. 오늘 밤 그걸 들고 나온다.', { dur: 3.4 });
-          re.look = () => lo.a.pos.clone().add(v3(0, 0.5, 0)); await S.say(WF_RE, '한국군 정찰대가 두 번 실패한 곳을, 셋이서요?', { dur: 2.8 });
-          await S.say(WF_RE, '이 누더기만 믿고요?', { dur: 1.8 }); await S.say(WF_LO, '길리슈트가 너를 덤불로 만들어 준다. 가만있을 때만. 움직이면 그냥 표적이야.', { dur: 3.6 });
+          re.look = () => lo.a.pos.clone().add(v3(0, 0.5, 0)); await S.say(WF_RE, '한국군 정찰대가 두 번 실패한 곳을, 셋이서 말입니까?', { dur: 2.8 });
+          await S.say(WF_RE, '이 누더기만 믿고 말입니까?', { dur: 1.8 }); await S.say(WF_LO, '길리슈트가 너를 덤불로 만들어 준다. 가만있을 때만. 움직이면 그냥 표적이야.', { dur: 3.6 });
           await S.say(WF_LO, '셋이라서 되는 거야. 여기서부터 말은 없다. 내 손만 봐.', { dur: 3 }); re.look = null; lo.look = null;
           await wfSig(lo, 'point', '탐조등 하나. 지나간 다음에만 움직인다.', { at: [WFM.towers[0][0], 9, WFM.towers[0][1]], dur: 2.4 }); await wfSig(lo, 'point', '저쪽. 철조망에 구멍.', { at: [-14, 1, 58], dur: 2.4 }); await wfSig(lo, 'wait', '기다려…', { dur: 2 });
           await S.until(() => WF.lights.every((L) => !op0(L) || L.c.z < 104)); await wfSig(lo, 'go', '가자.', { dur: 1.1 });
@@ -143,7 +153,7 @@ defMission({
         if (alive(H.off)) { S.later(3.2, () => WF && alive(H.off) && !WF.busy && subtitle(WF_RU, '…소령님까지. 다음은 누군데.', 2.6)); S.obj('사무실에 남은 병사 처리'); const mk = S.every(0.1, () => { if (!WF || !alive(H.off) || WF.busy) return true; G.objPos = H.off.a.pos.clone().add(v3(0, 1, 0)); }); S.hint('등 뒤로 다가가면 <kbd>F</kbd> 제압이 떠요 · 소음기로 쏴도 돼요', 6); const t0 = G.time; await S.until(() => !alive(H.off) || (!re.path && G.time - t0 > 26)); if (alive(H.off) && !WF.busy) { await wfGo(re, [[20.9, -34.2]], { wait: 99 }); if (alive(H.off) && !WF.busy) wfShoot(re, H.off); } await S.until(() => !WF.busy); S.stop(mk); G.objPos = null; S.obj(''); await S.wait(0.5); }
         wfGo(lo, [[20.8, -34.1, { sp: 2 }], [22.6, -33.4], [25.2, -33.0]], { wait: 99 }).then(() => { lo.yaw = wfDir(1.6, -3.2); lo.stand = true; }); S.later(1.5, () => WF && wfGo(re, [[20.8, -34.1, { sp: 2 }], [22.6, -33.2]], { wait: 99 }).then(() => { re.yaw = Math.PI / 2; }));
         const [dx, dz] = WFM.docs, at = v3(dx, G.groundAt(dx, dz) + 0.95, dz); S.obj('책상 위의 문서 확인', at); await S.use(at, '문서 펼쳐 보기', 2.6); S.obj(''); const nv = G.nvg; G.nvg = false; P.locked = true; P.noFire = true; S.paper.raise(); await S.wait(2.6);
-        await S.say(WF_LO, '볼코프... 러시아 대령 아닌가? 어쩌다가 이놈이 전쟁을 일으킨 거야?', { dur: 4 }); await S.say(WF_RE, '방금 그놈입니다. 그리고 아래요. …목표가 서울입니다.', { dur: 3.2 }); await S.say(WF_LO, '열흘 안에. 한국군한테 넘겨야 한다. 콜, 챙겨.', { dur: 2.8 });
+        await S.say(WF_LO, '볼코프... 러시아 대령 아닌가? 어쩌다가 이놈이 전쟁을 일으킨 거야?', { dur: 4 }); await S.say(WF_RE, '방금 그놈입니다. 그리고 여기 아래. …목표가 서울입니다.', { dur: 3.2 }); await S.say(WF_LO, '열흘 안에. 한국군한테 넘겨야 한다. 콜, 챙겨.', { dur: 2.8 });
         S.hint('<kbd>F</kbd> 문서 접어 넣기', 12); const t0 = G.time; K.KeyF = false; await S.until(() => K.KeyF || G.testMode || G.time - t0 > 12); S.paper.lower(); await S.wait(0.9); G.nvg = nv; P.locked = false; P.noFire = false; await S.say(WF_RU, '(통신병 무전기) 마당, 마당 응답해. …순찰이 왜 대답이 없어?', { dur: 2.8 }); await S.say(WF_LO, '시체를 찾았군. 나간다.', { dur: 1.8 });
       },
     },

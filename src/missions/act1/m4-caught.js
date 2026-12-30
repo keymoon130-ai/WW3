@@ -98,7 +98,7 @@ async function wfBust(g, L, how) {
 }
 function wfBustEnd(E) { document.body.classList.remove('caught'); duckSfx(1, 0.3); if (WF) WF.deaf = false; hud.hint.classList.remove('on'); G.lookAt = null; G.rideRoll = 0; { const q = hud.white; q.style.transition = 'opacity .5s'; q.style.opacity = 0; } if (E.v) E.v.stop(0.4); E.S.fail(WF && WF.failLine || '발각됐습니다.'); }
 const wfBlack = (sec) => { const f = $('fade'); f.style.transition = `opacity ${sec}s`; f.style.opacity = 1; };
-function wfWail(E) { const w = WF; const at = v3(20, 12, -36), v = E.v = airVoice('base-siren', { ref: 60, wet: 0.4, gain: 0.9 }); if (v) G.updaters.push(() => { if (v.dead) return true; if (WF !== w || G.mode === 'menu') { v.stop(0.2); return true; } v.at(at); }); else if (AU.ctx) for (let t = 0; t < 6; t += 3) tone({ t, dur: 3, f: 300, f2: 450, type: 'triangle', gain: 0.1, att: 0.5, wet: 0.6 }); }
+function wfWail(E) { const w = WF; const at = v3(20, 12, -36), v = E.v = airVoice('base-siren', { ref: 170, wet: 0.35, gain: 0.8 }); /* as 잠룡's scramble has it */ if (v) G.updaters.push(() => { if (v.dead) return true; if (WF !== w || G.mode === 'menu') { v.stop(0.2); return true; } v.at(at); }); else if (AU.ctx) for (let t = 0; t < 6; t += 3) tone({ t, dur: 3, f: 300, f2: 450, type: 'triangle', gain: 0.1, att: 0.5, wet: 0.6 }); }
 /* the snow: the light on us, the siren, and a belt of tracer from the tower that walks in over the field */
 async function wfEndSnow(E, g, L) {
   const S = E.S, w = WF, H = L.head.position, from = v3(), live = () => WF === w && !E.done; if (!L.hunt) { L.hunt = { t: 0.4, mv: 0, on: 0, x: P.pos.x, z: P.pos.z }; WF.hunt = L; } if (E.short) L.hk = Math.max(L.hk || 0, 0.8);

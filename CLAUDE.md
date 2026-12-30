@@ -141,7 +141,7 @@
 | 1 | m2 | 잿빛 도시 | 01.01 06:40 회령 시가지 → 남쪽 언덕 (철수) | act1/m2-world.js(맵), m2-come.js(트럭 도착·사다리차·저격총), m2-roof.js(옥상·신호탄), m2-board.js(광고판), m2-mall.js(백화점·기울기), m2-out.js(우체국·트럭), m2-bomb.js(시가지 끝 폭격·무너지는 건물), m2.js(진행) |
 | 2 | m4 | 늑대의 이름 (잠입) | 01.05 무산 인근 적 전방 지휘소 (미 해병 셋: 에단 콜) | act1/m4-world.js(맵), m4-ghillie.js(길리슈트), m4-hall.js(공장 안·엿듣기), m4-sneak.js(잠입), m4-caught.js(들켰을 때), m4-rush.js(교신이 끊기면 본부가 몰려나옴), m4-take.js(제압·문서), m4-out.js(공장 돌파·치누크 탈출), m4.js(진행) |
 | 3 | m5 | 철의 겨울 (옛 「공백」을 합침, 2026-12-26) | 01.07 무산 고개 참호선 → 눈사태 → 폐광산 → 구조 헬기 | act1/m5-world.js(참호·산), m5-slide.js(전차·눈사태), m5-mine.js(갱도·업기), m5.js(진행) |
-| 4 | m7 | 남쪽으로 | 02.11 서울 세종대로 → 노량진역 (철수) | act2/m7.js, m7-systems.js, m7-noryangjin.js |
+| 4 | m7 | 남쪽으로 | 02.11 서울 세종대로 → 노량진역 (철수) | act2/m7.js(진행), m7-systems.js, m7-south.js(헬기·로프), m7-reunion.js(박도현 재회), m7-yongsan.js(반쯤 무너진 용산역), m7-noryangjin.js. 인트로 영상은 tools/m7-intro.py |
 | 5 | m8 | 잠룡 | 03.10 평택 캠프 험프리스(원래 있던 주한미군 기지에 증원군·한국군 집결) | act2/m8-base.js(맵), m8-life.js(도착·일하는 사람들), m8-go.js(브리핑·출동), m8.js(진행) |
 | 6 | m9 | 작전명 쌍룡-인천 | 03.15 용유도 해변 상륙 → 인천공항 → 청라하늘대교 → 청라 | act3/m9-world.js(맵), m9-yongyu.js(진행) |
 | 7 | m9h | 작전명 쌍룡-고성 | 03.15 강원 고성 거진 (미 해병: 블랙호크 헬기 상륙 → 마을 시가전 → 7번 국도 고가 폭파). 헬기 상륙만 자기 것이고 맵·뒤 페이즈는 m9b 것을 씀 | act3/m9h-heli.js, m9h-beach.js, m9h-wreck.js + m9b-world.js(맵), m9b-goseong.js(진행) |

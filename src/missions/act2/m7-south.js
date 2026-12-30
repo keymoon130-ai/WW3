@@ -290,7 +290,7 @@ async function m7Rappel(S, o) {
   const lean = { d: 0.85, y: o.top.y + 0.6 }; let swing = 0, contact = 1;
   const yaw = Math.atan2(out.x, out.z); /* facing the wall */
   const place = () => { const eye = v3(ropeX + out.x * lean.d, lean.y, ropeZ + out.z * lean.d); anchor.position.set(eye.x, eye.y - 1.62, eye.z);
-    const ropeTop = v3(ropeX, o.top.y + 0.2, ropeZ), ropeBot = v3(ropeX + out.x * lean.d * 0.7, Math.max(o.ground + 0.05, lean.y - 30), ropeZ + out.z * lean.d * 0.7), mid = ropeTop.clone().add(ropeBot).multiplyScalar(0.5);
+    const ropeTop = lean.d < 0.4 ? v3(ropeX - out.x * 0.3, o.inn ? o.yGlass - 0.9 : o.top.y, ropeZ - out.z * 0.3) /* bent over the lip of the glass */ : v3(ropeX, o.top.y + 0.2, ropeZ), ropeBot = v3(ropeX + out.x * lean.d * 0.7, Math.max(o.ground + 0.05, lean.y - 30), ropeZ + out.z * lean.d * 0.7), mid = ropeTop.clone().add(ropeBot).multiplyScalar(0.5);
     rope.position.copy(mid); rope.scale.y = ropeTop.distanceTo(ropeBot); rope.quaternion.setFromUnitVectors(v3(0, 1, 0), ropeTop.clone().sub(ropeBot).normalize());
     /* the legs from the hips (under the eye) out to the glass: feet planted on it while there is glass, hanging below once there is none */
     const hip = eye.clone().add(v3(0, -0.95, 0)), wallD = o.free && lean.y < o.yGlass + 1.2 ? lean.d + 0.2 : 0.02, foot = v3(ropeX + out.x * wallD - out.x * 0.35, hip.y - (contact ? 0.25 : 0.85), ropeZ + out.z * wallD - out.z * 0.35);
@@ -300,13 +300,19 @@ async function m7Rappel(S, o) {
   /* clip in at the edge, then step back off it: lean out over the drop until the body is near flat, feet on the glass */
   SFX.metal(o.top.clone()); await S.wait(0.5);
   { const y0 = P.pitch; await tween(1.6, (k) => { lean.d = lerp(0.85, 1.05, smooth(k)); lean.y = o.top.y + lerp(0.6, -0.55, smooth(k)); P.pitch = lerp(y0, -0.95, smooth(k)); }); }
-  await S.say('윤성호 중사', '브레이크 손 놓지 마. 천천히 끊어서 내려가.', { dur: 2.6 });
+  if (!o.inn) await S.say('윤성호 중사', '브레이크 손 놓지 마. 천천히 끊어서 내려가.', { dur: 2.6 });
   /* bounds: push off the glass, let the rope run through the brake hand for a couple of metres, plant the feet again; take up, settle */
   let y = lean.y; const drops = o.drops || [3.2, 4.4, 4.6, 4.8, 4.2];
   for (let i = 0; i < drops.length && y > o.yGlass + 1; i++) { const h = Math.min(drops[i], y - o.yGlass - 0.5), y0 = y;
     await tween(0.35, (k) => { lean.d = 1.05 + Math.sin(k * Math.PI / 2) * 0.55; contact = 1 - k; HANDS.k = k * 0.4; P.pitch = lerp(-0.95, -0.7, k); }); SFX.step(false);
     await tween(0.7 + h * 0.06, (k) => { const e = k < 0.75 ? (k / 0.75) * (k / 0.75) * 0.9 : 0.9 + (1 - Math.pow(1 - (k - 0.75) / 0.25, 2)) * 0.1; lean.y = y0 - h * e; lean.d = 1.6 - smooth(k) * 0.55; swing += 0.05; HANDS.k = 0.4 + Math.sin(k * Math.PI) * 0.6; P.pitch = lerp(-0.7, -1.05, k); if (Math.random() < 0.12) SFX.click(); });
     contact = 1; y = y0 - h; G.shake += 0.08; SFX.step(false); HANDS.k = 0; await tween(0.35 + rand(0, 0.15), (k) => { P.pitch = lerp(-1.05, -0.92, smooth(k)); lean.d = 1.05; }); }
+  /* o.inn: the floor behind broken glass. A hard push off, the rope let run, and in through the gap */
+  if (o.inn) { const fl = o.inn.floor, y0 = y; if (o.inn.go) o.inn.go();
+    await tween(0.3, (k) => { lean.d = 1.05 - Math.sin(k * Math.PI) * 0.3; HANDS.k = k * 0.4; P.pitch = lerp(-0.92, -0.7, k); }); SFX.step(false);
+    await tween(0.75, (k) => { contact = 0; lean.d = 1.05 + Math.sin(k * Math.PI / 2) * 2.5; lean.y = lerp(y0, fl + 2.6, k * k); P.pitch = lerp(-0.7, -0.3, k); HANDS.k = 1; }); SFX.click(); o.free = false;
+    await tween(0.7, (k) => { const e = k * k * (1.6 - 0.6 * k); lean.d = lerp(3.55, -3.4, e); lean.y = fl + 2.6 - Math.sin(k * Math.PI * 0.5) * 0.92; P.pitch = lerp(-0.3, -0.06, k); swing += 0.08; });
+    SFX.step(false); SFX.impact(anchor.position.clone()); P.landV = -2.2; G.shake += 0.25; HANDS.k = 0; handsSet(null); G.world.remove(B.g); P.ride = null; const q = anchor.position.clone(); setPlayer(q.x, q.z, yaw, fl); P.locked = false; P.noFire = false; return { rope }; }
   /* under the drum the glass ends: feet come off, a slow free hang down the last metres, turning a little on the rope */
   o.free = true; contact = 0; const yf = y;
   await tween(Math.max(1.6, (yf - o.ground - 1.62) * 0.32), (k) => { lean.y = lerp(yf, o.ground + 1.62, smooth(k)); lean.d = lerp(1.05, 0.55, smooth(k)); P.yaw = yaw + Math.sin(k * 5) * 0.12; P.pitch = lerp(-0.92, -0.2, smooth(k)); HANDS.k = 0.3; });
@@ -316,14 +322,15 @@ async function m7Rappel(S, o) {
   return { rope };
 }
 /* a man of ours going down his own rope beside us: a puppet hanging off the line, feet on the glass, bounding; at the bottom he is a soldier again */
-function m7RopeMan(S, name, top, out, yGlass, ground, delay, done) {
+function m7RopeMan(S, name, top, out, yGlass, ground, delay, done, inn = false) {
   const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1, 6), mat('m7rope', { color: 0x2c4a2a, rough: 0.8 })); G.world.add(rope);
   const m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(name) }); G.world.add(m.root); poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1);
   const yaw = Math.atan2(out.x, out.z); let y = top.y - 0.6, t = -delay, ph = 'wait', d = 0.9; const drops = []; let hT = 0, h0 = y, hh = 0;
   G.updaters.push((dt) => { if (G.mode !== 'play') return true; t += dt; if (t < 0) { m.root.visible = false; return; } m.root.visible = true;
     if (ph === 'wait' || ph === 'stand') { ph = 'stand'; if (t > 0.9) { ph = 'hang'; hT = 0; } }
     else if (ph === 'hang') { hT += dt; if (hT > 0.5) { ph = 'drop'; hT = 0; h0 = y; hh = Math.min(rand(3.6, 5.2), y - ground - 0.2); } }
-    else if (ph === 'drop') { hT += dt; const k = Math.min(1, hT / (0.75 + hh * 0.06)); y = h0 - hh * (k * k * (3 - 2 * k)); d = 0.9 + Math.sin(k * Math.PI) * 0.6; if (k >= 1) { ph = y > ground + 0.3 ? 'hang' : 'down'; hT = 0; SFX.step(false); } }
+    else if (ph === 'drop') { hT += dt; const k = Math.min(1, hT / (0.75 + hh * 0.06)); y = h0 - hh * (k * k * (3 - 2 * k)); d = 0.9 + Math.sin(k * Math.PI) * 0.6; if (k >= 1) { ph = y > ground + 0.3 ? 'hang' : inn ? 'swing' : 'down'; hT = 0; SFX.step(false); } }
+    else if (ph === 'swing') { hT += dt; const k = Math.min(1, hT / 1.1); y = ground + 1.05 + Math.sin(k * Math.PI) * 0.5; if (k >= 1) { G.world.remove(m.root); done(v3(top.x - out.x * 2.6, ground, top.z)); return true; } m.root.position.set(top.x + out.x * (k < 0.35 ? lerp(0.4, 2, smooth(k / 0.35)) : lerp(2, -2.6, smooth((k - 0.35) / 0.65))), y - 1.05, top.z); m.legL.rotation.x = 0.9; m.legR.rotation.x = 0.6; m.kneeL.rotation.x = -0.9; m.kneeR.rotation.x = -0.5; return; }
     else if (ph === 'down') { G.world.remove(m.root); G.world.remove(rope); if (done) done(v3(top.x + out.x * 1.3, ground, top.z + out.z * 1.3)); return true; }
     const free = y < yGlass, px = top.x + out.x * (free ? 0.4 : d), pz = top.z + out.z * (free ? 0.4 : d);
     m.root.position.set(px, Math.max(ground, y - 1.05), pz); m.root.rotation.set(0, yaw, 0);

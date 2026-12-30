@@ -1,6 +1,7 @@
 /* autopilot regression: plays whole missions with the bot and prints the subtitle log + errors.
    LIST='[7,9,10]' node tools/autoplay.cjs        (indices, or ids: LIST='["m9","m9b"]', 'all' = the whole campaign; PRE='js' runs after each load)
    An entry may name its phase: LIST='["m2","m2:1","m2:2"]' (else PH=n for all of them).
+   MAX=n stops after n steps (what it saw up to there is still printed).
    The bot already runs the clock as fast as the processor goes, and never draws. What cost the time was the loading screen and one mission after
    another, so by default nothing is prepared for a picture nobody sees (shaders, text, minimap, snow: replaced from here, the game's code is
    untouched) and JOBS missions (3) run at once, each in its own browser.
@@ -18,7 +19,7 @@ async function play(entry, out) {
     await start(page, mi, ph); const t1 = Date.now();
     if (E.PRE) await page.evaluate((js) => { __T.ev(js); }, E.PRE); /* PRE: JS run once after each mission loads (probes) */
     await page.evaluate(() => { window.__subs = []; __T.ev("{const o=subtitle; subtitle=(w,t,d,r)=>{window.__subs.push(G.time.toFixed(0)+' '+w+': '+t+' hp'+P.hp.toFixed(0)); return o(w,t,d,r);};}"); });
-    const log = await page.evaluate(() => __T.auto(60000)); log.push(...(await page.evaluate(() => window.__subs)));
+    const log = await page.evaluate((n) => __T.auto(n), +(E.MAX || 60000)); log.push(...(await page.evaluate(() => window.__subs)));
     const info = await page.evaluate(() => ({ err: window.__err, mode: __T.G.mode, t: __T.G.time.toFixed(0), phase: __T.G.phaseI }));
     out.push(`== mission ${entry}: ${JSON.stringify(info)} (load ${((t1 - t0) / 1000).toFixed(0)}s, play ${((Date.now() - t1) / 1000).toFixed(0)}s)`); // mode "done" = cleared
     if (!E.BRIEF) out.push('   ' + log.join('\n   '));

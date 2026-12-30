@@ -147,7 +147,7 @@ function hgYongsan() {
       for (let y = 0; y < h; y += 32) { g.fillStyle = '#c8d4dc'; g.fillRect(0, y, w, 3); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, y + 3, w, 10); } g.fillStyle = 'rgba(20,30,40,.6)'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 2, h); });
     drumTex.wrapS = drumTex.wrapT = THREE.RepeatWrapping; drumTex.repeat.set(3, 3);
     const dm = new THREE.MeshStandardMaterial({ map: drumTex, roughness: 0.12, metalness: 0.55 });
-    const drum = new THREE.Mesh(new THREE.CylinderGeometry(drumR, drumR, H - drumY - 3, 48), dm); drum.position.set(fx, drumY + (H - drumY - 3) / 2, Z); drum.castShadow = drum.receiveShadow = true; G.staticRoot.add(drum);
+    const drum = new THREE.Mesh(new THREE.CylinderGeometry(drumR, drumR, H - drumY - 3, 48), dm); drum.position.set(fx, drumY + (H - drumY - 3) / 2, Z); drum.castShadow = drum.receiveShadow = true; if (!YS.half) G.staticRoot.add(drum); /* half: 남쪽으로 builds the inside in its place (m7-yongsan.js) */
     const cap = new THREE.Mesh(new THREE.CylinderGeometry(drumR + 0.3, drumR + 0.3, 3, 48), white); cap.position.set(fx, H - 1.5, Z); G.staticRoot.add(cap);
     const sof = new THREE.Mesh(new THREE.CylinderGeometry(drumR + 0.2, drumR + 0.2, 0.8, 48), white); sof.position.set(fx, drumY, Z); G.staticRoot.add(sof);
     // the station name round the top of the drum, facing the forecourt
@@ -156,8 +156,8 @@ function hgYongsan() {
       const sign = new THREE.Mesh(new THREE.CylinderGeometry(drumR + 0.35, drumR + 0.35, 3.6, 32, 1, true, Math.PI / 2 - 0.55, 1.1), m); sign.position.set(fx, H - 4.6, Z); G.staticRoot.add(sign); }
     // columns under the drum, the glass entrance wall recessed behind them, escalators up to the concourse
     for (const dz of [-6, 6]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, drumY, 16), white); c.position.set(fx + 4, drumY / 2, Z + dz); c.castShadow = true; G.staticRoot.add(c); solid(fx + 3, Z + dz - 1.1, fx + 5.2, Z + dz + 1.1, drumY); }
-    box(0.2, drumY - 0.5, 26, glassB, -170, (drumY - 0.5) / 2, Z, { cast: false }); box(0.4, 0.5, 26.4, steel, -170, drumY - 0.4, Z);
-    for (const dz of [-4, 0, 4]) { hgBars([[-156, 0.2, Z + dz, -168, 8.6, Z + dz, 1.4, 0.3]], 1, hgMat('ysEsc', { color: 0x40464a, rough: 0.4, metal: 0.6 })); }
+    if (!YS.half) box(0.2, drumY - 0.5, 26, glassB, -170, (drumY - 0.5) / 2, Z, { cast: false }); box(0.4, 0.5, 26.4, steel, -170, drumY - 0.4, Z);
+    if (!YS.half) for (const dz of [-4, 0, 4]) { hgBars([[-156, 0.2, Z + dz, -168, 8.6, Z + dz, 1.4, 0.3]], 1, hgMat('ysEsc', { color: 0x40464a, rough: 0.4, metal: 0.6 })); }
     // north wing (grey, louvred) and south wing (pale stone, with the white entrance canopy and the round stair tower)
     const louv = hgMat('ysLouvre', { rough: 0.7 }); louv.map = ysTex('ysLouvreT', 256, 512, (g, w, h) => { noiseFill(g, w, h, '#b6b8b6', 0.04, 500, 2); for (let i = 0; i < 4; i++) { const y = 40 + i * 118; g.fillStyle = '#4a4e52'; g.fillRect(28, y, w - 56, 80); g.fillStyle = '#8a8e90'; for (let k = 0; k < 80; k += 9) g.fillRect(28, y + k, w - 56, 3); } });
     hgMesh(hgBoxUV(40, H - 8, 18, 40, H - 8), louv, -176, 8 + (H - 8) / 2, Z - 21); box(40, 8, 18, hgMat('ysBase', { color: 0x9a9690, map: 'concrete' }), -176, 4, Z - 21); solid(-196, Z - 30, -156, Z - 12, H);
@@ -170,8 +170,8 @@ function hgYongsan() {
       const bb = new THREE.Mesh(new THREE.BoxGeometry(0.2, 5.5, 11), hgMat('ysBoard', { color: 0xf4f2ee, rough: 0.8 })); bb.position.set(6.2, 6.5, -2); g.add(bb); }
     const silo = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, H - 6, 24), white); silo.position.set(-160, (H - 6) / 2, Z + 34); silo.castShadow = true; G.staticRoot.add(silo); solid(-165, Z + 29, -155, Z + 39, H - 6);
     // rooftop plant and the long glass band over the entrance
-    box(18, 2.5, 50, hgMat('plant', { color: 0xa6a6a0, rough: 0.7, metal: 0.2 }), -186, H + 1.2, Z);
-    solid(-198, Z - 13, -170, Z + 13, H); solid(fx - drumR, Z - drumR, fx + drumR * 0.3, Z + drumR, H, drumY); }
+    if (!YS.half) box(18, 2.5, 50, hgMat('plant', { color: 0xa6a6a0, rough: 0.7, metal: 0.2 }), -186, H + 1.2, Z);
+    if (!YS.half) solid(-198, Z - 13, -170, Z + 13, H); if (!YS.half) solid(fx - drumR, Z - drumR, fx + drumR * 0.3, Z + drumR, H, drumY); }
   // ---- the glass dome over the mall's atrium, the hypermarket and its round car-park ramp, the mall to the south ----
   { const dx = -178, dz = Z - 40, R = 22;
     const drum = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 10, 48), hgMat('ysDomeBase', { color: 0xb8b4ac, map: 'concrete', rough: 0.8 })); drum.position.set(dx, 5, dz); drum.castShadow = drum.receiveShadow = true; G.staticRoot.add(drum); solid(dx - R, dz - R, dx + R, dz + R, 18);
