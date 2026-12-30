@@ -76,10 +76,17 @@ const K = {
   /* a shell opening over the village, through a shut window: the glass keeps the top of it out */
   firework() { const o = buf(2.6), j = J(0.12); lay(o, thud(105 * j, 46, 0.13, 1.0), 0.9); lay(o, biq(noise(1.6, (t) => Math.min(1, t / 0.004) * Math.exp(-t / 0.22)), 'lp', 420 * j), 0.8); lay(o, biq(noise(2.4, (t) => Math.min(1, t / 0.25) * Math.exp(-t / 0.6)), 'lp', 190), 0.35); lay(o, biq(grains(2.3, (t) => (t < 0.35 ? 0 : 75 * Math.exp(-(t - 0.35) / 0.5)), 700, 2100, 0.002, 0.006, 1.2), 'lp', 1700), 0.17); return done(o, 0.9); },
 };
+/* out of breath: in through the mouth, out harder. one breath, two thirds of a second */
+K.pant = () => { const sec = 0.64, j = J(0.08), a = noise(0.26, line([[0, 0], [0.1, 0.55], [0.2, 0.7], [0.26, 0]])), b = noise(0.36, line([[0, 0], [0.03, 1], [0.12, 0.8], [0.36, 0]])), o = buf(sec); lay(o, voicey(a, [[1500 * j, 2.4, 0.8], [2700 * j, 3, 0.5]]), 0.55); lay(o, voicey(b, [[560 * j, 2.6, 1], [1150 * j, 3, 0.8], [2400, 3, 0.3]]), 1, 0.27); return done(o, 0.9); };
+/* a tank going by at arm's length: she is beside us at 2.1 s. the ground, the diesel, the links coming down one after another, dry pins */
+K.tankby = () => { const sec = 4.6, e = (t) => 1 / (1 + ((t - 2.1) * (t < 2.1 ? 1.15 : 0.95)) ** 2 * 1.6), fade = (t) => Math.min(1, t / 0.5) * Math.min(1, (sec - t) / 0.9), u = uneven(9), o = buf(sec), g = (t) => e(t) * fade(t); lay(o, biq(noise(sec, (t) => g(t) * (0.7 + 0.3 * u(t))), 'lp', 130), 2.2); lay(o, biq(noise(sec, (t) => g(t) * (0.5 + 0.5 * Math.abs(Math.sin(PI2 * 17 * t)))), 'bp', 320, 0.8), 0.9);
+  { const d = buf(sec); let p = 0; for (let i = 0; i < d.length; i++) { const t = i / SR, f = 41 * (1 - 0.05 * Math.tanh((t - 2.1) * 2)); p += PI2 * f / SR; d[i] = Math.tanh((Math.sin(p) + 0.6 * Math.sin(p * 2 + 0.4) + 0.4 * Math.sin(p * 3.01) + 0.25 * Math.sin(p * 5.02)) * 1.6) * g(t); } lay(o, biq(d, 'lp', 420), 0.6); }
+  for (let t = 0.05; t < sec - 0.3; t += 0.062 * J(0.18)) { const k = g(t); if (k > 0.03) lay(o, hit(0.16, [[180, 0.02, 0.9], [640, 0.018, 0.6], [1380, 0.016, 0.45], [2750, 0.01, 0.25]], [1900, 0.003, 0.7]), k * (0.35 + 0.4 * rnd()), t); }
+  lay(o, sweep(sec - 0.1, (t) => g(t) * Math.max(0, u(t * 0.7 + 1) - 0.45) * 1.6, (t) => 1750 + 500 * u(t * 0.5 + 3), 9), 0.22); return done(o, 0.9); };
 function slosh(sec) { const e = (t) => Math.sin(PI2 * 2.3 * t) ** 2 * Math.exp(-t / (sec * 0.45)), o = buf(sec); lay(o, sweep(sec, e, (t) => 330 + 160 * Math.sin(PI2 * 2.3 * t), 2.5), 0.8); lay(o, bubbles(sec, (t) => 34 * e(t), 320, 950, 0.008, 0.02), 0.6); return o; }
 function slurp(sec, end, F) { const f = line(F), u = uneven(37), v = uneven(11), e = line([[0, 0], [0.05, 0.55], [end * 0.35, 0.8], [end - 0.03, 1], [end, 0]]), g = (t) => e(t) * (0.12 + 0.88 * u(t) ** 1.6) * (0.55 + 0.45 * v(t)), o = buf(sec); lay(o, sweep(end + 0.02, g, f, 3.2), 1); lay(o, sweep(end + 0.02, g, (t) => f(t) * 2.4, 3), 0.42); lay(o, bubbles(end, (t) => 120 * g(t), (t) => f(t) * 0.7, (t) => f(t) * 2, 0.002, 0.007), 0.6); lay(o, biq(noise(end, (t) => e(t) * 0.6), 'bp', 3800, 0.8), 0.14);
   lay(o, bubble(900, 0.006, 1.6), 0.5, end); lay(o, biq(noise(0.03, dec(0.003, 0.0004)), 'bp', 2100, 1.2), 0.5, end); return done(o, 0.9); }
-const IDS = Object.keys(K), TAKES = { cloth: 4, touch: 3, crinkle: 3, cup: 2, drum: 4, tap: 2, tick: 2, drip: 4, chew: 4, firework: 4 };
+const IDS = Object.keys(K), TAKES = { cloth: 4, touch: 3, crinkle: 3, cup: 2, drum: 4, tap: 2, tick: 2, drip: 4, chew: 4, firework: 4, pant: 4, tankby: 2 };
 function take(k, v = 0) { seed(5000 * (IDS.indexOf(k) + 1) + 131 * v); return K[k](); }
 return { SR, IDS, TAKES, take };
 }

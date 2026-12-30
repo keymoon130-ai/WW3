@@ -33,6 +33,7 @@ defMission({
       { key: 'lee', name: '리선우 병장', x: 4.4, z: -178, yaw: Math.PI / 2 },
       { key: 'yoon', name: '윤성호 중사', x: 6.6, z: -180, yaw: Math.PI / 2 },
       { key: 'han', name: '한지운 하사', x: 2.6, z: -181, yaw: Math.PI / 2 },
+      { key: 'park', name: '박도현 중위', x: -4, z: -181, yaw: Math.PI / 2 },
     ]);
     // the operations room in the headquarters: rows of seated troops, a big screen
     const map = makeOpsMap(); G.opsMap = map;

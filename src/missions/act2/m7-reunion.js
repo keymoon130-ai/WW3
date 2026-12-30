@@ -6,8 +6,8 @@
 const RNT = { grab: 0.8, swat: 0.95, hit: 1.3, bar: 1.62, cold: 1.98, light: 2.9, name: 3.3, voice: 4.0, loose: 4.55, toe: 6.02, toss: 6.34, his: 6.62, mine: 6.98, run: 7.55, dur: 8.7 };
 /* a weapon as we see it in our own hands, copied for the world: [group, right hand's place, left hand's place] */
 function rnGun(id) {
-  const w = P.weapons, c = P.cur; P.weapons = [id]; P.cur = 0; buildViewmodel(); const g = VM.g, off = [VM.muzzle, VM.dot, ...[VM.L, VM.R].flatMap((h) => (h ? [h.g, h.sleeve] : []))].map((o) => g.children.indexOf(o)), o = g.clone(true), rh = VM.rh0.clone(), lh = VM.lh0.clone(); off.filter((i) => i >= 0).map((i) => o.children[i]).forEach((q) => o.remove(q));
-  o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.visible = true; o.traverse((q) => { q.frustumCulled = false; if (q.isMesh) { q.castShadow = q.receiveShadow = true; } }); P.weapons = w; P.cur = c; if (w && w[c]) buildViewmodel(); return [o, rh, lh];
+  const w = P.weapons, c = P.cur; P.weapons = [id]; P.cur = 0; buildViewmodel(); const g = VM.g, off = [VM.muzzle, VM.dot, ...[VM.L, VM.R].flatMap((h) => (h ? [h.g, h.sleeve] : []))].map((o) => g.children.indexOf(o)), si = VM.slide ? g.children.indexOf(VM.slide) : -1, o = g.clone(true), rh = VM.rh0.clone(), lh = VM.lh0.clone(), sl = si >= 0 ? o.children[si] : null; off.filter((i) => i >= 0).map((i) => o.children[i]).forEach((q) => o.remove(q));
+  o.userData = { slide: sl }; o.position.set(0, 0, 0); o.rotation.set(0, 0, 0); o.scale.setScalar(1); o.visible = true; o.traverse((q) => { q.frustumCulled = false; if (q.isMesh) { q.castShadow = q.receiveShadow = true; } }); P.weapons = w; P.cur = c; if (w && w[c]) buildViewmodel(); return [o, rh, lh];
 }
 const rnMix = (a, b, k) => { const o = new Float64Array(a.length); let d = 0; for (let i = 3; i < 7; i++) d += a[i] * b[i]; const s = d < 0 ? -1 : 1; for (let i = 0; i < o.length; i++) o[i] = lerp(a[i], i > 2 && i < 7 ? b[i] * s : b[i], k); const n = Math.hypot(o[3], o[4], o[5], o[6]); for (let i = 3; i < 7; i++) o[i] /= n; return o; };
 const rnEase = (a, b, t) => { const k = clamp((t - a) / (b - a), 0, 1); return k * k * k * (k * (k * 6 - 15) + 10); };
