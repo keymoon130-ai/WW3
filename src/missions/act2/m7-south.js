@@ -213,7 +213,7 @@ function m7Seated(parent, list, sc = 1) {
   return { rigs, remove() { for (const m of rigs) if (m.root.parent) m.root.parent.remove(m.root); } };
 }
 /* climbing in at the open door: up to the sill, a hand on the grab handle, stooped through, turn and sit facing out; then the gun is swung in and taken hold of */
-async function m7HeliBoard(S, H, seat = M7UH.seat) {
+async function m7HeliBoard(S, H, seat = M7UH.seat, arm = true) { /* arm false: a passenger, the door gun left folded */
   const r = H.root; r.updateMatrixWorld(true); const here = r.worldToLocal(P.pos.clone());
   const D = bhDoor(H); D.want = true; P.locked = true; P.noFire = true; { const t0 = G.time; await S.until(() => !D.l || G.time - t0 > 2); } D.mine = true; /* a man half-way through the door: a breath, no more */ r.updateMatrixWorld(true); here.copy(r.worldToLocal(P.pos.clone()));
   P.ride = { obj: r, off: [here.x, here.y, here.z] };
@@ -222,7 +222,7 @@ async function m7HeliBoard(S, H, seat = M7UH.seat) {
   handsSet('ladder'); HANDS.dir = 1; SFX.metal(P.pos.clone()); await walk([[-1.5, -1.3, 0.13], [-0.95, -0.835, 0.13]], 0.9, [-Math.PI / 2 + 0.3, 0.05]); handsSet(null); SFX.step(false);
   await walk([[-0.25, -0.835, 0.3], [seat[0], seat[1] + 0.62, seat[2]]], 1.0, [Math.PI / 2, 0]); /* turn round and drop onto the seat, looking out of the door */
   const off = P.ride.off = seat.slice(); P.ride = { obj: r, off, frame: true }; P.crouch = 0; P.crouchOn = false; P.hideVM = true; P.yawLim = [H.yaw + Math.PI / 2, 1.5];
-  await H.k4.swing(1); m7UhGrip(S, H); P.locked = false; P.noFire = false;
+  if (!arm) { P.locked = false; return; } await H.k4.swing(1); m7UhGrip(S, H); P.locked = false; P.noFire = false;
 }
 /* both hands on the door gun: his rifle is slung, the K4 is what he has */
 function m7UhGrip(S, H) { if (H.k4.held) return; H.k4.k = 1; H.k4.grip(); S.give('doorgl'); P.hideVM = false; }

@@ -145,6 +145,8 @@ missions/act3/00-shared-landings.js
 missions/act3/m9-world.js
 missions/act3/m9-strait.js
 missions/act3/m9-t2.js
+missions/act3/m9-blast.js
+missions/act3/m9-under.js
 missions/act3/m9-airport.js
 missions/act3/m9-yongyu.js
 missions/act3/m9b-world.js

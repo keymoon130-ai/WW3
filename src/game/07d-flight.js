@@ -130,7 +130,7 @@ function flyPath(H, pts, o = {}) {
   for (let i = 0; i < N; i++) { const u = Math.min(1, (i * ST) / L), p = cur.getPointAt(u), t = cur.getTangentAt(Math.min(0.999, u)); X[i] = p.x; Y[i] = p.y; Z[i] = p.z; HD[i] = Math.hypot(t.x, t.z) < 0.4 ? NaN : Math.atan2(-t.x, -t.z); }
   for (let i = 0; i < N; i++) { const a = HD[Math.max(0, i - 2)], b = HD[Math.min(N - 1, i + 2)]; K[i] = isNaN(a) || isNaN(b) ? 0 : angDiff(a, b) / (ST * (Math.min(N - 1, i + 2) - Math.max(0, i - 2)) || 1); }
   { let see = null, j = 0; for (let i = 0; i < pts.length; i++) { const q = pts[i]; let bi = 0, bd = 1e18; for (let s = j; s < N; s++) { const d = (X[s] - P0[i].x) ** 2 + (Z[s] - P0[i].z) ** 2 + (Y[s] - P0[i].y) ** 2; if (d < bd) { bd = d; bi = s; } } j = bi; if (!q.isVector3 && 'see' in q) see = q.see; for (let s = bi; s < N; s++) SEE[s] = see; } }
-  const g = 9.8, bank = (o.bank ?? 30) * Math.PI / 180, aLat = g * Math.tan(bank), acc = Math.min(o.acc || HELI_ACC, HELI_ACC), dec = Math.min(o.dec || HELI_DEC, HELI_DEC), endV = o.endSpeed || 0.6;
+  const g = 9.8, bank = (o.bank ?? 30) * Math.PI / 180, aLat = g * Math.tan(bank), acc = o.hot || Math.min(o.acc || HELI_ACC, HELI_ACC), /* o.hot: a pull harder than the usual limit */ dec = Math.min(o.dec || HELI_DEC, HELI_DEC), endV = o.endSpeed || 0.6;
   /* the fastest it may be at each sample: bends at the bank limit, and every bend and the end braked for ahead of time */
   const prof = (cruise) => { for (let i = 0; i < N; i++) VL[i] = Math.min(cruise, K[i] > 1e-5 ? Math.sqrt(aLat / K[i]) : 1e9); VL[N - 1] = Math.min(VL[N - 1], endV);
     if (o.slow) for (let i = 0; i < N; i++) if (L - i * ST < o.slow[0]) VL[i] = Math.min(VL[i], o.slow[1]);

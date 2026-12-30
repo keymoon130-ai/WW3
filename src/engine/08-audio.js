@@ -144,7 +144,7 @@ const SFX = {
     tone({ dur: 0.5, f: 95, f2: 40, type: 'sine', gain: 0.9 * sp.g, pan: sp.pan });
     noiseBurst({ t: 0.25, dur: 2.2, f: 600, f2: 150, type: 'lowpass', gain: 0.45 * sp.g, pan: sp.pan, att: 0.1, wet: 0.9, brown: true }); },
   explosion(pos, big = 1, delayed = true) {
-    if (!AU.ctx) return; const sp = spatial(pos, 60 * big); const delay = delayed ? sp.d / 340 : 0; const g = Math.min(1.6, sp.g * big);
+    if (!AU.ctx) return; const sp = spatial(pos, 60 * big); const delay = 0; void delayed; /* (2026-12 user) heard as it is seen, however far off */ const g = Math.min(1.6, sp.g * big);
     if (g < 0.01) return;
     noiseBurst({ t: delay, dur: 1.6 + big * 0.6, f: Math.min(2600, sp.lp), f2: 90, gain: 1.2 * g, pan: sp.pan, att: 0.005, wet: 0.7, brown: false });
     noiseBurst({ t: delay, dur: 2.4, f: 260, type: 'lowpass', gain: 1.1 * g, pan: sp.pan, att: 0.01, brown: true, wet: 0.5 });
@@ -157,7 +157,7 @@ const SFX = {
   },
   scream(pos) { if (!AU.ctx) return; const sp = spatial(pos, 30); if (sp.g < 0.05) return; tone({ dur: 1.1, f: rand(420, 560), f2: rand(260, 330), type: 'sawtooth', gain: 0.05 * sp.g, att: 0.05, pan: sp.pan, wet: 0.4 }); noiseBurst({ dur: 1.0, f: 1400, type: 'bandpass', q: 3, gain: 0.08 * sp.g, att: 0.05, pan: sp.pan, wet: 0.4 }); },
   shout(pos) { if (!AU.ctx) return; const sp = spatial(pos, 35); if (sp.g < 0.05) return; const f = rand(150, 220); tone({ dur: 0.35, f, f2: f * 0.8, type: 'sawtooth', gain: 0.035 * sp.g, att: 0.02, pan: sp.pan, wet: 0.35 }); noiseBurst({ dur: 0.3, f: rand(700, 1100), type: 'bandpass', q: 4, gain: 0.06 * sp.g, att: 0.02, pan: sp.pan, wet: 0.35 }); },
-  boomFar(pos) { if (!AU.ctx) return; const sp = spatial(pos, 200); noiseBurst({ t: sp.d / 340, dur: 2.6, f: 220, gain: 0.8 * Math.max(0.12, sp.g), brown: true, pan: sp.pan, att: 0.04, wet: 0.9 }); },
+  boomFar(pos) { if (!AU.ctx) return; const sp = spatial(pos, 200); noiseBurst({ dur: 2.6, f: 220, gain: 0.8 * Math.max(0.12, sp.g), brown: true, pan: sp.pan, att: 0.04, wet: 0.9 }); },
   whiz(pan) { noiseBurst({ dur: 0.12, f: 3000, f2: 1200, type: 'bandpass', q: 3, gain: 0.35, pan, wet: 0 }); },
   crack(pan) { noiseBurst({ dur: 0.04, f: 6000, type: 'highpass', gain: 0.4, pan, wet: 0 }); },
   // hand-held illumination rocket: the thump of the launch, the hiss of the motor climbing; then the pop of the candle and parachute up high
@@ -186,9 +186,9 @@ const SFX = {
   heartbeat() { tone({ dur: 0.12, f: 55, f2: 40, gain: 0.5, wet: 0 }); tone({ t: 0.22, dur: 0.12, f: 50, f2: 38, gain: 0.35, wet: 0 }); },
   whistle(pos) { SFX.incoming(pos, 0.9); },
   /* far rifle / MG fire, mixed down: a few dull pops off the walls, for the fire we do not play round by round */
-  farFire(pos, n = 4, mg = false) { if (!AU.ctx) return; const sp = spatial(pos, 140); if (sp.g < 0.01) return; let t = sp.d / 340;
+  farFire(pos, n = 4, mg = false) { if (!AU.ctx) return; const sp = spatial(pos, 140); if (sp.g < 0.01) return; let t = 0;
     for (let i = 0; i < n; i++) { noiseBurst({ t, dur: 0.08, f: Math.min(1500, sp.lp), type: 'lowpass', gain: 0.5 * sp.g, pan: sp.pan, wet: 0.8 }); if (i % 2 === 0) tone({ t, dur: 0.07, f: 95, f2: 45, gain: 0.3 * sp.g, pan: sp.pan }); t += mg ? rand(0.06, 0.08) : rand(0.09, 0.24); } },
-  crackle(pos) { const sp = spatial(pos, 80); for (let i = 0; i < 12; i++) noiseBurst({ t: sp.d / 340 + rand(0, 0.8), dur: 0.03, f: 3500, type: 'highpass', gain: 0.25 * Math.max(0.15, sp.g), pan: sp.pan + rand(-0.2, 0.2), wet: 0.4 }); },
+  crackle(pos) { const sp = spatial(pos, 80); for (let i = 0; i < 12; i++) noiseBurst({ t: rand(0, 0.8), dur: 0.03, f: 3500, type: 'highpass', gain: 0.25 * Math.max(0.15, sp.g), pan: sp.pan + rand(-0.2, 0.2), wet: 0.4 }); },
   incoming(pos, dur = 1.7) { if (!AU.ctx) return; const sp = spatial(pos, 45); const g = Math.max(0.25, sp.g); swell({ dur, f: 1500, f2: 420, type: 'sine', g0: 0.004, g1: 0.22 * g, pan: sp.pan, wet: 0.25 }); swell({ dur, f: 2800, f2: 900, noise: true, q: 3, g0: 0.002, g1: 0.5 * g, pan: sp.pan, wet: 0.3 }); swell({ t: dur * 0.55, dur: dur * 0.45, f: 300, f2: 120, noise: true, q: 1, g0: 0.01, g1: 0.6 * g, pan: sp.pan, wet: 0.2 }); },
   ring(dur = 6) { tone({ dur, f: 3800, type: 'sine', gain: 0.06, att: 0.05, wet: 0 }); },
   melee() { noiseBurst({ dur: 0.15, f: 700, gain: 0.5, wet: 0 }); },

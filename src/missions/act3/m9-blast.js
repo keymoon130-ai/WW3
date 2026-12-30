@@ -1,0 +1,78 @@
+/* ================= 인천: the big blows and the flight in (2026-12-30) =================
+   ygBlast   where one of the ships' shells or missiles lands: a white heart, a ball rolling up into black, a wall of earth, a ring of dust
+   ygMagazine the frigate's missiles going up inside her: the ship is broken in two by it
+   apFlares / apMissile / apRoute   the way into the airport round its edge, with their missiles after us
+   ygBrigade  the brigade that comes over the bridge we kept, already on the deck when we come up the ladder */
+function ygBlast(p, k = 1, water = false) {
+  const d = p.distanceTo(camera.position), gy = water ? 0 : Math.max(0.2, G.groundAt(p.x, p.z)), y = Math.max(p.y, gy), n = d > 900 ? 0.5 : d > 420 ? 0.75 : 1, R = (q) => Math.round(q * n);
+  explode(v3(p.x, y, p.z), { radius: 13 * Math.sqrt(k), dmg: 400, vdmg: 900, size: Math.min(3.2, 2.6 * k), noPlayer: true, noAlly: true, water, mute: true }); SFX.explosion(p, 3.2 * k); if (d < 420 && AU.ctx) { const g = clamp(1.1 - d / 420, 0.12, 0.9); tone({ dur: 1.6, f: 70, f2: 20, gain: g, wet: 0.4 }); }
+  flashLight(v3(p.x, y + 6 * k, p.z), 0xffd9a0, 620 * k, 240 * k, 0.32); G.shake = Math.max(G.shake, clamp(1.1 * k - d / 320, 0, 0.9));
+  for (let i = 0; i < 3; i++) particle({ add: true, x: p.x, y: y + 4 * k + i, z: p.z, life: 0.15 + i * 0.05, size: (34 - i * 6) * k, size1: 52 * k, alpha: 1, color: [2.6, 2.3, 1.8], color1: [1.6, 0.9, 0.4] });
+  if (water) { for (let i = 0; i < R(40); i++) particle({ x: p.x + rand(-5, 5) * k, y: 1, z: p.z + rand(-5, 5) * k, vx: rand(-4, 4), vy: rand(14, 44) * k, vz: rand(-4, 4), life: rand(2.4, 4.4), size: rand(3, 6) * k, size1: rand(9, 16) * k, alpha: 0.75, color: [0.9, 0.93, 0.95], grav: 9, drag: 0.4 }); return; }
+  for (let i = 0; i < R(34); i++) { const a = rand(0, TAU), v = rand(4, 17) * k; particle({ add: true, x: p.x, y: y + rand(0, 5) * k, z: p.z, vx: Math.cos(a) * v, vy: rand(6, 27) * k, vz: Math.sin(a) * v, life: rand(0.8, 1.9), size: rand(5, 9) * k, size1: rand(13, 22) * k, alpha: 0.95, color: [2.1, 1.25, 0.5], color1: [0.8, 0.13, 0.01], drag: 1.8 }); }
+  for (let i = 0; i < R(30); i++) { const a = i / R(30) * TAU, v = rand(34, 48) * k; particle({ x: p.x + Math.cos(a) * 3, y: gy + rand(0.4, 1.6), z: p.z + Math.sin(a) * 3, vx: Math.cos(a) * v, vy: rand(0.4, 2.4), vz: Math.sin(a) * v, life: rand(0.9, 1.6), size: 3 * k, size1: rand(8, 13) * k, alpha: 0.5, color: [0.7, 0.66, 0.58], drag: 1.7 }); }
+  for (let i = 0; i < R(34); i++) particle({ x: p.x + rand(-3, 3) * k, y: gy + 1, z: p.z + rand(-3, 3) * k, vx: rand(-6, 6), vy: rand(12, 40) * k, vz: rand(-6, 6), life: rand(2.6, 5), size: rand(2, 4) * k, size1: rand(8, 14) * k, alpha: 0.75, color: [0.2, 0.17, 0.13], color1: [0.42, 0.38, 0.32], grav: 11, drag: 0.5 });
+  for (let i = 0; i < R(22); i++) particle({ x: p.x + rand(-5, 5) * k, y: y + rand(5, 17) * k, z: p.z + rand(-5, 5) * k, vx: rand(-3, 3), vy: rand(5, 15) * k, vz: rand(-3, 3), life: rand(4.5, 8.5), size: rand(6, 9) * k, size1: rand(17, 27) * k, alpha: 0.66, color: [0.1, 0.09, 0.08], color1: [0.34, 0.32, 0.3], drag: 1, grav: -0.6 });
+}
+/* her missiles and what fuel is left, all in one second: a light over the whole strait, a stem of fire, a cap that rolls over black; rounds out of
+   the launch cells corkscrewing off on their own, plates of her side thrown burning into the sea */
+function ygMagazine(S, o) {
+  const p = v3(o.position.x, 9, o.position.z), hot = mat('ygwreckhot', { color: 0x2a2420, rough: 0.9, emissive: 0xff5a10, ei: 0.6 });
+  flashLight(p.clone().add(v3(0, 30, 0)), 0xfff0d0, 5200, 3800, 0.35); S.later(0.12, () => flashLight(p.clone().add(v3(0, 40, 0)), 0xff9040, 3000, 3200, 2.2)); G.shake = Math.max(G.shake, 1.5); if (!airBlow('blast', p, { gain: 1.9, ref: 900 })) SFX.explosion(p, 6); SFX.explosion(p, 4.5); ygWaveGo(p.x, p.z, 4.2);
+  for (let i = 0; i < 4; i++) particle({ add: true, x: p.x, y: p.y + 16 + i * 8, z: p.z, life: 0.22 + i * 0.06, size: 150 - i * 20, size1: 240, alpha: 1, color: [2.6, 2.3, 1.8], color1: [1.7, 0.9, 0.35] });
+  for (let w = 0; w < 5; w++) S.later(w * 0.13, () => { for (let i = 0; i < 26; i++) { const a = rand(0, TAU), r = rand(4, 24) * (1 + w * 0.2), up = rand(20, 74) * (1 - w * 0.07); particle({ add: i < 17, x: p.x + rand(-9, 9), y: p.y + rand(0, 12), z: p.z + rand(-9, 9), vx: Math.cos(a) * r, vy: up, vz: Math.sin(a) * r, life: rand(1.8, 4.4), size: rand(22, 40), size1: rand(60, 105), alpha: 0.95, color: i < 17 ? [1.9, 1.1, 0.42] : [0.09, 0.08, 0.07], color1: i < 17 ? [0.55, 0.1, 0.01] : [0.17, 0.16, 0.15], drag: 0.85, grav: -2 }); } });
+  /* the cap: rolls outward as it climbs, lit from below at first */
+  for (let i = 0; i < 46; i++) S.later(0.5 + i * 0.03, () => { const a = rand(0, TAU), r = rand(10, 34), lit = i < 18; particle({ x: p.x + Math.cos(a) * r, y: p.y + rand(50, 105), z: p.z + Math.sin(a) * r, vx: Math.cos(a) * rand(4, 13), vy: rand(9, 20), vz: Math.sin(a) * rand(4, 13), life: rand(8, 14), size: rand(24, 36), size1: rand(58, 90), alpha: 0.8, color: lit ? [0.5, 0.22, 0.07] : [0.1, 0.09, 0.08], color1: [0.22, 0.21, 0.2], drag: 0.6, grav: -0.4 }); });
+  for (let i = 0; i < 40; i++) { const a = i / 40 * TAU, v = rand(70, 96); particle({ x: p.x + Math.cos(a) * 12, y: 1.5, z: p.z + Math.sin(a) * 12, vx: Math.cos(a) * v, vy: rand(1, 6), vz: Math.sin(a) * v, life: rand(1.6, 2.6), size: 7, size1: rand(18, 30), alpha: 0.55, color: [0.9, 0.93, 0.95], drag: 1.1 }); }
+  for (let i = 0; i < 9; i++) S.later(0.1 + i * rand(0.12, 0.24), () => { const q = p.clone().add(v3(rand(-6, 6), 6, rand(-14, 14))), a = rand(0, TAU), v = v3(Math.cos(a) * rand(18, 46), rand(60, 105), Math.sin(a) * rand(18, 46)), ax = v3(rand(-1, 1), rand(0.3, 1), rand(-1, 1)).normalize(), w = rand(1.6, 4.4) * pick([-1, 1]), key = {}; let t = 0; const T = rand(1.6, 3.4); SFX.shot('rocket', q);
+    G.updaters.push((dt) => { if (G.mode !== 'play') return true; t += dt; v.applyAxisAngle(ax, w * dt); v.y -= 14 * dt; q.addScaledVector(v, dt); ribbon(key, q, { s0: 1.4, s1: 7, life: 8, a: 0.8, c: [0.84, 0.82, 0.78] }); particle({ add: true, x: q.x, y: q.y, z: q.z, life: 0.1, size: 7, color: [1, 0.8, 0.45] }); if (t > T || q.y < 1) { explode(q.clone(), { noPlayer: true, noAlly: true, size: 3.4, dmg: 0, vdmg: 0, water: q.y < 1.5 }); return true; } }); });
+  for (let i = 0; i < 16; i++) { const big = i < 5, m = new THREE.Mesh(debGeo(i % 3 ? 'plate' : 'lump'), big ? hot : MT.burnt()), sz = big ? rand(4, 8) : rand(1.4, 3.2), a = rand(0, TAU), v = v3(Math.cos(a) * rand(12, 44), rand(34, 78), Math.sin(a) * rand(12, 44)), w = v3(rand(-4, 4), rand(-4, 4), rand(-4, 4)); m.scale.set(sz, sz * 0.4, sz * rand(0.8, 1.8)); m.position.copy(p); m.userData.noGuard = true; G.world.add(m); let t = 0;
+    G.updaters.push((dt) => { t += dt; v.y -= 9.8 * dt; m.position.addScaledVector(v, dt); m.rotation.x += w.x * dt; m.rotation.y += w.y * dt; m.rotation.z += w.z * dt; if (big) { ribbon(m, m.position, { s0: 3, s1: 11, life: 9, a: 0.85, c: [0.07, 0.065, 0.06] }); if (rnd() < 0.5) particle({ add: true, x: m.position.x, y: m.position.y, z: m.position.z, life: 0.35, size: 6, size1: 2, alpha: 1, color: [1, 0.6, 0.2], color1: [0.7, 0.15, 0.02] }); } if (m.position.y < 0.3 || t > 14) { FX.splash(v3(m.position.x, 0, m.position.z), big ? 5 : 2); G.world.remove(m); return true; } }); }
+}
+
+/* ---------------- the way in: out along the shore behind the wooded hill, over it, and round the airport's edge with the door to it ---------------- */
+const AP_IN = [[-20, 17, -462], [-140, 34, -450], [-290, 52, -462], [-388, 60, -522], [-412, 62, -640], [-408, 63, -800], [-404, 64, -960], [-412, 65, -1110], [-462, 67, -1235], [-560, 69, -1325], [-672, 68, -1350], [-770, 62, -1300], [-826, 50, -1212], [-832, 35, -1130], [-800, 21, -1062], [-783, 15, -1024]];
+/* the same way flown beside it: d metres to the left (inside the bend), dy up */
+function apRoute(d, dy, n = AP_IN.length) { return AP_IN.slice(0, n).map(([x, y, z], i) => { const a = AP_IN[Math.max(0, i - 1)], b = AP_IN[Math.min(AP_IN.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1; return v3(x + (b[2] - a[2]) / L * d, y + dy * Math.min(1, i / 3), z - (b[0] - a[0]) / L * d); }); }
+/* decoys thrown out to both sides, each falling away behind on its own white smoke */
+function apFlares(H, n = 14, gap = 0.13) {
+  const L = H.flares || (H.flares = []); for (let i = 0; i < n; i++) setGameTimeout(() => { if (G.mode !== 'play' || !H.root.visible) return; const s = i % 2 ? 1 : -1, c = Math.cos(H.yaw), q = Math.sin(H.yaw), p = H.root.localToWorld(v3(s * 1.4, -1.2, 3.4)), lat = rand(20, 32), v = H.vel.clone().multiplyScalar(0.94).add(v3(c * s * lat, rand(0, 8), -q * s * lat)), key = {}, e = { p }; L.push(e); if (L.length > 24) L.shift(); let t = 0; const T = rand(3.2, 4.4);
+    flashLight(p, 0xfff0d0, 40, 60, 0.16); noiseBurst({ dur: 0.16, f: 900, f2: 300, type: 'bandpass', q: 1, gain: 0.22, pan: s * 0.4, wet: 0.1 });
+    G.updaters.push((dt) => { t += dt; if (t > T || G.mode !== 'play') return true; v.y -= 8 * dt; v.multiplyScalar(Math.exp(-0.32 * dt)); p.addScaledVector(v, dt); const k = 1 - t / T; particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.07, size: 1.7 * k + 0.6, color: [2, 1.75, 1.3] }); particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.07, size: 4 * k + 1, alpha: 0.22, color: [1, 0.75, 0.4] }); ribbon(key, p, { life: 5, s0: 0.45, s1: 2.8, a: 0.62, c: [0.9, 0.89, 0.87], seg: 1.6 }); }); }, i * gap);
+}
+/* a missile up off a roof after us: it bends in, and at the last goes for what burns hotter. It bursts there, close enough to feel */
+function apMissile(H, from) {
+  const m = lnRound('samm'), key = {}, p = from.clone(), dir = v3(0, 1, 0).lerp(H.pos.clone().sub(p).normalize(), 0.45).normalize(); m.position.copy(p); m.userData.noGuard = true; G.world.add(m); let t = 0, v = 40, dec = null; const tok = G.token; SFX.shot('rpg', p);
+  for (let i = 0; i < 16; i++) particle({ x: p.x, y: p.y, z: p.z, vx: rand(-7, 7), vy: rand(-1, 4), vz: rand(-7, 7), life: rand(1.6, 3), size: 2.4, size1: 9, alpha: 0.6, color: [0.85, 0.84, 0.81], drag: 1.3 }); flashLight(p, 0xffc070, 120, 160, 0.3);
+  G.updaters.push((dt) => { t += dt; if (G.token !== tok || G.mode !== 'play' || t > 9) { G.world.remove(m); return true; }
+    const d = p.distanceTo(H.pos); if (!dec && d < 190) dec = (H.flares || []).filter((f) => f.p.distanceTo(H.pos) > 14).sort((a, b) => a.p.distanceTo(p) - b.p.distanceTo(p))[0] || { p: H.pos.clone().addScaledVector(H.vel, -0.9).add(v3(0, -16, 0)) };
+    const aim = dec ? dec.p : H.pos.clone().addScaledVector(H.vel, Math.min(1.6, d / 320)); dir.lerp(aim.clone().sub(p).normalize(), Math.min(1, dt * (dec ? 7 : 2.4))).normalize(); v = Math.min(300, v + 170 * dt); p.addScaledVector(dir, v * dt); m.position.copy(p); m.lookAt(p.clone().add(dir));
+    ribbon(key, p, { life: 16, s0: 0.7, s1: 5.5, a: 0.85, c: [0.86, 0.85, 0.82] }); particle({ add: true, x: p.x - dir.x * 1.6, y: p.y - dir.y * 1.6, z: p.z - dir.z * 1.6, life: 0.07, size: 4.5, color: [2, 1.5, 0.8] }); if (rnd() < 0.5) flashLight(p, 0xffb060, 14, 40, 0.06);
+    if (dec && (p.distanceTo(dec.p) < v * dt + 3 || t > 7)) { G.world.remove(m); const q = p.clone(), dd = q.distanceTo(H.pos); explode(q, { noPlayer: true, noAlly: true, size: 3.2, dmg: 0, vdmg: 0 }); for (let i = 0; i < 16; i++) particle({ x: q.x, y: q.y, z: q.z, vx: rand(-12, 12), vy: rand(-8, 12), vz: rand(-12, 12), life: rand(3, 6), size: 4, size1: rand(9, 15), alpha: 0.7, color: [0.13, 0.12, 0.11], color1: [0.3, 0.29, 0.28], drag: 1.6 }); G.shake = Math.max(G.shake, clamp(1.4 - dd / 90, 0.35, 1.2)); SFX.metal(P.eyePos); return true; } });
+}
+/* our gunships over the front of the building before we come round to it: rockets into the guns on the raised road */
+function apStrike(S) {
+  const F = T2.F3, at = [[-771, -1082], [-768, -1066], [-770, -934], [-772, -916]].map(([x, z]) => ({ pos: v3(x, F, z), alive: true }));
+  for (const k of [0, 1]) S.later(k * 1.7, () => airPass('cobra', [-846 - k * 34, 58 + k * 7, -1680 - k * 40], [-834 - k * 30, 46 + k * 8, -420], { speed: 58, rockets: k ? at.slice(2) : at.slice(0, 2) }));
+  const old = G.onExplode; let n = 0; const mine = G.onExplode = (p, o) => { if (old) old(p, o); if (p.y > F - 1 && Math.abs(p.x + 770) < 12 && ++n % 4 === 1 && n < 14) { addEmitter(v3(p.x, F + 0.6, p.z), 'fire', 1.8, 14, 70); addEmitter(v3(p.x, F + 2, p.z), 'smoke', 2.6, 2.2, 90); } }; S.later(16, () => { if (G.onExplode === mine) G.onExplode = old || null; });
+}
+
+/* ---------------- the brigade over the bridge we kept ----------------
+   Put on the deck while we are still under it, engines running; it moves off as we start up the ladder, so the first of it is going past as our
+   head comes over the edge. The helicopters are in the air behind it by then, too: nothing appears where it can be seen */
+function ygBrigade(S, fast) {
+  if (G.ygBrig && G.ygBrig.tok === G.token) return G.ygBrig; const B = G.ygBrig = { tok: G.token, v: [], on: false };
+  if (!fast) for (const v of [...G.vehicles]) if (v.alive && !v.air && v.team === 'ally') v.remove(); /* what was up there has driven on */
+  if (G.ygBridgeBar) for (const q of (G.ygBridgeBar.bus || []).splice(0)) { G.world.remove(q.m); removeCollider(q.c); } /* the two buses put over the side by the lead tanks while we are below: they lay across the outer lanes */
+  let na = 0; const spots = [-2657, -2638, -2661.5, -2634, -2666, -2671, -2630, -2676];
+  for (const a of [...G.actors]) if (a.alive && a.team === 'ally' && a.pos.y > YG.deck - 1 && a.pos.z < -2500) { a.follow = null; a.hold = true; a.route = null; a.pos.x = (na % 4 === 3 ? -1 : 1) * rand(12, 12.7); a.pos.z = spots[na++ % 8]; a.yaw = a.pos.x > 0 ? 1.2 : -1.2; a.goal = a.home = a.pos.clone(); a.stay = true; } /* off the lanes, by the parapet */
+  const lanes = [-8.75, -4.2, 4.2, 8.75], kinds = ['tank', 'k808', 'k9', 'k21', 'tank', 'k808'], heavy = ['tank', 'k9', 'tank']; /* between what is left of the barricade: the cars by the parapets, the slabs on the centre line */
+  const put = (li, k, z) => { const lx = lanes[li], kind = li === 0 || li === 3 ? heavy[(k + li) % 3] : kinds[(k + li) % 6], v = kind === 'k808' || kind === 'k21' ? S.allyBMP(lx, z, 0, { k808: true, invuln: true, speed: 0, sam: false, rpg: false, armed: false }) : new Vehicle('tank', lx, z, { team: 'ally', armed: false, invuln: true, speed: 0, k9: kind === 'k9', color: 0x5c6046, yieldPeople: false });
+    v.o.noDetour = true; v.o.yieldPeople = false; v.stopped = true; v.lx = lx; B.v.push(v); if (B.on) roll(v); };
+  const roll = (v) => { v.cs = v.lx < -6 || v.lx > 6 ? 7 : 8; v.vel.set(0, 0, -v.cs); /* already rolling: nobody can see it start */ v.path = [v3(v.lx, 0, YG.end - 600)]; v.pi = 0; v.stopped = false; v.speed = v.lx < -6 || v.lx > 6 ? 11.6 : 12.4; };
+  let i = 0; for (let k = 0; k < 6; k++) for (let li = 0; li < 4; li++) { const z = -2624 + k * 41 + [0, 17, 9, 26][li] + rand(-3, 3); S.later(i++ * (fast ? 0.03 : 0.12), () => put(li, k, z)); }
+  B.go = () => { if (B.on) return; B.on = true; for (const v of B.v) roll(v);
+    for (let f = 0; f < 4; f++) for (let k = 0; k < 4; k++) S.later((f * 4 + k) * 0.09, () => { const x = -110 + f * 58 + k * 14 + rand(-6, 6), y = 58 + k * 6 + f * 5 + rand(-4, 4), z = -1950 + f * 150 + k * 22 + rand(0, 16); const v = new Vehicle('heli', x, z, { team: 'ally', armed: false, invuln: true, y, path: [[x + rand(-15, 15), y + rand(-5, 5), -2700], [x * 0.6 + rand(-30, 30), y + 10 + rand(-8, 8), -4200]], speed: rand(56, 63) }); ygFlyOn(v, 2600); });
+    S.later(5, () => { for (let q = 0; q < 4; q++) S.later(q * 0.5, () => jetPass([-80 + q * 40, 110, -500], [-40 + q * 40, 150, -5200], { speed: 270, noPlayer: true, dmg: 0 })); }); };
+  return B;
+}

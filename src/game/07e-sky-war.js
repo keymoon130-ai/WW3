@@ -207,7 +207,7 @@ function skyDogfightSee(h, S) {
 const SKYREV = 0.4;
 function skyTail(run, hunt, rev) {
   if (!run.alive || !hunt || !hunt.alive || G.mode !== 'play') return; if (G.testMode) console.log('PROBE TAIL ' + (rev ? 'theirs behind ours' : 'ours behind theirs')); const from = hunt.root.position.clone(), away = rev && Math.random() < 0.67; SFX.shot('rocket', from);
-  skyMissile(from, () => run.root.position, (p) => { if (!away) { if (run.alive) run.kill(); return; } flashLight(p, 0xffb070, 60, 160, 0.15); particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.3, size: 14, size1: 22, color: [1, 0.7, 0.35] }); for (let i = 0; i < 4; i++) skyPuff(p.clone().add(v3(rand(-4, 4), rand(-4, 4), rand(-4, 4))), { life: rand(20, 35), s0: 3, s1: 12, c: FLAK_C, a: 0.55 }); if (p.distanceTo(camera.position) < 2500) setGameTimeout(() => SFX.boomFar(p), p.distanceTo(camera.position) / 340); }, { flares: rev || SKYFOG.on ? run : null, away });
+  skyMissile(from, () => run.root.position, (p) => { if (!away) { if (run.alive) run.kill(); return; } flashLight(p, 0xffb070, 60, 160, 0.15); particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.3, size: 14, size1: 22, color: [1, 0.7, 0.35] }); for (let i = 0; i < 4; i++) skyPuff(p.clone().add(v3(rand(-4, 4), rand(-4, 4), rand(-4, 4))), { life: rand(20, 35), s0: 3, s1: 12, c: FLAK_C, a: 0.55 }); if (p.distanceTo(camera.position) < 2500) SFX.boomFar(p); }, { flares: rev || SKYFOG.on ? run : null, away });
 }
 /* a jet flown by the sky war itself (the dogfight): kill() blows it apart in the air */
 function skyJet(a, b, sp, color) {
@@ -217,7 +217,7 @@ function skyJet(a, b, sp, color) {
     const B = SKYFOG.on ? 2 : 1; /* o.see: a burst that reads at 500 m */ flashLight(p, 0xffa050, 140 * B, 260 * B, 0.4 * B); for (let i = 0; i < 14 * B; i++) particle({ add: true, x: p.x + rand(-4, 4) * B, y: p.y + rand(-4, 4) * B, z: p.z + rand(-4, 4) * B, vx: rand(-20, 20) * B, vy: rand(-10, 15) * B, vz: rand(-20, 20) * B, life: rand(0.5, 1.1) * (B > 1 ? 1.5 : 1), size: rand(8, 16) * B, color: [1, 0.6, 0.25] });
     if (B > 1) { particle({ add: true, x: p.x, y: p.y, z: p.z, life: 0.35, size: 60, size1: 90, color: [1, 0.92, 0.75] }); particle({ add: true, x: p.x, y: p.y, z: p.z, life: 1.2, size: 40, size1: 70, alpha: 0.7, color: [1, 0.5, 0.18] }); }
     for (let i = 0; i < 10; i++) skyPuff(p.clone().add(v3(rand(-6, 6), rand(-6, 6), rand(-6, 6))), { v: vel.clone().multiplyScalar(0.03), life: rand(40, 80), s0: 6, s1: 30, c: SMOKE_C, a: 0.6 });
-    skyDebris(p, vel, 9, { size: 1.6, big: true, fire: 0.85 }); if (p.distanceTo(camera.position) < 2500) setGameTimeout(() => SFX.boomFar(p), p.distanceTo(camera.position) / 340);
+    skyDebris(p, vel, 9, { size: 1.6, big: true, fire: 0.85 }); if (p.distanceTo(camera.position) < 2500) SFX.boomFar(p);
     G.world.remove(r); if (voice) { voice.stop(); JETV.n--; voice = null; } };
   G.updaters.push((dt) => { if (!J.alive) return true; t += dt; const k = Math.min(1, (t * sp) / L); r.position.lerpVectors(a, b, k);
     if (r.position.distanceTo(lp) > (SKYFOG.on ? 4 : 9)) { ribbon(J, r.position, SKYFOG.on ? { life: 24, s0: 3.4, s1: 13, c: CON_W, a: 0.55 } : { life: 20, s0: 3.4, s1: 12, c: CON_C, a: 0.26 }); lp.copy(r.position); }

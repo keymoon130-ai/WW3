@@ -44,7 +44,7 @@ function gunPlay(kind, pos, wid) {
   const id = (wid && GUN_WID[wid]) || GUN_KIND[kind], d = id && GUNSFX.data[id]; if (!d) return false;
   const near = d.buf.near.filter(Boolean), far = d.buf.far.filter(Boolean); if (near.length < 3) return false;
   const c = AU.ctx, sp = spatial(pos, GUN_REF[id] || 25), g = sp.g * GUN_VOL[id]; if (g < 0.01) return true;
-  const t0 = c.currentTime + (pos ? sp.d / 340 : 0), kf = pos && far.length === 3 ? smooth(clamp((sp.d - 50) / 160, 0, 1)) : 0;
+  const t0 = c.currentTime, kf = pos && far.length === 3 ? smooth(clamp((sp.d - 50) / 160, 0, 1)) : 0;
   const rate = 0.97 + 0.06 * GUNSYN.rnd(), v = d.i = (d.i + 1) % 3;
   const ge = g * (1 - kf + kf * 1.5); if (ge < 0.004 || !gunRoom(id, ge, t0, !pos)) return true; const L = { id, g: ge, t0, end: t0, mine: !pos, parts: [] }; GUN_VL.push(L);
   const play = (b, gain, lp) => { if (gain < 0.004) return; const s = c.createBufferSource(); s.buffer = b; s.playbackRate.value = rate;

@@ -143,7 +143,7 @@
 | 3 | m5 | 철의 겨울 (옛 「공백」을 합침, 2026-12-26) | 01.07 무산 고개 참호선 → 눈사태 → 폐광산 → 구조 헬기 | act1/m5-world.js(참호·산), m5-slide.js(전차·눈사태), m5-mine.js(갱도·업기), m5.js(진행) |
 | 4 | m7 | 남쪽으로 | 02.11 서울 세종대로 → 노량진역 (철수) | act2/m7.js(진행), m7-systems.js, m7-south.js(헬기·로프), m7-reunion.js(박도현 재회), m7-yongsan.js(반쯤 무너진 용산역), m7-steps.js(관리인 통로 문·계단 홀), m7-ride.js(K808 탈출·역 붕괴·캄캄한 차 안), m7-bridge.js(해치·차 지붕 달리기·하인드·다리 폭파), m7-wreck.js(추락한 하인드·시체), m7-noryangjin.js. 인트로 영상은 tools/m7-intro.py |
 | 5 | m8 | 잠룡 | 03.10 평택 캠프 험프리스(원래 있던 주한미군 기지에 증원군·한국군 집결) | act2/m8-base.js(맵), m8-life.js(도착·일하는 사람들), m8-go.js(브리핑·출동), m8.js(진행) |
-| 6 | m9 | 작전명 쌍룡-인천 | 03.15 용유도 해변 상륙 → 인천공항 → 청라하늘대교 → 청라 | act3/m9-world.js(맵), m9-yongyu.js(진행) |
+| 6 | m9 | 작전명 쌍룡-인천 | 03.15 용유도 해변 상륙 → 인천공항 → 청라하늘대교 → 청라 | act3/m9-world.js(맵), m9-yongyu.js(진행), m9-blast.js(큰 폭발 `ygBlast`·미사일 회피·기갑 행렬 `ygBrigade`), m9-airport.js(공항), m9-strait.js(해협), m9-under.js(상판 아래 공병 엿보기) |
 | 7 | m9h | 작전명 쌍룡-고성 | 03.15 강원 고성 거진 (미 해병: 블랙호크 헬기 상륙 → 마을 시가전 → 7번 국도 고가 폭파). 헬기 상륙만 자기 것이고 맵·뒤 페이즈는 m9b 것을 씀 | act3/m9h-heli.js, m9h-beach.js, m9h-wreck.js + m9b-world.js(맵), m9b-goseong.js(진행) |
 | 8 | m10a | 수도 | 03.20 경인고속도로 서인천IC → 신월IC → 국회대로 → 여의도 국회의사당 (윤성호 전사: 이 뒤 미션에는 안 나옴, 공용 무전은 `YOON()`) | act3/m10a-capital.js(맵·진행), m10a-column.js(대열·램프), m10a-yoon.js(터널), m10a-chase.js(추격·국회), m10a-yeouido.js(여의도 길·건물, OSM), m10a-assembly.js·hall.js(국회 겉·안), m10a-lawn.js(정문·잔디밭), m10a-inside.js(안 전투), m10a-roof.js(옥상·점등), m10a-sun.js(노을·폭풍·비) |
 | 9 | m10 | 북쪽으로 | 03.28 노량진역 → 한강대교 → 용산 → 경부선 → 서울역 → 숭례문 → 광화문 | act3/m10-north.js, m10-door.js, m10-plan.js, m10-shelter.js |

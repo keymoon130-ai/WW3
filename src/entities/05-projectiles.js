@@ -16,7 +16,7 @@ class Proj {
   }
   kill() { this.alive = false; if (this.mesh) G.world.remove(this.mesh); }
   boom(at, water = false) {
-    const k = this.kind; this.kill();
+    const k = this.kind; this.kill(); if (this.o.onBoom) { this.o.onBoom(at, water); return; } /* the mission's own burst */
     if (k === 'rocket') explode(at, { radius: 5.5, dmg: 250, vdmg: 320, size: 1.1, src: this.team === 'player' ? PT : this.owner, water });
     else if (k === 'missile') { explode(at, { radius: 6, dmg: 250, vdmg: 900, size: this.owner === PT ? 2.1 : 1.4, src: PT, water }); if (this.owner === PT) { G.shake += 0.25; SFX.explosion(at, 1.6, true); for (const v of G.vehicles) if (v.alive && !v.air && v.team === 'enemy' && Math.hypot(v.pos.x - at.x, v.pos.z - at.z) < Math.max(3, (v.size ? v.size[2] : 6) * 0.6) && at.y - v.pos.y < 6) v.hurt(2400, 'explosive', PT); } } /* ours: a big 펑, and a top-attack hit on the hull kills it */
     else if (k === 'shell') explode(at, { radius: 5, dmg: 140, vdmg: 150, size: 1.2, src: this.owner, water });
