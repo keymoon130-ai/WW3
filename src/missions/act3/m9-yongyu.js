@@ -265,18 +265,15 @@ defMission({
         for (let i = 0; i < 12; i++) { const col = (i % 3) - 1, row = Math.floor(i / 3); const a = makeACV(0x5b6150, `${3}-${String(i + 1).padStart(2, '0')}`); a.root.position.set(LX + col * 4.2, -0.35, STERN + 9 + row * 11.5); G.world.add(a.root);
           { const base = [-128, -96, -64, -36, -12, 6, 30, 54, 80, 104, 128, 150][i], c = base + rand(-9, 9); /* not a parade: each boat its own line, speed, landfall and angle — never into a hovercraft's lane */
             a.beachLane = i === 4 || [67, 116, -50, -112].some((hx) => Math.abs(c - hx) < 12.2) ? base : c; }
-          a.stopZ = i === 4 ? -362 : -362 + rand(-10, 9); a.vmax = i === 4 ? 9 : rand(7.4, 10.6); a.yawT = i === 4 ? 0 : rand(-0.2, 0.2); a.lane = LX + col * 4.2; a.state = 'dock'; a.t0 = row * 2.4 + (col + 1) * 0.3; a.sp = 0; a.moving = false; acvs.push(a); G.crushers.push(a); }
+          a.stopZ = i === 4 ? -362 : -362 + rand(-10, 9); a.vmax = i === 4 ? 9 : rand(7.4, 10.6); a.yawT = i === 4 ? 0 : rand(-0.2, 0.2); a.lane = LX + col * 4.2; a.state = 'sea'; a.sp = 0; a.moving = false; acvs.push(a); G.crushers.push(a); }
         const mine = acvs[4]; mine.mine = true; acvInterior(mine, 6, 'rok', ['박도현 중위', '한지운 하사', '리선우 병장', '윤성호 중사']);
         const HOVX = [67, 116, -50, -112]; const hovers = HOVX.map((x, i) => { const h = makeHover(); h.position.set(x, 0, 260 + i * 18); G.world.add(h); return h; });
         const sea = makeLoop('sea'); sea.set(0.35);
-        let T = 0, go = false; const STOP = -362;
-        G.updaters.push((dt) => { if (G.mode !== 'play') return true; T += dt; if (!go) return;
+        let T = 0; const STOP = -362;
+        G.updaters.push((dt) => { if (G.mode !== 'play') return true; T += dt;
           for (const a of acvs) { if (a.sunk) continue; const r = a.root, p = r.position;
             if (a.state === 'beached') { if (a.bump > 0) { a.rx0 ??= r.rotation.x; a.bump = Math.max(0, a.bump - dt * 0.9); r.rotation.x = a.rx0 + a.bump * Math.sin((1 - a.bump) * 14) * 0.06; } continue; } /* settling on its springs */
-            if (a.state === 'dock') { if (T < a.t0) continue; a.state = 'exit'; a.moving = true; }
-            if (a.state === 'exit') { a.sp = Math.min(6, a.sp + dt * 3); p.z -= a.sp * dt; if (p.z < STERN + 1) { a.state = 'drop'; a.dropT = 0; FX.splash(p.clone().add(v3(0, 0, -4)), 3); } }
-            else if (a.state === 'drop') { a.dropT += dt; p.z -= a.sp * dt; const k = Math.min(1, a.dropT / 1.2); p.y = -0.35 - Math.sin(k * Math.PI) * 1.4; r.rotation.x = -Math.sin(k * Math.PI) * 0.22; if (Math.random() < 0.6) particle({ x: p.x + rand(-1.5, 1.5), y: 0.2, z: p.z - 4, vx: rand(-2, 2), vy: rand(2, 5), vz: rand(-3, 0), life: 1.1, size: 0.6, size1: 2, alpha: 0.6, color: [0.88, 0.92, 0.94], grav: 6 }); if (k >= 1) a.state = 'sea'; }
-            else if (a.state === 'sea') { const ground = G.groundAt(p.x, p.z); const onLand = ground > -0.2;
+            if (a.state === 'sea') { const ground = G.groundAt(p.x, p.z); const onLand = ground > -0.2;
               // weight: full power across the water, the tracks bite on the sand and drag the speed off, it rolls to a stop and rocks on its suspension
               const rem = p.z - a.stopZ, want = (a === mine ? G.myAcvSpeed ?? 9 : a.vmax) * (onLand ? clamp(rem / 14, 0.12, 0.75) : 1);
               a.sp = lerp(a.sp, want, dt * (want < a.sp ? 1.6 : 0.8));
@@ -284,59 +281,44 @@ defMission({
               if (rem > 0.3) p.z -= a.sp * dt; else { a.state = 'beached'; a.moving = false; a.bump = Math.max(a.bump || 0, 0.8); }
               p.x = lerp(p.x, a.lane, Math.min(1, dt * 0.25)); r.rotation.y = lerp(r.rotation.y, a.yawT || 0, Math.min(1, dt * 0.4));
               a.bump = Math.max(0, (a.bump || 0) - dt * 0.9); const rock = a.bump * Math.sin((1 - a.bump) * 14) * 0.06;
-              p.y = onLand ? ground : -0.35 + Math.sin(T * 1.5 + a.lane) * 0.12; r.rotation.x = (onLand ? -Math.atan2(G.groundAt(p.x, p.z - 3) - G.groundAt(p.x, p.z + 3), 6) : Math.sin(T * 1.2 + a.lane) * 0.03) + rock; r.rotation.z = onLand ? 0 : Math.sin(T * 0.9 + a.lane) * 0.03;
+              p.y = onLand ? ground : -0.35 + Math.sin(T * 1.5 + a.lane) * 0.12; r.rotation.x = (onLand ? -Math.atan2(G.groundAt(p.x, p.z - 3) - G.groundAt(p.x, p.z + 3), 6) : Math.sin(T * 1.2 + a.lane) * 0.03) + rock; r.rotation.z = onLand ? 0 : Math.sin(T * 0.9 + a.lane) * 0.03; if (a.dip) { p.y -= a.dip * 0.9; r.rotation.x -= a.dip * 0.2; } /* off the ship's sill and into the sea, nose first */
               for (const w of a.wheels) w.rotation.x -= a.sp * dt / 0.62;
               // the bow wave and the spray thrown up the sides: the boats ploughing in, as they should look
               if (!onLand && Math.random() < 0.6) for (const sx of [-1, 1]) particle({ x: p.x + sx * rand(1.2, 1.8), y: 0.2, z: p.z - 4.2, vx: sx * rand(1.5, 3.5), vy: rand(1.5, 4), vz: rand(-1, 1), life: 1, size: 0.5, size1: 1.8, alpha: 0.55, color: [0.88, 0.92, 0.94], grav: 6 }); } }
           for (const h of hovers) { if (h.out) continue; const hp = h.position, sz = h.userData.stopZ ?? -344; h.cs = lerp(h.cs || 0, hp.z > sz ? Math.min(9.5, (hp.z - sz) * 0.7 + 0.3) : 0, Math.min(1, dt * 0.6)); if (hp.z > sz || h.cs > 0.05) hp.z = Math.max(sz, hp.z - h.cs * dt); hp.y = hp.z > -340 ? 0.2 + Math.sin(T * 2) * 0.1 : Math.max(0.2, G.groundAt(hp.x, hp.z) + 0.3); h.userData.fan0.rotation.z += dt * 30; h.userData.fan1.rotation.z += dt * 30;
             if (hp.z > -344 && Math.random() < 0.7) for (let k = 0; k < 2; k++) particle({ x: hp.x + rand(-6, 6), y: 0.6, z: hp.z + rand(-10, 10), vx: rand(-5, 5), vy: rand(1.5, 4), vz: rand(3, 8), life: 1.6, size: 1, size1: 4, alpha: 0.5, color: [0.86, 0.9, 0.93], grav: 2 }); } // the skirt throwing up a wall of spray
         });
-        S.fade(1, 0);
-        await S.cut(async () => {
-          G.cut.expo = 1.75; S.camFov(60);
-          await S.cam(v3(LX + 1.5, 5.2, STERN + 56), v3(LX, 2.5, STERN - 20), 0); S.fade(0, 1.5);
-          go = true;
-          await S.say('마이어스 대령', '전 부대, 작전 개시. 쌍룡, 물에서 나온다.', { radio: true, dur: 3.2 });
-          await S.cam(v3(LX - 1.5, 4.0, STERN + 40), v3(LX, 2, STERN - 30), 4, (t) => t);
-          await S.cam(v3(LX + 26, 1.8, STERN - 22), v3(LX, 1.5, STERN + 2), 0); S.camFov(52);
-          await S.say('상륙함 통제', '만조 0540. 함미문 개방. 1제대 출수, 출수, 출수!', { radio: true, dur: 3 });
-          await S.cam(v3(LX + 22, 2.4, STERN - 34), v3(LX, 1, STERN - 8), 5, (t) => t);
-          await S.fade(1, 0.5); T += 30;
-          acvs.forEach((a, i) => { a.lane = a.beachLane; a.state = 'sea'; a.moving = true; a.sp = a.vmax; a.root.position.set(a.lane, -0.35, a === mine ? 262 : 236 + rand(0, 62)); a.root.rotation.set(0, (a.yawT || 0) * 1.6, 0); });
-          hovers.forEach((h, i) => { h.position.set(HOVX[i], 0.2, 272 + rand(0, 70)); h.rotation.y = h.userData.yawT = rand(-0.08, 0.08); h.userData.stopZ = [-344, -338, -348, -341][i]; });
+        /* (2026-12-30 user) no film of the ships from outside any more: it begins in our own seat, the hull about to go into the water. Everything on the
+           sea stands where that film used to leave it, LEAD seconds earlier */
+        S.fade(1, 0); const LEAD = 13.8;
+        acvs.forEach((a, i) => { a.lane = a.beachLane; a.state = 'sea'; a.moving = true; a.sp = a.vmax; a.root.position.set(a.lane, -0.35, (a === mine ? 262 : 236 + rand(0, 62)) - a.vmax * LEAD); a.root.rotation.set(0, a.yawT || 0, 0); });
+        hovers.forEach((h, i) => { h.cs = 9.5; h.position.set(HOVX[i], 0.2, i === 2 ? 122 : 157 + rand(0, 70)); h.rotation.y = h.userData.yawT = rand(-0.08, 0.08); h.userData.stopZ = [-344, -338, -348, -341][i]; });
 /* fast patrol boats in with the wave, between the boats' lanes; they stop short of the shallows */
-          { const pk = [-262, -150, -82, 20, 160, 262].map((x, i) => { const b = makePKMR(i % 2 ? '212' : '211', { speed: 12 }); b.position.set(x, 0, 330 + rand(-26, 26)); b.rotation.y = rand(-0.06, 0.06); G.world.add(b); return { b, v: rand(6.5, 8.5), zs: rand(110, 190), ph: rand(0, 9) }; }); let tt = 0;
-            G.updaters.push((dt) => { if (G.mode !== 'play') return true; tt += dt; for (const q of pk) { const p = q.b.position; q.v = damp(q.v, p.z > q.zs ? q.v : 0, p.z > q.zs ? 0 : 0.35, dt); p.z -= q.v * dt; p.y = Math.sin(tt * 0.9 + q.ph) * 0.2; q.b.rotation.z = Math.sin(tt * 0.7 + q.ph) * 0.03; shipWay(q.b, q.v / 7); } }); }
-          /* the assault ship comes up behind the wave and holds a good 1.3 km off the beach, the destroyer about a kilometre off, side on, firing: the sea is shallow here
-             (2026-12-25 user: she used to run in to 250 m) */
-          lhd.rotation.y = 0; shipWay(lhd, 1); lhd.position.set(-185, 0, 1303); lhd.userData.gate.rotation.x = 0;
-          G.lhdRun = { v: 16 }; const lhdSnd = makeLoop('engine'); let horned = false;
-          G.updaters.push((dt) => { if (G.mode !== 'play') { lhdSnd.stop(); return true; } const R = G.lhdRun; const p = lhd.position; if (p.z < 1170) R.v = Math.max(0, R.v - dt * 0.8); p.z -= R.v * dt; shipWay(lhd, R.v / 12); lhdSnd.at(p.clone().add(v3(0, 0, -100)), 120, 1.4, 22);
-            const bow = v3(p.x, 0.3, p.z - 98); if (R.v > 2 && Math.random() < 0.7) for (const sx of [-1, 1]) particle({ x: bow.x + sx * rand(2, 9), y: 0.4, z: bow.z + rand(0, 12), vx: sx * rand(3, 8), vy: rand(1.5, 4), vz: rand(0, 4), life: 1.6, size: 1.5, size1: 5, alpha: 0.55, color: [0.9, 0.93, 0.95], grav: 3 });
-            if (!horned && p.z < 1262) { horned = true; tone({ dur: 3.2, f: 82, type: 'sawtooth', gain: 0.18, att: 0.15, wet: 0.7 }); tone({ dur: 3.2, f: 123, type: 'sawtooth', gain: 0.1, att: 0.15, wet: 0.7 }); } });
-          const dd = makeSejong('992', { speed: 8 }); dd.position.set(205, 0, 880); G.world.add(dd); dds.push(dd);
-          const ddShot = () => ygShipShot(dd.localToWorld(dd.userData.gun.clone()), ygShipAim(-470, -420, 140), 6.5);
-          G.updaters.push((dt) => { if (G.mode !== 'play') return true; const p = dd.position; if (p.z > 730) p.z -= (p.z > 790 ? 9 : Math.max(1.5, 9 * (p.z - 730) / 60)) * dt; else if (dd.rotation.y > -Math.PI / 2) dd.rotation.y = Math.max(-Math.PI / 2, dd.rotation.y - dt * 0.15); });
-          G.ddFire = S.every(2.6, ddShot);
-          S.fade(0, 0.6);
-          S.camFov(56); await S.cam(v3(-152, 3.2, 1030), v3(-182, 20, 1220), 0);
-          S.later(0.6, () => S.say('상륙함 통제', '독도함, 증속. 제2제대 엄호 위치로.', { radio: true, dur: 2.8 }));
-          await S.cam(v3(-150, 3.6, 992), v3(-190, 28, 1070), 6.5, (t) => t);
-          await S.cam(v3(292, 14, 881), v3(205, 10, 813), 0); S.camFov(50);
-          ddShot(); S.later(1.4, () => S.say('함포 통제', '전 상륙 제대, 함포 사격 개시. 해안선 모래언덕 진지에 떨어진다.', { radio: true, dur: 3.2 }));
-          await S.cam(v3(286, 11, 813), v3(200, 10, 741), 4.5, (t) => t);
-          await S.cam(v3(40, 30, 205), v3(0, 0, 60), 0); S.camFov(58);
-          S.later(1.2, () => { for (let i = 0; i < 3; i++) S.later(i * 0.45, () => jetPass([-90 + i * 30, 40, 520], [-60 + i * 30, 60, -900], { speed: 260 })); });
-          await S.cam(v3(10, 16, 95), v3(0, 2, -120), 6, (t) => t);
-          await S.say('박도현 중위', '3소대! 램프 내려가면 나만 보고 뛴다! 모래언덕까지 멈추지 마라!', { radio: true, dur: 3.2 });
-          await S.fade(1, 0.4);
-        });
+        { const pk = [-262, -150, -82, 20, 160, 262].map((x, i) => { const b = makePKMR(i % 2 ? '212' : '211', { speed: 12 }); const v = rand(6.5, 8.5); b.position.set(x, 0, 330 + rand(-26, 26) - v * LEAD); b.rotation.y = rand(-0.06, 0.06); G.world.add(b); return { b, v, zs: rand(110, 190), ph: rand(0, 9) }; }); let tt = 0;
+          G.updaters.push((dt) => { if (G.mode !== 'play') return true; tt += dt; for (const q of pk) { const p = q.b.position; q.v = damp(q.v, p.z > q.zs ? q.v : 0, p.z > q.zs ? 0 : 0.35, dt); p.z -= q.v * dt; p.y = Math.sin(tt * 0.9 + q.ph) * 0.2; q.b.rotation.z = Math.sin(tt * 0.7 + q.ph) * 0.03; shipWay(q.b, q.v / 7); } }); }
+        /* the assault ship comes up behind the wave and holds a good 1.3 km off the beach, the destroyer about a kilometre off, side on, firing: the sea is shallow here
+           (2026-12-25 user: she used to run in to 250 m) */
+        lhd.rotation.y = 0; shipWay(lhd, 1); lhd.position.set(-185, 0, 1094); lhd.userData.gate.rotation.x = 0;
+        G.lhdRun = { v: 11.6 }; const lhdSnd = makeLoop('engine'); let horned = false;
+        G.updaters.push((dt) => { if (G.mode !== 'play') { lhdSnd.stop(); return true; } const R = G.lhdRun; const p = lhd.position; if (p.z < 1170) R.v = Math.max(0, R.v - dt * 0.8); p.z -= R.v * dt; shipWay(lhd, R.v / 12); lhdSnd.at(p.clone().add(v3(0, 0, -100)), 120, 1.4, 22);
+          const bow = v3(p.x, 0.3, p.z - 98); if (R.v > 2 && Math.random() < 0.7) for (const sx of [-1, 1]) particle({ x: bow.x + sx * rand(2, 9), y: 0.4, z: bow.z + rand(0, 12), vx: sx * rand(3, 8), vy: rand(1.5, 4), vz: rand(0, 4), life: 1.6, size: 1.5, size1: 5, alpha: 0.55, color: [0.9, 0.93, 0.95], grav: 3 });
+          if (!horned && p.z < 1262) { horned = true; tone({ dur: 3.2, f: 82, type: 'sawtooth', gain: 0.18, att: 0.15, wet: 0.7 }); tone({ dur: 3.2, f: 123, type: 'sawtooth', gain: 0.1, att: 0.15, wet: 0.7 }); } });
+        const dd = makeSejong('992', { speed: 8 }); dd.position.set(205, 0, 764); G.world.add(dd); dds.push(dd);
+        const ddShot = () => ygShipShot(dd.localToWorld(dd.userData.gun.clone()), ygShipAim(-470, -420, 140), 6.5);
+        G.updaters.push((dt) => { if (G.mode !== 'play') return true; const p = dd.position; if (p.z > 730) p.z -= (p.z > 790 ? 9 : Math.max(1.5, 9 * (p.z - 730) / 60)) * dt; else if (dd.rotation.y > -Math.PI / 2) dd.rotation.y = Math.max(-Math.PI / 2, dd.rotation.y - dt * 0.15); });
+        G.ddFire = S.every(2.6, ddShot);
         { const ls = []; lhd.traverse((o) => { if (o.isLight) ls.push(o); }); for (const l of ls) l.intensity = 0; } /* switched off, not removed: a change in the number of lights recompiles every shader (a two-second stall) */
         // inside our ACV, then up through the hatch to see it all
         P.ride = { obj: mine.root, off: ACV_ME.slice() }; P.locked = true; P.noFire = true; P.yaw = Math.PI + 0.42; P.pitch = 0.04; P.hideVM = true;
         S.fade(0, 0.8); S.hint('상륙장갑차 안 · 마우스로 둘러보기', 4);
         const eng = makeLoop('engine'); eng.set(0.45, 0, 4);
         ygHeloWave(S, mine.root.position.z);
+        await S.wait(0.7); await S.say('마이어스 대령', '전 부대, 작전 개시. 쌍룡, 물에서 나온다.', { radio: true, dur: 3.2 });
+        /* the launch, from the inside: the engine is given the lot, she tips off the sill and the sea takes her */
+        eng.set(0.8, 0, 9); for (let i = 0; i < 3; i++) S.later(i * 0.45, () => jetPass([-90 + i * 30, 40, 520], [-60 + i * 30, 60, -900], { speed: 260 })); await S.wait(0.6);
+        SFX.metal(mine.root.position.clone().add(v3(0, 2, 0))); S.tween(1.9, (k) => { mine.dip = Math.sin(Math.min(1, k * 1.25) * Math.PI) * (k < 0.8 ? 1 : 0) - (k > 0.8 ? 0.25 * Math.sin((k - 0.8) * 5 * Math.PI) : 0); }, (k) => k).then(() => { mine.dip = 0; });
+        S.later(0.75, () => { const p = mine.root.position.clone(); noiseBurst({ dur: 1.3, f: 900, f2: 170, type: 'lowpass', gain: 0.8, att: 0.03, wet: 0.3 }); noiseBurst({ t: 0.15, dur: 1.6, f: 2600, f2: 700, type: 'bandpass', q: 0.6, gain: 0.22, att: 0.1, wet: 0.3 }); G.shake = Math.max(G.shake, 0.55); SFX.impact(p.add(v3(0, 1, -2))); eng.set(0.45, 0, 4); });
+        await S.wait(1.1); await S.say('박도현 중위', '3소대! 램프 내려가면 나만 보고 뛴다! 모래언덕까지 멈추지 마라!', { dur: 3.2 });
         await S.say('리선우 병장', '…하느님, 부처님, 아무나 좀 들어주십시오.', { dur: 2.8 });
         await S.say('서한준', '하사님, 손이 안 멈춥니다.', { dur: 2.4 });
         await S.say('한지운 하사', '괜찮다. 내 등만 보고 뛰어.', { dur: 2.6 });

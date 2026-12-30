@@ -145,13 +145,15 @@ function ygPar(s, y, za, zb, parM, posts) { const L = za - zb, zc = (za + zb) / 
   const run = (x, h, w, dy, m, tile) => addMesh(boxGeo(w, h, L + 0.1, tile), m, x, ym + dy + h / 2, zc, { rot: [rx, 0, 0] });
   run(s * 14.3, 0.45, 0.5, 0, parM, 2); run(s * 14.4, 0.35, 0.3, 0.45, parM, 2); run(s * 14.45, 0.1, 0.12, 1.25, MT.metal(), 0); run(s * 14.45, 0.06, 0.06, 0.98, MT.metal(), 0);
   for (let zz = za - 0.3; zz > zb; zz -= 2.5) posts.push([s * 14.45, (ygDeckY(zz) ?? y) + 0.8, zz]);
-  for (let k = 0; k < 4; k++) { const z1 = za - k * L / 4, z2 = za - (k + 1) * L / 4, y1 = ygDeckY(z1) ?? y, y2 = ygDeckY(z2) ?? y; addCollider(s * 14.3 - 0.3, Math.min(y1, y2), z2, s * 14.45 + 0.2, Math.max(y1, y2) + 1.3, z1, { bullet: false }); }
+  for (let k = 0; k < 4; k++) { const z1 = za - k * L / 4, z2 = za - (k + 1) * L / 4, y1 = ygDeckY(z1) ?? y, y2 = ygDeckY(z2) ?? y; addCollider(s * 14.3 - 0.3, Math.min(y1, y2), z2, s * 14.45 + 0.2, Math.max(y1, y2) + 3.4, z1, { bullet: false }); } /* far taller than the rail: from a sandbag or a wreck you could jump it and drop into the strait */
   { const n = Math.max(1, Math.round(L / (Math.abs(yb - ya) > 0.4 ? 2 : 5))); for (let k = 0; k < n; k++) { const z1 = za - k * L / n, z2 = za - (k + 1) * L / n, yy = ((ygDeckY(z1) ?? y) + (ygDeckY(z2) ?? y)) / 2; addCollider(s * 14.3 - 0.25, yy - 0.3, z2, s * 14.3 + 0.25, yy + 0.8, z1, { move: false }); } } } /* the concrete stops rounds, the open rail on top of it does not */
 function ygSkyBridge() {
   const white = mat('ygbw', { color: 0xf2f2ee, rough: 0.5 }), deckM = mat('ygdeck', { map: 'road', color: 0xffffff }), cab = mat('ygcab', { color: 0xe8ebee, rough: 0.4, metal: 0.4 }), under = mat('ygdecku', { color: 0xbdbdb8, rough: 0.7 });
   const z0 = YG.br0, z1 = YG.br1, W = 29; const posts = [], parM = mat('ygparapet', { map: 'concrete', color: 0xd8d8d2, rough: 0.85 });
   // the deck as ribbons that follow its profile; the girder under it
   for (const sd of [-1, 1]) roadRibbon(() => sd * 7, () => 13, z1, z0, { y: undefined, lift: 0.06, step: 6, mat: MT.roadDiv(sd < 0) });
+  /* the gutters: road to parapet on both sides, and under the median (2026-12-30 user: the girders below showed through) */
+  { const gm = mat('yggutter', { map: 'concrete', color: 0x9c9c96, rough: 0.9 }); for (const [cx, w] of [[-13.9, 0.8], [0, 1], [13.9, 0.8]]) roadRibbon(() => cx, () => w, z1, z0, { y: undefined, lift: 0.06, step: 6, mat: gm }); }
   for (let z = z0; z > z1; z -= 20) { const y = ygDeckY(z - 10); 
     for (const s of [-1, 1]) { if (s > 0 && z - 20 < YG_UD.lz && z > YG_UD.lz) { ygPar(s, y, z, YG_UD.lz + 0.8, parM, posts); ygPar(s, y, YG_UD.lz - 0.8, z - 20, parM, posts); } else ygPar(s, y, z, z - 20, parM, posts); } // (a gap in the right-hand parapet where the inspection ladder goes over the side)
     { const ya = ygDeckY(z) ?? y, yb = ygDeckY(z - 20) ?? y, ym = (ya + yb) / 2; for (let k = 0; k < 4; k++) { const q = z - k * 5, p1 = ygDeckY(q) ?? y, p2 = ygDeckY(q - 5) ?? y; addCollider(-0.41, Math.min(p1, p2) - 0.2, q - 5, 0.41, Math.max(p1, p2) + 1.42, q); } /* solid: nobody walks or shoots through it */ const rot = [Math.atan2(yb - ya, 20), 0, 0]; addMesh(boxGeo(0.82, 0.32, 20.2, 2), parM, 0, ym + 0.16, z - 10, { rot }); addMesh(boxGeo(0.38, 0.6, 20.2, 2), parM, 0, ym + 0.62, z - 10, { rot }); addMesh(boxGeo(0.06, 0.5, 20.2), mat('ygglare', { color: 0x4a5a4a, rough: 0.8 }), 0, ym + 1.17, z - 10, { rot }); } } // the median: a jersey-profile concrete wall with a glare screen on top, pitched with the deck
@@ -276,6 +278,9 @@ function ygUnderDeck() {
   for (const s of [-1, 1]) addBox(U.lx, y, U.lz + s * 0.28, 0.06, D - y + 1.3, 0.06, yel, { collide: false });
   for (let h = y + 0.3; h < D + 1.2; h += 0.3) addBox(U.lx, h, U.lz, 0.04, 0.035, 0.56, yel, { collide: false });
   addBox(U.lx - 0.35, D - 0.05, U.lz, 0.7, 0.1, 1.2, grate, { collide: false }); // the little landing at the top
+  /* a shut safety gate in the gap: nobody walks off the deck there, the ladder is only reached by using it (2026-12-30 user: you could just step through and fall past the whole passage) */
+  for (const dy of [0.5, 1.08]) addBox(14.4, D + dy, U.lz, 0.05, 0.05, 1.5, yel, { collide: false }); for (const s of [-1, 0, 1]) addBox(14.4, D + 0.5, U.lz + s * 0.72, 0.05, 0.63, 0.05, yel, { collide: false });
+  addCollider(14.0, D - 0.2, U.lz - 0.95, 14.65, D + 3.4, U.lz + 0.95, { bullet: false });
   // the floor: grating right across, a rail along the open outer edge
   addBox((U.x0 + U.x1) / 2, y - 0.12, (U.z0 + U.z1) / 2, U.x1 - U.x0, 0.12, U.z0 - U.z1, ygGrateMat(), { tile: 1.3 });
   for (const q of [[U.x1 - 0.04, U.z1, U.x1 + 0.04, U.z0], [U.x0, U.z0 - 0.04, U.x1, U.z0 + 0.04], [U.x0 - 0.04, U.z1, U.x0 + 0.04, U.z0]]) addCollider(q[0], y, q[1], q[2], y + 1.1, q[3], { bullet: false }); /* tube rails */ ygUnderDress(y, top);
@@ -581,4 +586,6 @@ function buildYongyu() {
   for (let i = 0; i < 70; i++) { const x = rand(-420, 420), z = rand(YG.ch0 - 60, YG.ch0 - 520); if (Math.abs(x) < 62 || [YG.end - 140, YG.end - 520, YG.end - 900].some((zc) => Math.abs(z - zc) < 36)) continue; ygApt(x, z, rand(60, 150), 0, { fire: Math.random() < 0.25, w: rand(28, 40) }); }
   for (const s of [-1, 1]) roadStrip(s * 6.5, (YG.br1 + YG.end - 1300) / 2, 11, YG.br1 - YG.end + 1300, 0, undefined, { mat: MT.roadDiv(s < 0) }); // on through 청라 out of sight
   farCull(); ygCheongnaFill(); ygSkyBridge(); ygUnderDeck(); ygYeongjongBridge(); G.ygUnder = false;
+  /* on the deck nothing takes the player past the parapet, not even being squeezed out between it and the barricade's containers */
+  G.keepIn = (x, z) => (G.ygUnder && !P.ride ? Math.max(0, YG_UD.x0 + 0.3 - x, x - YG_UD.x1 + 0.3, YG_UD.z1 + 0.3 - z, z - YG_UD.z0 + 0.3) /* below: not over the catwalk's rails */ : P.ride || z > YG.br0 - 40 || z < YG.br1 + 40 || P.pos.y < ygDeckY(z) - 1 ? 0 : Math.max(0, Math.abs(x) - 13.95));
 }

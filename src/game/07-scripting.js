@@ -104,10 +104,11 @@ function makeS() {
       if (G.paused) { G.paused = false; hideScreens(); audioHold(false); }
     },
     async black(lines, dur = 3) { const b = $('blacktext'); b.innerHTML = lines.map((l) => `<div>${l}</div>`).join(''); b.classList.add('on'); await S.wait(dur); b.classList.remove('on'); await S.wait(0.6); },
-    async cut(fn, o = {}) {
-      G.cut = { pos: camera.position.clone(), look: camera.position.clone().add(camera.getWorldDirection(v3())), skippable: false, roll: 0, fov: camera.fov };
+    /* (2026-12-30 user) a scene cannot be held past unless it says so. o.skip: true always; 'name' once it has been watched to the end (or its mission finished) */
+    async cut(fn, o = {}) { const key = typeof o.skip === 'string' ? o.skip : null;
+      G.cut = { pos: camera.position.clone(), look: camera.position.clone().add(camera.getWorldDirection(v3())), skippable: o.skip === true || !!(key && (progress[G.mission.id] || store.get('tumen_seen', {})[key])), roll: 0, fov: camera.fov };
       document.body.classList.add('cine'); P.god = true;
-      try { await fn(); } finally { if (G.token === tok) { G.cut = null; document.body.classList.remove('cine'); P.god = false; } }
+      try { await fn(); if (key && G.token === tok && !G.ffwd && !G.testMode) store.set('tumen_seen', { ...store.get('tumen_seen', {}), [key]: 1 }); } finally { if (G.token === tok) { G.cut = null; document.body.classList.remove('cine'); P.god = false; } }
     },
     cam(pos, look, dur = 0, ease = smooth) {
       const C = G.cut; if (!C) return Promise.resolve(); const p0 = C.pos.clone(), l0 = C.look.clone(); const p1 = pos.isVector3 ? pos.clone() : v3(...pos), l1 = look.isVector3 ? look.clone() : v3(...look);

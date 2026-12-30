@@ -13193,7 +13193,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat && !['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) { K[e.code] = true; return; }
   K[e.code] = true;
   if (G.mode !== 'play') { if (e.code === 'Escape' && G.mode === 'menu') menuBack(); return; }
-  if (e.code === 'Escape') { if (G.inVideo) { if (G.cut && !G.ffwd) startFfwd(); return; } /* Esc on the opening film skips it */ if (G.paused) resume(); else if (!isLocked()) pauseGame(); return; }
+  if (e.code === 'Escape') { if (G.inVideo) { if (cutSkip() && !G.ffwd) startFfwd(); return; } /* Esc on the opening film skips it */ if (G.paused) resume(); else if (!isLocked()) pauseGame(); return; }
   if (G.paused || !P.alive) return;
   if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
   if (G.cut) return;
@@ -14034,10 +14034,11 @@ function makeS() {
       if (G.paused) { G.paused = false; hideScreens(); audioHold(false); }
     },
     async black(lines, dur = 3) { const b = $('blacktext'); b.innerHTML = lines.map((l) => `<div>${l}</div>`).join(''); b.classList.add('on'); await S.wait(dur); b.classList.remove('on'); await S.wait(0.6); },
-    async cut(fn, o = {}) {
-      G.cut = { pos: camera.position.clone(), look: camera.position.clone().add(camera.getWorldDirection(v3())), skippable: false, roll: 0, fov: camera.fov };
+    /* (2026-12-30 user) a scene cannot be held past unless it says so. o.skip: true always; 'name' once it has been watched to the end (or its mission finished) */
+    async cut(fn, o = {}) { const key = typeof o.skip === 'string' ? o.skip : null;
+      G.cut = { pos: camera.position.clone(), look: camera.position.clone().add(camera.getWorldDirection(v3())), skippable: o.skip === true || !!(key && (progress[G.mission.id] || store.get('tumen_seen', {})[key])), roll: 0, fov: camera.fov };
       document.body.classList.add('cine'); P.god = true;
-      try { await fn(); } finally { if (G.token === tok) { G.cut = null; document.body.classList.remove('cine'); P.god = false; } }
+      try { await fn(); if (key && G.token === tok && !G.ffwd && !G.testMode) store.set('tumen_seen', { ...store.get('tumen_seen', {}), [key]: 1 }); } finally { if (G.token === tok) { G.cut = null; document.body.classList.remove('cine'); P.god = false; } }
     },
     cam(pos, look, dur = 0, ease = smooth) {
       const C = G.cut; if (!C) return Promise.resolve(); const p0 = C.pos.clone(), l0 = C.look.clone(); const p1 = pos.isVector3 ? pos.clone() : v3(...pos), l1 = look.isVector3 ? look.clone() : v3(...look);
@@ -16136,7 +16137,7 @@ async function runBrief(S, o) {
       await S.wait(ln.d || Math.max(2.6, ln.t.length * 0.085));
     }
     await S.wait(1.2);
-  });
+  }, { skip: 'brief-' + G.mission.id });
   el.classList.remove('on'); await S.wait(0.5); el.hidden = true; alive = false;
 }
 /* a full-screen video in place of a briefing: black, then the picture cuts in; the last stretch fades out, then black holds before the mission.
@@ -16165,13 +16166,15 @@ async function runVideo(S, file, o = {}) {
       v.style.opacity = 0;
     }
     await S.wait(hold);
-  }); } finally { G.inVideo = false; done = true; cancelAnimationFrame(raf); v.pause(); v.removeAttribute('src'); v.load(); el.remove(); } // the film's black screen always goes, even when the mission is left halfway through it
+  }, { skip: 'film-' + file }); } finally { G.inVideo = false; done = true; cancelAnimationFrame(raf); v.pause(); v.removeAttribute('src'); v.load(); el.remove(); } // the film's black screen always goes, even when the mission is left halfway through it
   if (AU.master && !G.ffwd) AU.master.gain.setTargetAtTime(SET.vol, AU.ctx.currentTime, 0.4);
 }
 const SKIP_HOLD = 2;
+/* may the scene that is on be passed over? The admin may pass over any */
+const cutSkip = () => !!G.cut && (G.cut.skippable || !!G.admin);
 function skipTick(raw) {
   const el = $('skipUI'); if (!el) return;
-  const can = (G.mode === 'play' && G.cut && !G.ffwd && !G.paused) || G.mode === 'news' || (G.inCredits && !G.creditsDone);
+  const can = (G.mode === 'play' && cutSkip() && !G.ffwd && !G.paused) || G.mode === 'news' || (G.inCredits && !G.creditsDone);
   if (!can) { G.skipHold = 0; el.classList.remove('on', 'hold'); return; }
   if (!G.skipShownFor || G.skipShownFor !== (G.cut || (G.inCredits ? 'cr' : 'news'))) { G.skipShownFor = G.cut || (G.inCredits ? 'cr' : 'news'); G.skipHintT = 4; }
   G.skipHintT = Math.max(0, (G.skipHintT || 0) - raw);
@@ -23526,13 +23529,15 @@ function ygPar(s, y, za, zb, parM, posts) { const L = za - zb, zc = (za + zb) / 
   const run = (x, h, w, dy, m, tile) => addMesh(boxGeo(w, h, L + 0.1, tile), m, x, ym + dy + h / 2, zc, { rot: [rx, 0, 0] });
   run(s * 14.3, 0.45, 0.5, 0, parM, 2); run(s * 14.4, 0.35, 0.3, 0.45, parM, 2); run(s * 14.45, 0.1, 0.12, 1.25, MT.metal(), 0); run(s * 14.45, 0.06, 0.06, 0.98, MT.metal(), 0);
   for (let zz = za - 0.3; zz > zb; zz -= 2.5) posts.push([s * 14.45, (ygDeckY(zz) ?? y) + 0.8, zz]);
-  for (let k = 0; k < 4; k++) { const z1 = za - k * L / 4, z2 = za - (k + 1) * L / 4, y1 = ygDeckY(z1) ?? y, y2 = ygDeckY(z2) ?? y; addCollider(s * 14.3 - 0.3, Math.min(y1, y2), z2, s * 14.45 + 0.2, Math.max(y1, y2) + 1.3, z1, { bullet: false }); }
+  for (let k = 0; k < 4; k++) { const z1 = za - k * L / 4, z2 = za - (k + 1) * L / 4, y1 = ygDeckY(z1) ?? y, y2 = ygDeckY(z2) ?? y; addCollider(s * 14.3 - 0.3, Math.min(y1, y2), z2, s * 14.45 + 0.2, Math.max(y1, y2) + 3.4, z1, { bullet: false }); } /* far taller than the rail: from a sandbag or a wreck you could jump it and drop into the strait */
   { const n = Math.max(1, Math.round(L / (Math.abs(yb - ya) > 0.4 ? 2 : 5))); for (let k = 0; k < n; k++) { const z1 = za - k * L / n, z2 = za - (k + 1) * L / n, yy = ((ygDeckY(z1) ?? y) + (ygDeckY(z2) ?? y)) / 2; addCollider(s * 14.3 - 0.25, yy - 0.3, z2, s * 14.3 + 0.25, yy + 0.8, z1, { move: false }); } } } /* the concrete stops rounds, the open rail on top of it does not */
 function ygSkyBridge() {
   const white = mat('ygbw', { color: 0xf2f2ee, rough: 0.5 }), deckM = mat('ygdeck', { map: 'road', color: 0xffffff }), cab = mat('ygcab', { color: 0xe8ebee, rough: 0.4, metal: 0.4 }), under = mat('ygdecku', { color: 0xbdbdb8, rough: 0.7 });
   const z0 = YG.br0, z1 = YG.br1, W = 29; const posts = [], parM = mat('ygparapet', { map: 'concrete', color: 0xd8d8d2, rough: 0.85 });
   // the deck as ribbons that follow its profile; the girder under it
   for (const sd of [-1, 1]) roadRibbon(() => sd * 7, () => 13, z1, z0, { y: undefined, lift: 0.06, step: 6, mat: MT.roadDiv(sd < 0) });
+  /* the gutters: road to parapet on both sides, and under the median (2026-12-30 user: the girders below showed through) */
+  { const gm = mat('yggutter', { map: 'concrete', color: 0x9c9c96, rough: 0.9 }); for (const [cx, w] of [[-13.9, 0.8], [0, 1], [13.9, 0.8]]) roadRibbon(() => cx, () => w, z1, z0, { y: undefined, lift: 0.06, step: 6, mat: gm }); }
   for (let z = z0; z > z1; z -= 20) { const y = ygDeckY(z - 10); 
     for (const s of [-1, 1]) { if (s > 0 && z - 20 < YG_UD.lz && z > YG_UD.lz) { ygPar(s, y, z, YG_UD.lz + 0.8, parM, posts); ygPar(s, y, YG_UD.lz - 0.8, z - 20, parM, posts); } else ygPar(s, y, z, z - 20, parM, posts); } // (a gap in the right-hand parapet where the inspection ladder goes over the side)
     { const ya = ygDeckY(z) ?? y, yb = ygDeckY(z - 20) ?? y, ym = (ya + yb) / 2; for (let k = 0; k < 4; k++) { const q = z - k * 5, p1 = ygDeckY(q) ?? y, p2 = ygDeckY(q - 5) ?? y; addCollider(-0.41, Math.min(p1, p2) - 0.2, q - 5, 0.41, Math.max(p1, p2) + 1.42, q); } /* solid: nobody walks or shoots through it */ const rot = [Math.atan2(yb - ya, 20), 0, 0]; addMesh(boxGeo(0.82, 0.32, 20.2, 2), parM, 0, ym + 0.16, z - 10, { rot }); addMesh(boxGeo(0.38, 0.6, 20.2, 2), parM, 0, ym + 0.62, z - 10, { rot }); addMesh(boxGeo(0.06, 0.5, 20.2), mat('ygglare', { color: 0x4a5a4a, rough: 0.8 }), 0, ym + 1.17, z - 10, { rot }); } } // the median: a jersey-profile concrete wall with a glare screen on top, pitched with the deck
@@ -23657,6 +23662,9 @@ function ygUnderDeck() {
   for (const s of [-1, 1]) addBox(U.lx, y, U.lz + s * 0.28, 0.06, D - y + 1.3, 0.06, yel, { collide: false });
   for (let h = y + 0.3; h < D + 1.2; h += 0.3) addBox(U.lx, h, U.lz, 0.04, 0.035, 0.56, yel, { collide: false });
   addBox(U.lx - 0.35, D - 0.05, U.lz, 0.7, 0.1, 1.2, grate, { collide: false }); // the little landing at the top
+  /* a shut safety gate in the gap: nobody walks off the deck there, the ladder is only reached by using it (2026-12-30 user: you could just step through and fall past the whole passage) */
+  for (const dy of [0.5, 1.08]) addBox(14.4, D + dy, U.lz, 0.05, 0.05, 1.5, yel, { collide: false }); for (const s of [-1, 0, 1]) addBox(14.4, D + 0.5, U.lz + s * 0.72, 0.05, 0.63, 0.05, yel, { collide: false });
+  addCollider(14.0, D - 0.2, U.lz - 0.95, 14.65, D + 3.4, U.lz + 0.95, { bullet: false });
   // the floor: grating right across, a rail along the open outer edge
   addBox((U.x0 + U.x1) / 2, y - 0.12, (U.z0 + U.z1) / 2, U.x1 - U.x0, 0.12, U.z0 - U.z1, ygGrateMat(), { tile: 1.3 });
   for (const q of [[U.x1 - 0.04, U.z1, U.x1 + 0.04, U.z0], [U.x0, U.z0 - 0.04, U.x1, U.z0 + 0.04], [U.x0 - 0.04, U.z1, U.x0 + 0.04, U.z0]]) addCollider(q[0], y, q[1], q[2], y + 1.1, q[3], { bullet: false }); /* tube rails */ ygUnderDress(y, top);
@@ -23962,6 +23970,8 @@ function buildYongyu() {
   for (let i = 0; i < 70; i++) { const x = rand(-420, 420), z = rand(YG.ch0 - 60, YG.ch0 - 520); if (Math.abs(x) < 62 || [YG.end - 140, YG.end - 520, YG.end - 900].some((zc) => Math.abs(z - zc) < 36)) continue; ygApt(x, z, rand(60, 150), 0, { fire: Math.random() < 0.25, w: rand(28, 40) }); }
   for (const s of [-1, 1]) roadStrip(s * 6.5, (YG.br1 + YG.end - 1300) / 2, 11, YG.br1 - YG.end + 1300, 0, undefined, { mat: MT.roadDiv(s < 0) }); // on through 청라 out of sight
   farCull(); ygCheongnaFill(); ygSkyBridge(); ygUnderDeck(); ygYeongjongBridge(); G.ygUnder = false;
+  /* on the deck nothing takes the player past the parapet, not even being squeezed out between it and the barricade's containers */
+  G.keepIn = (x, z) => (G.ygUnder && !P.ride ? Math.max(0, YG_UD.x0 + 0.3 - x, x - YG_UD.x1 + 0.3, YG_UD.z1 + 0.3 - z, z - YG_UD.z0 + 0.3) /* below: not over the catwalk's rails */ : P.ride || z > YG.br0 - 40 || z < YG.br1 + 40 || P.pos.y < ygDeckY(z) - 1 ? 0 : Math.max(0, Math.abs(x) - 13.95));
 }
 
 /* ================= 인천: the strait (2026-12-24 user) =================
@@ -25018,18 +25028,15 @@ defMission({
         for (let i = 0; i < 12; i++) { const col = (i % 3) - 1, row = Math.floor(i / 3); const a = makeACV(0x5b6150, `${3}-${String(i + 1).padStart(2, '0')}`); a.root.position.set(LX + col * 4.2, -0.35, STERN + 9 + row * 11.5); G.world.add(a.root);
           { const base = [-128, -96, -64, -36, -12, 6, 30, 54, 80, 104, 128, 150][i], c = base + rand(-9, 9); /* not a parade: each boat its own line, speed, landfall and angle — never into a hovercraft's lane */
             a.beachLane = i === 4 || [67, 116, -50, -112].some((hx) => Math.abs(c - hx) < 12.2) ? base : c; }
-          a.stopZ = i === 4 ? -362 : -362 + rand(-10, 9); a.vmax = i === 4 ? 9 : rand(7.4, 10.6); a.yawT = i === 4 ? 0 : rand(-0.2, 0.2); a.lane = LX + col * 4.2; a.state = 'dock'; a.t0 = row * 2.4 + (col + 1) * 0.3; a.sp = 0; a.moving = false; acvs.push(a); G.crushers.push(a); }
+          a.stopZ = i === 4 ? -362 : -362 + rand(-10, 9); a.vmax = i === 4 ? 9 : rand(7.4, 10.6); a.yawT = i === 4 ? 0 : rand(-0.2, 0.2); a.lane = LX + col * 4.2; a.state = 'sea'; a.sp = 0; a.moving = false; acvs.push(a); G.crushers.push(a); }
         const mine = acvs[4]; mine.mine = true; acvInterior(mine, 6, 'rok', ['박도현 중위', '한지운 하사', '리선우 병장', '윤성호 중사']);
         const HOVX = [67, 116, -50, -112]; const hovers = HOVX.map((x, i) => { const h = makeHover(); h.position.set(x, 0, 260 + i * 18); G.world.add(h); return h; });
         const sea = makeLoop('sea'); sea.set(0.35);
-        let T = 0, go = false; const STOP = -362;
-        G.updaters.push((dt) => { if (G.mode !== 'play') return true; T += dt; if (!go) return;
+        let T = 0; const STOP = -362;
+        G.updaters.push((dt) => { if (G.mode !== 'play') return true; T += dt;
           for (const a of acvs) { if (a.sunk) continue; const r = a.root, p = r.position;
             if (a.state === 'beached') { if (a.bump > 0) { a.rx0 ??= r.rotation.x; a.bump = Math.max(0, a.bump - dt * 0.9); r.rotation.x = a.rx0 + a.bump * Math.sin((1 - a.bump) * 14) * 0.06; } continue; } /* settling on its springs */
-            if (a.state === 'dock') { if (T < a.t0) continue; a.state = 'exit'; a.moving = true; }
-            if (a.state === 'exit') { a.sp = Math.min(6, a.sp + dt * 3); p.z -= a.sp * dt; if (p.z < STERN + 1) { a.state = 'drop'; a.dropT = 0; FX.splash(p.clone().add(v3(0, 0, -4)), 3); } }
-            else if (a.state === 'drop') { a.dropT += dt; p.z -= a.sp * dt; const k = Math.min(1, a.dropT / 1.2); p.y = -0.35 - Math.sin(k * Math.PI) * 1.4; r.rotation.x = -Math.sin(k * Math.PI) * 0.22; if (Math.random() < 0.6) particle({ x: p.x + rand(-1.5, 1.5), y: 0.2, z: p.z - 4, vx: rand(-2, 2), vy: rand(2, 5), vz: rand(-3, 0), life: 1.1, size: 0.6, size1: 2, alpha: 0.6, color: [0.88, 0.92, 0.94], grav: 6 }); if (k >= 1) a.state = 'sea'; }
-            else if (a.state === 'sea') { const ground = G.groundAt(p.x, p.z); const onLand = ground > -0.2;
+            if (a.state === 'sea') { const ground = G.groundAt(p.x, p.z); const onLand = ground > -0.2;
               // weight: full power across the water, the tracks bite on the sand and drag the speed off, it rolls to a stop and rocks on its suspension
               const rem = p.z - a.stopZ, want = (a === mine ? G.myAcvSpeed ?? 9 : a.vmax) * (onLand ? clamp(rem / 14, 0.12, 0.75) : 1);
               a.sp = lerp(a.sp, want, dt * (want < a.sp ? 1.6 : 0.8));
@@ -25037,59 +25044,44 @@ defMission({
               if (rem > 0.3) p.z -= a.sp * dt; else { a.state = 'beached'; a.moving = false; a.bump = Math.max(a.bump || 0, 0.8); }
               p.x = lerp(p.x, a.lane, Math.min(1, dt * 0.25)); r.rotation.y = lerp(r.rotation.y, a.yawT || 0, Math.min(1, dt * 0.4));
               a.bump = Math.max(0, (a.bump || 0) - dt * 0.9); const rock = a.bump * Math.sin((1 - a.bump) * 14) * 0.06;
-              p.y = onLand ? ground : -0.35 + Math.sin(T * 1.5 + a.lane) * 0.12; r.rotation.x = (onLand ? -Math.atan2(G.groundAt(p.x, p.z - 3) - G.groundAt(p.x, p.z + 3), 6) : Math.sin(T * 1.2 + a.lane) * 0.03) + rock; r.rotation.z = onLand ? 0 : Math.sin(T * 0.9 + a.lane) * 0.03;
+              p.y = onLand ? ground : -0.35 + Math.sin(T * 1.5 + a.lane) * 0.12; r.rotation.x = (onLand ? -Math.atan2(G.groundAt(p.x, p.z - 3) - G.groundAt(p.x, p.z + 3), 6) : Math.sin(T * 1.2 + a.lane) * 0.03) + rock; r.rotation.z = onLand ? 0 : Math.sin(T * 0.9 + a.lane) * 0.03; if (a.dip) { p.y -= a.dip * 0.9; r.rotation.x -= a.dip * 0.2; } /* off the ship's sill and into the sea, nose first */
               for (const w of a.wheels) w.rotation.x -= a.sp * dt / 0.62;
               // the bow wave and the spray thrown up the sides: the boats ploughing in, as they should look
               if (!onLand && Math.random() < 0.6) for (const sx of [-1, 1]) particle({ x: p.x + sx * rand(1.2, 1.8), y: 0.2, z: p.z - 4.2, vx: sx * rand(1.5, 3.5), vy: rand(1.5, 4), vz: rand(-1, 1), life: 1, size: 0.5, size1: 1.8, alpha: 0.55, color: [0.88, 0.92, 0.94], grav: 6 }); } }
           for (const h of hovers) { if (h.out) continue; const hp = h.position, sz = h.userData.stopZ ?? -344; h.cs = lerp(h.cs || 0, hp.z > sz ? Math.min(9.5, (hp.z - sz) * 0.7 + 0.3) : 0, Math.min(1, dt * 0.6)); if (hp.z > sz || h.cs > 0.05) hp.z = Math.max(sz, hp.z - h.cs * dt); hp.y = hp.z > -340 ? 0.2 + Math.sin(T * 2) * 0.1 : Math.max(0.2, G.groundAt(hp.x, hp.z) + 0.3); h.userData.fan0.rotation.z += dt * 30; h.userData.fan1.rotation.z += dt * 30;
             if (hp.z > -344 && Math.random() < 0.7) for (let k = 0; k < 2; k++) particle({ x: hp.x + rand(-6, 6), y: 0.6, z: hp.z + rand(-10, 10), vx: rand(-5, 5), vy: rand(1.5, 4), vz: rand(3, 8), life: 1.6, size: 1, size1: 4, alpha: 0.5, color: [0.86, 0.9, 0.93], grav: 2 }); } // the skirt throwing up a wall of spray
         });
-        S.fade(1, 0);
-        await S.cut(async () => {
-          G.cut.expo = 1.75; S.camFov(60);
-          await S.cam(v3(LX + 1.5, 5.2, STERN + 56), v3(LX, 2.5, STERN - 20), 0); S.fade(0, 1.5);
-          go = true;
-          await S.say('마이어스 대령', '전 부대, 작전 개시. 쌍룡, 물에서 나온다.', { radio: true, dur: 3.2 });
-          await S.cam(v3(LX - 1.5, 4.0, STERN + 40), v3(LX, 2, STERN - 30), 4, (t) => t);
-          await S.cam(v3(LX + 26, 1.8, STERN - 22), v3(LX, 1.5, STERN + 2), 0); S.camFov(52);
-          await S.say('상륙함 통제', '만조 0540. 함미문 개방. 1제대 출수, 출수, 출수!', { radio: true, dur: 3 });
-          await S.cam(v3(LX + 22, 2.4, STERN - 34), v3(LX, 1, STERN - 8), 5, (t) => t);
-          await S.fade(1, 0.5); T += 30;
-          acvs.forEach((a, i) => { a.lane = a.beachLane; a.state = 'sea'; a.moving = true; a.sp = a.vmax; a.root.position.set(a.lane, -0.35, a === mine ? 262 : 236 + rand(0, 62)); a.root.rotation.set(0, (a.yawT || 0) * 1.6, 0); });
-          hovers.forEach((h, i) => { h.position.set(HOVX[i], 0.2, 272 + rand(0, 70)); h.rotation.y = h.userData.yawT = rand(-0.08, 0.08); h.userData.stopZ = [-344, -338, -348, -341][i]; });
+        /* (2026-12-30 user) no film of the ships from outside any more: it begins in our own seat, the hull about to go into the water. Everything on the
+           sea stands where that film used to leave it, LEAD seconds earlier */
+        S.fade(1, 0); const LEAD = 13.8;
+        acvs.forEach((a, i) => { a.lane = a.beachLane; a.state = 'sea'; a.moving = true; a.sp = a.vmax; a.root.position.set(a.lane, -0.35, (a === mine ? 262 : 236 + rand(0, 62)) - a.vmax * LEAD); a.root.rotation.set(0, a.yawT || 0, 0); });
+        hovers.forEach((h, i) => { h.cs = 9.5; h.position.set(HOVX[i], 0.2, i === 2 ? 122 : 157 + rand(0, 70)); h.rotation.y = h.userData.yawT = rand(-0.08, 0.08); h.userData.stopZ = [-344, -338, -348, -341][i]; });
 /* fast patrol boats in with the wave, between the boats' lanes; they stop short of the shallows */
-          { const pk = [-262, -150, -82, 20, 160, 262].map((x, i) => { const b = makePKMR(i % 2 ? '212' : '211', { speed: 12 }); b.position.set(x, 0, 330 + rand(-26, 26)); b.rotation.y = rand(-0.06, 0.06); G.world.add(b); return { b, v: rand(6.5, 8.5), zs: rand(110, 190), ph: rand(0, 9) }; }); let tt = 0;
-            G.updaters.push((dt) => { if (G.mode !== 'play') return true; tt += dt; for (const q of pk) { const p = q.b.position; q.v = damp(q.v, p.z > q.zs ? q.v : 0, p.z > q.zs ? 0 : 0.35, dt); p.z -= q.v * dt; p.y = Math.sin(tt * 0.9 + q.ph) * 0.2; q.b.rotation.z = Math.sin(tt * 0.7 + q.ph) * 0.03; shipWay(q.b, q.v / 7); } }); }
-          /* the assault ship comes up behind the wave and holds a good 1.3 km off the beach, the destroyer about a kilometre off, side on, firing: the sea is shallow here
-             (2026-12-25 user: she used to run in to 250 m) */
-          lhd.rotation.y = 0; shipWay(lhd, 1); lhd.position.set(-185, 0, 1303); lhd.userData.gate.rotation.x = 0;
-          G.lhdRun = { v: 16 }; const lhdSnd = makeLoop('engine'); let horned = false;
-          G.updaters.push((dt) => { if (G.mode !== 'play') { lhdSnd.stop(); return true; } const R = G.lhdRun; const p = lhd.position; if (p.z < 1170) R.v = Math.max(0, R.v - dt * 0.8); p.z -= R.v * dt; shipWay(lhd, R.v / 12); lhdSnd.at(p.clone().add(v3(0, 0, -100)), 120, 1.4, 22);
-            const bow = v3(p.x, 0.3, p.z - 98); if (R.v > 2 && Math.random() < 0.7) for (const sx of [-1, 1]) particle({ x: bow.x + sx * rand(2, 9), y: 0.4, z: bow.z + rand(0, 12), vx: sx * rand(3, 8), vy: rand(1.5, 4), vz: rand(0, 4), life: 1.6, size: 1.5, size1: 5, alpha: 0.55, color: [0.9, 0.93, 0.95], grav: 3 });
-            if (!horned && p.z < 1262) { horned = true; tone({ dur: 3.2, f: 82, type: 'sawtooth', gain: 0.18, att: 0.15, wet: 0.7 }); tone({ dur: 3.2, f: 123, type: 'sawtooth', gain: 0.1, att: 0.15, wet: 0.7 }); } });
-          const dd = makeSejong('992', { speed: 8 }); dd.position.set(205, 0, 880); G.world.add(dd); dds.push(dd);
-          const ddShot = () => ygShipShot(dd.localToWorld(dd.userData.gun.clone()), ygShipAim(-470, -420, 140), 6.5);
-          G.updaters.push((dt) => { if (G.mode !== 'play') return true; const p = dd.position; if (p.z > 730) p.z -= (p.z > 790 ? 9 : Math.max(1.5, 9 * (p.z - 730) / 60)) * dt; else if (dd.rotation.y > -Math.PI / 2) dd.rotation.y = Math.max(-Math.PI / 2, dd.rotation.y - dt * 0.15); });
-          G.ddFire = S.every(2.6, ddShot);
-          S.fade(0, 0.6);
-          S.camFov(56); await S.cam(v3(-152, 3.2, 1030), v3(-182, 20, 1220), 0);
-          S.later(0.6, () => S.say('상륙함 통제', '독도함, 증속. 제2제대 엄호 위치로.', { radio: true, dur: 2.8 }));
-          await S.cam(v3(-150, 3.6, 992), v3(-190, 28, 1070), 6.5, (t) => t);
-          await S.cam(v3(292, 14, 881), v3(205, 10, 813), 0); S.camFov(50);
-          ddShot(); S.later(1.4, () => S.say('함포 통제', '전 상륙 제대, 함포 사격 개시. 해안선 모래언덕 진지에 떨어진다.', { radio: true, dur: 3.2 }));
-          await S.cam(v3(286, 11, 813), v3(200, 10, 741), 4.5, (t) => t);
-          await S.cam(v3(40, 30, 205), v3(0, 0, 60), 0); S.camFov(58);
-          S.later(1.2, () => { for (let i = 0; i < 3; i++) S.later(i * 0.45, () => jetPass([-90 + i * 30, 40, 520], [-60 + i * 30, 60, -900], { speed: 260 })); });
-          await S.cam(v3(10, 16, 95), v3(0, 2, -120), 6, (t) => t);
-          await S.say('박도현 중위', '3소대! 램프 내려가면 나만 보고 뛴다! 모래언덕까지 멈추지 마라!', { radio: true, dur: 3.2 });
-          await S.fade(1, 0.4);
-        });
+        { const pk = [-262, -150, -82, 20, 160, 262].map((x, i) => { const b = makePKMR(i % 2 ? '212' : '211', { speed: 12 }); const v = rand(6.5, 8.5); b.position.set(x, 0, 330 + rand(-26, 26) - v * LEAD); b.rotation.y = rand(-0.06, 0.06); G.world.add(b); return { b, v, zs: rand(110, 190), ph: rand(0, 9) }; }); let tt = 0;
+          G.updaters.push((dt) => { if (G.mode !== 'play') return true; tt += dt; for (const q of pk) { const p = q.b.position; q.v = damp(q.v, p.z > q.zs ? q.v : 0, p.z > q.zs ? 0 : 0.35, dt); p.z -= q.v * dt; p.y = Math.sin(tt * 0.9 + q.ph) * 0.2; q.b.rotation.z = Math.sin(tt * 0.7 + q.ph) * 0.03; shipWay(q.b, q.v / 7); } }); }
+        /* the assault ship comes up behind the wave and holds a good 1.3 km off the beach, the destroyer about a kilometre off, side on, firing: the sea is shallow here
+           (2026-12-25 user: she used to run in to 250 m) */
+        lhd.rotation.y = 0; shipWay(lhd, 1); lhd.position.set(-185, 0, 1094); lhd.userData.gate.rotation.x = 0;
+        G.lhdRun = { v: 11.6 }; const lhdSnd = makeLoop('engine'); let horned = false;
+        G.updaters.push((dt) => { if (G.mode !== 'play') { lhdSnd.stop(); return true; } const R = G.lhdRun; const p = lhd.position; if (p.z < 1170) R.v = Math.max(0, R.v - dt * 0.8); p.z -= R.v * dt; shipWay(lhd, R.v / 12); lhdSnd.at(p.clone().add(v3(0, 0, -100)), 120, 1.4, 22);
+          const bow = v3(p.x, 0.3, p.z - 98); if (R.v > 2 && Math.random() < 0.7) for (const sx of [-1, 1]) particle({ x: bow.x + sx * rand(2, 9), y: 0.4, z: bow.z + rand(0, 12), vx: sx * rand(3, 8), vy: rand(1.5, 4), vz: rand(0, 4), life: 1.6, size: 1.5, size1: 5, alpha: 0.55, color: [0.9, 0.93, 0.95], grav: 3 });
+          if (!horned && p.z < 1262) { horned = true; tone({ dur: 3.2, f: 82, type: 'sawtooth', gain: 0.18, att: 0.15, wet: 0.7 }); tone({ dur: 3.2, f: 123, type: 'sawtooth', gain: 0.1, att: 0.15, wet: 0.7 }); } });
+        const dd = makeSejong('992', { speed: 8 }); dd.position.set(205, 0, 764); G.world.add(dd); dds.push(dd);
+        const ddShot = () => ygShipShot(dd.localToWorld(dd.userData.gun.clone()), ygShipAim(-470, -420, 140), 6.5);
+        G.updaters.push((dt) => { if (G.mode !== 'play') return true; const p = dd.position; if (p.z > 730) p.z -= (p.z > 790 ? 9 : Math.max(1.5, 9 * (p.z - 730) / 60)) * dt; else if (dd.rotation.y > -Math.PI / 2) dd.rotation.y = Math.max(-Math.PI / 2, dd.rotation.y - dt * 0.15); });
+        G.ddFire = S.every(2.6, ddShot);
         { const ls = []; lhd.traverse((o) => { if (o.isLight) ls.push(o); }); for (const l of ls) l.intensity = 0; } /* switched off, not removed: a change in the number of lights recompiles every shader (a two-second stall) */
         // inside our ACV, then up through the hatch to see it all
         P.ride = { obj: mine.root, off: ACV_ME.slice() }; P.locked = true; P.noFire = true; P.yaw = Math.PI + 0.42; P.pitch = 0.04; P.hideVM = true;
         S.fade(0, 0.8); S.hint('상륙장갑차 안 · 마우스로 둘러보기', 4);
         const eng = makeLoop('engine'); eng.set(0.45, 0, 4);
         ygHeloWave(S, mine.root.position.z);
+        await S.wait(0.7); await S.say('마이어스 대령', '전 부대, 작전 개시. 쌍룡, 물에서 나온다.', { radio: true, dur: 3.2 });
+        /* the launch, from the inside: the engine is given the lot, she tips off the sill and the sea takes her */
+        eng.set(0.8, 0, 9); for (let i = 0; i < 3; i++) S.later(i * 0.45, () => jetPass([-90 + i * 30, 40, 520], [-60 + i * 30, 60, -900], { speed: 260 })); await S.wait(0.6);
+        SFX.metal(mine.root.position.clone().add(v3(0, 2, 0))); S.tween(1.9, (k) => { mine.dip = Math.sin(Math.min(1, k * 1.25) * Math.PI) * (k < 0.8 ? 1 : 0) - (k > 0.8 ? 0.25 * Math.sin((k - 0.8) * 5 * Math.PI) : 0); }, (k) => k).then(() => { mine.dip = 0; });
+        S.later(0.75, () => { const p = mine.root.position.clone(); noiseBurst({ dur: 1.3, f: 900, f2: 170, type: 'lowpass', gain: 0.8, att: 0.03, wet: 0.3 }); noiseBurst({ t: 0.15, dur: 1.6, f: 2600, f2: 700, type: 'bandpass', q: 0.6, gain: 0.22, att: 0.1, wet: 0.3 }); G.shake = Math.max(G.shake, 0.55); SFX.impact(p.add(v3(0, 1, -2))); eng.set(0.45, 0, 4); });
+        await S.wait(1.1); await S.say('박도현 중위', '3소대! 램프 내려가면 나만 보고 뛴다! 모래언덕까지 멈추지 마라!', { dur: 3.2 });
         await S.say('리선우 병장', '…하느님, 부처님, 아무나 좀 들어주십시오.', { dur: 2.8 });
         await S.say('서한준', '하사님, 손이 안 멈춥니다.', { dur: 2.4 });
         await S.say('한지운 하사', '괜찮다. 내 등만 보고 뛰어.', { dur: 2.6 });

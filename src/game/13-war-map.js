@@ -46,7 +46,7 @@ async function runBrief(S, o) {
       await S.wait(ln.d || Math.max(2.6, ln.t.length * 0.085));
     }
     await S.wait(1.2);
-  });
+  }, { skip: 'brief-' + G.mission.id });
   el.classList.remove('on'); await S.wait(0.5); el.hidden = true; alive = false;
 }
 /* a full-screen video in place of a briefing: black, then the picture cuts in; the last stretch fades out, then black holds before the mission.
@@ -75,13 +75,15 @@ async function runVideo(S, file, o = {}) {
       v.style.opacity = 0;
     }
     await S.wait(hold);
-  }); } finally { G.inVideo = false; done = true; cancelAnimationFrame(raf); v.pause(); v.removeAttribute('src'); v.load(); el.remove(); } // the film's black screen always goes, even when the mission is left halfway through it
+  }, { skip: 'film-' + file }); } finally { G.inVideo = false; done = true; cancelAnimationFrame(raf); v.pause(); v.removeAttribute('src'); v.load(); el.remove(); } // the film's black screen always goes, even when the mission is left halfway through it
   if (AU.master && !G.ffwd) AU.master.gain.setTargetAtTime(SET.vol, AU.ctx.currentTime, 0.4);
 }
 const SKIP_HOLD = 2;
+/* may the scene that is on be passed over? The admin may pass over any */
+const cutSkip = () => !!G.cut && (G.cut.skippable || !!G.admin);
 function skipTick(raw) {
   const el = $('skipUI'); if (!el) return;
-  const can = (G.mode === 'play' && G.cut && !G.ffwd && !G.paused) || G.mode === 'news' || (G.inCredits && !G.creditsDone);
+  const can = (G.mode === 'play' && cutSkip() && !G.ffwd && !G.paused) || G.mode === 'news' || (G.inCredits && !G.creditsDone);
   if (!can) { G.skipHold = 0; el.classList.remove('on', 'hold'); return; }
   if (!G.skipShownFor || G.skipShownFor !== (G.cut || (G.inCredits ? 'cr' : 'news'))) { G.skipShownFor = G.cut || (G.inCredits ? 'cr' : 'news'); G.skipHintT = 4; }
   G.skipHintT = Math.max(0, (G.skipHintT || 0) - raw);

@@ -11,7 +11,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat && !['KeyW', 'KeyA', 'KeyS', 'KeyD'].includes(e.code)) { K[e.code] = true; return; }
   K[e.code] = true;
   if (G.mode !== 'play') { if (e.code === 'Escape' && G.mode === 'menu') menuBack(); return; }
-  if (e.code === 'Escape') { if (G.inVideo) { if (G.cut && !G.ffwd) startFfwd(); return; } /* Esc on the opening film skips it */ if (G.paused) resume(); else if (!isLocked()) pauseGame(); return; }
+  if (e.code === 'Escape') { if (G.inVideo) { if (cutSkip() && !G.ffwd) startFfwd(); return; } /* Esc on the opening film skips it */ if (G.paused) resume(); else if (!isLocked()) pauseGame(); return; }
   if (G.paused || !P.alive) return;
   if (e.code === 'Tab' || e.code === 'Space') e.preventDefault();
   if (G.cut) return;
