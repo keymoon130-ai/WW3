@@ -129,6 +129,8 @@ missions/act1/m5.js
 missions/act2/00-shared.js
 missions/act2/m7-reunion.js
 missions/act2/m7-yongsan.js
+missions/act2/m7-ride.js
+missions/act2/m7-bridge.js
 missions/act2/m7.js
 missions/act2/m8-base.js
 missions/act2/m8-life.js

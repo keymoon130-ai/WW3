@@ -141,7 +141,7 @@
 | 1 | m2 | 잿빛 도시 | 01.01 06:40 회령 시가지 → 남쪽 언덕 (철수) | act1/m2-world.js(맵), m2-come.js(트럭 도착·사다리차·저격총), m2-roof.js(옥상·신호탄), m2-board.js(광고판), m2-mall.js(백화점·기울기), m2-out.js(우체국·트럭), m2-bomb.js(시가지 끝 폭격·무너지는 건물), m2.js(진행) |
 | 2 | m4 | 늑대의 이름 (잠입) | 01.05 무산 인근 적 전방 지휘소 (미 해병 셋: 에단 콜) | act1/m4-world.js(맵), m4-ghillie.js(길리슈트), m4-hall.js(공장 안·엿듣기), m4-sneak.js(잠입), m4-caught.js(들켰을 때), m4-rush.js(교신이 끊기면 본부가 몰려나옴), m4-take.js(제압·문서), m4-out.js(공장 돌파·치누크 탈출), m4.js(진행) |
 | 3 | m5 | 철의 겨울 (옛 「공백」을 합침, 2026-12-26) | 01.07 무산 고개 참호선 → 눈사태 → 폐광산 → 구조 헬기 | act1/m5-world.js(참호·산), m5-slide.js(전차·눈사태), m5-mine.js(갱도·업기), m5.js(진행) |
-| 4 | m7 | 남쪽으로 | 02.11 서울 세종대로 → 노량진역 (철수) | act2/m7.js(진행), m7-systems.js, m7-south.js(헬기·로프), m7-reunion.js(박도현 재회), m7-yongsan.js(반쯤 무너진 용산역), m7-noryangjin.js. 인트로 영상은 tools/m7-intro.py |
+| 4 | m7 | 남쪽으로 | 02.11 서울 세종대로 → 노량진역 (철수) | act2/m7.js(진행), m7-systems.js, m7-south.js(헬기·로프), m7-reunion.js(박도현 재회), m7-yongsan.js(반쯤 무너진 용산역), m7-ride.js(K808 탈출·역 붕괴·캄캄한 차 안), m7-bridge.js(해치·차 지붕 달리기·하인드·다리 폭파), m7-noryangjin.js. 인트로 영상은 tools/m7-intro.py |
 | 5 | m8 | 잠룡 | 03.10 평택 캠프 험프리스(원래 있던 주한미군 기지에 증원군·한국군 집결) | act2/m8-base.js(맵), m8-life.js(도착·일하는 사람들), m8-go.js(브리핑·출동), m8.js(진행) |
 | 6 | m9 | 작전명 쌍룡-인천 | 03.15 용유도 해변 상륙 → 인천공항 → 청라하늘대교 → 청라 | act3/m9-world.js(맵), m9-yongyu.js(진행) |
 | 7 | m9h | 작전명 쌍룡-고성 | 03.15 강원 고성 거진 (미 해병: 블랙호크 헬기 상륙 → 마을 시가전 → 7번 국도 고가 폭파). 헬기 상륙만 자기 것이고 맵·뒤 페이즈는 m9b 것을 씀 | act3/m9h-heli.js, m9h-beach.js, m9h-wreck.js + m9b-world.js(맵), m9b-goseong.js(진행) |
@@ -253,7 +253,7 @@ python build.py                  # (Windows) / python3 build.py
 - 금속성이 높으면 어두운 환경에서 거의 검게 보인다(63빌딩이 안 보였던 원인). 금색 등은 metal 낮게 + emissive 약간.
 
 ### 끊김 방지 (2026-12-23)
-- **게임 중에 조명 수를 바꾸지 않는다**(`new PointLight`를 도중에 넣거나 빼면 모든 재질을 다시 만들어 1~2초 멈춤). 미션 시작 때 `reserveLamps(n)`(미션별 수 `LAMPS`)로 잡아 두고 `hostLamp(...)`로 빌려 쓴다. 어둡게 할 때는 `userData.I = 0`.
+- **게임 중에 조명 수를 바꾸지 않는다**(`new PointLight`를 도중에 넣거나 빼면 모든 재질을 다시 만들어 1~2초 멈춤). 미션 시작 때 `reserveLamps(n)`(미션별 수 `LAMPS`)로 잡아 두고 `hostLamp(...)`로 빌려 쓴다. 어둡게 할 때는 `userData.I = 0`. **조명이 달린 물건을 통째로 `visible = false`로 숨기는 것도 같은 멈춤**을 일으키니, 조명은 두고 밝기만 0으로.
 - 텍스처·셰이더는 로딩 화면에서 미리 준비한다(`src/game/09b-warm.js`). 도중에 처음 나오는 것은 `defMission`의 `warm(W) { W.mat(재질); W.tex(텍스처); W.obj(모델); W.truck(적군 차, 불탐); }`와 `warmMen: [[종류, 옵션]]`에 적고, 지나가는 항공기는 `AIR_STOCK`(00-shared-landings.js)에 대수를 적는다. 그림을 새로 그리는 재질은 이름 붙은 함수(`t9NoMat`처럼)로 만들어 `warm`에서도 부를 수 있게 한다. 확인: `LIST='["id"]' node tools/hitch.cjs` → `late: textures 0`.
 - **화질**: 플레이어가 고른 값은 `SET.gfx`(기본 `auto`), 게임이 읽는 실제 값은 `SET.quality`. 바꿀 때는 `gfxSet`/`gfxApply`(11b-auto-quality.js). 테스트 도구는 `QUALITY=`로 고정됨. 설정 항목은 11-menus.js의 `OPTS` 표에 추가하고, 메뉴 크기는 `rem`만 쓴다.
 - 매 순간 다시 그리는 화면(단말기 등)은 `canvasTex` 말고 `getContext('2d', { willReadFrequently: true })`로 만든 캔버스를 쓴다(안 그러면 도중에 0.15초 멈춤).

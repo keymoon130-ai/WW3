@@ -25,10 +25,11 @@ function tick(dt, rdt) {
   for (let i = G.updaters.length - 1; i >= 0; i--) { const u = G.updaters[i]; if (!u) continue; if (u(dt) === true) { const j = G.updaters[i] === u ? i : G.updaters.indexOf(u); if (j >= 0) G.updaters.splice(j, 1); } } /* one that took another out of the list on its way (S.stop) must still remove itself, not its neighbour */
   flyGuardTick(dt); /* aircraft clear of buildings and ground, after the scripts placed them */
   skyBgTick(); /* the sky height map round the camera, a little each frame */
-  updatePlayer(rdt * (G.timeScale < 1 ? Math.max(G.timeScale, 0.35) : 1));
+  const rideAt = P.ride && P.ride.late ? P.ride.obj.position.clone() : null; updatePlayer(rdt * (G.timeScale < 1 ? Math.max(G.timeScale, 0.35) : 1));
   updateWeapon(dt);
   for (let i = G.actors.length - 1; i >= 0; i--) { const a = G.actors[i]; if (a) a.update(dt); }
   for (let i = G.vehicles.length - 1; i >= 0; i--) { const v = G.vehicles[i]; if (v) v.update(dt); }
+  if (rideAt && P.ride) { rideAt.subVectors(P.ride.obj.position, rideAt); camera.position.add(rideAt); P.eyePos.add(rideAt); P.pos.add(rideAt); } /* aboard something fast (P.ride.late): it moves after us in the frame, and at 70 m/s that left the eye a metre behind the hull */
   flyGuardTick(dt, true); /* Vehicle aircraft not on a path of their own (held, or flown by a script) */
   updateProjs(dt); updateEmitters(dt); updateParticles(dt); updateTracers(dt); skyDebrisTick(dt); skyTrTick(); updateSnow(dt); updateLights(dt); ambientBattle(dt);
   if (AU.wind) AU.wind.set((G.env.windSnd ?? 0.4) * 0.35 * (G.cut ? 0.6 : 1));

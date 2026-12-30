@@ -288,39 +288,47 @@ function hgBridge() {
   const steel = hgMat('steel', { color: 0x8796a0, rough: 0.5, metal: 0.45 }), steelD = hgMat('steelD', { color: 0x58646c, rough: 0.6, metal: 0.4 });
   const conc = hgMat('pier', { color: 0xa9a7a1, map: 'concrete', rough: 0.95 }), asph = hgMat('deck', { color: 0xf4f4f4, map: 'asphalt', rough: 0.92 }), walk = hgMat('walk', { color: 0xb0a898, map: 'concrete', rough: 0.95 });
   const L = 46 - HG.N, zc = (46 + HG.N) / 2;
+  /* 남쪽으로 (YS.half) brings part of it down: the three whole spans nearest 노량진 (k 0, 1, 2) and the top of one arch (k 1, west deck) are pieces of their own,
+     each a group turning about its own middle (G.brg); everywhere else the bridge is one, as ever */
+  const cutB = YS.half ? G.brg = { span: [], arch: [] } : null, piece = (x, y, z) => { const g = new THREE.Group(), a = new THREE.Group(), b = new THREE.Group(); g.position.set(x, y, z); a.position.set(-x, -y, -z); b.position.copy(a.position); g.add(a, b); G.world.add(g); return { g, a, b }; };
+  if (cutB) { for (const k of [0, 1, 2]) cutB.span.push(piece(0, 0, -(k + 0.5) * HG.span)); for (let j = 4; j <= 8; j++) { const t = j / 12; cutB.arch.push(piece(-9.45, 0.6 + 10.5 * (1 - (2 * t - 1) * (2 * t - 1)), -(1 + t) * HG.span)); } }
+  const into = (g, fn) => { const q = HGR; if (g) HGR = g; const v = fn(); HGR = q; return v; }, spanAt = (z) => (cutB && z < 0 && z > -3 * HG.span ? cutB.span[Math.min(2, Math.floor(-z / HG.span))] : null);
+  const run = (w, h, m, x, y, o = {}) => { const e = o.trim || 0; for (const [z0, z1] of cutB ? [[HG.N + e, -3 * HG.span], [-3 * HG.span, -2 * HG.span], [-2 * HG.span, -HG.span], [-HG.span, 0], [0, 46 - e]] : [[HG.N + e, 46 - e]]) { const c = spanAt((z0 + z1) / 2); into(c && c.a, () => hgMesh(new THREE.BoxGeometry(w, h, z1 - z0), m, x, y, (z0 + z1) / 2, o)); } };
+  const rows = (geo, m, list, o) => { if (!cutB) { hgInst(geo, m, list, o); return; } for (const c of [null, ...cutB.span]) into(c && c.b, () => hgInst(geo, m, list.filter((p) => spanAt(p[2]) === c), o)); };
   for (const sd of [-1, 1]) {
     const cx = sd * 9.45;
-    hgMesh(new THREE.BoxGeometry(18.3, 0.25, L), asph, cx, -0.125, zc, { cast: false });
-    hgMesh(new THREE.BoxGeometry(18.3, 1.0, L), conc, cx, -0.75, zc);
-    hgMesh(new THREE.BoxGeometry(2.6, 0.2, L), walk, sd * 17.3, 0.1, zc, { cast: false });
+    run(18.3, 0.25, asph, cx, -0.125, { cast: false });
+    run(18.3, 1.0, conc, cx, -0.75);
+    run(2.6, 0.2, walk, sd * 17.3, 0.1, { cast: false });
     // outer railing (also a collider, so nobody walks off), the inner crash barrier
-    hgMesh(new THREE.BoxGeometry(0.12, 0.12, L), steel, sd * 18.55, 1.2, zc); hgMesh(new THREE.BoxGeometry(0.1, 0.1, L), steel, sd * 18.55, 0.7, zc);
+    run(0.12, 0.12, steel, sd * 18.55, 1.2); run(0.1, 0.1, steel, sd * 18.55, 0.7);
     addCollider(sd * 18.55 - 0.15, 0, HG.N, sd * 18.55 + 0.15, 1.3, 46, { bullet: false }); /* two rails on posts */
-    hgMesh(new THREE.BoxGeometry(0.4, 0.75, L), conc, sd * 15.85, 0.37, zc); addCollider(sd * 15.85 - 0.2, 0, HG.N, sd * 15.85 + 0.2, 0.75, 46, {});
+    run(0.4, 0.75, conc, sd * 15.85, 0.37); addCollider(sd * 15.85 - 0.2, 0, HG.N, sd * 15.85 + 0.2, 0.75, 46, {});
   }
-  hgMesh(new THREE.BoxGeometry(0.9, 0.95, L), conc, 0, 0.47, zc); hgMesh(new THREE.BoxGeometry(0.8, 1.2, L), conc, 0, -0.65, zc); addCollider(-0.45, 0, HG.N, 0.45, 0.95, 46, {});
+  run(0.9, 0.95, conc, 0, 0.47); run(0.8, 1.2, conc, 0, -0.65); addCollider(-0.45, 0, HG.N, 0.45, 0.95, 46, {});
   // railing posts, lane dashes and edge lines
   { const posts = [], dash = [], edge = [];
     for (let z = 44; z > HG.N; z -= 2) for (const sd of [-1, 1]) posts.push([sd * 18.55, 0.65, z]);
     for (let z = 40; z > HG.N + 4; z -= 9) for (const sd of [-1, 1]) for (const k of [1, 2, 3]) dash.push([sd * (0.95 + k * 3.55), 0.01, z]);
-    hgInst(new THREE.BoxGeometry(0.08, 1.3, 0.08), steel, posts, { cast: false });
-    hgInst(new THREE.BoxGeometry(0.15, 0.02, 3), hgMat('lineW', { color: 0xdedcd4, rough: 0.6 }), dash, { cast: false });
-    for (const sd of [-1, 1]) for (const x of [1.0, 15.5]) hgMesh(new THREE.BoxGeometry(0.15, 0.02, L - 4), x < 2 ? hgMat('lineY', { color: 0xd8b040, rough: 0.6 }) : hgMat('lineW', { color: 0xdedcd4, rough: 0.6 }), sd * x, 0.01, zc, { cast: false }); }
+    rows(new THREE.BoxGeometry(0.08, 1.3, 0.08), steel, posts, { cast: false });
+    rows(new THREE.BoxGeometry(0.15, 0.02, 3), hgMat('lineW', { color: 0xdedcd4, rough: 0.6 }), dash, { cast: false });
+    for (const sd of [-1, 1]) for (const x of [1.0, 15.5]) run(0.15, 0.02, x < 2 ? hgMat('lineY', { color: 0xd8b040, rough: 0.6 }) : hgMat('lineW', { color: 0xdedcd4, rough: 0.6 }), sd * x, 0.01, { cast: false, trim: 2 }); }
   // seven tied arches per deck over the south channel: ribs on both deck edges, hangers every ~5 m, bracing over the deck, portals at the ends
   const rise = 10.5, segs = 22, ribG = new THREE.BoxGeometry(0.75, 1.15, 1);
-  const hang = [], strut = [];
+  const hang = [], strut = [], topOf = (k, sd, t) => { const j = Math.round(t * 12); return cutB && k === 1 && sd < 0 && j >= 4 && j <= 8 ? cutB.arch[j - 4] : null; }, whole = (k) => (cutB && k < 3 ? cutB.span[k] : null);
   for (let k = 0; k < 7; k++) {
     const z0 = -k * HG.span, z1 = -(k + 1) * HG.span; const yA = (t) => 0.4 + rise * (1 - (2 * t - 1) * (2 * t - 1)); const zA = (t) => lerp(z0, z1, t);
     for (const sd of [-1, 1]) for (const rx of [sd * 0.95, sd * 17.95]) {
       for (let i = 0; i < segs; i++) { const t0 = i / segs, t1 = (i + 1) / segs; const a = v3(rx, yA(t0), zA(t0)), b = v3(rx, yA(t1), zA(t1));
-        const me = new THREE.Mesh(ribG, steel); me.position.copy(a).add(b).multiplyScalar(0.5); me.scale.z = a.distanceTo(b) + 0.05; me.lookAt(b); me.castShadow = true; G.staticRoot.add(me); }
-      hgMesh(new THREE.BoxGeometry(0.85, 1.3, HG.span), steelD, rx, 0.3, (z0 + z1) / 2); // tie girder at the deck edge
-      for (let i = 1; i < 12; i++) { const t = i / 12, y1 = yA(t) - 0.5; hang.push([rx, (0.95 + y1) / 2, zA(t), 0, 0, 0, 1, y1 - 0.95, 1]); }
+        const me = new THREE.Mesh(ribG, steel); me.position.copy(a).add(b).multiplyScalar(0.5); me.scale.z = a.distanceTo(b) + 0.05; me.lookAt(b); me.castShadow = true; const own = topOf(k, sd, (i + 0.5) / segs) || whole(k); (own ? own.a : G.staticRoot).add(me); }
+      into(whole(k) && whole(k).a, () => hgMesh(new THREE.BoxGeometry(0.85, 1.3, HG.span), steelD, rx, 0.3, (z0 + z1) / 2)); // tie girder at the deck edge
+      for (let i = 1; i < 12; i++) { const t = i / 12, y1 = yA(t) - 0.5, own = topOf(k, sd, t); if (own) { into(own.b, () => hgMesh(new THREE.CylinderGeometry(0.05, 0.05, y1 - 0.95, 6), steelD, rx, (0.95 + y1) / 2, zA(t), { cast: false })); continue; } hang.push([rx, (0.95 + y1) / 2, zA(t), 0, 0, 0, 1, y1 - 0.95, 1]); }
     }
-    for (const sd of [-1, 1]) for (let i = 3; i <= 9; i++) { const t = i / 12; strut.push([sd * 9.45, yA(t) + 0.2, zA(t), 0, 0, 0, 1, 1, 1]); }
+    for (const sd of [-1, 1]) for (let i = 3; i <= 9; i++) { const t = i / 12, own = topOf(k, sd, t); if (own) { into(own.a, () => hgMesh(new THREE.BoxGeometry(17, 0.45, 0.45), steel, sd * 9.45, yA(t) + 0.2, zA(t))); continue; } strut.push([sd * 9.45, yA(t) + 0.2, zA(t), 0, 0, 0, 1, 1, 1]); }
   }
-  hgInst(new THREE.CylinderGeometry(0.05, 0.05, 1, 6), steelD, hang, { cast: false });
-  hgInst(new THREE.BoxGeometry(17, 0.45, 0.45), steel, strut);
+  rows(new THREE.CylinderGeometry(0.05, 0.05, 1, 6), steelD, hang, { cast: false });
+  rows(new THREE.BoxGeometry(17, 0.45, 0.45), steel, strut);
+  if (cutB) for (const c of [...cutB.span, ...cutB.arch]) mergeLocal(c.a);
   // piers in the south channel: a wall pier with rounded noses and a cap under each pair of arch ends
   for (let k = 0; k <= 7; k++) { const z = -k * HG.span;
     hgMesh(new THREE.BoxGeometry(37, 12, 3.6), conc, 0, HG.water - 4 + 6, z); for (const s of [-1, 1]) hgMesh(new THREE.CylinderGeometry(1.8, 1.8, 12, 16), conc, s * 18.5, HG.water - 4 + 6, z);

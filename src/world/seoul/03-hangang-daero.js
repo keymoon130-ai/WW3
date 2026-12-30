@@ -142,7 +142,7 @@ function hgYongsan() {
     const lp = [], bl = []; for (let z = zb + 6; z < za; z += 18) { lp.push([x0 - 1.5, 4.5, z]); } for (let z = zb + 2; z < za; z += 3) bl.push([x0 - 0.6, 0.45, z]);
     hgInst(new THREE.CylinderGeometry(0.09, 0.13, 9, 8), steel, lp); hgInst(new THREE.CylinderGeometry(0.12, 0.12, 0.9, 8), steel, bl, { cast: false }); }
   // ---- the station front: glass drum between two wings, raised on columns over an open, double-height entrance ----
-  { const fx = -150, H = 34, drumR = 12.5, drumY = 9;
+  { const fx = -150, H = 34, drumR = 12.5, drumY = 9, SR0 = G.staticRoot, HG0 = HGR; if (YS.half) G.staticRoot = HGR = G.ysOut = new THREE.Group(); /* 남쪽으로 brings the front down: kept apart, stood up in pieces by ysPieces */
     const drumTex = ysTex('ysDrum', 512, 256, (g, w, h) => { const grd = g.createLinearGradient(0, 0, w, 0); grd.addColorStop(0, '#1f3f6a'); grd.addColorStop(0.5, '#4a7eb4'); grd.addColorStop(1, '#203e66'); g.fillStyle = grd; g.fillRect(0, 0, w, h);
       for (let y = 0; y < h; y += 32) { g.fillStyle = '#c8d4dc'; g.fillRect(0, y, w, 3); g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(0, y + 3, w, 10); } g.fillStyle = 'rgba(20,30,40,.6)'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 2, h); });
     drumTex.wrapS = drumTex.wrapT = THREE.RepeatWrapping; drumTex.repeat.set(3, 3);
@@ -171,7 +171,7 @@ function hgYongsan() {
     const silo = new THREE.Mesh(new THREE.CylinderGeometry(5, 5, H - 6, 24), white); silo.position.set(-160, (H - 6) / 2, Z + 34); silo.castShadow = true; G.staticRoot.add(silo); solid(-165, Z + 29, -155, Z + 39, H - 6);
     // rooftop plant and the long glass band over the entrance
     if (!YS.half) box(18, 2.5, 50, hgMat('plant', { color: 0xa6a6a0, rough: 0.7, metal: 0.2 }), -186, H + 1.2, Z);
-    if (!YS.half) solid(-198, Z - 13, -170, Z + 13, H); if (!YS.half) solid(fx - drumR, Z - drumR, fx + drumR * 0.3, Z + drumR, H, drumY); }
+    if (!YS.half) solid(-198, Z - 13, -170, Z + 13, H); if (!YS.half) solid(fx - drumR, Z - drumR, fx + drumR * 0.3, Z + drumR, H, drumY); G.staticRoot = SR0; HGR = HG0; }
   // ---- the glass dome over the mall's atrium, the hypermarket and its round car-park ramp, the mall to the south ----
   { const dx = -178, dz = Z - 40, R = 22;
     const drum = new THREE.Mesh(new THREE.CylinderGeometry(R, R, 10, 48), hgMat('ysDomeBase', { color: 0xb8b4ac, map: 'concrete', rough: 0.8 })); drum.position.set(dx, 5, dz); drum.castShadow = drum.receiveShadow = true; G.staticRoot.add(drum); solid(dx - R, dz - R, dx + R, dz + R, 18);

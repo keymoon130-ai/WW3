@@ -268,10 +268,11 @@ function hgGwanghwamun() {
 function hgWar() {
   const cars = [[-6, -120, 0.3], [11, -210, -0.2, true], [-12, -330, 0.6, true], [5, -620, -0.4], [-8, -760, 0.2, true], [13, -880, 0.5],
     [-5, -1100, 0.4, true], [9, -1210, -0.6], [-14, -1450, 0.1, true], [12, -1600, 0.9], [-3, -1820, -0.3, true], [15, -1990, 0.2], [-10, -2080, 0.7, true]];
-  for (const [x, z, r, b] of cars) smashProp('car', x, z, r, { color: pick([0x8a8e92, 0x2a2c30, 0xd8d8d4, 0x5a1a1a]), burnt: !!b, fire: !!b && rnd() < 0.5 });
+  const jam = (x, z) => YS.half && z > -900 && x < 0.5; /* 남쪽으로 fills the southbound deck with its own */
+  for (const [x, z, r, b] of cars) if (!jam(x, z)) smashProp('car', x, z, r, { color: pick([0x8a8e92, 0x2a2c30, 0xd8d8d4, 0x5a1a1a]), burnt: !!b, fire: !!b && rnd() < 0.5 });
   // checkpoint lines across the road: jersey units with gaps, the odd unit skewed
-  for (const [z, x0, x1] of [[-230, -15, 15], [-520, -15, 15], [-1040, -16, 16], [-1700, -15, 15]]) for (let x = x0; x <= x1; x += 2.05) { if (Math.abs(x) < 1.2 || rnd() < 0.18) continue; smashProp('jersey', x + rand(-0.15, 0.15), z + rand(-0.6, 0.6), rand(-0.12, 0.12)); }
-  for (const [x, z] of [[-8, -515], [9, -1045], [-12, -1695], [14, -1705]]) for (let k = -2; k <= 2; k++) smashProp('bags', x + k * 2.1, z, 0);
+  for (const [z, x0, x1] of [[-230, -15, 15], [-520, -15, 15], [-1040, -16, 16], [-1700, -15, 15]]) for (let x = x0; x <= x1; x += 2.05) { if (Math.abs(x) < 1.2 || rnd() < 0.18 || jam(x, z)) continue; smashProp('jersey', x + rand(-0.15, 0.15), z + rand(-0.6, 0.6), rand(-0.12, 0.12)); }
+  for (const [x, z] of [[-8, -515], [9, -1045], [-12, -1695], [14, -1705]]) if (!jam(x, z)) for (let k = -2; k <= 2; k++) smashProp('bags', x + k * 2.1, z, 0);
   const crater = hgMat('crater', { color: 0x1c1a18, rough: 1, transparent: true, opacity: 0.75 });
   for (const [x, z, r] of [[-9, -160, 2.4], [6, -400, 3], [-3, -1150, 3.4], [10, -1500, 2.6], [-12, -1950, 3]]) { const c = new THREE.Mesh(new THREE.CircleGeometry(r, 18), crater); c.rotation.x = -Math.PI / 2; c.position.set(x, hgGround(x, z) + 0.08, z); G.world.add(c); }
   for (const [x, z] of [[-30, -1250], [60, -1620], [-60, -2000], [140, -1100]]) addEmitter(v3(x, 2, z), 'smoke', 2.2, 1);
