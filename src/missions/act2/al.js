@@ -1,13 +1,13 @@
 /* ======================= 홀로 남아 =======================
    박도현, Hoeryong, one morning: the same morning as 잿빛 도시, from the post they were watching from the roof. Phase 0 the post and the first attack,
-   phase 1 the tanks. What comes after (the flare, the market, the hand) is not here yet. Kept with the test missions until it is whole. */
+   phase 1 the tanks, phase 2 the flare, the way back through the market and the hand, phase 3 the four behind him and the two cars. Kept with the test missions until it is whole. */
 const AL_DAY = { ...AL_ENV, sky: [0x6c7480, 0x9c9a98, 0xc8a88c], glow: 0x7a4422, glowDir: [-1, 0.03, -0.3], fog: 0x86848a, fogD: 0.006, hemi: [0xc2cad6, 0x605a52, 1.3], sun: [0xe6d6c2, 0.95], viewDist: 280, battle: 0.3, exposure: 1.2 };
 defMission({
   id: 'al', act: '2막 · 홀로 남아 (테스트)', num: '제작 중', title: '홀로 남아', dateText: '2032년 1월 1일 06:40', dateShort: '2032.01.01', place: '회령 · 남문시장 사거리', placeShort: '회령', who: '박도현 중위 · 제12국경수비대 2분대', whoShort: '박도현', noChatter: true, hitMul: 0.7,
-  desc: '사거리 진지에서 첫 공격을 막고, 전차가 밀려드는 데까지 만들었어요.',
+  desc: '사거리 진지에서 첫 공격을 막고, 밀려드는 전차 앞에서 혼자 빠져나와요.',
   env: AL_DAY, loadout: { weapons: ['rifle', 'rpg', 'pistol'], nades: 2 }, bounds: [-112, -60, 64, 60],
-  build() { newWorld(); fixedDice('alMarket', () => awBuild()); AL.tok = 0; AL.gun = 1; AL.near = true; },
-  warm(W) { W.obj(alMagMesh()); for (const n of T9_NOS) W.mat(t9NoMat(n)); },
+  build() { newWorld(); fixedDice('alMarket', () => awBuild()); AL.tok = 0; AL.gun = 1; AL.near = true; AR.tk = {}; AR.t = 0; foleyLoad(); AL.clip = alClip(G.world, true); AL.clip.root.visible = false; AL.clip.root.traverse((q) => { q.userData.nomerge = q.userData.noMerge = true; }); },
+  warm(W) { W.obj(alMagMesh()); W.obj(arTube()); W.mat(arStar()); for (const c of [AW.carB2, AW.carB, AW.carA]) { const r = c.clone(true); r.visible = true; r.traverse((o) => { if (o.geometry) o.geometry.userData.keep = true; }); W.obj(r); } { const r = AL.clip.root.clone(true), li = []; r.traverse((o) => { if (o.isLight) li.push(o); }); for (const o of li) o.removeFromParent(); r.traverse((o) => { o.visible = true; o.frustumCulled = false; if (o.geometry) o.geometry.userData.keep = true; }); W.obj(r); } for (const n of T9_NOS) W.mat(t9NoMat(n)); },
   phases: [
     { setup(S) { S.player(-61.2, -8.05, Math.PI / 2); alSquad(S); G.keepIn = awPost; }, async run(S) {
       const q = S.sq; alGuns(); { const w = P.ammo.rifle; if (w) w.res = 240; }
@@ -58,7 +58,9 @@ defMission({
       /* 5: and one through the wall */
       const E = alTank(-84.2, -58, Math.PI, [[-84.2, -8], [-81, -4.8], [-74.5, -4.6]], { speed: 6.8, pass: [A, B, C, D] }); let br = false; G.updaters.push(() => { if (G.mode !== 'play' || !G.vehicles.includes(E)) return true; if (!br && E.pos.z > -17.2) { br = true; alWallGo(); } if (E.pos.z > -11.6 && !E.aim) E.aim = () => v3(-61, 1.6, -5); }); await S.until(() => br); for (const k in AL_MEN) q[k].py.fire = false; await S.wait(1.0); q.yoo.py.look = () => E.pos; q.shin.py.look = eye; { const t1 = G.time; await S.until(() => E.pos.x > -76 || G.time - t1 > 8); } await S.wait(1);
       /* every gun there is, on us. What he does now is the next step's */
-      await S.say('신영재 일병', '…소대장님.', { dur: 1.3 }); await S.wait(0.5); S.fade(1, 0.5); await S.wait(0.7); AL.quake = 0; S.obj(null); toast('여기까지 만들었어요'); await S.wait(2);
+      await S.say('신영재 일병', '…소대장님.', { dur: 1.3 }); AR.tk = { tok: G.token, C, D, E }; S.obj(null); await S.wait(0.2);
     } },
+    { setup(S) { if (!P.pos.x || P.pos.x > -50 || P.pos.x < -76) S.player(-61.2, -5, Math.PI / 2); alSquad(S); arTanks(); G.keepIn = awPost; }, async run(S) { await arBack(S); await arHand(S); } },
+    { setup(S) { if (Math.hypot(P.pos.x - 0.36, P.pos.z - 0.24) > 2) S.player(0.36, 0.24, 1.3); }, async run(S) { const H = await arChase(S); await arCar1(S, H); await arCar2(S, H); } },
   ],
 });
