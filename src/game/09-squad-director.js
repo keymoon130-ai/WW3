@@ -134,7 +134,7 @@ async function startMission(idx, phase = 0, keepSub = false, flow = false) {
   const wkey = m.phases[phase].world || 'A'; G.worldKey = wkey;
   if (wkey !== 'A') { const W = m.worlds[wkey]; G.allyStyle = W.allyStyle || G.allyStyle; applyEnv(W.env || m.env); resetPlayer(W.loadout || m.loadout || {}); W.build(S); }
   else m.build(S);
-  reserveLamps(LAMPS[m.id] || 0); mergeStatic(); bloodPools(); applyRealism();
+  reserveLamps(LAMPS[m.id] || 0); mergeStatic(); bloodPools(); applyRealism(); if (m.fuse && !G.noFuse) { fuseStatic(); for (const o of G.world.children) if (o.isMesh && o.material.fuseTex) warmTex(o.material.fuseTex); }
   flashlight.intensity = 0; scrFx(); SCR.hud = 0; eyesOff(); hud.white.style.opacity = 0;
   setObjective(''); hud.subs.innerHTML = ''; $('fade').style.transition = 'none'; $('fade').style.opacity = phase === 0 && m.card !== false ? 1 : 0;
   if (AU.wind) AU.wind.set((G.env.windSnd ?? 0.4) * 0.35);

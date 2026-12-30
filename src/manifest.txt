@@ -10,6 +10,7 @@ engine/06-particles.js
 engine/06b-smoke-ribbon.js
 engine/07-environment.js
 engine/07b-view.js
+engine/07c-fuse.js
 engine/08-audio.js
 engine/08b-gun-sfx.js
 engine/08c-gun-play.js

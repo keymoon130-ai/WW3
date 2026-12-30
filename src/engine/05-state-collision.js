@@ -132,7 +132,7 @@ function mergeStatic() {
     const bg = new THREE.BufferGeometry();
     bg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
     bg.computeBoundingSphere();
-    const m = new THREE.Mesh(bg, grp.mat); m.castShadow = grp.cast; m.receiveShadow = grp.rec; G.world.add(m);
+    const m = new THREE.Mesh(bg, grp.mat); m.castShadow = grp.cast; m.receiveShadow = grp.rec; m.userData.fz = true; G.world.add(m);
   }
   G.staticRoot = new THREE.Group(); G.world.add(G.staticRoot);
 }

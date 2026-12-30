@@ -261,6 +261,8 @@ python build.py                  # (Windows) / python3 build.py
 - 손을 세계의 물체에 붙일 때는 손 모양 `hold`(`HANDS.hold2 = { R, L }`), 키보드는 `type`(`HANDS.key`). 손은 화각이 다른 카메라(`vmCam`)로 그려서 그 비율을 곱해야 맞는다.
 - 움직이는 탈것 안 컷신 카메라는 `G.cut.follow`(매 프레임 객실 좌표로 계산).
 
+- **묶어 그리기**(07c-fuse.js): `defMission`에 `fuse: true`면 안 움직이는 배경의 재질을 묶음. 도중에 색·밝기를 바꾸는 배경 재질은 `userData.live = true`(안 하면 안 바뀜). 켠 뒤에는 `tools/examples/fuse-cmp.cjs`로 전후 화면 비교.
+
 ### 모델
 - 모델 빌더는 `mk(parent, geo, mat, x,y,z, rx,ry,rz)`로 부품을 쌓고 `mergeLocal()`로 같은 재질끼리 합친다(드로콜 절약).
 - `14-workshop.js`에서 모든 빌더를 `artWrapModel`로 감싼다. 빌드 중 추가되는 모든 객체에 순서대로 부품 번호(pid)가 붙고, 합쳐지기 직전 작업실 오버라이드가 적용된다.
