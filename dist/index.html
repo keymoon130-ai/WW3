@@ -4139,6 +4139,7 @@ function renderFrame(withVM) {
   const [b, s, l] = scrNow(), px = Math.max(b, SCR.hud); if (px > 0.05 || s < 0.99 || Math.abs(l - 1) > 0.01) scrPass(px, s, l);
 }
 function renderScene(withVM) {
+  bgPack();
   if (postOn()) {
     if (!POST.comp) buildPost();
     POST.vp.enabled = !!withVM; POST.gr.uniforms.uTime.value = performance.now() / 1000;
@@ -7319,11 +7320,26 @@ function bgTemplate(style, ak, v = 0, o = {}) {
     { const n = g.attributes.position.count, gc = g.attributes.color, q = new Float32Array(n * 3), t = c.material.color; for (let i = 0; i < n; i++) for (let z = 0; z < 3; z++) q[i * 3 + z] = (gc ? gc.array[i * 3 + z] : 1) * (pl ? [t.r, t.g, t.b][z] : 1); e.c.push(q); } });
   const parts = [];
   for (const { m: mt, g, b, c } of by.values()) { const geo = concatGeos(g); { const q = new Float32Array(geo.attributes.position.count * 3); let o = 0; for (const x of c) { q.set(x, o); o += x.length; } geo.setAttribute('color', new THREE.BufferAttribute(q, 3)); } const n = geo.attributes.position.count, ab = new Float32Array(n); let o = 0; g.forEach((gg, i) => { ab.fill(b[i], o, o + gg.attributes.position.count); o += gg.attributes.position.count; });
-    geo.setAttribute('aBone', new THREE.BufferAttribute(ab, 1)); const mm = bgPatch(mt.clone(), U); const dm = bgPatch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U); parts.push({ geo, mat: mm, depth: dm }); }
+    geo.setAttribute('aBone', new THREE.BufferAttribute(ab, 1)); const mm = bgPatch(mt.clone(), U); const dm = bgPatch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), U); parts.push({ geos: BG_CELL.map((q) => (q ? bgCoarse(geo, q) : geo)), mat: mm, depth: dm }); }
   const mz = m.muzzle ? wp(m.muzzle) : v3(0.06, 1.3, -0.9);
   t = { tok: G.token, parts, muzzle: mz, U }; BG.tpl.set(key, t); return t;
 }
-/* the instanced meshes of one look: grow by doubling (rebuilt, rare) */
+/* the same body for a man who is small on the screen: corners closer together than a cell are drawn together to one point (only within one joint and
+   one facing, so thin things such as a barrel keep their sides), and the triangles that vanish are dropped. Every corner left keeps its own
+   colour, cloth and normal: nothing but relief smaller than a pixel goes */
+function bgCoarse(geo, cell) {
+  const P0 = geo.attributes.position.array, N0 = geo.attributes.normal.array, B0 = geo.attributes.aBone.array, n = P0.length / 3, id = new Int32Array(n), key = new Map(), sum = [];
+  for (let i = 0; i < n; i++) { const x = P0[i * 3], y = P0[i * 3 + 1], z = P0[i * 3 + 2], nx = N0[i * 3], ny = N0[i * 3 + 1], nz = N0[i * 3 + 2], ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
+    const f = ax >= ay && ax >= az ? (nx > 0 ? 0 : 1) : ay >= az ? (ny > 0 ? 2 : 3) : nz > 0 ? 4 : 5, k = Math.floor(x / cell) + ',' + Math.floor(y / cell) + ',' + Math.floor(z / cell) + ',' + f + ',' + B0[i];
+    let c = key.get(k); if (c === undefined) { c = sum.length; key.set(k, c); sum.push([0, 0, 0, 0]); } id[i] = c; const q = sum[c]; q[0] += x; q[1] += y; q[2] += z; q[3]++; }
+  const keep = [], seen = new Set(); for (let i = 0; i < n; i += 3) { const a = id[i], b = id[i + 1], c = id[i + 2]; if (a === b || b === c || a === c) continue;
+    const lo = Math.min(a, b, c), r = lo === a ? [a, b, c] : lo === b ? [b, c, a] : [c, a, b], k = r.join(); if (seen.has(k)) continue; seen.add(k); keep.push(i, i + 1, i + 2); }
+  const out = new THREE.BufferGeometry(); for (const name in geo.attributes) { const A = geo.attributes[name], z = A.itemSize, q = new Float32Array(keep.length * z);
+    keep.forEach((i, j) => { if (name === 'position') { const c = sum[id[i]]; q[j * 3] = c[0] / c[3]; q[j * 3 + 1] = c[1] / c[3]; q[j * 3 + 2] = c[2] / c[3]; } else for (let e = 0; e < z; e++) q[j * z + e] = A.array[i * z + e]; }); out.setAttribute(name, new THREE.BufferAttribute(q, z)); }
+  out.computeBoundingSphere(); return out;
+}
+const BG_CELL = [0, 0.04, 0.09]; /* metres; a level is used where its cell is under 0.6 of a pixel */
+/* the instanced meshes of one look: grow by doubling (rebuilt, rare). b.im / iA / iB hold every man by slot; what is drawn is packed from them each frame (bgPack) */
 function bgBatch(style, ak, v = 0, o = {}) {
   const arm = o.armband ?? style.startsWith('enemy'), key = style + (ak ? '|ak' : '') + '|' + v + (arm ? '|a' : '') + (o.heavy ? '|h' : '') + (o.lite ? '|l' : '') + (o.aim ? '|aim' : ''); let b = BG.batches.get(key); if (b) return b;
   b = { key, lite: !!o.lite, tpl: bgTemplate(style, ak, v, o), cap: 0, n: 0, free: [], meshes: [], dirty: false }; BG.batches.set(key, b); bgGrow(b, 64); return b;
@@ -7332,13 +7348,27 @@ function bgGrow(b, cap) {
   const im = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16), iA = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4), iB = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4);
   if (b.im) { im.array.set(b.im.array); iA.array.set(b.iA.array); iB.array.set(b.iB.array); } for (const me of b.meshes) G.world.remove(me);
   im.setUsage(THREE.DynamicDrawUsage); iA.setUsage(THREE.DynamicDrawUsage); iB.setUsage(THREE.DynamicDrawUsage);
-  b.meshes = b.tpl.parts.map((p) => { const geo = p.geo.clone(); geo.setAttribute('iA', iA); geo.setAttribute('iB', iB); const me = new THREE.InstancedMesh(geo, p.mat, cap); me.instanceMatrix = im; me.customDepthMaterial = p.depth;
-    me.frustumCulled = false; me.castShadow = !b.lite; /* far Actors are past the shadow distance already */ me.receiveShadow = true; me.count = b.n; me.userData.bgTroop = true; me.visible = (b.live || 0) > 0; G.world.add(me); return me; });
+  b.lv = BG_CELL.map(() => { const q = [16, 4, 4].map((z) => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cap * z), z); a.setUsage(THREE.DynamicDrawUsage); return a; }); return { im: q[0], iA: q[1], iB: q[2], n: 0, meshes: [] }; });
+  b.meshes = b.lv.flatMap((V, l) => b.tpl.parts.map((p) => { const geo = p.geos[l].clone(); geo.setAttribute('iA', V.iA); geo.setAttribute('iB', V.iB); const me = new THREE.InstancedMesh(geo, p.mat, cap); me.instanceMatrix = V.im; V.meshes.push(me); me.customDepthMaterial = p.depth;
+    me.frustumCulled = false; me.castShadow = !b.lite; /* far Actors are past the shadow distance already */ me.receiveShadow = true; me.count = 0; me.userData.bgTroop = true; me.visible = false; G.world.add(me); return me; }));
   for (let i = b.cap; i < cap; i++) im.array.set([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -999, 0, 1], i * 16); /* unused: shrunk away under the map */
   b.im = im; b.iA = iA; b.iB = iB; b.cap = cap; (G.noAO ||= []).push(...b.meshes); /* the AO pass would draw them unbent */
 }
-function bgSlot(b) { b.live = (b.live || 0) + 1; for (const me of b.meshes) me.visible = true; if (b.free.length) return b.free.pop(); if (b.n >= b.cap) bgGrow(b, b.cap * 2); const s = b.n++; for (const me of b.meshes) me.count = b.n; return s; }
-function bgFreeSlot(b, s) { if (--b.live <= 0) { b.live = 0; for (const me of b.meshes) me.visible = false; } /* nobody in it: no draw at all */ b.im.array.fill(0, s * 16, s * 16 + 16); b.im.array[s * 16 + 13] = -999; b.im.array[s * 16 + 15] = 1; b.free.push(s); b.dirty = true; }
+function bgSlot(b) { b.live = (b.live || 0) + 1; if (b.free.length) return b.free.pop(); if (b.n >= b.cap) bgGrow(b, b.cap * 2); return b.n++; }
+function bgFreeSlot(b, s) { if (--b.live < 0) b.live = 0; b.im.array.fill(0, s * 16, s * 16 + 16); b.im.array[s * 16 + 13] = -999; b.im.array[s * 16 + 15] = 1; b.free.push(s); b.dirty = true; }
+/* right before the picture: every man in view goes to the body his size on the screen asks for (so a scope or the binoculars bring the whole one back at once);
+   men out of view are left out, unless near enough to throw a shadow into it. cam: another camera's picture (nobody is left out) */
+const BGV = { f: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere(v3(), 2.4) };
+function bgPack(cam) {
+  if (BG.tok !== G.token || G.loading) return; const C = cam || camera; C.updateMatrixWorld(); BGV.f.setFromProjectionMatrix(BGV.m.multiplyMatrices(C.projectionMatrix, C.matrixWorldInverse));
+  const e = C.matrixWorld.elements, cx = e[12], cy = e[13], cz = e[14], px = canvas.height * 0.5 * C.projectionMatrix.elements[5], sh = VIEW.box * 1.6, D1 = px * BG_CELL[1] / 0.6, D2 = px * BG_CELL[2] / 0.6;
+  for (const b of BG.batches.values()) { const L = b.lv; for (const V of L) V.n = 0;
+    if (b.live > 0) { const M = b.im.array, A = b.iA.array, B = b.iB.array, all = !!cam || window.__noCull;
+      for (let s = 0; s < b.n; s++) { const o = s * 16, y = M[o + 13]; if (y === -999 || (!M[o] && !M[o + 2])) continue; const dx = M[o + 12] - cx, dy = y - cy, dz = M[o + 14] - cz, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (!all && (b.lite || d > sh)) { BGV.s.center.set(M[o + 12], y + 0.9, M[o + 14]); if (!BGV.f.intersectsSphere(BGV.s)) continue; }
+        const V = L[window.__noInst2 || d < D1 ? 0 : d < D2 ? 1 : 2], k = V.n++; for (let i = 0; i < 16; i++) V.im.array[k * 16 + i] = M[o + i]; for (let i = 0; i < 4; i++) { V.iA.array[k * 4 + i] = A[s * 4 + i]; V.iB.array[k * 4 + i] = B[s * 4 + i]; } } }
+    for (const V of L) { for (const me of V.meshes) { me.visible = V.n > 0; me.count = V.n; } if (V.n) V.im.needsUpdate = V.iA.needsUpdate = V.iB.needsUpdate = true; } }
+}
 function bgReset() { if (BG.tok === G.token) return; BG.tok = G.token; BG.batches = new Map(); BG.troops = []; BG.groups = []; BG.tpl = new Map();
   G.updaters.push((dt) => { if (BG.tok !== G.token) return true; bgTick(dt); }); }
 

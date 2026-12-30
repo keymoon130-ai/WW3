@@ -117,6 +117,7 @@ function renderFrame(withVM) {
   const [b, s, l] = scrNow(), px = Math.max(b, SCR.hud); if (px > 0.05 || s < 0.99 || Math.abs(l - 1) > 0.01) scrPass(px, s, l);
 }
 function renderScene(withVM) {
+  bgPack();
   if (postOn()) {
     if (!POST.comp) buildPost();
     POST.vp.enabled = !!withVM; POST.gr.uniforms.uTime.value = performance.now() / 1000;
