@@ -6,7 +6,7 @@ const ZOB = v3(3.9, 0, -35.55), ZCUP = v3(4.75, 0, -36.42);
 const _zre = new THREE.Euler(), _zrq = new THREE.Quaternion();
 function zRunArm(ar, el, s, f, w) { if (w < 0.01) return; ar.quaternion.slerp(_zrq.setFromEuler(_zre.set(-0.12 + 0.8 * f, s * (0.3 + 0.12 * f), s * 0.13, 'XZY')), w); el.quaternion.slerp(_zrq.setFromEuler(_zre.set(1.62 + 0.24 * f, 0, 0, 'XZY')), w); }
 function zMan(S) {
-  squad(S, [{ key: 'park', name: ZK, x: 0.9, z: -32.4, yaw: 0, o: { hero: true, invuln: true, noShoot: true, hold: true, nopack: true } }]); const a = S.sq.park, T = zBody(a); ZP.man = a; ZP.T = T; return T; }
+  squad(S, [{ key: 'park', name: ZK, x: 0.9, z: -32.4, yaw: 0, o: { hero: true, invuln: true, noShoot: true, hold: true, nopack: true } }]); const a = S.sq.park, T = zBody(a); ZP.man = a; ZP.T = T; zBridgeMen(S); return T; }
 /* a real man worked by hand: his way and pace, what he looks at and faces, where his hands are, how low he goes; T.on: stood in the back of a lorry */
 function zBody(a) { const m = a.m, T = { way: [[a.pos.x, a.pos.z]], u: 0, v: 0, want: 0, ph: 0, cr: 0, crW: 0, lean: 0, hl: null, hr: null, wl: 0, wr: 0, look: null, face: null, hx: 0, sling: 1, pump: 1 }, q = v3(), t0 = v3();
   a.puppet = (b, dt) => { const len = zWayD(0, 0, T.way).len || 0, left = len - T.u; T.v = damp(T.v, left > 0.03 ? Math.min(T.want, 0.3 + left * 2.2) : 0, T.want > 3 ? 3.4 : 5, dt); T.u = Math.min(len, T.u + T.v * dt); T.left = left; T.ph += T.v * dt * lerp(2.6, 1.6, smooth(clamp((T.v - 2) / 2.5, 0, 1))); const [x, z, yw] = T.way.length > 1 ? zWayAt(T.u, T.way) : [T.way[0][0], T.way[0][1], a.yaw];
