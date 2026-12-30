@@ -38,7 +38,7 @@ function crushIt(it, by) {
 /* the wet band and the surf, washed-up junk, the dead, columns of smoke along the shore */
 /* a body on the sand: limbs splayed, one leg bent, face down or on the back, half sunk in */
 function corpse(style, x, z, o = {}) {
-  const m = makeSoldierMesh(style); soldierLod(m, 50); /* the dead never get up: their straps and faces need not be drawn */ const r = m.root; const back = Math.random() < 0.4; const y = G.groundAt(x, z);
+  const m = makeSoldierMesh(style, o.m); soldierLod(m, 50); /* the dead never get up: their straps and faces need not be drawn */ const r = m.root; const back = Math.random() < 0.4; const y = G.groundAt(x, z);
   r.rotation.set(back ? Math.PI / 2 : -Math.PI / 2, o.yaw ?? rand(0, TAU), 0, 'YXZ'); r.position.set(x, y + 0.14, z);
   const E = (part, ex, ey, ez) => { if (part) part.quaternion.setFromEuler(new THREE.Euler(ex, ey, ez)); };
   E(m.armL, rand(-2.6, -0.4), 0, rand(-1.4, -0.3)); E(m.armR, rand(-1.2, 0.8), 0, rand(0.3, 1.5)); E(m.elL, rand(0, 0.9), 0, 0); E(m.elR, rand(0, 0.6), 0, 0);

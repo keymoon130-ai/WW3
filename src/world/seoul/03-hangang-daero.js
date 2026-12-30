@@ -156,7 +156,7 @@ function hgYongsan() {
       const sign = new THREE.Mesh(new THREE.CylinderGeometry(drumR + 0.35, drumR + 0.35, 3.6, 32, 1, true, Math.PI / 2 - 0.55, 1.1), m); sign.position.set(fx, H - 4.6, Z); G.staticRoot.add(sign); }
     // columns under the drum, the glass entrance wall recessed behind them, escalators up to the concourse
     for (const dz of [-6, 6]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, drumY, 16), white); c.position.set(fx + 4, drumY / 2, Z + dz); c.castShadow = true; G.staticRoot.add(c); solid(fx + 3, Z + dz - 1.1, fx + 5.2, Z + dz + 1.1, drumY); }
-    if (!YS.half) box(0.2, drumY - 0.5, 26, glassB, -170, (drumY - 0.5) / 2, Z, { cast: false }); box(0.4, 0.5, 26.4, steel, -170, drumY - 0.4, Z);
+    if (!YS.half) box(0.2, drumY - 0.5, 26, glassB, -170, (drumY - 0.5) / 2, Z, { cast: false }); if (!YS.half) box(0.4, 0.5, 26.4, steel, -170, drumY - 0.4, Z);
     if (!YS.half) for (const dz of [-4, 0, 4]) { hgBars([[-156, 0.2, Z + dz, -168, 8.6, Z + dz, 1.4, 0.3]], 1, hgMat('ysEsc', { color: 0x40464a, rough: 0.4, metal: 0.6 })); }
     // north wing (grey, louvred) and south wing (pale stone, with the white entrance canopy and the round stair tower)
     const louv = hgMat('ysLouvre', { rough: 0.7 }); louv.map = ysTex('ysLouvreT', 256, 512, (g, w, h) => { noiseFill(g, w, h, '#b6b8b6', 0.04, 500, 2); for (let i = 0; i < 4; i++) { const y = 40 + i * 118; g.fillStyle = '#4a4e52'; g.fillRect(28, y, w - 56, 80); g.fillStyle = '#8a8e90'; for (let k = 0; k < 80; k += 9) g.fillRect(28, y + k, w - 56, 3); } });

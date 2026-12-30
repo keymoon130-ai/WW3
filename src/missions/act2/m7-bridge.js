@@ -1,11 +1,11 @@
 /* ========== 「남쪽으로」 한강대교 ==========
-   The hatch opens on the middle of the river: the city burning on both banks, ours coming over the arches. The southbound deck is solid with
-   left cars, so the way is over them: hull to bus, roof to roof, the fire coming along behind, a Hind beside us over the water. Our air
+   The hatch opens on the middle of the river: the city burning on both banks, ours coming over the arches. Both decks are solid with
+   left cars, stopped by the Hind lying across them at the far end (m7-wreck.js), so the way is over them: hull to bus, roof to roof, the fire coming along behind, a Hind beside us over the water. Our air
    defence takes it over the bridge; it goes into the arch and the steel comes down in front of us. The moment we are off it the bridge goes.
    brJam() lays the cars out while loading (G.brg, the pieces that fall, is hgBridge's); brHatch, brRun, brBlow play it. */
 const BRJ = { z0: -281.8, z1: -17, lanes: [-2.15, -4.55, -6.95, -9.35, -11.75, -14.15] };
 function brJam() {
-  const R = mulberry32(77), J = G.brj = { cars: [], fire: [] }, box = (x0, z0, x1, z1, top, y = 0) => addCollider(x0, y, z0, x1, top, z1, {});
+  let R = mulberry32(77); const J = G.brj = { cars: [], fire: [] }, box = (x0, z0, x1, z1, top, y = 0) => addCollider(x0, y, z0, x1, top, z1, {});
   const put = (kind, n, st, x, z, yaw) => { let key, make; if (kind === 'bus') { const k = n % 2 ? 0x3f9a45 : 0x2f63b8, burnt = st > 1; key = 'busR' + (burnt ? 'B' : k); /* the size of a real one, as the cars are */ make = () => { const b = makeElecCity(k, { burnt }); b.doors.forEach((d) => d.set(0)); const r = b.root || b; r.position.set(0, 0, 0); r.rotation.set(0, 0, 0); r.scale.multiplyScalar(1 / VSCALE); return pfFlat(r); }; }
     else if (st === 2) { key = 'cb' + kind + 0; make = () => carBurntParts(kind, 0); /* doors shut: they stand too close for open ones */ } else { key = 'c' + kind + st; make = () => carParts(kind, st); }
     const d = pfDef(key, make, kind === 'bus' ? 0.24 : 0.17), C = CAR_COL[kind]; return { d, go: (px, pz) => pfPut(key, make, px, 0, pz, yaw, { cell: kind === 'bus' ? 0.24 : 0.17, fixed: true, col: C && st < 2 ? C[Math.floor(R() * C.length)] : undefined }) }; };
@@ -19,6 +19,11 @@ function brJam() {
   box(-15.6, BRJ.z0, -0.5, BRJ.z1, 0.5); box(-15.6, -318, -10.95, BRJ.z0, 0.5); box(-5.7, -318, -0.5, BRJ.z0, 0.5);
   sandbags(-13.6, 29, 4.6); sandbags(5.4, 29, 5.2); /* the engineers' end of it */
   { const bags = [[], []], cols = [0x4a302c, 0x2a3142]; for (let i = 0; i < 420; i++) { const g = Math.floor(R() * 7), x = -0.95 - g * 2.4 + (R() - 0.5) * 0.3, z = -316 + R() * 298; if (z < BRJ.z0 && x < -5.4 && x > -11) continue; const s = 0.7 + R() * 0.5; bags[i % 2].push([x, 0.2 * s + (R() < 0.3 ? 0.18 : 0), z, R() * 6, (R() - 0.5) * 0.5, (R() - 0.5) * 0.7, 0.42 * s, 0.44 * s, 0.7 * s]); } const own = (z) => (z < 0 ? Math.min(3, Math.floor(-z / HG.span)) : 3), q = HGR; bags.forEach((L, i) => { for (let k = 0; k < 4; k++) { HGR = k < 3 ? G.brg.span[k].b : q; hgInst(new THREE.BoxGeometry(1, 1, 1), mat('brBag' + i, { color: cols[i], rough: 0.85 }), L.filter((b) => own(b[2]) === k)); } }); HGR = q; }
+  /* the other deck, stopped by the same thing and pointing the same way: nobody walks there, so nothing of it is solid */
+  { R = mulberry32(78); const fire = [], B2 = { 0: [-338, -190], 2: [-262, -84], 3: [-128], 5: [-300, -222, -44] }; for (let i = 0; i < 6; i++) { const L = (B2[i] || []).slice(); let z = -404 - R() * 5; while (z < BRJ.z1 - 4.5) { let kind, st; if (L.length && z >= L[0]) { L.shift(); kind = 'bus'; st = R() < 0.3 ? 2 : 0; } else { const r = R(); kind = r < 0.36 ? 'gr' : r < 0.68 ? 'iq' : 'sf'; st = R() < 0.2 ? 2 : 0; }
+      const x = -BRJ.lanes[i] + (kind === 'bus' ? 0 : (R() - 0.5) * 0.2), q = put(kind, Math.floor(R() * 9), st, x, z, Math.PI + (kind === 'bus' ? 0 : (R() - 0.5) * 0.09)), b = q.d.box, len = b.max.z - b.min.z, zc = z + len / 2; if (kind === 'bus' && z + len > BRJ.z1) break; const it = q.go(x, zc + (b.min.z + b.max.z) / 2); if (it) J.cars.push(Object.assign(it, { jz: zc })); if (st === 2 && R() < 0.4) fire.push([x, 1, zc]); z += len + 0.36 + R() * 0.3; } }
+    for (const [x, y, z] of fire.slice(0, 5)) { addEmitter(v3(x, y, z), 'fire', 0.7, 12); addEmitter(v3(x, y + 0.8, z), 'smoke', 0.8, 1.6); } }
+  brWreck(); brDead();
   for (const [x, y, z] of J.fire.slice(0, 9)) { addEmitter(v3(x, y, z), 'fire', 0.7, 12); addEmitter(v3(x, y + 0.8, z), 'smoke', 0.8, 1.6); }
 }
 /* the three hulls where they stopped, solid to walk on */
