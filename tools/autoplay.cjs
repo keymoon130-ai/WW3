@@ -26,7 +26,7 @@ async function play(entry, out) {
   } catch (e) { out.push(`== mission ${entry}: TOOL ERROR ${e.message.split('\n')[0]}`); process.exitCode = 1; } finally { await browser.close(); }
 }
 (async () => {
-  const list = E.LIST === 'all' ? ['m7', 'm9', 'm9h', 'm10', 'm10a', 'm8', 'm10b', 'p', 'm2', 'm4', 'm11', 'm5', 'm10c', 'ep'] /* the longest first, so none is left running alone */ : JSON.parse(E.LIST || '[0]'), t0 = Date.now(); let i = 0;
+  const list = E.LIST === 'all' ? ['m7', 'm9', 'm9h', 'm10', 'm10a', 'm8', 'm10b', 'p', 'm2', 'al', 'm4', 'm11', 'm5', 'm10c', 'ep'] /* the longest first, so none is left running alone */ : JSON.parse(E.LIST || '[0]'), t0 = Date.now(); let i = 0;
   await Promise.all(Array.from({ length: Math.min(JOBS, list.length) }, async () => { while (i < list.length) { const out = []; await play(list[i++], out); console.log(out.join('\n')); } }));
   console.log(`TOTAL ${((Date.now() - t0) / 1000).toFixed(0)}s\nERRORS:\n` + [...errs].slice(0, 30).join('\n'));
 })();

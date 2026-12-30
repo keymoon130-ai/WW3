@@ -2,7 +2,7 @@
    Over the Taedong by night, the trapped column on the avenue, through the walls of a block of flats, the square, the station.
    The map: m10b-world.js, m10b-square.js. The phases: m10b-river.js, m10b-apt.js, m10b-air.js (what flies), m10b-station.js. */
 defMission({
-  id: 'm10b', act: '3막 · 반격', num: '미션 10', title: '평양',
+  id: 'm10b', act: '3막 · 반격', num: '미션 11', title: '평양',
   dateText: '2032년 4월 3일 04:10', dateShort: '2032.04.03', place: '평양 · 대동강 → 평양역', placeShort: '평양', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x0a1018, 0x18222e, 0x2c3038], glow: 0x5a2414, glowDir: [0, 0.02, -1], fog: 0x1c232c, fogD: 0.0072, hemi: [0x9aa8c8, 0x2a2c34, 0.6], sun: [0xa8b8e0, 0.35], sunDir: [-0.3, 1, -0.5], stars: true, night: true, exposure: 1.35, snow: 0, viewDist: 80, battle: 0.35, flashes: 0.3, flashDir: [0, -1], windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },

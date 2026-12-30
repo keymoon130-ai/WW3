@@ -269,10 +269,11 @@ function m7ChRamp(C, open, dur = 2) { const r = C.m.ramp, a0 = r.rotation.x, a1 
 function m7ChDepart(C) {
   const p = (C.cp || C.pos).clone(), flight = m7Fly(C, [p, p.clone().setY(p.y + 5), p.clone().add(v3(0, 11, 7)), v3(10, 70, 640), v3(60, 150, 1100), v3(140, 220, 1700)], { speed: 30, acc: 2.4 });
   C.root.updateMatrixWorld(true); const a = C.root.worldToLocal(G.cut.pos.clone()), d0 = C.root.worldToLocal(G.cut.look.clone()).sub(a).normalize(), b = v3(0, -0.3, 2.3), d1 = v3(0, -0.11, 1).normalize(); let t = 0;
-  const y0 = Math.atan2(d0.x, d0.z), h0 = Math.asin(clamp(d0.y, -1, 1)), h1 = Math.asin(d1.y);
+  const y0 = Math.atan2(d0.x, d0.z), h0 = Math.asin(clamp(d0.y, -1, 1)), h1 = Math.asin(d1.y); let e = 0;
   G.cut.follow = (dt) => { t += dt; const k = smooth(clamp(t / 3, 0, 1)), turn = smooth(clamp((t - 0.25) / 2.9, 0, 1)), y = y0 * (1 - turn), h = lerp(h0, h1, turn); /* up from the seat first, the head comes round after */
     C.root.updateMatrixWorld(true); G.cut.pos.lerpVectors(a, b, k); G.cut.pos.y += Math.sin(Math.PI * k) * 0.06;
-    G.cut.look.set(Math.sin(y) * Math.cos(h), Math.sin(h), Math.cos(y) * Math.cos(h)).multiplyScalar(40).add(G.cut.pos); C.root.localToWorld(G.cut.look); C.root.localToWorld(G.cut.pos); };
+    G.cut.look.set(Math.sin(y) * Math.cos(h), Math.sin(h), Math.cos(y) * Math.cos(h)).multiplyScalar(40).add(G.cut.pos);
+    if (C.toPark) { e = Math.min(1, e + dt / 4.4); const q = smooth(e); G.cut.pos.lerp(v3(0.12, -0.22, 3.2), q); G.cut.look.lerp(v3(0.58, -0.3, 5.6).sub(G.cut.pos).normalize().multiplyScalar(40).add(G.cut.pos), q); } /* the last thing in the light: him at the door, the dead radio on his back */ C.root.localToWorld(G.cut.look); C.root.localToWorld(G.cut.pos); };
   return flight; }
 
 /* ---------------- the rope down 용산역's glass drum ---------------- */

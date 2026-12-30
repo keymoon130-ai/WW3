@@ -1,9 +1,9 @@
 /* ======================= 홀로 남아 =======================
    박도현, Hoeryong, one morning: the same morning as 잿빛 도시, from the post they were watching from the roof. Phase 0 the post and the first attack,
-   phase 1 the tanks, phase 2 the flare, the way back through the market and the hand, phase 3 the four behind him and the two cars. Kept with the test missions until it is whole. */
+   phase 1 the tanks, phase 2 the flare, the way back through the market and the hand, phase 3 the four behind him and the two cars. Between 남쪽으로 and 잠룡. */
 const AL_DAY = { ...AL_ENV, sky: [0x6c7480, 0x9c9a98, 0xc8a88c], glow: 0x7a4422, glowDir: [-1, 0.03, -0.3], fog: 0x86848a, fogD: 0.006, hemi: [0xc2cad6, 0x605a52, 1.3], sun: [0xe6d6c2, 0.95], viewDist: 280, battle: 0.3, exposure: 1.2 };
 defMission({
-  id: 'al', act: '2막 · 홀로 남아 (테스트)', num: '제작 중', title: '홀로 남아', dateText: '2032년 1월 1일 06:40', dateShort: '2032.01.01', place: '회령 · 남문시장 사거리', placeShort: '회령', who: '박도현 중위 · 제12국경수비대 2분대', whoShort: '박도현', noChatter: true, hitMul: 0.7,
+  id: 'al', act: '2막 · 대후퇴', num: '미션 5', era: ['과거', '2032년 1월 1일'], title: '홀로 남아', dateText: '2032년 1월 1일 06:40', dateShort: '2032.01.01', place: '회령 · 남문시장 사거리', placeShort: '회령', who: '박도현 중위 · 제12국경수비대 2분대', whoShort: '박도현', noChatter: true, hitMul: 0.7,
   desc: '사거리 진지에서 첫 공격을 막고, 밀려드는 전차 앞에서 혼자 빠져나와요.',
   env: AL_DAY, loadout: { weapons: ['rifle', 'rpg', 'pistol'], nades: 2 }, bounds: [-112, -60, 64, 60],
   build() { newWorld(); fixedDice('alMarket', () => awBuild()); AL.tok = 0; AL.gun = 1; AL.near = true; AR.tk = {}; AR.t = 0; foleyLoad(); AL.clip = alClip(G.world, true); AL.clip.root.visible = false; AL.clip.root.traverse((q) => { q.userData.nomerge = q.userData.noMerge = true; }); },
@@ -64,3 +64,5 @@ defMission({
     { setup(S) { if (Math.hypot(P.pos.x - 0.36, P.pos.z - 0.24) > 2) S.player(0.36, 0.24, 1.3); }, async run(S) { const H = await arChase(S); await arCar1(S, H); await arCar2(S, H); } },
   ],
 });
+/* the file comes late (it borrows from the others); its place is before 잠룡 */
+{ const al = MISSIONS.pop(); MISSIONS.splice(MISSIONS.findIndex((m) => m.id === 'm8'), 0, al); }

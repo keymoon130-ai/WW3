@@ -209,7 +209,7 @@ body.menuOn #veil{opacity:1;visibility:visible;transition:opacity .28s ease}
 body.menuOn[data-scr=menu] #veil{background:linear-gradient(90deg,rgba(6,8,8,.94) 0,rgba(6,8,8,.8) 32%,rgba(6,8,8,.12) 70%,rgba(6,8,8,.05) 100%)}
 #veil{background:linear-gradient(90deg,rgba(9,11,10,.92) 0,rgba(9,11,10,.82) 60%,rgba(9,11,10,.62) 100%);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 body[data-scr=menu] #veil{-webkit-backdrop-filter:none;backdrop-filter:none}
-body[data-scr=pause] #veil,body[data-scr=fail] #veil,body[data-scr=done] #veil{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);background:linear-gradient(90deg,rgba(8,10,9,.96) 0,rgba(8,10,9,.88) 30%,rgba(8,10,9,.34) 62%,rgba(8,10,9,.16) 100%),linear-gradient(0deg,rgba(8,10,9,.9) 0,transparent 36%)}
+body[data-scr=pause] #veil,body[data-scr=fail] #veil{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);background:linear-gradient(90deg,rgba(8,10,9,.96) 0,rgba(8,10,9,.88) 30%,rgba(8,10,9,.34) 62%,rgba(8,10,9,.16) 100%),linear-gradient(0deg,rgba(8,10,9,.9) 0,transparent 36%)}
 body[data-scr=fail] #veil{background:linear-gradient(90deg,rgba(14,5,4,.96) 0,rgba(16,6,5,.88) 30%,rgba(30,6,4,.5) 62%,rgba(40,6,4,.34) 100%)}
 body.menuOn #hud,body.menuOn #clickLock,body.menuOn #card,body.menuOn #skipUI,body.menuOn #letterbox,body.menuOn #gcam,body.menuOn #hgWarn,body.menuOn #hgMark,body.menuOn #fpsBox{visibility:hidden!important}
 .screen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;padding:0 max(6rem,env(safe-area-inset-right)) 0 max(6rem,env(safe-area-inset-left));color:var(--snow)}
@@ -237,15 +237,13 @@ body.menuOn #hud,body.menuOn #clickLock,body.menuOn #card,body.menuOn #skipUI,bo
 .m-corner{position:absolute;right:6rem;bottom:6.6rem;max-width:34rem;text-align:right}
 .m-corner b{display:block;font-size:2.15rem;font-weight:900;line-height:1.32;margin:.4rem 0 .7rem;word-break:keep-all;text-wrap:balance}
 .m-corner span{font-size:1.15rem;color:#cfccc1}
-#pause,#fail,#done{padding-top:min(5.6rem,9.5vh)}
+#pause,#fail{padding-top:min(5.6rem,9.5vh)}
 #menu{padding-top:min(6.4rem,11vh)}
 #menu h1{font-size:11rem;letter-spacing:-.02em}
 #menu .big-list{margin-top:2.6rem}
 #pauseTitle{font-size:calc(var(--k,1)*7.6rem);margin-top:.3rem!important}
 #failHead{font-size:6.6rem}#fail .m-kick{color:#ff6a58}
 #failTip{font-size:1.35rem;line-height:1.7;color:#ddd9ce;max-width:40rem;margin:1.6rem 0 0;word-break:keep-all}
-#doneTitle{font-size:calc(var(--k,1)*7rem);margin-top:.3rem!important}
-#doneStats{display:flex;gap:4rem;margin-top:2.6rem}#doneStats b{display:block;font-size:3.4rem;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}#doneStats span{font-size:1.1rem;color:#b5b2a7}
 
 /* pages: a heading, tabs, a body and the key line */
 .page{padding-top:min(3.3rem,5.6vh)}
@@ -329,6 +327,9 @@ body.menuOn #hud,body.menuOn #clickLock,body.menuOn #card,body.menuOn #skipUI,bo
 @media (max-width:900px),(max-aspect-ratio:1/1){.cols,#campaign .cols{grid-template-columns:minmax(0,1fr)}#settings .side .pv{display:none}.screen{padding-left:1.6rem;padding-right:1.6rem}.big-list{margin-left:-1.6rem;margin-right:0;width:100%}.big-list button{padding-left:1.6rem}.m-corner{position:static;text-align:left;margin-top:2rem}.ctl{grid-template-columns:1fr}.scr{margin-left:-1.6rem;padding-left:1.6rem}.row::before{left:-1.6rem}.rng input{width:9rem}.screen{overflow-y:auto}#pauseTitle,#doneTitle,#failHead{white-space:normal}.ask{padding:0 1.6rem}}
 #loading{position:fixed;inset:0;z-index:12;background:#000;display:flex;flex-direction:column;justify-content:flex-end;padding:0 6rem 12vh}
 #loadLine{width:35rem;max-width:80vw;height:.3rem;margin-top:1.8rem;background:rgba(255,255,255,.14)}#loadBar{display:block;height:100%;width:0;background:var(--amber);transition:width .15s linear}
+#loading.flow #loadTitle,#loading.flow #loadSub{animation:loadIn 1.4s ease .3s both}#loading.flow #loadLine{animation:loadIn 1.4s ease 1.2s both}@keyframes loadIn{from{opacity:0}to{opacity:1}}
+#loading #loadTitle,#loading #loadSub,#loading #loadLine{transition:opacity .5s ease}#loading.out #loadTitle,#loading.out #loadSub,#loading.out #loadLine{animation:none;opacity:0}
+#loading.era{justify-content:center;align-items:center;text-align:center;padding-bottom:0}#loading.era #loadTitle{font-size:4.2rem;letter-spacing:.18em;text-indent:.18em}#loading.era #loadSub{font-size:1.6rem;margin-top:1rem}#loading.era #loadLine{position:absolute;bottom:12vh;width:14rem;height:.15rem}
 #loadTitle{font-family:var(--f-display);font-size:5rem;line-height:1.1;color:#f1eee4}#loadSub{color:#cfccc1;font-size:1.25rem;margin-top:.8rem}
 #touchNote{position:fixed;left:16px;right:16px;bottom:16px;z-index:20;font-size:13px;color:var(--dim);text-align:center}
 @media (max-width:600px){.field{grid-template-columns:90px 1fr 46px}#minimap{width:120px;height:120px}#mag{font-size:32px}}
@@ -485,12 +486,6 @@ body.menuOn #hud,body.menuOn #clickLock,body.menuOn #card,body.menuOn #skipUI,bo
   <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>선택</span><span><kbd>Enter</kbd>확인</span></div>
 </section>
 
-<section id="done" class="screen" hidden>
-  <div class="m-kick in">임무 완료, <span id="doneNum"></span></div><h1 id="doneTitle" class="in"></h1>
-  <div id="doneStats" class="in"></div>
-  <nav class="big-list"><i class="band"></i><button id="btnNext"><span>다음 미션</span></button><button id="btnDoneMenu" class="low first-low"><span>메인 메뉴로</span></button></nav>
-  <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>선택</span><span><kbd>Enter</kbd>확인</span></div>
-</section>
 <div id="ask" class="ask" hidden><h2 id="askQ"></h2><p id="askP"></p><nav class="big-list"><i class="band"></i><button id="askNo"><span>취소</span></button><button id="askYes" class="low first-low"><span></span></button></nav></div>
 <div id="fpsBox" hidden></div>
 <div id="touchNote" hidden>이 게임은 키보드와 마우스가 있는 PC에서 플레이할 수 있어요.</div>
@@ -5381,7 +5376,8 @@ function makeLoop(kind) {
   if (pan) { out.connect(pan); pan.connect(AU.sfx); } else out.connect(AU.sfx);
   const L = {
     vol: 0, diesel: !!D,
-    set(v, p = 0, pitch) { const t = c.currentTime; out.gain.setTargetAtTime(v, t, 0.1); if (pan) pan.pan.setTargetAtTime(p, t, 0.1); if (pitch && out._o) out._o.frequency.setTargetAtTime(pitch, t, 0.2); },
+    to(node) { const e = pan || out; e.disconnect(); e.connect(node); }, /* off the effects bus: it outlives stopAllSounds (L.carry) */
+    set(v, p = 0, pitch, tau = 0.1) { const t = c.currentTime; out.gain.setTargetAtTime(v, t, tau); if (pan) pan.pan.setTargetAtTime(p, t, 0.1); if (pitch && out._o) out._o.frequency.setTargetAtTime(pitch, t, 0.2); },
     at(pos, ref, base = 1, pitch) { const sp = spatial(pos, ref); this.set(sp.g * base, sp.pan, pitch); },
     /* a diesel: rpm 0..1 (idle..red line), load 0..1 (closed..full throttle), speed m/s (tracks / tyres) */
     eng(rpm, load, spd) { if (D) D.set(rpm, load, spd); },
@@ -5459,7 +5455,7 @@ function engineTick(v, dt) {
 /* every sound effect (shots, blasts, engines, rotors) runs through AU.sfx: turn it down so a piece of music can carry a moment, then back */
 function duckSfx(level, secs = 2) { if (!AU.ctx) return; const g = AU.sfx.gain, t = AU.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(level, t, Math.max(0.05, secs / 3)); }
 function stopAllSounds() {
-  if (!AU.ctx) return; for (const L of [...(AU.loops || [])]) L.stop(); AU.loops = [];
+  if (!AU.ctx) return; for (const L of [...(AU.loops || [])]) if (!L.carry) L.stop(); AU.loops = (AU.loops || []).filter((L) => L.carry);
   for (const v of AU.jets || []) v.stop(); AU.jets = [];
   /* and anything else still sounding (a door gun's motor, a fire, a reverb tail fed by one): the effects bus and the reverb send are
      swapped for fresh ones and the old ones faded and cut loose, so nothing from the mission carries on under the menu */
@@ -6335,7 +6331,7 @@ function makeSoldierMesh(styleName, o = {}) {
     t = SOLT[key] = { tok: G.token, m0 }; }
   const root = t.m0.root.clone(true), m = { hat: t.m0.hat, civ: t.m0.civ, root, det: [], lod: 0 }; root.userData.soldier = true; /* (shadowLOD: a crew or passengers inside an aircraft cast none) */
   root.traverse((c) => { if (c.userData.sk) m[c.userData.sk] = c; if (c.isMesh && c.userData.solDet) m.det.push(c); });
-  soldierFace(m, fc);
+  soldierFace(m, fc); if (fc === FACES['박도현'] && G.mission && G.mission.id === 'm7') m7DeadRadio(m);
   poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
   return m;
 }
@@ -15154,6 +15150,7 @@ function skySeeTick(h, S, W) {
 const MISSIONS = [];
 /* who we are fighting, mission by mission: cn = Chinese PLA, ru = Russian forces, mix = both */
 const FOES = {
+  al: ['mix', '중국 인민해방군 제78집단군 · 전차 종대'],
   p: ['mix', '중·러 연합군 — 중국 인민해방군 북부전구 · 러시아 동부군관구'], m1: ['cn', '중국 인민해방군 북부전구 제78집단군'], m2: ['cn', '중국 인민해방군 제78집단군 기계화보병'],
   m7: ['mix', '중·러 연합군 서울 진입 부대'], m9: ['mix', '중·러 연합군 서해안 방어 부대'], m9b: ['ru', '러시아 태평양함대 해군보병'], m10a: ['cn', '중국 인민해방군 수도권 점령 부대'],
   m10: ['cn', '중국 인민해방군 서울 방어 부대'], m10b: ['mix', '중·러 연합군 평양 방어 사령부'], m11: ['mix', '중·러 연합군 잔존 부대'],
@@ -15344,8 +15341,8 @@ function makePressure(o) {
 }
 function setGameEvery(sec, fn) { const t = { dead: false }; const run = () => { if (t.dead) return; if (fn() === true) { t.dead = true; return; } setGameTimeout(run, sec); }; setGameTimeout(run, sec); return t; }
 
-async function startMission(idx, phase = 0, keepSub = false) {
-  const m = MISSIONS[idx]; if (!m) return;
+async function startMission(idx, phase = 0, keepSub = false, flow = false) {
+  const m = MISSIONS[idx]; if (!m) return; if (!flow) carryEnd(0.3);
   lockPointer(); initAudio(); stopMusic();
   abortScripts(); ghBare(); G.token++; const tok = G.token;
   for (const c of [...camera.children]) if (c.userData.missionView) camera.remove(c); /* a mission's own view model (북쪽으로 door K4): its cleanup ran from an updater, which a restart wipes first, so every F3/retry left one more on screen */
@@ -15360,11 +15357,12 @@ async function startMission(idx, phase = 0, keepSub = false) {
   for (const v of AU.jets || []) v.stop(); AU.jets = []; JETV.n = 0; /* (jets still in the air at a restart never gave theirs back) */
   G.tutShown = {}; TUT.q = []; TUT.cur = null; G.tutPos = null; { const el = $('tut'); if (el) el.classList.remove('on'); }
   if (idx === 0 && phase === 0) setTimeout(() => tut('marker', '화면의 <b>노란 마름모 ◆</b>를 따라가세요! 지금 가야 할 곳, 노려야 할 목표를 항상 가리켜요. 처음 나오는 기능은 이 노란 창이 하나씩 알려 줄 거예요.', null, 9), 0);
-  hideScreens(); $('loading').hidden = false; $('loadBar').style.width = '0'; $('loadTitle').textContent = m.title; $('loadSub').textContent = `${m.num} · ${m.place}`;
+  /* m.era ('과거', '현재'): the loading screen says when we are, and nothing else */
+  const era = phase === 0 && m.era, shownAt = performance.now(); { const L = $('loading'); hideScreens(); L.classList.remove('out'); L.classList.toggle('era', !!era); L.classList.toggle('flow', flow || !!era); L.hidden = false; $('loadBar').style.width = '0'; $('loadTitle').textContent = era ? m.era[0] : m.title; $('loadSub').textContent = era ? m.era[1] : `${m.num} · ${m.place}`; }
   await new Promise((r) => setTimeout(r, 60));
   await Promise.race([fontsReady(), new Promise((r) => setTimeout(r, 2500))]); if (tok !== G.token) return; // signs are painted on canvases at build time: their fonts must be in first
   for (const r of G.vmWarm || []) { vmScene.remove(r); r.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); } G.vmWarm = null;
-  newWorld(); G.trail = []; G.allyStyle = m.allyStyle || 'rok';
+  const other = G.loadedId && G.loadedId !== m.id; G.loadedId = m.id; newWorld(); if (other) texRest(); G.trail = []; G.allyStyle = m.allyStyle || 'rok';
   applyEnv(m.env);
   G.onExplode = null; G.upFloor = 0; G.indoor = false; /* the squad catching up unseen lands on this floor, not the ground (inside a building) */ G.shotSteel = null; G.stealth = !!m.stealth; G.hitMul = m.hitMul ?? 1; G.shakeK = m.shakeK ?? 1; G.coverPairs = false; G.enemyNades = m.nades !== false; G.nvg = false; G.nvgAvail = false; G.markAll = false; G.mmScale = m.mmScale || 1.4; G.mmExtra = null; G.timerEnd = null; G.timerText = null; G.navalCd = 0; G.navalMark = null; G.onDeck = null; G.cut = null; G.shake = 0; G.ringT = 0;
   document.body.classList.remove('cine');
@@ -15415,6 +15413,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
       try { bgReset(); if (['p', 'm5', 'm7', 'm9'].includes(m.id)) for (const st of m.id === 'p' ? ['enemy', 'enemy2'] : m.id === 'm5' ? ['enemy2'] : m.id === 'm9' ? ['rok', 'enemy', 'enemy2'] : ['rok', 'enemy', 'enemy2']) for (const v of [0, 1, 2]) bgBatch(st, false, v); /* and the crowds far off, three faces a look */
         for (const [st, o] of [...kinds, ...(m.warmMen || [])]) if (!o.civ && !o.unarmed) for (const aim of [false, true]) for (const lite of [true, false]) bgBatch(st, st === 'kpa', 0, { armband: st.startsWith('enemy') || st === 'kpa', heavy: !!o.heavy, lite, aim }); if (m.act > 1 || /^m(7|8|9|1)/.test(m.id)) skyTrInit(); ribInit(); /* the smoke lines in the sky */ } catch (e) { /* a look the far body cannot bake: built when first needed */ } }
     const stocked = airStock(m.id); await warmText(); await preloadScene(tok); stocked(); for (const q of vmScene.children) if (q.userData.warm) q.visible = false; /* drawn once: not in front of our eyes when the picture opens */ if (tok !== G.token) return;
+    if ((flow || era) && !G.testMode && !window.__skipNews) { const left = (era ? 3600 : 1800) - (performance.now() - shownAt); if (left > 0) await new Promise((r) => setTimeout(r, left)); $('loading').classList.add('out'); await new Promise((r) => setTimeout(r, 550)); if (tok !== G.token) return; } /* the words go before the picture comes */
     $('loading').hidden = true; $('hud').hidden = false; G.loading = false; lockPointer();
     S.later(0.25, warmShaders); S.later(2.5, warmShaders); /* what the first scenes add */
     if (phase === 0 && m.introVideo) await runVideo(S, m.introVideo.file, m.introVideo); // the opening film comes before everything
@@ -15536,17 +15535,27 @@ async function missionCard(S, m) {
     c.classList.add('out'); await S.wait(1.3);
   } finally { c.hidden = true; c.classList.remove('out'); }
 }
-function missionComplete() {
-  G.inCredits = false;
-  G.mode = 'done'; if (document.pointerLockElement) document.exitPointerLock();
-  const m = G.mission; progress[m.id] = true; store.set('tumen_prog', progress);
-  const s = G.stats; const acc = s.shots ? Math.round(s.hits / s.shots * 100) : 0;
-  $('doneTitle').textContent = m.title; $('doneNum').textContent = m.num;
-  $('doneStats').innerHTML = `<div><b>${s.kills}</b><span>사살</span></div><div><b>${s.heads}</b><span>헤드샷</span></div><div><b>${acc}%</b><span>명중률</span></div><div><b>${DIFF[SET.diff].name}</b><span>난이도</span></div>`;
-  const next = MISSIONS[G.missionIdx + 1];
-  $('btnNext').hidden = !offered(next); if (next) $('btnNext').firstChild.textContent = `다음 작전, ${next.title}`;
-  $('hud').hidden = true; showScreen('done'); stopMusic(); playMusic('sad');
+/* the end of a mission is the start of the next (2026-12-30 user): no results, no choice, the black runs on into the loading screen and out of it.
+   The menu is in the pause. After the last one, or anything outside the campaign, the menu */
+const inCampaign = (m) => !!m && offered(m) && !isTest(m) && /^(프롤로그|미션|에필로그)/.test(m.num);
+async function missionComplete() {
+  const m = G.mission, tok = G.token, next = MISSIONS[G.missionIdx + 1]; G.inCredits = false; progress[m.id] = true; store.set('tumen_prog', progress);
+  if (G.testMode) { G.mode = 'done'; $('hud').hidden = true; return; } /* the tools stop here */
+  if (+getComputedStyle($('fade')).opacity < 0.95) { G.S.fade(1, 0.9); await G.S.wait(1); if (tok !== G.token) return; }
+  if (!inCampaign(m) || !inCampaign(next)) { toMenu(); return; }
+  G.mode = 'done'; $('hud').hidden = true; stopMusic(1.4); if (next.carry && AU.ctx) { const L = G.carry = makeLoop(next.carry); L.carry = true; L.to(AU.out); L.set(0.5); } stopAllSounds();
+  startMission(G.missionIdx + 1, 0, false, true);
 }
+/* The pictures the missions share (MATS, TX) stay drawn, but off the card when another mission comes: kept there they piled up from one mission to
+   the next (486 after one, 1574 after four). What this one uses is sent again behind its own loading screen */
+function texRest() {
+  const L = new Set(), take = (t) => { if (t && t.isTexture && !t.isRenderTargetTexture && !t.isVideoTexture && t.mapping !== THREE.CubeUVReflectionMapping) L.add(t); };
+  for (const t of Object.values(TX)) take(t); for (const m of Object.values(MATS)) if (m && m.isMaterial) for (const k in m) take(m[k]);
+  for (const t of L) t.dispose(); warmShaders.seen = null;
+}
+/* the sound that crosses from one mission into the next (m.carry), handed over to the real one when the picture opens */
+function carryEnd(sec = 1.5) { const L = G.carry; G.carry = null; if (L) { L.carry = false; L.set(0, 0, null, sec / 3); setTimeout(() => L.stop(), sec * 1000); } }
+
 /* ---------------- nothing comes after the loading screen (2026-12-26 user: every texture of every mission belongs to it) ----------------
    What a mission only shows later (numbers painted on armour, flags, badges, the aircraft of a scene twenty minutes in) is not in the
    scene when preloadScene sends everything to the card, so it was painted, uploaded and compiled in the frame it first showed.
@@ -15690,13 +15699,13 @@ function pauseGame() { if (G.loading || G.mode !== 'play' || G.paused || G.inCre
 function resume() { lockPointer(); hideScreens(); G.paused = false; audioHold(false); }
 
 /* ---------------- menus ---------------- */
-const SCREENS = ['menu', 'campaign', 'settings', 'controls', 'pause', 'intel', 'fail', 'done'];
+const SCREENS = ['menu', 'campaign', 'settings', 'controls', 'pause', 'intel', 'fail'];
 function hideScreens() { for (const s of SCREENS) $(s).hidden = true; $('ask').hidden = true; document.body.classList.remove('menuOn', 'asking'); }
 function showScreen(id) {
   hideScreens(); $(id).hidden = false; document.body.dataset.scr = id; document.body.classList.add('menuOn'); MENU.at = performance.now();
   $(id).querySelectorAll('.in').forEach((e, i) => e.style.setProperty('--i', i)); $(id).querySelectorAll('.big-list button').forEach((b, i) => { b.classList.add('in'); b.style.setProperty('--i', i + 2); });
   if (id === 'menu') menuNextFill(); if (id === 'pause') pauseFill(); if (id === 'settings') settingsOpen();
-  if (id === 'fail') $('failKick').textContent = G.mission ? G.mission.title : ''; if (id === 'done') fitTitle($('doneTitle')); if (id === 'campaign') buildCampaignList();
+  if (id === 'fail') $('failKick').textContent = G.mission ? G.mission.title : ''; if (id === 'campaign') buildCampaignList();
   const L = $(id).querySelector('.big-list'); if (L) listPick(L, MENU.back[id] || 0, true);
 }
 const MENU = { at: 0, back: {}, ask: null, tab: 0, row: 0, mi: -1, pv: null, pvT: 0 };
@@ -15704,7 +15713,7 @@ let menuStack = [];
 function openScreen(id) { menuStack.push(SCREENS.find((s) => !$(s).hidden) || 'menu'); showScreen(id); SFX.ui(); }
 function menuBack() { const prev = menuStack.pop() || 'menu'; showScreen(prev); MENU.back = {}; }
 function toMenu() {
-  G.loading = false; $('loading').hidden = true;
+  carryEnd(0.3); G.loading = false; $('loading').hidden = true;
   abortScripts(); ghBare(); eyesOff(); scrFx(); SCR.hud = 0; G.token++; G.mode = 'menu'; stopAllSounds(); G.paused = false; $('hud').hidden = true; document.body.classList.remove('cine'); G.nvg = false; canvas.classList.remove('nvg'); $('nvg').hidden = true;
   if (document.pointerLockElement) document.exitPointerLock();
   buildMenuScene(); menuStack = []; MENU.back = {}; showScreen('menu'); $('fade').style.opacity = 0;
@@ -15853,8 +15862,6 @@ function bindMenus() {
   const again = () => askFirst('미션을 처음부터 다시 할까요?', '이 미션에서 지금까지 진행한 구간이 사라져요.', '처음부터 다시', () => startMission(G.missionIdx, 0)), quit = () => askFirst('메인 메뉴로 나갈까요?', '다음에 이 미션을 시작하면 처음부터 하게 돼요.', '메인 메뉴로', toMenu);
   $('btnRestart').onclick = again; $('btnRetryStart').onclick = again; $('btnQuit').onclick = quit; $('btnFailQuit').onclick = quit;
   $('btnRetry').onclick = () => retryCp();
-  $('btnNext').onclick = () => startMission(G.missionIdx + 1);
-  $('btnDoneMenu').onclick = () => toMenu();
   $('verL').onclick = () => verStep(-1); $('verR').onclick = () => verStep(1);
   $('askNo').onclick = () => { askClose(); SFX.ui(); }; $('askYes').onclick = () => { const f = MENU.ask; askClose(); if (f) f(); };
   $('btnReset').onclick = () => askFirst('미션 기록을 지울까요?', '완료 표시가 모두 사라지고 프롤로그부터 시작해요. 되돌릴 수 없어요.', '기록 지우기', () => { progress = {}; store.set('tumen_prog', progress); MENU.mi = -1; buildCampaignList(); });
@@ -20139,6 +20146,20 @@ function rnClip(parent, o = {}) {
 }
 /* the bench's own corridor and light */
 function rnBench(g) { const c = rnClip(g), h = rnHall(c.root), L = new THREE.SpotLight(0xffb070, 0, 9, 1.0, 0.6, 1.2), F = new THREE.PointLight(0x9fb4c8, 1.5, 7, 1.5), R = new THREE.PointLight(0xff3a24, 0.55, 5, 1.8); L.position.set(2.3, 1.95, -0.55); L.target.position.set(-0.2, 1.35, -0.8); L.castShadow = true; L.shadow.mapSize.set(1024, 1024); L.shadow.bias = -0.0006; L.shadow.camera.near = 0.3; F.position.set(-1.7, 2.2, -1.0); R.position.set(3.4, 2.2, -1.0); c.root.add(L, L.target, F, R); const at = c.at; c.at = (t) => { at(t); L.intensity = 26 * c.light(t); }; c.ground = true; return c; }
+/* 박도현's radio, at the side of his pack from the station on: shot clean through (nobody says so; 「홀로 남아」 is how). The hole goes in at the
+   back and out at the side, the case split from it, the handset gone and its cord hanging torn */
+function m7DeadRadio(m) {
+  let K = G.m7dr; if (!K || K.tok !== G.token) {
+    const T = canvasTex(256, 512, (g, w, h) => { g.fillStyle = '#4b5138'; g.fillRect(0, 0, w, h); const R = mulberry32(5); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '20,22,14' : '120,124,92'},${R() * 0.1})`; g.fillRect(R() * w, R() * h, 1 + R() * 5, 1 + R() * 3); } g.strokeStyle = 'rgba(16,18,12,.8)'; g.lineWidth = 5; g.strokeRect(14, 14, w - 28, h - 28); for (const y of [90, 420]) { g.beginPath(); g.moveTo(14, y); g.lineTo(w - 14, y); g.stroke(); }
+      const x = 132, y = 262; g.strokeStyle = '#0c0d0a'; for (let i = 0; i < 9; i++) { const a = i * 0.71 + R() * 0.5, l = 46 + R() * 84; g.lineWidth = 2 + R() * 3; g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l * 0.5 + (R() - 0.5) * 16, y + Math.sin(a) * l * 0.5); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
+      for (let i = 0; i < 15; i++) { const a = i / 15 * TAU, r = 36 + R() * 20; g.fillStyle = i % 2 ? '#b4b5ac' : '#83867a'; g.beginPath(); g.moveTo(x + Math.cos(a - 0.24) * 22, y + Math.sin(a - 0.24) * 22); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.lineTo(x + Math.cos(a + 0.24) * 22, y + Math.sin(a + 0.24) * 22); g.fill(); } g.fillStyle = '#030303'; g.beginPath(); g.arc(x, y, 27, 0, TAU); g.fill(); const q = g.createRadialGradient(x, y, 28, x, y, 96); q.addColorStop(0, 'rgba(0,0,0,.6)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, w, h); });
+    const c = new THREE.Group(), hm = new THREE.MeshStandardMaterial({ map: T, roughness: 0.75 }), dk = mat('gunM2'), st = mat('strap'), A = (geo, mt, x, y, z, rx = 0, ry = 0, rz = 0) => { const q = new THREE.Mesh(geo, mt); q.position.set(x, y, z); q.rotation.set(rx, ry, rz); q.castShadow = true; c.add(q); };
+    A(new THREE.BoxGeometry(0.115, 0.26, 0.15), hm, 0, 0, 0); for (const y of [-0.085, 0.09]) A(new THREE.BoxGeometry(0.121, 0.022, 0.156), st, 0, y, 0); for (const [x, z] of [[-0.03, 0.03], [0.03, 0.03], [0.03, -0.035]]) A(new THREE.CylinderGeometry(0.012, 0.014, 0.022, 10), dk, x, 0.14, z);
+    A(new THREE.CylinderGeometry(0.011, 0.013, 0.05, 8), dk, -0.03, 0.15, -0.035); A(new THREE.CylinderGeometry(0.0035, 0.005, 0.24, 6), dk, -0.03, 0.29, -0.035); A(new THREE.CylinderGeometry(0.0025, 0.0035, 0.17, 6), dk, 0.012, 0.465, 0.012, 0.62, 0, -0.52); /* the whip, snapped over */
+    { const cv = new THREE.CatmullRomCurve3([v3(0.03, 0.13, 0.06), v3(0.075, 0.1, 0.1), v3(0.082, -0.02, 0.1), v3(0.07, -0.16, 0.092), v3(0.05, -0.215, 0.1)]); A(new THREE.TubeGeometry(cv, 18, 0.0045, 6), dk, 0, 0, 0); A(new THREE.CylinderGeometry(0.0015, 0.0015, 0.03, 4), mat('m7wire', { color: 0xb8763c, rough: 0.4, metal: 0.5 }), 0.048, -0.226, 0.1, 0.4); }
+    K = G.m7dr = { tok: G.token, c }; }
+  const r = K.c.clone(true); r.position.set(0.225, 0.29, 0.25); r.rotation.z = -0.04; r.traverse((q) => { if (q.isMesh) { q.userData.solDet = true; m.det.push(q); } }); m.torso.add(r);
+}
 
 /* ========== 「남쪽으로」 용산역: the front hall the staff passage comes out into (the user's photograph) ==========
    A wide dark granite stair under a high ceiling, round stone columns, bamboo down its south side, benches on the steps. Our passage is the
@@ -20398,14 +20419,14 @@ async function brRide(S) {
   { const segs = [P.ride.off.slice(), [0.15, 0.05, 4.9], [0.15, 0.64, 3.3], [-0.2, 0.64, 2.5], BR.me], y0 = P.yaw, p0 = P.pitch; await S.tween(2.2, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], f - i); const a = smooth(clamp(k * 1.8, 0, 1)), b = smooth(clamp((k - 0.55) / 0.45, 0, 1)); P.yaw = y0 + angDiff(y0, v.yaw) * a + Math.PI * b; P.pitch = lerp(p0, -0.04, k); P.bob += 0.14; if (k > 0.75) P.crouchOn = true; }, (k) => k); P.ride.off = BR.me.slice(); }
   P.noFire = false; P.pitch = -0.04; { const n = { yoon: '윤성호 중사', han: '한지운 하사', park: '박도현 중위' }; for (const k in n) { const a = S.sq[k]; if (a && a.alive && !a.puppet) a.remove(); S.later(a && a.puppet ? 1.8 : 0, () => k808Rider(v, n[k])); } }
   /* our view goes round with the hull; the door is what we can see out of */
-  let py = v.yaw; const tok = G.token, view = S.every(0, () => { const d = angDiff(py, v.yaw); py = v.yaw; P.yaw += d; P.yawLim = [v.yaw + Math.PI, 0.95]; P.pitchLim = [-0.5, 0.4]; });
+  let py = v.yaw; const tok = G.token, view = S.every(0, () => { const d = angDiff(py, v.yaw); py = v.yaw; P.yaw += d; P.yawLim = [v.yaw + Math.PI, M7.askT === tok ? 3.1 : 0.95]; P.pitchLim = [-0.5, 0.4]; });
   G.hitMul = 0.3; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2) P.hp = Math.min(100, P.hp + 6); });
-  ks.forEach((q, i) => { brWay(q, i); q.speed = 15; }); v.stopped = true; S.later(1.4, () => { ks[1].stopped = false; }); ks[1].stopped = true;
+  ks.forEach((q, i) => { brWay(q, i); q.speed = 15; }); brMag(v); v.stopped = true; S.later(1.4, () => { ks[1].stopped = false; }); ks[1].stopped = true;
   const R = brLate(S, v); S.obj('리선우 병장 엄호'); S.sayBg('한지운 하사', '리선우! 뛰어!', { dur: 1.4 }); more(5, -1716);
   S.later(2.4, () => { v.stopped = false; v.speed = 5.2; }); const t0 = G.time; S.later(3.5, () => more(4, -1712));
   await S.until(() => G.time - t0 > 4.6 && (foes.filter((a) => !a.alive).length >= 5 || G.time - t0 > 8.5)); G.lookK = 3; { const at = v3(-158, 15, YZ); G.lookAt = () => at; S.later(2.6, () => { G.lookAt = null; }); } ysDown(S, v); if (R) S.later(1.5, () => { R.go = true; }); /* our head goes round to it; nobody could not */
   /* his hand, ours */
-  if (R) { await S.until(() => R.st === 1 || G.time - t0 > 22 || !S.sq.lee || !S.sq.lee.alive); P.noFire = true; handsSet('reach'); S.tween(0.3, (k) => { HANDS.k = k; }); await S.until(() => R.done || G.time - t0 > 24); foleyPlay('grip', 0.8, 0.2); foleyPlay('cloth', 0.7, 0.2); brJolt(0.25, 1); await S.wait(0.35); handsSet(null); P.noFire = false; }
+  if (R) { await S.until(() => R.st === 1 || G.time - t0 > 22 || !S.sq.lee || !S.sq.lee.alive); P.noFire = true; handsSet('reach'); S.tween(0.3, (k) => { HANDS.k = k; }); await S.until(() => R.done || G.time - t0 > 24); foleyPlay('grip', 0.8, 0.2); foleyPlay('cloth', 0.7, 0.2); brJolt(0.25, 1); await S.wait(0.35); handsSet(null); P.noFire = false; brAsk(S, v); }
   for (const a of foes) S.later(rand(0.5, 2.5), () => { if (a.alive) a.hurt(9999); }); v.speed = 17; v.o.acc = 3; S.obj(''); /* the dust takes the street */
   await S.until(() => v.pos.x > -30 || G.time - t0 > 34); S.sayBg('박도현 중위', '램프 올려!', { dur: 1.2 });
   await k808Ramp(v, false, 2); for (const a of foes) if (a.m.root.parent) a.remove(); if (G.m7war) G.m7war.fight = false;
@@ -20418,6 +20439,26 @@ async function brRide(S) {
   { const at = ks.map((q) => q.pos.clone()); await S.tween(0.5, (k) => ks.forEach((q, i) => { q.pos.set(lerp(at[i].x, BR.x, k), 0, lerp(at[i].z, BR.z[i], k)); q.yaw = Math.PI; q.m.root.position.copy(q.pos); q.m.root.rotation.set(0, Math.PI, 0); })); brJolt(0.5, 1); } /* the last of the roll, to where the roofs meet */
   S.stop(regen); S.stop(view2); G.hitMul = 1;
   return { v, ks, light() { want = 0; dim = Math.min(dim, 0.25); }, off() { lit = false; brDim(0); if (inL) releaseLight(inL); } };
+}
+/* 박도현 in his seat, his rifle stood between his knees, thumbing rounds into a magazine from the moment he sits: at it long before we look */
+function brMag(v) {
+  let pk = null, gn = null, up = 0, hk = 0, f = 0; const mg = alMagMesh(), l = v3(), r = v3(), A = { stop: 0, look: 0 }; v.brA = A;
+  const fx = (m, dt) => { up = damp(up, 1, 3.5, dt); hk = damp(hk, A.stop, A.stop ? 9 : 3, dt); f += dt * 7.5 * (1 - hk); const push = Math.max(0, Math.sin(f)); /* round after round, then not */
+    mg.position.set(-0.045, 0.23 - 0.05 * hk, -0.36); mg.rotation.set(0.35, 0.35, 0.2); l.set(-0.07, 0.17 - 0.05 * hk, -0.34); r.set(0.03 + 0.035 * (1 - push) + 0.03 * hk, 0.33 - 0.035 * push - 0.09 * hk, -0.36); l.lerpVectors(v3(-0.22, -0.02, -0.2), l, up); r.lerpVectors(v3(0.22, -0.02, -0.2), r, up); armIK(m.armL, m.elL, l, -1); armIK(m.armR, m.elR, r, 1);
+    A.h = damp(A.h || 0, A.look, 4, dt); m.head.rotation.x = 0.1 - 0.62 * up * (1 - A.h); m.head.rotation.y = lerp(m.head.rotation.y, -0.35 * A.h, up); };
+  G.updaters.push(() => { if (!v.m.root.parent) return true; pk = (v.k8r || []).find((q) => q.name === '박도현 중위' && q.set); if (!pk || !v.k8r.some((q) => q !== pk && q.set && q.m.gun && q.m.gun.visible)) return; pk.m.torso.add(mg); pk.fx = fx; if (pk.m.gun) { gn = pk.m.gun.clone(true); pk.m.gun.visible = false; gn.visible = true; const nb = v.k8r.find((q) => q !== pk && q.set && q.m.gun && q.m.gun.visible); /* stood between his knees as the others have theirs, a hand's breadth further off */
+    v.m.root.updateMatrixWorld(true); const M = nb.m.root.matrixWorld.clone().invert().multiply(nb.m.gun.matrixWorld); M.decompose(gn.position, gn.quaternion, gn.scale); gn.position.x += 0.1; gn.position.z -= 0.07; pk.m.root.add(gn); } return true; });
+}
+/* 한지운 asks after the second squad. The hands with the magazine stop; and that is all the answer there is */
+async function brAsk(S, v) {
+  const L = v.k8r || [], pk = L.find((r) => r.name === '박도현 중위'), hn = L.find((r) => r.name === '한지운 하사'), A = v.brA; if (!pk || !hn || !pk.fx) return;
+  const turn = () => { const p = pk.m.head.getWorldPosition(v3()); hn.m.torso.worldToLocal(p).sub(v3(0, 0.62, 0)); return clamp(Math.atan2(-p.x, -p.z), -1.15, 1.15); };
+  let q = 0, w = 0; hn.fx = (m, dt) => { q = damp(q, w, 5, dt); m.head.rotation.y = lerp(m.head.rotation.y, turn(), q); m.torso.rotation.x -= 0.16 * q; };
+  await S.wait(1.9); /* 리선우 is past us and down */ w = 1; await S.wait(0.3); S.later(0.95, () => { A.stop = 1; });
+  /* our head goes round to them at the question, and is told where to look */
+  M7.askT = G.token; G.lookK = 5; { const at = v3(); G.lookAt = () => pk.m.torso.localToWorld(at.set(0, 0.36, -0.2)); } G.beatFov = 50;
+  await S.say('한지운 하사', '소대장님! 2분대는—', { dur: 1.5 }); await S.wait(0.75); A.look = 1; await S.say('박도현 중위', '…앞에 봐.', { dur: 1.5 });
+  w = 0; G.beatFov = 0; G.lookK = 3.5; { const at = v3(); G.lookAt = () => v.m.root.localToWorld(at.set(0, 1.5, 9)); } await S.wait(1.1); G.lookAt = null; M7.askT = 0; A.stop = A.look = 0;
 }
 /* the weapon station shot off our roof: the ring it stood on, torn, still smoking when we come up beside it */
 function brTop(v) { if (v.brT) return; const t = v.m.turret, g = v.brT = new THREE.Group(), bs = mat('burntSkin', { color: 0x1d1b19, rough: 1 }); t.visible = false; g.position.copy(t.position); v.m.root.add(g); const R = mulberry32(9); mk(g, new THREE.CylinderGeometry(0.36, 0.42, 0.09, 20), bs, 0, 0.1, 0); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; mk(g, new THREE.BoxGeometry(0.03 + R() * 0.1, 0.05 + R() * 0.16, 0.02), bs, Math.cos(a) * 0.3, 0.16, Math.sin(a) * 0.3, R() - 0.5, -a, (R() - 0.5) * 1.3); } mk(g, new THREE.CylinderGeometry(0.025, 0.025, 0.7, 8), bs, 0.25, 0.17, 0.4, 1.35, 0.5, 0); mergeLocal(g); }
@@ -21322,7 +21363,7 @@ defMission({
           await S.radio('수도방위사령부', '전 부대에 알린다.', { dur: 2.5 });
           await S.radio('수도방위사령부', '…서울, 함락.', { dur: 3 });
           /* the ramp stays open over the burning city until then; it comes up on it, and the moment it shuts, black */
-          await m7ChRamp(C, false, 4.2);
+          S.later(0.3, () => { C.toPark = true; }); await m7ChRamp(C, false, 4.8);
           await S.fade(1, 0.35);
         });
       },
@@ -21843,7 +21884,7 @@ async function hbArrive(S) {
   /* two Apaches in our wake: they come up on the open ramp and go by as we land */
   const esc = [0, 1].map((i) => { const H = m7HeliObj(makeApache('us'), { yaw: C.yaw }); const o = v3(i ? 26 : -20, i ? 9 : 2, 0), P1 = [v3(-1420 + o.x, 118 + o.y, 290), ...R.slice(0, 5).map((p) => p.clone().add(v3(o.x, o.y, i ? 14 : -10))), v3(-200, 52 + o.y, -350 - i * 24), v3(140, 48 + o.y, -300 - i * 30), v3(640, 80, -380), v3(1200, 110, -600)]; H.sp = 40; H.root.position.copy(P1[0]); m7HeliPose(H, P1[0], 0.016); flyPath(H, P1, { speed: 45, acc: 3, endSpeed: 30 }).then(() => { H.alive = false; H.root.visible = false; if (H.root.parent) H.root.parent.remove(H.root); }); return H; });
   const come = flyPath(C, R, { speed: 47, acc: 3, dec: 3, faceEnd: 0, faceDist: 105, endSpeed: 0.7, free: 70, weave: 0.6 });
-  S.fade(0, 1.6);
+  S.fade(0, 1.6); carryEnd(2.4); /* the rotor that came with us out of the past is this one */
   (async () => { await S.wait(4); await S.say('서한준', '(서울을 내준 지 한 달. 살아남은 부대는 전부 한곳으로 모이고 있다.)', { dur: 3.6 }); await S.wait(0.6); await S.banter([['윤성호 중사', '서한준. 졸았냐.'], ['서한준', '안 졸았습니다.'], ['윤성호 중사', '침은 방어선 넘었는데.', { gap: 0.9 }]]); S.radio('수송 헬기 바이슨 2-1', '험프리스 관제, 바이슨 2-1. 안성천 상공, 병력 열. 착륙 허가 바란다.', { dur: 3.6 }); await S.wait(4.3); S.radio('험프리스 관제', '바이슨 2-1, 관제. 계류장 중앙 비워 놨다. 어서 와라.', { dur: 3 }); await S.wait(3.6); await S.say('한지운 하사', '벨트 맸지? …봐라. 저 뒤에 아파치 두 대, 우리 호위다. 우리가 언제 이런 대접 받아 봤냐.', { dur: 3.6 }); S.sq.lee.ab.look = -1.0; await S.say('리선우 병장', '아이고… 저게 다 부대입니까? 도시 하나가 통째로 있습니다.', { dur: 3.4 }); await S.say('윤성호 중사', '캠프 험프리스. 해외 미군 기지 중 제일 큽니다. 전부 여기서 다시 시작하는 겁니다.', { dur: 3.8 }); })();
   S.until(() => C.pos.x > -760).then(() => S.sayBg('윤성호 중사', '강 건너부터 전부 기지입니다. 곧 활주로 넘어갑니다.', { dur: 2.8 })); await S.until(() => C.pos.y < 26 && C.pos.z > -300); S.radio('수송 헬기 바이슨 2-1', '곧 착륙한다. 벨트 확인해라!', { dur: 1.8 }); S.tween(2.4, (k) => { C.m.ramp.rotation.x = lerp(0.2, 0.07, smooth(k)); }, (k) => k); /* up level for the landing */
   S.until(() => C.pos.y < 9).then(() => { let t = 0; S.every(0.12, () => { t += 0.12; if (t > 5) return true; const a = rand(0, TAU), r = rand(9, 15); FX.dust(v3(HBLZ.x + Math.cos(a) * r, 0.3, HBLZ.z + Math.sin(a) * r), 3, [0.6, 0.57, 0.5], 1.3); }); });
@@ -22012,7 +22053,7 @@ function makeOpsMap() {
   return { tex: t, S: S_, draw };
 }
 defMission({
-  id: 'm8', act: '2막 · 대후퇴', num: '미션 5', title: '잠룡(潛龍)',
+  id: 'm8', act: '2막 · 대후퇴', num: '미션 6', era: ['현재', '2032년 3월 10일'], carry: 'rotor', title: '잠룡(潛龍)',
   dateText: '2032년 3월 10일 07:00', dateShort: '2032.03.10', place: '평택 · 캠프 험프리스', placeShort: '캠프 험프리스', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x93abc4, 0xdccfb8, 0xd2c2a6], glow: 0xb07c40, glowDir: [1, 0.12, 0.3], fog: 0xa39a88, fogD: 0.00165, hemi: [0xd8dce4, 0x5a5448, 0.9], sun: [0xffd2a0, 2.3], sunDir: [1, 0.36, 0.3], snow: 0, viewDist: 320, battle: 0, windSnd: 0.25, exposure: 1 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 0, noFire: true },
@@ -22039,7 +22080,7 @@ defMission({
       setup(S) { S.player(0, -190, Math.PI); },
       async run(S) {
         S.fade(1, 0);
-        await runBrief(S, { kicker: '한 달 뒤 · 2032년 3월', title: '평택', map: { front: 'seoulS', occ: 0, arrows: ADV(), cities: ['pyongyang', 'seoul', 'incheon', 'pyeong', 'busan'], hot: 'seoul', occLabel: '적 점령 지역', frontLabel: '현 전선 · 서울–경기 경계' }, lines: [
+        await runBrief(S, { kicker: '서울 함락 한 달 뒤', title: '평택', map: { front: 'seoulS', occ: 0, arrows: ADV(), cities: ['pyongyang', 'seoul', 'incheon', 'pyeong', 'busan'], hot: 'seoul', occLabel: '적 점령 지역', frontLabel: '현 전선 · 서울–경기 경계' }, lines: [
           { t: '2월 11일, 서울 함락.' },
           { t: '중·러 연합군은 한강을 넘었지만, 서울과 경기도 경계에서 멈춰 섰다.', grow: [], fade: true, growT: 1.6, map: { view: { lo: 127.3, la: 37.55, z: 3.2 }, frontAt: [127.6, 37.36], occAt: [126.75, 37.95] } },
           { t: '한국군은 그 바로 아래에서 한 달째 전선을 붙잡고 있다.' },
@@ -22689,10 +22730,11 @@ function m7ChRamp(C, open, dur = 2) { const r = C.m.ramp, a0 = r.rotation.x, a1 
 function m7ChDepart(C) {
   const p = (C.cp || C.pos).clone(), flight = m7Fly(C, [p, p.clone().setY(p.y + 5), p.clone().add(v3(0, 11, 7)), v3(10, 70, 640), v3(60, 150, 1100), v3(140, 220, 1700)], { speed: 30, acc: 2.4 });
   C.root.updateMatrixWorld(true); const a = C.root.worldToLocal(G.cut.pos.clone()), d0 = C.root.worldToLocal(G.cut.look.clone()).sub(a).normalize(), b = v3(0, -0.3, 2.3), d1 = v3(0, -0.11, 1).normalize(); let t = 0;
-  const y0 = Math.atan2(d0.x, d0.z), h0 = Math.asin(clamp(d0.y, -1, 1)), h1 = Math.asin(d1.y);
+  const y0 = Math.atan2(d0.x, d0.z), h0 = Math.asin(clamp(d0.y, -1, 1)), h1 = Math.asin(d1.y); let e = 0;
   G.cut.follow = (dt) => { t += dt; const k = smooth(clamp(t / 3, 0, 1)), turn = smooth(clamp((t - 0.25) / 2.9, 0, 1)), y = y0 * (1 - turn), h = lerp(h0, h1, turn); /* up from the seat first, the head comes round after */
     C.root.updateMatrixWorld(true); G.cut.pos.lerpVectors(a, b, k); G.cut.pos.y += Math.sin(Math.PI * k) * 0.06;
-    G.cut.look.set(Math.sin(y) * Math.cos(h), Math.sin(h), Math.cos(y) * Math.cos(h)).multiplyScalar(40).add(G.cut.pos); C.root.localToWorld(G.cut.look); C.root.localToWorld(G.cut.pos); };
+    G.cut.look.set(Math.sin(y) * Math.cos(h), Math.sin(h), Math.cos(y) * Math.cos(h)).multiplyScalar(40).add(G.cut.pos);
+    if (C.toPark) { e = Math.min(1, e + dt / 4.4); const q = smooth(e); G.cut.pos.lerp(v3(0.12, -0.22, 3.2), q); G.cut.look.lerp(v3(0.58, -0.3, 5.6).sub(G.cut.pos).normalize().multiplyScalar(40).add(G.cut.pos), q); } /* the last thing in the light: him at the door, the dead radio on his back */ C.root.localToWorld(G.cut.look); C.root.localToWorld(G.cut.pos); };
   return flight; }
 
 /* ---------------- the rope down 용산역's glass drum ---------------- */
@@ -25009,7 +25051,7 @@ function ygHeloWave(S, z0) {
 }
 
 defMission({
-  warmMen: [['enemy', { armband: true }]], warm(W) { W.obj(makeSejong('992', { speed: 8 })); W.obj(lnRound('samm')); W.mat(mat('m7leg', { map: 'rok' })); }, cardAt: 'manual', id: 'm9', act: '3막 · 반격', num: '미션 6', title: '작전명 쌍룡-인천',
+  warmMen: [['enemy', { armband: true }]], warm(W) { W.obj(makeSejong('992', { speed: 8 })); W.obj(lnRound('samm')); W.mat(mat('m7leg', { map: 'rok' })); }, cardAt: 'manual', id: 'm9', act: '3막 · 반격', num: '미션 7', title: '작전명 쌍룡-인천',
   dateText: '2032년 3월 15일 05:40', dateShort: '2032.03.15', place: '영종도 · 용유도 해변 → 인천공항 제2터미널 → 청라하늘대교', placeShort: '영종도', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x7d858e, 0xa5a9ae, 0xc0beb8], glow: 0xd8a878, glowDir: [0.3, 0.05, 1], fog: 0x9a9fa5, fogD: 0.0021, hemi: [0xc8ccd2, 0x6a665e, 1.0], sun: [0xf0d8c0, 0.95], sunDir: [0.3, 0.35, 1], snow: 0, viewDist: 220, battle: 0.45, windSnd: 0.6, exposure: 1.12, flashes: 0.65, flashDir: [0, -1] }, // an overcast grey morning, as in the reference photos; the guns flickering under the cloud
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
@@ -25968,7 +26010,7 @@ function gsTanks(S, a, b) {
 
 defMission({
   warm(W) { for (const n of OSP_NOS) W.mat(ospNoMat(n)); for (let i = 21; i <= 44; i++) W.mat(acvNoMat('B-' + i, i < 30)); /* (the later ones are Vehicles, lettered without us) */ },
-  id: 'm9b', act: '3막 · 반격', num: '미션 7', title: '작전명 쌍룡-고성',
+  id: 'm9b', act: '3막 · 반격', num: '미션 8', title: '작전명 쌍룡-고성',
   dateText: '2032년 3월 15일 06:50', dateShort: '2032.03.15', place: '동해 · 강원도 고성 거진', placeShort: '고성', who: '에단 콜 하사 · 미 해병대', whoShort: '에단 콜',
   env: { sky: [0x6e7884, 0x9aa0a6, 0xb8b2a8], glow: 0xe8b080, glowDir: [0.15, 0.08, 1], fog: 0x969ba0, fogD: 0.0032, hemi: [0xc0c6cc, 0x5e5a52, 0.95], sun: [0xf2d6b8, 0.9], sunDir: [0.25, 0.32, 1], snow: 0, viewDist: 170, battle: 0.45, windSnd: 0.55, exposure: 1.1, flashes: 0.55, flashDir: [0, -1] },
   allyStyle: 'usmc', loadout: { weapons: ['usrifle', 'pistol'], nades: 4 },
@@ -26851,7 +26893,7 @@ function k808Rider(v, name, from = null) { const R = v.k8r || (v.k8r = []), used
     if (t < T1) { const u = t / T1; m.root.position.lerpVectors(from, mid, u); m.root.rotation.y = 0; ph += dt * 8; poseSoldier(m, { moving: true, speed: 2, crouch: low ? 1 : 0.6, aim: 0, walk: ph, pitch: 0, skipIK: true }, dt); if (low) { m.root.scale.setScalar(lerp(k1, k2, smooth(u))); bend(m.torso, 'x', -0.5); bend(m.head, 'x', 0.35); } return; }
     if (k < 1) { poseSoldier(m, stand, 1); m.root.position.lerpVectors(mid, to, smooth(clamp(k * 1.3, 0, 1))); m.root.rotation.y = s * Math.PI / 2 * smooth(clamp(k * 1.8, 0, 1)); m7Sit(m, smooth(clamp(k * 1.5 - 0.5, 0, 1))); bend(m.torso, 'x', -(low ? 0.5 * (1 - e) + Math.sin(k * Math.PI) * 0.2 : Math.sin(k * Math.PI) * 0.35)); if (low) bend(m.head, 'x', 0.35 * (1 - e)); return; }
     if (!rec.set) { rec.set = 1; poseSoldier(m, Object.assign({}, stand, { crouch: 0 }), 1); m7Sit(m, 1); m.root.position.copy(to); m.root.rotation.y = s * Math.PI / 2; }
-    m.torso.rotation.z = Math.sin(sw * 1.7 + i) * 0.03 * (1 + (v.cs || 0) * 0.15); m.torso.rotation.x = 0.1 + Math.sin(sw * 0.8 + i) * 0.02; m.head.rotation.x = 0.1 + Math.sin(sw * 0.9 + i * 2) * 0.06; m.head.rotation.y = Math.sin(sw * 0.4 + i * 1.9) * 0.4; }); }
+    m.torso.rotation.z = Math.sin(sw * 1.7 + i) * 0.03 * (1 + (v.cs || 0) * 0.15); m.torso.rotation.x = 0.1 + Math.sin(sw * 0.8 + i) * 0.02; m.head.rotation.x = 0.1 + Math.sin(sw * 0.9 + i * 2) * 0.06; m.head.rotation.y = Math.sin(sw * 0.4 + i * 1.9) * 0.4; if (rec.fx) rec.fx(m, dt); }); }
 function k808Empty(v) { for (const r of v.k8r || []) if (r.m.root.parent) r.m.root.parent.remove(r.m.root); v.k8r = []; }
 /* a vehicle we are not in: when the last of its men has sat down the ramp comes up and it is shut */
 function k808Shut(S, v) { if (v.k8shut) return; v.k8shut = true; S.every(0.3, () => { if (!v.alive || v.k8mine) return true; if (v.k8n > 0 || (v.k8r || []).some((r) => !r.set)) return; k808Ramp(v, false, 1.4).then(() => { if (!v.k8mine) { v.m.inside.visible = false; k808Empty(v); } v.k8shut = false; }); return true; }); }
@@ -26936,7 +26978,7 @@ addEventListener('keydown', (e) => {
 
 /* ========== MISSION 10 「수도」 ========== */
 defMission({
-  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 8', title: '수도',
+  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 9', title: '수도',
   dateText: '2032년 3월 20일 17:30', dateShort: '2032.03.20', place: '경인고속도로 · 서인천IC → 신월IC → 국회대로 → 여의도', placeShort: '경인고속도로', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x4a6a92, 0xc2ab8a, 0xa8957a], glow: 0x7a5428, glowDir: [0.7, 0.4, 0.6], fog: 0x4e423b, fogD: 0.0042, hemi: [0xc4c6cc, 0x5a5148, 1.3], sun: [0xffdcae, 2.3], sunDir: [0.7, 0.42, 0.58], snow: 0, viewDist: 140, battle: 0.7, flashes: 0.25, flashDir: [0, -1], windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
@@ -29303,7 +29345,7 @@ function m11Roof(tag, pts, marked) { for (const [x0, z] of pts) { const x = RX(x
 
 /* ========== MISSION 11 「북쪽으로」 ========== */
 defMission({
-  id: 'm10', act: '3막 · 반격', num: '미션 9', title: '북쪽으로',
+  id: 'm10', act: '3막 · 반격', num: '미션 10', title: '북쪽으로',
   dateText: '2032년 3월 28일 06:30', dateShort: '2032.03.28', place: '서울 · 노량진역 → 한강대교 → 서울역 → 광화문', placeShort: '서울 탈환', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x7b8ea4, 0xc0bcb0, 0xd0c4b0], glow: 0xffd2a0, glowDir: [0.7, 0.12, 0.3], fog: 0xbcbab4, fogD: 0.0011, hemi: [0xd4dae2, 0x5a5650, 0.95], sun: [0xfff0dc, 1.35], sunDir: [0.75, 0.55, 0.35], exposure: 1.0, viewDist: 900, battle: 0.5, flashes: 0.08, windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
@@ -30905,7 +30947,7 @@ async function pyFlag(S) {
    Over the Taedong by night, the trapped column on the avenue, through the walls of a block of flats, the square, the station.
    The map: m10b-world.js, m10b-square.js. The phases: m10b-river.js, m10b-apt.js, m10b-air.js (what flies), m10b-station.js. */
 defMission({
-  id: 'm10b', act: '3막 · 반격', num: '미션 10', title: '평양',
+  id: 'm10b', act: '3막 · 반격', num: '미션 11', title: '평양',
   dateText: '2032년 4월 3일 04:10', dateShort: '2032.04.03', place: '평양 · 대동강 → 평양역', placeShort: '평양', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x0a1018, 0x18222e, 0x2c3038], glow: 0x5a2414, glowDir: [0, 0.02, -1], fog: 0x1c232c, fogD: 0.0072, hemi: [0x9aa8c8, 0x2a2c34, 0.6], sun: [0xa8b8e0, 0.35], sunDir: [-0.3, 1, -0.5], stars: true, night: true, exposure: 1.35, snow: 0, viewDist: 80, battle: 0.35, flashes: 0.3, flashDir: [0, -1], windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
@@ -32054,7 +32096,7 @@ async function mxMessage(S) {
 FACES['소콜로프'] = { skin: 0xd0a68c, jaw: 0.98, long: 1.04, brow: 1.0, stub: 0.2, hairC: 0x4a3a2a, west: 1 };
 FACES['군의관'] = { skin: 0xcaa089, jaw: 1.0, long: 1.05, brow: 1.1, browA: -0.12, stub: 0.6, stubC: 0x7a746a, age: true, hairC: 0x6e6860, west: 1 };
 defMission({
-  id: 'm10c', act: '3막 · 반격', num: '미션 11', title: '마지막 전문',
+  id: 'm10c', act: '3막 · 반격', num: '미션 12', title: '마지막 전문',
   dateText: '2032년 4월 7일 22:40', dateShort: '2032.04.07', place: '두만강 · 볼코프 사령부', placeShort: '두만강', who: '알렉세이 소콜로프 중위 · 러시아군 통신장교', whoShort: '소콜로프', noChatter: true, handLook: 'rus',
   env: MX_ENV, loadout: { weapons: ['pistol'], nades: 0, noFire: true }, bounds: [106, -31, 200, 8],
   warmMen: [['enemy', { unarmed: true, bare: true }], ['enemy', { unarmed: true }], ['enemy2', { unarmed: true, bare: true }]],
@@ -32069,7 +32111,7 @@ defMission({
 });
 
 defMission({
-  warmMen: [['usmc', {}], ['enemy2', { unarmed: true }], ['rok', { unarmed: true }]], id: 'm11', warm(W) { W.mat(skFaceMat()); }, act: '3막 · 반격', num: '미션 12', title: '해빙(解氷)',
+  warmMen: [['usmc', {}], ['enemy2', { unarmed: true }], ['rok', { unarmed: true }]], id: 'm11', warm(W) { W.mat(skFaceMat()); }, act: '3막 · 반격', num: '미션 13', title: '해빙(解氷)',
   dateText: '2032년 4월 9일 05:40', dateShort: '2032.04.09', place: '두만강 · 국경 다리 터', placeShort: '두만강', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x4e5a68, 0x868d95, 0x969a9c], glow: 0xd8b090, glowDir: [1, 0.1, 0.3], fog: 0x868c90, fogD: 0.009, hemi: [0xc2cad2, 0x5c564c, 1.25], sun: [0xffd9b0, 1.1], sunDir: [0.7, 0.6, 0.3], snow: 0, viewDist: 90, battle: 0.2, windSnd: 0.4 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
@@ -38384,17 +38426,17 @@ async function arCar2(S, H) {
   /* and away. x0: where it stood; the nose lifts, they throw themselves aside */
   const c = K.shut, x0 = c.position.x, r0 = c.rotation.y; K.car.visible = false; K.car.position.copy(c.position); let t = 0, out = false; for (const q of G.colliders.slice()) if (Math.abs((q.min.x + q.max.x) / 2 - AW.truck[0]) < 0.3 && Math.abs((q.min.z + q.max.z) / 2 - AW.truck[1]) < 0.3) removeCollider(q); for (let i = 0; i < 30; i++) particle({ x: x0 - 1.6, y: 0.2, z: AW.truck[1] + rand(-1, 1), vx: rand(-6, -1), vy: rand(0.4, 2.4), vz: rand(-1, 1), life: rand(0.8, 1.8), size: 0.3, size1: 1.6, alpha: 0.45, color: [0.46, 0.43, 0.38], drag: 1 });
   G.updaters.push((dt) => { if (G.mode !== 'play' || out) return true; t += dt; const v = 6.4 * t, x = x0 + 3.2 * t * t, near = x + 2.4; for (const q of [c, K.car]) { q.position.x = x; q.position.y = 0.012 * moNoise(t * 11, 4) * Math.min(1, v / 5); q.rotation.z = 0; q.rotation.x = 0.035 * Math.exp(-t * 0.9) * Math.min(1, t * 5) + 0.006 * moNoise(t * 9, 6); q.rotation.y = r0; } K.jit = 1.4 + v * 0.12; G.shake = Math.max(G.shake, 0.05); for (const a of E) if (a.alive && !a.py.dive && a.pos.x - near < 6 + v * 0.35 && a.pos.x > near && Math.abs(a.pos.z - AW.truck[1]) < 2.6) arDive(a, a.pos.z < AW.truck[1] ? -1 : 1); });
-  await S.until(() => c.position.x > 47.6); K.off = true; $('fade').style.transition = 'none'; S.fade(1, 0); out = true; AL.gun = 0; P.speedMul = 1; for (const a of E) a.remove(); AR.tok = -1; const rot = makeLoop('rotor'); await S.wait(2.4); rot.set(0.5); await S.wait(3.2); K.on = false; handsSet(null); P.ride = null; P.locked = P.noLook = P.noFire = false; rot.set(0); await S.wait(0.6); rot.stop(); $('fade').style.transition = '';
+  await S.until(() => c.position.x > 47.6); K.off = true; $('fade').style.transition = 'none'; S.fade(1, 0); out = true; AL.gun = 0; P.speedMul = 1; for (const a of E) a.remove(); AR.tok = -1; const rot = makeLoop('rotor'); await S.wait(2.4); rot.set(0.5); await S.wait(2); K.on = false; handsSet(null); P.ride = null; P.locked = P.noLook = P.noFire = false; /* left turning: it goes on under the loading screen, into 잠룡 */ $('fade').style.transition = '';
 }
 /* out of the way of it, full length, on to the shoulder */
 function arDive(a, s) { const c = a.py, z0 = a.pos.z; c.dive = true; c.pts = []; c.look = null; c.fire = false; let t = 0; c.face = a.yaw; SFX.shout(a.pos); const yw = s < 0 ? 0 : Math.PI, y0 = a.yaw, f = c.fx; c.fx = (q, dt) => { if (f) f(q, dt); t += dt; const k = Math.min(1, t / 0.62), R = q.m.root, u = smooth(Math.min(1, t / 0.2)); q.pos.z = z0 + s * (s > 0 ? 1.9 : 3.1) * (1 - (1 - k) ** 1.7); q.yaw = y0 + angDiff(y0, yw) * u; c.face = q.yaw; R.position.set(q.pos.x, 0.16 * k + 0.55 * Math.sin(k * Math.PI), q.pos.z); R.rotation.set(-1.45 * smooth(clamp((t - 0.08) / 0.42, 0, 1)), q.yaw, 0.2 * s * k); bend(q.m.armL, 'x', 1.5 * k); bend(q.m.armR, 'x', 1.2 * k); }; }
 
 /* ======================= 홀로 남아 =======================
    박도현, Hoeryong, one morning: the same morning as 잿빛 도시, from the post they were watching from the roof. Phase 0 the post and the first attack,
-   phase 1 the tanks, phase 2 the flare, the way back through the market and the hand, phase 3 the four behind him and the two cars. Kept with the test missions until it is whole. */
+   phase 1 the tanks, phase 2 the flare, the way back through the market and the hand, phase 3 the four behind him and the two cars. Between 남쪽으로 and 잠룡. */
 const AL_DAY = { ...AL_ENV, sky: [0x6c7480, 0x9c9a98, 0xc8a88c], glow: 0x7a4422, glowDir: [-1, 0.03, -0.3], fog: 0x86848a, fogD: 0.006, hemi: [0xc2cad6, 0x605a52, 1.3], sun: [0xe6d6c2, 0.95], viewDist: 280, battle: 0.3, exposure: 1.2 };
 defMission({
-  id: 'al', act: '2막 · 홀로 남아 (테스트)', num: '제작 중', title: '홀로 남아', dateText: '2032년 1월 1일 06:40', dateShort: '2032.01.01', place: '회령 · 남문시장 사거리', placeShort: '회령', who: '박도현 중위 · 제12국경수비대 2분대', whoShort: '박도현', noChatter: true, hitMul: 0.7,
+  id: 'al', act: '2막 · 대후퇴', num: '미션 5', era: ['과거', '2032년 1월 1일'], title: '홀로 남아', dateText: '2032년 1월 1일 06:40', dateShort: '2032.01.01', place: '회령 · 남문시장 사거리', placeShort: '회령', who: '박도현 중위 · 제12국경수비대 2분대', whoShort: '박도현', noChatter: true, hitMul: 0.7,
   desc: '사거리 진지에서 첫 공격을 막고, 밀려드는 전차 앞에서 혼자 빠져나와요.',
   env: AL_DAY, loadout: { weapons: ['rifle', 'rpg', 'pistol'], nades: 2 }, bounds: [-112, -60, 64, 60],
   build() { newWorld(); fixedDice('alMarket', () => awBuild()); AL.tok = 0; AL.gun = 1; AL.near = true; AR.tk = {}; AR.t = 0; foleyLoad(); AL.clip = alClip(G.world, true); AL.clip.root.visible = false; AL.clip.root.traverse((q) => { q.userData.nomerge = q.userData.noMerge = true; }); },
@@ -38455,6 +38497,8 @@ defMission({
     { setup(S) { if (Math.hypot(P.pos.x - 0.36, P.pos.z - 0.24) > 2) S.player(0.36, 0.24, 1.3); }, async run(S) { const H = await arChase(S); await arCar1(S, H); await arCar2(S, H); } },
   ],
 });
+/* the file comes late (it borrows from the others); its place is before 잠룡 */
+{ const al = MISSIONS.pop(); MISSIONS.splice(MISSIONS.findIndex((m) => m.id === 'm8'), 0, al); }
 
 /* ---------------- the motion bench (admin mode only): one scene on a desk, to be looked at slowly and from every side ----------------
    Space stop / run, 1-4 speed, left / right a frame, C the next camera, mouse turns the free one, R from the start */

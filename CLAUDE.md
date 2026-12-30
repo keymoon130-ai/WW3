@@ -142,17 +142,18 @@
 | 2 | m4 | 늑대의 이름 (잠입) | 01.05 무산 인근 적 전방 지휘소 (미 해병 셋: 에단 콜) | act1/m4-world.js(맵), m4-ghillie.js(길리슈트), m4-hall.js(공장 안·엿듣기), m4-sneak.js(잠입), m4-caught.js(들켰을 때), m4-rush.js(교신이 끊기면 본부가 몰려나옴), m4-take.js(제압·문서), m4-out.js(공장 돌파·치누크 탈출), m4.js(진행) |
 | 3 | m5 | 철의 겨울 (옛 「공백」을 합침, 2026-12-26) | 01.07 무산 고개 참호선 → 눈사태 → 폐광산 → 구조 헬기 | act1/m5-world.js(참호·산), m5-slide.js(전차·눈사태), m5-mine.js(갱도·업기), m5.js(진행) |
 | 4 | m7 | 남쪽으로 | 02.11 서울 세종대로 → 노량진역 (철수) | act2/m7.js(진행), m7-systems.js, m7-south.js(헬기·로프), m7-reunion.js(박도현 재회), m7-yongsan.js(반쯤 무너진 용산역), m7-steps.js(관리인 통로 문·계단 홀), m7-ride.js(K808 탈출·역 붕괴·캄캄한 차 안), m7-bridge.js(해치·차 지붕 달리기·하인드·다리 폭파), m7-wreck.js(추락한 하인드·시체), m7-noryangjin.js. 인트로 영상은 tools/m7-intro.py |
-| 5 | m8 | 잠룡 | 03.10 평택 캠프 험프리스(원래 있던 주한미군 기지에 증원군·한국군 집결) | act2/m8-base.js(맵), m8-life.js(도착·일하는 사람들), m8-go.js(브리핑·출동), m8.js(진행) |
-| 6 | m9 | 작전명 쌍룡-인천 | 03.15 용유도 해변 상륙 → 인천공항 → 청라하늘대교 → 청라 | act3/m9-world.js(맵), m9-yongyu.js(진행), m9-blast.js(큰 폭발 `ygBlast`·미사일 회피·기갑 행렬 `ygBrigade`), m9-airport.js(공항), m9-strait.js(해협), m9-under.js(상판 아래 공병 엿보기) |
-| 7 | m9h | 작전명 쌍룡-고성 | 03.15 강원 고성 거진 (미 해병: 블랙호크 헬기 상륙 → 마을 시가전 → 7번 국도 고가 폭파). 헬기 상륙만 자기 것이고 맵·뒤 페이즈는 m9b 것을 씀 | act3/m9h-heli.js, m9h-beach.js, m9h-wreck.js + m9b-world.js(맵), m9b-goseong.js(진행) |
-| 8 | m10a | 수도 | 03.20 경인고속도로 서인천IC → 신월IC → 국회대로 → 여의도 국회의사당 (윤성호 전사: 이 뒤 미션에는 안 나옴, 공용 무전은 `YOON()`) | act3/m10a-capital.js(맵·진행), m10a-column.js(대열·램프), m10a-yoon.js(터널), m10a-chase.js(추격·국회), m10a-yeouido.js(여의도 길·건물, OSM), m10a-assembly.js·hall.js(국회 겉·안), m10a-lawn.js(정문·잔디밭), m10a-inside.js(안 전투), m10a-roof.js(옥상·점등), m10a-sun.js(노을·폭풍·비) |
-| 9 | m10 | 북쪽으로 | 03.28 노량진역 → 한강대교 → 용산 → 경부선 → 서울역 → 숭례문 → 광화문 | act3/m10-north.js, m10-door.js, m10-plan.js, m10-shelter.js |
-| 10 | m10b | 평양 | 04.03 대동강 도하 → 대로 → 아파트 벽 뚫기 → 평양역 | act3/m10b-world.js·m10b-square.js(맵·시계탑), m10b-river.js(도하·강둑), m10b-apt.js(대로·아파트), m10b-air.js(블랙호크·아파치·하인드·폭격·깃발 뒤 헬기), m10b-station.js(광장·역), m10b-pyongyang.js(진행) |
-| 11 | m10c | 마지막 전문 | 04.07 밤 볼코프 사령부 (주인공이 다름: 러시아군 통신장교 알렉세이 소콜로프. 「해빙」에서 쳐들어가는 바로 그 건물 `hqBuild({calm:true})`) | act3/m10c-world.js(마당·사람·송신탑·단말기), m10c-telegram.js(진행) |
-| 12 | m11 | 해빙 | 04.09 두만강 국경 다리 터 | act3/m11-thaw.js |
-| 13 | ep | 에필로그 「이상 무」 | 2032.12.31 재건된 제3초소 | act3/ep-epilogue.js |
+| 5 | al | 홀로 남아 | 01.01 06:40 회령 남문시장 사거리 (**주인공이 박도현**. 「남쪽으로」 끝의 "과거"로 들어가 "현재" 「잠룡」으로 나옴. 구상 `docs/alone-mission.md`) | act2/al-world.js(맵), al-hand.js(손 장면), al-fight.js(첫 공격·전차), al-run.js(철수·추격·차), al.js(진행. 파일은 맨 뒤에 읽히고 목록에서는 m8 앞으로 옮김) |
+| 6 | m8 | 잠룡 | 03.10 평택 캠프 험프리스(원래 있던 주한미군 기지에 증원군·한국군 집결) | act2/m8-base.js(맵), m8-life.js(도착·일하는 사람들), m8-go.js(브리핑·출동), m8.js(진행) |
+| 7 | m9 | 작전명 쌍룡-인천 | 03.15 용유도 해변 상륙 → 인천공항 → 청라하늘대교 → 청라 | act3/m9-world.js(맵), m9-yongyu.js(진행), m9-blast.js(큰 폭발 `ygBlast`·미사일 회피·기갑 행렬 `ygBrigade`), m9-airport.js(공항), m9-strait.js(해협), m9-under.js(상판 아래 공병 엿보기) |
+| 8 | m9h | 작전명 쌍룡-고성 | 03.15 강원 고성 거진 (미 해병: 블랙호크 헬기 상륙 → 마을 시가전 → 7번 국도 고가 폭파). 헬기 상륙만 자기 것이고 맵·뒤 페이즈는 m9b 것을 씀 | act3/m9h-heli.js, m9h-beach.js, m9h-wreck.js + m9b-world.js(맵), m9b-goseong.js(진행) |
+| 9 | m10a | 수도 | 03.20 경인고속도로 서인천IC → 신월IC → 국회대로 → 여의도 국회의사당 (윤성호 전사: 이 뒤 미션에는 안 나옴, 공용 무전은 `YOON()`) | act3/m10a-capital.js(맵·진행), m10a-column.js(대열·램프), m10a-yoon.js(터널), m10a-chase.js(추격·국회), m10a-yeouido.js(여의도 길·건물, OSM), m10a-assembly.js·hall.js(국회 겉·안), m10a-lawn.js(정문·잔디밭), m10a-inside.js(안 전투), m10a-roof.js(옥상·점등), m10a-sun.js(노을·폭풍·비) |
+| 10 | m10 | 북쪽으로 | 03.28 노량진역 → 한강대교 → 용산 → 경부선 → 서울역 → 숭례문 → 광화문 | act3/m10-north.js, m10-door.js, m10-plan.js, m10-shelter.js |
+| 11 | m10b | 평양 | 04.03 대동강 도하 → 대로 → 아파트 벽 뚫기 → 평양역 | act3/m10b-world.js·m10b-square.js(맵·시계탑), m10b-river.js(도하·강둑), m10b-apt.js(대로·아파트), m10b-air.js(블랙호크·아파치·하인드·폭격·깃발 뒤 헬기), m10b-station.js(광장·역), m10b-pyongyang.js(진행) |
+| 12 | m10c | 마지막 전문 | 04.07 밤 볼코프 사령부 (주인공이 다름: 러시아군 통신장교 알렉세이 소콜로프. 「해빙」에서 쳐들어가는 바로 그 건물 `hqBuild({calm:true})`) | act3/m10c-world.js(마당·사람·송신탑·단말기), m10c-telegram.js(진행) |
+| 13 | m11 | 해빙 | 04.09 두만강 국경 다리 터 | act3/m11-thaw.js |
+| 14 | ep | 에필로그 「이상 무」 | 2032.12.31 재건된 제3초소 | act3/ep-epilogue.js |
 | 시안 | m9b | 쌍룡-고성 · 상륙정 상륙 (이전 본편, 2026-12-24부터 시안 칸. m9h가 이 미션 위에 만들어져 있으니 지우면 안 됨) | 03.15 강원 고성 거진 | act3/m9b-goseong.js |
-| 14 | hg | (숨김) 샘플 「한강대로 1:1」 | 그래픽 샘플 | missions/sample.js |
+| 15 | hg | (숨김) 샘플 「한강대로 1:1」 | 그래픽 샘플 | missions/sample.js |
 | 이전 | p0, m1 | 옛 「0시」, 옛 「배수진」 (관리자 모드에서만 보임. 번호는 목록 맨 끝) | | act1/p-prologue.js, m1.js |
 
 ---
@@ -292,6 +293,11 @@ python build.py                  # (Windows) / python3 build.py
 
 ---
 
+### 미션 사이 (2026-12-30 사용자)
+- **미션이 끝나면 결과·선택 화면 없이 바로 다음 미션**(콜오브듀티처럼). `missionComplete()`가 암전 → 로딩 → 다음 미션으로 이음. 메인 메뉴는 일시정지에서. 마지막 미션과 캠페인 밖 미션은 메뉴로. `G.testMode`에서만 예전처럼 `G.mode = 'done'`으로 멈춤.
+- `defMission`의 `era: ['과거', '2032년 1월 1일']` = 로딩 화면에 시점만 크게. `carry: 'rotor'` = 앞 미션 끝에서 로딩 내내 이어지는 소리(장면이 열릴 때 `carryEnd(초)`).
+- 미션이 바뀌면 `texRest()`가 같이 쓰는 그림을 그래픽카드에서 내림(이어서 하면 쌓였음). 미션 밖에 그림을 따로 보관하면 여기서 안 내려감.
+
 ### 미션 카드 (2026-12-01 사용자 지시)
 - 미션 시작 때 화면을 멈추고 띄우지 않는다. **게임 중 오버레이**로 타이핑되며 뜨고 사라짐(조작·화면 안 멈춤). `G.cardShown`으로 미션당 1번(체크포인트 재시작이면 안 뜸).
 - **모든 미션: 시작 암전(검은 화면)이 걷히고 4초 뒤** (2026-12-08 사용자 "최소 4초 뒤", `cardAt: 'manual'` 미션은 제외) (`autoCard`: 영상·지도 브리핑이 끝나고 `#fade`가 0.15 아래로 내려가면, 컷신 중이어도). 2026-12-01 사용자 "모든 미션 다 검은 화면 끝났을 때" — 바로 전에 정했던 미션별 시점(잠룡 지도 후 2초, 인천 해치·전투기, 고성 해안 달리기, 북쪽으로 한강대교)은 이 규칙으로 대체됨. `S.missionCard(지연)`은 남아 있지만 지금은 쓰지 않음.
@@ -302,7 +308,7 @@ python build.py                  # (Windows) / python3 build.py
 
 ## 6. 관리자 모드 · 작업실 · 미디어 (요약 — 원문 `docs/tools.md`)
 - **Ctrl+O+P** 관리자 모드(화면 안내 없음). **테스트 미션(act에 '테스트')은 관리자 모드에서만 메뉴에 나옴**(2026-12-29 사용자, `offered(m)`). 같은 칸에 **모션 작업대**(`mb`)·**소리 작업대**(`sb`). **T** 다음 구간, **F3** 체크포인트 이동 패널(페이즈·`jumps`), **F2** 작업실(모델·재질·텍스처 → localStorage `ww3_art`, "값 복사" JSON은 `src/engine/04b-art.js`의 `ART_BAKED`에).
-- **버전 전시**(2026-12-29 사용자): **캠페인 14개를 모두 깨거나 관리자 모드면 열림**(`verOn()`). 미션 화면의 「이 미션의 옛 버전 보기」. 미션마다 데모·이전·최신의 사진, 설명, 바로 해 보기. 설명글·표는 `src/game/11c-versions.js`의 `VERS`(「아쉬웠던 점」 `c`는 돌려 말하지 않고 "무엇을 해서 지루했어요"처럼 직설적으로, 실제 지적·기록에 있는 것만), 사진은 `dist/versions/<id>-<0|1|2>.jpg`. 옛 게임은 통째로 둔 빌드: `dist/old-demo.html`(11-03, 원본 `tools/old/`), `old-1223.html`(12-23), `before-remake.html`(새 「0시」 전, 12-28). 다시 만들기 `python tools/keep-old.py`. 기록은 이름 앞에 `old0_`·`old2_`·`old1_`을 붙여 따로 저장. 영상·음악은 지금 게임과 같이 쓰므로 `src/media/`의 파일을 지우거나 이름을 바꾸지 말 것. **미션을 새로 리메이크하면** 그 미션의 「이전」 칸을 `d28`로 바꾸고 사진 두 장과 설명을 고침.
+- **버전 전시**(2026-12-29 사용자): **「홀로 남아」를 뺀 캠페인 14개를 모두 깨거나 관리자 모드면 열림**(`verOn()`). 미션 화면의 「이 미션의 옛 버전 보기」. 미션마다 데모·이전·최신의 사진, 설명, 바로 해 보기. 설명글·표는 `src/game/11c-versions.js`의 `VERS`(「아쉬웠던 점」 `c`는 돌려 말하지 않고 "무엇을 해서 지루했어요"처럼 직설적으로, 실제 지적·기록에 있는 것만), 사진은 `dist/versions/<id>-<0|1|2>.jpg`. 옛 게임은 통째로 둔 빌드: `dist/old-demo.html`(11-03, 원본 `tools/old/`), `old-1223.html`(12-23), `before-remake.html`(새 「0시」 전, 12-28). 다시 만들기 `python tools/keep-old.py`. 기록은 이름 앞에 `old0_`·`old2_`·`old1_`을 붙여 따로 저장. 영상·음악은 지금 게임과 같이 쓰므로 `src/media/`의 파일을 지우거나 이름을 바꾸지 말 것. **미션을 새로 리메이크하면** 그 미션의 「이전」 칸을 `d28`로 바꾸고 사진 두 장과 설명을 고침.
 - 미디어: `src/media/`에 넣고 빌드(사이트는 `media/`, 아티팩트는 16MB 한도 안에서 base64). `runVideo`, `S.music('파일.mp3')`.
 
 ---
@@ -408,7 +414,7 @@ MI=10 PH=4 SHOTS=tools/examples/shots.js node tools/shots.cjs   # 조건 시점 
 | 국회 옥상 | 좌표는 `RF`(m10a-roof.js), 국회 기준 → 세계 좌표는 `aiW(u, y, v)` |
 
 ### 테스트 메모 (이 PC의 `shots/`, git에는 없음)
-- 「수도」는 `MI=8`, 국회는 `PH=4`(정문·안)~`5`(옥상).
+- 「수도」는 `MI=m10a`(번호보다 id로 쓸 것: 2026-12-30에 「홀로 남아」가 들어가며 번호가 밀림), 국회는 `PH=4`(정문·안)~`5`(옥상).
 - `bash shots/rf.sh 촬영파일이름 "PRE 코드"`: 옥상부터 촬영. `shots/walk.js`(진짜 키로 옥상을 끝까지 진행)와 `shots/ltpre.js`(점등·전투기 시각 기록)를 PRE로 같이 넣음. `CH=6~10`은 한 번에 넘기는 양.
 - `bash shots/roofperf.sh high 40 72`: 옥상~한강 성능. **단독으로** 돌릴 것. 다른 미션은 `bash shots/perf6.sh m10a "페이즈:시작:초"`.
 - `python shots/sheet.py 결과.png a,b,c`: 여러 장을 한 장으로. `shots/tilt.js`(허리 꺾임), `shots/subcut.js`(대사 씹힘), `shots/scan.js`(바닥 구멍) 검사.

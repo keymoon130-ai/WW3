@@ -101,8 +101,8 @@ function makePressure(o) {
 }
 function setGameEvery(sec, fn) { const t = { dead: false }; const run = () => { if (t.dead) return; if (fn() === true) { t.dead = true; return; } setGameTimeout(run, sec); }; setGameTimeout(run, sec); return t; }
 
-async function startMission(idx, phase = 0, keepSub = false) {
-  const m = MISSIONS[idx]; if (!m) return;
+async function startMission(idx, phase = 0, keepSub = false, flow = false) {
+  const m = MISSIONS[idx]; if (!m) return; if (!flow) carryEnd(0.3);
   lockPointer(); initAudio(); stopMusic();
   abortScripts(); ghBare(); G.token++; const tok = G.token;
   for (const c of [...camera.children]) if (c.userData.missionView) camera.remove(c); /* a mission's own view model (북쪽으로 door K4): its cleanup ran from an updater, which a restart wipes first, so every F3/retry left one more on screen */
@@ -117,11 +117,12 @@ async function startMission(idx, phase = 0, keepSub = false) {
   for (const v of AU.jets || []) v.stop(); AU.jets = []; JETV.n = 0; /* (jets still in the air at a restart never gave theirs back) */
   G.tutShown = {}; TUT.q = []; TUT.cur = null; G.tutPos = null; { const el = $('tut'); if (el) el.classList.remove('on'); }
   if (idx === 0 && phase === 0) setTimeout(() => tut('marker', '화면의 <b>노란 마름모 ◆</b>를 따라가세요! 지금 가야 할 곳, 노려야 할 목표를 항상 가리켜요. 처음 나오는 기능은 이 노란 창이 하나씩 알려 줄 거예요.', null, 9), 0);
-  hideScreens(); $('loading').hidden = false; $('loadBar').style.width = '0'; $('loadTitle').textContent = m.title; $('loadSub').textContent = `${m.num} · ${m.place}`;
+  /* m.era ('과거', '현재'): the loading screen says when we are, and nothing else */
+  const era = phase === 0 && m.era, shownAt = performance.now(); { const L = $('loading'); hideScreens(); L.classList.remove('out'); L.classList.toggle('era', !!era); L.classList.toggle('flow', flow || !!era); L.hidden = false; $('loadBar').style.width = '0'; $('loadTitle').textContent = era ? m.era[0] : m.title; $('loadSub').textContent = era ? m.era[1] : `${m.num} · ${m.place}`; }
   await new Promise((r) => setTimeout(r, 60));
   await Promise.race([fontsReady(), new Promise((r) => setTimeout(r, 2500))]); if (tok !== G.token) return; // signs are painted on canvases at build time: their fonts must be in first
   for (const r of G.vmWarm || []) { vmScene.remove(r); r.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); } G.vmWarm = null;
-  newWorld(); G.trail = []; G.allyStyle = m.allyStyle || 'rok';
+  const other = G.loadedId && G.loadedId !== m.id; G.loadedId = m.id; newWorld(); if (other) texRest(); G.trail = []; G.allyStyle = m.allyStyle || 'rok';
   applyEnv(m.env);
   G.onExplode = null; G.upFloor = 0; G.indoor = false; /* the squad catching up unseen lands on this floor, not the ground (inside a building) */ G.shotSteel = null; G.stealth = !!m.stealth; G.hitMul = m.hitMul ?? 1; G.shakeK = m.shakeK ?? 1; G.coverPairs = false; G.enemyNades = m.nades !== false; G.nvg = false; G.nvgAvail = false; G.markAll = false; G.mmScale = m.mmScale || 1.4; G.mmExtra = null; G.timerEnd = null; G.timerText = null; G.navalCd = 0; G.navalMark = null; G.onDeck = null; G.cut = null; G.shake = 0; G.ringT = 0;
   document.body.classList.remove('cine');
@@ -172,6 +173,7 @@ async function startMission(idx, phase = 0, keepSub = false) {
       try { bgReset(); if (['p', 'm5', 'm7', 'm9'].includes(m.id)) for (const st of m.id === 'p' ? ['enemy', 'enemy2'] : m.id === 'm5' ? ['enemy2'] : m.id === 'm9' ? ['rok', 'enemy', 'enemy2'] : ['rok', 'enemy', 'enemy2']) for (const v of [0, 1, 2]) bgBatch(st, false, v); /* and the crowds far off, three faces a look */
         for (const [st, o] of [...kinds, ...(m.warmMen || [])]) if (!o.civ && !o.unarmed) for (const aim of [false, true]) for (const lite of [true, false]) bgBatch(st, st === 'kpa', 0, { armband: st.startsWith('enemy') || st === 'kpa', heavy: !!o.heavy, lite, aim }); if (m.act > 1 || /^m(7|8|9|1)/.test(m.id)) skyTrInit(); ribInit(); /* the smoke lines in the sky */ } catch (e) { /* a look the far body cannot bake: built when first needed */ } }
     const stocked = airStock(m.id); await warmText(); await preloadScene(tok); stocked(); for (const q of vmScene.children) if (q.userData.warm) q.visible = false; /* drawn once: not in front of our eyes when the picture opens */ if (tok !== G.token) return;
+    if ((flow || era) && !G.testMode && !window.__skipNews) { const left = (era ? 3600 : 1800) - (performance.now() - shownAt); if (left > 0) await new Promise((r) => setTimeout(r, left)); $('loading').classList.add('out'); await new Promise((r) => setTimeout(r, 550)); if (tok !== G.token) return; } /* the words go before the picture comes */
     $('loading').hidden = true; $('hud').hidden = false; G.loading = false; lockPointer();
     S.later(0.25, warmShaders); S.later(2.5, warmShaders); /* what the first scenes add */
     if (phase === 0 && m.introVideo) await runVideo(S, m.introVideo.file, m.introVideo); // the opening film comes before everything
@@ -293,14 +295,23 @@ async function missionCard(S, m) {
     c.classList.add('out'); await S.wait(1.3);
   } finally { c.hidden = true; c.classList.remove('out'); }
 }
-function missionComplete() {
-  G.inCredits = false;
-  G.mode = 'done'; if (document.pointerLockElement) document.exitPointerLock();
-  const m = G.mission; progress[m.id] = true; store.set('tumen_prog', progress);
-  const s = G.stats; const acc = s.shots ? Math.round(s.hits / s.shots * 100) : 0;
-  $('doneTitle').textContent = m.title; $('doneNum').textContent = m.num;
-  $('doneStats').innerHTML = `<div><b>${s.kills}</b><span>사살</span></div><div><b>${s.heads}</b><span>헤드샷</span></div><div><b>${acc}%</b><span>명중률</span></div><div><b>${DIFF[SET.diff].name}</b><span>난이도</span></div>`;
-  const next = MISSIONS[G.missionIdx + 1];
-  $('btnNext').hidden = !offered(next); if (next) $('btnNext').firstChild.textContent = `다음 작전, ${next.title}`;
-  $('hud').hidden = true; showScreen('done'); stopMusic(); playMusic('sad');
+/* the end of a mission is the start of the next (2026-12-30 user): no results, no choice, the black runs on into the loading screen and out of it.
+   The menu is in the pause. After the last one, or anything outside the campaign, the menu */
+const inCampaign = (m) => !!m && offered(m) && !isTest(m) && /^(프롤로그|미션|에필로그)/.test(m.num);
+async function missionComplete() {
+  const m = G.mission, tok = G.token, next = MISSIONS[G.missionIdx + 1]; G.inCredits = false; progress[m.id] = true; store.set('tumen_prog', progress);
+  if (G.testMode) { G.mode = 'done'; $('hud').hidden = true; return; } /* the tools stop here */
+  if (+getComputedStyle($('fade')).opacity < 0.95) { G.S.fade(1, 0.9); await G.S.wait(1); if (tok !== G.token) return; }
+  if (!inCampaign(m) || !inCampaign(next)) { toMenu(); return; }
+  G.mode = 'done'; $('hud').hidden = true; stopMusic(1.4); if (next.carry && AU.ctx) { const L = G.carry = makeLoop(next.carry); L.carry = true; L.to(AU.out); L.set(0.5); } stopAllSounds();
+  startMission(G.missionIdx + 1, 0, false, true);
 }
+/* The pictures the missions share (MATS, TX) stay drawn, but off the card when another mission comes: kept there they piled up from one mission to
+   the next (486 after one, 1574 after four). What this one uses is sent again behind its own loading screen */
+function texRest() {
+  const L = new Set(), take = (t) => { if (t && t.isTexture && !t.isRenderTargetTexture && !t.isVideoTexture && t.mapping !== THREE.CubeUVReflectionMapping) L.add(t); };
+  for (const t of Object.values(TX)) take(t); for (const m of Object.values(MATS)) if (m && m.isMaterial) for (const k in m) take(m[k]);
+  for (const t of L) t.dispose(); warmShaders.seen = null;
+}
+/* the sound that crosses from one mission into the next (m.carry), handed over to the real one when the picture opens */
+function carryEnd(sec = 1.5) { const L = G.carry; G.carry = null; if (L) { L.carry = false; L.set(0, 0, null, sec / 3); setTimeout(() => L.stop(), sec * 1000); } }

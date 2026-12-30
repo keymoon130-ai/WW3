@@ -127,7 +127,7 @@ function makeSoldierMesh(styleName, o = {}) {
     t = SOLT[key] = { tok: G.token, m0 }; }
   const root = t.m0.root.clone(true), m = { hat: t.m0.hat, civ: t.m0.civ, root, det: [], lod: 0 }; root.userData.soldier = true; /* (shadowLOD: a crew or passengers inside an aircraft cast none) */
   root.traverse((c) => { if (c.userData.sk) m[c.userData.sk] = c; if (c.isMesh && c.userData.solDet) m.det.push(c); });
-  soldierFace(m, fc);
+  soldierFace(m, fc); if (fc === FACES['박도현'] && G.mission && G.mission.id === 'm7') m7DeadRadio(m);
   poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
   return m;
 }

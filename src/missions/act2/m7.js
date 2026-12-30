@@ -695,7 +695,7 @@ defMission({
           await S.radio('수도방위사령부', '전 부대에 알린다.', { dur: 2.5 });
           await S.radio('수도방위사령부', '…서울, 함락.', { dur: 3 });
           /* the ramp stays open over the burning city until then; it comes up on it, and the moment it shuts, black */
-          await m7ChRamp(C, false, 4.2);
+          S.later(0.3, () => { C.toPark = true; }); await m7ChRamp(C, false, 4.8);
           await S.fade(1, 0.35);
         });
       },

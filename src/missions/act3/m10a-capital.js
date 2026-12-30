@@ -443,7 +443,7 @@ function k808Rider(v, name, from = null) { const R = v.k8r || (v.k8r = []), used
     if (t < T1) { const u = t / T1; m.root.position.lerpVectors(from, mid, u); m.root.rotation.y = 0; ph += dt * 8; poseSoldier(m, { moving: true, speed: 2, crouch: low ? 1 : 0.6, aim: 0, walk: ph, pitch: 0, skipIK: true }, dt); if (low) { m.root.scale.setScalar(lerp(k1, k2, smooth(u))); bend(m.torso, 'x', -0.5); bend(m.head, 'x', 0.35); } return; }
     if (k < 1) { poseSoldier(m, stand, 1); m.root.position.lerpVectors(mid, to, smooth(clamp(k * 1.3, 0, 1))); m.root.rotation.y = s * Math.PI / 2 * smooth(clamp(k * 1.8, 0, 1)); m7Sit(m, smooth(clamp(k * 1.5 - 0.5, 0, 1))); bend(m.torso, 'x', -(low ? 0.5 * (1 - e) + Math.sin(k * Math.PI) * 0.2 : Math.sin(k * Math.PI) * 0.35)); if (low) bend(m.head, 'x', 0.35 * (1 - e)); return; }
     if (!rec.set) { rec.set = 1; poseSoldier(m, Object.assign({}, stand, { crouch: 0 }), 1); m7Sit(m, 1); m.root.position.copy(to); m.root.rotation.y = s * Math.PI / 2; }
-    m.torso.rotation.z = Math.sin(sw * 1.7 + i) * 0.03 * (1 + (v.cs || 0) * 0.15); m.torso.rotation.x = 0.1 + Math.sin(sw * 0.8 + i) * 0.02; m.head.rotation.x = 0.1 + Math.sin(sw * 0.9 + i * 2) * 0.06; m.head.rotation.y = Math.sin(sw * 0.4 + i * 1.9) * 0.4; }); }
+    m.torso.rotation.z = Math.sin(sw * 1.7 + i) * 0.03 * (1 + (v.cs || 0) * 0.15); m.torso.rotation.x = 0.1 + Math.sin(sw * 0.8 + i) * 0.02; m.head.rotation.x = 0.1 + Math.sin(sw * 0.9 + i * 2) * 0.06; m.head.rotation.y = Math.sin(sw * 0.4 + i * 1.9) * 0.4; if (rec.fx) rec.fx(m, dt); }); }
 function k808Empty(v) { for (const r of v.k8r || []) if (r.m.root.parent) r.m.root.parent.remove(r.m.root); v.k8r = []; }
 /* a vehicle we are not in: when the last of its men has sat down the ramp comes up and it is shut */
 function k808Shut(S, v) { if (v.k8shut) return; v.k8shut = true; S.every(0.3, () => { if (!v.alive || v.k8mine) return true; if (v.k8n > 0 || (v.k8r || []).some((r) => !r.set)) return; k808Ramp(v, false, 1.4).then(() => { if (!v.k8mine) { v.m.inside.visible = false; k808Empty(v); } v.k8shut = false; }); return true; }); }
@@ -528,7 +528,7 @@ addEventListener('keydown', (e) => {
 
 /* ========== MISSION 10 「수도」 ========== */
 defMission({
-  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 8', title: '수도',
+  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 9', title: '수도',
   dateText: '2032년 3월 20일 17:30', dateShort: '2032.03.20', place: '경인고속도로 · 서인천IC → 신월IC → 국회대로 → 여의도', placeShort: '경인고속도로', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x4a6a92, 0xc2ab8a, 0xa8957a], glow: 0x7a5428, glowDir: [0.7, 0.4, 0.6], fog: 0x4e423b, fogD: 0.0042, hemi: [0xc4c6cc, 0x5a5148, 1.3], sun: [0xffdcae, 2.3], sunDir: [0.7, 0.42, 0.58], snow: 0, viewDist: 140, battle: 0.7, flashes: 0.25, flashDir: [0, -1], windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },

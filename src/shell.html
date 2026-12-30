@@ -204,7 +204,7 @@ body.menuOn #veil{opacity:1;visibility:visible;transition:opacity .28s ease}
 body.menuOn[data-scr=menu] #veil{background:linear-gradient(90deg,rgba(6,8,8,.94) 0,rgba(6,8,8,.8) 32%,rgba(6,8,8,.12) 70%,rgba(6,8,8,.05) 100%)}
 #veil{background:linear-gradient(90deg,rgba(9,11,10,.92) 0,rgba(9,11,10,.82) 60%,rgba(9,11,10,.62) 100%);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
 body[data-scr=menu] #veil{-webkit-backdrop-filter:none;backdrop-filter:none}
-body[data-scr=pause] #veil,body[data-scr=fail] #veil,body[data-scr=done] #veil{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);background:linear-gradient(90deg,rgba(8,10,9,.96) 0,rgba(8,10,9,.88) 30%,rgba(8,10,9,.34) 62%,rgba(8,10,9,.16) 100%),linear-gradient(0deg,rgba(8,10,9,.9) 0,transparent 36%)}
+body[data-scr=pause] #veil,body[data-scr=fail] #veil{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);background:linear-gradient(90deg,rgba(8,10,9,.96) 0,rgba(8,10,9,.88) 30%,rgba(8,10,9,.34) 62%,rgba(8,10,9,.16) 100%),linear-gradient(0deg,rgba(8,10,9,.9) 0,transparent 36%)}
 body[data-scr=fail] #veil{background:linear-gradient(90deg,rgba(14,5,4,.96) 0,rgba(16,6,5,.88) 30%,rgba(30,6,4,.5) 62%,rgba(40,6,4,.34) 100%)}
 body.menuOn #hud,body.menuOn #clickLock,body.menuOn #card,body.menuOn #skipUI,body.menuOn #letterbox,body.menuOn #gcam,body.menuOn #hgWarn,body.menuOn #hgMark,body.menuOn #fpsBox{visibility:hidden!important}
 .screen{position:fixed;inset:0;z-index:10;display:flex;flex-direction:column;padding:0 max(6rem,env(safe-area-inset-right)) 0 max(6rem,env(safe-area-inset-left));color:var(--snow)}
@@ -232,15 +232,13 @@ body.menuOn #hud,body.menuOn #clickLock,body.menuOn #card,body.menuOn #skipUI,bo
 .m-corner{position:absolute;right:6rem;bottom:6.6rem;max-width:34rem;text-align:right}
 .m-corner b{display:block;font-size:2.15rem;font-weight:900;line-height:1.32;margin:.4rem 0 .7rem;word-break:keep-all;text-wrap:balance}
 .m-corner span{font-size:1.15rem;color:#cfccc1}
-#pause,#fail,#done{padding-top:min(5.6rem,9.5vh)}
+#pause,#fail{padding-top:min(5.6rem,9.5vh)}
 #menu{padding-top:min(6.4rem,11vh)}
 #menu h1{font-size:11rem;letter-spacing:-.02em}
 #menu .big-list{margin-top:2.6rem}
 #pauseTitle{font-size:calc(var(--k,1)*7.6rem);margin-top:.3rem!important}
 #failHead{font-size:6.6rem}#fail .m-kick{color:#ff6a58}
 #failTip{font-size:1.35rem;line-height:1.7;color:#ddd9ce;max-width:40rem;margin:1.6rem 0 0;word-break:keep-all}
-#doneTitle{font-size:calc(var(--k,1)*7rem);margin-top:.3rem!important}
-#doneStats{display:flex;gap:4rem;margin-top:2.6rem}#doneStats b{display:block;font-size:3.4rem;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}#doneStats span{font-size:1.1rem;color:#b5b2a7}
 
 /* pages: a heading, tabs, a body and the key line */
 .page{padding-top:min(3.3rem,5.6vh)}
@@ -324,6 +322,9 @@ body.menuOn #hud,body.menuOn #clickLock,body.menuOn #card,body.menuOn #skipUI,bo
 @media (max-width:900px),(max-aspect-ratio:1/1){.cols,#campaign .cols{grid-template-columns:minmax(0,1fr)}#settings .side .pv{display:none}.screen{padding-left:1.6rem;padding-right:1.6rem}.big-list{margin-left:-1.6rem;margin-right:0;width:100%}.big-list button{padding-left:1.6rem}.m-corner{position:static;text-align:left;margin-top:2rem}.ctl{grid-template-columns:1fr}.scr{margin-left:-1.6rem;padding-left:1.6rem}.row::before{left:-1.6rem}.rng input{width:9rem}.screen{overflow-y:auto}#pauseTitle,#doneTitle,#failHead{white-space:normal}.ask{padding:0 1.6rem}}
 #loading{position:fixed;inset:0;z-index:12;background:#000;display:flex;flex-direction:column;justify-content:flex-end;padding:0 6rem 12vh}
 #loadLine{width:35rem;max-width:80vw;height:.3rem;margin-top:1.8rem;background:rgba(255,255,255,.14)}#loadBar{display:block;height:100%;width:0;background:var(--amber);transition:width .15s linear}
+#loading.flow #loadTitle,#loading.flow #loadSub{animation:loadIn 1.4s ease .3s both}#loading.flow #loadLine{animation:loadIn 1.4s ease 1.2s both}@keyframes loadIn{from{opacity:0}to{opacity:1}}
+#loading #loadTitle,#loading #loadSub,#loading #loadLine{transition:opacity .5s ease}#loading.out #loadTitle,#loading.out #loadSub,#loading.out #loadLine{animation:none;opacity:0}
+#loading.era{justify-content:center;align-items:center;text-align:center;padding-bottom:0}#loading.era #loadTitle{font-size:4.2rem;letter-spacing:.18em;text-indent:.18em}#loading.era #loadSub{font-size:1.6rem;margin-top:1rem}#loading.era #loadLine{position:absolute;bottom:12vh;width:14rem;height:.15rem}
 #loadTitle{font-family:var(--f-display);font-size:5rem;line-height:1.1;color:#f1eee4}#loadSub{color:#cfccc1;font-size:1.25rem;margin-top:.8rem}
 #touchNote{position:fixed;left:16px;right:16px;bottom:16px;z-index:20;font-size:13px;color:var(--dim);text-align:center}
 @media (max-width:600px){.field{grid-template-columns:90px 1fr 46px}#minimap{width:120px;height:120px}#mag{font-size:32px}}
@@ -478,12 +479,6 @@ body.menuOn #hud,body.menuOn #clickLock,body.menuOn #card,body.menuOn #skipUI,bo
   <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>선택</span><span><kbd>Enter</kbd>확인</span></div>
 </section>
 
-<section id="done" class="screen" hidden>
-  <div class="m-kick in">임무 완료, <span id="doneNum"></span></div><h1 id="doneTitle" class="in"></h1>
-  <div id="doneStats" class="in"></div>
-  <nav class="big-list"><i class="band"></i><button id="btnNext"><span>다음 미션</span></button><button id="btnDoneMenu" class="low first-low"><span>메인 메뉴로</span></button></nav>
-  <div class="keys"><span><kbd>↑</kbd><kbd>↓</kbd>선택</span><span><kbd>Enter</kbd>확인</span></div>
-</section>
 <div id="ask" class="ask" hidden><h2 id="askQ"></h2><p id="askP"></p><nav class="big-list"><i class="band"></i><button id="askNo"><span>취소</span></button><button id="askYes" class="low first-low"><span></span></button></nav></div>
 <div id="fpsBox" hidden></div>
 <div id="touchNote" hidden>이 게임은 키보드와 마우스가 있는 PC에서 플레이할 수 있어요.</div>

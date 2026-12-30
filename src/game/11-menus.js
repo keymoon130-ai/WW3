@@ -1,11 +1,11 @@
 /* ---------------- menus ---------------- */
-const SCREENS = ['menu', 'campaign', 'settings', 'controls', 'pause', 'intel', 'fail', 'done'];
+const SCREENS = ['menu', 'campaign', 'settings', 'controls', 'pause', 'intel', 'fail'];
 function hideScreens() { for (const s of SCREENS) $(s).hidden = true; $('ask').hidden = true; document.body.classList.remove('menuOn', 'asking'); }
 function showScreen(id) {
   hideScreens(); $(id).hidden = false; document.body.dataset.scr = id; document.body.classList.add('menuOn'); MENU.at = performance.now();
   $(id).querySelectorAll('.in').forEach((e, i) => e.style.setProperty('--i', i)); $(id).querySelectorAll('.big-list button').forEach((b, i) => { b.classList.add('in'); b.style.setProperty('--i', i + 2); });
   if (id === 'menu') menuNextFill(); if (id === 'pause') pauseFill(); if (id === 'settings') settingsOpen();
-  if (id === 'fail') $('failKick').textContent = G.mission ? G.mission.title : ''; if (id === 'done') fitTitle($('doneTitle')); if (id === 'campaign') buildCampaignList();
+  if (id === 'fail') $('failKick').textContent = G.mission ? G.mission.title : ''; if (id === 'campaign') buildCampaignList();
   const L = $(id).querySelector('.big-list'); if (L) listPick(L, MENU.back[id] || 0, true);
 }
 const MENU = { at: 0, back: {}, ask: null, tab: 0, row: 0, mi: -1, pv: null, pvT: 0 };
@@ -13,7 +13,7 @@ let menuStack = [];
 function openScreen(id) { menuStack.push(SCREENS.find((s) => !$(s).hidden) || 'menu'); showScreen(id); SFX.ui(); }
 function menuBack() { const prev = menuStack.pop() || 'menu'; showScreen(prev); MENU.back = {}; }
 function toMenu() {
-  G.loading = false; $('loading').hidden = true;
+  carryEnd(0.3); G.loading = false; $('loading').hidden = true;
   abortScripts(); ghBare(); eyesOff(); scrFx(); SCR.hud = 0; G.token++; G.mode = 'menu'; stopAllSounds(); G.paused = false; $('hud').hidden = true; document.body.classList.remove('cine'); G.nvg = false; canvas.classList.remove('nvg'); $('nvg').hidden = true;
   if (document.pointerLockElement) document.exitPointerLock();
   buildMenuScene(); menuStack = []; MENU.back = {}; showScreen('menu'); $('fade').style.opacity = 0;
@@ -162,8 +162,6 @@ function bindMenus() {
   const again = () => askFirst('미션을 처음부터 다시 할까요?', '이 미션에서 지금까지 진행한 구간이 사라져요.', '처음부터 다시', () => startMission(G.missionIdx, 0)), quit = () => askFirst('메인 메뉴로 나갈까요?', '다음에 이 미션을 시작하면 처음부터 하게 돼요.', '메인 메뉴로', toMenu);
   $('btnRestart').onclick = again; $('btnRetryStart').onclick = again; $('btnQuit').onclick = quit; $('btnFailQuit').onclick = quit;
   $('btnRetry').onclick = () => retryCp();
-  $('btnNext').onclick = () => startMission(G.missionIdx + 1);
-  $('btnDoneMenu').onclick = () => toMenu();
   $('verL').onclick = () => verStep(-1); $('verR').onclick = () => verStep(1);
   $('askNo').onclick = () => { askClose(); SFX.ui(); }; $('askYes').onclick = () => { const f = MENU.ask; askClose(); if (f) f(); };
   $('btnReset').onclick = () => askFirst('미션 기록을 지울까요?', '완료 표시가 모두 사라지고 프롤로그부터 시작해요. 되돌릴 수 없어요.', '기록 지우기', () => { progress = {}; store.set('tumen_prog', progress); MENU.mi = -1; buildCampaignList(); });

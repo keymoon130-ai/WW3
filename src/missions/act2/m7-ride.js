@@ -53,14 +53,14 @@ async function brRide(S) {
   { const segs = [P.ride.off.slice(), [0.15, 0.05, 4.9], [0.15, 0.64, 3.3], [-0.2, 0.64, 2.5], BR.me], y0 = P.yaw, p0 = P.pitch; await S.tween(2.2, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], f - i); const a = smooth(clamp(k * 1.8, 0, 1)), b = smooth(clamp((k - 0.55) / 0.45, 0, 1)); P.yaw = y0 + angDiff(y0, v.yaw) * a + Math.PI * b; P.pitch = lerp(p0, -0.04, k); P.bob += 0.14; if (k > 0.75) P.crouchOn = true; }, (k) => k); P.ride.off = BR.me.slice(); }
   P.noFire = false; P.pitch = -0.04; { const n = { yoon: '윤성호 중사', han: '한지운 하사', park: '박도현 중위' }; for (const k in n) { const a = S.sq[k]; if (a && a.alive && !a.puppet) a.remove(); S.later(a && a.puppet ? 1.8 : 0, () => k808Rider(v, n[k])); } }
   /* our view goes round with the hull; the door is what we can see out of */
-  let py = v.yaw; const tok = G.token, view = S.every(0, () => { const d = angDiff(py, v.yaw); py = v.yaw; P.yaw += d; P.yawLim = [v.yaw + Math.PI, 0.95]; P.pitchLim = [-0.5, 0.4]; });
+  let py = v.yaw; const tok = G.token, view = S.every(0, () => { const d = angDiff(py, v.yaw); py = v.yaw; P.yaw += d; P.yawLim = [v.yaw + Math.PI, M7.askT === tok ? 3.1 : 0.95]; P.pitchLim = [-0.5, 0.4]; });
   G.hitMul = 0.3; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2) P.hp = Math.min(100, P.hp + 6); });
-  ks.forEach((q, i) => { brWay(q, i); q.speed = 15; }); v.stopped = true; S.later(1.4, () => { ks[1].stopped = false; }); ks[1].stopped = true;
+  ks.forEach((q, i) => { brWay(q, i); q.speed = 15; }); brMag(v); v.stopped = true; S.later(1.4, () => { ks[1].stopped = false; }); ks[1].stopped = true;
   const R = brLate(S, v); S.obj('리선우 병장 엄호'); S.sayBg('한지운 하사', '리선우! 뛰어!', { dur: 1.4 }); more(5, -1716);
   S.later(2.4, () => { v.stopped = false; v.speed = 5.2; }); const t0 = G.time; S.later(3.5, () => more(4, -1712));
   await S.until(() => G.time - t0 > 4.6 && (foes.filter((a) => !a.alive).length >= 5 || G.time - t0 > 8.5)); G.lookK = 3; { const at = v3(-158, 15, YZ); G.lookAt = () => at; S.later(2.6, () => { G.lookAt = null; }); } ysDown(S, v); if (R) S.later(1.5, () => { R.go = true; }); /* our head goes round to it; nobody could not */
   /* his hand, ours */
-  if (R) { await S.until(() => R.st === 1 || G.time - t0 > 22 || !S.sq.lee || !S.sq.lee.alive); P.noFire = true; handsSet('reach'); S.tween(0.3, (k) => { HANDS.k = k; }); await S.until(() => R.done || G.time - t0 > 24); foleyPlay('grip', 0.8, 0.2); foleyPlay('cloth', 0.7, 0.2); brJolt(0.25, 1); await S.wait(0.35); handsSet(null); P.noFire = false; }
+  if (R) { await S.until(() => R.st === 1 || G.time - t0 > 22 || !S.sq.lee || !S.sq.lee.alive); P.noFire = true; handsSet('reach'); S.tween(0.3, (k) => { HANDS.k = k; }); await S.until(() => R.done || G.time - t0 > 24); foleyPlay('grip', 0.8, 0.2); foleyPlay('cloth', 0.7, 0.2); brJolt(0.25, 1); await S.wait(0.35); handsSet(null); P.noFire = false; brAsk(S, v); }
   for (const a of foes) S.later(rand(0.5, 2.5), () => { if (a.alive) a.hurt(9999); }); v.speed = 17; v.o.acc = 3; S.obj(''); /* the dust takes the street */
   await S.until(() => v.pos.x > -30 || G.time - t0 > 34); S.sayBg('박도현 중위', '램프 올려!', { dur: 1.2 });
   await k808Ramp(v, false, 2); for (const a of foes) if (a.m.root.parent) a.remove(); if (G.m7war) G.m7war.fight = false;
@@ -73,6 +73,26 @@ async function brRide(S) {
   { const at = ks.map((q) => q.pos.clone()); await S.tween(0.5, (k) => ks.forEach((q, i) => { q.pos.set(lerp(at[i].x, BR.x, k), 0, lerp(at[i].z, BR.z[i], k)); q.yaw = Math.PI; q.m.root.position.copy(q.pos); q.m.root.rotation.set(0, Math.PI, 0); })); brJolt(0.5, 1); } /* the last of the roll, to where the roofs meet */
   S.stop(regen); S.stop(view2); G.hitMul = 1;
   return { v, ks, light() { want = 0; dim = Math.min(dim, 0.25); }, off() { lit = false; brDim(0); if (inL) releaseLight(inL); } };
+}
+/* 박도현 in his seat, his rifle stood between his knees, thumbing rounds into a magazine from the moment he sits: at it long before we look */
+function brMag(v) {
+  let pk = null, gn = null, up = 0, hk = 0, f = 0; const mg = alMagMesh(), l = v3(), r = v3(), A = { stop: 0, look: 0 }; v.brA = A;
+  const fx = (m, dt) => { up = damp(up, 1, 3.5, dt); hk = damp(hk, A.stop, A.stop ? 9 : 3, dt); f += dt * 7.5 * (1 - hk); const push = Math.max(0, Math.sin(f)); /* round after round, then not */
+    mg.position.set(-0.045, 0.23 - 0.05 * hk, -0.36); mg.rotation.set(0.35, 0.35, 0.2); l.set(-0.07, 0.17 - 0.05 * hk, -0.34); r.set(0.03 + 0.035 * (1 - push) + 0.03 * hk, 0.33 - 0.035 * push - 0.09 * hk, -0.36); l.lerpVectors(v3(-0.22, -0.02, -0.2), l, up); r.lerpVectors(v3(0.22, -0.02, -0.2), r, up); armIK(m.armL, m.elL, l, -1); armIK(m.armR, m.elR, r, 1);
+    A.h = damp(A.h || 0, A.look, 4, dt); m.head.rotation.x = 0.1 - 0.62 * up * (1 - A.h); m.head.rotation.y = lerp(m.head.rotation.y, -0.35 * A.h, up); };
+  G.updaters.push(() => { if (!v.m.root.parent) return true; pk = (v.k8r || []).find((q) => q.name === '박도현 중위' && q.set); if (!pk || !v.k8r.some((q) => q !== pk && q.set && q.m.gun && q.m.gun.visible)) return; pk.m.torso.add(mg); pk.fx = fx; if (pk.m.gun) { gn = pk.m.gun.clone(true); pk.m.gun.visible = false; gn.visible = true; const nb = v.k8r.find((q) => q !== pk && q.set && q.m.gun && q.m.gun.visible); /* stood between his knees as the others have theirs, a hand's breadth further off */
+    v.m.root.updateMatrixWorld(true); const M = nb.m.root.matrixWorld.clone().invert().multiply(nb.m.gun.matrixWorld); M.decompose(gn.position, gn.quaternion, gn.scale); gn.position.x += 0.1; gn.position.z -= 0.07; pk.m.root.add(gn); } return true; });
+}
+/* 한지운 asks after the second squad. The hands with the magazine stop; and that is all the answer there is */
+async function brAsk(S, v) {
+  const L = v.k8r || [], pk = L.find((r) => r.name === '박도현 중위'), hn = L.find((r) => r.name === '한지운 하사'), A = v.brA; if (!pk || !hn || !pk.fx) return;
+  const turn = () => { const p = pk.m.head.getWorldPosition(v3()); hn.m.torso.worldToLocal(p).sub(v3(0, 0.62, 0)); return clamp(Math.atan2(-p.x, -p.z), -1.15, 1.15); };
+  let q = 0, w = 0; hn.fx = (m, dt) => { q = damp(q, w, 5, dt); m.head.rotation.y = lerp(m.head.rotation.y, turn(), q); m.torso.rotation.x -= 0.16 * q; };
+  await S.wait(1.9); /* 리선우 is past us and down */ w = 1; await S.wait(0.3); S.later(0.95, () => { A.stop = 1; });
+  /* our head goes round to them at the question, and is told where to look */
+  M7.askT = G.token; G.lookK = 5; { const at = v3(); G.lookAt = () => pk.m.torso.localToWorld(at.set(0, 0.36, -0.2)); } G.beatFov = 50;
+  await S.say('한지운 하사', '소대장님! 2분대는—', { dur: 1.5 }); await S.wait(0.75); A.look = 1; await S.say('박도현 중위', '…앞에 봐.', { dur: 1.5 });
+  w = 0; G.beatFov = 0; G.lookK = 3.5; { const at = v3(); G.lookAt = () => v.m.root.localToWorld(at.set(0, 1.5, 9)); } await S.wait(1.1); G.lookAt = null; M7.askT = 0; A.stop = A.look = 0;
 }
 /* the weapon station shot off our roof: the ring it stood on, torn, still smoking when we come up beside it */
 function brTop(v) { if (v.brT) return; const t = v.m.turret, g = v.brT = new THREE.Group(), bs = mat('burntSkin', { color: 0x1d1b19, rough: 1 }); t.visible = false; g.position.copy(t.position); v.m.root.add(g); const R = mulberry32(9); mk(g, new THREE.CylinderGeometry(0.36, 0.42, 0.09, 20), bs, 0, 0.1, 0); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; mk(g, new THREE.BoxGeometry(0.03 + R() * 0.1, 0.05 + R() * 0.16, 0.02), bs, Math.cos(a) * 0.3, 0.16, Math.sin(a) * 0.3, R() - 0.5, -a, (R() - 0.5) * 1.3); } mk(g, new THREE.CylinderGeometry(0.025, 0.025, 0.7, 8), bs, 0.25, 0.17, 0.4, 1.35, 0.5, 0); mergeLocal(g); }

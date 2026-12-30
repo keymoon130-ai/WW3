@@ -216,7 +216,8 @@ function makeLoop(kind) {
   if (pan) { out.connect(pan); pan.connect(AU.sfx); } else out.connect(AU.sfx);
   const L = {
     vol: 0, diesel: !!D,
-    set(v, p = 0, pitch) { const t = c.currentTime; out.gain.setTargetAtTime(v, t, 0.1); if (pan) pan.pan.setTargetAtTime(p, t, 0.1); if (pitch && out._o) out._o.frequency.setTargetAtTime(pitch, t, 0.2); },
+    to(node) { const e = pan || out; e.disconnect(); e.connect(node); }, /* off the effects bus: it outlives stopAllSounds (L.carry) */
+    set(v, p = 0, pitch, tau = 0.1) { const t = c.currentTime; out.gain.setTargetAtTime(v, t, tau); if (pan) pan.pan.setTargetAtTime(p, t, 0.1); if (pitch && out._o) out._o.frequency.setTargetAtTime(pitch, t, 0.2); },
     at(pos, ref, base = 1, pitch) { const sp = spatial(pos, ref); this.set(sp.g * base, sp.pan, pitch); },
     /* a diesel: rpm 0..1 (idle..red line), load 0..1 (closed..full throttle), speed m/s (tracks / tyres) */
     eng(rpm, load, spd) { if (D) D.set(rpm, load, spd); },
@@ -294,7 +295,7 @@ function engineTick(v, dt) {
 /* every sound effect (shots, blasts, engines, rotors) runs through AU.sfx: turn it down so a piece of music can carry a moment, then back */
 function duckSfx(level, secs = 2) { if (!AU.ctx) return; const g = AU.sfx.gain, t = AU.ctx.currentTime; g.cancelScheduledValues(t); g.setValueAtTime(g.value, t); g.setTargetAtTime(level, t, Math.max(0.05, secs / 3)); }
 function stopAllSounds() {
-  if (!AU.ctx) return; for (const L of [...(AU.loops || [])]) L.stop(); AU.loops = [];
+  if (!AU.ctx) return; for (const L of [...(AU.loops || [])]) if (!L.carry) L.stop(); AU.loops = (AU.loops || []).filter((L) => L.carry);
   for (const v of AU.jets || []) v.stop(); AU.jets = [];
   /* and anything else still sounding (a door gun's motor, a fire, a reverb tail fed by one): the effects bus and the reverb send are
      swapped for fresh ones and the old ones faded and cut loose, so nothing from the mission carries on under the menu */
