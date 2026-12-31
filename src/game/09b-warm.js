@@ -22,7 +22,7 @@ function warmKit(out) {
 function toneFaces(st, o = {}) { const by = new Map(); for (const f of FACEP[faceKind(st, o.civ)] || []) if (!by.has(f.tone || '')) by.set(f.tone || '', f); return by.size ? [...by.values()] : [undefined]; }
 const flagTex = (kind = 'kr') => TX['flag_' + kind] || (TX['flag_' + kind] = canvasTex(240, 160, (g, w, h) => drawFlag(g, w, h, kind)));
 /* every number a hull may be given, for the armour this mission has */
-const WARM_ARMOUR = { m1: 'r', m2: 'rk', m4: 'r', m5: 'r', m7: 'rk', m8: 'k', m9: 'rk', m9b: 'rk', m9h: 'rk', m10a: 'rk', m10: 'rk', m10b: 'rk', m11: 'rk' };
+const WARM_ARMOUR = { m1: 'r', m2: 'rk', m4: 'r', m5: 'r', m7: 'rk', m8: 'k', m9: 'rk', m9b: 'rk', m9h: 'rk', m10a: 'rk', m10s: 'rk', m10: 'rk', m10b: 'rk', m11: 'rk' };
 function warmLate(m) {
   const out = [], W = warmKit(out), arm = WARM_ARMOUR[m.id] || '';
   try {

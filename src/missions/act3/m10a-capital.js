@@ -501,24 +501,29 @@ addEventListener('keydown', (e) => {
 }, true);
 
 /* ========== MISSION 10 「수도」 ========== */
-defMission({
-  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 9', title: '수도',
-  dateText: '2032년 3월 20일 17:30', dateShort: '2032.03.20', place: '경인고속도로 · 서인천IC → 신월IC → 국회대로 → 여의도', placeShort: '경인고속도로', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
-  env: { sky: [0x4a6a92, 0xc2ab8a, 0xa8957a], glow: 0x7a5428, glowDir: [0.7, 0.4, 0.6], fog: 0x4e423b, fogD: 0.0042, hemi: [0xc4c6cc, 0x5a5148, 1.3], sun: [0xffdcae, 2.3], sunDir: [0.7, 0.42, 0.58], snow: 0, viewDist: 140, battle: 0.7, flashes: 0.25, flashDir: [0, -1], windSnd: 0.25 },
-  loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
-  bounds: [-60, GI.bank - 40, 60, 90],
-  hitMul: 0.85, shakeK: 0.38, /* a whole column under fire: the picture has to stay readable; the tunnel and the ramp put it back up */
-  build(S) { k8Ready(); foleyLoad();
+/* what 「상실」 and 「의사당」 share: one road, one city, one evening */
+const CAP_ENV = { sky: [0x4a6a92, 0xc2ab8a, 0xa8957a], glow: 0x7a5428, glowDir: [0.7, 0.4, 0.6], fog: 0x4e423b, fogD: 0.0042, hemi: [0xc4c6cc, 0x5a5148, 1.3], sun: [0xffdcae, 2.3], sunDir: [0.7, 0.42, 0.58], snow: 0, viewDist: 140, battle: 0.7, flashes: 0.25, flashDir: [0, -1], windSnd: 0.25 };
+const CAP_MEN = [['enemy', {}], ['enemy', { heavy: true }], ['rok', { unarmed: true }], ['enemy', { bare: true, unarmed: true }], ...['suit', 'jacket', 'coat', 'puffer'].map((look, i) => ['rok', { look, civ: [0x2a2e36, 0x5a4a3a, 0x4a4a4a, 0x3a4a5a][i], unarmed: true }])];
+function capBuild(S) { k8Ready(); foleyLoad();
     buildGyeongin(); G.cpGrid = G.cpMine = G.cpX = G.cpChase = G.cpHall = G.cpE = null; CP.cars = []; G.tunStep = null; G.vehWalls = true; G.strictDetour = true; // no hull ever ends up inside a noise wall, pier or building here
     squad(S, [
       { key: 'park', name: '박도현 중위', x: -4, z: 52 }, { key: 'lee', name: '리선우 병장', x: 4, z: 52 },
       { key: 'yoon', name: '윤성호 중사', x: -4, z: 56 }, { key: 'han', name: '한지운 하사', x: 4, z: 56 },
     ]);
-  },
+}
+function capWarm(W) { W.obj(cpBusMake()); W.obj(makeKamaz({})); W.obj(makeKamaz({ canvas: false })); W.truck(true, true); W.truck(false, true); { const h = makeK808Mesh(); vehFar(h, 'k808'); W.obj(h); const k = makeK600Mesh(); vehFar(k, 'k600'); W.obj(k); W.obj(makeBMP3Mesh()); } pfShape(pfModel('busB', () => { const b = makeElecCity(0x3f9a45, { burnt: true }); b.doors.forEach((d, i) => d.set(i ? 0.5 : 1)); return b; }, P.pos.x + 9000, -80, P.pos.z, 0, { cell: 0.24, scorch: 2.1, fixed: true }).def); /* the bus on the avenue */
+    for (const m of [k2TrackMat(), asHotMat()]) W.mat(m); const f = dlFig('enemy', '그 장교', { bare: true, at: [P.pos.x, -80, P.pos.z] }); cpCap(f.m); f.m.root.userData.noGuard = true; const q = cpRadioSet(); q.position.set(P.pos.x, -80, P.pos.z); G.world.add(q); f.m.root.position.set(P.pos.x, -80, P.pos.z); const h = fpHand(1, fpLook(), G.world); h.pose(FPP.flat); h.place(v3(P.pos.x, -80, P.pos.z), new THREE.Quaternion(), v3(P.pos.x + 0.1, -79.8, P.pos.z + 0.5)); /* our own hand lying in the world */ setTimeout(() => { h.free(); f.m.root.removeFromParent(); q.removeFromParent(); }, 6000); }
+defMission({
+  cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 9', title: '상실',
+  dateText: '2032년 3월 20일 17:30', dateShort: '2032.03.20', place: '경인고속도로 · 서인천IC → 신월IC → 국회대로', placeShort: '경인고속도로', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
+  env: { ...CAP_ENV },
+  loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
+  bounds: [-60, GI.bank - 40, 60, 90],
+  hitMul: 0.85, shakeK: 0.38, /* a whole column under fire: the picture has to stay readable; the tunnel and the ramp put it back up */
+  build(S) { capBuild(S); },
   /* what first shows itself in the middle: an officer's face and cap, the radio, the glove on the road, the people out of the Assembly */
-  warmMen: [['enemy', {}], ['enemy', { heavy: true }], ['rok', { unarmed: true }], ['enemy', { bare: true, unarmed: true }], ...['suit', 'jacket', 'coat', 'puffer'].map((look, i) => ['rok', { look, civ: [0x2a2e36, 0x5a4a3a, 0x4a4a4a, 0x3a4a5a][i], unarmed: true }])],
-  warm(W) { asWarm(W); lwWarm(W); rfWarm(W); W.obj(cpBusMake()); W.obj(makeKamaz({})); W.obj(makeKamaz({ canvas: false })); W.truck(true, true); W.truck(false, true); { const h = makeK808Mesh(); vehFar(h, 'k808'); W.obj(h); const k = makeK600Mesh(); vehFar(k, 'k600'); W.obj(k); W.obj(makeBMP3Mesh()); } pfShape(pfModel('busB', () => { const b = makeElecCity(0x3f9a45, { burnt: true }); b.doors.forEach((d, i) => d.set(i ? 0.5 : 1)); return b; }, P.pos.x + 9000, -80, P.pos.z, 0, { cell: 0.24, scorch: 2.1, fixed: true }).def); /* the bus on the avenue */
-    for (const m of [k2TrackMat(), asHotMat()]) W.mat(m); const f = dlFig('enemy', '그 장교', { bare: true, at: [P.pos.x, -80, P.pos.z] }); cpCap(f.m); f.m.root.userData.noGuard = true; const q = cpRadioSet(); q.position.set(P.pos.x, -80, P.pos.z); G.world.add(q); f.m.root.position.set(P.pos.x, -80, P.pos.z); const h = fpHand(1, fpLook(), G.world); h.pose(FPP.flat); h.place(v3(P.pos.x, -80, P.pos.z), new THREE.Quaternion(), v3(P.pos.x + 0.1, -79.8, P.pos.z + 0.5)); /* our own hand lying in the world */ setTimeout(() => { h.free(); f.m.root.removeFromParent(); q.removeFromParent(); }, 6000); },
+  warmMen: CAP_MEN,
+  warm(W) { asWarm(W); capWarm(W); },
   phases: [
     /* 1. the column on the expressway, already rolling */
     { setup(S) { S.player(-4.8, -60, 0); }, run: cpRide },
@@ -530,8 +535,6 @@ defMission({
     { setup(S) { S.player(-14.4, -1724, 0); }, run: cpYoon },
     /* 5. the K2 and its gun */
     { setup(S) { S.player(-8, -1834, 0); }, run: cpChase },
-    /* 6. the Assembly, and the river */
-    { setup(S) { S.player(LW.x + 5, LW.z + 11, Math.PI); }, run: cpHall, jumps: [{ name: '국회 큰 계단 (메인홀 통보 뒤)', before: () => { AS.from = 3; }, until: () => G.asmI && G.asmI.tok === G.token }, { name: '국회 본회의장', before: () => { AS.from = 4; }, until: () => G.asmI && G.asmI.tok === G.token }, { name: '국회 옥상 (2분)', before: () => { AS.from = 5; }, until: () => G.asmI && G.asmI.tok === G.token }, { name: '국회 안 둘러보기 (전투 없음)', before: () => { AS.tour = true; }, until: () => G.asm && G.asm.tour }] },
   ],
 });
 

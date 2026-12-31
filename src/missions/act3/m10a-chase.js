@@ -73,17 +73,10 @@ async function cpChase(S) { cpSun();
   P.crouchOn = false; P.prone = 0; cpSeat(V); if (V.m.mg) V.m.mg.visible = false; S.give('k6'); P.switchT = 0.4; P.noFire = false; G.hitMul = 0.4; S.obj('전부 쓸어버려라'); hint('<kbd>좌클릭</kbd> — 탄은 떨어지지 않아요', 5);
   /* the minute */
   kc.want = 12.4; kc.acc = 1.6; S.later(0.5, () => { if (MUSIC.playing !== GI.bgm) S.music(GI.bgm); });
-  cpSides(S, kc); cpBus(S, kc); cpRoadblock(S, kc, K); S.until(() => kc.s > 2760).then(() => { const L = conv.filter((c) => c !== boss && !c.dead); L.forEach((c, i) => S.later(i * 3.2, () => { if (c.dead) return; cpShell(S, K, c.v.pos.clone().add(v3(0, 1.2, 0)), () => cpWreck(S, c)); })); });
+  cpSides(S, kc); cpBus(S, kc); cpRoadblock(S, kc, K); S.until(() => kc.s > 2340).then(() => ydAir(S));
   for (const c of conv) if (c !== boss) S.until(() => c.dead).then(() => { for (const a of c.men || []) if (a.alive) a.hurt(9999, PT); });
   const said = [['한지운 하사', '1호 트럭 잡았다!'], ['리선우 병장', '더 있습니다! 앞에!'], ['한지운 하사', '계속 쏴! 멈추지 마!']]; let nd = 0; S.every(0.3, () => { const n = conv.filter((c) => c.dead).length; if (n > nd && n <= 3) { S.sayBg(said[n - 1][0], said[n - 1][1], { dur: 1.4 }); } nd = Math.max(nd, n); return G.cpEnd; });
-  S.until(() => kc.s > 2570).then(() => S.sayBg('박도현 중위', '저 맨 앞 장갑차. …저놈이다.', { dur: 2.4 }));
-  S.until(() => kc.s > 2340).then(() => ydAir(S)); S.until(() => kc.s > 2660).then(() => cpBurning(S));
-  await S.until(() => kc.s > 2872); G.cpEnd = true; for (const c of conv) if (c !== boss && !c.dead) cpWreck(S, c);
-  /* left at the crossing and in at the gate, his carrier first: m10a-lawn.js */
-  boss.top = 13; kc.top = 10.5; lwSet(S); boss.want = 13; await S.until(() => boss.s > 2930);
-  S.later(4.4, async () => { SFX.radio(); await S.radio('상황실', '교전 중에 국회에 불이 붙었다. 국회 경비대와 직원 서른여 명이 안에 갇혀 있다. 서둘러라.', { dur: 3.8 }); S.sayBg('박도현 중위', '들었지. 다 타기 전에 꺼내 온다.', { dur: 2 }); });
-  S.later(0.2, () => S.sayBg('리선우 병장', '국회로 들어갑니다!', { dur: 1.6 }));
-  await lwGateIn(S, kc, boss, K); S.stop(regen); S.take('k6'); G.cpHall = { tok: G.token, k2: V }; G.hitMul = 1; G.armorFree = false; G.cpNoFire = true;
+  await S.until(() => kc.s > 2512); S.obj(null); S.fade(1, 1.6); await S.wait(1.7); G.cpEnd = true; S.stop(regen); S.take('k6');
 }
 const K0 = (k) => !!K[k];
 /* one of theirs brought down by something that is not our gun */
@@ -100,7 +93,7 @@ async function cpLeap(S, me, kc) {
 }
 /* rifles and a rocket on the pavement, every seventy metres or so. The rocket man goes first, or his rocket comes */
 function cpSides(S, kc) {
-  for (const [s, sd] of [[2204, 1], [2258, -1], [2308, 1], [2350, -1], [2560, 1], [2606, -1], [2668, 1], [2716, -1], [2772, 1], [2826, -1], [2876, 1]]) { let men = null, fired = false; S.every(0.15, () => { if (G.cpEnd || !kc.v.m.root.parent) return true; const d = s - kc.s; if (!men && d < 185) { men = [0, 1, 2, 3].map((i) => { const p = cpAt(s - 5 + i * 2.8, sd * (15.2 + (i % 2) * 1.6)); return enemy(p.x, p.z, { tag: 'side', hold: true, view: 170, crouch: i % 2 === 0, kind: i === 2 ? 'heavy' : 'rifle', acc: 0.6 }); }); men[3].isAT = true; soldierTube(men[3], 'rpg', { aim: () => kc.v.pos }); men[3].noShoot = true; }
+  for (const [s, sd] of [[2204, 1], [2258, -1], [2308, 1], [2350, -1], [2560, 1], [2606, -1], [2668, 1], [2716, -1], [2772, 1], [2826, -1], [2876, 1]]) { if (s < kc.s + 40) continue; let men = null, fired = false; S.every(0.15, () => { if (G.cpEnd || !kc.v.m.root.parent) return true; const d = s - kc.s; if (!men && d < 185) { men = [0, 1, 2, 3].map((i) => { const p = cpAt(s - 5 + i * 2.8, sd * (15.2 + (i % 2) * 1.6)); return enemy(p.x, p.z, { tag: 'side', hold: true, view: 170, crouch: i % 2 === 0, kind: i === 2 ? 'heavy' : 'rifle', acc: 0.6 }); }); men[3].isAT = true; soldierTube(men[3], 'rpg', { aim: () => kc.v.pos }); men[3].noShoot = true; }
     if (men && !fired && d < 74) { fired = true; if (men[3].alive) { if (Math.random() < 0.7) S.sayBg('한지운 하사', (sd > 0 ? '우측' : '좌측') + ' 로켓!', { dur: 1 }); S.later(1.5, () => { const a = men[3]; if (!a.alive || G.cpEnd) return; const A = a.eye(v3()), q = cpAt(kc.s + kc.sp * 0.7 + 7, kc.lat + sd * 2.6), B = v3(q.x, 0.2, q.z); SFX.shot('rpg', A); let u = 0; const key = {}; G.updaters.push((dt) => { u += dt / 0.62; const k = Math.min(1, u), p = A.clone().lerp(B, k); ribbon(key, p, { life: 2.2, s0: 0.15, s1: 1, a: 0.55, c: [0.72, 0.7, 0.67], seg: 7 }); if (k < 1) return; explode(p, { noPlayer: true, noAlly: true, size: 2.2, dmg: 0, vdmg: 0 }); SFX.explosion(p, 1.8); G.shake = Math.max(G.shake, 0.9); damagePlayer(16, p, true); return true; }); }); } }
     if (d < -34) { for (const a of men || []) if (a.alive || a.m.root.parent) S.later(a.alive ? 0 : 4, () => a.remove()); return true; } }); }
 }

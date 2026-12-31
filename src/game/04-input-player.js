@@ -143,7 +143,7 @@ function updatePlayer(dt) {
   // FOV: base / sprint widen / ADS narrow — smooth
   let tf = baseFov + (P.cam?.fovAdd || 0);
   if (P.sprinting) tf = baseFov + 11;
-  tf = lerp(tf, w.adsFov ?? 55, P.ads); if (G.gunCam) tf = 32; if (G.beatFov) tf = Math.min(tf, G.beatFov);
+  tf = lerp(tf, (w.vm === 'rpg' && G.mission && G.mission.rpgFov) || (w.adsFov ?? 55), P.ads); if (G.gunCam) tf = 32; if (G.beatFov) tf = Math.min(tf, G.beatFov);
   const nf = damp(camera.fov, tf, P.sprinting || P.sprintK > 0.05 ? 6 : 10, dt);
   if (Math.abs(nf - camera.fov) > 0.01) { camera.fov = nf; camera.updateProjectionMatrix(); updateParticleScale(); }
 }

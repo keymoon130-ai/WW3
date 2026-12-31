@@ -12,6 +12,8 @@ const SHOTS = require(path.resolve(process.env.SHOTS));
   const { browser, page } = await open();
   setTimeout(() => { w('WALL TIMEOUT'); browser.close().finally(() => process.exit(2)); }, +(process.env.WALL || 600) * 1000);
   page.on('pageerror', (e) => w('PAGEERR ' + e.message)); page.on('console', (m) => { const t = m.text(); if (t.startsWith('PROBE') || m.type() === 'error') w(t.slice(0, 600)); });
+  if (process.env.BLIND) await page.evaluate(() => __T.ev("preloadScene = async () => {}; warmText = async () => {}; warmShaders = () => {}; window.__rf = renderFrame; window.__mm = drawMinimap; window.__draw = (on) => { renderFrame = on ? window.__rf : () => {}; drawMinimap = on ? window.__mm : () => {}; }; __draw(false); 0")); /* nothing is prepared or drawn but the shots themselves */
+  if (process.env.PRE0) await page.evaluate((js) => __T.ev(js), process.env.PRE0); /* before the mission starts */
   await start(page, process.env.MI || 7, +(process.env.PH || 0));
   if (process.env.PRE) await page.evaluate((js) => __T.ev(js), process.env.PRE);
   for (const s of SHOTS) {
@@ -19,12 +21,12 @@ const SHOTS = require(path.resolve(process.env.SHOTS));
     for (let k = 0; k < 400 && !ok; k++) { ok = await page.evaluate((c) => __T.ev(`!!(${c})`), s.when); if (!ok) { const st = await page.evaluate(([ch, fast, nobot]) => nobot ? (async () => { __T.G.testMode = false; for (let i = 0; i < ch; i++) { __T.P.hp = 100; __T.G.time += 1 / 30; __T.tickFn(1 / 30, 1 / 30); if (i % 4 === 0) await null; } return __T.G.mode; })() : __T.auto(__T.G.time < fast ? 600 : ch).then(() => __T.G.mode), [+(process.env.CHUNK || 120), +(process.env.FAST || 0), !!process.env.NOBOT]); if (st !== 'play') break; } }
     if (!ok) { w('skip ' + s.name); continue; }
     const t = await page.evaluate((s) => __T.ev(`{ window.__oc = G.cut; const c = ${s.cam || 'null'}; if (c) G.cut = { pos: v3(c[0], c[1], c[2]), look: v3(c[3], c[4], c[5]), fov: ${s.fov || 55}, roll: 0, skippable: false, noAO: false }; G.time|0 }`), s);
-    await page.evaluate(() => __T.ev(`SET.quality='high'; applyQuality();`));
+    await page.evaluate(() => __T.ev(`SET.quality='high'; applyQuality(); window.__draw && __draw(true);`));
     for (let i = 0; i < 3; i++) await page.evaluate(() => { __T.G.time += 1 / 30; __T.tickFn(1 / 30, 1 / 30); });
     await page.evaluate(() => { for (const id of ['card', 'hud']) { const e = document.getElementById(id); if (e) e.hidden = true; } const f = document.getElementById('fade'); f.style.transition = 'none'; f.style.opacity = 0; __T.tickFn(1 / 30, 1 / 30); });
     await page.waitForTimeout(800);
     await page.screenshot({ path: path.join(OUTD, s.name + '.png'), timeout: 120000 });
-    await page.evaluate(() => { __T.G.cut = window.__oc; const h = document.getElementById('hud'); if (h) h.hidden = false; __T.ev(`SET.quality='low'; applyQuality();`); });
+    await page.evaluate(() => { __T.G.cut = window.__oc; const h = document.getElementById('hud'); if (h) h.hidden = false; __T.ev(`window.__draw ? __draw(false) : (SET.quality='low', applyQuality());`); });
     w('shot ' + s.name + ' t=' + t);
   }
   await browser.close(); w('END'); process.exit(0);
