@@ -146,14 +146,15 @@
 | 6 | m8 | 잠룡 | 03.10 평택 캠프 험프리스(원래 있던 주한미군 기지에 증원군·한국군 집결) | act2/m8-base.js(맵), m8-life.js(도착·일하는 사람들), m8-go.js(브리핑·출동), m8.js(진행) |
 | 7 | m9 | 작전명 쌍룡-인천 | 03.15 용유도 해변 상륙 → 인천공항 → 청라하늘대교 → 청라 | act3/m9-world.js(맵), m9-yongyu.js(진행), m9-blast.js(큰 폭발 `ygBlast`·미사일 회피·기갑 행렬 `ygBrigade`), m9-airport.js(공항), m9-strait.js(해협), m9-under.js(상판 아래 공병 엿보기) |
 | 8 | m9h | 작전명 쌍룡-고성 | 03.15 강원 고성 거진 (미 해병: 블랙호크 헬기 상륙 → 마을 시가전 → 7번 국도 고가 폭파). 헬기 상륙만 자기 것이고 맵·뒤 페이즈는 m9b 것을 씀 | act3/m9h-heli.js, m9h-beach.js, m9h-wreck.js + m9b-world.js(맵), m9b-goseong.js(진행) |
-| 9 | m10a | 수도 | 03.20 경인고속도로 서인천IC → 신월IC → 국회대로 → 여의도 국회의사당 (윤성호 전사: 이 뒤 미션에는 안 나옴, 공용 무전은 `YOON()`) | act3/m10a-capital.js(맵·진행), m10a-wall.js(방음벽 뒤 우회·공병 전차), m10a-canteen.js(수통), m10a-column.js(대열·램프), m10a-yoon.js(터널), m10a-chase.js(추격·국회), m10a-yeouido.js(여의도 길·건물, OSM), m10a-assembly.js·hall.js(국회 겉·안), m10a-lawn.js(정문·잔디밭), m10a-inside.js(안 전투), m10a-roof.js(옥상·점등), m10a-sun.js(노을·폭풍·비) |
-| 10 | m10 | 북쪽으로 | 03.21 한강 도하(헬기 14대) → 서울역 → 숭례문 → 서울광장 착륙 → 세종대로 → 광화문역 → 광화문 광장 | act3/m10-north.js(진행), m10-door.js(비행), m10-plan.js, m10-sejong.js(걸어서 싸우는 구간·역·국기) |
-| 11 | m10b | 평양 | 04.03 대동강 도하 → 대로 → 아파트 벽 뚫기 → 평양역 | act3/m10b-world.js·m10b-square.js(맵·시계탑), m10b-river.js(도하·강둑), m10b-apt.js(대로·아파트), m10b-air.js(블랙호크·아파치·하인드·폭격·깃발 뒤 헬기), m10b-station.js(광장·역), m10b-pyongyang.js(진행) |
-| 12 | m10c | 마지막 전문 | 04.07 밤 볼코프 사령부 (주인공이 다름: 러시아군 통신장교 알렉세이 소콜로프. 「해빙」에서 쳐들어가는 바로 그 건물 `hqBuild({calm:true})`) | act3/m10c-world.js(마당·사람·송신탑·단말기), m10c-telegram.js(진행) |
-| 13 | m11 | 해빙 | 04.09 두만강 국경 다리 터 | act3/m11-thaw.js |
-| 14 | ep | 에필로그 「이상 무」 | 2032.12.31 재건된 제3초소 | act3/ep-epilogue.js |
+| 9 | m10a | 상실 (옛 「수도」 앞부분) | 03.20 경인고속도로 서인천IC → 신월IC → 국회대로 → 샛강 다리 (윤성호 전사: 이 뒤 미션에는 안 나옴, 공용 무전은 `YOON()`) | act3/m10a-capital.js(맵·진행), m10a-wall.js(방음벽 뒤 우회·공병 전차), m10a-canteen.js(수통), m10a-column.js(대열·램프), m10a-yoon.js(터널), m10a-chase.js(추격·국회), m10a-yeouido.js(여의도 길·건물, OSM), m10a-assembly.js·hall.js(국회 겉·안), m10a-lawn.js(정문·잔디밭), m10a-inside.js(안 전투), m10a-roof.js(옥상·점등), m10a-sun.js(노을·폭풍·비) |
+| 10 | m10s | 의사당 (옛 「수도」 뒷부분, 2026-12-31 분리) | 03.20 여의도 샛강 다리 → 국회 정문·잔디밭 → 안 → 옥상 → 한강. 맵·조명·장면 파일은 m10a와 같이 씀(`capBuild`, m10a-lawn·inside·roof) | act3/m10s-assembly.js |
+| 11 | m10 | 북쪽으로 | 03.21 한강 도하(헬기 14대) → 서울역 → 숭례문 → 서울광장 착륙 → 세종대로 → 광화문역 → 광화문 광장 | act3/m10-north.js(진행), m10-door.js(비행), m10-plan.js, m10-sejong.js(걸어서 싸우는 구간·역·국기) |
+| 12 | m10b | 평양 | 04.03 대동강 도하 → 대로 → 아파트 벽 뚫기 → 평양역 | act3/m10b-world.js·m10b-square.js(맵·시계탑), m10b-river.js(도하·강둑), m10b-apt.js(대로·아파트), m10b-air.js(블랙호크·아파치·하인드·폭격·깃발 뒤 헬기), m10b-station.js(광장·역), m10b-pyongyang.js(진행) |
+| 13 | m10c | 마지막 전문 | 04.07 밤 볼코프 사령부 (주인공이 다름: 러시아군 통신장교 알렉세이 소콜로프. 「해빙」에서 쳐들어가는 바로 그 건물 `hqBuild({calm:true})`) | act3/m10c-world.js(마당·사람·송신탑·단말기), m10c-telegram.js(진행) |
+| 14 | m11 | 해빙 | 04.09 두만강 국경 다리 터 | act3/m11-thaw.js |
+| 15 | ep | 에필로그 「이상 무」 | 2032.12.31 재건된 제3초소 | act3/ep-epilogue.js |
 | 시안 | m9b | 쌍룡-고성 · 상륙정 상륙 (이전 본편, 2026-12-24부터 시안 칸. m9h가 이 미션 위에 만들어져 있으니 지우면 안 됨) | 03.15 강원 고성 거진 | act3/m9b-goseong.js |
-| 15 | hg | (숨김) 샘플 「한강대로 1:1」 | 그래픽 샘플 | missions/sample.js |
+| 16 | hg | (숨김) 샘플 「한강대로 1:1」 | 그래픽 샘플 | missions/sample.js |
 | 이전 | p0, m1 | 옛 「0시」, 옛 「배수진」 (관리자 모드에서만 보임. 번호는 목록 맨 끝) | | act1/p-prologue.js, m1.js |
 
 ---

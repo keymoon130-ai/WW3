@@ -169,6 +169,7 @@ missions/act3/m10a-roof.js
 missions/act3/m10a-lawn.js
 missions/act3/m10a-chase.js
 missions/act3/m10s-assembly.js
+missions/act3/m10-war.js
 missions/act3/m10-plan.js
 missions/act3/m10-sejong.js
 missions/act3/m10-north.js
@@ -215,6 +216,7 @@ world/seoul/12-gwanghwamun-station.js
 world/seoul/13-plaza-war.js
 world/seoul/14-roads-data.js
 world/seoul/14b-roads.js
+world/seoul/14c-fabric.js
 missions/act0/rv-revolution.js
 missions/act0/jk-takeover.js
 missions/act3/m9h-beach.js

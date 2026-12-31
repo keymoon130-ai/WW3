@@ -81,14 +81,17 @@ async function sjEyes(S, o) { let t = 0, go = !o.wait; const e = v3(), l = v3();
   await S.cut(async () => { G.cut.follow = (dt) => { if (go) t += dt; o.at(t, dt, e, l); G.cut.pos.copy(e); G.cut.look.copy(l); G.cut.fov = o.fov || 58; }; await o.run(() => t, (v) => { go = v; }); }, { skip: false }); P.locked = false; P.hideVM = false; P.noFire = false; }
 async function m10Under(S) {
   const D = G.m10Sh, park = S.sq.park, V = D.V, A = GWS.a, PL = GWS.p; S.obj('역 안으로'); G.botLow = true;
-  const way = (L) => L.map((p, i) => [p.x, p.z, { run: i < 1 }]); S.route('park', way([V(0.8, A, -15), V(-5.2, A, -19.8), V(-5.6, A, -25)]));
+  const way = (L) => L.map((p, i) => [p.x, p.z, { run: i < 1 }]);
+  /* each of them walks his own line through the station, a step to the side and a little later than the one in front. Told to keep their places behind 박도현 they turned
+     circles on the stair, where the place lay on another floor (user, 2026-12-31) */
+  let wn = 0; const go = (L) => { const w = ++wn; S.route('park', way(L)); [['han', 0.75, 1.3, 1.5], ['lee', -0.75, 2.3, 2.9]].forEach(([k, sd, t, bk]) => { const a = S.sq[k]; if (!a) return; a.follow = null; a.goal = null; S.later(t, () => { if (w !== wn || !a.alive) return; const Q = L.map((p, i) => { const f = L[Math.max(0, i - 1)], n = L[Math.min(L.length - 1, i + 1)], dx = n.x - f.x, dz = n.z - f.z, l = Math.hypot(dx, dz) || 1, end = i === L.length - 1 ? bk : 0, nar = Math.abs(p.y - f.y) > 0.4 || Math.abs(p.y - n.y) > 0.4 ? 1 : 0.8; return v3(p.x - dz / l * sd * nar - dx / l * end, p.y, p.z + dx / l * sd * nar - dz / l * end); }); S.route(k, way(Q)); }); }); }; go([V(0.8, A, -15), V(-5.2, A, -19.8), V(-5.6, A, -25)]);
   S.later(2.2, () => S.flashlight && S.flashlight(true)); await S.reach(V(0, A, -11), 2.6, '역 안으로');
   S.sayBg('시민', '거기 누구야! 더 오지 마!', { dur: 2 }); const g0 = D.guard; if (g0) g0.look = true; await S.wait(2.3);
   await S.say('박도현 중위', '국군입니다! 12수비대!', { dur: 1.8 }); if (g0) { g0.low = true; } await S.wait(0.9); await S.say('시민', '…국군이래. 국군이야!', { dur: 2 }); D.met = true; SFX.cheer(V(-20, A, -28), 2);
-  for (const c of D.bar || []) removeCollider(c); S.route('park', way([V(-14, A, -28), V(-28.5, PL, -28), V(-31, PL, -25.4), V(-44, PL, -25.4), V(-57, PL, -25.4)])); S.obj('승강장을 지나 반대쪽 출구로');
+  for (const c of D.bar || []) removeCollider(c); go([V(-14, A, -28), V(-28.5, PL, -28), V(-31, PL, -25.4), V(-44, PL, -25.4), V(-57, PL, -25.4)]); S.obj('승강장을 지나 반대쪽 출구로');
   await S.reach(V(-32, PL, -25.4), 3, '승강장을 지나 반대쪽 출구로'); S.sayBg('한지운 하사', '…여기서 한 달 반을 버틴 거야?', { dur: 2.4 }); S.later(4.4, () => S.sayBg('시민', '정말 우리 군인이에요?', { dur: 2 }));
   await S.reach(V(-60.4, PL, -25.6), 2.6, '승강장을 지나 반대쪽 출구로'); await m10TakeFlag(S);
-  S.route('park', way([V(-79, PL, -25.6), V(-80.4, PL, -28), V(-93.4, A, -28), V(-98.6, A, -33), V(-98.4, A, -57.8)])); S.obj('막힌 출구로'); S.later(2, () => S.sayBg('박도현 중위', '반대쪽 출구는 어디로 납니까?', { dur: 2 })); S.later(4.6, () => S.sayBg('역무원', '광장 한복판입니다. 무너져서 막혔습니다!', { dur: 2.6 }));
+  go([V(-79, PL, -25.6), V(-80.4, PL, -28), V(-93.4, A, -28), V(-98.6, A, -33), V(-98.4, A, -57.8)]); S.obj('막힌 출구로'); S.later(2, () => S.sayBg('박도현 중위', '반대쪽 출구는 어디로 납니까?', { dur: 2 })); S.later(4.6, () => S.sayBg('역무원', '광장 한복판입니다. 무너져서 막혔습니다!', { dur: 2.6 }));
   await S.reach(V(-98, A, -58.4), 2.6, '막힌 출구로'); await m10Push(S);
 }
 /* the stationmaster has kept what he took down on the first day */

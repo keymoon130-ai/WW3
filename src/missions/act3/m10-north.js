@@ -131,7 +131,7 @@ defMission({
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
   bounds: [-3600, -7400, 1400, 600],
   warm(W) { W.obj(makeBlackHawkMesh('rok', 'crew')); },
-  build(S) { k2Ready(); k8Ready(); hgCity({ stationDown: true, gate: 'charred', nyDown: true, sejong: 'charred' }); fixedDice('railtown', m10RailTown); fixedDice('westroofs', m10WestRoofs); fixedDice('fill', () => m10Fill()); G.m10F = fixedDice('gwfront', m10Gwanghwamun); G.m10Q = fixedDice('sejongro', m10SjBuild); { const D = G.m10Sh = fixedDice('station', () => gwStation({ state: 'held' })); fixedDice('live', () => gwLive(D)); m10PlugBuild(D); } hgRough(); fixedDice('plazawar', () => gwPlazaWar('held')); foleyLoad(); musicLoad('combat-high.mp3'); },
+  build(S) { k2Ready(); k8Ready(); hgCity({ stationDown: true, gate: 'charred', nyDown: true, sejong: 'charred' }); fixedDice('railtown', m10RailTown); fixedDice('westroofs', m10WestRoofs); fixedDice('fill', () => m10Fill()); fixedDice('houses', rlHouses); G.m10F = fixedDice('gwfront', m10Gwanghwamun); G.m10Q = fixedDice('sejongro', m10SjBuild); { const D = G.m10Sh = fixedDice('station', () => gwStation({ state: 'held' })); fixedDice('live', () => gwLive(D)); m10PlugBuild(D); } hgRough(); fixedDice('plazawar', () => gwPlazaWar('held')); foleyLoad(); musicLoad('combat-high.mp3'); },
   phases: [
     /* the ride: 노량진역 → 한강대교 → 한강대로 → 서울역 → 숭례문 → 시청 → 광화문, then down onto the plaza */
     { name: '한강 도하 (처음부터)',

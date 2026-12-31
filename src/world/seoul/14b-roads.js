@@ -5,7 +5,7 @@
 const RD = { ways: null, cut: [] };
 function rdInit() {
   if (RD.ways) return; RD.grid = new Map(); RD.ways = RDS.split(';').map((s) => { const a = s.split(',').map(Number), [c, ln, ow] = a, p = []; let x = 0, z = 0; for (let i = 3; i < a.length; i += 3) { x += a[i]; z += a[i + 1]; p.push([x / 2, z / 2, (a[i + 2] >> 1) * 0.13, a[i + 2] & 1]); }
-    const w = c > 3 ? (c === 4 ? 5.6 : 4.4) : c === 3 ? 5.4 : ln * 3.25 + 1; return { c, ln, ow, w, p }; });
+    const w = c > 3 ? (c === 4 ? 5.6 : 4.4) : c === 3 ? 5.4 : ln * 3.25 + 1; return { c, ln, ow, w, p }; }); rlLanes(RD.ways); rdPlazaRing();
   for (const W of RD.ways) for (let i = 0; i < W.p.length - 1; i++) { const [ax, az] = W.p[i], [bx, bz] = W.p[i + 1], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 4)), mx = (ax + bx) / 2, mz = (az + bz) / 2, c = W.c < 3 && rtDist(mx, mz) < 120 && rdAlong(mx, mz, bx - ax, bz - az) ? 3 : W.c; /* a street beside the avenue takes nothing from its front */ for (let j = 0; j <= n; j++) { const x = lerp(ax, bx, j / n), z = lerp(az, bz, j / n), k = Math.floor(x / 40) + ',' + Math.floor(z / 40); let L = RD.grid.get(k); if (!L) RD.grid.set(k, L = []); L.push(x, z, W.w / 2, c); } }
 }
 const rdAlong = (x, z, dx, dz) => { if (z > RT.z0) return Math.abs(dz) > Math.abs(dx) * 2; const y = rtAt(hgQ({ x, z }) - HQ0).yaw, L = Math.hypot(dx, dz) || 1; return Math.abs(dx * Math.sin(y) + dz * Math.cos(y)) / L > 0.9; };
@@ -14,6 +14,12 @@ function rdHit(x, z, w, d, yaw = 0, all = false) {
   rdInit(); const r = Math.hypot(w, d) / 2 + 14, c = Math.cos(yaw), s = Math.sin(yaw); for (let i = Math.floor((x - r) / 40); i <= Math.floor((x + r) / 40); i++) for (let j = Math.floor((z - r) / 40); j <= Math.floor((z + r) / 40); j++) { const L = RD.grid.get(i + ',' + j); if (L) for (let q = 0; q < L.length; q += 4) { if (L[q + 3] > (all ? 5 : 2)) continue; const dx = L[q] - x, dz = L[q + 1] - z, m = L[q + 2] + (L[q + 3] < 3 ? 3 : 0.4); if (Math.abs(dx * c - dz * s) < w / 2 + m && Math.abs(dx * s + dz * c) < d / 2 + m) return true; } }
   return false;
 }
+/* 서울광장: no street runs over its lawn. The one that came to it goes round the south side, from the avenue to the street behind */
+function rdPl(lx, lz) { const p = rtAt(RT.V[4] + 145, 92), y = rtAt(RT.V[4] + 135).yaw, c = Math.cos(y), s = Math.sin(y); return [p.x + lx * c + lz * s, p.z - lx * s + lz * c]; }
+function rdLawn(x, z) { const p = rtAt(RT.V[4] + 145, 92); if (Math.abs(x - p.x) > 90 || Math.abs(z - p.z) > 90) return false; const y = rtAt(RT.V[4] + 135).yaw, c = Math.cos(y), s = Math.sin(y), dx = x - p.x, dz = z - p.z, lx = dx * c - dz * s, lz = dx * s + dz * c - 6; return (lx / 55) ** 2 + (lz / 61) ** 2 < 1; }
+function rdPlazaRing() { RD.ways.push({ c: 2, ln: 2, ow: 1, w: 7.4, p: [[-78, 4], [-70, 16], [-64, 32], [-54, 50], [-38, 65], [-18, 73], [4, 75], [26, 71], [44, 60], [56, 45], [63, 28], [65, 10], [66, -4]].map(([x, z]) => [...rdPl(x, z), 0, 0]) }); }
+/* does this end of a street meet no other? */
+function rdLoose(q, W) { for (const V of RD.ways) { if (V === W) continue; for (let i = 0; i < V.p.length - 1; i++) { const a = V.p[i], b = V.p[i + 1]; if (Math.min(a[0], b[0]) > q[0] + 12 || Math.max(a[0], b[0]) < q[0] - 12 || Math.min(a[1], b[1]) > q[1] + 12 || Math.max(a[1], b[1]) < q[1] - 12) continue; const l = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2, u = l ? clamp(((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / l, 0, 1) : 0; if (Math.hypot(a[0] + (b[0] - a[0]) * u - q[0], a[1] + (b[1] - a[1]) * u - q[1]) < 11) return false; } } return true; }
 function hgRealRoads() {
   rdInit(); const B = new Map(); for (const c of G.colliders) { if (c.max.y < 2.5 || c.min.y > 4) continue; for (let i = Math.floor(c.min.x / 40); i <= Math.floor(c.max.x / 40); i++) for (let j = Math.floor(c.min.z / 40); j <= Math.floor(c.max.z / 40); j++) { const k = i + ',' + j; if (!B.has(k)) B.set(k, []); B.get(k).push(c); } }
   const solid = (x, z, r) => { for (let i = Math.floor((x - r) / 40); i <= Math.floor((x + r) / 40); i++) for (let j = Math.floor((z - r) / 40); j <= Math.floor((z + r) / 40); j++) for (const c of B.get(i + ',' + j) || []) if (x > c.min.x - r && x < c.max.x + r && z > c.min.z - r && z < c.max.z + r) return true; return false; };
@@ -24,7 +30,9 @@ function hgRealRoads() {
   let len = 0;
   for (const W of RD.ways) {
     const runs = []; let run = []; const P0 = []; W.p.forEach((q, i) => { P0.push(q); const n = W.p[i + 1]; if (n) { const L = Math.hypot(n[0] - q[0], n[1] - q[1]), k = Math.floor(L / 9); for (let j = 1; j <= k; j++) { const u = j / (k + 1); P0.push([lerp(q[0], n[0], u), lerp(q[1], n[1], u), lerp(q[2], n[2], u), 0]); } } });
-    for (const q of P0) { const l = lat(q[0], q[1]); if (l > 16.5 && (q[2] > 4 || (!rail(q[0], q[1]) && !solid(q[0], q[1], Math.min(W.w / 2, 3))))) run.push([...q, l]); else { if (run.length > 1) runs.push(run); run = []; } } if (run.length > 1) runs.push(run);
+    for (const q of P0) { const l = lat(q[0], q[1]); if (l > 16.5 && !rdLawn(q[0], q[1]) && (q[2] > 4 || (!rail(q[0], q[1]) && !solid(q[0], q[1], Math.min(W.w / 2, 3))))) run.push([...q, l]); else { if (run.length > 1) { run.cutB = true; runs.push(run); } run = []; run.cutA = true; } } if (run.length > 1) runs.push(run);
+    /* a stub is no street: a few metres off the avenue, or between two walls, that end on a lawn or a pavement are left out */
+    for (let i = runs.length - 1; i >= 0; i--) { const R = runs[i], a = R[0], b = R[R.length - 1]; let L = 0; for (let j = 1; j < R.length; j++) L += Math.hypot(R[j][0] - R[j - 1][0], R[j][1] - R[j - 1][1]); const ea = R.cutA && a[4] > 24 || !R.cutA && a[4] > 24 && rdLoose(a, W), eb = R.cutB && b[4] > 24 || !R.cutB && b[4] > 24 && rdLoose(b, W); if (L < 62 && (ea && eb || (ea && b[4] < 24) || (eb && a[4] < 24)) || (L < 24 && (ea || eb))) runs.splice(i, 1); }
     for (const R of runs) {
       const n = R.length, N = R.map((q, i) => { const a = R[Math.max(0, i - 1)], b = R[Math.min(n - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [-(b[1] - a[1]) / L, (b[0] - a[0]) / L]; }); /* to the right of the way as drawn */
       const S = [0]; for (let i = 1; i < n; i++) S.push(S[i - 1] + Math.hypot(R[i][0] - R[i - 1][0], R[i][1] - R[i - 1][1])); len += S[n - 1];
@@ -53,15 +61,21 @@ function hgRealRoads() {
 }
 /* the mouths of the underpasses: the road goes in under the railway between its walls */
 function rdPortals(solid) {
-  const conc = hgMat('bank', { color: 0xa09e98, map: 'concrete', rough: 0.95 }), dark = hgMat('rdDark', { color: 0x050506, rough: 1 }), rail = hgMat('pole', { color: 0x4c5458, rough: 0.5, metal: 0.4 }); let i = 0;
+  const conc = hgMat('bank', { color: 0xa09e98, map: 'concrete', rough: 0.95 }), dark = hgMat('rdDark', { color: 0x050506, rough: 1 }), rail = hgMat('pole', { color: 0x4c5458, rough: 0.5, metal: 0.4 }), asphM = hgMat('rdRamp', { color: 0xffffff, map: 'asphalt', rough: 0.92 }); let i = 0, hole = 0; for (const q of RDH.b.value) q.set(0, 0, 0, 0); for (const q of ['city', 'asph', 'rdAsph', 'rdPave', 'rdW', 'rdY']) if (HGM[q]) rdHoleMat(HGM[q]);
   const T = canvasTex(1024, 256, (c) => { ['갈월동지하차도', '신용산지하차도'].forEach((t, k) => { const y = k * 128; c.fillStyle = '#1d5c3a'; c.fillRect(0, y, 1024, 74); c.fillStyle = '#fff'; c.font = 'bold 54px sans-serif'; c.textAlign = 'center'; c.fillText(t + '   ⬆ 3.0m', 512, y + 56); for (let x = -60; x < 1024; x += 60) { c.fillStyle = '#e8b818'; c.fillRect(x, y + 78, 60, 46); c.fillStyle = '#141414'; c.beginPath(); c.moveTo(x, y + 124); c.lineTo(x + 24, y + 78); c.lineTo(x + 50, y + 78); c.lineTo(x + 26, y + 124); c.fill(); } }); });
   const sm = new THREE.MeshStandardMaterial({ map: T, roughness: 0.6 });
   for (const [k, ax, az, bx, bz, w] of [[0, -754, -3330, -794, -3293, 9], [1, -176, -1902, -361, -1932, 14]]) for (const [x0, z0, qx, qz] of [[ax, az, bx, bz], [bx, bz, ax, az]]) {
     let x = x0, z = z0; { const l = Math.hypot(qx - x0, qz - z0); for (let q = 0; q < 40 && Math.abs(x - hrX(-143.5, z)) < 47; q++) { x -= (qx - x0) / l * 2; z -= (qz - z0) / l * 2; } } /* clear of the tracks */
     const L = Math.hypot(qx - x, qz - z), yaw = Math.atan2(-(qx - x) / L, -(qz - z) / L), c = Math.cos(yaw), s = Math.sin(yaw), at = (u, v) => [x + u * c + v * s, z - u * s + v * c]; i++; if (solid(x, z, 4) || rtDist(x, z) < 30) continue;
     const box = (gw, gh, gd, m, u, y, v) => { const [px, pz] = at(u, v); return hgMesh(new THREE.BoxGeometry(gw, gh, gd), m, px, y, pz, { ry: yaw }); };
-    box(w + 5, 1.7, 7, conc, 0, 5.35, -3.5); for (const e of [-1, 1]) { box(2.5, 4.6, 7, conc, e * (w / 2 + 1.25), 2.3, -3.5); box(0.5, 1.3, 26, conc, e * (w / 2 + 0.5), 0.65, 13); } box(w, 4.5, 0.3, dark, 0, 2.25, -5); box(w, 0.06, 5, dark, 0, 0.12, -2.6); for (const e of [-1, 1]) box(0.14, 1, 7, rail, e * (w / 2 + 2.3), 6.7, -3.5);
-    const g = new THREE.PlaneGeometry(w, w / 8), uv = g.attributes.uv; for (let q = 0; q < 4; q++) uv.setY(q, uv.getY(q) * 0.5 + (k ? 0 : 0.5)); { const [px, pz] = at(0, 0.06); hgMesh(g, sm, px, 5.3, pz, { ry: yaw, cast: false }); } const r = w / 2 + 2; addCollider(x - r, 0, z - r, x + r, 6, z + r, {}); }
+/* down between its walls: 40 m of ramp from the level of the street to 5 m under the tracks, a parapet round the hole, the height board over the mouth */
+    const LR = 40, DP = 5, hw = w / 2 + 0.6, sl = Math.atan2(DP, LR); if (hole > 3) continue; RDH.a.value[hole].set(x, z, c, s); RDH.b.value[hole].set(hw, LR, 0, 0); hole++;
+    const slab = (gw, gl, m, u, y, v) => { const [px, pz] = at(u, v), q = new THREE.Mesh(m === asphM ? hgBoxUV(gw, 0.1, gl, 6, 6) : new THREE.BoxGeometry(gw, 0.1, gl), m); q.position.set(px, y, pz); q.rotation.order = 'YXZ'; q.rotation.y = yaw; q.rotation.x = -sl; q.receiveShadow = true; G.staticRoot.add(q); };
+    slab(hw * 2, Math.hypot(LR, DP), asphM, 0, -DP / 2 - 0.02, LR / 2); for (const e of [-0.12, 0.12]) slab(0.1, Math.hypot(LR, DP), hgMat('rdYs', { color: 0xd8b040, rough: 0.6 }), e, -DP / 2 + 0.05, LR / 2);
+    for (const e of [-1, 1]) { box(0.5, DP + 1.15, LR + 0.4, conc, e * (hw + 0.22), (0.95 - DP - 0.2) / 2, LR / 2); box(0.62, 0.14, LR + 0.6, conc, e * (hw + 0.22), 1.0, LR / 2); for (let v = 3; v < LR; v += 6) box(0.06, 0.55, 0.06, rail, e * (hw + 0.22), 1.3, v); box(0.06, 0.06, LR, rail, e * (hw + 0.22), 1.58, LR / 2); box(0.4, DP + 0.4, 16, conc, e * (hw + 0.2), -DP / 2 - 0.1, -8); }
+    box(hw * 2 + 1.4, 1.5, 1.0, conc, 0, 0.35, -0.5); box(hw * 2 + 1.4, 0.3, 16, conc, 0, -0.35, -8.4); box(hw * 2, 0.1, 16, asphM, 0, -DP - 0.02, -8); box(hw * 2 + 0.6, DP + 0.4, 0.3, dark, 0, -DP / 2, -15.8); for (const e of [-1, 1]) box(0.5, 0.12, 9, hgMat('rdLampU', { color: 0xf0e0b0, emissive: 0xffd890, ei: 0.8 }), e * (hw - 0.6), -0.62, -7);
+    const g = new THREE.PlaneGeometry(w * 0.86, w * 0.86 / 9), uv = g.attributes.uv; for (let q = 0; q < 4; q++) uv.setY(q, uv.getY(q) * 0.5 + (k ? 0 : 0.5)); { const [px, pz] = at(0, 0.03); hgMesh(g, sm, px, 0.36, pz, { ry: yaw, cast: false }); } for (let v = 2; v < LR; v += 5) { const [px, pz] = at(0, v), r = hw + 0.5; addCollider(px - r, 0, pz - r, px + r, 1.6, pz + r, {}); }
+  }
 }
 /* the green direction boards over the avenue, one before each big crossing for either way */
 function rdSigns() {

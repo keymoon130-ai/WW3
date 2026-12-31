@@ -35,7 +35,8 @@ function gwStation(o = {}) {
     const rail = (p, q) => { B.color(0x9aa0a2).bar(p, q, 0.05, 0.05); for (let i = 0; i <= 5; i++) { const a = p.clone().lerp(q, i / 5); B.bar(a.clone().add(v3(0, -0.85, 0)), a, 0.035, 0.035); } }; if (ax === 'z') for (const x of [x0 + 0.12, x1 - 0.12]) rail(v3(x, ya + 0.9, z0), v3(x, yb + 0.9, z1)); else { for (const z of [z0 + 0.12, z1 - 0.12]) rail(v3(x0, ya + 0.9, z), v3(x1, yb + 0.9, z)); } };
   stair(-2, 2, -11.5, 0, A, 0, 'z', { open: true }); stair(-100, -96, -71.5, -60, 0, A, 'z', { open: true }); stair(-27, -16, -31, -25, PL, A, 'x'); stair(-92, -81, -31, -25, A, PL, 'x');
   /* where the open stairs pass under the street: the ceiling at their foot */
-  bx(-2.4, 2.4, CA, -0.05, -11.8, -8.2, cl); bx(-100.4, -95.6, CA, -0.05, -63.3, -59.7, cl);
+  /* (user, 2026-12-31: the board over the mouth hung lower than our heads) it rises with the steps: 2.7 m clear over every one of them */
+  for (const [x0, x1, z, k] of [[-2.4, 2.4, -11.8, 1], [-100.4, -95.6, -59.7, -1]]) { const a = z + k * 1.4, b = z + k * 3.6, y1 = -1.55, L = Math.hypot(2.2, y1 - CA); bx(x0, x1, CA, -0.05, z, a, cl); bx(x0, x1, y1, -0.05, b - k * 0.2, b, cl); put(hgBoxUV(x1 - x0, 0.14, L + 0.1, 2, 2), cl, (x0 + x1) / 2, (CA + y1) / 2 + 0.08, (a + b) / 2, -k * Math.atan2(y1 - CA, 2.2), 0, 0); }
   /* ---- the ticket hall ---- */
   const floor = (x0, x1, z0, z1, y) => bx(x0, x1, y - 0.5, y, z0, z1, fl, 2.4, 2.4), ceil = (x0, x1, z0, z1, y) => bx(x0, x1, y, y + 0.4, z0, z1, cl, 2, 2);
   floor(-16, 7, -34, -11.5, A); ceil(-16.4, 7.4, -34.4, -11.5, CA); wall(7, 7.4, -34, -11.5, A, CA); wall(-16, 7, -34.4, -34, A, CA); wall(-16.4, -16, -34, -31.35, A, CA); wall(-16.4, -16, -24.65, -11.5, A, CA); wall(-16, -2.35, -11.5, -11.1, A, CA); wall(2.35, 7, -11.5, -11.1, A, CA);
