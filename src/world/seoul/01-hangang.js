@@ -244,7 +244,7 @@ function hgRiver() {
   { const nt = canvasTex(256, 256, (g, w, h) => { g.fillStyle = 'rgb(128,128,255)'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const v = randi(110, 150); g.fillStyle = `rgba(${v},${randi(110, 150)},255,.5)`; g.fillRect(rand(0, w), rand(0, h), rand(6, 26), rand(1, 3)); } }, false);
     nt.repeat.set(60, 30); wm.normalMap = nt; wm.normalScale.set(0.35, 0.35); G.waterNormal = nt; }
   const wp = new THREE.Mesh(new THREE.PlaneGeometry(5000, 905), wm); wp.rotation.x = -Math.PI / 2; wp.position.set(0, HG.water - 0.2, -450); wp.receiveShadow = true; G.world.add(wp);
-  G.updaters.push((dt) => { if (G.waterNormal) G.waterNormal.offset.x += dt * 0.004; });
+  G.waterMat = wm; G.updaters.push((dt) => { if (G.waterNormal) G.waterNormal.offset.x += dt * 0.004; });
   const conc = hgMat('bank', { color: 0xa09e98, map: 'concrete', rough: 0.95 }), grass = hgMat('grassP', { color: 0x9aa070, map: 'grass', rough: 1 }), asph = hgMat('asph', { color: 0xffffff, map: 'asphalt', rough: 0.92 });
   const riprap = hgMat('riprap', { color: 0x8a867c, map: 'concrete', rough: 1 }), bike = hgMat('bike', { color: 0xa0584a, rough: 0.95 });
   // 노량진 / 용산 city ground
@@ -371,3 +371,22 @@ function hrOff(z) { if (z >= 0) return 0; if (!HRT) hrBuild(); const f = Math.mi
 function hrYaw(z) { return Math.atan(-(hrOff(z - 1) - hrOff(z))); }
 /* x of a line laid at x0 on the river alignment, carried round the bends at its true spacing */
 function hrX(x0, z) { return -143.5 + hrOff(z) + (x0 + 143.5) / Math.cos(hrYaw(z)); }
+/* the river in a wind (「북쪽으로」): steep short waves crossing one another, their backs dark, the light broken on their faces, foam where they topple. Worked
+   out from the place on the water, so it stays sharp at ten metres and melts into the flat river beyond a few hundred */
+function hgRough() {
+  const m = G.waterMat; if (!m) return; const T = { value: 0 }, tok = G.token; m.roughness = 0.26; m.color.set(0x33413f);
+  shaderPatch(m, (s) => { s.uniforms.rvT = T; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRv;').replace('#include <project_vertex>', '#include <project_vertex>\nvRv = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vRv; uniform float rvT;
+      float rvH(vec2 p){ p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y * 3.7); }
+      vec3 rvN(vec2 p){ vec2 i = floor(p), f = fract(p), u = f*f*(3.-2.*f), d = 6.*f*(1.-f); float a = rvH(i), b = rvH(i+vec2(1,0)), c = rvH(i+vec2(0,1)), e = rvH(i+vec2(1,1)); return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+e)*u.x*u.y, d.x*((b-a)+(a-b-c+e)*u.y), d.y*((c-a)+(a-b-c+e)*u.x)); }
+      vec3 rvW(vec2 p, float px){ vec3 r = vec3(0.); mat2 R = mat2(0.8, -0.6, 0.6, 0.8); float k = 0.105, a = 1.0; mat2 M = mat2(1.); vec2 q = p;
+        for (int i = 0; i < 6; i++) { float w = clamp(1.6 - px * k * 2.2, 0., 1.); vec2 g = q * k * vec2(1., 0.55) + vec2(rvT * (0.34 + float(i) * 0.13), rvT * 0.1); vec3 n = rvN(g); float cr = 1. - abs(n.x * 2. - 1.); vec2 dn = -sign(n.x * 2. - 1.) * 2. * n.yz * k * vec2(1., 0.55); r.x += a * cr * cr * w; r.yz += a * 2. * cr * (dn * M) * w; q = R * q; M = M * R; k *= 2.03; a *= 0.47; } return r; }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float rvP = length(fwidth(vRv.xz)); vec3 rv = rvW(vRv.xz, rvP); float rvF = smoothstep(1.02, 1.42, rv.x) * smoothstep(0.42, 0.8, rvN(vRv.xz * 1.7 + rvT * 0.3).x) * (1. - smoothstep(0.4, 1.4, rvP));
+      diffuseColor.rgb = mix(diffuseColor.rgb * (0.55 + 0.6 * rv.x), vec3(0.72, 0.76, 0.76), rvF * 0.8);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.9, rvF);')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(-rv.y, 0., -rv.z, 0.)).xyz * 1.15);'); }, 'rough');
+  G.updaters.push((dt) => { if (G.token !== tok) return true; T.value += dt; });
+}
+

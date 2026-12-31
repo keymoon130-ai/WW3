@@ -126,90 +126,29 @@ function m11Roof(tag, pts, marked) { for (const [x0, z] of pts) { const x = RX(x
 /* ========== MISSION 11 「북쪽으로」 ========== */
 defMission({
   id: 'm10', act: '3막 · 반격', num: '미션 10', title: '북쪽으로',
-  dateText: '2032년 3월 28일 06:30', dateShort: '2032.03.28', place: '서울 · 노량진역 → 한강대교 → 서울역 → 광화문', placeShort: '서울 탈환', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
-  env: { sky: [0x7b8ea4, 0xc0bcb0, 0xd0c4b0], glow: 0xffd2a0, glowDir: [0.7, 0.12, 0.3], fog: 0xbcbab4, fogD: 0.0011, hemi: [0xd4dae2, 0x5a5650, 0.95], sun: [0xfff0dc, 1.35], sunDir: [0.75, 0.55, 0.35], exposure: 1.0, viewDist: 900, battle: 0.5, flashes: 0.08, windSnd: 0.25 },
+  dateText: '2032년 3월 21일 06:30', dateShort: '2032.03.21', place: '서울 · 한강 → 서울역 → 서울광장 → 광화문', placeShort: '서울 탈환', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
+  env: { sky: [0x94a4b6, 0xf2ebde, 0xf6ead4], glow: 0xffd2a0, glowDir: [0.7, 0.12, 0.3], fog: 0x96918a, fogD: 0.0021, hemi: [0xd0d6de, 0x5a5650, 0.92], sun: [0xffeedb, 1.15], sunDir: [0.75, 0.55, 0.35], exposure: 1.0, viewDist: 900, battle: 0.5, flashes: 0.08, windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
   bounds: [-3600, -7400, 1400, 600],
-  build(S) { k2Ready(); k8Ready(); hgCity({ stationDown: true, gate: 'charred', nyDown: true, sejong: 'charred' }); fixedDice('railtown', m10RailTown); fixedDice('westroofs', m10WestRoofs); fixedDice('fill', () => m10Fill()); G.m10F = fixedDice('gwfront', m10Gwanghwamun); G.m10Sh = fixedDice('shelter', m10Shelter); },
+  warm(W) { W.obj(makeBlackHawkMesh('rok', 'crew')); },
+  build(S) { k2Ready(); k8Ready(); hgCity({ stationDown: true, gate: 'charred', nyDown: true, sejong: 'charred' }); fixedDice('railtown', m10RailTown); fixedDice('westroofs', m10WestRoofs); fixedDice('fill', () => m10Fill()); G.m10F = fixedDice('gwfront', m10Gwanghwamun); G.m10Q = fixedDice('sejongro', m10SjBuild); { const D = G.m10Sh = fixedDice('station', () => gwStation({ state: 'held' })); fixedDice('live', () => gwLive(D)); m10PlugBuild(D); } hgRough(); fixedDice('plazawar', () => gwPlazaWar('held')); foleyLoad(); musicLoad('combat-high.mp3'); },
   phases: [
     /* the ride: 노량진역 → 한강대교 → 한강대로 → 서울역 → 숭례문 → 시청 → 광화문, then down onto the plaza */
-    { name: '노량진 → 한강대교 (처음부터)',
+    { name: '한강 도하 (처음부터)',
       /* checkpoints inside the flight, for the admin panel (F3): reached by playing the flight forward unseen */
       jumps: [{ name: '노들섬', obj: '노들섬' }, { name: '한강대교 북단', obj: '북단 교차로' }, { name: '한강대로 옥상', obj: '옥상 기관총' }, { name: '용산역 앞', obj: '용산역 앞' },
-        { name: '경부선 이탈', obj: '경부선 선로변' }, { name: '서울역 합류', obj: '서울역에서 본대와' }, { name: '숭례문', obj: '숭례문' }, { name: '광화문 착륙', obj: '광화문 착륙' }],
+        { name: '경부선 이탈', obj: '경부선 선로변' }, { name: '서울역 합류', obj: '서울역에서 본대와' }, { name: '숭례문', obj: '숭례문' }, { name: '서울광장 착륙', obj: '서울광장 착륙' }],
       setup(S) { S.player(-30, 420, 0); },
       async run(S) {
-        G.menMul = 3.4; /* 2026-12-17 user "적 보병도 좀 적어": 2.4 -> 3.4; they never hit us up here (G.rideMiss) */ // their infantry is everywhere (more of them since the column can be lost to them)
+        G.menMul = 4.3; /* 2026-12-31: a far thicker field of targets all the way to 서울역; they never hit us up here (G.rideMiss) */
         m10RadioNet(S); m10Retakes(S); m10CAS(S);
         await m10Flight(S);
-        G.menMul = 1; G.hitMul = 1;
-        const T = RT.total, F = G.m10F;
-        followMode(S, ['park', 'han', 'lee']);
-        const D = G.m10Sh; D.activate();
-        await S.radio('박도현 중위', '광화문역에 시민들이 숨어 있다. 6주 동안 저 밑에서 버텼어. 우리가 연다.', { dur: 3.6 });
-        // the street door
-        await S.reach(D.door1Pos, 4, '광화문역 대피소로');
-        await S.use(D.door1Pos, '방폭문 열기');
-        { const d = D.door1, y0 = d.position.y; SFX.metal(D.door1Pos); removeCollider(d.userData.col); const h = 3.2 - 0.3; await S.tween(2.6, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = 3.2 - h * s / 2; }); }
-        await S.say('한지운 하사', '내려간다. 발밑 조심해.', { dur: 2 });
-        await S.reach(D.landing, 2.5, '계단 아래로');
-        await S.reach(D.stairFoot, 2.5, '계단 아래로');
-        await S.reach(D.door2Pos, 3, '대피소 방폭문으로');
-        S.sayBg('리선우 병장', '안에서… 아이 우는 소리 들립니다.', { dur: 2.6 });
-        await S.use(D.door2Pos, '대피소 방폭문 열기');
-        // the hall: a moment of nothing, then they see the uniforms
-        { const d = D.door2, y0 = d.position.y; SFX.metal(D.door2Pos); removeCollider(d.userData.col); const top = y0 + 1.7; await S.tween(2.4, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = top - 3.4 * s / 2; }); }
-        await S.say('박도현 중위', '대한민국 국군입니다! 서울… 되찾았습니다!', { dur: 2.8 });
-        await S.wait(0.6);
-        SFX.cheer(D.door2Pos, 5); S.later(1.5, () => SFX.cheer(D.door2Pos, 5));
-        for (const o of D.people) { o.cheer = 0.001; o.face = Math.atan2(-(D.ex - o.p.x), -(D.h0 - o.p.z)); }
-        S.sayBg('시민', '국군이다… 국군이 왔어!', { dur: 2.4 }); S.later(2.2, () => S.sayBg('시민', '살았다… 살았어!', { dur: 2.2 }));
-        // then they run: out through the passage, up both flights, out of the kiosk and onto the plaza
-        { const route = [v3(D.ex, 0, D.c1 - 0.5), v3(D.ex, 0, D.c0 - 1.5), v3(D.stairFoot.x, 0, D.stairFoot.z), v3(D.landing.x, 0, D.landing.z), v3(D.stairTop.x, 0, D.stairTop.z), v3(D.ex, 0, D.ez + 7)];
-          const out = rtAt(RT.V[4] + 690 + 150, -48);
-          // they leave in order — nearest the door first — in three files across the stair, a pace apart, all at the same pace
-          const order = [...D.people].sort((a, b) => b.p.z - a.p.z);
-          // a queue, not a scrum: nobody walks into the back of the person in front — they wait until there is a pace of room
-          const Q = []; G.updaters.push(() => { if (G.mode !== 'play') return true; let any = false;
-            Q.forEach((a, ia) => { if (!a.alive || !a.goTo || a.m10Out) return; any = true; const dx = a.goTo.x - a.pos.x, dz = a.goTo.z - a.pos.z, dl = Math.hypot(dx, dz) || 1; let wait = false;
-              for (let ib = 0; ib < ia; ib++) { const b = Q[ib]; if (!b.alive) continue; /* only those who left before you: no two people ever wait on each other */ const rx = b.pos.x - a.pos.x, rz = b.pos.z - a.pos.z, d = Math.hypot(rx, rz); if (d > 1.15 || Math.abs(b.pos.y - a.pos.y) > 1.1) continue; if ((rx * dx + rz * dz) / dl > d * 0.35) { wait = true; break; } }
-              a.o.speed = wait ? 0.01 : 3.6; if (wait) a.stuck = 0; });
-            if (!any && Q.length >= D.people.length) return true; });
-          order.forEach((o, i) => S.later(2.2 + i * 0.42, () => { o.done = true; const p = o.m.root.position; G.world.remove(o.m.root); const lane = ((i % 3) - 1) * 1.25;
-            const a = civ(p.x, p.z, { goTo: [route[0].x + lane, route[0].z], speed: 3.6, y: D.FL }); a.yaw = o.m.root.rotation.y; Q.push(a); let k = 0;
-            S.every(0.2, () => { if (!a.alive) return true; if (a.goTo && Math.hypot(a.goTo.x - a.pos.x, a.goTo.z - a.pos.z) > 1.0) return; k++; if (k < route.length) a.goTo = route[k].clone().add(v3(lane, 0, 0)); else { const c = G.m10Pole, q = c ? c.clone().add(v3(rand(-14, 14), 0, rand(6, 22))) : v3(out.x + rand(-18, 18), 0, out.z + rand(-18, 18)); a.goTo = q; a.o.speed = rand(1.6, 2.6); a.m10Out = true; return true; } }); })); }
-        await S.wait(3);
-        await S.say('한지운 하사', '천천히! 다 같이 나갈 수 있습니다!', { dur: 2.4 });
-        await S.say('한지운 하사', '소대장님, 통로 옆 기념관에 태극기가 그대로 있답니다. 역무원들이 점령 내내 숨겨 놨다고.', { dur: 3.8 });
-        await S.say('박도현 중위', '서한준. 네가 가져와.', { dur: 2.2 });
-        await S.reach(D.casePos, 2.5, '광화문역 기념관에서 태극기 꺼내기');
-        await S.use(D.casePos, '태극기 꺼내기'); D.caseFlag.visible = false; SFX.ui(); toast('태극기를 들었다');
-        await S.say('박도현 중위', '광화문 앞 게양대다. 네 손으로 올려.', { dur: 2.6 });
-        // people follow him up the plaza and gather round the pole
-        G.m10Pole = F.poleBase; for (const a of G.actors) if (a.alive && a.team === 'civ' && a.pos.y > -1 && a.m10Out) { const q = F.poleBase.clone().add(v3(rand(-14, 14), 0, rand(6, 22))); a.goTo = q; a.o.speed = rand(1.2, 1.8); } // those still on the stairs come straight on to the pole when they surface
-        await S.reach(F.poleBase, 3, '광화문 앞 국기게양대로');
-        await S.use(v3(F.poleBase.x, 1.4, F.poleBase.z), '태극기 매달기');
-        F.flag.visible = true; SFX.ui(); S.music('sad');
-        for (const k of ['park', 'han', 'lee']) { const a = S.sq[k]; if (a) { a.follow = null; a.goal = F.poleBase.clone().add(v3(rand(-5, 5), 0, rand(3, 6))); } }
-        // hold F: hand over hand, the flag climbs
-        S.obj('F를 누르고 있으면 태극기가 올라갑니다'); S.hint('<kbd>F</kbd> 를 누르고 있으세요 — 태극기 게양', 8);
-        { const top = 0.6 + F.poleH - 1.0; await S.until(() => { if (K.KeyF || G.testMode) { F.flag.position.y = Math.min(top, F.flag.position.y + 1.25 / 30); if (rnd() < 0.08) SFX.click(); } return F.flag.position.y >= top; }); }
-        S.obj('');
-        await S.cut(async () => {
-          const f = F.poleBase, cA = rtAt(T - 140, -40); await S.cam(v3(cA.x, 1.8, cA.z), v3(f.x, 9, f.z), 0); S.camFov(52);
-          await S.cam(v3(cA.x, 1.6, cA.z).lerp(v3(f.x, 1.6, f.z), 0.4), v3(f.x, 13, f.z), 6);
-          await S.say('서한준', '…올라갔습니다.', { dur: 2.2 });
-          await S.say('리선우 병장', '어머니도 어디선가 이 깃발 보고 계실 겁니다.', { dur: 3 });
-          await S.say('한지운 하사', '서한준. 약속 기억하지? 작전 끝나면 노량진부터 간다. 분대 전원.', { dur: 3.4 });
-          await S.say('서한준', '…예, 하사님.', { dur: 2 });
-          await S.say('리선우 병장', '소대장님, 드론에 잡혔습니다. 볼코프 부대, 북쪽으로 빠지고 있습니다.', { dur: 3.5 });
-          await S.say('박도현 중위', '어디로?', { dur: 1.4 });
-          await S.say('리선우 병장', '…평양입니다. 대동강에 방어선을 치고 있습니다.', { dur: 3 });
-          await S.say('박도현 중위', '평양부터 되찾는다. 그다음이 두만강이다.', { dur: 3.2 });
-          await S.fade(1, 2.5);
-        });
+        G.menMul = 1; G.hitMul = 1; G.viewAir = null; S.view({ fogD: 0.0034 }, 4); musicGain(0.3, 3);
       },
     },
+    { name: '세종대로', setup(S) { m10FootStart(S, 'square'); }, async run(S) { G.menMul = 1; await m10Sejong(S); } },
+    { name: '광화문역', setup(S) { m10FootStart(S, 'station'); }, async run(S) { await m10Under(S); } },
+    { name: '광화문 광장', setup(S) { m10FootStart(S, 'plaza'); }, async run(S) { await m10Plaza(S); } },
   ],
 });
 

@@ -24,7 +24,7 @@ function newWorld() {
   G.staticRoot = new THREE.Group(); G.world.add(G.staticRoot);
   cgReset();
   renderer.shadowMap.autoUpdate = true; /* a mission left in mid-room (잠룡) must not leave the next one with frozen shadows */
-  Object.assign(G, { keepIn: null, samT: null, colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, noWade: false, botLow: false, pyGun: null, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
+  Object.assign(G, { afterFuse: null, keepIn: null, samT: null, colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, noWade: false, botLow: false, pyGun: null, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
   clearParticles();
 }
 
@@ -107,7 +107,7 @@ function mergeStatic() {
   const groups = new Map();
   G.staticRoot.updateMatrixWorld(true);
   G.staticRoot.traverse((o) => {
-    if (!o.isMesh) return;
+    if (!o.isMesh) return; if (o.material.vertexColors) { (G.keepMesh ||= []).push(o); return; } /* its colours are its own: kept whole */
     const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : '');
     if (!groups.has(key)) groups.set(key, { mat: o.material, cast: o.castShadow, rec: o.receiveShadow, geos: [] });
     let poly = null; { const e = o.matrixWorld.elements, sy = Math.atan2(e[8], e[0]); if (Math.abs(Math.sin(2 * sy)) > 0.05) { /* turned off the axes: its upright box would reach well out past its walls (a 34 deg block on 세종대로 into the road), so the height map keeps its real footprint */
@@ -119,6 +119,7 @@ function mergeStatic() {
       if (b.max.y - gy > 5 && b.max.x - b.min.x < 150 && b.max.z - b.min.z < 150 && !o.material.transparent) (G.skyStatic ||= []).push(poly ? [b.min.x, b.max.x, b.min.z, b.max.z, b.max.y, poly] : [b.min.x, b.max.x, b.min.z, b.max.z, b.max.y]); }
     o.geometry.dispose();
   });
+  for (const o of G.keepMesh || []) { G.world.attach(o); o.userData.stat = true; o.matrixAutoUpdate = false; o.updateMatrix(); } G.keepMesh = null;
   G.world.remove(G.staticRoot);
   for (const grp of groups.values()) {
     let n = 0; for (const g of grp.geos) n += g.attributes.position.count;

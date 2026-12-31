@@ -127,7 +127,7 @@ function hgGateBase(g, w, d, h, arches) {
   return b;
 }
 /* ---------- 숭례문: on its island in the middle of the junction, facing south, its short stretches of wall curling forward ---------- */
-function hgSungnyemun() {
+function hgSungnyemun(state) {
   // from the aerial photo (≈1.1 m/px): 세종대로 comes up from 서울역 past the WEST side of the gate's park and swings into the junction
   // north of it; a one-way road runs up the EAST side; 남대문로 leaves the junction eastward. The park is a long lens, gate in its upper third.
   rtInit(); const V3 = RT.V[3], S0 = V3 - 115; const c = rtAt(S0, 71), Yr = c.yaw; const FY = 34 * Math.PI / 180; // local -z = true north (the photo's)
@@ -154,8 +154,8 @@ function hgSungnyemun() {
     const fr = new THREE.Mesh(new THREE.BoxGeometry(36, 0.1, 8), walkM); fr.position.set(0, 0.42, 13); g.add(fr); }
   // the gate: base 30 x 20 m, 8.5 m high, one arch; the pavilion on top
   const gate = new THREE.Group(); gate.position.set(0, 0.3, 0); g.add(gate);
-  hgGateBase(gate, 30, 20, 8.5, [[0, 5.6, 7.2]]);
-  hgPavilion(gate, 8.5, { w1: 22, d1: 10.5, h1: 5.2, w2: 18, d2: 7, h2: 4.4, rh1: 3.0, rh2: 5.6, gap: 1.6 });
+  kgBase(gate, 34, 18, 8.5, [[0, 5.4, 6.6]], 2.2);
+  kgPavilion(gate, 8.5, { w1: 21, d1: 9.4, h1: 4.4, w2: 19, d2: 7.6, h2: 3.6, rh1: 2.9, rh2: 5.0, gap: 2.0, bays: [5, 2], sign: { v: true, t: '崇禮門' }, fire: state === 'charred' ? 0.85 : state === 'burn' ? 0.4 : 0 });
   // the restored walls: straight runs from the ends of the base, the east one turning south along 세종대로, both stepping down to nothing
   { hgKTex(); const t = HGT.kStone.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.4, 0.7); const wm = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }), rim = hgMat('kRim', { color: 0xd8d0c0, rough: 0.8 });
     const run = (pts, h0, h1) => { let L = 0; const seg = []; for (let k = 0; k < pts.length - 1; k++) { const [ax, az] = pts[k], [bx, bz] = pts[k + 1]; seg.push([ax, az, bx, bz, Math.hypot(bx - ax, bz - az)]); L += seg[seg.length - 1][4]; }
@@ -223,7 +223,7 @@ function hgGwanghwamun() {
   rtInit(); const T = RT.total, Y = rtAt(T - 20).yaw; const at = (s, d) => rtAt(s, d);
   const tile = new THREE.MeshStandardMaterial({ roughness: 0.9, color: 0xd8d4cc }); tile.map = HGT.ssTile || ysTex('ssTile', 256, 256, (c, w, h) => { noiseFill(c, w, h, '#cfcbc3', 0.04, 500, 2); });
   // the plaza: 60 m wide, from 세종로 사거리 to the gate
-  const s0 = RT.V[4] + 690, s1 = T - 62; { const a = at((s0 + s1) / 2, -48); const p = new THREE.Mesh(hgBoxUV(60, 0.3, s1 - s0, 4, 4), tile); p.position.set(a.x, 0.15, a.z); p.rotation.y = Y; p.receiveShadow = true; G.staticRoot.add(p); }
+  const s0 = RT.V[4] + 690, s1 = T - 62; { const a = at((s0 + s1) / 2, -48); const pave = new THREE.MeshStandardMaterial({ roughness: 0.88, color: 0xb4aea4, map: ysTex('ghPave', 512, 512, (c, w, h) => { noiseFill(c, w, h, '#b9b3a8', 0.07, 5200, 2); for (let y = 0; y < 8; y++) for (let x = -1; x < 4; x++) { const X = (x + (y % 2) * 0.5) * 128, v = rnd(); c.fillStyle = v < 0.5 ? `rgba(70,62,52,${v * 0.36})` : `rgba(240,234,222,${(v - 0.5) * 0.3})`; c.fillRect(X, y * 64, 128, 64); c.fillStyle = 'rgba(52,46,40,.6)'; c.fillRect(X, y * 64, 2, 64); c.fillRect(X, y * 64, 128, 2); } for (let i = 0; i < 16; i++) { const x = rnd() * w, y = rnd() * h, r = 20 + rnd() * 60, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(48,42,34,.16)'); g.addColorStop(1, 'rgba(48,42,34,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); } }) }); const p = new THREE.Mesh(hgBoxUV(60, 0.3, s1 - s0, 5, 5), pave); p.position.set(a.x, 0.15, a.z); p.rotation.y = Y; p.receiveShadow = true; G.staticRoot.add(p); }
   // lawns, planted strips, the long water channel by the west edge
   { const lawn = hgLawnMat('ghLawn2'); for (const [a, b, d, w] of [[T - 200, T - 110, -40, 30], [T - 420, T - 340, -62, 12], [T - 520, T - 440, -62, 12]]) { const q = at((a + b) / 2, d); hgMesh(new THREE.BoxGeometry(w, 0.2, b - a), lawn, q.x, 0.4, q.z, { ry: Y, cast: false }); }
     const water = hgMat('ghWater', { color: 0x3a5a66, rough: 0.1, metal: 0.4 }); const a = at(s0 + 20, -75), b = at(s1 - 20, -75); hgBars([[a.x, 0.32, a.z, b.x, 0.32, b.z, 1.2, 0.05]], 1, water, { cast: false });
@@ -235,21 +235,18 @@ function hgGwanghwamun() {
   // 이순신: a tall stepped plinth, the admiral standing with his sword, the turtle ship before him; fountain jets either side
   { const g = grp(s0 + 35, -48, Y); // faces south down the avenue
     put(g, new THREE.BoxGeometry(9, 1.2, 9), stoneM, 0, 0.6, 0); put(g, new THREE.BoxGeometry(6.5, 2, 6.5), stoneM, 0, 2.2, 0); put(g, hgFrustum(4.4, 4.4, 3.4, 3.4, 9), stoneM, 0, 7.7, 0); put(g, new THREE.BoxGeometry(4, 0.6, 4), stoneM, 0, 12.5, 0);
-    put(g, hgFrustum(2.4, 1.8, 1.3, 1.0, 3.2), bronze, 0, 14.4, 0); put(g, new THREE.BoxGeometry(1.5, 1.8, 1.0), bronze, 0, 16.9, 0); put(g, new THREE.SphereGeometry(0.42, 12, 10), bronze, 0, 18.15, 0); put(g, new THREE.ConeGeometry(0.5, 0.5, 12), bronze, 0, 18.6, 0);
-    const sw = put(g, new THREE.CylinderGeometry(0.07, 0.07, 3, 6), bronze, 0.55, 15.6, -0.6); sw.rotation.z = 0.1;
+    gwStatueAdmiral(put, g, bronze);
     const ship = grp(s0 + 23, -48, Y); put(ship, new THREE.BoxGeometry(2.4, 1, 6), bronze, 0, 1.4, 0); put(ship, hgFrustum(2.2, 5, 1.2, 4, 0.9), bronze, 0, 2.3, 0); put(ship, new THREE.BoxGeometry(2.6, 0.8, 0.6), stoneM, 0, 0.4, 0); }
   // 세종대왕: seated in gold on a broad plinth, facing south
   { const g = grp(s0 + 222, -48, Y); put(g, new THREE.BoxGeometry(14, 1, 10), stoneM, 0, 0.5, 0); put(g, new THREE.BoxGeometry(10, 3.2, 7), stoneM, 0, 2.6, 0);
-    put(g, new THREE.BoxGeometry(3.6, 1.6, 3), gold, 0, 5, -0.3); put(g, hgFrustum(3.8, 3.4, 2.4, 1.8, 2.8), gold, 0, 7.2, -0.2); put(g, new THREE.BoxGeometry(3.4, 1.4, 1.8), gold, 0, 5.9, 1.3);
-    put(g, new THREE.SphereGeometry(0.75, 16, 12), gold, 0, 9.3, -0.1); put(g, new THREE.CylinderGeometry(0.62, 0.66, 0.6, 14), gold, 0, 10.0, -0.1); for (const e of [-1, 1]) put(g, new THREE.BoxGeometry(0.5, 0.4, 1.4), gold, e * 1.05, 6.9, 0.8);
-    put(g, new THREE.BoxGeometry(1.6, 0.2, 1.1), gold, 0.3, 6.9, 1.5); }
+    gwStatueKing(put, g, gold); }
   // 세종문화회관 to the west: its own build (10-sejong-hall.js, hgSejongHall), its state from hgCity
   { const b = (s, d, w, dd, h, kind, o) => { const p = at(s, d); hgBuildingR(p.x, p.z, w, dd, h, kind, o, Y); };
     b(T - 330, -115, 80, 30, 84, 'mid', { v: 4, tint: 0xd8d6d0 }); b(T - 200, -112, 60, 40, 30, 'mid', { v: 5, tint: 0xe0dcd4 }); b(s0 + 20, -112, 40, 30, 60, 'glass', { v: 3 });
     b(s0 + 10, 58, 46, 40, 92, 'mid', { v: 2, tint: 0x9a7a62 }); b(s0 + 260, 55, 40, 34, 46, 'mid', { v: 4, tint: 0xd0ccc4 }); b(s0 + 310, 55, 36, 30, 34, 'mid', { v: 6, tint: 0xe6e2da }); b(s0 + 120, 62, 60, 40, 80, 'glass', { v: 7 }); }
   // the gate: base 50 x 14 m with three arches, the pavilion over it; the palace wall each side; 흥례문 behind; the mountains
   { const gq = at(T - 15, 0); const g = new THREE.Group(); g.position.set(gq.x, 0, gq.z); g.rotation.y = Y; G.staticRoot.add(g); // local +z faces south down the plaza
-    hgGateBase(g, 50, 15, 9, [[-11, 4.8, 6.6], [0, 6, 7.6], [11, 4.8, 6.6]]); hgPavilion(g, 9, { w1: 30, d1: 11.5, h1: 5.6, w2: 26, d2: 8, h2: 4.6, rh1: 3.2, rh2: 6.4, gap: 1.8 });
+    kgBase(g, 50, 15, 9, [[-11, 4.8, 6.4], [0, 6, 7.4], [11, 4.8, 6.4]], 1.6); kgPavilion(g, 9, { w1: 30, d1: 9.6, h1: 5.0, w2: 27, d2: 7.6, h2: 4.0, rh1: 3.1, rh2: 5.8, gap: 2.0, bays: [3, 2], sign: { t: '光化門', bg: '#101010', fg: '#d8a840' } });
     const wall = hgMat('ghWall', { color: 0xf0e6d4, map: 'concrete', rough: 0.9 }), tileM = hgMat('kTileM', { color: 0x606366, rough: 0.8 });
     for (const e of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(280, 6, 2.4), wall); w.position.set(e * 165, 3, 0); w.castShadow = true; g.add(w); const cap = new THREE.Mesh(new THREE.BoxGeometry(280, 0.8, 3.6), tileM); cap.position.set(e * 165, 6.4, 0); g.add(cap); }
     // the stone terrace in front (월대) and the haetae on their plinths

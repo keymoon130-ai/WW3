@@ -168,7 +168,7 @@ missions/act3/m10a-roof.js
 missions/act3/m10a-lawn.js
 missions/act3/m10a-chase.js
 missions/act3/m10-plan.js
-missions/act3/m10-shelter.js
+missions/act3/m10-sejong.js
 missions/act3/m10-north.js
 missions/act3/m10-door.js
 missions/act3/m10b-world.js
@@ -199,6 +199,7 @@ world/ridges.js
 world/seoul/02-route.js
 world/seoul/02b-heights.js
 world/seoul/03-hangang-daero.js
+world/seoul/04b-gates.js
 world/seoul/04-landmarks.js
 world/seoul/05-city.js
 world/seoul/06-ride.js
@@ -208,6 +209,8 @@ world/seoul/08-smoke-63.js
 world/seoul/09-noryangjin.js
 world/seoul/10-sejong-hall.js
 world/seoul/11-yeouido-towers.js
+world/seoul/12-gwanghwamun-station.js
+world/seoul/13-plaza-war.js
 missions/act0/rv-revolution.js
 missions/act0/jk-takeover.js
 missions/act3/m9h-beach.js

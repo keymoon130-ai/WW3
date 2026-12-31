@@ -4182,7 +4182,7 @@ function flashLight(pos, color, peak, range, life) {
    change during play: three keys every program with it, so one lamp more rebuilds every material in view, and all that the loading screen
    made ready is worth nothing. They hang in the world dark from the start (reserveLamps, before the preload), and one is lent out here:
    it follows its host, and goes dark and back into the drawer when the host is gone. */
-const LAMPS = { al: 5, m2: 7, m7: 4, m4: 4, m5: 5, m9: 6, m9b: 1, m10a: 9, m10: 3, m10b: 6, m10c: 9, m11: 5 }; /* how many each mission borrows at once */
+const LAMPS = { al: 5, m2: 7, m7: 4, m4: 4, m5: 5, m9: 6, m9b: 1, m10a: 9, m10: 5, m10b: 6, m10c: 9, m11: 5 }; /* how many each mission borrows at once */
 function reserveLamps(n) { G.spareLamps = []; for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffffff, 0, 5, 2); l.position.y = 900; G.world.add(l); G.spareLamps.push(l); } }
 function hostLamp(host, color, I, dist, decay, x, y, z) {
   const L = G.spareLamps || (G.spareLamps = []), w = G.world, at = v3(x, y, z); let l = L.pop(); while (l && l.parent !== w) l = L.pop(); if (!l) { l = new THREE.PointLight(); w.add(l); if (G.mode === 'play' && !G.loading) console.warn('lamp not reserved', G.mission && G.mission.id); }
@@ -4454,7 +4454,7 @@ function newWorld() {
   G.staticRoot = new THREE.Group(); G.world.add(G.staticRoot);
   cgReset();
   renderer.shadowMap.autoUpdate = true; /* a mission left in mid-room (잠룡) must not leave the next one with frozen shadows */
-  Object.assign(G, { keepIn: null, samT: null, colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, noWade: false, botLow: false, pyGun: null, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
+  Object.assign(G, { afterFuse: null, keepIn: null, samT: null, colliders: [], dyn: [], covers: [], actors: [], vehicles: [], projs: [], props: [], emitters: [], updaters: [], interactables: [], groundAt: () => 0, waterY: -999, noWade: false, botLow: false, pyGun: null, objPos: null, m10FillGrid: null, m10FillBoxes: null, skyStatic: [] });
   clearParticles();
 }
 
@@ -4537,7 +4537,7 @@ function mergeStatic() {
   const groups = new Map();
   G.staticRoot.updateMatrixWorld(true);
   G.staticRoot.traverse((o) => {
-    if (!o.isMesh) return;
+    if (!o.isMesh) return; if (o.material.vertexColors) { (G.keepMesh ||= []).push(o); return; } /* its colours are its own: kept whole */
     const key = o.material.uuid + (o.castShadow ? 'c' : '') + (o.receiveShadow ? 'r' : '');
     if (!groups.has(key)) groups.set(key, { mat: o.material, cast: o.castShadow, rec: o.receiveShadow, geos: [] });
     let poly = null; { const e = o.matrixWorld.elements, sy = Math.atan2(e[8], e[0]); if (Math.abs(Math.sin(2 * sy)) > 0.05) { /* turned off the axes: its upright box would reach well out past its walls (a 34 deg block on 세종대로 into the road), so the height map keeps its real footprint */
@@ -4549,6 +4549,7 @@ function mergeStatic() {
       if (b.max.y - gy > 5 && b.max.x - b.min.x < 150 && b.max.z - b.min.z < 150 && !o.material.transparent) (G.skyStatic ||= []).push(poly ? [b.min.x, b.max.x, b.min.z, b.max.z, b.max.y, poly] : [b.min.x, b.max.x, b.min.z, b.max.z, b.max.y]); }
     o.geometry.dispose();
   });
+  for (const o of G.keepMesh || []) { G.world.attach(o); o.userData.stat = true; o.matrixAutoUpdate = false; o.updateMatrix(); } G.keepMesh = null;
   G.world.remove(G.staticRoot);
   for (const grp of groups.values()) {
     let n = 0; for (const g of grp.geos) n += g.attributes.position.count;
@@ -15475,6 +15476,7 @@ async function startMission(idx, phase = 0, keepSub = false, flow = false) {
   if (wkey !== 'A') { const W = m.worlds[wkey]; G.allyStyle = W.allyStyle || G.allyStyle; applyEnv(W.env || m.env); resetPlayer(W.loadout || m.loadout || {}); W.build(S); }
   else m.build(S);
   reserveLamps(LAMPS[m.id] || 0); mergeStatic(); bloodPools(); applyRealism(); if (m.fuse && !G.noFuse) { fuseStatic(); for (const o of G.world.children) if (o.isMesh && o.material.fuseTex) warmTex(o.material.fuseTex); }
+  for (const f of (G.afterFuse || []).splice(0)) f();
   flashlight.intensity = 0; scrFx(); SCR.hud = 0; eyesOff(); hud.white.style.opacity = 0;
   setObjective(''); hud.subs.innerHTML = ''; $('fade').style.transition = 'none'; $('fade').style.opacity = phase === 0 && m.card !== false ? 1 : 0;
   if (AU.wind) AU.wind.set((G.env.windSnd ?? 0.4) * 0.35);
@@ -29318,10 +29320,10 @@ function m10Gwanghwamun() {
   const put = (g, w, h, d, m, x, y, z) => { const me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); me.castShadow = me.receiveShadow = true; g.add(me); return me; };
   const solid = (g, w, h, d, x, z) => { const p = g.localToWorld(v3(x, 0, z)), c = Math.abs(Math.cos(Y)), s = Math.abs(Math.sin(Y)), hx = (w * c + d * s) / 2, hz = (w * s + d * c) / 2; addCollider(p.x - hx, 0, p.z - hz, p.x + hx, h + 0.3, p.z + hz, {}); };
   // the pole in front of the gate, its halyard waiting
-  { const q = at(T - 70, -36); F.poleBase /* 10 m further out than before: clear of the plaza's trees (nearest trunk ~12 m), so the flag flies free */ = v3(q.x, 0, q.z); F.poleH = 14;
+  { const q = at(T - 96, -46); F.poleBase /* on the open paving north of the long lawn, the gate filling the sky behind it */ = v3(q.x, 0, q.z); F.poleH = 14;
     addBox(q.x, 0, q.z, 1.6, 0.6, 1.6, mat('ghPoleB', { color: 0xc8c2b6, rough: 0.8 })); const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.13, F.poleH, 10), MT.metal()); pole.position.set(q.x, 0.6 + F.poleH / 2, q.z); pole.castShadow = true; G.world.add(pole);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), mat('ghGoldB', { color: 0xd8b040, metal: 0.7, rough: 0.3 })); ball.position.set(q.x, 0.6 + F.poleH + 0.1, q.z); G.world.add(ball);
-    const fg = new THREE.PlaneGeometry(2.7, 1.8, 14, 7); fg.translate(1.35, 0, 0); const fm = new THREE.MeshStandardMaterial({ map: canvasTex(270, 180, (c, w, h) => drawFlag(c, w, h, 'kr')), side: THREE.DoubleSide, roughness: 0.9 });
+    const fg = new THREE.PlaneGeometry(3.6, 2.4, 16, 8); fg.translate(1.8, 0, 0); const fm = new THREE.MeshStandardMaterial({ map: canvasTex(270, 180, (c, w, h) => drawFlag(c, w, h, 'kr')), side: THREE.DoubleSide, roughness: 0.9 });
     F.flag = new THREE.Mesh(fg, fm); F.flag.position.set(q.x + 0.1, 1.6, q.z); F.flag.visible = false; G.world.add(F.flag); const base = fg.attributes.position.array.slice();
     G.updaters.push(() => { if (!F.flag.visible) return; const a = fg.attributes.position, k = Math.min(1, (F.flag.position.y - 1.6) / 6); for (let i = 0; i < a.count; i++) { const bx = base[i * 3]; a.setZ(i, Math.sin(bx * 2.2 - G.time * 4.5) * (0.04 + 0.12 * k) * bx); a.setY(i, base[i * 3 + 1] - (1 - k) * 0.35 * bx * bx); } a.needsUpdate = true; fg.computeVertexNormals(); }); }
   return F;
@@ -29338,129 +29340,179 @@ addEventListener('keydown', (e) => {
 }, true);
 
 
-/* ========== 광화문역 대피소 (「북쪽으로」 finale) ==========
-   A 5호선 street entrance on the west side of the plaza, closed by a steel blast door. Behind it the stair drops in two flights to the
-   concourse 9 m down; along the passage, the station's small memorial room (기념관) with the flag in its case; at the end a second
-   blast door, and behind that the shelter hall where people have lived for six weeks — lying on blankets, sitting against the walls,
-   curled up, crying. When the last door opens they get up, cheer, and run for the stairs and the daylight.
-   The collision world is boxes on the world axes, so the whole thing is laid out on the axes too (the plaza runs at 34°; the entrance
-   kiosk sits square to the compass, as plenty of real ones do). Ground can't normally go below 0: activate() turns this footprint
-   into a deep pit (G.groundAt) under a walkable lid, with the stairwell left open; the lid and stairwell surfaces are cut out of the
-   plaza paving in the shader. */
-function m10Shelter() {
-  const E = rtAt(RT.V[4] + 795, -62), ex = E.x, ez = E.z, D = { ex, ez, FL: -9, CL: -4.6 };
-  const TOP = 0.3; // the plaza surface
-  const gran = mat('shGran', { color: 0x8a8680, rough: 0.8 }), wallM = mat('shWall', { color: 0x9a968c, map: 'concrete', rough: 0.9 }), floorM = mat('shFloor', { color: 0x6e6a62, map: 'concrete', rough: 0.95 });
-  const ceilM = mat('shCeil', { color: 0x5a5852, rough: 1 }), steel = mat('shSteel', { color: 0x4a5056, rough: 0.45, metal: 0.65 }), stepM = mat('shStep', { color: 0x7c786e, map: 'concrete', rough: 0.9 }), nose = mat('shNose', { color: 0xb89a30, rough: 0.6 });
-  const lamp = basicMat('shLamp', 0xf2ecd8), lampDim = basicMat('shLampDim', 0x8a8470), red = basicMat('shRed', 0xff3020), glass = mat('shGlass', { color: 0x9ab0b8, rough: 0.06, metal: 0.3, transparent: true, opacity: 0.35 });
-  const B = (x0, x1, y0, y1, z0, z1, m, o = {}) => { const me = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, y1 - y0, z1 - z0), m); me.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2); me.userData.shelter = true; me.castShadow = o.cast ?? true; me.receiveShadow = true; G.world.add(me);
-    if (o.col !== false) me.userData.col = addCollider(x0, y0, z0, x1, y1, z1, {}); return me; };
-  const X = (a) => ex + a, Z = (b) => ez + b; // local offsets: +x east, -z north (into the ground)
-  // ---- the street kiosk: granite walls on three sides, a glass canopy, the blast door across the open (south) side ----
-  B(X(-2.6), X(-2.2), 0, 3.3, Z(-5.2), Z(4.4), gran); B(X(2.2), X(2.6), 0, 3.3, Z(-5.2), Z(4.4), gran); B(X(-2.6), X(2.6), -0.8, 3.3, Z(-5.6), Z(-5.2), gran);
-  B(X(-2.8), X(2.8), 3.3, 3.45, Z(-5.8), Z(4.8), steel, { col: false }); B(X(-2.6), X(2.6), 3.45, 3.5, Z(-5.6), Z(4.6), glass, { col: false, cast: false });
-  D.door1 = B(X(-2.2), X(2.2), TOP, 3.2, Z(4.0), Z(4.25), steel); D.door1Pos = v3(X(0), 1.2, Z(5.4));
-  B(X(-2.3), X(2.3), 3.0, 3.42, Z(3.85), Z(4.45), steel, { col: false }); // the shutter's roll housing under the canopy
-  for (let i = 0; i < 5; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.05, 0.05), mat('shRib', { color: 0x3c4246, rough: 0.5, metal: 0.6 })); r.position.set(0, -1.25 + i * 0.6, 0.15); D.door1.add(r); } // the door's ribs, fixed to it
-  { const s = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.7), new THREE.MeshStandardMaterial({ map: canvasTex(256, 70, (c, w, h) => { c.fillStyle = '#8a3fa8'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.font = 'bold 40px sans-serif'; c.textAlign = 'center'; c.fillText('5  광화문역', w / 2, 48); }), emissive: 0xffffff, emissiveIntensity: 0.25 })); s.position.set(X(0), 3.85, Z(4.81)); G.world.add(s); }
-  { const s = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.0), new THREE.MeshStandardMaterial({ map: canvasTex(160, 100, (c, w, h) => { c.fillStyle = '#e8d020'; c.fillRect(0, 0, w, h); c.fillStyle = '#111'; c.font = 'bold 22px sans-serif'; c.textAlign = 'center'; c.fillText('민방위 대피소', w / 2, 40); c.font = '16px sans-serif'; c.fillText('CIVIL DEFENSE SHELTER', w / 2, 70); }) })); s.position.set(X(2.62), 2.2, Z(2)); s.rotation.y = Math.PI / 2; G.world.add(s); }
-  // ---- flight 1: under the kiosk, from the plaza down to a landing 4.5 m down; flight 2 on north to the concourse ----
-  const flight = (z0, y0, y1, n, x0, x1) => { const rise = (y0 - y1) / n; for (let i = 0; i < n; i++) { const za = z0 - (i + 1) * 0.3, h = y0 - (i + 1) * rise; B(x0, x1, D.FL - 0.5, h, za, za + 0.3, stepM, { cast: false }); B(x0, x1, h - 0.005, h + 0.01, za + 0.25, za + 0.3, nose, { col: false, cast: false }); } return z0 - n * 0.3; };
-  const LY = (TOP + D.FL) / 2, zL1 = flight(Z(3.9), TOP, LY, 27, X(-1.9), X(1.9)); /* every riser the same: 54 × 0.172 m in two flights of 27 */ D.stairTop = v3(X(0), TOP, Z(3.4));
-  B(X(-1.9), X(1.9), D.FL - 0.5, LY, zL1 - 2.2, zL1, floorM, { cast: false }); const zF2 = zL1 - 2.2; D.landing = v3(X(0), LY, zL1 - 1.1);
-  const zC = flight(zF2, LY, D.FL, 27, X(-1.9), X(1.9)); D.stairFoot = v3(X(0), D.FL, zC - 1);
-  // the stairwell's walls and ceiling, down into the ground (the plaza is above the ceiling from flight 2 on)
-  for (const s of [-1, 1]) B(X(s * 2.2) - 0.2, X(s * 2.2) + 0.2, D.FL - 0.5, 0, zC, Z(4.2), wallM, { cast: false });
-  B(X(-2.4), X(2.4), D.FL - 0.5, 0, Z(4.2), Z(4.6), wallM, { cast: false }); // under the door sill
-  B(X(-2.4), X(2.4), -0.6, 0.25, zC, zL1, ceilM, { col: false, cast: false });
-  for (let z = Z(-6); z > zC; z -= 4) B(X(-0.3), X(0.3), -0.64, -0.6, z - 1.2, z, lampDim, { col: false, cast: false });
-  // ---- the passage north to the shelter, 6 m wide, 4.4 m high; the memorial room opens off its east side ----
-  const c0 = zC, c1 = zC - 14; D.c0 = c0; D.c1 = c1;
-  B(X(-3), X(3), D.FL - 0.5, D.FL, c1, c0, floorM, { cast: false }); B(X(-3.2), X(3.2), D.CL, D.CL + 0.4, c1, c0 + 0.2, ceilM, { col: false, cast: false });
-  B(X(-3.4), X(-3), D.FL, D.CL, c1, c0, wallM); B(X(3), X(3.4), D.FL, D.CL, c0 - 4, c0, wallM); B(X(3), X(3.4), D.FL, D.CL, c1, c0 - 7.5, wallM);
-  B(X(-3.4), X(-1.9), D.FL, D.CL, c0 - 0.2, c0 + 0.2, wallM); B(X(1.9), X(3.4), D.FL, D.CL, c0 - 0.2, c0 + 0.2, wallM); // the head of the passage either side of the stair foot
-  for (let z = c0 - 2; z > c1; z -= 4) B(X(-0.25), X(0.25), D.CL - 0.05, D.CL, z - 1.4, z, rnd() < 0.3 ? lampDim : lamp, { col: false, cast: false });
-  B(X(-3), X(-2.98), D.FL + 1.8, D.FL + 2.6, c0 - 9, c0 - 5, new THREE.MeshStandardMaterial({ map: canvasTex(256, 64, (c, w, h) => { c.fillStyle = '#e8e6e0'; c.fillRect(0, 0, w, h); c.fillStyle = '#8a3fa8'; c.fillRect(0, 0, 10, h); c.fillStyle = '#222'; c.font = 'bold 26px sans-serif'; c.fillText('5호선 광화문역 · 대피소 →', 22, 42); }) }), { col: false });
-  // the memorial room: plaques, photos, and the case
-  { const m0 = c0 - 4, m1 = c0 - 7.5, r0 = X(3.4), r1 = X(10);
-    B(r0, r1, D.FL - 0.5, D.FL, m1 - 3, m0 + 3, floorM, { cast: false }); B(r0, r1 + 0.4, D.CL, D.CL + 0.4, m1 - 3.4, m0 + 3.4, ceilM, { col: false, cast: false });
-    B(r1, r1 + 0.4, D.FL, D.CL, m1 - 3, m0 + 3, wallM); B(r0, r1, D.FL, D.CL, m0 + 2.6, m0 + 3, wallM); B(r0, r1, D.FL, D.CL, m1 - 3, m1 - 2.6, wallM); B(X(3), r0, D.FL, D.CL, m0, m0 + 3, wallM); B(X(3), r0, D.FL, D.CL, m1 - 3, m1, wallM);
-    const label = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.6), new THREE.MeshStandardMaterial({ map: canvasTex(384, 58, (c, w, h) => { c.fillStyle = '#1b2a3a'; c.fillRect(0, 0, w, h); c.fillStyle = '#e8e4dc'; c.font = 'bold 34px sans-serif'; c.textAlign = 'center'; c.fillText('광화문역 기념관', w / 2, 42); }), emissive: 0xffffff, emissiveIntensity: 0.2 }));
-    label.position.set(r1 - 0.02, D.FL + 3.4, (m0 + m1) / 2); label.rotation.y = -Math.PI / 2; G.world.add(label);
-    for (let i = 0; i < 4; i++) { const ph = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.8), mat('shPhoto' + i, { color: [0x6a6258, 0x7a7268, 0x5a5650, 0x807a70][i], rough: 0.9 })); ph.position.set(r1 - 0.02, D.FL + 1.9, m1 - 2 + i * 1.6); ph.rotation.y = -Math.PI / 2; G.world.add(ph); }
-    B(r1 - 1.6, r1 - 0.6, D.FL, D.FL + 1.0, (m0 + m1) / 2 - 0.8, (m0 + m1) / 2 + 0.8, mat('shCase', { color: 0x3a3028, rough: 0.6 })); B(r1 - 1.55, r1 - 0.65, D.FL + 1.0, D.FL + 1.6, (m0 + m1) / 2 - 0.75, (m0 + m1) / 2 + 0.75, glass, { col: false });
-    D.caseFlag = B(r1 - 1.4, r1 - 0.8, D.FL + 1.02, D.FL + 1.14, (m0 + m1) / 2 - 0.45, (m0 + m1) / 2 + 0.45, new THREE.MeshStandardMaterial({ map: canvasTex(120, 80, (c, w, h) => drawFlag(c, w, h, 'kr')), roughness: 0.9 }), { col: false });
-    D.casePos = v3(r1 - 2.4, D.FL + 1.2, (m0 + m1) / 2);
-    for (let z = m1 - 2; z < m0 + 2; z += 2.5) B(X(6) - 0.2, X(6) + 0.2, D.CL - 0.05, D.CL, z, z + 1.4, lamp, { col: false, cast: false }); }
-  // ---- the second blast door and the shelter hall: 24 m across, 22 m deep, columns in two rows ----
-  const h0 = c1, h1 = c1 - 22; D.h0 = h0; D.h1 = h1;
-  D.door2 = B(X(-3), X(3), D.FL, D.FL + 3.4, h0 - 0.1, h0 + 0.25, steel); D.door2Pos = v3(X(0), D.FL + 1.2, h0 + 1.6);
-  B(X(-3.1), X(3.1), D.FL + 3.2, D.FL + 3.6, h0 - 0.15, h0 + 0.45, steel, { col: false }); // its roll housing
-  B(X(-3), X(3), D.FL + 3.4, D.CL, h0 - 0.1, h0 + 0.25, wallM);
-  for (let i = 0; i < 6; i++) { const r = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.05, 0.05), mat('shRib', { color: 0x3c4246, rough: 0.5, metal: 0.6 })); r.position.set(0, -1.28 + i * 0.5, 0.2); D.door2.add(r); }
-  B(X(-12), X(12), D.FL - 0.5, D.FL, h1, h0, floorM, { cast: false }); B(X(-12.4), X(12.4), D.CL, D.CL + 0.4, h1 - 0.4, h0 + 0.3, ceilM, { col: false, cast: false });
-  B(X(-12.4), X(-12), D.FL, D.CL, h1, h0, wallM); B(X(12), X(12.4), D.FL, D.CL, h1, h0, wallM); B(X(-12.4), X(12.4), D.FL, D.CL, h1 - 0.4, h1, wallM);
-  B(X(-12.4), X(-3), D.FL, D.CL, h0 - 0.1, h0 + 0.3, wallM); B(X(3), X(12.4), D.FL, D.CL, h0 - 0.1, h0 + 0.3, wallM);
-  for (const x of [-5, 5]) for (let z = h0 - 5; z > h1 + 2; z -= 6) B(X(x) - 0.4, X(x) + 0.4, D.FL, D.CL, z - 0.4, z + 0.4, mat('shCol', { color: 0xb4ae9e, rough: 0.8 }));
-  for (const x of [-8.5, 0, 8.5]) for (let z = h0 - 3; z > h1 + 1; z -= 5) B(X(x) - 0.2, X(x) + 0.2, D.CL - 0.05, D.CL, z - 1.4, z, rnd() < 0.4 ? lampDim : lamp, { col: false, cast: false });
-  for (const [x, z] of [[-11.8, h0 - 1], [11.8, h1 + 1]]) B(X(x) - 0.1, X(x) + 0.1, D.CL - 0.6, D.CL - 0.3, Z(0) + z - ez - 0.3, Z(0) + z - ez + 0.3, red, { col: false, cast: false });
-  // six weeks of living down here: blankets and mats, water, boxes, bags along the walls
-  const blanket = [0x6a3a3a, 0x3a4a6a, 0x5a5a3a, 0x7a6a50, 0x4a3a5a, 0x3a5a4a], spots = [];
-  for (let i = 0; i < 46; i++) { let x, z, k = 0; do { x = rand(-11, 11); z = rand(h1 + 1.5, h0 - 2.5); k++; } while (k < 20 && (Math.abs(x) < 1.6 || spots.some(([a, b]) => Math.hypot(a - x, b - z) < 1.6) || ([-5, 5].some((cx) => Math.abs(x - cx) < 1.1)))); spots.push([x, z]); }
-  D.spots = spots.map(([x, z]) => v3(X(x), D.FL, z));
-  for (const [x, z] of spots) { const b = new THREE.Mesh(new THREE.BoxGeometry(rand(1.0, 1.4), 0.04, rand(1.8, 2.2)), mat('shBl' + (Math.abs(Math.round(x * 7 + z)) % 6), { color: pick(blanket), rough: 1 })); b.position.set(X(x), D.FL + 0.03, z); b.rotation.y = rand(-0.4, 0.4); G.world.add(b); }
-  for (let i = 0; i < 30; i++) { const w = rnd() < 0.5, x = pick([-1, 1]) * rand(10.6, 11.6), z = rand(h1 + 1, h0 - 1); B(X(x) - 0.3, X(x) + 0.3, D.FL, D.FL + (w ? 0.35 : 0.5), z - 0.25, z + 0.25, w ? mat('shWater', { color: 0x8ab8d8, rough: 0.2, transparent: true, opacity: 0.8 }) : mat('shBox', { color: 0x9a8058, rough: 0.9 }), { col: false }); }
-  // ---- the people, posed: each a soldier-rig in civilian clothes, held in one of five postures ----
-  D.people = [];
-  for (const p of D.spots) { const kind = pick(['lie', 'lie', 'sit', 'sit', 'curl', 'cry', 'cry', 'kneel']); const m = makeSoldierMesh('rok', { civ: pick([0x6b3b33, 0x2f4a6b, 0x7a6a50, 0x3d5a45, 0x5a4a6a, 0x4a4a4a, 0x8a6a5a]), unarmed: true });
-    m.root.position.copy(p); m.root.rotation.y = rand(0, TAU); G.world.add(m.root); const o = { m, kind, ph: rand(0, TAU), p: p.clone() }; m7ShPose(o, 0); D.people.push(o); }
-  G.updaters.push((dt) => { if (!D.people.length || G.mode !== 'play') return; const near = P.pos.y < -1 || P.pos.distanceTo(D.people[0].p) < 30; for (const o of D.people) { if (o.done) continue; o.m.root.visible = near; if (near) m7ShPose(o, dt); } });
-  // the pit under the plaza: activate() makes it real for everything that walks
-  const pit = { x0: X(-12.6), x1: X(12.6), z0: Math.min(h1, Z(-5.6)) - 0.6, z1: Z(4.6) }, hole = { x0: X(-1.9), x1: X(1.9), z0: zL1 + 0.01, z1: Z(4.0) };
-  D.activate = () => { if (D.on) return; D.on = true; const g0 = G.groundAt; G.groundAt = (x, z) => (x > pit.x0 && x < pit.x1 && z > pit.z0 && z < pit.z1 ? D.FL - 0.5 : g0(x, z));
-    // the lid: the plaza over the pit, everywhere but the open stairwell inside the kiosk
-    for (const [a, b, c, d] of [[pit.x0, pit.x1, pit.z0, hole.z0], [pit.x0, pit.x1, hole.z1, pit.z1], [pit.x0, hole.x0, hole.z0, hole.z1], [hole.x1, pit.x1, hole.z0, hole.z1]]) addCollider(a, -0.5, c, b, TOP, d, {}); };
-  m10CutPlaza(hole);
-  return D;
+/* ========== 「북쪽으로」 on foot (2026-12-31): 서울광장 → 세종대로 → through 광화문역 under their guns → out behind them on the plaza → the flag ==========
+   The column comes up the avenue beside us and stops where three anti-tank guns on the plaza hold the crossing. The way round is the station:
+   people have lived on its platform since the first morning. The far stair is blocked; four of us push it open, and stand behind the guns. */
+const sjW = (s, d, y = 0) => { const p = rtAt(s, d); return v3(p.x, y, p.z); };
+/* what the avenue is strewn with: our side of the road to the right, the column's lanes (6 to 14 m left of the middle) kept clear */
+function m10SjBuild() {
+  const V4 = RT.V[4], yaw = (s) => rtAt(s).yaw;
+  for (const [s, d, r, c] of [[4006, 9, 0.5, 0x2f6a46], [4136, 6, -0.75, 0x2b5aa8], [4262, 11, 0.35, 0x2f6a46]]) { const p = sjW(s, d); busProp(p.x, p.z, yaw(s) + r, c, true); }
+  for (const [s, d, r, b] of [[3950, 13, 0.3, 1], [3972, 4, 1.2, 1], [4034, 3, 0.2, 0], [4058, 12, -0.4, 1], [4092, 7, 1.4, 1], [4108, 21, 0.1, 0], [4168, 12, 0.2, 1], [4190, 4, -0.5, 1], [4216, 22, 1.5, 0], [4236, 7, 0.9, 1], [4300, 5, -0.2, 1], [4322, 12, 1.1, 1]]) { const p = sjW(s, d); carProp(p.x, p.z, yaw(s) + r, [0x3a3f45, 0x8a8f92, 0x5a2a26, 0x2a3a52][(s | 0) % 4], !!b, s === 4092 || s === 4190); }
+  for (const [s, d, l] of [[4068, 6, 5], [4074, 24, 4], [4178, 9, 5], [4183, 25, 4], [4282, 7, 5], [4288, 25, 4]]) { const p = sjW(s, d); sandbags(p.x, p.z, l, yaw(s)); }
+  for (const [s, d, k] of [[3990, 27, 1.3], [4044, 28, 1.6], [4120, 26, 1.8], [4204, 28, 1.4], [4248, 27, 1.5], [4392, -20, 1.3], [4410, 10, 1.6]]) { const p = sjW(s, d); rubble(p.x, p.z, k); }
+  { const p = sjW(4350, 12); tankWreck(p.x, p.z, yaw(4350) + 2.4, true); const q = sjW(4560, -8); tankWreck(q.x, q.z, yaw(4560) + 0.7, false); }
+  return { guns: [[4436, -40], [4446, -22], [4440, 6]].map(([s, d]) => m10AtGun(sjW(s, d), yaw(s) + Math.PI)) };
 }
-/* the people's postures; t advances their breathing and crying */
-function m7ShPose(o, dt) {
-  const m = o.m; o.ph += dt; const ph = o.ph;
-  if (o.cheer) { // getting up: from lying, sitting or curled, onto their feet, turning toward the door
-    if (o.rx0 === undefined) { o.rx0 = m.root.rotation.x; o.rz0 = m.root.rotation.z; o.y0 = m.root.position.y; o.yaw0 = m.root.rotation.y; }
-    const k = Math.min(1, o.cheer += dt * (o.kind === 'lie' ? 0.8 : 1.4)), e = k * k * (3 - 2 * k); poseSoldier(m, { moving: false, speed: 0, crouch: 1 - e, aim: 0, walk: 0, pitch: 0 }, 1);
-    m.head.rotation.x *= 1 - e; m.head.rotation.z *= 1 - e; // the head comes up with the body
-    if (o.kind === 'lie' || o.kind === 'curl') { m.hips.position.y = lerp(o.kind === 'lie' ? 0.95 : 0.25, m.hips.position.y, smooth(clamp(k * 1.6, 0, 1))); } // the body comes up off the floor first, then straightens
-    m.root.rotation.x = o.rx0 * (1 - e); m.root.rotation.z = (o.rz0 || 0) * (1 - smooth(clamp(k * 1.5, 0, 1))); m.root.position.y = o.y0 + (o.p.y - o.y0) * e; m.root.rotation.y = o.yaw0 + angDiff(o.yaw0, o.face ?? o.yaw0) * e; return; }
-  const br = Math.sin(ph * 1.25); // slow breathing, so nobody lies there like a board
-  if (o.kind === 'lie') { // asleep on one side, knees drawn up, the lower arm pillowing the head, the upper one resting over the body
-    poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
-    m.legL.rotation.set(0.95, 0, 0.04); m.legR.rotation.set(0.75, 0, -0.04); m.kneeL.rotation.x = -1.25; m.kneeR.rotation.x = -1.05;
-    m.torso.rotation.set(-0.12 + br * 0.012, 0, 0); m.head.rotation.set(-0.2, 0, 0.22);
-    m.armL.rotation.set(2.5, 0, 0.15); m.elL.rotation.set(1.7, 0, 0); m.armR.rotation.set(0.55, 0, -0.35); m.elR.rotation.set(0.7, 0, 0);
-    m.root.rotation.x = 0; m.root.rotation.z = Math.PI / 2; m.root.position.y = o.p.y + 0.21 + br * 0.004; }
-  else if (o.kind === 'sit') { poseSoldier(m, { moving: false, speed: 0, crouch: 1, aim: 0, walk: 0, pitch: -0.2 }, 1); m.root.rotation.x = 0.12; m.root.position.y = o.p.y - 0.35; bend(m.torso, 'x', br * 0.015); }
-  else if (o.kind === 'curl') { // sitting on the floor, knees pulled up, arms wrapped round the shins, face down on the knees, rocking a little
-    poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
-    m.hips.position.y = 0.25; m.legL.rotation.set(1.95, 0, 0.1); m.legR.rotation.set(1.95, 0, -0.1); m.kneeL.rotation.x = -2.15; m.kneeR.rotation.x = -2.15;
-    const rk = Math.sin(ph * 0.9) * 0.03; m.torso.rotation.set(-0.55 + rk + br * 0.01, 0, 0); m.head.rotation.set(-0.45, 0, 0);
-    m.armR.rotation.set(1.05, 0, -0.32); m.armL.rotation.set(1.05, 0, 0.32); m.elR.rotation.set(0.95, 0, 0); m.elL.rotation.set(0.95, 0, 0);
-    m.root.rotation.x = 0; m.root.rotation.z = 0; m.root.position.y = o.p.y; }
-  else if (o.kind === 'kneel') { poseSoldier(m, { moving: false, speed: 0, crouch: 0.85, aim: 0, walk: 0, pitch: 0.5 }, 1); m.root.rotation.x = 0.15; m.root.position.y = o.p.y - 0.25; }
-  else { // crying: hunched, face in the hands, shoulders shaking
-    poseSoldier(m, { moving: false, speed: 0, crouch: 0.9, aim: 0, walk: 0, pitch: 0.8 }, 1); m.root.rotation.x = 0.3 + Math.sin(ph * 11) * 0.025; m.root.position.y = o.p.y - 0.3 + Math.sin(ph * 11) * 0.012;
-    m.torso.rotation.x = -0.62 + Math.sin(ph * 11) * 0.02; m.head.rotation.set(-0.5, 0, 0); // bowed forward over the knees (forward is negative here)
-    m.armR.rotation.set(1.05, 0, -0.42); m.armL.rotation.set(1.05, 0, 0.42); m.elR.rotation.set(2.4, 0, 0); m.elL.rotation.set(2.4, 0, 0); } // hands up over the face, not flung back
+/* a 100 mm anti-tank gun: low shield, long barrel with its brake, spread trails, a sandbag front, rounds beside it. Faces its yaw */
+function m10AtGun(p, yaw) {
+  const B = kgBag(), g = new THREE.Group(); g.position.copy(p); g.rotation.y = yaw; G.world.add(g); const od = 0x4a5236, dk = 0x23261f;
+  B.color(od).box(-0.62, 0.95, -0.1, 1.05, 0.95, 0.05).box(0.62, 0.95, -0.1, 1.05, 0.95, 0.05).box(0, 0.55, 0.15, 0.5, 0.35, 0.9); for (const e of [-1, 1]) { B.color(dk).post(e * 0.95, 0, 0.02, 0, 0.1); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; B.color(0x17181a).box(e * 0.98, 0.5 + Math.sin(a) * 0.4, 0.15 + Math.cos(a) * 0.4, 0.2, 0.22, 0.22); } B.color(od).bar(v3(e * 0.2, 0.5, 0.4), v3(e * 1.35, 0.14, 3.4), 0.16, 0.18).color(dk).box(e * 1.38, 0.2, 3.5, 0.4, 0.4, 0.1); }
+  for (let i = 0; i < 5; i++) B.color(0x8a7446).bar(v3(1.9 + i * 0.16, 0.12, 1.2), v3(1.9 + i * 0.16, 0.12, 2.2), 0.12, 0.12); for (let r = 0; r < 3; r++) for (let i = 0; i < 6 - r % 2; i++) B.color(0x8d7f60).box(-1.7 + i * 0.66 + (r % 2) * 0.33, 0.13 + r * 0.24, -0.95, 0.62, 0.23, 0.4); B.mesh(kgWoodMat(), g);
+  const C = kgBag(), br = new THREE.Group(); br.position.set(0, 1.0, 0); g.add(br); C.color(od).bar(v3(0, 0, 0.9), v3(0, 0.02, -0.9), 0.24, 0.26).color(0x3c4430).bar(v3(0, 0.02, -0.9), v3(0, 0.08, -4.6), 0.13, 0.13).color(dk).bar(v3(0, 0.08, -4.6), v3(0, 0.085, -5.1), 0.24, 0.2); C.mesh(kgWoodMat(), br);
+  const c = Math.abs(Math.cos(yaw)), s = Math.abs(Math.sin(yaw)); addCollider(p.x - 1.1 * c - 0.5 * s, 0, p.z - 1.1 * s - 0.5 * c, p.x + 1.1 * c + 0.5 * s, 1.35, p.z + 1.1 * s + 0.5 * c, {}); return { g, br, p, yaw, crew: [], rec: 0 };
 }
-/* the plaza paving and the ground under the kiosk are cut away in their shaders so the stairwell shows from above */
-function m10CutPlaza(hole) {
-  const rc = new THREE.Raycaster(), mats = new Set(); rc.camera = camera; G.staticRoot.updateMatrixWorld(true); G.world.updateMatrixWorld(true); // sprites need the camera; nothing has been rendered yet, so bring the world matrices up to date
-  for (const [u, v] of [[0.5, 0.5], [0.2, 0.2], [0.8, 0.8], [0.2, 0.8], [0.8, 0.2]]) { const x = hole.x0 + (hole.x1 - hole.x0) * u, z = hole.z0 + (hole.z1 - hole.z0) * v; rc.set(v3(x, 40, z), v3(0, -1, 0));
-    for (const h of rc.intersectObjects([G.staticRoot, G.world], true)) { if (h.point.y > 1 || h.point.y < -1.5 || !h.object.isMesh || h.object.userData.shelter) continue; /* the stair's own steps share the hole: never cut them */ (Array.isArray(h.object.material) ? h.object.material : [h.object.material]).forEach((m) => mats.add(m)); } }
-  for (const m of mats) { if (m.userData.holeCut) continue; m.userData.holeCut = true;
-    shaderPatch(m, (s) => {
-      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleW;').replace('#include <project_vertex>', '#include <project_vertex>\nvHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vHoleW;`).replace('void main() {', `void main() {\nif (vHoleW.x > ${hole.x0.toFixed(2)} && vHoleW.x < ${hole.x1.toFixed(2)} && vHoleW.z > ${hole.z0.toFixed(2)} && vHoleW.z < ${hole.z1.toFixed(2)} && vHoleW.y > -1.5) discard;`); }, 'hole'); }
+/* every few seconds one of them fires down the avenue at the head of the column */
+function m10AtFire(S, Q) {
+  const tok = G.token; let nx = G.time + 1.5, i = 0; Q.live = true; G.updaters.push((dt) => { if (G.token !== tok) return true; for (const u of Q.guns) { u.rec = Math.max(0, u.rec - dt * 1.3); u.br.position.z = 0.55 * u.rec * u.rec; } if (!Q.live || G.mode !== 'play' || G.time < nx) return; const al = Q.guns.filter((u) => !u.crew.length || u.crew.some((a) => a.alive)); if (!al.length) { Q.live = false; return; } nx = G.time + rand(2.2, 3.8); const u = al[i++ % al.length], m = u.br.localToWorld(v3(0, 0.08, -5.3)), v = (G.colV || []).find((q) => q.alive), t = v ? v.pos.clone().add(v3(rand(-3.5, 3.5), rand(0.3, 2.4), rand(-3, 3))) : u.p.clone().add(v3(-Math.sin(u.yaw) * 160, 1, -Math.cos(u.yaw) * 160));
+    u.rec = 1; FX.muzzle && FX.muzzle(m, v3().subVectors(t, m).normalize(), 3.2); flashLight(m.clone(), 0xffc070, 9); SFX.shot('cannon', m); tracer(m, t, [1, 0.8, 0.5], 900); for (let k = 0; k < 7; k++) particle({ x: m.x, y: 0.4, z: m.z, vx: rand(-3, 3), vy: rand(0.4, 1.5), vz: rand(-3, 3), life: rand(1, 2.2), size: 1, size1: 3, alpha: 0.35, color: [0.5, 0.46, 0.4], drag: 1.2 }); setGameTimeout(() => explode(t, { noPlayer: true, noAlly: true, dmg: 0, vdmg: 0, size: 1.5, radius: 3 }), 0.12); });
+}
+/* a column that leaves nobody standing behind it: whoever is still up when it draws level is taken by its guns */
+function m10SjMop(S, tags) { const tok = G.token; return S.every(0.6, () => { if (G.token !== tok) return true; const v = (G.colV || []).filter((q) => q.alive).sort((a, b) => b.q - a.q)[0]; if (!v) return; for (const t of tags) for (const a of aliveEnemies(t)) if (hgQ(a.pos, v.q) < v.q + 6 && a.pos.distanceTo(P.pos) > 9 && Math.random() < 0.3) { const f = v.pos.clone().add(v3(0, 2.6, 0)); for (let q = 0; q < 4; q++) tracer(f, a.chest(v3()), [1, 0.6, 0.3], 420); SFX.shot('mg', f); a.hurt(999, null); } }); }
+async function m10Sejong(S) {
+  const Q = G.m10Q, V4 = RT.V[4], D = G.m10Sh, en = (s, d, o = {}) => { const p = sjW(s, d); return enemy(p.x, p.z, Object.assign({ view: 150, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.5, hold: rnd() < 0.6 }, o)); };
+  G.hitMul = 0.65; for (let i = 0; i < 9; i++) en(rand(4066, 4084), pick([rand(3, 11), rand(20, 28)]), { tag: 'sj1' }); for (let i = 0; i < 5; i++) en(rand(4010, 4040), rand(-30, -19), { tag: 'sj1' }); for (let i = 0; i < 11; i++) en(rand(4176, 4200), pick([rand(3, 13), rand(20, 29)]), { tag: 'sj2' }); for (let i = 0; i < 4; i++) en(rand(4120, 4160), rand(-30, -19), { tag: 'sj2' }); for (let i = 0; i < 10; i++) en(rand(4282, 4304), pick([rand(3, 13), rand(20, 29)]), { tag: 'sj3' });
+  for (const u of Q.guns) for (const [x, z] of [[-0.7, 1.1], [0.6, 1.4], [1.7, 2.6]]) { const p = u.g.localToWorld(v3(x, 0, z)), a = enemy(p.x, p.z, { tag: 'atg', hold: true, noShoot: true, crouch: true, view: 40 }); a.yaw = u.yaw; u.crew.push(a); }
+  m10AtFire(S, Q); const mop = m10SjMop(S, ['sj1', 'sj2', 'sj3', 'sc']); m10ColSpeed(5.5); const t0 = G.time;
+  /* the tanks keep a little ahead of whoever is further on, us or the clock */
+  const adv = S.every(0.4, () => { const q = m10QLat(P.pos.x, P.pos.z, V4 + 60, RT.total).q; G.colStop = zq(Math.min(4306, Math.max(q + 26, V4 + 175 + (G.time - t0) * 4.2))); });
+  S.obj('전차를 따라 세종대로를 북쪽으로'); S.later(1, () => S.radio('30기갑 1중대', '헬릭스 2-1 하차조, 전차 오른쪽으로 붙어라. 같이 올라간다.', { dur: 3 })); S.later(6, () => S.sayBg('박도현 중위', '버스 뒤로! 붙어서 간다!', { dur: 2 }));
+  const wp = [[3962, 20], [4018, 19], [4060, 17], [4122, 19], [4172, 17], [4230, 18], [4278, 17], [4322, 8], [4342, -12]].map(([s, d], i) => { const p = sjW(s, d); return [p.x, p.z, i % 2 ? { run: true, leave: 1.2 } : { run: true }]; }); S.lead('park', wp);
+  /* half way: a pair of their jets low down the avenue; a bomb takes the glass off a tower on the right and it comes down over the far pavement */
+  S.until(() => m10QLat(P.pos.x, P.pos.z, V4 + 60, RT.total).q > 4085 || G.mode !== 'play').then(() => { if (G.mode !== 'play' || G.cut) return; const a = sjW(5200, -30), b = sjW(3300, 30), w = sjW(4214, 33); w.y = 46; jetPass([a.x, 118, a.z], [b.x, 104, b.z], { speed: 230 }); jetPass([a.x + 30, 128, a.z + 20], [b.x + 34, 112, b.z + 20], { speed: 230 }); S.later(3.6, () => { explode(w, { noPlayer: true, noAlly: true, dmg: 0, vdmg: 0, size: 5, radius: 8 }); G.shake += 0.5; const tok = G.token, e = G.time + 3.2; S.every(0.03, () => { if (G.token !== tok || G.time > e) return true; for (let i = 0; i < 3; i++) particle({ x: w.x + rand(-9, 9), y: w.y + rand(-14, 6), z: w.z + rand(-9, 9), vx: rand(-2.5, 1), vy: rand(-4, 1), vz: rand(-2, 2), life: rand(2.2, 3.4), size: rand(0.12, 0.4), size1: rand(0.1, 0.3), grav: 9, color: [0.72, 0.82, 0.86], alpha: 0.9 }); }); S.sayBg('한지운 하사', '유리다! 차도로 나와!', { dur: 1.8 }); }); });
+  const q0 = () => m10QLat(P.pos.x, P.pos.z, V4 + 60, RT.total).q;
+  await S.until(() => q0() > 4240 || G.time - t0 > 85 || G.mode !== 'play');
+  /* the guns: the lead tank is hit and backs under its own smoke. No one drives over that crossing */
+  { const v = (G.colV || []).find((q) => q.alive); if (v) { const p = v.pos.clone().add(v3(0, 2, 0)); explode(p, { noPlayer: true, noAlly: true, dmg: 0, vdmg: 0, size: 2.4, radius: 4 }); for (let i = 0; i < 26; i++) { const a = v.yaw + rand(-1.2, 1.2); particle({ x: p.x, y: p.y, z: p.z, vx: -Math.sin(a) * rand(6, 13), vy: rand(1, 4), vz: -Math.cos(a) * rand(6, 13), life: rand(5, 9), size: 2, size1: rand(9, 14), alpha: 0.7, drag: 1.6, color: [0.72, 0.72, 0.7] }); } } }
+  S.stop(adv); G.colStop = zq(4300); S.radio('30기갑 1중대', '피격! 광장에 대전차포 셋! 교차로로 못 나간다!', { dur: 3 }); await S.wait(3.4);
+  await S.say('박도현 중위', '지하로 간다! 역을 지나서 저놈들 뒤로 나온다!', { dur: 2.8, act: 'point' });
+  S.obj('지하철역 입구로'); D.activate(); S.stopLead && S.stopLead('park'); { const p = [D.V(0, 0, 3), D.V(0, -6, -13)]; S.route('park', [[p[0].x, p[0].z, { run: true }], [p[1].x, p[1].z, { run: true }]]); for (const k of ['han', 'lee']) if (S.sq[k]) S.sq[k].follow = { leader: S.sq.park, back: k === 'han' ? 2 : 3.6, side: k === 'han' ? 0.8 : -0.8 }; }
+  await S.reach(D.V(0, 0, 1.5), 3.2, '지하철역 입구로'); S.stop(mop); S.checkpoint && S.checkpoint();
+}
+/* ---------------- the station ---------------- */
+/* six weeks of living: mats and blankets, boxes, water, washing on a line, candles, children's drawings, and the wall of names */
+const gwNotes = () => ysTex('gwNotes', 1024, 512, (c, w, h) => { c.fillStyle = '#b9b5a8'; c.fillRect(0, 0, w, h); const N = ['김정수', '박민아', '이서준', '최영자', '정하윤', '강도윤', '윤미경', '조한결', '장순옥', '임지호', '한유진', '오세훈', '신은서', '권태호']; for (let i = 0; i < 64; i++) { const x = (i % 16) * 63 + rnd() * 16, y = (i / 16 | 0) * 122 + 12 + rnd() * 14; c.save(); c.translate(x + 28, y + 45); c.rotate((rnd() - 0.5) * 0.24); c.fillStyle = pick(['#f4f0e2', '#f7f4ee', '#efe6b8', '#e4ebf0']); c.fillRect(-27, -44, 54, 88); c.fillStyle = '#16181a'; c.textAlign = 'center'; c.font = 'bold 12px sans-serif'; c.fillText('찾습니다', 0, -31); if (i % 3) { c.fillStyle = pick(['#8d8378', '#77706a', '#9c8f80']); c.fillRect(-15, -25, 30, 34); c.fillStyle = '#cbb49c'; c.beginPath(); c.arc(0, -11, 8, 0, TAU); c.fill(); c.fillStyle = '#26221f'; c.beginPath(); c.arc(0, -14, 8, Math.PI, 0); c.fill(); c.fillStyle = '#4a5866'; c.fillRect(-10, 0, 20, 9); } c.fillStyle = '#16181a'; c.font = 'bold 13px sans-serif'; c.fillText(N[i % N.length], 0, 24); c.fillStyle = 'rgba(20,20,20,.6)'; for (let k = 0; k < 2; k++) c.fillRect(-20, 30 + k * 5, 40 - k * 9, 1.5); c.restore(); } });
+const gwKids = () => ysTex('gwKids', 512, 128, (c, w, h) => { for (let i = 0; i < 4; i++) { c.save(); c.translate(i * 128, 0); c.fillStyle = '#f3f0e6'; c.fillRect(6, 6, 116, 116); c.lineWidth = 4; c.lineCap = 'round'; const L = (q, ...p) => { c.strokeStyle = q; c.beginPath(); p.forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y))); c.stroke(); }; if (i === 0) { L('#d8442a', [30, 60], [64, 30], [98, 60], [30, 60]); L('#3a6ab0', [38, 60], [38, 100], [90, 100], [90, 60]); L('#58a048', [14, 106], [116, 106]); } if (i === 1) { for (const [x, q] of [[36, '#3a6ab0'], [66, '#d8442a'], [94, '#d89a2a']]) { L(q, [x, 50], [x, 82]); L(q, [x - 12, 62], [x + 12, 62]); L(q, [x, 82], [x - 9, 104]); L(q, [x, 82], [x + 9, 104]); c.beginPath(); c.arc(x, 40, 9, 0, TAU); c.stroke(); } } if (i === 2) { c.fillStyle = '#e8b030'; c.beginPath(); c.arc(90, 36, 14, 0, TAU); c.fill(); L('#58a048', [12, 96], [44, 60], [74, 96], [96, 72], [116, 96]); } if (i === 3) { L('#333', [26, 34], [26, 108]); c.strokeRect(26, 34, 70, 44); c.fillStyle = '#d8442a'; c.beginPath(); c.arc(61, 56, 12, Math.PI, 0); c.fill(); c.fillStyle = '#3a6ab0'; c.beginPath(); c.arc(61, 56, 12, 0, Math.PI); c.fill(); } c.restore(); } });
+function gwLive(D) {
+  const B = kgBag(), PL = GWS.p, A = GWS.a, W = [0x6a3a3a, 0x3a4a6a, 0x5a5a3a, 0x8a7a5c, 0x4a3a5a, 0x3a5a4a, 0x9a4a3a, 0x57707e], X = (i) => W[i % W.length]; D.spots = [];
+  const bed = (x, z, i, yaw = 0, y = PL) => { const c = Math.cos(yaw), s = Math.sin(yaw), p = (a, b) => [x + a * c + b * s, z - a * s + b * c]; B.color(0x8f8a7e).box(x, y + 0.02, z, yaw ? 0.95 : 2.0, 0.035, yaw ? 2.0 : 0.95).color(X(i)).box(x + (yaw ? 0 : 0.25), y + 0.055, z + (yaw ? 0.25 : 0), yaw ? 0.9 : 1.45, 0.05, yaw ? 1.45 : 0.9).color(0xd8d2c4).box(...(([a, b]) => [a, y + 0.08, b])(p(-0.78, 0)), 0.36, 0.1, 0.36); };
+  /* along the north doors, the whole length, leaving the south side of the columns as the way through */
+  for (let i = 0; i < 17; i++) { const x = -29.6 - i * 3.0; if (x < -79.5) break; bed(x, -31.7, i * 3 + 1); D.spots.push([x + (i % 3 ? 0.1 : -0.3), PL, -31.7, i]); if (i % 2) { B.color(0x9a7a50).box(x + 1.45, PL + 0.2, -32.5, 0.5, 0.4, 0.4).color(0x8ab8d8).box(x + 1.4, PL + 0.52, -32.5, 0.3, 0.24, 0.28); } if (i % 4 === 2) { B.color(X(i + 2)).box(x + 1.3, PL + 0.16, -31.2, 0.34, 0.32, 0.5); D.spots.push([x + 0.6, PL, -30.2, i + 40]); } }
+  /* washing between two columns, tents of blankets over the benches, a table with cups */
+  for (let k = 0; k < 2; k++) { const x0 = -41.1 - k * 19.8, x1 = x0 - 6.6; B.color(0x2a2a2a).bar(v3(x0, PL + 2.1, -28.4), v3(x1, PL + 2.1, -28.4), 0.012, 0.012); for (let i = 0; i < 6; i++) { const x = x0 - 1.2 - i * 0.8; B.color(X(i * 3 + k)).box(x, PL + 1.72, -28.4, 0.52, 0.72, 0.025); if (i % 2) B.box(x - 0.32, PL + 1.94, -28.4, 0.2, 0.24, 0.02).box(x + 0.32, PL + 1.94, -28.4, 0.2, 0.24, 0.02); } }
+  for (const x of [-58.5, -71.8]) { B.color(0x6d6a60).box(x + 0.9, PL + 0.74, -30.6, 1.4, 0.05, 0.7); for (const e of [-0.6, 0.6]) for (const f of [-0.28, 0.28]) B.box(x + 0.9 + e, PL + 0.36, -30.6 + f, 0.05, 0.72, 0.05); for (let i = 0; i < 6; i++) B.color([0xd8d4c8, 0xb04a3a, 0x5a7a9a][i % 3]).box(x + 0.4 + i * 0.2, PL + 0.81, -30.7 + (i % 2) * 0.2, 0.08, 0.1, 0.08); }
+  /* in the train: bags on the seats and the floor */
+  for (let i = 0; i < 16; i++) { const x = -77 + i * 3.1; B.color(X(i * 5)).box(x, PL + 0.62, D.train.zf - 0.45, 0.5, 0.34, 0.34); D.spots.push([-77.5 + i * 3.4, PL + 0.02, D.train.zf - 0.85, i + 20]); }
+  for (let i = 0; i < 8; i++) { const z = -39 - i * 2.4; bed(-100.0, z, i * 3 + 2, Math.PI / 2, A); if (i % 2 === 0) D.spots.push([-99.9, A, z, i + 60]); }
+  /* the barricade they built at the foot of the street stair: benches, a ticket machine, a gap a man goes through */
+  B.color(0x8a5a34).box(-1.0, A + 0.35, -13.6, 1.9, 0.08, 0.5).box(-1.1, A + 0.9, -13.5, 2.0, 0.5, 0.08).color(0x8d9498).box(-1.6, A + 0.3, -14.1, 1.6, 0.6, 0.9); D.bar = [addCollider(D.ex - 2.3, A - 0.2, D.ez - 14.6, D.ex - 0.15, A + 1.2, D.ez - 13.3, {})];
+  B.mesh(kgWoodMat(), D.g).castShadow = false; const pl = (t, w, h, x, y, z, ry, rep) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), kgM('gwP' + t.uuid.slice(0, 6), { map: t, roughness: 0.9 })); m.position.set(x, y, z); m.rotation.y = ry; m.userData.shelter = true; D.g.add(m); };
+  pl(gwNotes(), 5.4, 2.1, 6.97, A + 1.55, -28.2, -Math.PI / 2); pl(gwNotes(), 5.4, 2.1, -91.97 - 12 + 0.02, A + 1.55, -27.6, Math.PI / 2); pl(gwNotes(), 3.6, 1.5, -13.0, A + 1.5, -33.97, 0); for (let i = 0; i < 4; i++) pl(gwKids(), 1.6, 0.4, -34.5 - i * 13.2, PL + 1.62, -28 + 0.975, 0);
+  /* candles and lanterns: small flames that live */
+  const fm = kgM('gwFlame', { color: 0x000000, emissive: 0xffb050, emissiveIntensity: 2.4 }), F = []; for (const [x, y, z] of [[-31, PL + 0.1, -31], [-44, PL + 0.1, -30.9], [-57.8, PL + 0.86, -30.6], [-66, PL + 0.1, -31], [-71.3, PL + 0.86, -30.6], [-99.2, A + 0.1, -45], [-99.2, A + 0.1, -52], [5.6, A + 0.1, -27]]) { const m = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.07, 6), fm); m.position.set(x, y + 0.03, z); D.g.add(m); F.push(m); } const tok = G.token; G.updaters.push(() => { if (G.token !== tok) return true; if (!G.indoor) return; for (let i = 0; i < F.length; i++) F[i].scale.set(1, 1 + 0.3 * Math.sin(G.time * 11 + i * 2), 1); });
+  /* the people themselves */
+  /* the one on watch behind the barricade, a pipe in his hands; the stationmaster where the platform ends */
+  { const m = makeSoldierMesh('rok', { civ: 0x4a4f58, unarmed: true, look: 'jacket' }), p = D.V(-3.4, A, -16.6), pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.95, 8), mat('gwPipe', { color: 0x6a7074, rough: 0.5, metal: 0.6 })); m.root.position.copy(p); m.root.rotation.y = -0.9 + Math.PI; G.world.add(m.root); G.world.add(pipe); const g = D.guard = { m, look: false, low: false }, a = v3(), b = v3(); let k = 0, u = 0; poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1); const t0 = m.torso.rotation.clone();
+    G.updaters.push((dt) => { if (G.token !== tok) return true; if (!D.on || P.pos.distanceTo(p) > 40) return; k = damp(k, g.low ? 0 : 1, 2.2, dt); u += dt; const w = Math.atan2(-(P.pos.x - p.x), -(P.pos.z - p.z)); m.root.rotation.y += clamp(angDiff(m.root.rotation.y, w), -1.6 * dt, 1.6 * dt); m.torso.rotation.set(t0.x - 0.1 * k + Math.sin(u * 1.5) * 0.012, t0.y + 0.35 * k, t0.z); m.root.updateMatrixWorld(true); const y = m.root.rotation.y, at = (f, r, h) => v3(p.x - Math.sin(y) * f + Math.cos(y) * r, p.y + h, p.z - Math.cos(y) * f - Math.sin(y) * r), h1 = at(lerp(0.18, 0.28, k), 0.26, lerp(0.92, 1.3, k)), h2 = at(lerp(0.24, 0.42, k), lerp(0.1, 0.12, k), lerp(0.72, 1.52, k)); pipe.position.copy(h1).lerp(h2, 0.9); pipe.quaternion.setFromUnitVectors(v3(0, 1, 0), v3().subVectors(h2, h1).normalize()); a.copy(h1); m.torso.worldToLocal(a); armIK(m.armR, m.elR, a, 1); b.copy(k > 0.5 ? h2 : at(0.05, -0.26, 0.85)).lerp(h2, k); m.torso.worldToLocal(b); armIK(m.armL, m.elL, b, -1); }); }
+  D.take = m10TakeScene(D); { let u = 0; const e = v3(), l = v3(); D.take.at(0, 0, e, l); G.updaters.push((dt) => { if (G.token !== tok) return true; if (!D.on || G.cut || D.take.done || P.pos.distanceTo(e) > 40) return; u += dt; D.take.at(0, u, e, l); }); }
+  D.people = D.spots.map(([x, y, z, i]) => { const kind = z > -23 ? pick(['sit', 'curl', 'cry']) : pick(['lie', 'lie', 'sit', 'curl', 'cry', 'kneel']), m = makeSoldierMesh('rok', { civ: [0x6b3b33, 0x2f4a6b, 0x7a6a50, 0x3d5a45, 0x5a4a6a, 0x4a4a4a, 0x8a6a5a][i % 7], unarmed: true, look: ['puffer', 'coat', 'jacket'][i % 3] }), p = D.V(x, y, z); m.root.position.copy(p); m.root.rotation.y = z > -23 ? 0 : kind === 'lie' ? Math.PI / 2 : Math.PI + rand(-0.7, 0.7); m.root.visible = false; G.world.add(m.root); const o = { m, kind, ph: rand(0, TAU), p }; m7ShPose(o, 0); return o; });
+  G.updaters.push((dt) => { if (G.token !== tok) return true; const on = D.on && P.pos.y < -2.5; for (const o of D.people) { if (o.done) continue; const v = on && o.p.distanceTo(P.pos) < 46; o.m.root.visible = v; if (v && G.mode === 'play') { if (!o.cheer && o.up === undefined && D.met && o.p.distanceTo(P.pos) < 9) { o.up = rand(0.2, 1.6); } if (o.up > 0 && (o.up -= dt) <= 0) o.cheer = 0.001; if (o.cheer) o.face = Math.atan2(-(P.pos.x - o.p.x), -(P.pos.z - o.p.z)); m7ShPose(o, dt); } } });
+}
+/* a scene seen through our own eyes, held for as long as it is wanted: at(t, dt, eye, look) places everything; F drives it when `held` */
+async function sjEyes(S, o) { let t = 0, go = !o.wait; const e = v3(), l = v3(); P.locked = true; P.hideVM = true; P.noFire = true;
+  await S.cut(async () => { G.cut.follow = (dt) => { if (go) t += dt; o.at(t, dt, e, l); G.cut.pos.copy(e); G.cut.look.copy(l); G.cut.fov = o.fov || 58; }; await o.run(() => t, (v) => { go = v; }); }, { skip: false }); P.locked = false; P.hideVM = false; P.noFire = false; }
+async function m10Under(S) {
+  const D = G.m10Sh, park = S.sq.park, V = D.V, A = GWS.a, PL = GWS.p; S.obj('역 안으로'); G.botLow = true;
+  const way = (L) => L.map((p, i) => [p.x, p.z, { run: i < 1 }]); S.route('park', way([V(0.8, A, -15), V(-5.2, A, -19.8), V(-5.6, A, -25)]));
+  S.later(2.2, () => S.flashlight && S.flashlight(true)); await S.reach(V(0, A, -11), 2.6, '역 안으로');
+  S.sayBg('시민', '거기 누구야! 더 오지 마!', { dur: 2 }); const g0 = D.guard; if (g0) g0.look = true; await S.wait(2.3);
+  await S.say('박도현 중위', '국군입니다! 12수비대!', { dur: 1.8 }); if (g0) { g0.low = true; } await S.wait(0.9); await S.say('시민', '…국군이래. 국군이야!', { dur: 2 }); D.met = true; SFX.cheer(V(-20, A, -28), 2);
+  for (const c of D.bar || []) removeCollider(c); S.route('park', way([V(-14, A, -28), V(-28.5, PL, -28), V(-31, PL, -25.4), V(-44, PL, -25.4), V(-57, PL, -25.4)])); S.obj('승강장을 지나 반대쪽 출구로');
+  await S.reach(V(-32, PL, -25.4), 3, '승강장을 지나 반대쪽 출구로'); S.sayBg('한지운 하사', '…여기서 한 달 반을 버틴 거야?', { dur: 2.4 }); S.later(4.4, () => S.sayBg('시민', '정말 우리 군인이에요?', { dur: 2 }));
+  await S.reach(V(-60.4, PL, -25.6), 2.6, '승강장을 지나 반대쪽 출구로'); await m10TakeFlag(S);
+  S.route('park', way([V(-79, PL, -25.6), V(-80.4, PL, -28), V(-93.4, A, -28), V(-98.6, A, -33), V(-98.4, A, -57.8)])); S.obj('막힌 출구로'); S.later(2, () => S.sayBg('박도현 중위', '반대쪽 출구는 어디로 납니까?', { dur: 2 })); S.later(4.6, () => S.sayBg('역무원', '광장 한복판입니다. 무너져서 막혔습니다!', { dur: 2.6 }));
+  await S.reach(V(-98, A, -58.4), 2.6, '막힌 출구로'); await m10Push(S);
+}
+/* the stationmaster has kept what he took down on the first day */
+function m10Folded() { const g = new THREE.Group(), t = canvasTex(192, 128, (c, w, h) => { c.fillStyle = '#f2efe6'; c.fillRect(0, 0, w, h); c.fillStyle = '#c83a34'; c.beginPath(); c.arc(w * 0.62, h * 0.5, 34, Math.PI * 0.9, Math.PI * 1.9); c.fill(); c.fillStyle = '#2a4a8c'; c.beginPath(); c.arc(w * 0.62, h * 0.5, 34, -Math.PI * 0.1, Math.PI * 0.9); c.fill(); c.fillStyle = '#1a1a1a'; for (let i = 0; i < 3; i++) c.fillRect(22 + i * 11, 26, 6, 40); }), m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.95 }), w = new THREE.MeshStandardMaterial({ color: 0xe9e5da, roughness: 0.95 }); for (let i = 0; i < 4; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.31 - i * 0.004, 0.013, 0.21 - i * 0.003), i === 3 ? [w, w, m, w, w, w] : w); b.position.y = i * 0.013; g.add(b); } return g; }
+function m10TakeScene(D) {
+  const p = D.V(-60.4, GWS.p, -25.6), g = new THREE.Group(); G.world.add(g); const m = makeSoldierMesh('rok', { civ: 0x26364c, unarmed: true, look: 'suit', face: { skin: 0xc49a7c, jaw: 0.98, long: 1.04, brow: 1.0, browA: 0, stub: 0.3, cheek: 0.95, nose: 1.02, hairC: 0x6c6864 } }); m.root.position.copy(p).add(v3(-1.02, 0, 0)); m.root.rotation.y = -Math.PI / 2; g.add(m.root); poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1); const f = m10Folded(); g.add(f); const R = fpHand(1, fpLook(), g), L = fpHand(-1, fpLook(), g), eye = v3(p.x, p.y + 1.62, p.z), q = new THREE.Quaternion(), a = v3(), h0 = m.head.rotation.clone(), t0 = m.torso.rotation.clone();
+  const K = moTrack([[0, 0, 'hold'], [1.5, 0, 'hold'], [2.5, 1, 'hold'], [3.2, 1, 'hold'], [4.6, 2, 'hold'], [7, 2, 'hold']]), N = moTrack([[0, 0, 'hold'], [0.9, 1, 'hold'], [3.2, 1, 'hold'], [4.2, 0, 'hold'], [7, 0, 'hold']]), Bw = moTrack([[0, 0, 'hold'], [4.0, 0, 'hold'], [5.0, 1, 'hold'], [6.2, 0.15, 'hold'], [7, 0, 'hold']]);
+  return { g, f, dur: 6.4, at(t, idle, e, l) { const k = K(t), n = N(t), bw = Bw(t), br = Math.sin(idle * 1.6) * 0.012; m.torso.rotation.set(t0.x - 0.06 * n - 0.34 * bw + br, t0.y, t0.z); m.head.rotation.set(h0.x - 0.12 * n * (1 - bw) - 0.2 * bw, moNoise(idle * 0.4, 3) * 0.05, 0);
+    /* from his chest out to between us, then into our hands and to our own chest */ const c0 = v3(p.x - 0.72, p.y + 1.12, p.z), c1 = v3(p.x - 0.46, p.y + 1.17, p.z), c2 = v3(p.x - 0.3, p.y + 1.22, p.z), c = c0.clone().lerp(c1, n).lerp(c2, clamp(k - 1, 0, 1)); c.y += br * 0.5; f.position.copy(c); f.rotation.set(0, Math.PI / 2, 0.06 * (1 - n) + 0.12 * clamp(k - 1, 0, 1));
+    m.root.updateMatrixWorld(true); const hold = clamp(1 - (t - 3.3) / 0.5, 0, 1); for (const [arm, el, s] of [[m.armL, m.elL, -1], [m.armR, m.elR, 1]]) { a.copy(c).add(v3(-0.05, -0.03, s * 0.15)); a.lerp(v3(p.x - 0.86, p.y + 0.86, p.z + s * 0.24), 1 - hold); m.torso.worldToLocal(a); armIK(arm, el, a, s); }
+    const w = clamp(k, 0, 1); for (const [H, s] of [[R, 1], [L, -1]]) { const to = v3(c.x + 0.06, c.y - 0.028, c.z - s * 0.13), fr = v3(p.x - 0.1, p.y + 0.85, p.z - s * 0.26); a.copy(fr).lerp(to, smooth(w)); H.g.visible = H.sleeve.visible = w > 0.01; H.pose(fpMix(FPP.open, FPP.under, smooth(w) * 0.55)); H.place(a, fpTurn([-1, 0.12, s * 0.25], [0, 1, 0], q), v3(p.x + 0.12, p.y + 1.3, p.z - s * 0.24)); }
+    e.copy(eye); e.y += Math.sin(idle * 1.5) * 0.004; l.set(p.x - 1, lerp(lerp(p.y + 1.5, p.y + 1.24, n), p.y + (k > 1 ? lerp(1.0, 1.42, smooth(clamp((t - 5.2) / 0.9, 0, 1))) : 1.0), clamp(k, 0, 1)) + moNoise(idle * 0.3, 1) * 0.01, p.z + moNoise(idle * 0.3, 2) * 0.012); } };
+}
+async function m10TakeFlag(S) { const D = G.m10Sh, C = D.take || (D.take = m10TakeScene(D)); const q = D.V(-60.4, GWS.p, -25.6); { const f = P.pos.clone(), y0 = P.yaw; P.locked = true; await S.tween(0.7, (k) => { const e = smooth(k); P.pos.lerpVectors(f, q, e); P.yaw = y0 + angDiff(y0, Math.PI / 2) * e; P.pitch = lerp(P.pitch, -0.12, e); }); }
+  let idle = 0; await sjEyes(S, { wait: true, at(t, dt, e, l) { idle += dt; C.at(Math.min(t, C.dur), idle, e, l); }, async run(t, go) { S.sayBg('역무원', '내려오던 날 걷어 온 겁니다. …다시 올려 주십시오.', { dur: 3.6 }); go(true); await S.until(() => t() > 1.4); go(false); await S.wait(1.2); hint('<kbd>F</kbd> — 받기', 60); { const t0 = G.time; await S.until(() => K.KeyF || (G.testMode && G.time - t0 > 1) || G.time - t0 > 20); } hint('', 0.1); go(true); await S.until(() => t() > C.dur); } });
+  C.f.visible = false; C.done = true; D.gave = true; S.sayBg('박도현 중위', '네가 들어, 서한준.', { dur: 1.6 }); }
+/* the blocked mouth: a road plate and what fell on it. All four of us put our hands to it; it gives by inches, and then all at once */
+function m10PlugBuild(D) {
+  const g = new THREE.Group(); g.position.copy(D.V(-98, 0, -71.2)); G.world.add(g); const pl = new THREE.Group(); g.add(pl); const B = kgBag(); B.color(0x4e4a44).box(0, 1.3, 0, 4.0, 3.9, 0.07); for (let i = 0; i < 40; i++) for (let j = 0; j < 14; j++) B.color((i + j) % 2 ? 0x57524b : 0x45413b).box(-1.9 + i * 0.0974, -0.5 + j * 0.27, 0.04, 0.06, 0.02, 0.02); for (const x of [-1.7, -0.6, 0.6, 1.7]) B.color(0x3b3833).box(x, 1.3, -0.07, 0.12, 3.8, 0.09); B.mesh(kgWoodMat(), pl);
+  const R = kgBag(); fixedDice('plug', () => { for (let i = 0; i < 46; i++) { const a = rnd() * 4.4 - 2.2, z = -0.5 - rnd() * 1.7; R.color(pick([0x8d877c, 0x7a746a, 0x9a958a, 0x6a645c])); R.bar(v3(a, 0.1 + rnd() * 0.5, z), v3(a + rnd() - 0.5, 0.2 + rnd() * 0.7, z + rnd() - 0.5), 0.2 + rnd() * 0.5, 0.2 + rnd() * 0.4); } for (let i = 0; i < 9; i++) { const a = rnd() * 3.6 - 1.8; R.color(0x5a3a2a).bar(v3(a, 0.4, -1.2), v3(a + rnd() - 0.5, 1.5 + rnd(), -1.5 + rnd()), 0.02, 0.02); } }); const rub = R.mesh(kgWoodMat(), g); rub.position.z = -0.75;
+  /* what shuts the gap over the plate, up to the canopy */ const T = kgBag(); T.color(0x6e685e).box(0, 3.0, 0.1, 4.6, 0.8, 0.5); for (const e of [-1, 1]) T.color(0x7a746a).box(e * 2.15, 1.2, 0.05, 0.4, 3.2, 0.5); for (let i = 0; i < 9; i++) T.color(i % 2 ? 0x837d72 : 0x68625a).box(0, 2.95 - 0.1, 0.9 + i * 0.95, 4.5, 0.25, 0.94); for (const e of [-1, 1]) for (let i = 0; i < 9; i++) T.color(0x5f5a52).box(e * 2.2, 1.9, 0.9 + i * 0.95, 0.12, 1.9, 0.94); T.mesh(kgWoodMat(), g);
+  D.plug = { g, pl, rub, col: addCollider(D.ex - 100.2, -3, D.ez - 71.7, D.ex - 95.8, 3.4, D.ez - 70.9, {}) };
+}
+async function m10Push(S) {
+  const D = G.m10Sh, U = D.plug, V = D.V, g = new THREE.Group(); G.world.add(g); S.obj('F를 누르고 밀기'); const st = V(-98, 0, -69.9), y0 = D.floor(st.x, st.z), H = [fpHand(1, fpLook(), g), fpHand(-1, fpLook(), g)], men = [];
+  await S.say('박도현 중위', '다 붙어! 밀어!', { dur: 1.6, act: 'point' }); { const f = P.pos.clone(), a = P.yaw; P.locked = true; const d = Math.hypot(st.x - f.x, st.z - f.z); await S.tween(Math.max(0.8, d / 3.2), (k) => { const e = smooth(k); P.pos.x = lerp(f.x, st.x, e); P.pos.z = lerp(f.z, st.z, e); P.pos.y = D.floor(P.pos.x, P.pos.z) ?? P.pos.y; P.yaw = a + angDiff(a, 0) * Math.min(1, e * 1.6); P.pitch = lerp(P.pitch, 0.05, e); }); }
+  for (const [k, x, z] of [['park', -0.95, 0.1], ['han', 0.98, 0.05], ['lee', 1.62, 0.5]]) { const a = S.sq[k]; if (!a) continue; a.follow = null; a.route = null; a.goal = null; a.stay = true; { const w = V(-98 + (k === 'lee' ? 1 : -1) * 1.4, 0, k === 'han' ? -42 : -45); a.pos.set(w.x, GWS.a, w.z); } /* the man himself waits round the corner of our eye while his double pushes */ const m = makeSoldierMesh('rok', { face: faceOf(a.name) }); if (m.gun) m.gun.visible = false; const p = v3(st.x + x, 0, st.z + z); p.y = D.floor(p.x, p.z) ?? y0; m.root.position.copy(p); m.root.rotation.y = rand(-0.12, 0.12); g.add(m.root); poseSoldier(m, { moving: false, speed: 0, crouch: 0.18, aim: 0, walk: 0, pitch: 0, skipIK: true }, 1); men.push({ m, p, t0: m.torso.rotation.clone(), h0: m.head.rotation.clone(), l: [m.legL.rotation.x, m.legR.rotation.x, m.kneeR.rotation.x], ph: rand(0, 6) }); }
+  let k = 0, v = 0, fall = 0, idle = 0, gone = false, force = 0; const q = new THREE.Quaternion(), a = v3(), O = [], tok = G.token, slit = holdLight(); if (slit) { slit.color.set(0xfff0d8); slit.distance = 9; slit.decay = 1.3; slit.position.copy(V(-98, 0.6, -70.2)); }
+  const face = (x, y) => { const c = Math.cos(U.pl.rotation.x), s = Math.sin(U.pl.rotation.x), yy = y - U.g.position.y; /* a point of the plate's near face at that height */ return v3(x, U.g.position.y + U.pl.position.y + yy * c - 0.05 * s, U.g.position.z + U.pl.position.z + yy * s + 0.05 * c); };
+  await sjEyes(S, { fov: 62, at(t, dt, e, l) { idle += dt; const on = (K.KeyF || G.testMode) && !gone; force = damp(force, on ? 1 : 0, 5, dt); const jerk = 0.5 + 0.5 * Math.sin(idle * 2.6); if (!gone) { v = damp(v, on ? (jerk > 0.35 ? 0.34 : 0.02) : -0.05, 6, dt); k = clamp(k + v * dt, 0, 1); U.rub.position.z = -0.75 - k * 0.5; U.pl.rotation.x = -0.02 - k * 0.2; U.pl.position.z = -k * 0.12; if (on && v > 0.12 && Math.random() < dt * 9) { G.shake = Math.max(G.shake, 0.07); const p = V(-98 + rand(-1.8, 1.8), 2.4, -70.9); for (let i = 0; i < 4; i++) particle({ x: p.x, y: p.y, z: p.z, vx: rand(-0.4, 0.4), vy: -0.6, vz: rand(0, 0.8), life: 1.4, size: 0.12, size1: 0.6, alpha: 0.4, grav: 1.5, color: [0.6, 0.55, 0.48] }); } if (k >= 1) { gone = true; removeCollider(U.col); SFX.metal(U.g.position); } }
+      else if (fall < 1) { const w = 0.5 + fall * 3.4; fall = Math.min(1, fall + dt * w); U.pl.rotation.x = -0.22 - fall * 1.27; U.rub.scale.y = lerp(1, 0.1, fall * fall); U.rub.position.z = -1.25 - fall * 0.8; if (fall === 1) { G.shake += 0.5; SFX.metal(U.g.position); SFX.boom && SFX.boom(U.g.position, 0.4); for (let i = 0; i < 40; i++) { const p = V(-98 + rand(-2, 2), 0.3, -72 - rand(0, 3)); particle({ x: p.x, y: p.y, z: p.z, vx: rand(-3, 3), vy: rand(0.3, 2), vz: rand(-3, 2), life: rand(1.5, 3), size: 0.8, size1: 3.4, alpha: 0.4, drag: 1.3, color: [0.66, 0.6, 0.52] }); } } }
+      if (slit) slit.intensity = 1.2 + k * 6 + fall * 14; const lean = force * 0.1 + (gone ? fall * 0.25 : 0), tr = force * 0.004; e.set(st.x + Math.sin(idle * 31) * tr, y0 + 1.5 - force * 0.09 + Math.sin(idle * 1.7) * 0.006 + Math.sin(idle * 27) * tr, st.z - lean); l.set(st.x + moNoise(idle * 0.4, 5) * 0.03, e.y + (gone ? lerp(-0.05, 0.12, smooth(fall)) : -0.06 - force * 0.05), st.z - 3);
+      const off = gone ? smooth(clamp(fall * 1.8, 0, 1)) : 0; for (const h of H) { const s = h.s, c = face(st.x + s * 0.21, y0 + 1.36 - force * 0.03 + s * 0.02), r = v3(st.x + s * 0.3, y0 + 0.8, st.z - 0.1), w = smooth(clamp(idle * 1.4 - (s > 0 ? 0 : 0.25), 0, 1)) * (1 - off); a.copy(r).lerp(c.add(v3(0, 0, 0.02)), w); h.g.visible = h.sleeve.visible = w > 0.02; h.pose(fpMix(FPP.open, FPP.flat, w)); h.place(a, fpTurn([-s * 0.22, 1, -0.12], [0, -0.1, -1], q), v3(e.x + s * 0.25, e.y - 0.3, e.z + 0.16)); }
+      for (const n of men) { const b = Math.sin(idle * 2.6 + n.ph * 0.15) * 0.03 * force; n.m.root.position.z = n.p.z - force * 0.06; n.m.torso.rotation.set(n.t0.x - 0.42 * force - b, n.t0.y, n.t0.z); n.m.head.rotation.set(n.h0.x + 0.3 * force, moNoise(idle * 0.5, n.ph) * 0.12, 0); n.m.legR.rotation.x = n.l[1] - 0.45 * force; n.m.legL.rotation.x = n.l[0] + 0.3 * force; n.m.root.updateMatrixWorld(true); for (const [ar, el, s] of [[n.m.armL, n.m.elL, -1], [n.m.armR, n.m.elR, 1]]) { a.copy(face(n.p.x + s * 0.2, n.p.y + 1.32)); if (gone) a.lerp(v3(n.p.x + s * 0.3, n.p.y + 0.9, n.p.z - 0.3), off); n.m.torso.worldToLocal(a); armIK(ar, el, a, s); } } },
+    async run() { hint('<kbd>F</kbd>를 누르고 있기 — 밀기', 30); await S.until(() => k > 0.42 || G.mode !== 'play'); S.sayBg('한지운 하사', '움직인다! 더!', { dur: 1.4 }); await S.until(() => gone || G.mode !== 'play'); hint('', 0.1); S.obj(''); D.hide(false); await S.until(() => fall >= 1 || G.mode !== 'play'); await S.wait(0.9); } });
+  for (const h of H) h.free(); g.removeFromParent(); if (slit) releaseLight(slit); for (const [k2, x] of [['park', -1.2], ['han', 1.1], ['lee', 0.2]]) { const c = S.sq[k2]; if (!c) continue; c.stay = false; const p = V(-98 + x, 0, -68.4 + (k2 === 'lee' ? 2 : 0)); c.pos.set(p.x, D.floor(p.x, p.z) ?? 0, p.z); c.yaw = 0; } P.yaw = 0; P.pitch = 0.05; S.flashlight && S.flashlight(false);
+}
+/* ---------------- the plaza ---------------- */
+async function m10Plaza(S) {
+  const D = G.m10Sh, Q = G.m10Q, F = G.m10F, T = RT.total; P.vel.set(0, 0, -1.5); G.hitMul = 0.6;
+  /* light, noise, ours overhead: four fighters low from the south over the gate, helicopters behind them */
+  { const a = sjW(3500, -70), b = sjW(6000, -20); for (const [x, y] of [[0, 72], [-34, 80], [36, 84], [4, 96]]) jetPass([a.x + x, y, a.z + Math.abs(x) * 0.8], [b.x + x, y + 60, b.z], { speed: 215, color: 0x59636b }); }
+  S.obj('대전차포를 뒤에서 제압'); followMode(S, ['park', 'han', 'lee']); { const g = Q.guns[0].p; S.route('park', [[D.exit.x - 0.2, D.exit.z - 1.5, { run: true }], [D.exit.x + 6, D.exit.z - 2, { run: true }], [D.exit.x + 11, D.exit.z + 7, {}]]); G.objPos = g.clone().setY(1); }
+  S.later(0.8, () => S.sayBg('박도현 중위', '저놈들 뒤다! 쏴!', { dur: 1.6 })); for (const a of aliveEnemies('atg')) { a.marked = true; S.later(rand(2.5, 5), () => { if (a.alive) { a.o.noShoot = false; a.hold = false; } }); }
+  { const t0 = G.time; await S.until(() => !aliveEnemies('atg').length || G.time - t0 > 24 || G.mode !== 'play'); for (const a of aliveEnemies('atg')) S.later(rand(0.1, 1.2), () => a.alive && a.hurt(9999, S.sq.park)); } Q.live = false; G.objPos = null;
+  S.radio('30기갑 1중대', '대전차포 침묵! 전진한다!', { dur: 2.2 }); G.colStop = zq(T - 235); m10ColSpeed(11);
+  /* those who can walk come up after us, a few at a time */
+  const up = D.people.filter((o) => o.p.z < D.ez - 30 || o.p.x < D.ex - 45).slice(0, 13); up.forEach((o, i) => S.later(1 + i * 1.1, () => { o.done = true; o.m.root.visible = false; const st = D.V(-98 + ((i % 3) - 1) * 1.1, GWS.a, -57 + (i % 2)), a = civ(st.x, st.z, { speed: 2.6, y: GWS.a, goTo: [D.exit.x + ((i % 3) - 1) * 1.1, D.exit.z - 2.5] }); a.pos.y = GWS.a; a.civOut = true; let k = 0; S.every(0.3, () => { if (!a.alive) return true; if (Math.hypot(a.goTo?.x - a.pos.x, a.goTo?.z - a.pos.z) > 1.2) return; if (k++) return true; const c = F.poleBase; const p = sjW(RT.total - 96 + rand(3, 12), -46 + (i % 2 ? 1 : -1) * rand(3, 9)); a.goTo = v3(p.x, 0, p.z); void c; a.o.speed = rand(3.4, 4.4); }); }));
+  /* up through their camp with the column alongside: they fall back from line to line towards the gate, our helicopters over all of it */
+  const en = (s, d, tag, o = {}) => { const p = sjW(s, d); return enemy(p.x, p.z, Object.assign({ tag, view: 130, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.5, hold: rnd() < 0.6 }, o)); };
+  for (const [s, n, t] of [[4544, 8, 'gw1'], [4602, 5, 'gw1'], [4670, 9, 'gw2'], [4732, 8, 'gw2'], [4812, 6, 'gw3']]) for (let i = 0; i < n; i++) en(s + rand(-3, 9), pick([rand(-42, -34), rand(-64, -53)]), t);
+  const mop = m10SjMop(S, ['gw1', 'gw2', 'gw3']), t1 = G.time; S.every(0.4, () => { if (G.cut || P.locked) return true; const q = m10QLat(P.pos.x, P.pos.z, RT.V[4] + 600, T).q; G.colStop = zq(Math.min(T - 92, Math.max(q + 30, 4470 + (G.time - t1) * 4.6))); m10ColSpeed(8); }); G.menMul = 1;
+  m10Over(S); await S.wait(1.6); await S.say('박도현 중위', '서한준. 깃대까지 간다! 앞으로!', { dur: 1.8, act: 'point' }); S.lead('park', [[4496, -40], [4530, -47], [4572, -44], [4590, -36], [4640, -46], [4676, -50], [4712, -47], [4756, -50], [4790, -60], [4848, -60], [4876, -50]].map(([s, d]) => { const p = sjW(s, d); return [p.x, p.z, { run: true }]; })); S.obj('광화문 앞 깃대까지');
+  await S.until(() => { const q = m10QLat(P.pos.x, P.pos.z, RT.V[4] + 600, T).q; return q > 4780 || G.time - t1 > 95 || G.mode !== 'play'; }); S.stopLead('park'); S.route('park', [[F.poleBase.x + 3.4, F.poleBase.z + 5, { run: true }]]); S.later(12, () => { for (const t of ['gw1', 'gw2', 'gw3']) for (const a of aliveEnemies(t)) S.later(rand(0, 4), () => a.alive && a.hurt(9999, S.sq.han)); }); void mop;
+  await S.reach(F.poleBase, 3, '깃대로'); D.deactivate(); await m10Hoist(S);
+}
+/* ours overhead: Black Hawks up from the south in a loose string, each on its own line, over the gate and round behind the palace; two set men down by the wall */
+function m10Over(S) {
+  [[-46, 34, 0, 26], [-18, 46, 3.4, 29], [-70, 52, 5.2, 27], [-34, 40, 9.5, 25], [4, 58, 11.2, 30]].forEach(([d, y, t0, v], i) => S.later(t0, () => { const H = m7Uh(0, -200, 0, rtAt(4300).yaw), k = (t, s, dd, yy) => { const p = sjW(s, dd); return [t, p.x, yy, p.z]; }, L = [[4060, (i % 2 ? 1 : -1) * 5, y + 16], [4230, (i % 2 ? 1 : -1) * 6 - 2, y + 9], [4345, clamp(d * 0.4, -14, 6), y + 4], [4450, d * 0.8, y + 1], [4640, d, y], [4860, d - 6, y + 4], [5080, d - 40, y + 30], [5300, d - 150, y + 60], [5450, d - 330, y + 80]]; let t = 0; const K2 = L.map(([s, a, b], j) => { if (j) t += Math.hypot(s - L[j - 1][0], a - L[j - 1][1]) / v; return k(t, s, a, b); }); ghFly(H, K2, { turn: 0.5 }).then(() => H.root.parent && H.root.removeFromParent()); }));
+}
+/* hand over hand: the halyard comes down through our fists and the flag goes up. Hold F */
+async function m10Hoist(S) {
+  const F = G.m10F, b = F.poleBase, g = new THREE.Group(), T = RT.total, gate = sjW(T - 15, 0); G.world.add(g); const dir = v3(gate.x - b.x, 0, gate.z - b.z).normalize(), rt = v3(-dir.z, 0, dir.x), st = b.clone().addScaledVector(dir, -1.36), fy = 0; await S.use(v3(b.x, 1.4, b.z), '태극기 매달기', 3); P.locked = true; { const f = P.pos.clone(), y0 = P.yaw, y1 = Math.atan2(-dir.x, -dir.z); await S.tween(0.8, (k) => { const e = smooth(k); P.pos.lerpVectors(f, st, e); P.yaw = y0 + angDiff(y0, y1) * e; P.pitch = lerp(P.pitch, 0.02, e); }); }
+  const eye = st.clone().add(v3(0, 1.64, 0)), rp = b.clone().addScaledVector(dir, -0.98).addScaledVector(rt, 0.03), rope = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.0085, F.poleH - 0.6, 7), kgM('halyard', { color: 0xd9d4c4, roughness: 0.95 })), top = v3(b.x, 0.6 + F.poleH - 0.3, b.z).addScaledVector(dir, -0.14), low = rp.clone().setY(0.75); { const d = v3().subVectors(top, low), L = d.length(); rope.scale.y = L / (F.poleH - 0.6); rope.position.addVectors(top, low).multiplyScalar(0.5); rope.quaternion.setFromUnitVectors(v3(0, 1, 0), d.normalize()); g.add(rope); }
+  const at = (y) => low.clone().lerp(top, (y - low.y) / (top.y - low.y)), H = [fpHand(1, fpLook(), g), fpHand(-1, fpLook(), g)], turn = H.map((h) => fpTurn([dir.x - rt.x * h.s * 0.75, 0.12, dir.z - rt.z * h.s * 0.75], [dir.x * 0.5 - rt.x * h.s, 0, dir.z * 0.5 - rt.z * h.s], new THREE.Quaternion())), sd = (p) => Math.hypot(p.x, p.z) - 0.0085, GR = H.map((h, i) => { /* the rope lies across the palm: the fist closed on it, found once */ const pos = v3(0, 0, 0).addScaledVector(v3(0, 1, 0).applyQuaternion(turn[i]), 0.0255).addScaledVector(v3(0, 0, 1).applyQuaternion(turn[i]), 0.034); return { pos, fist: moWrap(FPP.open, FPP.fist, h.s, pos, turn[i], sd) }; });
+  F.flag.visible = true; F.flag.position.y = 1.9; SFX.ui(); let k = 0, ph = 0, idle = 0, sp = 0, look = 0, endT = 0; const a = v3(), UP = 11.6, yA = eye.y + 0.2, yB = eye.y - 0.42, rate = 1 / 1.05; const tie = { t: 0 }; S.music('sad');
+  await sjEyes(S, { fov: 60, at(t, dt, e, l) { idle += dt; const on = (K.KeyF || G.testMode) && k < 1; sp = damp(sp, on ? 1 : 0, 5, dt); ph += dt * sp * rate; k = Math.min(1, k + dt * sp * (yA - yB) * 2 * rate * 0.82 / UP); F.flag.position.y = lerp(1.9, 0.6 + F.poleH - 1.35, k); look = damp(look, clamp(k * 1.25, 0, 1), 1.2, dt); if (k >= 1) endT += dt;
+      H.forEach((h, i) => { const u = ((ph + i * 0.5) % 1 + 1) % 1, pull = u < 0.56, w = pull ? smooth(u / 0.56) : smooth((u - 0.56) / 0.44), y = pull ? lerp(yA, yB, w) : lerp(yB, yA, w), open = pull ? smooth(clamp((u - 0.5) / 0.06, 0, 1)) + (1 - smooth(clamp(u / 0.05, 0, 1))) : 1 - smooth(clamp((u - 0.94) / 0.06, 0, 1)), o = clamp(open, 0, 1), dn = smooth(clamp(endT / 1.6 - 0.2, 0, 1)); a.copy(at(y)).add(GR[i].pos); a.addScaledVector(rt, h.s * 0.05 * (pull ? 0 : Math.sin(Math.PI * w))).addScaledVector(dir, -0.05 * (pull ? 0 : Math.sin(Math.PI * w))); a.y -= dn * 0.7; h.pose(fpMix(GR[i].fist, FPP.open, o * 0.7)); h.place(a, turn[i], v3().copy(eye).addScaledVector(rt, h.s * 0.24).addScaledVector(dir, -0.05).add(v3(0, -0.36, 0))); });
+      const bob = Math.sin(ph * TAU * 2) * 0.006 * sp; const bk = smooth(clamp((endT - 0.7) / 4.6, 0, 1)), st2 = Math.sin(Math.PI * clamp((endT - 0.7) / 4.6, 0, 1)); /* it is up: a few steps back, until flag and gate are in the one picture */ e.copy(eye).addScaledVector(dir, -9.5 * bk).addScaledVector(rt, -1.6 * bk + Math.sin(endT * 5.2) * 0.03 * st2).add(v3(0, bob + Math.sin(idle * 1.5) * 0.004 - Math.abs(Math.sin(endT * 5.2)) * 0.045 * st2, 0)); const py = lerp(lerp(0.02, 0.98, smooth(look)), 0.44, bk); l.copy(e).addScaledVector(dir, Math.cos(py) * 2).addScaledVector(rt, moNoise(idle * 0.3, 1) * 0.03 + 0.12 * look).add(v3(0, Math.sin(py) * 2 + moNoise(idle * 0.3, 2) * 0.02, 0)); },
+    async run() { hint('<kbd>F</kbd>를 누르고 있기 — 태극기 올리기', 30); S.obj(''); await S.until(() => k > 0.3 || G.mode !== 'play'); hint('', 0.1); await S.until(() => k >= 1 || G.mode !== 'play'); SFX.cheer(b, 5); { const p = sjW(3700, -40), q = sjW(6200, -30); for (let i = 0; i < 5; i++) { const o = (i - 2) * 26; jetPass([p.x + o, 150 + Math.abs(i - 2) * 5, p.z + Math.abs(i - 2) * 30], [q.x + o, 175, q.z + Math.abs(i - 2) * 30], { speed: 190, color: 0x59636b }); } } S.later(2, () => SFX.cheer(b, 5));
+      await S.wait(8.5); await S.say('리선우 병장', '소대장님, 드론에 잡혔습니다. 볼코프 부대, 북쪽으로 빠지고 있습니다.', { dur: 3.5 }); await S.say('박도현 중위', '어디로?', { dur: 1.3 }); await S.say('리선우 병장', '…평양입니다. 대동강에 방어선을 치고 있습니다.', { dur: 3 }); await S.say('박도현 중위', '평양부터 되찾는다. 그다음이 두만강이다.', { dur: 3.2 }); await S.fade(1, 2.5); } });
+}
+/* a checkpoint on foot: the squad, the column where it would stand, the pit open if we are in it */
+function m10FootStart(S, at) {
+  const D = G.m10Sh, V4 = RT.V[4]; S.view({ fogD: 0.0034 }, 0.01); if (at !== 'square') D.activate();
+  const put = (p, yaw) => { S.player(p.x, p.z, yaw, p.y || undefined); if (p.y) P.pos.y = p.y; squad(S, [['park', '박도현 중위'], ['han', '한지운 하사'], ['lee', '리선우 병장']].map(([key, name], i) => ({ key, name, x: p.x + (i - 1) * 1.1, z: p.z + (i === 1 ? -1.6 : 1.4), yaw }))); for (const k of ['park', 'han', 'lee']) if (S.sq[k] && p.y) S.sq[k].pos.y = p.y; };
+  if (at === 'square') { if (P.ride || (G.colV && G.colV.length)) return; put(sjW(V4 + 118, 62), rtAt(V4 + 118).yaw); m10FootColumn(S, V4 + 92); } else if (at === 'station') { if (G.colV && G.colV.length) return; put(D.V(0, 0, 1.2), 0); m10FootColumn(S, 4300); m10AtFire(S, G.m10Q); }
+  else if (!D.gave) { for (const c of D.bar || []) removeCollider(c); D.met = D.gave = true; D.take.done = true; D.take.f.visible = false; const e = D.exit.clone().add(v3(0, 0, 3)); put(v3(e.x, D.floor(e.x, e.z), e.z), 0); D.plug.pl.rotation.x = -1.49; D.plug.rub.scale.y = 0.1; D.plug.rub.position.z = -2.05; removeCollider(D.plug.col); m10FootColumn(S, 4300); for (const u of G.m10Q.guns) for (const [x, z] of [[-0.7, 1.1], [0.6, 1.4], [1.7, 2.6]]) { const p = u.g.localToWorld(v3(x, 0, z)), a = enemy(p.x, p.z, { tag: 'atg', hold: true, noShoot: true, crouch: true, view: 40 }); a.yaw = u.yaw; u.crew.push(a); } m10AtFire(S, G.m10Q); }
+}
+function m10FootColumn(S, s) {
+  const colV = [], add = (x, back, k2) => { const q0 = HQ0 + s - back, p0 = hgPath(q0, x), v = k2 ? new Vehicle('tank', p0.x, p0.z, { team: 'ally', k2: true, armed: true, invuln: true, speed: 6, reload: 5, range: 140, accurate: true }) : S.allyBMP(p0.x, p0.z, 0, { k808: true, real: true, invuln: true, speed: 6, sam: false, rpg: false }); v.o.yieldPeople = false; v.o.yFn = () => 0; v.lane = x; v.path = []; v.pathQ = []; v.baseSpeed = 6; v.yaw = p0.yaw; for (let q = q0 + 14; q < HQ0 + RT.total - 70; q += 12) { const p = hgPath(q, x); v.path.push(v3(p.x, 0, p.z)); v.pathQ.push(q); } v.pi = 0; v.q = q0; v.rank = colV.length; colV.push(v); };
+  add(-6.5, 0, true); add(-13, 18, false); add(-6.5, 36, true); add(-13, 54, false); G.colV = colV; G.colStop = zq(s); S.every(0.25, () => { for (const v of colV) if (v.alive) { v.q = hgQ(v.pos, v.q); v.stopped = -v.q < G.colStop + v.rank * 18; } const al = colV.filter((v) => v.alive); G.colFront = al.length ? Math.min(...al.map((v) => -v.q)) : G.colStop; });
 }
 
 function gunship(S) {
@@ -29591,90 +29643,29 @@ function m11Roof(tag, pts, marked) { for (const [x0, z] of pts) { const x = RX(x
 /* ========== MISSION 11 「북쪽으로」 ========== */
 defMission({
   id: 'm10', act: '3막 · 반격', num: '미션 10', title: '북쪽으로',
-  dateText: '2032년 3월 28일 06:30', dateShort: '2032.03.28', place: '서울 · 노량진역 → 한강대교 → 서울역 → 광화문', placeShort: '서울 탈환', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
-  env: { sky: [0x7b8ea4, 0xc0bcb0, 0xd0c4b0], glow: 0xffd2a0, glowDir: [0.7, 0.12, 0.3], fog: 0xbcbab4, fogD: 0.0011, hemi: [0xd4dae2, 0x5a5650, 0.95], sun: [0xfff0dc, 1.35], sunDir: [0.75, 0.55, 0.35], exposure: 1.0, viewDist: 900, battle: 0.5, flashes: 0.08, windSnd: 0.25 },
+  dateText: '2032년 3월 21일 06:30', dateShort: '2032.03.21', place: '서울 · 한강 → 서울역 → 서울광장 → 광화문', placeShort: '서울 탈환', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
+  env: { sky: [0x94a4b6, 0xf2ebde, 0xf6ead4], glow: 0xffd2a0, glowDir: [0.7, 0.12, 0.3], fog: 0x96918a, fogD: 0.0021, hemi: [0xd0d6de, 0x5a5650, 0.92], sun: [0xffeedb, 1.15], sunDir: [0.75, 0.55, 0.35], exposure: 1.0, viewDist: 900, battle: 0.5, flashes: 0.08, windSnd: 0.25 },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
   bounds: [-3600, -7400, 1400, 600],
-  build(S) { k2Ready(); k8Ready(); hgCity({ stationDown: true, gate: 'charred', nyDown: true, sejong: 'charred' }); fixedDice('railtown', m10RailTown); fixedDice('westroofs', m10WestRoofs); fixedDice('fill', () => m10Fill()); G.m10F = fixedDice('gwfront', m10Gwanghwamun); G.m10Sh = fixedDice('shelter', m10Shelter); },
+  warm(W) { W.obj(makeBlackHawkMesh('rok', 'crew')); },
+  build(S) { k2Ready(); k8Ready(); hgCity({ stationDown: true, gate: 'charred', nyDown: true, sejong: 'charred' }); fixedDice('railtown', m10RailTown); fixedDice('westroofs', m10WestRoofs); fixedDice('fill', () => m10Fill()); G.m10F = fixedDice('gwfront', m10Gwanghwamun); G.m10Q = fixedDice('sejongro', m10SjBuild); { const D = G.m10Sh = fixedDice('station', () => gwStation({ state: 'held' })); fixedDice('live', () => gwLive(D)); m10PlugBuild(D); } hgRough(); fixedDice('plazawar', () => gwPlazaWar('held')); foleyLoad(); musicLoad('combat-high.mp3'); },
   phases: [
     /* the ride: 노량진역 → 한강대교 → 한강대로 → 서울역 → 숭례문 → 시청 → 광화문, then down onto the plaza */
-    { name: '노량진 → 한강대교 (처음부터)',
+    { name: '한강 도하 (처음부터)',
       /* checkpoints inside the flight, for the admin panel (F3): reached by playing the flight forward unseen */
       jumps: [{ name: '노들섬', obj: '노들섬' }, { name: '한강대교 북단', obj: '북단 교차로' }, { name: '한강대로 옥상', obj: '옥상 기관총' }, { name: '용산역 앞', obj: '용산역 앞' },
-        { name: '경부선 이탈', obj: '경부선 선로변' }, { name: '서울역 합류', obj: '서울역에서 본대와' }, { name: '숭례문', obj: '숭례문' }, { name: '광화문 착륙', obj: '광화문 착륙' }],
+        { name: '경부선 이탈', obj: '경부선 선로변' }, { name: '서울역 합류', obj: '서울역에서 본대와' }, { name: '숭례문', obj: '숭례문' }, { name: '서울광장 착륙', obj: '서울광장 착륙' }],
       setup(S) { S.player(-30, 420, 0); },
       async run(S) {
-        G.menMul = 3.4; /* 2026-12-17 user "적 보병도 좀 적어": 2.4 -> 3.4; they never hit us up here (G.rideMiss) */ // their infantry is everywhere (more of them since the column can be lost to them)
+        G.menMul = 4.3; /* 2026-12-31: a far thicker field of targets all the way to 서울역; they never hit us up here (G.rideMiss) */
         m10RadioNet(S); m10Retakes(S); m10CAS(S);
         await m10Flight(S);
-        G.menMul = 1; G.hitMul = 1;
-        const T = RT.total, F = G.m10F;
-        followMode(S, ['park', 'han', 'lee']);
-        const D = G.m10Sh; D.activate();
-        await S.radio('박도현 중위', '광화문역에 시민들이 숨어 있다. 6주 동안 저 밑에서 버텼어. 우리가 연다.', { dur: 3.6 });
-        // the street door
-        await S.reach(D.door1Pos, 4, '광화문역 대피소로');
-        await S.use(D.door1Pos, '방폭문 열기');
-        { const d = D.door1, y0 = d.position.y; SFX.metal(D.door1Pos); removeCollider(d.userData.col); const h = 3.2 - 0.3; await S.tween(2.6, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = 3.2 - h * s / 2; }); }
-        await S.say('한지운 하사', '내려간다. 발밑 조심해.', { dur: 2 });
-        await S.reach(D.landing, 2.5, '계단 아래로');
-        await S.reach(D.stairFoot, 2.5, '계단 아래로');
-        await S.reach(D.door2Pos, 3, '대피소 방폭문으로');
-        S.sayBg('리선우 병장', '안에서… 아이 우는 소리 들립니다.', { dur: 2.6 });
-        await S.use(D.door2Pos, '대피소 방폭문 열기');
-        // the hall: a moment of nothing, then they see the uniforms
-        { const d = D.door2, y0 = d.position.y; SFX.metal(D.door2Pos); removeCollider(d.userData.col); const top = y0 + 1.7; await S.tween(2.4, (t) => { const s = Math.max(0.04, 1 - t); d.scale.y = s; d.position.y = top - 3.4 * s / 2; }); }
-        await S.say('박도현 중위', '대한민국 국군입니다! 서울… 되찾았습니다!', { dur: 2.8 });
-        await S.wait(0.6);
-        SFX.cheer(D.door2Pos, 5); S.later(1.5, () => SFX.cheer(D.door2Pos, 5));
-        for (const o of D.people) { o.cheer = 0.001; o.face = Math.atan2(-(D.ex - o.p.x), -(D.h0 - o.p.z)); }
-        S.sayBg('시민', '국군이다… 국군이 왔어!', { dur: 2.4 }); S.later(2.2, () => S.sayBg('시민', '살았다… 살았어!', { dur: 2.2 }));
-        // then they run: out through the passage, up both flights, out of the kiosk and onto the plaza
-        { const route = [v3(D.ex, 0, D.c1 - 0.5), v3(D.ex, 0, D.c0 - 1.5), v3(D.stairFoot.x, 0, D.stairFoot.z), v3(D.landing.x, 0, D.landing.z), v3(D.stairTop.x, 0, D.stairTop.z), v3(D.ex, 0, D.ez + 7)];
-          const out = rtAt(RT.V[4] + 690 + 150, -48);
-          // they leave in order — nearest the door first — in three files across the stair, a pace apart, all at the same pace
-          const order = [...D.people].sort((a, b) => b.p.z - a.p.z);
-          // a queue, not a scrum: nobody walks into the back of the person in front — they wait until there is a pace of room
-          const Q = []; G.updaters.push(() => { if (G.mode !== 'play') return true; let any = false;
-            Q.forEach((a, ia) => { if (!a.alive || !a.goTo || a.m10Out) return; any = true; const dx = a.goTo.x - a.pos.x, dz = a.goTo.z - a.pos.z, dl = Math.hypot(dx, dz) || 1; let wait = false;
-              for (let ib = 0; ib < ia; ib++) { const b = Q[ib]; if (!b.alive) continue; /* only those who left before you: no two people ever wait on each other */ const rx = b.pos.x - a.pos.x, rz = b.pos.z - a.pos.z, d = Math.hypot(rx, rz); if (d > 1.15 || Math.abs(b.pos.y - a.pos.y) > 1.1) continue; if ((rx * dx + rz * dz) / dl > d * 0.35) { wait = true; break; } }
-              a.o.speed = wait ? 0.01 : 3.6; if (wait) a.stuck = 0; });
-            if (!any && Q.length >= D.people.length) return true; });
-          order.forEach((o, i) => S.later(2.2 + i * 0.42, () => { o.done = true; const p = o.m.root.position; G.world.remove(o.m.root); const lane = ((i % 3) - 1) * 1.25;
-            const a = civ(p.x, p.z, { goTo: [route[0].x + lane, route[0].z], speed: 3.6, y: D.FL }); a.yaw = o.m.root.rotation.y; Q.push(a); let k = 0;
-            S.every(0.2, () => { if (!a.alive) return true; if (a.goTo && Math.hypot(a.goTo.x - a.pos.x, a.goTo.z - a.pos.z) > 1.0) return; k++; if (k < route.length) a.goTo = route[k].clone().add(v3(lane, 0, 0)); else { const c = G.m10Pole, q = c ? c.clone().add(v3(rand(-14, 14), 0, rand(6, 22))) : v3(out.x + rand(-18, 18), 0, out.z + rand(-18, 18)); a.goTo = q; a.o.speed = rand(1.6, 2.6); a.m10Out = true; return true; } }); })); }
-        await S.wait(3);
-        await S.say('한지운 하사', '천천히! 다 같이 나갈 수 있습니다!', { dur: 2.4 });
-        await S.say('한지운 하사', '소대장님, 통로 옆 기념관에 태극기가 그대로 있답니다. 역무원들이 점령 내내 숨겨 놨다고.', { dur: 3.8 });
-        await S.say('박도현 중위', '서한준. 네가 가져와.', { dur: 2.2 });
-        await S.reach(D.casePos, 2.5, '광화문역 기념관에서 태극기 꺼내기');
-        await S.use(D.casePos, '태극기 꺼내기'); D.caseFlag.visible = false; SFX.ui(); toast('태극기를 들었다');
-        await S.say('박도현 중위', '광화문 앞 게양대다. 네 손으로 올려.', { dur: 2.6 });
-        // people follow him up the plaza and gather round the pole
-        G.m10Pole = F.poleBase; for (const a of G.actors) if (a.alive && a.team === 'civ' && a.pos.y > -1 && a.m10Out) { const q = F.poleBase.clone().add(v3(rand(-14, 14), 0, rand(6, 22))); a.goTo = q; a.o.speed = rand(1.2, 1.8); } // those still on the stairs come straight on to the pole when they surface
-        await S.reach(F.poleBase, 3, '광화문 앞 국기게양대로');
-        await S.use(v3(F.poleBase.x, 1.4, F.poleBase.z), '태극기 매달기');
-        F.flag.visible = true; SFX.ui(); S.music('sad');
-        for (const k of ['park', 'han', 'lee']) { const a = S.sq[k]; if (a) { a.follow = null; a.goal = F.poleBase.clone().add(v3(rand(-5, 5), 0, rand(3, 6))); } }
-        // hold F: hand over hand, the flag climbs
-        S.obj('F를 누르고 있으면 태극기가 올라갑니다'); S.hint('<kbd>F</kbd> 를 누르고 있으세요 — 태극기 게양', 8);
-        { const top = 0.6 + F.poleH - 1.0; await S.until(() => { if (K.KeyF || G.testMode) { F.flag.position.y = Math.min(top, F.flag.position.y + 1.25 / 30); if (rnd() < 0.08) SFX.click(); } return F.flag.position.y >= top; }); }
-        S.obj('');
-        await S.cut(async () => {
-          const f = F.poleBase, cA = rtAt(T - 140, -40); await S.cam(v3(cA.x, 1.8, cA.z), v3(f.x, 9, f.z), 0); S.camFov(52);
-          await S.cam(v3(cA.x, 1.6, cA.z).lerp(v3(f.x, 1.6, f.z), 0.4), v3(f.x, 13, f.z), 6);
-          await S.say('서한준', '…올라갔습니다.', { dur: 2.2 });
-          await S.say('리선우 병장', '어머니도 어디선가 이 깃발 보고 계실 겁니다.', { dur: 3 });
-          await S.say('한지운 하사', '서한준. 약속 기억하지? 작전 끝나면 노량진부터 간다. 분대 전원.', { dur: 3.4 });
-          await S.say('서한준', '…예, 하사님.', { dur: 2 });
-          await S.say('리선우 병장', '소대장님, 드론에 잡혔습니다. 볼코프 부대, 북쪽으로 빠지고 있습니다.', { dur: 3.5 });
-          await S.say('박도현 중위', '어디로?', { dur: 1.4 });
-          await S.say('리선우 병장', '…평양입니다. 대동강에 방어선을 치고 있습니다.', { dur: 3 });
-          await S.say('박도현 중위', '평양부터 되찾는다. 그다음이 두만강이다.', { dur: 3.2 });
-          await S.fade(1, 2.5);
-        });
+        G.menMul = 1; G.hitMul = 1; G.viewAir = null; S.view({ fogD: 0.0034 }, 4); musicGain(0.3, 3);
       },
     },
+    { name: '세종대로', setup(S) { m10FootStart(S, 'square'); }, async run(S) { G.menMul = 1; await m10Sejong(S); } },
+    { name: '광화문역', setup(S) { m10FootStart(S, 'station'); }, async run(S) { await m10Under(S); } },
+    { name: '광화문 광장', setup(S) { m10FootStart(S, 'plaza'); }, async run(S) { await m10Plaza(S); } },
   ],
 });
 
@@ -29693,7 +29684,7 @@ WD.doorgun134 = { name: 'M134 도어 미니건', mag: 9999, res: 9999, rpm: 3600
 /* the door gun since 2026-12-17 (user "도어 미니건 말고 고속유탄발사기로, 미니건은 다른 데 쓰고"): a K4 40 mm automatic grenade launcher on
    the door pintle. Its sight is ranged, so the grenade lands where the reticle is (fireAGL); a round every 0.18 s, each a burst that
    clears a roof nest or wrecks a BMP. The M134 (above, its voice and model kept) waits for another mission */
-WD.doorgl = { name: 'K4 고속유탄발사기 (도어 거치)', mag: 9999, res: 9999, rpm: 340, auto: true, proj: 'gl', agl: true, pspeed: 240, range: 650, blast: 7, /* 240 m/s, the real K4's: a flatter, quicker flight, so it lands where we looked, not where we look 3 s later */ sa: 0.004, rec: 0.004, recH: 0.002, adsFov: 50, snd: 'none', vm: 'none', mounted: true, infinite: true, extMuzzle: true };
+WD.doorgl = { name: 'K4 고속유탄발사기 (도어 거치)', mag: 9999, res: 9999, rpm: 430, auto: true, proj: 'gl', agl: true, pspeed: 240, range: 650, blast: 7, /* 240 m/s, the real K4's: a flatter, quicker flight, so it lands where we looked, not where we look 3 s later */ sa: 0.004, rec: 0.004, recH: 0.002, adsFov: 50, snd: 'none', vm: 'none', mounted: true, infinite: true, extMuzzle: true };
 TUTW.doorgl = '<b>K4 고속유탄발사기</b> — <kbd>좌클릭</kbd>을 누르고 있으면 40mm 유탄을 연사해요. 조준경이 거리를 재서 조준점에 떨어지지만 날아가는 데 시간이 걸리니 움직이는 적은 앞을 겨누세요.';
 TUTW.doorgun134 = '<b>M134 도어 미니건</b> — <kbd>좌클릭</kbd>을 누르면 총열이 돌다가 분당 3,600발로 쏟아져요. 짧게 끊어 쏘세요.';
 
@@ -29856,18 +29847,40 @@ function m10DoorCabin(H) {
   return { g, pup, FL, DX, seat: [-0.74, -1.513, 0.2] }; /* close in on the sill, so the door frame sits at the edges of the view */
 }
 
+/* the crossing: we are one of many. Black Hawks in layers between us, the bridge and the far bank, low in the haze over broken water, no two at the
+   same height, distance or beat; the rail bridge downstream is burning behind them. Over the north bank they rise and part, each to its own work */
+function m10Fleet(S) {
+  const H = G.m11H, tok = G.token, L = [[-34, 21, -48, 0], [-52, 27, 34, 0], [-24, 30, -104, 0], [-196, 25, -22, -1], [-226, 31, -76, -1], [-214, 22, 48, -1], [-262, 36, 6, -1], [-300, 27, -58, -1], [-330, 40, -120, -1], [-352, 30, 40, -1], [-410, 38, -20, -1], [-455, 46, -90, -1], [38, 34, -150, 1], [96, 27, -205, 1]];
+  const E = L.map(([x, alt, dz, side], i) => { const m = makeBlackHawkMesh('rok', 'crew'); m.root.rotation.order = 'YXZ'; G.world.add(m.root); m.root.traverse((o) => { if (o.isMesh) o.castShadow = false; }); const X = H.pos.x + x - (side < 0 ? 0 : 0); return { m, root: m.root, x: X, alt, dz, side, ph: i * 2.37, f: 0.16 + (i * 0.37 % 1) * 0.13, yaw: 0, v: v3(), p: v3(X, alt, H.pos.z + dz), go: 0, i }; });
+  G.m10Fl = E; const t0 = G.time, z0 = H.pos.z; let zs = H.pos.z, vz = 0;
+  G.updaters.push((dt) => { if (G.token !== tok) { return true; } if (G.mode !== 'play' || dt <= 0) return; vz = damp(vz, clamp((H.pos.z - zs) * 0.6, -30, 0), 1.2, dt); zs += vz * dt; let left = 0; const t = G.time;
+    for (const e of E) { if (e.off) continue; left++; const turn = zs + e.dz < -720 - (e.i % 4) * 26; if (turn) e.go += dt; const g = smooth(clamp(e.go / 9, 0, 1)), sd = e.side < 0 ? -1 : e.side > 0 ? 1 : e.i % 2 ? 1 : -1;
+      const w = e.p.clone(); e.dx = (e.dx || 0) + sd * g * 24 * dt; e.up = lerp(0, e.side ? 62 : 74, g); e.fz = (e.fz || 0) + (vz - vz * 1) * dt - g * 13 * dt;
+      e.p.set(e.x + e.dx + Math.sin(t * e.f + e.ph) * 5, e.alt + e.up + Math.sin(t * e.f * 1.7 + e.ph * 2) * 1.7, zs + e.dz + e.fz + Math.sin(t * e.f * 0.8 + e.ph * 3) * 9);
+      const vx = (e.p.x - w.x) / dt, vv = Math.min(-0.5, (e.p.z - w.z) / dt); e.yaw += angDiff(e.yaw, Math.atan2(-vx * 0.8, -vv)) * Math.min(1, dt * 0.8); const A = heliFeel(e, e.p, dt, {}); e.root.position.set(e.p.x, e.p.y + A.dy, e.p.z + A.lat); e.root.rotation.set(A.pitch - 0.05, e.yaw, A.roll); if (e.m.rotor) e.m.rotor.rotation.y += dt * 27; if (e.m.tail) e.m.tail.rotation.x += dt * 60;
+      if (e.p.y < 28 && !e.go && Math.random() < dt * 9) { const a = Math.random() * TAU, r = rand(5, 10); particle({ x: e.p.x + Math.cos(a) * r, y: HG.water + 0.4, z: e.p.z + Math.sin(a) * r, vx: Math.cos(a) * 7, vy: rand(0.6, 1.8), vz: Math.sin(a) * 7, life: rand(0.9, 1.7), size: 1.4, size1: 4.6, alpha: 0.2, drag: 1.4, color: [0.74, 0.78, 0.8] }); }
+      if (e.go > 5 && e.p.distanceTo(camera.position) > 560) { e.off = true; e.root.removeFromParent(); } } if (!left) return true; });
+  /* what is blown off the bridge goes under: it settles by the nose and is gone, only the smoke stands a while */
+  G.updaters.push((dt) => { if (G.token !== tok) return true; for (const v of G.vehicles) { if (v.alive || v.air || v.pos.z > -4 || v.pos.z < -900 || v.pos.y > HG.water + 1.6) continue; v.sunk = (v.sunk || 0) + dt; v.pos.y -= dt * Math.min(1.1, v.sunk * 0.5); v.m.root.position.y = v.pos.y; v.m.root.rotation.x += dt * 0.05; if (v.sunk > 7) v.m.root.visible = false; } });
+  /* our own wash on the river */
+  G.updaters.push((dt) => { if (G.token !== tok) return true; if (H.pos.y > 27 || H.pos.z < -880 || H.pos.z > 0) return; if (Math.random() < dt * 34) { const a = Math.random() * TAU, r = rand(4, 13); particle({ x: H.pos.x + Math.cos(a) * r, y: HG.water + 0.3, z: H.pos.z + Math.sin(a) * r - 3, vx: Math.cos(a) * 9, vy: rand(0.6, 2.2), vz: Math.sin(a) * 9, life: rand(0.7, 1.5), size: 0.9, size1: 3.8, alpha: 0.24, drag: 1.3, color: [0.8, 0.84, 0.86] }); } });
+  /* what burns behind them: the rail bridge, a barge on the shoal, the bank */
+  for (const [x, y, z, w, h] of [[-128, 5, -250, 12, 170], [-150, 5, -520, 15, 210], [-132, 5, -770, 11, 150], [-430, -8, -330, 13, 150], [-560, 2, -860, 22, 280], [60, 2, -1010, 14, 190]]) { ygSmoke(x, y, z, { w, h, flames: 4, n: 13 }); if (w < 16) addEmitter(v3(x, y + 1, z), 'fire', 2.6, 16); }
+  for (const [x, z, r] of [[-70, -300, 0.5], [-205, -610, -0.7]]) { const B = kgBag(), g = new THREE.Group(); g.position.set(x, HG.water - 0.5, z); g.rotation.set(0.1, r, 0.16); B.color(0x3a3f40).box(0, 0.8, 0, 7, 2.2, 26).color(0x2b2f30).box(0, 2.6, 7, 5, 2.4, 6).color(0x4a2a1c).box(0, 1.95, -4, 6.4, 0.12, 14).color(0x33383a).bar(v3(0, 3.6, 7), v3(0.6, 8, 7.6), 0.2, 0.2); B.mesh(kgWoodMat(), g); G.world.add(g); addEmitter(v3(x, HG.water + 2.4, z), 'fire', 1.8, 14); addEmitter(v3(x, HG.water + 5, z), 'smoke', 2.4, 2); }
+}
+
 /* the aircraft: one controller for the whole ride. 'follow' keeps station east of the column's lane, door looking across the avenue;
    'goto' flies to F.tgt — hard acceleration, braking that flares the nose up, bank into the turns, and (F.face) a pedal turn that
    swings the open door onto a point. The gunner's view turns, pitches and rolls with the cabin */
 function m10Air(S, z0) {
-  const H = new Vehicle('heli', 28, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false, manual: true, men: 'crew' }); /* flown and posed here, not by Vehicle */ bhRide(H.m); H.m.root.rotation.order = 'YXZ';
-  H.pos.y = Math.max(30, hgTop(H.pos.x, H.pos.z, 24) + 9); /* clear of the block beside it: at 30 m it could begin in its wall and be shoved up out of it */ H.yaw = 0; H.q = -(z0 + 50); H.m.root.position.copy(H.pos);
+  const H = new Vehicle('heli', z0 < 0 ? 100 : 28, z0 + 50, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false, manual: true, men: 'crew' }); /* flown and posed here, not by Vehicle */ bhRide(H.m); H.m.root.rotation.order = 'YXZ';
+  H.pos.y = z0 < 0 ? 17 : Math.max(30, hgTop(H.pos.x, H.pos.z, 24) + 9); /* clear of the block beside it: at 30 m it could begin in its wall and be shoved up out of it */ H.yaw = 0; H.q = -(z0 + 50); H.m.root.position.copy(H.pos);
   const C = m10DoorCabin(H); let GUN = null;
   const F = G.m10Fly = { mode: 'follow', side: 28, alt: 30, /* 2026-12-17: 16 m / 26 m was too close over the column to see anything (user); the old place, only nearer the bridge over the river (below) */ tgt: H.pos.clone().setY(0), face: null, yaw: null, vmax: 24, acc: 6, turn: 0.9, land: false };
   /* flown by the shared autopilot (07d-flight flyAuto, 9-4 step 7-2): this script only says where to be, how high, how fast and what the door looks at */
   H.root = H.m.root; H.pose = flyVehPose; H.cp = H.pos.clone();
   G.heliT = { z: z0, follow: true, alt: 30, x: 0 }; G.m11H = H; G.m10C = C;
-  let rivS = 0, rivLook = 0; const rivFace = v3(); let lastYaw = H.yaw, voice = null; const tok = G.token;
+  let rivS = z0 < 0 ? 1 : 0, rivLook = 0; const rivFace = v3(); let lastYaw = H.yaw, voice = null; const tok = G.token;
   G.updaters.push((dt) => {
     if (G.token !== tok || G.mode === 'menu') { if (voice) voice.stop(); G.rideRoll = 0; G.rideFar = 0; G.rideMiss = false; return true; }
     if (!H.alive || dt <= 0 || G.mode !== 'play') return;
@@ -30088,37 +30101,26 @@ async function m10Gate(S) {
      open rotary east of it to 38 m off its right side, down to 24 m and slowing to 14 m/s abeam so its walls fill the door, then back
      onto the avenue at speed */
   const ln = G.m10Ln || (G.m10Ln = m10Line(() => 0)), sm = (q, w, w2 = w) => { const k = clamp(1 - Math.abs(q - g.q) / (q > g.q ? w2 : w), 0, 1); return k * k * (3 - 2 * k); }; /* w2: back onto the avenue more gently than out — a steep swing back pointed the nose at the blocks and the guard climbed */
-  const lat = (q) => lerp(ln(q), g.lat + 38, sm(q, 200, 150)), vq = (q) => lerp(32, 14, sm(q, 140, 90)), altq = (q) => lerp(34, 24, sm(q, 170));
+  const lat = (q) => lerp(ln(q), g.lat + 35, sm(q, 190, 150)), vq = (q) => lerp(32, 9.5, sm(q, 130, 95)), altq = (q) => lerp(34, 19, sm(q, 165));
   let told = false;
-  await m10Avenue(S, g.q + 200, { v: 32, alt: 34, lat, vq, altq, tick: (q) => { if (!told && q > g.q - 230) { told = true; men.forEach((a) => { a.marked = true; }); S.radio('박도현 중위', '성곽 위에 적 보병! 문루는 맞히지 마라, 성곽 위만 쓸어!', { dur: 2.8 }); } } });
+  await m10Avenue(S, g.q + 200, { v: 32, alt: 34, lat, vq, altq, tick: (q) => { if (!told && q > g.q - 230) { told = true; men.forEach((a) => { a.marked = true; }); S.radio('박도현 중위', '성곽 위에 적 보병! 문루는 쏘지 마라, 성곽 위만 쓸어!', { dur: 2.8 }); } } });
   S.later(4, () => { for (const a of aliveEnemies('gate')) S.later(rand(0.1, 1.5), () => a.alive && a.hurt(9999, null)); });
-  S.radio('헬릭스 2-1', '숭례문 통과. 광화문으로 간다!', { dur: 2.4 });
+  S.radio('헬릭스 2-1', '숭례문 통과. 서울광장에 내린다!', { dur: 2.4 });
 }
 
-/* on up the avenue ahead of the column: a pass over 시청, then 광화문 — down first, and the column pulls up as we get out */
-async function m10Gwang(S) {
-  const H = G.m11H, F = G.m10Fly, V = RT.V, T = RT.total;
-  m10ColSpeed(20); G.colStop = zq(T - 330);
-  /* 시청: men across 서울광장 — on the left of 세종대로, as it is — taken on the way past; then 광화문, all on the move (2026-12-17) */
-  hgMenQ('sc', 14, V[4] + 60, V[4] + 240, { d0: -110, d1: -28 });
-  let told = false;
-  await m10Avenue(S, T - 380, { v: 32, alt: 34, tick: (q) => { if (!told && q > V[4] + 20) { told = true; S.radio('리선우 병장', '서울광장에 적! 좌측입니다!', { dur: 2 }); hgMenQ('gw', 12, V[4] + 700, T - 140, { d0: -75, d1: -20 }); hgMenQ('gw', 8, V[4] + 700, T - 140, { w: 16 }); } } });
-  S.later(3, () => { for (const a of aliveEnemies('sc')) a.alive && a.hurt(9999, null); });
-  S.radio('박도현 중위', '광화문 광장! 착륙 지점 정리해!', { dur: 2.4 }); const lz = rtAt(T - 300, -30), hov = rtAt(T - 330, G.m10Ln ? G.m10Ln(T - 330) : 0);
-  /* over the avenue short of the plaza, nose up it, the landing site on the left; their last men come out across it */
-  F.yaw = lz.yaw; F.vmax = 8; F.acc = 4; F.tgt.set(hov.x, 0, hov.z);
-  const colQ = HQ0 + T - 330; m10ColSpeed(22);
-  { const pc = rtAt(T - 300, -45), t0 = G.time; let last = G.time; m10Wave('gw', v3(pc.x, 0, pc.z), 90, 8);
-    await S.until(() => { if (G.mode !== 'play') return true; if (aliveEnemies('gw').length < 4 && G.time - last > 6) { last = G.time; m10Wave('gw', v3(pc.x, 0, pc.z), 90, 6); }
-      return (m10ColEta(colQ, 18) <= 16 && G.time - t0 > 8) || G.time - t0 > 30; });
-    for (const a of aliveEnemies('gw')) S.later(rand(0.1, 1.5), () => a.alive && a.hurt(9999, null)); }
-  // the column is told how long we will take to set down, and comes up the avenue to arrive as we step off
-  const tok = G.token; G.m10Sync2 = true; const tLand = G.time + 14;
-  S.every(0.25, () => { if (G.token !== tok || !G.m10Sync2) return true; const al = (G.colV || []).filter((v) => v.alive); if (!al.length) return true; const front = Math.max(...al.map((v) => v.q)), dc = colQ - front; if (dc < 10) return; m10ColSpeed(clamp(dc / Math.max(3, tLand - G.time), 5, 18)); });
-  await S.radio('헬릭스 2-1', '착륙한다. 내릴 준비!', { dur: 2 });
-  F.face = null; F.yaw = lz.yaw; F.vmax = 8; F.acc = 4; F.tgt.set(lz.x, 0, lz.z);
+/* 서울광장: the lawn in front of 시청, on the right of the avenue. Men across it first; then down on the grass, the open door towards the avenue and
+   the column coming up it. Their guns hold the crossing further on, so nobody flies into 광화문 */
+async function m10Square(S) {
+  const H = G.m11H, F = G.m10Fly, V4 = RT.V[4], lzQ = V4 + 118, lz = rtAt(lzQ, 74), hov = rtAt(V4 + 40, 18), colQ = HQ0 + V4 + 92;
+  hgMenQ('sc', 9, V4 + 70, V4 + 190, { d0: 42, d1: 112 }); hgMenQ('sc', 6, V4 + 40, V4 + 190, { d0: -24, d1: -17 }); G.colStop = zq(V4 + 92); m10ColSpeed(22);
+  let told = false; await m10Avenue(S, V4 + 40, { v: 26, alt: 30, tick: (q) => { if (!told && q > V4 - 190) { told = true; S.radio('리선우 병장', '서울광장에 적! 잔디밭입니다!', { dur: 2 }); for (const a of aliveEnemies('sc')) a.marked = true; } } });
+  F.vmax = 9; F.acc = 4; F.tgt.set(hov.x, 0, hov.z); F.face = v3(lz.x, 0, lz.z); F.alt = 24;
+  { const t0 = G.time; await S.until(() => { if (G.mode !== 'play') return true; return (aliveEnemies('sc').length < 4 && G.time - t0 > 5) || G.time - t0 > 13; }); for (const a of aliveEnemies('sc')) S.later(rand(0.1, 1.5), () => a.alive && a.hurt(9999, null)); }
+  const tok = G.token; G.m10Sync2 = true; const tLand = G.time + 13;
+  S.every(0.25, () => { if (G.token !== tok || !G.m10Sync2) return true; const al = (G.colV || []).filter((v) => v.alive); if (!al.length) return true; const dc = colQ - Math.max(...al.map((v) => v.q)); if (dc < 10) return; m10ColSpeed(clamp(dc / Math.max(3, tLand - G.time), 5, 20)); });
+  S.radio('헬릭스 2-1', '착륙한다. 내릴 준비!', { dur: 2 }); F.face = null; F.yaw = lz.yaw; F.vmax = 11; F.acc = 4; F.tgt.set(lz.x, 0, lz.z);
   await S.until(() => Math.hypot(H.pos.x - lz.x, H.pos.z - lz.z) < 3 || G.mode !== 'play');
-  const gy = G.groundAt(lz.x, lz.z); F.land = true; { const r = H.m.root, ry = r.position.y; r.updateMatrixWorld(true); const b = new THREE.Box3(); r.traverse((o) => { if (o.isMesh && o.visible && !(o.material && o.material.transparent)) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); F.wheel = Math.max(1.2, ry - b.min.y); } /* set down on its wheels, not into the paving */
+  const gy = G.groundAt(lz.x, lz.z) + 0.3; F.land = true; { const r = H.m.root, ry = r.position.y; r.updateMatrixWorld(true); const b = new THREE.Box3(); r.traverse((o) => { if (o.isMesh && o.visible && !(o.material && o.material.transparent)) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); F.wheel = Math.max(1.2, ry - b.min.y); } /* set down on its wheels, not into the grass */
   F.alt = gy + F.wheel; await S.until(() => H.pos.y < gy + F.wheel + 0.35 || G.mode !== 'play');
   return lz;
 }
@@ -30140,14 +30142,14 @@ async function m10Dismount(S, lz) { G.colGuard = false;
   H.m.root.updateMatrixWorld(); const wp = v3(P.ride.off[0], P.ride.off[1], P.ride.off[2]).applyMatrix4(H.m.root.matrixWorld);
   P.ride = null; P.yawLim = null; G.rideRoll = 0; P.pos.set(wp.x, gy, wp.z); P.vel.set(0, 0, 0); P.landY = -0.12; S.give('rifle');
   // the aircraft lifts and goes back for the next lift
-  S.later(2.5, () => { F.land = false; F.alt = 45; F.face = null; F.yaw = null; F.vmax = 30; F.acc = 6; const far = rtAt(RT.total + 400, -300); F.tgt.set(far.x, 0, far.z); });
+  S.later(2.5, () => { F.land = false; F.alt = 45; F.face = null; F.yaw = null; F.vmax = 30; F.acc = 6; const far = rtAt(RT.V[4] - 500, 420); F.tgt.set(far.x, 0, far.z); });
   S.later(22, () => { if (H.alive) H.remove(); });
   G.m10Sync2 = false;
 }
 
 /* ---------- the whole ride: over the bridge with the column to 용산역, then our own way up the line ---------- */
 async function m10Flight(S) {
-  m10Air(S, 390);
+  m10Air(S, -95); m10Fleet(S); G.viewAir = { fogD: 0.0021 }; S.view({ fogD: 0.0021 }, 0.01); /* the rain of the day before still hangs over the whole city: a thin haze, everywhere, all through the mission */
   { const T = RT.total, V = RT.V; /* the city burning beyond the river: big columns 300+ m off our line, seen across the water from the door */
     for (const [p, w, h] of [[rtAt(RT.sSta, -380), 34, 420], [rtAt(V[4], 340), 30, 380], [rtAt(T - 300, -420), 40, 460], [v3(520, 0, -2500), 36, 400], [v3(-620, 0, -1350), 28, 330], [v3(380, 0, -1500), 24, 300], [rtAt(V[3], 420), 30, 360]])
       if (p) ygSmoke(p.x, Math.max(0, G.groundAt(p.x, p.z)), p.z, { w, h, flames: 3, n: 14 }); }
@@ -30155,11 +30157,13 @@ async function m10Flight(S) {
   G.onLeave = () => { hgWarn(null); clearTimeout(HGB.slow); G.timeScale = 1; G.rideRoll = 0; };
   hgWarSky(S); m10ColGuard(S); /* the scripted lock-on beats (hgBeatA-D) are gone: their beeping, and you barely saw them. Instead their men and armour shoot at the column, which can be lost */
   S.hint('마우스로 조준 · <kbd>좌클릭</kbd>을 누르고 있으면 40mm 유탄 연사 · 조준점에 떨어집니다', 7);
-  m10RiverFight(S);
-  S.fade(0, 1.5);
-  await S.radio('헬릭스 2-1', '헬릭스 2-1, 한강대교 상공 진입. 사수, 사격 자유.', { dur: 3 });
-  await S.say('한지운 하사', '한 달 반 전에 이 다리를 건너서 도망쳤다.', { dur: 2.6 });
-  await S.say('박도현 중위', '이번엔 우리가 위에서 길을 연다. 서한준! 다리 위 바리케이드부터!', { dur: 3 });
+  m10RiverFight(S); P.noFire = true; G.colStop = -190; m10ColSpeed(13);
+  await S.wait(0.6); musicGain(0, 0.01); S.music('combat-high.mp3'); musicGain(0.16, 2.5); S.fade(0, 5); /* the music comes in at once, and stays small */
+  await S.wait(4.6);
+  await S.say('한지운 하사', '한 달 반 전에 저 다리를 건너서 도망쳤다.', { dur: 2.6 });
+  await S.wait(1.2); P.noFire = false;
+  await S.radio('헬릭스 2-1', '전 기, 강 북쪽 진입 1분 전. 사수, 사격 자유.', { dur: 2.8 });
+  await S.say('박도현 중위', '서한준! 다리 위 바리케이드부터!', { dur: 2 });
   // arches: a barricade and a BMP
   hgMen('h1', 10, -200, -260, { w: 15 }); hgMen('h1', 4, -170, -230, { w0: 16, w: 24 }); new Vehicle('bmp', 8, -280, { team: 'enemy', path: [[8, -250]], speed: 3, armed: true, range: 160, scale: 1.05 });
   m10Armor('h1', 'tank', -27, -300, { avoid: (px) => Math.abs(px) < 22 }); m10Armor('h1', 'truck', 26, -250, { avoid: (px) => Math.abs(px) < 22 });
@@ -30195,15 +30199,15 @@ async function m10Flight(S) {
   await S.radio('헬릭스 2-1', '알았다, 본대 이탈. 선로로 붙는다!', { dur: 2.2 });
   S.obj('경부선 선로변 적 진지·대공포 격파 → 서울역에서 본대 합류');
   S.later(3, () => S.sayBg('한지운 하사', '우리만 따로? …좋지. 실컷 갈겨 보자.', { dur: 2.6 })); S.later(6.4, () => S.banter([['한지운 하사', '선우야, 너 서울 지리 좀 아냐?'], ['리선우 병장', '지도로는 매일 봤습니다.'], ['한지운 하사', '왜?', { dur: 1.2 }], ['리선우 병장', '포병이었습니다.', { gap: 0.9 }]]));
-  S.view({ fogD: 0.0016 }, 5); /* low along the rails among the buildings: closer haze than the open-air view (the automatic air view is overridden here) */
+  S.view({ fogD: 0.0023 }, 5); /* low along the rails among the buildings: closer haze than the open-air view (the automatic air view is overridden here) */
   await m10RailRun(S);
   S.view('auto', 6); /* back to the air view over 서울역 */
   S.obj('서울역에서 본대와 합류');
   await m10MeetStation(S);
   S.obj('숭례문 성곽 위 적 소탕');
   await m10Gate(S);
-  S.obj('광화문 착륙');
-  const lz = await m10Gwang(S);
+  S.obj('서울광장 착륙');
+  const lz = await m10Square(S);
   await m10Dismount(S, lz);
   S.obj('');
   return lz;
@@ -32896,7 +32900,7 @@ function hgRiver() {
   { const nt = canvasTex(256, 256, (g, w, h) => { g.fillStyle = 'rgb(128,128,255)'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { const v = randi(110, 150); g.fillStyle = `rgba(${v},${randi(110, 150)},255,.5)`; g.fillRect(rand(0, w), rand(0, h), rand(6, 26), rand(1, 3)); } }, false);
     nt.repeat.set(60, 30); wm.normalMap = nt; wm.normalScale.set(0.35, 0.35); G.waterNormal = nt; }
   const wp = new THREE.Mesh(new THREE.PlaneGeometry(5000, 905), wm); wp.rotation.x = -Math.PI / 2; wp.position.set(0, HG.water - 0.2, -450); wp.receiveShadow = true; G.world.add(wp);
-  G.updaters.push((dt) => { if (G.waterNormal) G.waterNormal.offset.x += dt * 0.004; });
+  G.waterMat = wm; G.updaters.push((dt) => { if (G.waterNormal) G.waterNormal.offset.x += dt * 0.004; });
   const conc = hgMat('bank', { color: 0xa09e98, map: 'concrete', rough: 0.95 }), grass = hgMat('grassP', { color: 0x9aa070, map: 'grass', rough: 1 }), asph = hgMat('asph', { color: 0xffffff, map: 'asphalt', rough: 0.92 });
   const riprap = hgMat('riprap', { color: 0x8a867c, map: 'concrete', rough: 1 }), bike = hgMat('bike', { color: 0xa0584a, rough: 0.95 });
   // 노량진 / 용산 city ground
@@ -33023,6 +33027,26 @@ function hrOff(z) { if (z >= 0) return 0; if (!HRT) hrBuild(); const f = Math.mi
 function hrYaw(z) { return Math.atan(-(hrOff(z - 1) - hrOff(z))); }
 /* x of a line laid at x0 on the river alignment, carried round the bends at its true spacing */
 function hrX(x0, z) { return -143.5 + hrOff(z) + (x0 + 143.5) / Math.cos(hrYaw(z)); }
+/* the river in a wind (「북쪽으로」): steep short waves crossing one another, their backs dark, the light broken on their faces, foam where they topple. Worked
+   out from the place on the water, so it stays sharp at ten metres and melts into the flat river beyond a few hundred */
+function hgRough() {
+  const m = G.waterMat; if (!m) return; const T = { value: 0 }, tok = G.token; m.roughness = 0.26; m.color.set(0x33413f);
+  shaderPatch(m, (s) => { s.uniforms.rvT = T; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRv;').replace('#include <project_vertex>', '#include <project_vertex>\nvRv = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying vec3 vRv; uniform float rvT;
+      float rvH(vec2 p){ p = fract(p * vec2(0.1031, 0.1137)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13 + p.y * 3.7); }
+      vec3 rvN(vec2 p){ vec2 i = floor(p), f = fract(p), u = f*f*(3.-2.*f), d = 6.*f*(1.-f); float a = rvH(i), b = rvH(i+vec2(1,0)), c = rvH(i+vec2(0,1)), e = rvH(i+vec2(1,1)); return vec3(a+(b-a)*u.x+(c-a)*u.y+(a-b-c+e)*u.x*u.y, d.x*((b-a)+(a-b-c+e)*u.y), d.y*((c-a)+(a-b-c+e)*u.x)); }
+      vec3 rvW(vec2 p, float px){ vec3 r = vec3(0.); mat2 R = mat2(0.8, -0.6, 0.6, 0.8); float k = 0.105, a = 1.0; mat2 M = mat2(1.); vec2 q = p;
+        for (int i = 0; i < 6; i++) { float w = clamp(1.6 - px * k * 2.2, 0., 1.); vec2 g = q * k * vec2(1., 0.55) + vec2(rvT * (0.34 + float(i) * 0.13), rvT * 0.1); vec3 n = rvN(g); float cr = 1. - abs(n.x * 2. - 1.); vec2 dn = -sign(n.x * 2. - 1.) * 2. * n.yz * k * vec2(1., 0.55); r.x += a * cr * cr * w; r.yz += a * 2. * cr * (dn * M) * w; q = R * q; M = M * R; k *= 2.03; a *= 0.47; } return r; }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float rvP = length(fwidth(vRv.xz)); vec3 rv = rvW(vRv.xz, rvP); float rvF = smoothstep(1.02, 1.42, rv.x) * smoothstep(0.42, 0.8, rvN(vRv.xz * 1.7 + rvT * 0.3).x) * (1. - smoothstep(0.4, 1.4, rvP));
+      diffuseColor.rgb = mix(diffuseColor.rgb * (0.55 + 0.6 * rv.x), vec3(0.72, 0.76, 0.76), rvF * 0.8);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.9, rvF);')
+      .replace('#include <normal_fragment_maps>', 'normal = normalize(normal + (viewMatrix * vec4(-rv.y, 0., -rv.z, 0.)).xyz * 1.15);'); }, 'rough');
+  G.updaters.push((dt) => { if (G.token !== tok) return true; T.value += dt; });
+}
+
+
 /* ================= facades: one place for what every building wall is made of (2026-12-21, facade depth step 1) =================
    The look is unchanged: the canvas pictures stay in hgFacade (01-hangang.js). What this adds is the layout behind each picture,
    kind by kind, so later steps can give the wall real depth without guessing:
@@ -34379,6 +34403,109 @@ function hgBuildingR(x, z, w, d, h, kind, o = {}, yaw = 0) { if (DICE.fn && !o.o
   const r = Math.min(w, d) * 0.42; addCollider(x - r, 0, z - r, x + r, h, z + r, {});
   if (o.smoke) addEmitter(v3(x, h, z), 'smoke', 1.6, 2);
 }
+/* ---------- 숭례문 and 광화문, built from photographs (2026-12-31): an ashlar base one can see through, a brick parapet round its top, red posts,
+   the bracket sets under the eaves, every rafter, every row of tiles, the plastered ridges with their figures ----------
+   Everything of one colour scheme goes into one bag (kgBag): a gate is three draws however many sticks it has. */
+function kgBag() {
+  const P0 = [], N0 = [], C0 = [], I0 = [], c = new THREE.Color(), X = v3(), Y = v3(), Z = v3(), q = v3();
+  const D = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+  const B = {
+    n: () => P0.length / 3,
+    vert(p, n, k = 1) { P0.push(p.x, p.y, p.z); N0.push(n.x, n.y, n.z); C0.push(c.r * k, c.g * k, c.b * k); return P0.length / 3 - 1; },
+    color(h) { c.set(h); return B; },
+    /* a box with its own axes: centre o, half sizes along X, Y, Z */
+    raw(o, hx, hy, hz, k = 1) { for (let f = 0; f < 6; f++) { const [a, b, d] = D[f], n = v3().addScaledVector(X, a).addScaledVector(Y, b).addScaledVector(Z, d), s = P0.length / 3; const u = f < 2 ? Y : f < 4 ? Z : X, v = f < 2 ? Z : f < 4 ? X : Y, hu = f < 2 ? hy : f < 4 ? hz : hx, hv = f < 2 ? hz : f < 4 ? hx : hy, hn = f < 2 ? hx : f < 4 ? hy : hz;
+      for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { q.copy(o).addScaledVector(n, hn).addScaledVector(u, i * hu).addScaledVector(v, j * hv); B.vert(q, n, k); } if (a + b + d > 0) I0.push(s, s + 1, s + 2, s, s + 2, s + 3); else I0.push(s, s + 2, s + 1, s, s + 3, s + 2); } return B; },
+    box(x, y, z, w, h, d, k = 1) { X.set(1, 0, 0); Y.set(0, 1, 0); Z.set(0, 0, 1); return B.raw(v3(x, y, z), w / 2, h / 2, d / 2, k); },
+    /* a stick from a to b */
+    bar(a, b, w, h, k = 1) { Z.subVectors(b, a); const L = Z.length(); if (L < 1e-3) return B; Z.divideScalar(L); X.crossVectors(Math.abs(Z.y) > 0.98 ? v3(1, 0, 0) : v3(0, 1, 0), Z).normalize(); Y.crossVectors(Z, X); return B.raw(v3().addVectors(a, b).multiplyScalar(0.5), w / 2, h / 2, L / 2, k); },
+    post(x, y0, y1, z, r, n = 10) { const s = P0.length / 3; for (let i = 0; i <= n; i++) { const a = i / n * TAU, nn = v3(Math.cos(a), 0, Math.sin(a)); B.vert(v3(x + nn.x * r, y0, z + nn.z * r), nn); B.vert(v3(x + nn.x * r, y1, z + nn.z * r), nn); } for (let i = 0; i < n; i++) { const a = s + i * 2; I0.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } return B; },
+    tri(a, b, d) { I0.push(a, b, d); return B; },
+    mesh(mat0, par) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P0, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N0, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C0, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P0.length / 3 * 2), 2)); g.setIndex(I0); const m = new THREE.Mesh(g, mat0); m.castShadow = m.receiveShadow = true; par.add(m); return m; },
+  }; return B;
+}
+const kgM = (k, o) => MATS[k] || (MATS[k] = new THREE.MeshStandardMaterial(o)), kgWoodMat = () => kgM('kgWood', { roughness: 0.72, vertexColors: true }), kgTileMat = () => kgM('kgTile', { roughness: 0.62, vertexColors: true });
+/* large ashlar, no two blocks the same tone, the joints weathered, the foot darker */
+const kgStoneT = () => ysTex('kgStone', 512, 512, (c, w, h) => { noiseFill(c, w, h, '#8e8068', 0.05, 2600, 2); const row = 64; for (let y = 0, r = 0; y < h; y += row, r++) { let x = -(r * 37 % 60); while (x < w) { const bw = 70 + ((r * 53 + x * 7) % 61 + 61) % 61, t = rnd(); c.fillStyle = t < 0.16 ? 'rgba(212,204,188,.5)' : t < 0.55 ? `rgba(70,58,42,${0.08 + rnd() * 0.2})` : `rgba(190,172,140,${0.06 + rnd() * 0.16})`; c.fillRect(x + 1, y + 1, bw - 2, row - 2); c.fillStyle = 'rgba(38,32,24,.75)'; c.fillRect(x, y, 2, row); c.fillStyle = 'rgba(235,225,200,.16)'; c.fillRect(x + 2, y + 2, bw - 4, 2); x += bw; } c.fillStyle = 'rgba(38,32,24,.8)'; c.fillRect(0, y, w, 2); }
+  for (let i = 0; i < 40; i++) { const x = rnd() * w, l = 40 + rnd() * 200, g = c.createLinearGradient(0, 0, 0, l); g.addColorStop(0, 'rgba(30,26,20,.28)'); g.addColorStop(1, 'rgba(30,26,20,0)'); c.save(); c.translate(x, rnd() * h); c.fillStyle = g; c.fillRect(0, 0, 3 + rnd() * 9, l); c.restore(); } });
+const kgBrickT = () => ysTex('kgBrick', 256, 128, (c, w, h) => { c.fillStyle = '#d9d4c6'; c.fillRect(0, 0, w, h); for (let y = 0, r = 0; y < h; y += 16, r++) for (let x = -(r % 2) * 24; x < w; x += 48) { const v = 92 + rnd() * 30 | 0; c.fillStyle = `rgb(${v + 6},${v + 2},${v - 6})`; c.fillRect(x + 3, y + 3, 42, 9); } });
+/* the base as one block with its gateways cut right through: faces on +z and -z */
+function kgBase(g, w, d, h, arches, lean = 1.6) {
+  const st = kgStoneT(); st.wrapS = st.wrapT = THREE.RepeatWrapping; st.repeat.set(1 / 8, 1 / 8); const m = kgM('kgBase', { map: st, roughness: 0.92 });
+  const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(w / 2 - lean, h); sh.lineTo(-w / 2 + lean, h); sh.lineTo(-w / 2, 0);
+  for (const [x, aw, ah] of arches) { const p = new THREE.Path(); p.moveTo(x - aw / 2, 0.02); p.lineTo(x - aw / 2, ah - aw / 2); p.absarc(x, ah - aw / 2, aw / 2, Math.PI, 0, true); p.lineTo(x + aw / 2, 0.02); p.lineTo(x - aw / 2, 0.02); sh.holes.push(p); }
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false, curveSegments: 14 }); geo.translate(0, 0, -d / 2); const b = new THREE.Mesh(geo, m); b.castShadow = b.receiveShadow = true; g.add(b);
+  const B = kgBag(); for (const [x, aw, ah] of arches) for (const e of [-1, 1]) { const n = 13, R = aw / 2, yc = ah - R; for (let i = 0; i < n; i++) { const a0 = Math.PI * i / n + 0.012, a1 = Math.PI * (i + 1) / n - 0.012, am = (a0 + a1) / 2, r = R + 0.48; B.color(i % 3 ? 0x9a8c74 : 0xaa9e88).bar(v3(x + Math.cos(am) * R, yc + Math.sin(am) * R, e * (d / 2 + 0.05)), v3(x + Math.cos(am) * (R + 0.95), yc + Math.sin(am) * (R + 0.95), e * (d / 2 + 0.05)), r * (a1 - a0) + (R + 0.95 - r) * (a1 - a0) * 0.6, 0.24); }
+    for (const s of [-1, 1]) for (let y = 0; y < yc - 0.1; y += 0.9) B.color(0x9a8c74).box(x + s * (R + 0.42), y + 0.44, e * (d / 2 + 0.05), 0.92, 0.85, 0.24); }
+  B.mesh(kgWoodMat(), g);
+  /* the parapet: grey brick, white joints, a tiled cap */
+  const bt = kgBrickT(); bt.wrapS = bt.wrapT = THREE.RepeatWrapping; const bm = kgM('kgBrick', { map: bt, roughness: 0.9 }), W1 = w - lean * 2 - 0.4, D1 = d - 0.4, cap = mat('kgCap', { color: 0x4c4e50, rough: 0.8 });
+  const wall = (x, z, lw, ld) => { const me = new THREE.Mesh(hgBoxUV(lw, 1.35, ld, 2.4, 1.2), bm); me.position.set(x, h + 0.675, z); me.castShadow = me.receiveShadow = true; g.add(me); const cp = new THREE.Mesh(new THREE.BoxGeometry(lw + 0.3, 0.16, ld + 0.3), cap); cp.position.set(x, h + 1.42, z); g.add(cp); };
+  for (const e of [-1, 1]) { wall(0, e * D1 / 2, W1, 0.45); wall(e * W1 / 2, 0, 0.45, D1); }
+}
+/* a hipped, two-way curved roof over a body w0 x d0: tiles row by row, rafters, plastered ridges. hole(x, z): true where the fire took it */
+function kgRoof(W, T, y, w, d, h, o = {}) {
+  const r = o.ridge ?? 0.45, up = o.up ?? 1.2, hw = w / 2, hd = d / 2, soot = o.soot || (() => 1), hole = o.hole || (() => false), out = o.out ?? 3;
+  const Yt = (x, z) => { const au = Math.min(1, Math.abs(x) / hw), av = Math.min(1, Math.abs(z) / hd), mu = Math.max(0, (au - r) / (1 - r)), m = Math.max(mu, av); return y + h * Math.pow(1 - m, 1.55) + up * Math.pow(au, 6) * Math.pow(av, 1.5) + up * 0.8 * Math.pow(av, 6) * Math.pow(au, 3); };
+  /* one slope: s along the eave, k 0 at the eave .. 1 at the top of that row */
+  const slope = (front, e) => { const L = front ? w : d, n = Math.round(L / 0.46), pt = (s, k) => { if (front) { const mu = Math.max(0, (Math.abs(s) / hw - r) / (1 - r)); return [s, e * hd * lerp(1, mu, k)]; } const a = r + (1 - r) * Math.abs(s) / hd; return [e * hw * lerp(1, a, k), s]; };
+    const K = 9, nrm = v3(), a = v3(), b = v3();
+    for (let i = 0; i < n; i++) { const s0 = -L / 2 + i * L / n, s1 = s0 + L / n, sm = (s0 + s1) / 2, wd = L / n; let prev = null;
+      for (let j = 0; j <= K; j++) { const k = j / K, ring = []; const [xm, zm] = pt(sm, k), dead = hole(xm, zm);
+        const [xa, za] = pt(sm, Math.max(0, k - 0.05)), [xb, zb] = pt(sm, Math.min(1, k + 0.05)); a.set(xb - xa, Yt(xb, zb) - Yt(xa, za), zb - za); b.set(front ? 1 : 0, 0, front ? 0 : 1); nrm.crossVectors(a, b); if (nrm.y < 0) nrm.negate(); nrm.normalize();
+        const [px0, pz0] = pt(s0, k), [px1, pz1] = pt(s1, k), side = v3(front ? 1 : 0, 0, front ? 0 : 1), sk = soot(xm, Yt(xm, zm), zm), tone = (0.86 + 0.22 * Math.abs(Math.sin(i * 12.9 + j * 4.1))) * sk;
+        /* the flat tile, then the round one standing on the joint: five points across a row */
+        T.color(0x4b4e52); const base = (x, z, dy, nn, kk) => ring.push(T.vert(v3(x, Yt(x, z) + dy, z), nn, tone * kk));
+        base(px0, pz0, 0, nrm, 0.62); const cx = xm, cz = zm, hwT = wd * 0.27; for (const [u, v0, tilt] of [[-1, 0.02, -0.9], [-0.6, 0.12, -0.5], [0, 0.17, 0], [0.6, 0.12, 0.5], [1, 0.02, 0.9]]) { const nn = nrm.clone().addScaledVector(side, tilt).normalize(); ring.push(T.vert(v3(cx + side.x * u * hwT, Yt(cx, cz) + v0, cz + side.z * u * hwT), nn, tone * (u ? 1 : 1.12))); } base(px1, pz1, 0, nrm, 0.62);
+        if (prev && !dead && !prev.dead) for (let q = 0; q < 6; q++) { const A = prev[q], B1 = prev[q + 1], C = ring[q], D = ring[q + 1]; const flip = front ? e > 0 : e < 0; if (flip) T.tri(A, B1, C).tri(B1, D, C); else T.tri(A, C, B1).tri(B1, C, D); }
+        if (!j && !dead) { const e0 = Yt(xm, zm) + 0.05; T.color(0x5c6064).box(xm, e0 - 0.02, zm, front ? wd * 0.6 : 0.1, 0.26, front ? 0.1 : wd * 0.6, sk); } /* the round end tile */
+        ring.dead = dead; prev = ring; } } };
+  for (const e of [-1, 1]) { slope(true, e); slope(false, e); }
+  /* under it: two layers of rafters, square ones over round ones, running out from the wall and fanning at the corners; the board above them */
+  const bw = hw - out, bd = hd - out, rf = (s, front, e) => { const [ex, ez] = front ? [s, e * hd] : [e * hw, s]; let ix, iz; if (front) { ix = clamp(s, -bw, bw); iz = e * bd; } else { ix = e * bw; iz = clamp(s, -bd, bd); } const ey = Yt(ex, ez) - 0.2, iy = y + 0.75 + (o.lift || 0), k = soot(ex, ey, ez), A = v3(ix, iy, iz), E = v3(ex * 0.985, ey - 0.05, ez * 0.985); if (hole(ex * 0.8, ez * 0.8) && rnd() < 0.4) return;
+      W.color(0x1f4a40).bar(A, E.clone().lerp(A, 0.3), 0.17, 0.17, k); const t0 = E.clone().lerp(A, 0.55).add(v3(0, 0.13, 0)); W.color(0x255a4c).bar(t0, E, 0.14, 0.15, k); W.color(0xc4482a).bar(E.clone().lerp(A, 0.3).add(v3(0, 0.005, 0)), E.clone().lerp(A, 0.34), 0.185, 0.185, k); W.color(0xd0502c).bar(E.clone().lerp(A, 0.01), E.clone().lerp(A, -0.012), 0.16, 0.17, k); };
+  for (const e of [-1, 1]) { const nf = Math.round(w / 0.44), ns = Math.round(d / 0.44); for (let i = 0; i <= nf; i++) rf(-hw + i * w / nf, true, e); for (let i = 1; i < ns; i++) rf(-hd + i * d / ns, false, e);
+    for (const f of [-1, 1]) { const A = v3(e * bw, y + 0.6 + (o.lift || 0), f * bd), E = v3(e * hw, Yt(hw, hd) - 0.28, f * hd); W.color(0xc8512e).bar(A, E, 0.34, 0.42, soot(E.x, E.y, E.z)); } } /* the red corner beams */
+  /* the soffit: boards between rafters and tiles, seen from below */
+  { const N = 26, M = 16, id = []; W.color(0x20332d); for (let i = 0; i <= N; i++) for (let j = 0; j <= M; j++) { const x = -hw + w * i / N, z = -hd + d * j / M; id.push(W.vert(v3(x, Yt(x, z) - 0.09, z), v3(0, -1, 0), soot(x, y, z))); } for (let i = 0; i < N; i++) for (let j = 0; j < M; j++) { const x = -hw + w * (i + 0.5) / N, z = -hd + d * (j + 0.5) / M; if (hole(x, z)) continue; const a = id[i * (M + 1) + j], b = a + 1, c = a + M + 1, e = c + 1; W.tri(a, c, b).tri(b, c, e); } }
+  /* the ridges: white plaster under a dark cap. The main one sags in the middle; the hips run down it and out to the corners, with the row of figures */
+  const rl = hw * r, white = 0xd4d2ca, ridge = (pts, hh, ww, cap = true) => { for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1], k = soot(a.x, a.y, a.z); T.color(white).bar(a, b, ww, hh, k); if (cap) T.color(0x3c3f42).bar(a.clone().add(v3(0, hh / 2 + 0.07, 0)), b.clone().add(v3(0, hh / 2 + 0.07, 0)), ww + 0.14, 0.15, k); } };
+  if (!o.under) { const M = []; for (let i = 0; i <= 12; i++) { const u = i / 6 - 1; M.push(v3(u * rl, y + h + 0.32 + 0.42 * u * u, 0)); } ridge(M, 0.85, 0.5); for (const e of [-1, 1]) { const q = M[e < 0 ? 0 : 12], k = soot(q.x, q.y, 0); T.color(0x2c2e30).box(q.x, q.y + 0.5, 0, 0.75, 1.5, 0.62, k).box(q.x - e * 0.32, q.y + 1.25, 0, 0.5, 0.55, 0.5, k).box(q.x - e * 0.6, q.y + 1.5, 0, 0.3, 0.3, 0.34, k); } }
+  for (const e of [-1, 1]) for (const f of [-1, 1]) { const H = [], k0 = o.under ?? 0; for (let i = 0; i <= 10; i++) { const k = lerp(k0, 0.97, i / 10), x = e * hw * (r + (1 - r) * k), z = f * hd * k; H.push(v3(x, Yt(x, z) + 0.3, z)); } ridge(H, 0.52, 0.42); for (let i = 0; i < 7; i++) { const p = H[10].clone().lerp(H[7], i / 7), k = soot(p.x, p.y, p.z); T.color(0x26282a).box(p.x, p.y + 0.5, p.z, 0.17, 0.4, 0.17, k).box(p.x, p.y + 0.76, p.z, 0.12, 0.14, 0.12, k); } const q = H[7]; T.color(0x2c2e30).box(q.x, q.y + 0.55, q.z, 0.4, 0.7, 0.4, soot(q.x, q.y, q.z)); }
+  return Yt;
+}
+/* the painted beam round the head of the posts */
+const kgBeamT = () => ysTex('kgBeam', 512, 64, (c, w, h) => { c.fillStyle = '#1f5a4c'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 128) { c.fillStyle = '#2a7a68'; c.fillRect(x + 34, 8, 60, h - 16); for (const s of [0, 1]) { const X = x + (s ? 128 : 0), k = s ? -1 : 1; ['#c4482a', '#e8b050', '#3a6ab0', '#e6e0d0'].forEach((q, i) => { c.fillStyle = q; c.beginPath(); c.moveTo(X, 6 + i * 5); c.lineTo(X + k * (30 - i * 7), h / 2); c.lineTo(X, h - 6 - i * 5); c.fill(); }); } c.fillStyle = '#d8b040'; c.beginPath(); c.arc(x + 64, h / 2, 9, 0, TAU); c.fill(); c.fillStyle = '#c4482a'; c.beginPath(); c.arc(x + 64, h / 2, 4, 0, TAU); c.fill(); } c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(0, h - 5, w, 5); });
+/* the pavilion: o as hgPavilion's (w1,d1,h1 lower storey, w2,d2,h2 upper, rh1, rh2 the roofs, gap), bays [front, side], sign: the board's letters.
+   o.fire: how far the fire went, 0..1 (soot; above 0.5 the west part of the upper roof is gone) */
+function kgPavilion(g, y0, o) {
+  const W = kgBag(), T = kgBag(), fire = o.fire || 0, [bx, bz] = o.bays || [5, 2], bt = kgBeamT(); bt.wrapS = THREE.RepeatWrapping; const bm = kgM('kgBeamM' + (fire > 0.5 ? 'b' : ''), { map: bt, color: fire > 0.5 ? 0x9a948c : 0xffffff, roughness: 0.7 });
+  const y2 = y0 + 0.4 + o.h1 + (o.gap ?? 1.6), top = y2 + o.h2, fx = -o.w2 * 0.24, soot = (x, y, z) => (fire ? clamp(1 - fire * (0.55 * Math.exp(-(((x - fx) / 8) ** 2)) * smooth(clamp((y - y0) / 6, 0, 1)) + 0.32 * (0.5 + 0.5 * Math.sin(x * 0.9 + z * 1.3 + y))) * 1.25, 0.09, 1) : 1);
+  const hole = fire > 0.5 ? (x, z) => { const a = (x - fx) / (3.4 + Math.sin(z * 2.1) * 0.7), b = (z - 1.4) / (3.6 + Math.sin(x * 1.7) * 0.8); return a * a + b * b < 1; } : null;
+  W.color(0x6e6558).box(0, y0 + 0.2, 0, o.w1 + 2.4, 0.4, o.d1 + 2.4);
+  const storey = (w, d, h, y, open) => { const hx = w / 2, hz = d / 2;
+    for (let i = 0; i <= bx; i++) for (let j = 0; j <= bz; j++) { if (i && i < bx && j && j < bz) continue; const x = -hx + w * i / bx, z = -hz + d * j / bz; W.color(0x7a2c1e).post(x, y, y + h, z, 0.3); W.color(0x8c8474).box(x, y + 0.1, z, 0.85, 0.2, 0.85); }
+    /* between the posts: panelled doors below, a lattice above, all set back a little */
+    const bay = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), fz = Math.abs(x1 - x0) > 0.1, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2, k = soot(xm, y + 2, zm), bb = (u, yy, ww, hh, dd, col, off = 0) => W.color(col).box(xm + (fz ? u : off), yy, zm + (fz ? off : u), fz ? ww : dd, hh, fz ? dd : ww, k);
+      const s = fz ? Math.sign(zm) : Math.sign(xm), n = Math.max(2, Math.round(L / 1.15)); bb(0, y + h * 0.5 - 0.3, L - 0.5, h - 0.8, 0.1, open ? 0x1a1210 : 0x3c1a12, -s * 0.12);
+      for (let i = 0; i < n; i++) { const u = -L / 2 + (i + 0.5) * L / n; bb(u, y + 0.75, L / n - 0.1, 1.15, 0.1, 0x8a3422); bb(u, y + 0.75, L / n - 0.42, 0.75, 0.13, 0x2c6050); for (let q = -2; q <= 2; q++) bb(u + q * (L / n - 0.14) / 5, y + 1.4 + (h - 2.6) / 2, 0.05, h - 2.6, 0.08, 0x6a3a24); for (let q = 0; q < 4; q++) bb(u, y + 1.5 + q * (h - 2.8) / 3, L / n - 0.12, 0.05, 0.09, 0x6a3a24); } };
+    for (const e of [-1, 1]) { for (let i = 0; i < bx; i++) bay(-hx + w * i / bx, e * hz, -hx + w * (i + 1) / bx, e * hz); for (let j = 0; j < bz; j++) bay(e * hx, -hz + d * j / bz, e * hx, -hz + d * (j + 1) / bz); }
+    for (const e of [-1, 1]) { const a = new THREE.Mesh(hgBoxUV(w + 0.7, 0.75, 0.42, 4.4, 0.75), bm); a.position.set(0, y + h - 0.6, e * hz); g.add(a); const b = new THREE.Mesh(hgBoxUV(0.42, 0.75, d + 0.7, 4.4, 0.75), bm); b.position.set(e * hx, y + h - 0.6, 0); g.add(b); }
+    /* the bracket sets: arms stepping out one over the other, tips red and white; between them the painted board */
+    const set = (x, z, nx, nz) => { const k = soot(x, y + h, z), tx = -nz, tz = nx; for (let q = 0; q < 3; q++) { const f = 0.3 + q * 0.42, yy = y + h - 0.12 + q * 0.32, c = v3(x + nx * f * 0.5, yy, z + nz * f * 0.5), a = v3(nx, 0, nz).multiplyScalar(f * 0.5 + 0.42); W.color(q % 2 ? 0x2f7a66 : 0x245f50).bar(c.clone().sub(a), c.clone().add(a), 0.2, 0.2, k); W.color(0xd06038).bar(c.clone().add(a), c.clone().addScaledVector(a, 1.09), 0.21, 0.21, k); const l = 0.36 + q * 0.15, e = v3(x + nx * f, yy + 0.02, z + nz * f); W.color(0x2f7a66).bar(e.clone().add(v3(-tx * l, 0, -tz * l)), e.clone().add(v3(tx * l, 0, tz * l)), 0.16, 0.18, k); for (const s of [-1, 1]) W.color(0xd8c080).box(e.x + s * tx * l, yy + 0.14, e.z + s * tz * l, 0.2, 0.12, 0.2, k); } };
+    const nf = bx * 3, ns = bz * 3; for (const e of [-1, 1]) { for (let i = 0; i <= nf; i++) set(-hx + w * i / nf, e * hz, 0, e); for (let j = 1; j < ns; j++) set(e * hx, -hz + d * j / ns, e, 0); }
+    W.color(0x7c3a28).box(0, y + h + 0.3, 0, w + 0.1, 1.15, d + 0.1, 0.8); };
+  storey(o.w1, o.d1, o.h1, y0 + 0.4, true); storey(o.w2, o.d2, o.h2, y2, false);
+  /* the lower roof is a skirt round the upper storey; the upper one covers all */
+  kgRoof(W, T, y0 + 0.4 + o.h1 + 0.1, o.w1 + 7.4, o.d1 + 7.4, (o.rh1 ?? 3.2) + 0.6, { ridge: 0.42, up: 1.0, soot, under: 0.42, out: 3.4 });
+  kgRoof(W, T, top + 0.1, o.w2 + 8, o.d2 + 8, o.rh2 ?? 5.6, { ridge: 0.5, up: 1.2, soot, hole, out: 3.7 });
+  /* where the roof burnt through: the purlins and what is left of the rafters over a black hollow */
+  if (hole) { for (let i = -4; i <= 4; i++) { const x = fx + i * 0.85, e = rnd() * 1.6; W.color(0x14110f).bar(v3(x, top + 0.9, 5.6), v3(x + rnd() * 0.3, top + 3.6 - e, 1.6 - e * 0.5), 0.2, 0.22); } for (const [yy, z] of [[1.5, 4.4], [2.6, 2.9]]) W.color(0x100e0c).bar(v3(fx - 4.6, top + yy, z), v3(fx + 4.4, top + yy - 0.5, z), 0.3, 0.3); }
+  W.mesh(kgWoodMat(), g); T.mesh(kgTileMat(), g);
+  if (o.sign) { const v = o.sign.v, sw = v ? 1.7 : 4.2, sh = v ? 3.2 : 1.6, t = canvasTex(v ? 136 : 336, v ? 256 : 128, (c, w, h) => { c.fillStyle = o.sign.bg || '#14120f'; c.fillRect(0, 0, w, h); c.strokeStyle = '#7a2c1e'; c.lineWidth = 12; c.strokeRect(6, 6, w - 12, h - 12); c.fillStyle = o.sign.fg || '#efe8d6'; c.textAlign = 'center'; c.textBaseline = 'middle'; const L = [...o.sign.t]; if (v) { c.font = 'bold 68px serif'; L.forEach((q, i) => c.fillText(q, w / 2, 56 + i * 72)); } else { c.font = 'bold 86px serif'; L.forEach((q, i) => c.fillText(q, w * (i + 0.62) / (L.length + 0.24), h / 2 + 4)); } });
+    const s = new THREE.Mesh(new THREE.BoxGeometry(sw, sh, 0.16), [0, 1, 2, 3, 4, 5].map((i) => (i === 4 ? new THREE.MeshStandardMaterial({ map: t, roughness: 0.7 }) : mat('kgSignE', { color: 0x4a2018, rough: 0.8 })))); s.position.set(0, top - 0.2 - (v ? 0.5 : 0), o.d2 / 2 + 1.9); s.rotation.x = 0.2; g.add(s); }
+}
+
 /* ---------- the avenue on from 삼각지: 한강대로 → 서울역 → 세종대로; same street furniture as the straight part ---------- */
 function hgRoute() {
   rtInit(); const T = RT.total, S = RT.sSta;
@@ -34508,7 +34635,7 @@ function hgGateBase(g, w, d, h, arches) {
   return b;
 }
 /* ---------- 숭례문: on its island in the middle of the junction, facing south, its short stretches of wall curling forward ---------- */
-function hgSungnyemun() {
+function hgSungnyemun(state) {
   // from the aerial photo (≈1.1 m/px): 세종대로 comes up from 서울역 past the WEST side of the gate's park and swings into the junction
   // north of it; a one-way road runs up the EAST side; 남대문로 leaves the junction eastward. The park is a long lens, gate in its upper third.
   rtInit(); const V3 = RT.V[3], S0 = V3 - 115; const c = rtAt(S0, 71), Yr = c.yaw; const FY = 34 * Math.PI / 180; // local -z = true north (the photo's)
@@ -34535,8 +34662,8 @@ function hgSungnyemun() {
     const fr = new THREE.Mesh(new THREE.BoxGeometry(36, 0.1, 8), walkM); fr.position.set(0, 0.42, 13); g.add(fr); }
   // the gate: base 30 x 20 m, 8.5 m high, one arch; the pavilion on top
   const gate = new THREE.Group(); gate.position.set(0, 0.3, 0); g.add(gate);
-  hgGateBase(gate, 30, 20, 8.5, [[0, 5.6, 7.2]]);
-  hgPavilion(gate, 8.5, { w1: 22, d1: 10.5, h1: 5.2, w2: 18, d2: 7, h2: 4.4, rh1: 3.0, rh2: 5.6, gap: 1.6 });
+  kgBase(gate, 34, 18, 8.5, [[0, 5.4, 6.6]], 2.2);
+  kgPavilion(gate, 8.5, { w1: 21, d1: 9.4, h1: 4.4, w2: 19, d2: 7.6, h2: 3.6, rh1: 2.9, rh2: 5.0, gap: 2.0, bays: [5, 2], sign: { v: true, t: '崇禮門' }, fire: state === 'charred' ? 0.85 : state === 'burn' ? 0.4 : 0 });
   // the restored walls: straight runs from the ends of the base, the east one turning south along 세종대로, both stepping down to nothing
   { hgKTex(); const t = HGT.kStone.clone(); t.needsUpdate = true; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1.4, 0.7); const wm = new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }), rim = hgMat('kRim', { color: 0xd8d0c0, rough: 0.8 });
     const run = (pts, h0, h1) => { let L = 0; const seg = []; for (let k = 0; k < pts.length - 1; k++) { const [ax, az] = pts[k], [bx, bz] = pts[k + 1]; seg.push([ax, az, bx, bz, Math.hypot(bx - ax, bz - az)]); L += seg[seg.length - 1][4]; }
@@ -34604,7 +34731,7 @@ function hgGwanghwamun() {
   rtInit(); const T = RT.total, Y = rtAt(T - 20).yaw; const at = (s, d) => rtAt(s, d);
   const tile = new THREE.MeshStandardMaterial({ roughness: 0.9, color: 0xd8d4cc }); tile.map = HGT.ssTile || ysTex('ssTile', 256, 256, (c, w, h) => { noiseFill(c, w, h, '#cfcbc3', 0.04, 500, 2); });
   // the plaza: 60 m wide, from 세종로 사거리 to the gate
-  const s0 = RT.V[4] + 690, s1 = T - 62; { const a = at((s0 + s1) / 2, -48); const p = new THREE.Mesh(hgBoxUV(60, 0.3, s1 - s0, 4, 4), tile); p.position.set(a.x, 0.15, a.z); p.rotation.y = Y; p.receiveShadow = true; G.staticRoot.add(p); }
+  const s0 = RT.V[4] + 690, s1 = T - 62; { const a = at((s0 + s1) / 2, -48); const pave = new THREE.MeshStandardMaterial({ roughness: 0.88, color: 0xb4aea4, map: ysTex('ghPave', 512, 512, (c, w, h) => { noiseFill(c, w, h, '#b9b3a8', 0.07, 5200, 2); for (let y = 0; y < 8; y++) for (let x = -1; x < 4; x++) { const X = (x + (y % 2) * 0.5) * 128, v = rnd(); c.fillStyle = v < 0.5 ? `rgba(70,62,52,${v * 0.36})` : `rgba(240,234,222,${(v - 0.5) * 0.3})`; c.fillRect(X, y * 64, 128, 64); c.fillStyle = 'rgba(52,46,40,.6)'; c.fillRect(X, y * 64, 2, 64); c.fillRect(X, y * 64, 128, 2); } for (let i = 0; i < 16; i++) { const x = rnd() * w, y = rnd() * h, r = 20 + rnd() * 60, g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, 'rgba(48,42,34,.16)'); g.addColorStop(1, 'rgba(48,42,34,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); } }) }); const p = new THREE.Mesh(hgBoxUV(60, 0.3, s1 - s0, 5, 5), pave); p.position.set(a.x, 0.15, a.z); p.rotation.y = Y; p.receiveShadow = true; G.staticRoot.add(p); }
   // lawns, planted strips, the long water channel by the west edge
   { const lawn = hgLawnMat('ghLawn2'); for (const [a, b, d, w] of [[T - 200, T - 110, -40, 30], [T - 420, T - 340, -62, 12], [T - 520, T - 440, -62, 12]]) { const q = at((a + b) / 2, d); hgMesh(new THREE.BoxGeometry(w, 0.2, b - a), lawn, q.x, 0.4, q.z, { ry: Y, cast: false }); }
     const water = hgMat('ghWater', { color: 0x3a5a66, rough: 0.1, metal: 0.4 }); const a = at(s0 + 20, -75), b = at(s1 - 20, -75); hgBars([[a.x, 0.32, a.z, b.x, 0.32, b.z, 1.2, 0.05]], 1, water, { cast: false });
@@ -34616,21 +34743,18 @@ function hgGwanghwamun() {
   // 이순신: a tall stepped plinth, the admiral standing with his sword, the turtle ship before him; fountain jets either side
   { const g = grp(s0 + 35, -48, Y); // faces south down the avenue
     put(g, new THREE.BoxGeometry(9, 1.2, 9), stoneM, 0, 0.6, 0); put(g, new THREE.BoxGeometry(6.5, 2, 6.5), stoneM, 0, 2.2, 0); put(g, hgFrustum(4.4, 4.4, 3.4, 3.4, 9), stoneM, 0, 7.7, 0); put(g, new THREE.BoxGeometry(4, 0.6, 4), stoneM, 0, 12.5, 0);
-    put(g, hgFrustum(2.4, 1.8, 1.3, 1.0, 3.2), bronze, 0, 14.4, 0); put(g, new THREE.BoxGeometry(1.5, 1.8, 1.0), bronze, 0, 16.9, 0); put(g, new THREE.SphereGeometry(0.42, 12, 10), bronze, 0, 18.15, 0); put(g, new THREE.ConeGeometry(0.5, 0.5, 12), bronze, 0, 18.6, 0);
-    const sw = put(g, new THREE.CylinderGeometry(0.07, 0.07, 3, 6), bronze, 0.55, 15.6, -0.6); sw.rotation.z = 0.1;
+    gwStatueAdmiral(put, g, bronze);
     const ship = grp(s0 + 23, -48, Y); put(ship, new THREE.BoxGeometry(2.4, 1, 6), bronze, 0, 1.4, 0); put(ship, hgFrustum(2.2, 5, 1.2, 4, 0.9), bronze, 0, 2.3, 0); put(ship, new THREE.BoxGeometry(2.6, 0.8, 0.6), stoneM, 0, 0.4, 0); }
   // 세종대왕: seated in gold on a broad plinth, facing south
   { const g = grp(s0 + 222, -48, Y); put(g, new THREE.BoxGeometry(14, 1, 10), stoneM, 0, 0.5, 0); put(g, new THREE.BoxGeometry(10, 3.2, 7), stoneM, 0, 2.6, 0);
-    put(g, new THREE.BoxGeometry(3.6, 1.6, 3), gold, 0, 5, -0.3); put(g, hgFrustum(3.8, 3.4, 2.4, 1.8, 2.8), gold, 0, 7.2, -0.2); put(g, new THREE.BoxGeometry(3.4, 1.4, 1.8), gold, 0, 5.9, 1.3);
-    put(g, new THREE.SphereGeometry(0.75, 16, 12), gold, 0, 9.3, -0.1); put(g, new THREE.CylinderGeometry(0.62, 0.66, 0.6, 14), gold, 0, 10.0, -0.1); for (const e of [-1, 1]) put(g, new THREE.BoxGeometry(0.5, 0.4, 1.4), gold, e * 1.05, 6.9, 0.8);
-    put(g, new THREE.BoxGeometry(1.6, 0.2, 1.1), gold, 0.3, 6.9, 1.5); }
+    gwStatueKing(put, g, gold); }
   // 세종문화회관 to the west: its own build (10-sejong-hall.js, hgSejongHall), its state from hgCity
   { const b = (s, d, w, dd, h, kind, o) => { const p = at(s, d); hgBuildingR(p.x, p.z, w, dd, h, kind, o, Y); };
     b(T - 330, -115, 80, 30, 84, 'mid', { v: 4, tint: 0xd8d6d0 }); b(T - 200, -112, 60, 40, 30, 'mid', { v: 5, tint: 0xe0dcd4 }); b(s0 + 20, -112, 40, 30, 60, 'glass', { v: 3 });
     b(s0 + 10, 58, 46, 40, 92, 'mid', { v: 2, tint: 0x9a7a62 }); b(s0 + 260, 55, 40, 34, 46, 'mid', { v: 4, tint: 0xd0ccc4 }); b(s0 + 310, 55, 36, 30, 34, 'mid', { v: 6, tint: 0xe6e2da }); b(s0 + 120, 62, 60, 40, 80, 'glass', { v: 7 }); }
   // the gate: base 50 x 14 m with three arches, the pavilion over it; the palace wall each side; 흥례문 behind; the mountains
   { const gq = at(T - 15, 0); const g = new THREE.Group(); g.position.set(gq.x, 0, gq.z); g.rotation.y = Y; G.staticRoot.add(g); // local +z faces south down the plaza
-    hgGateBase(g, 50, 15, 9, [[-11, 4.8, 6.6], [0, 6, 7.6], [11, 4.8, 6.6]]); hgPavilion(g, 9, { w1: 30, d1: 11.5, h1: 5.6, w2: 26, d2: 8, h2: 4.6, rh1: 3.2, rh2: 6.4, gap: 1.8 });
+    kgBase(g, 50, 15, 9, [[-11, 4.8, 6.4], [0, 6, 7.4], [11, 4.8, 6.4]], 1.6); kgPavilion(g, 9, { w1: 30, d1: 9.6, h1: 5.0, w2: 27, d2: 7.6, h2: 4.0, rh1: 3.1, rh2: 5.8, gap: 2.0, bays: [3, 2], sign: { t: '光化門', bg: '#101010', fg: '#d8a840' } });
     const wall = hgMat('ghWall', { color: 0xf0e6d4, map: 'concrete', rough: 0.9 }), tileM = hgMat('kTileM', { color: 0x606366, rough: 0.8 });
     for (const e of [-1, 1]) { const w = new THREE.Mesh(new THREE.BoxGeometry(280, 6, 2.4), wall); w.position.set(e * 165, 3, 0); w.castShadow = true; g.add(w); const cap = new THREE.Mesh(new THREE.BoxGeometry(280, 0.8, 3.6), tileM); cap.position.set(e * 165, 6.4, 0); g.add(cap); }
     // the stone terrace in front (월대) and the haetae on their plinths
@@ -34663,7 +34787,7 @@ function hgWar() {
 function hgCity(o = {}) {
   G.groundAt = hgGround; G.waterY = HG.water;
   /* 2026-12-23 (user): one Seoul, not a new one each time. Each part has its own dice, so leaving a part out does not shift the others */
-  const f = fixedDice; f('river', hgRiver); f('yeouido', hgYeouido); f('bridge', hgBridge); f('avenue', hgAvenue); f('blocks', hgBlocks); f('yongsan', hgYongsan); f('route', hgRoute); f('noryangjin', hgNoryangjin); f('station', hgSeoulStation); f('gate', hgSungnyemun); f('cityhall', hgCityHall); f('gwanghwamun', hgGwanghwamun);
+  const f = fixedDice; f('river', hgRiver); f('yeouido', hgYeouido); f('bridge', hgBridge); f('avenue', hgAvenue); f('blocks', hgBlocks); f('yongsan', hgYongsan); f('route', hgRoute); f('noryangjin', hgNoryangjin); f('station', hgSeoulStation); f('gate', () => hgSungnyemun(o.gate)); f('cityhall', hgCityHall); f('gwanghwamun', hgGwanghwamun);
   f('sejong', () => hgSejongHall(o.sejong || 'intact')); f('63', () => hg63(o.tower63 || 'charred'));
   if (o.war !== false) f('war', hgWar);
   if (o.stationDown) f('stationfall', () => hgStationFall(true));
@@ -36156,6 +36280,194 @@ function ytParc(x, z, w, h) {
 }
 /* a street tree still burning */
 function ytBurnTree(x, z, s = 1.2) { bareTree(x, z, s); addEmitter(v3(x, 3.6 * s, z), 'fire', 0.8, 12); addEmitter(v3(x, 5.4 * s, z), 'smoke', 0.9, 1.4); }
+
+/* ---------- 광화문역 (5호선), one build for 「남쪽으로」 (the first morning: people still coming down) and 「북쪽으로」 (six weeks later) ----------
+   One way through, all of it walked: the street stair south of the crossing (6번 출구) → the ticket hall → down to the island platform with its
+   round white columns and screen doors, a train standing with its doors open → up at the far end → a passage → the stair to the plaza.
+   Square to the world's axes (what we bump into is). Its own coordinates: origin the top of the street stair, going down towards -z.
+   The floor is a function (gwFloor), so stairs are walked as slopes; D.activate() makes the pit real, D.deactivate() gives the street back. */
+const GWS = { a: -6, p: -11.5, ca: -2.75, cp: -7.35 };
+/* every walkable piece: [x0, x1, z0, z1, y at the first end, y at the other, axis of the slope] */
+const GWR = [[-2, 2, -11.5, 0, -6, 0, 'z'], [-16, 7, -34, -11.5, -6], [-27, -16, -31, -25, -11.5, -6, 'x'], [-81, -27, -33.2, -22.8, -11.5], [-92, -81, -31, -25, -6, -11.5, 'x'], [-104, -92, -34, -22, -6], [-100.5, -95.5, -60, -34, -6], [-100, -96, -71.5, -60, 0, -6, 'z'],
+  [-81, -27, -22.8, -18.9, -11.5], /* inside the train */ [-81, -27, -37.8, -33.2, -12.7]];
+function gwFloor(x, z) { for (const r of GWR) if (x >= r[0] - 0.02 && x <= r[1] + 0.02 && z >= r[2] - 0.02 && z <= r[3] + 0.02) return !r[6] ? r[4] : r[6] === 'z' ? lerp(r[4], r[5], (z - r[2]) / (r[3] - r[2])) : lerp(r[4], r[5], (x - r[0]) / (r[1] - r[0])); return null; }
+const gwFloorT = () => ysTex('gwFl', 512, 512, (c, w, h) => { noiseFill(c, w, h, '#a29c92', 0.09, 9000, 1.6); for (let y = 0; y < h; y += 128) for (let x = 0; x < w; x += 128) { c.fillStyle = `rgba(${rnd() < 0.5 ? '40,36,30' : '235,230,220'},${rnd() * 0.09})`; c.fillRect(x, y, 128, 128); } c.fillStyle = 'rgba(50,46,40,.55)'; for (let i = 0; i < w; i += 128) { c.fillRect(i, 0, 2, h); c.fillRect(0, i, w, 2); } for (let i = 0; i < 26; i++) { const g = c.createRadialGradient(0, 0, 2, 0, 0, 40); g.addColorStop(0, 'rgba(40,34,26,.1)'); g.addColorStop(1, 'rgba(40,34,26,0)'); c.save(); c.translate(rnd() * w, rnd() * h); c.scale(1 + rnd(), 0.5 + rnd()); c.fillStyle = g; c.fillRect(-40, -40, 80, 80); c.restore(); } });
+const gwWallT = () => ysTex('gwWl', 256, 256, (c, w, h) => { c.fillStyle = '#c9c6ba'; c.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 64) { const v = 196 + rnd() * 22 | 0; c.fillStyle = `rgb(${v},${v - 2},${v - 12})`; c.fillRect(x + 1, y + 1, 62, 30); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(x + 2, y + 2, 60, 2); } c.fillStyle = 'rgba(60,50,40,.1)'; c.fillRect(0, h * 0.75, w, h * 0.25); });
+const gwCeilT = () => ysTex('gwCl', 256, 256, (c, w, h) => { c.fillStyle = '#7f8c88'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 32) { c.fillStyle = x % 64 ? '#8a9793' : '#75827e'; c.fillRect(x, 0, 30, h); c.fillStyle = '#39423f'; c.fillRect(x + 30, 0, 2, h); } });
+const gwStep = () => ysTex('gwSt', 128, 64, (c, w, h) => { noiseFill(c, w, h, '#8f897e', 0.08, 900, 1.5); c.fillStyle = '#4a443a'; c.fillRect(0, h - 6, w, 6); c.fillStyle = '#d8b84a'; c.fillRect(0, 4, w, 5); });
+/* the boards: yellow way-out signs, the line's purple name boards */
+function gwSign(t, o = {}) { return canvasTex(o.w || 512, o.h || 96, (c, w, h) => { c.fillStyle = o.bg || '#14161a'; c.fillRect(0, 0, w, h); let x = 14; if (o.exit) { c.fillStyle = '#f0c020'; c.fillRect(0, 0, w * 0.44, h); c.fillStyle = '#14161a'; c.font = `bold ${h * 0.44 | 0}px sans-serif`; c.textBaseline = 'middle'; c.fillText('나가는 곳', 16, h * 0.4); c.font = `${h * 0.2 | 0}px sans-serif`; c.fillText('Way Out', 18, h * 0.78); x = w * 0.44 + 16; } if (o.line) { c.fillStyle = '#8a4fa8'; c.fillRect(0, h * 0.72, w, h * 0.12); c.beginPath(); c.arc(h * 0.5, h * 0.4, h * 0.27, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.font = `bold ${h * 0.36 | 0}px sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('5', h * 0.5, h * 0.42); c.textAlign = 'left'; x = h; } c.fillStyle = o.fg || '#f4f2ea'; c.font = `bold ${h * (o.k || 0.34) | 0}px sans-serif`; c.textBaseline = 'middle'; const L = Array.isArray(t) ? t : [t]; L.forEach((q, i) => c.fillText(q, x, h * ((i + 0.5) / L.length) * (o.line ? 0.72 : 1) + (o.line ? h * 0.04 : 0))); }); }
+
+function gwStation(o = {}) {
+  rtInit(); const held = o.state !== 'war', at = rtAt(4355, -25), ex = Math.round(at.x), ez = Math.round(at.z), g = new THREE.Group(); g.position.set(ex, 0, ez); G.world.add(g);
+  const V = (x, y, z) => v3(ex + x, y, ez + z), D = { ex, ez, g, V, held, on: false, lamps: [], S: GWS };
+  const col = (x0, x1, y0, y1, z0, z1, ex2 = {}) => addCollider(ex + Math.min(x0, x1), y0, ez + Math.min(z0, z1), ex + Math.max(x0, x1), y1, ez + Math.max(z0, z1), ex2);
+  const rep = (t, a, b) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(a, b); return t; };
+  const fl = kgM('gwFloor', { map: rep(gwFloorT(), 1, 1), roughness: 0.38, metalness: 0.05 }), wl = kgM('gwWall', { map: rep(gwWallT(), 1, 1), roughness: 0.45 }), cl = kgM('gwCeil', { map: rep(gwCeilT(), 1, 1), roughness: 0.8 }), st = kgM('gwSteps', { map: rep(gwStep(), 1, 1), roughness: 0.75 }),
+    glow = kgM('gwLit', { color: 0x222222, emissive: 0xe8f0f4, emissiveIntensity: 1.5 }), dim = kgM('gwDim', { color: 0x6a6e6c, roughness: 0.6 }), emer = kgM('gwEmer', { color: 0x102014, emissive: 0x58ff9a, emissiveIntensity: 1.3 }), glass = kgM('gwGlass', { color: 0x8aa0a4, roughness: 0.06, metalness: 0.2, transparent: true, opacity: 0.26, depthWrite: false }), dark = kgM('gwDark', { color: 0x0b0c0d, roughness: 1 });
+  const groups = new Map(), put = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { geo = geo.index ? geo.toNonIndexed() : geo; geo.applyMatrix4(new THREE.Matrix4().compose(v3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), v3(1, 1, 1))); if (!groups.has(m)) groups.set(m, []); groups.get(m).push(geo); };
+  const bx = (x0, x1, y0, y1, z0, z1, m, tu = 2, tv = 2) => put(hgBoxUV(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), tu, tv), m, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+  const B = kgBag(), A = GWS.a, PL = GWS.p, CA = GWS.ca, CP = GWS.cp;
+  /* a wall that also stops us; h0..h1 its height */
+  const wall = (x0, x1, z0, z1, h0, h1, m = wl) => { bx(x0, x1, h0, h1, z0, z1, m, 2.4, 2.4); col(x0, x1, h0 - 0.3, h1, z0, z1); };
+  const lampRow = (x0, z0, x1, z1, y, n, w = 0.22) => { for (let i = 0; i < n; i++) { const a = (i + 0.12) / n, b = (i + 0.88) / n, on = held ? (i * 7 + Math.round(x0)) % 5 === 0 : (i * 5 + 3) % 11 !== 0, X0 = lerp(x0, x1, a), X1 = lerp(x0, x1, b), Z0 = lerp(z0, z1, a), Z1 = lerp(z0, z1, b); bx(X0 - (x0 === x1 ? w / 2 : 0), X1 + (x0 === x1 ? w / 2 : 0), y - 0.07, y, Z0 - (z0 === z1 ? w / 2 : 0), Z1 + (z0 === z1 ? w / 2 : 0), on ? glow : dim); } };
+  /* ---- the two street stairs and the two inside: steps, side walls, a sloping ceiling, handrails ---- */
+  const stair = (x0, x1, z0, z1, ya, yb, ax, o2 = {}) => { const L = ax === 'z' ? z1 - z0 : x1 - x0, n = Math.round(Math.abs(yb - ya) / 0.165), lo = Math.min(ya, yb); for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, y = ya + (yb - ya) * (yb > ya ? b : a); if (ax === 'z') bx(x0, x1, lo - 0.6, y - 0.06, z0 + L * a, z0 + L * b, st, x1 - x0, 0.33); else put(hgBoxUV(z1 - z0, y - 0.06 - lo + 0.6, L / n, z1 - z0, 0.33), st, x0 + L * (a + b) / 2, (lo - 0.6 + y - 0.06) / 2, (z0 + z1) / 2, 0, yb > ya ? -Math.PI / 2 : Math.PI / 2, 0); }
+    const w = 0.35, top = Math.max(ya, yb), hd = o2.head ?? 3.1; if (ax === 'z') { for (const s of [x0 - w, x1]) wall(s, s + w, z0, z1, lo, o2.open ? 0 : top + hd); } else for (const s of [z0 - w, z1]) wall(x0, x1, s, s + w, lo, top + hd);
+    if (!o2.open) { const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, sl = Math.atan2(yb - ya, L), len = Math.hypot(L, yb - ya) + 0.6; if (ax === 'x') put(hgBoxUV(len, 0.3, z1 - z0 + 0.7, 2, 2), cl, cx, (ya + yb) / 2 + hd + 0.25, cz, 0, 0, sl); }
+    const rail = (p, q) => { B.color(0x9aa0a2).bar(p, q, 0.05, 0.05); for (let i = 0; i <= 5; i++) { const a = p.clone().lerp(q, i / 5); B.bar(a.clone().add(v3(0, -0.85, 0)), a, 0.035, 0.035); } }; if (ax === 'z') for (const x of [x0 + 0.12, x1 - 0.12]) rail(v3(x, ya + 0.9, z0), v3(x, yb + 0.9, z1)); else { for (const z of [z0 + 0.12, z1 - 0.12]) rail(v3(x0, ya + 0.9, z), v3(x1, yb + 0.9, z)); } };
+  stair(-2, 2, -11.5, 0, A, 0, 'z', { open: true }); stair(-100, -96, -71.5, -60, 0, A, 'z', { open: true }); stair(-27, -16, -31, -25, PL, A, 'x'); stair(-92, -81, -31, -25, A, PL, 'x');
+  /* where the open stairs pass under the street: the ceiling at their foot */
+  bx(-2.4, 2.4, CA, -0.05, -11.8, -8.2, cl); bx(-100.4, -95.6, CA, -0.05, -63.3, -59.7, cl);
+  /* ---- the ticket hall ---- */
+  const floor = (x0, x1, z0, z1, y) => bx(x0, x1, y - 0.5, y, z0, z1, fl, 2.4, 2.4), ceil = (x0, x1, z0, z1, y) => bx(x0, x1, y, y + 0.4, z0, z1, cl, 2, 2);
+  floor(-16, 7, -34, -11.5, A); ceil(-16.4, 7.4, -34.4, -11.5, CA); wall(7, 7.4, -34, -11.5, A, CA); wall(-16, 7, -34.4, -34, A, CA); wall(-16.4, -16, -34, -31.35, A, CA); wall(-16.4, -16, -24.65, -11.5, A, CA); wall(-16, -2.35, -11.5, -11.1, A, CA); wall(2.35, 7, -11.5, -11.1, A, CA);
+  lampRow(-14, -14.5, 6, -14.5, CA, 8); lampRow(-14, -20, 6, -20, CA, 8); lampRow(-14, -29, 6, -29, CA, 8);
+  for (const x of [-10.5, 1.5]) for (const z of [-16.4, -29.5]) { put(new THREE.CylinderGeometry(0.55, 0.55, CA - A, 20), kgM('gwCol', { color: 0xdedcd4, roughness: 0.35 }), x, (A + CA) / 2, z); B.color(0x1c1e20).post(x, A, A + 0.16, z, 0.58, 18); col(x - 0.5, x + 0.5, A, CA, z - 0.5, z + 0.5); }
+  /* the ticket gates: a row of cabinets with their flaps; two stand open, that is our way */
+  for (let i = 0; i < 13; i++) { const x = -15.2 + i * 1.72; if (x > 6.6) break; B.color(0xb8bcbe).box(x, A + 0.5, -22.6, 0.26, 1.0, 1.7).color(0x2a2e32).box(x, A + 1.02, -22.6, 0.28, 0.06, 1.72).color(i % 3 ? 0xc03a2a : 0x30a858).box(x, A + 1.06, -22.0, 0.12, 0.03, 0.2); col(x - 0.13, x + 0.13, A, A + 1.05, -23.45, -21.75); const open = i === 5 || i === 6 || i === 7; if (!open) { B.color(0x9ac4cc).box(x + 0.86, A + 0.62, -22.6, 1.36, 0.62, 0.05); col(x, x + 1.72, A, A + 1.05, -22.75, -22.45); } }
+  /* the staff room window, ticket machines, a kiosk with its shutter half down, notice boards */
+  wall(3.4, 7, -21, -20.75, A, CA); B.color(0x1b2024).box(5.2, A + 1.6, -20.7, 2.6, 1.0, 0.06); for (let i = 0; i < 4; i++) { B.color(0x8d9498).box(-14.6 + i * 1.25, A + 0.95, -11.85, 1.05, 1.9, 0.6).color(0x18303c).box(-14.6 + i * 1.25, A + 1.35, -12.17, 0.7, 0.5, 0.03).color(0x8a4fa8).box(-14.6 + i * 1.25, A + 1.82, -12.17, 1.0, 0.12, 0.03); } col(-15.2, -10.2, A, A + 1.9, -12.2, -11.5);
+  /* ---- the platform ---- */
+  floor(-81, -27, -33.2, -22.8, PL); wall(-81.4, -81, -33.2, -31.35, PL, CP); wall(-81.4, -81, -24.65, -22.8, PL, CP); wall(-27, -26.6, -33.2, -31.35, PL, CP); wall(-27, -26.6, -24.65, -22.8, PL, CP);
+  for (const x of [-81.4, -26.95]) bx(x, x + 0.35, CP - 0.85, CP + 0.4, -31.35, -24.65, wl); /* the lintels where the stairs come in under the lower ceiling */
+  bx(-81.2, -26.8, CP, CP + 0.3, -33.4, -22.6, cl, 2, 2); /* flat over the middle; the curved bulkheads over the doors below */
+  for (const s of [-1, 1]) { const z = -28 + s * 5.2, cz = -28 + s * 3.2; const cu = new THREE.CylinderGeometry(1.5, 1.5, 54.4, 14, 1, true, 0, Math.PI / 2); cu.rotateZ(Math.PI / 2); for (let i = 0; i < 6; i++) { const a0 = i / 6 * Math.PI / 2, a1 = (i + 1) / 6 * Math.PI / 2, p = [cz + s * Math.sin(a0) * 1.7, CP + 0.02 - (1 - Math.cos(a0)) * 0.75], q = [cz + s * Math.sin(a1) * 1.7, CP + 0.02 - (1 - Math.cos(a1)) * 0.75], l = Math.hypot(q[0] - p[0], q[1] - p[1]); put(hgBoxUV(54.4, 0.05, l + 0.02, 2, 2), cl, -54, (p[1] + q[1]) / 2, (p[0] + q[0]) / 2, -Math.atan2(q[1] - p[1], q[0] - p[0]), 0, 0); }
+    /* the screen doors: a header with the station's name and the light along it, posts, glass; a door leaf pair every 4.8 m */
+    bx(-81, -27, PL + 2.45, PL + 3.4, z - 0.16, z + 0.16, kgM('gwHead', { color: 0xdadcdc, roughness: 0.4 })); lampRow(-80.5, z - s * 0.32, -27.5, z - s * 0.32, PL + 3.42, 22, 0.16); B.color(0x7a4a98).box(-54, PL + 2.58, z - s * 0.17, 54, 0.12, 0.02);
+    const live = s > 0; for (let i = 0; i < 12; i++) { const x = -79 + i * 4.55, c = x + 1.1; /* the doors at c, 1.9 wide; fixed glass between */ for (const px of [x, x + 2.2]) B.color(0xb4b9bb).box(px, PL + 1.22, z, 0.16, 2.46, 0.24); const open = live && (held || i % 1 === 0), sh = open ? 0.98 : 0; for (const e of [-1, 1]) { bx(c + e * (0.5 + sh) - 0.47, c + e * (0.5 + sh) + 0.47, PL + 0.06, PL + 2.4, z - 0.03 - s * 0.06, z + 0.03 - s * 0.06, glass); B.color(0x8e9496).box(c + e * (0.03 + sh), PL + 1.2, z - s * 0.06, 0.05, 2.36, 0.09); }
+      bx(x + 2.3, x + 4.45, PL + 0.25, PL + 2.4, z - 0.03, z + 0.03, glass); B.color(0x8e9496).box(x + 3.4, PL + 0.14, z, 2.2, 0.24, 0.16).box(x + 3.4, PL + 1.05, z, 2.2, 0.05, 0.08); if (!open) col(x, x + 2.2, PL, PL + 2.6, z - 0.15, z + 0.15); col(x + 2.12, x + 4.6, PL, PL + 2.6, z - 0.15, z + 0.15); B.color(0xe0b838).box(c, PL + 0.012, z - s * 0.75, 1.7, 0.02, 0.55); if (i % 3 === 1) { bx(x + 2.7, x + 4.1, PL + 1.45, PL + 2.1, z - s * 0.06 - 0.01, z - s * 0.06 + 0.01, kgM('gwBoard' + (i % 2), { map: gwSign(i % 2 ? ['광화문', '세종문화회관'] : ['광화문', 'Gwanghwamun'], { bg: '#f4f2ec', fg: '#1a1c20', line: true, w: 384, h: 160, k: 0.2 }), roughness: 0.5 }), 1.4, 0.65); } }
+    /* the line of yellow blocks, and the dark beyond the glass */
+    B.color(0xc8a63c).box(-54, PL + 0.008, z - s * 1.15, 54, 0.015, 0.3); }
+  /* fat white columns down the middle, a bench between each pair, bins, extinguishers */
+  for (let i = 0; i < 7; i++) { const x = -34.5 - i * 6.6; put(new THREE.CylinderGeometry(0.95, 0.95, CP - PL, 30, 1), kgM('gwCol', { color: 0xdedcd4, roughness: 0.35 }), x, (PL + CP) / 2, -28); for (const y of [0.14, 1.35, 2.6]) B.color(y < 0.2 ? 0x17191b : 0x8b8f8e).post(x, PL + (y < 0.2 ? 0 : y), PL + (y < 0.2 ? 0.17 : y + 0.025), -28, 0.965, 30); col(x - 0.72, x + 0.72, PL, CP, -28.72, -27.28); B.color(0xb02a20).post(x + 0.5, PL, PL + 0.55, -26.95, 0.08, 8);
+    if (i < 6) { const bxx = x - 3.3; B.color(0x8a5a34).box(bxx, PL + 0.45, -28, 1.9, 0.07, 0.95).color(0x4a4e50).box(bxx - 0.75, PL + 0.21, -28, 0.08, 0.42, 0.8).box(bxx + 0.75, PL + 0.21, -28, 0.08, 0.42, 0.8); col(bxx - 0.95, bxx + 0.95, PL, PL + 0.5, -28.45, -27.55); } }
+  lampRow(-79, -26.2, -29, -26.2, CP, 16); lampRow(-79, -29.8, -29, -29.8, CP, 16);
+  /* the tunnels: walls, the bed, rails; the far side empty and black */
+  for (const s of [-1, 1]) { const zi = -28 + s * 5.2, zo = -28 + s * 10; bx(-100, -12, PL - 1.6, PL - 1.2, Math.min(zi, zo), Math.max(zi, zo), dark); bx(-100, -12, PL - 1.6, CP + 0.4, zo, zo + s * 0.4, kgM('gwTun', { color: 0x3a3c3c, roughness: 1 })); bx(-100, -12, CP - 0.1, CP + 0.4, Math.min(zi, zo), Math.max(zi, zo), dark); for (const e of [0, 1]) bx(e ? -27 : -100, e ? -12 : -81, PL - 1.4, CP + 0.4, zi - 0.2, zi + 0.2, dark); for (const e of [-0.72, 0.72]) bx(-100, -12, PL - 1.2, PL - 1.05, -28 + s * 7.6 + e - 0.04, -28 + s * 7.6 + e + 0.04, kgM('gwRail', { color: 0x77706a, metalness: 0.7, roughness: 0.4 })); for (const e of [-100, -12]) bx(e - 0.2, e + 0.2, PL - 1.6, CP + 0.4, Math.min(zi, zo), Math.max(zi, zo), dark); }
+  /* ---- the train on the south track: three cars, doors level with the open screen doors; long seats, poles, straps, lit or not ---- */
+  { const zs = -28 + 5.5, w = 3.0, F = PL + 0.02, T = F + 2.15, body = 0xc9ccce; const zf = zs + w; bx(-81, -27, F - 0.95, F, zs, zf, kgM('gwTrF', { color: 0x5c6468, roughness: 0.6 })); bx(-81, -27, T + 0.1, T + 0.5, zs, zf, kgM('gwTrR', { color: 0xaeb3b5, roughness: 0.5, metalness: 0.3 }));
+    B.color(0xe2e4e2).box(-54, T + 0.06, (zs + zf) / 2, 54, 0.05, w); lampRow(-80, zs + 0.9, -28, zs + 0.9, T + 0.03, 18, 0.14); lampRow(-80, zf - 0.9, -28, zf - 0.9, T + 0.03, 18, 0.14);
+    for (let i = 0; i < 12; i++) { const x = -79 + i * 4.55; for (const [z, near] of [[zs + 0.05, true], [zf - 0.05, false]]) { /* between doors: panel, window, stripe */ B.color(body).box(x + 3.38, F + 0.45, z, 2.5, 0.9, 0.09).box(x + 3.38, F + 1.98, z, 2.5, 0.34, 0.09).color(0x8a4fa8).box(x + 3.38, F + 0.98, z + (near ? -0.05 : 0.05), 2.5, 0.14, 0.02); bx(x + 2.2, x + 4.5, F + 0.92, F + 1.82, z - 0.015, z + 0.015, glass); B.color(0x3a3e40).box(x + 2.18, F + 1.05, z, 0.1, 2.1, 0.12).box(x + 4.58, F + 1.05, z, 0.1, 2.1, 0.12); if (!near) { B.color(0xbfc3c4).box(x + 1.1, F + 1.05, z, 2.1, 2.1, 0.07).color(0x20262a).box(x + 0.62, F + 1.35, z - 0.05, 0.6, 0.8, 0.02).box(x + 1.58, F + 1.35, z - 0.05, 0.6, 0.8, 0.02); }
+        const sz = near ? z + 0.32 : z - 0.32, sb = near ? z + 0.1 : z - 0.1; B.color(0x5a4a86).box(x + 3.38, F + 0.43, sz, 2.3, 0.1, 0.5).box(x + 3.38, F + 0.78, sb, 2.3, 0.62, 0.08).color(0x9aa0a2).box(x + 3.38, F + 0.2, sz, 2.2, 0.36, 0.3); }
+      for (const z of [zs + 0.62, zf - 0.62]) for (const q of [2.2, 4.55]) { B.color(0xc4c8ca).post(x + q, F, T + 0.05, z, 0.022, 6); } for (let q = 0; q < 4; q++) for (const z of [zs + 0.75, zf - 0.75]) { B.color(0xd8d8d0).box(x + 2.5 + q * 0.6, F + 1.72, z, 0.025, 0.26, 0.012).box(x + 2.5 + q * 0.6, F + 1.56, z, 0.13, 0.13, 0.02); } }
+    for (const x of [-81, -62.9, -45.2, -27]) { B.color(0x585e62).box(x, F + 1.07, zs + 0.5, 0.3, 2.15, 1.0).box(x, F + 1.07, zf - 0.5, 0.3, 2.15, 1.0); } col(-81, -27, F - 0.5, F + 2.2, zf - 0.1, zf + 0.2); for (const x of [-81.2, -27]) col(x, x + 0.2, F - 0.5, T, zs, zf); D.train = { zs, zf, F }; }
+  /* ---- the far hall and the passage to the plaza ---- */
+  floor(-104, -92, -34, -22, A); ceil(-104.4, -91.8, -34.4, -21.6, CA); wall(-104.4, -104, -34, -22, A, CA); wall(-104, -92, -22, -21.6, A, CA); wall(-104, -100.5, -34.4, -34, A, CA); wall(-95.5, -92, -34.4, -34, A, CA); wall(-92, -91.6, -34, -31.35, A, CA); wall(-92, -91.6, -24.65, -22, A, CA);
+  floor(-100.5, -95.5, -60, -34, A); ceil(-100.9, -95.1, -60, -34, CA); wall(-100.9, -100.5, -60, -34.4, A, CA); wall(-95.5, -95.1, -60, -34.4, A, CA); wall(-100.9, -100, -60.4, -60, A, CA); wall(-96, -95.1, -60.4, -60, A, CA); lampRow(-98, -58, -98, -35, CA, 9); lampRow(-102, -28, -94, -28, CA, 3);
+  /* picture boards along the passage */
+  for (let i = 0; i < 4; i++) for (const s of [-1, 1]) { const z = -38 - i * 5.4, x = s < 0 ? -100.46 : -95.54; B.color(0x33383a).box(x, A + 1.65, z, 0.05, 1.5, 2.5).color([0x7a6a4c, 0x54686a, 0x6a5058, 0x5c6a50][(i + (s > 0 ? 2 : 0)) % 4]).box(x - s * 0.03, A + 1.65, z, 0.02, 1.3, 2.3); }
+  /* signs hung from the ceilings */
+  const sign = (t, op, x, y, z, w, h, ry) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.12), [5, 5, 5, 5, 0, 0].map((q) => (q ? kgM('gwSgE', { color: 0x1a1c1e, roughness: 0.6 }) : new THREE.MeshStandardMaterial({ map: gwSign(t, op), emissive: 0xffffff, emissiveMap: null, roughness: 0.5, emissiveIntensity: 0 })))); const f = m.material[4]; f.emissiveMap = f.map; f.emissiveIntensity = held ? 0.12 : 0.55; m.material[5] = f; m.position.set(x, y, z); m.rotation.y = ry; g.add(m); for (const e of [-1, 1]) B.color(0x55595a).bar(v3(x + Math.cos(ry) * e * w * 0.4, y + h / 2, z - Math.sin(ry) * e * w * 0.4), v3(x + Math.cos(ry) * e * w * 0.4, y + h / 2 + 0.5, z - Math.sin(ry) * e * w * 0.4), 0.03, 0.03); };
+  sign(['5호선 승강장', 'Line 5'], { line: true, h: 112 }, -7, CA - 0.42, -21.4, 3.4, 0.6, 0); sign(['1 · 9', '광화문광장'], { exit: true }, -72, CP - 0.5, -25.6, 3.0, 0.56, Math.PI / 2); sign(['1 · 9', '광화문광장'], { exit: true }, -48, CP - 0.5, -30.4, 3.0, 0.56, Math.PI / 2); sign(['1 · 9', '광화문광장'], { exit: true }, -98, CA - 0.4, -36.5, 3.0, 0.56, 0); sign(['6', '세종로 사거리'], { exit: true }, 0, CA - 0.4, -13.4, 2.8, 0.52, 0);
+  for (const [x, y, z, ax] of [[-15.95, A + 2.3, -23.6, 1], [-80.95, PL + 2.6, -23.8, 1], [-95.55, A + 2.3, -58, 1]]) { bx(x - 0.03, x + 0.03, y, y + 0.22, z - 0.35, z + 0.35, emer); }
+  /* ---- above ground: granite parapets and a steel and glass canopy over each stair; the pole with the line's sign ---- */
+  const kiosk = (x0, x1, z0, z1, mouth, no, broken) => { const p = kgM('gwPar', { map: rep(kgStoneT(), 1 / 3, 1 / 3), color: 0xd8d6d0, roughness: 0.8 }), w = 0.35, sf = (a, b, c, d, h = 1.15) => { bx(a, b, -0.2, h, c, d, p, 3, 3); col(a, b, -0.4, h + 0.2, c, d); }; sf(x0 - w, x0, z0 - (mouth < 0 ? 0 : w), z1 + (mouth > 0 ? 0 : w)); sf(x1, x1 + w, z0 - (mouth < 0 ? 0 : w), z1 + (mouth > 0 ? 0 : w)); if (mouth > 0) sf(x0, x1, z0 - w, z0); else sf(x0, x1, z1, z1 + w);
+    const n = 6; for (let i = 0; i < n; i++) { const z = lerp(z0, z1, i / (n - 1)), k = mouth > 0 ? i / (n - 1) : 1 - i / (n - 1), y = 2.45 + k * 0.55; for (const x of [x0 - w / 2, x1 + w / 2]) B.color(0x565c60).box(x, y / 2 + 0.5, z, 0.12, y - 1, 0.12); if (!broken || i % 4 !== 2) B.color(0x565c60).box((x0 + x1) / 2, y, z, x1 - x0 + w + 0.2, 0.14, 0.12); if (i < n - 1 && !(broken && i > 0)) { const z2 = lerp(z0, z1, (i + 1) / (n - 1)), y2 = 2.45 + (mouth > 0 ? (i + 1) / (n - 1) : 1 - (i + 1) / (n - 1)) * 0.55; put(new THREE.BoxGeometry(x1 - x0 + w, 0.04, Math.hypot(z2 - z, y2 - y)), glass, (x0 + x1) / 2, (y + y2) / 2 + 0.09, (z + z2) / 2, -Math.atan2(y2 - y, z2 - z), 0, 0); } }
+    const zm = mouth > 0 ? z1 + 0.2 : z0 - 0.2, px = x1 + 1.1; B.color(0x3a3e42).post(px, 0, 3.6, zm, 0.07, 10); const sg = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.5, 0.16), [0, 0, 0, 0, 1, 1].map((q) => (q ? new THREE.MeshStandardMaterial({ map: canvasTex(128, 200, (c, W, H) => { c.fillStyle = '#f2f0ea'; c.fillRect(0, 0, W, H); c.fillStyle = '#8a4fa8'; c.beginPath(); c.arc(W / 2, 44, 30, 0, TAU); c.fill(); c.fillStyle = '#fff'; c.font = 'bold 40px sans-serif'; c.textAlign = 'center'; c.fillText('5', W / 2, 58); c.fillStyle = '#1a1c20'; c.font = 'bold 34px sans-serif'; c.fillText('광화문', W / 2, 116); c.fillStyle = '#f0c020'; c.fillRect(14, 134, W - 28, 52); c.fillStyle = '#1a1c20'; c.font = 'bold 40px sans-serif'; c.fillText(no, W / 2, 174); }), roughness: 0.6 }) : kgM('gwSgE', { color: 0x1a1c1e, roughness: 0.6 })))); sg.position.set(px, 3.3, zm); g.add(sg); };
+  kiosk(-2, 2, -8.4, 0, 1, '6', false); kiosk(-100, -96, -71.5, -63.1, -1, '1', held);
+  B.mesh(kgWoodMat(), g).castShadow = false;
+  for (const [m, L] of groups) { let n = 0; for (const q of L) n += q.attributes.position.count; const pos = new Float32Array(n * 3), nor = new Float32Array(n * 3), uv = new Float32Array(n * 2); let i = 0; for (const q of L) { pos.set(q.attributes.position.array, i * 3); nor.set(q.attributes.normal.array, i * 3); uv.set(q.attributes.uv.array, i * 2); i += q.attributes.position.count; q.dispose(); } const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); bg.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); const me = new THREE.Mesh(bg, m); me.receiveShadow = m !== glass; me.renderOrder = m === glass ? 2 : 0; me.userData.shelter = true; g.add(me); }
+  g.traverse((q) => { q.userData.shelter = true; });
+  (G.afterFuse ||= []).push(() => gwCut([[ex - 2, ex + 2, ez - 8.3, ez], [ex - 100, ex - 96, ez - 71.5, ez - 63.2]])); /* once the paving has its last materials */
+  /* ---- the pit ---- */
+  D.floor = (x, z) => gwFloor(x - ex, z - ez); const lids = [], bb = [ex - 105, ex + 8, ez - 72, ez + 0.02];
+  D.activate = () => { if (D.on) return; D.on = true; const g0 = D.g0 = G.groundAt; D.g1 = G.groundAt = (x, z) => { if (x > bb[0] && x < bb[1] && z > bb[2] && z < bb[3]) { const y = gwFloor(x - ex, z - ez); if (y !== null) return y; } return g0(x, z); };
+    /* the street over it: everywhere but the two stairwells */
+    for (const r of [[-2, 2, -11.5, -8.3], [-16, 7, -34, -11.5], [-81, -16, -37.8, -18.9], [-104, -81, -34, -22], [-100.5, -95.5, -60, -34], [-100, -96, -63.2, -60]]) lids.push(col(r[0], r[1], -0.6, 0.02, r[2], r[3])); };
+  D.deactivate = () => { if (!D.on) return; D.on = false; if (G.groundAt === D.g1) G.groundAt = D.g0; for (const c of lids.splice(0)) removeCollider(c); };
+  D.path = [V(0, 0, 1), V(0, A, -12.5), V(-5.8, A, -19.5), V(-5.8, A, -24.6), V(-15, A, -28), V(-28.5, PL, -28), V(-31, PL, -25.6), V(-78, PL, -25.6), V(-80, PL, -28), V(-93, A, -28), V(-98, A, -33), V(-98, A, -59), V(-98, 0, -72.5)];
+  D.exit = V(-98, 0, -72.5); D.exitFoot = V(-98, A, -59.4); D.plat = V(-54, PL, -25.6); D.under = (p) => p.y < -1.2 && p.x > bb[0] && p.x < bb[1] && p.z > bb[2] && p.z < bb[3];
+  gwLight(D); return D;
+}
+/* below ground the day has no say: its light goes with every step down. held: a few tubes and whatever people have lit; war: the station's own light, trembling */
+function gwLight(D) {
+  const tok = G.token, h = new THREE.Object3D(); G.world.add(h); const L = [hostLamp(h, D.held ? 0xffc890 : 0xf0f4ff, 0, 15, 1.4, 0, 0, 0), hostLamp(h, D.held ? 0xbfd4e0 : 0xf0f4ff, 0, 15, 1.4, 0, 0, 0)]; let k = 0, env = null, t = 0, hid = false; const sp = [v3(-4, -3.2, -17), v3(-11, -3.2, -28), v3(-36, -7.8, -25), v3(-52, -7.8, -31), v3(-66, -7.8, -25), v3(-54, -9.6, -21), v3(-97, -3.2, -28), v3(-98, -3.2, -44), v3(-98, -3.2, -56)].map((p) => p.add(v3(D.ex, 0, D.ez)));
+  D.shock = 0; G.updaters.push(D.tick = (dt) => { if (G.token !== tok) return true; t += dt; const c = camera.position, un = D.on && D.under(c), dp = un ? smooth(clamp((-0.6 - c.y) / 4, 0, 1)) : 0; k = damp(k, dp, 4, dt); D.shock = Math.max(0, D.shock - dt * 0.8); const S0 = [hemi, sun, vmHemi, vmDir];
+    if (k < 0.01) { if (env) { S0.forEach((l, i) => { l.intensity = env[i]; }); env = null; G.indoor = false; } } else { if (!env) env = S0.map((l) => l.intensity); G.indoor = k > 0.4; const fl = D.shock > 0 && Math.sin(t * 40) + Math.sin(t * 23) > 0.2 ? 0.45 : 1, q = (D.held ? 0.34 : 0.8) * fl; hemi.intensity = env[0] * lerp(1, q, k); sun.intensity = env[1] * (1 - k); vmHemi.intensity = env[2] * lerp(1, D.held ? 0.32 : 0.7, k) * fl; vmDir.intensity = env[3] * lerp(1, D.held ? 0.16 : 0.4, k); }
+    /* the two nearest of the marked places give their light to our two lamps */
+    if (k > 0.05) { const s2 = [...sp].sort((a, b) => a.distanceToSquared(c) - b.distanceToSquared(c)); L.forEach((l, i) => { l.position.copy(s2[i]); l.userData.I = k * (D.held ? 5.5 : 6) * (D.shock > 0 ? 0.4 + Math.random() * 0.6 : 1) * clamp((s2[2].distanceTo(c) - s2[i].distanceTo(c)) / 5, 0, 1); }); } else L.forEach((l) => { l.userData.I = 0; });
+    /* the city overhead is not drawn while nothing of it can be seen: from the platform and the halls away from the stairs */
+    const z = c.z - D.ez, x = c.x - D.ex, blind = un && c.y < -3 && x < -9 && !(x < -94 && z < -33); if (blind !== hid) { hid = blind; D.hide(blind); } });
+  D.hide = (on) => { if (on) { D.hidden = G.world.children.filter((o) => o.visible && (o.userData.fz || o.userData.stat || o.isInstancedMesh)); for (const o of D.hidden) o.visible = false; } else { for (const o of D.hidden || []) o.visible = true; D.hidden = null; } };
+}
+/* the paving over the stairwells is cut in its shader */
+function gwCut(H) {
+  const rc = new THREE.Raycaster(), mats = new Set(); rc.camera = camera; G.staticRoot.updateMatrixWorld(true); G.world.updateMatrixWorld(true);
+  for (const [x0, x1, z0, z1] of H) for (const [u, w] of [[0.5, 0.5], [0.15, 0.15], [0.85, 0.85], [0.15, 0.85], [0.85, 0.15]]) { rc.set(v3(lerp(x0, x1, u), 40, lerp(z0, z1, w)), v3(0, -1, 0)); for (const h of rc.intersectObjects([G.staticRoot, G.world], true)) { if (h.point.y > 1 || h.point.y < -1.5 || !h.object.isMesh || h.object.userData.shelter) continue; (Array.isArray(h.object.material) ? h.object.material : [h.object.material]).forEach((m) => mats.add(m)); } }
+  const T = H.map(([a, b, c, d]) => `(vHoleW.x > ${a.toFixed(2)} && vHoleW.x < ${b.toFixed(2)} && vHoleW.z > ${c.toFixed(2)} && vHoleW.z < ${d.toFixed(2)})`).join(' || ');
+  for (const m of mats) { if (m.userData.holeCut) continue; m.userData.holeCut = true; shaderPatch(m, (s) => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleW;').replace('#include <project_vertex>', '#include <project_vertex>\n#ifdef USE_INSTANCING\nvHoleW = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;\n#else\nvHoleW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n#endif'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHoleW;').replace('void main() {', `void main() {\nif (vHoleW.y > -1.5 && (${T})) discard;`); }, 'hole'); }
+  console.log('PROBE station: ' + mats.size + ' paving materials cut');
+}
+/* the people's postures; t advances their breathing and crying */
+function m7ShPose(o, dt) {
+  const m = o.m; o.ph += dt; const ph = o.ph;
+  if (o.cheer) { // getting up: from lying, sitting or curled, onto their feet, turning toward the door
+    if (o.rx0 === undefined) { o.rx0 = m.root.rotation.x; o.rz0 = m.root.rotation.z; o.y0 = m.root.position.y; o.yaw0 = m.root.rotation.y; }
+    const k = Math.min(1, o.cheer += dt * (o.kind === 'lie' ? 0.8 : 1.4)), e = k * k * (3 - 2 * k); poseSoldier(m, { moving: false, speed: 0, crouch: 1 - e, aim: 0, walk: 0, pitch: 0 }, 1);
+    m.head.rotation.x *= 1 - e; m.head.rotation.z *= 1 - e; // the head comes up with the body
+    if (o.kind === 'lie' || o.kind === 'curl') { m.hips.position.y = lerp(o.kind === 'lie' ? 0.95 : 0.25, m.hips.position.y, smooth(clamp(k * 1.6, 0, 1))); } // the body comes up off the floor first, then straightens
+    m.root.rotation.x = o.rx0 * (1 - e); m.root.rotation.z = (o.rz0 || 0) * (1 - smooth(clamp(k * 1.5, 0, 1))); m.root.position.y = o.y0 + (o.p.y - o.y0) * e; m.root.rotation.y = o.yaw0 + angDiff(o.yaw0, o.face ?? o.yaw0) * e; return; }
+  const br = Math.sin(ph * 1.25); // slow breathing, so nobody lies there like a board
+  if (o.kind === 'lie') { // asleep on one side, knees drawn up, the lower arm pillowing the head, the upper one resting over the body
+    poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
+    m.legL.rotation.set(0.95, 0, 0.04); m.legR.rotation.set(0.75, 0, -0.04); m.kneeL.rotation.x = -1.25; m.kneeR.rotation.x = -1.05;
+    m.torso.rotation.set(-0.12 + br * 0.012, 0, 0); m.head.rotation.set(-0.2, 0, 0.22);
+    m.armL.rotation.set(2.5, 0, 0.15); m.elL.rotation.set(1.7, 0, 0); m.armR.rotation.set(0.55, 0, -0.35); m.elR.rotation.set(0.7, 0, 0);
+    m.root.rotation.x = 0; m.root.rotation.z = Math.PI / 2; m.root.position.y = o.p.y + 0.21 + br * 0.004; }
+  else if (o.kind === 'sit') { poseSoldier(m, { moving: false, speed: 0, crouch: 1, aim: 0, walk: 0, pitch: -0.2 }, 1); m.root.rotation.x = 0.12; m.root.position.y = o.p.y - 0.35; bend(m.torso, 'x', br * 0.015); }
+  else if (o.kind === 'curl') { // sitting on the floor, knees pulled up, arms wrapped round the shins, face down on the knees, rocking a little
+    poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: 0, pitch: 0 }, 1);
+    m.hips.position.y = 0.25; m.legL.rotation.set(1.95, 0, 0.1); m.legR.rotation.set(1.95, 0, -0.1); m.kneeL.rotation.x = -2.15; m.kneeR.rotation.x = -2.15;
+    const rk = Math.sin(ph * 0.9) * 0.03; m.torso.rotation.set(-0.55 + rk + br * 0.01, 0, 0); m.head.rotation.set(-0.45, 0, 0);
+    m.armR.rotation.set(1.05, 0, -0.32); m.armL.rotation.set(1.05, 0, 0.32); m.elR.rotation.set(0.95, 0, 0); m.elL.rotation.set(0.95, 0, 0);
+    m.root.rotation.x = 0; m.root.rotation.z = 0; m.root.position.y = o.p.y; }
+  else if (o.kind === 'kneel') { poseSoldier(m, { moving: false, speed: 0, crouch: 0.85, aim: 0, walk: 0, pitch: 0.5 }, 1); m.root.rotation.x = 0.15; m.root.position.y = o.p.y - 0.25; }
+  else { // crying: hunched, face in the hands, shoulders shaking
+    poseSoldier(m, { moving: false, speed: 0, crouch: 0.9, aim: 0, walk: 0, pitch: 0.8 }, 1); m.root.rotation.x = 0.3 + Math.sin(ph * 11) * 0.025; m.root.position.y = o.p.y - 0.3 + Math.sin(ph * 11) * 0.012;
+    m.torso.rotation.x = -0.62 + Math.sin(ph * 11) * 0.02; m.head.rotation.set(-0.5, 0, 0); // bowed forward over the knees (forward is negative here)
+    m.armR.rotation.set(1.05, 0, -0.42); m.armL.rotation.set(1.05, 0, 0.42); m.elR.rotation.set(2.4, 0, 0); m.elL.rotation.set(2.4, 0, 0); } // hands up over the face, not flung back
+}
+
+/* ---------- the plaza as the war leaves it (2026-12-31), for 「남쪽으로」 (state 'fresh': the morning it is lost) and 「북쪽으로」 (state 'held': six weeks on,
+   their camp on it). Everything stands clear of the way from the station mouth to the flagpole (d -36 … -56) and of the column's lanes (d -4 … -16) */
+const gwScorchT = () => ysTex('gwScorch', 256, 256, (c, w, h) => { for (let i = 0; i < 46; i++) { const a = rnd() * TAU, r = rnd() * 62, x = 128 + Math.cos(a) * r, y = 128 + Math.sin(a) * r, q = 18 + rnd() * 44, g = c.createRadialGradient(x, y, 0, x, y, q); g.addColorStop(0, `rgba(14,12,10,${0.2 + rnd() * 0.16})`); g.addColorStop(1, 'rgba(14,12,10,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); } c.strokeStyle = 'rgba(16,14,12,.35)'; for (let i = 0; i < 46; i++) { const a = rnd() * TAU, r = 40 + rnd() * 40; c.lineWidth = 1 + rnd() * 4; c.beginPath(); c.moveTo(128 + Math.cos(a) * r, 128 + Math.sin(a) * r); c.lineTo(128 + Math.cos(a) * (r + 12 + rnd() * 34), 128 + Math.sin(a) * (r + 12 + rnd() * 34)); c.stroke(); } });
+const gwTrackT = () => ysTex('gwTrack', 64, 512, (c, w, h) => { for (const x of [4, 42]) for (let y = 0; y < h; y += 8) { c.fillStyle = `rgba(30,27,23,${0.16 + rnd() * 0.26})`; c.fillRect(x + rnd() * 1.5, y, 18, 4.6); } });
+function gwPlazaWar(state) {
+  const held = state === 'held', T = RT.total, W = (s, d) => { const p = rtAt(s, d); return v3(p.x, 0, p.z); }, Y = (s) => rtAt(s).yaw, R = (a, b) => a + rnd() * (b - a);
+  /* burnt marks, shell holes with their stone thrown out, the tracks of what drove over */
+  { const m = kgM('gwScorch', { map: gwScorchT(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 }), L = [], h = [[4405, -30, 1.2], [4452, -34, 1.7], [4498, -70, 1.4], [4524, -33, 2.0], [4566, -58, 1.5], [4584, -31, 1.3], [4636, -64, 1.8], [4664, -34, 1.5], [4702, -60, 1.6], [4744, -33, 1.9], [4806, -58, 1.5], [4852, -44, 1.7]];
+    for (const [s, d, k] of h) { const p = W(s, d); L.push([p.x, 0.335, p.z, R(0, 6), 0, 0, k * 6.4, 1, k * 6.4]); } for (let i = 0; i < 26; i++) { const p = W(R(4394, 4900), R(-76, -20)), k = R(4, 9); L.push([p.x, 0.33, p.z, R(0, 6), 0, 0, k, 1, k]); } hgInst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), m, L, { cast: false });
+    for (const [s, d, k] of h) { const p = W(s, d), B = kgBag(), g = new THREE.Group(); g.position.set(p.x, 0.3, p.z); for (let i = 0; i < 26; i++) { const a = R(0, TAU), r = k * R(0.75, 2.3), z = k * R(0.1, 0.42) * (r < k * 1.5 ? 1 : 0.55); B.color(pick([0x9a948a, 0x7c766c, 0x5c564e, 0xb0a99d])).bar(v3(Math.cos(a) * r, z * 0.3, Math.sin(a) * r), v3(Math.cos(a) * r + R(-0.4, 0.4) * k, z * 0.3 + R(-0.1, 0.3), Math.sin(a) * r + R(-0.4, 0.4) * k), z, z * 0.7); } B.color(0x1d1a17).post(0, 0.01, 0.035, 0, k * 0.95, 14); B.mesh(kgWoodMat(), g); G.staticRoot.add(g); }
+    const tk = kgM('gwTrack', { map: gwTrackT(), transparent: true, depthWrite: false, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 }), TK = []; for (const [s, d, r] of [[4440, -29, 0.12], [4500, -36, 0.5], [4560, -27, -0.1], [4620, -30, 0.2], [4690, -38, -0.6], [4730, -28, 0.05], [4600, -66, 0.1]]) { const p = W(s, d); TK.push([p.x, 0.325, p.z, Y(s) + r, 0, 0, 3.1, 1, 52]); } hgInst(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), tk, TK, { cast: false }); }
+  /* what burnt here */
+  const tanks = held ? [[4508, -28, 0.7, 0, 1], [4650, -27, 2.2, 0, 0], [4718, -64, -0.5, 1, 0]] : [[4420, -28, 0.4, 1, 1], [4538, -30, 1.1, 1, 1], [4600, -26, -0.5, 1, 1], [4690, -32, 2.4, 0, 0]]; for (const [s, d, r, f, o] of tanks) { const p = W(s, d); tankWreck(p.x, p.z, Y(s) + r, !!f, !!o); }
+  for (const [s, d, r, c] of [[4492, -26.5, 0.25, 0x2f6a46], [4678, -68, 1.35, 0x2b5aa8], [4770, -28, -0.3, 0x2f6a46]]) { const p = W(s, d); busProp(p.x, p.z, Y(s) + r, c, true); }
+  for (const [s, d, r] of [[4398, -70, 0.4], [4436, -72, 1.9], [4530, -68, 0.2], [4544, -71, 1.2], [4582, -72, -0.4], [4628, -28, 0.8], [4668, -29, 1.6], [4740, -68, 0.3], [4800, -30, 1.1], [4838, -66, -0.7]]) { const p = W(s, d); carProp(p.x, p.z, Y(s) + r, pick([0x3a3f45, 0x8a8f92, 0x5a2a26, 0x2a3a52]), true, !held && rnd() < 0.5); }
+  /* smoke standing over the city on every side */
+  for (const [s, d, w, h] of [[4500, -170, 20, 320], [4640, 120, 22, 340], [4930, -150, 18, 280], [5080, 60, 26, 420], [4300, 150, 16, 250]]) { const p = W(s, d); ygSmoke(p.x, held ? 24 : 10, p.z, { w, h, flames: held ? 3 : 6, n: 26, speed: 7 }); }
+  for (const [s, d, k] of [[4405, -30, 0.9], [4524, -33, 1.4], [4664, -34, 1.1], [4744, -33, 1.2]]) { const p = W(s, d); p.y = 0.5; addEmitter(p, 'smoke', k * 1.8, 1.4); if (!held || k > 1.1) addEmitter(p, 'fire', k, 10); }
+  /* what lies about everywhere: broken paving, spent cases, planks, cloth, panes, paper; the closer to the wrecks the thicker */
+  { const B = kgBag(); for (let i = 0; i < 520; i++) { const s = R(4394, 4910), d = i % 3 ? R(-74, -20) : pick([-28, -66]) + R(-4, 4), p = W(s, d); if (Math.abs(d + 48) < 9 && (Math.abs(s - 4426) < 9 || Math.abs(s - 4613) < 9)) continue; const k = R(0.08, 0.34), a = R(0, TAU), r = rnd(); if (r < 0.62) B.color(pick([0x8f897f, 0x6d675e, 0xa9a297, 0x55504a])).bar(v3(p.x, 0.32, p.z), v3(p.x + Math.cos(a) * k, 0.32 + k * 0.4, p.z + Math.sin(a) * k), k, k * 0.6); else if (r < 0.8) B.color(pick([0x5a4632, 0x3a3632, 0x4a3026])).bar(v3(p.x, 0.35, p.z), v3(p.x + Math.cos(a) * k * 7, 0.35 + rnd() * 0.15, p.z + Math.sin(a) * k * 7), 0.1, 0.05); else B.color(pick([0xd6d1c4, 0xc8c0b0, 0x7a2a26, 0x35405a])).bar(v3(p.x, 0.325, p.z), v3(p.x + Math.cos(a) * k * 1.6, 0.33, p.z + Math.sin(a) * k * 1.6), k * 1.5, 0.01); } B.mesh(kgWoodMat(), G.staticRoot);
+    /* the low concrete blocks and the fallen railings */ const C = kgBag(); for (const [s, d, r] of [[4486, -44, 0.3], [4489, -38, -0.2], [4512, -57, 1.2], [4534, -46, 0.1], [4556, -40, 0.9], [4576, -56, -0.3], [4632, -37, 0.2], [4640, -60, 0.5], [4654, -50, -0.2], [4686, -46, 1.0], [4706, -40, 0.15], [4722, -50, -0.4], [4752, -58, 0.3], [4766, -44, 0.8]]) { const p = W(s, d), y = Y(s) + r, x = v3(Math.cos(y), 0, -Math.sin(y)), a = p.clone().addScaledVector(x, -1.3).setY(0.75), b = p.clone().addScaledVector(x, 1.3).setY(0.75); C.color(0x9c968b).bar(a, b, 0.42, 0.9).color(0x857f75).bar(a.clone().setY(0.42), b.clone().setY(0.42), 0.75, 0.3); addCollider(Math.min(a.x, b.x) - 0.2, 0, Math.min(a.z, b.z) - 0.2, Math.max(a.x, b.x) + 0.2, 1.15, Math.max(a.z, b.z) + 0.2, {}); } C.mesh(kgWoodMat(), G.staticRoot); }
+  if (held) { /* six weeks of their camp: tents, a net of sandbags, crates, a mast with its guys, the wire */
+    for (const [s, d, w, l, r] of [[4552, -68, 6, 9, 0.08], [4568, -67, 6, 9, -0.05], [4696, -30, 6, 10, 0.1], [4826, -32, 6, 9, 0]]) { const p = W(s, d); tent(p.x, p.z, w, l, Y(s) + r, {}); }
+    for (const [s, d, l, r] of [[4538, -40, 5, 0], [4541, -60, 5, 0.1], [4596, -36, 4, 0.2], [4662, -42, 5, -0.1], [4668, -58, 4, 0.1], [4726, -40, 5, 0], [4731, -56, 4, -0.15]]) { const p = W(s, d); sandbags(p.x, p.z, l, Y(s) + r); }
+    const B = kgBag(); for (let i = 0; i < 26; i++) { const c = [[4560, -60], [4690, -37], [4822, -38], [4545, -64]][i % 4], p = W(c[0] + R(-5, 5), c[1] + R(-2.5, 2.5)); B.color(pick([0x4e5638, 0x5d6340, 0x6a5a3c])).box(p.x, 0.3 + R(0.2, 0.3), p.z, R(0.6, 1.2), 0.5, R(0.4, 0.8)); } { const p = W(4574, -62); B.color(0x3a4034).post(p.x, 0.3, 11, p.z, 0.07, 8); for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.4; B.color(0x22241f).bar(v3(p.x, 9.5, p.z), v3(p.x + Math.cos(a) * 6, 0.3, p.z + Math.sin(a) * 6), 0.02, 0.02); } } B.mesh(kgWoodMat(), G.staticRoot);
+  }
+}
+/* the two statues, met at a few metres in both missions: cast figures, not blocks. y0 = the top of the plinth, facing -z… the group turns them south */
+function gwStatueKing(put, g, m) { const S = (r, x, y, z, a, b, c, seg = 20) => { const q = new THREE.SphereGeometry(r, seg, Math.round(seg * 0.7)); q.scale(a, b, c); return put(g, q, m, x, y, z); }, L = (p, x, y, z, a = 1, c = 1, n = 28) => { const q = new THREE.LatheGeometry(p.map(([r, h]) => new THREE.Vector2(r, h)), n); q.scale(a, 1, c); return put(g, q, m, x, y, z); }, T = (p, r) => put(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map((v) => v3(...v))), 14, r, 12), m, 0, 0, 0);
+  /* the throne: a stepped seat, its high back carved at the edge */ put(g, new THREE.BoxGeometry(4.0, 0.35, 3.6), m, 0, 4.38, 0); put(g, new THREE.BoxGeometry(3.3, 1.15, 2.2), m, 0, 5.1, -0.55); put(g, new THREE.BoxGeometry(3.0, 3.0, 0.3), m, 0, 7.0, -1.55); for (const e of [-1, 1]) { put(g, new THREE.BoxGeometry(0.28, 3.3, 0.42), m, e * 1.55, 7.1, -1.55); put(g, new THREE.BoxGeometry(0.26, 0.2, 2.0), m, e * 1.5, 6.35, -0.5); put(g, new THREE.BoxGeometry(0.24, 0.9, 0.24), m, e * 1.5, 5.9, 0.4); S(0.22, e * 1.55, 8.85, -1.55, 1, 1, 1, 12); }
+  /* the robe: over the knees, falling to the feet in folds; the body, the wide sleeves, the belt */
+  { const q = new THREE.CylinderGeometry(1.02, 1.42, 1.9, 44, 6); const a = q.attributes.position; for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i), t = Math.atan2(z, x), k = 1 + 0.06 * Math.sin(t * 11) * (0.5 - a.getY(i) / 1.9); a.setXYZ(i, x * k * 1.02, a.getY(i), z * k * 0.8); } q.computeVertexNormals(); put(g, q, m, 0, 5.5, 0.75); } S(1.05, 0, 6.35, 0.45, 1.1, 0.42, 1.22); L([[0.98, 0], [1.02, 0.3], [0.96, 0.9], [1.04, 1.5], [0.9, 1.95], [0.4, 2.2], [0.3, 2.32]], 0, 6.2, -0.45, 1.05, 0.74); L([[1.06, 0], [1.1, 0.06], [1.1, 0.2], [1.06, 0.26]], 0, 7.05, -0.45, 1.02, 0.76);
+  /* left hand holds the book open on the knee, right hand held out, palm to us */
+  T([[-0.95, 7.95, -0.45], [-1.42, 7.35, -0.2], [-1.3, 6.85, 0.55], [-0.75, 6.82, 0.95]], 0.36); T([[0.95, 7.95, -0.45], [1.5, 7.5, -0.05], [1.5, 7.45, 0.85], [1.25, 7.75, 1.35]], 0.36); S(0.2, -0.6, 6.9, 1.12, 1.1, 0.7, 1.2, 12); S(0.22, 1.2, 7.98, 1.48, 0.8, 1.2, 0.5, 12); { const b = put(g, new THREE.BoxGeometry(0.95, 0.1, 0.7), m, -0.35, 6.98, 1.2); b.rotation.set(-0.25, 0.15, 0); } for (const e of [-1, 1]) S(0.3, e * 0.45, 4.68, 1.75, 0.8, 0.55, 1.5, 12);
+  /* the head: a round face, the beard, 익선관 with its two wings */ S(0.52, 0, 9.0, -0.35, 0.9, 1.12, 0.96, 24); S(0.1, 0, 8.98, 0.15, 0.8, 1.4, 1, 10); { const q = new THREE.ConeGeometry(0.22, 0.75, 12); q.rotateX(Math.PI); put(g, q, m, 0, 8.35, 0.0); } for (const e of [-1, 1]) S(0.12, e * 0.48, 8.98, -0.36, 0.5, 1.3, 0.9, 10); L([[0.52, 0], [0.55, 0.06], [0.53, 0.32], [0.46, 0.4]], 0, 9.18, -0.36, 0.98, 1.02); S(0.42, 0, 9.72, -0.5, 0.98, 0.95, 0.9, 20); for (const e of [-1, 1]) { const q = put(g, new THREE.SphereGeometry(0.2, 12, 8).scale(0.45, 1.5, 0.16), m, e * 0.3, 9.95, -0.82); q.rotation.z = -e * 0.35; } }
+function gwStatueAdmiral(put, g, m) { const S = (r, x, y, z, a, b, c) => put(g, new THREE.SphereGeometry(r, 18, 12).scale(a, b, c), m, x, y, z), L = (p, x, y, z, a = 1, c = 1) => put(g, new THREE.LatheGeometry(p.map(([r, h]) => new THREE.Vector2(r, h)), 24).scale(a, 1, c), m, x, y, z), T = (p, r) => put(g, new THREE.TubeGeometry(new THREE.CatmullRomCurve3(p.map((v) => v3(...v))), 12, r, 10), m, 0, 0, 0);
+  put(g, new THREE.BoxGeometry(2.4, 0.3, 2.2), m, 0, 12.95, 0); for (const e of [-1, 1]) { T([[e * 0.42, 13.1, 0.1], [e * 0.4, 14.0, 0.05], [e * 0.3, 14.8, 0]], 0.3); S(0.3, e * 0.44, 13.2, 0.3, 0.85, 0.6, 1.5); } L([[1.0, 0], [0.98, 0.1], [0.9, 0.7], [0.78, 1.4], [0.7, 1.7]], 0, 13.75, 0, 1, 0.8); for (let i = 0; i < 5; i++) L([[0.93 - i * 0.045, 0], [0.98 - i * 0.045, 0.05], [0.93 - i * 0.045, 0.1]], 0, 13.85 + i * 0.3, 0, 1.02, 0.83); L([[0.7, 0], [0.82, 0.5], [0.86, 1.0], [0.72, 1.4], [0.3, 1.62], [0.26, 1.75]], 0, 15.4, 0, 1.05, 0.72); L([[0.76, 0], [0.8, 0.06], [0.76, 0.2]], 0, 15.4, 0, 1.03, 0.78); for (const e of [-1, 1]) S(0.4, e * 0.88, 16.65, 0, 1, 0.8, 0.95);
+  T([[0.95, 16.6, 0], [1.3, 15.9, 0.05], [1.18, 15.25, 0.4]], 0.24); T([[-0.95, 16.6, 0], [-1.32, 15.9, 0], [-1.0, 15.35, 0.35], [-0.72, 15.4, 0.5]], 0.24); S(0.2, 1.16, 15.12, 0.46, 1, 1, 1); { const q = put(g, new THREE.CylinderGeometry(0.055, 0.075, 3.6, 8), m, 1.2, 14.6, 0.52); q.rotation.z = 0.03; } put(g, new THREE.CylinderGeometry(0.2, 0.2, 0.06, 12), m, 1.17, 15.6, 0.52);
+  /* the cloak down his back, the helmet with its neck guard and spike */ { const q = new THREE.CylinderGeometry(0.85, 1.25, 3.4, 26, 5, true, Math.PI * 0.62, Math.PI * 0.76), a = q.attributes.position; for (let i = 0; i < a.count; i++) { const t = Math.atan2(a.getX(i), a.getZ(i)), k = 1 + 0.05 * Math.sin(t * 13); a.setXYZ(i, a.getX(i) * k, a.getY(i), a.getZ(i) * k * 0.8); } q.computeVertexNormals(); const m2 = m.clone(); m2.side = THREE.DoubleSide; const c = put(g, q, m2, 0, 15.1, 0.02); void c; } S(0.36, 0, 17.45, 0.03, 0.88, 1.12, 0.95); S(0.4, 0, 17.66, 0, 1, 0.85, 1.05); L([[0.44, 0], [0.5, -0.05], [0.42, 0.05]], 0, 17.6, 0, 1, 1.06); L([[0.52, -0.42], [0.46, -0.1], [0.42, 0.06]], 0, 17.55, -0.03, 1, 1); put(g, new THREE.ConeGeometry(0.06, 0.75, 8), m, 0, 18.3, 0); S(0.09, 0, 18.62, 0, 1, 1, 1); { const q = new THREE.ConeGeometry(0.14, 0.4, 10); q.rotateX(Math.PI); put(g, q, m, 0, 17.0, 0.28); } }
 
 /* =========================================================
    0막 「혁명」 · 「장악」 (테스트판) — 2031년 9월 9일, 평양
