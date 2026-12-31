@@ -619,7 +619,7 @@ function m10Fill(o = {}) { /* o.ex: [[point, radius]...] kept clear instead of ë
     h = Math.min(h, lerp(17, 130, smooth(clamp((dRail - 165) / 170, 0, 1)))); for (const p of holds) if (p) h = Math.min(h, lerp(17, 130, smooth(clamp((Math.hypot(p.x - cx, p.z - cz) - 235) / 200, 0, 1))));
     const kind = hzKind(h, r, dr > 130); let w, d; if (kind === 'apt') { const L = rand(27, 31); if (rnd() < 0.5) { w = L; d = 13; } else { w = 13; d = L; } } else if (h > 62) { w = rand(22, 28); d = rand(20, 26); } else if (h < 13) { w = rand(11, 17); d = rand(10, 16); } else { w = rand(17, 26); d = rand(15, 24); }
     if (kind === 'mid' && h > 9) shops = rnd() < (dr < 130 ? 0.7 : 0.3);
-    if (hit(cx, cz, w, d)) continue;
+    if (hit(cx, cz, w, d) || rdHit(cx, cz, w, d, 0, true)) continue;
     const far = dr > 220, base = shops ? 5.2 : 0, [tu, tv] = HGTILE[kind];
     if (shops) hgMesh(hgBoxUV(w, base, d, 16, 6), shopM, cx, base / 2, cz, { cast: !far });
     hgMesh(hgBoxUV(w, h - base, d, tu, tv), fac(kind, randi(0, 3)), cx, base + (h - base) / 2, cz, { cast: !far });

@@ -97,6 +97,7 @@ function hgMesh(geo, m, x, y, z, o = {}) {
   const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); if (o.ry) me.rotation.y = o.ry; me.castShadow = o.cast ?? true; me.receiveShadow = true; (o.dyn ? G.world : (HGR || G.staticRoot)).add(me); return me; }
 /* a city building: real storeys, roof slab, parapet, plant on the roof; a shopfront base on shopping streets */
 function hgBuilding(x, z, w, d, h, kind = 'mid', o = {}) { if (DICE.fn && !o.own) return fixedDice('b' + x.toFixed(1) + ',' + z.toFixed(1), () => hgBuilding(x, z, w, d, h, kind, { ...o, own: true })); /* its trimmings, which differ with the graphics quality, must not move its neighbours */
+  if (!RD.keep && rdHit(x, z, w, d)) { RD.cut.push([x, z, w, d, h]); return; } /* a main street runs here */
   const y = o.y ?? 0, [tu, tv] = HGTILE[kind];
   const fm = facadeMat(kind, o);
   let base = 0;

@@ -2,8 +2,9 @@
 function hgCity(o = {}) {
   G.groundAt = hgGround; G.waterY = HG.water;
   /* 2026-12-23 (user): one Seoul, not a new one each time. Each part has its own dice, so leaving a part out does not shift the others */
-  const f = fixedDice; f('river', hgRiver); f('yeouido', hgYeouido); f('bridge', hgBridge); f('avenue', hgAvenue); f('blocks', hgBlocks); f('yongsan', hgYongsan); f('route', hgRoute); f('noryangjin', hgNoryangjin); f('station', hgSeoulStation); f('gate', () => hgSungnyemun(o.gate)); f('cityhall', hgCityHall); f('gwanghwamun', hgGwanghwamun);
+  const f = fixedDice; f('river', hgRiver); f('yeouido', hgYeouido); f('bridge', hgBridge); f('avenue', hgAvenue); f('blocks', hgBlocks); RD.keep = true; f('yongsan', hgYongsan); RD.keep = false; f('route', hgRoute); RD.cut = []; f('noryangjin', hgNoryangjin); RD.keep = true; /* landmarks stand where they stand */ f('station', hgSeoulStation); f('gate', () => hgSungnyemun(o.gate)); f('cityhall', hgCityHall); f('gwanghwamun', hgGwanghwamun);
   f('sejong', () => hgSejongHall(o.sejong || 'intact')); f('63', () => hg63(o.tower63 || 'charred'));
+  RD.keep = false; f('roads', hgRealRoads);
   if (o.war !== false) f('war', hgWar);
   if (o.stationDown) f('stationfall', () => hgStationFall(true));
   if (o.nyDown) f('nyruin', hgNoryangjinRuin);
