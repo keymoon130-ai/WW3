@@ -80,7 +80,7 @@ async function runVideo(S, file, o = {}) {
 }
 const SKIP_HOLD = 2;
 /* may the scene that is on be passed over? The admin may pass over any */
-const cutSkip = () => !!G.cut && (G.cut.skippable || !!G.admin);
+const cutSkip = () => !!G.cut && !!G.cut.skippable; /* not even for the maker: T and F3 are for that (user, 2026-12-31) */
 function skipTick(raw) {
   const el = $('skipUI'); if (!el) return;
   const can = (G.mode === 'play' && cutSkip() && !G.ffwd && !G.paused) || G.mode === 'news' || (G.inCredits && !G.creditsDone);

@@ -515,7 +515,7 @@ function capWarm(W) { W.obj(cpBusMake()); W.obj(makeKamaz({})); W.obj(makeKamaz(
     for (const m of [k2TrackMat(), asHotMat()]) W.mat(m); const f = dlFig('enemy', '그 장교', { bare: true, at: [P.pos.x, -80, P.pos.z] }); cpCap(f.m); f.m.root.userData.noGuard = true; const q = cpRadioSet(); q.position.set(P.pos.x, -80, P.pos.z); G.world.add(q); f.m.root.position.set(P.pos.x, -80, P.pos.z); const h = fpHand(1, fpLook(), G.world); h.pose(FPP.flat); h.place(v3(P.pos.x, -80, P.pos.z), new THREE.Quaternion(), v3(P.pos.x + 0.1, -79.8, P.pos.z + 0.5)); /* our own hand lying in the world */ setTimeout(() => { h.free(); f.m.root.removeFromParent(); q.removeFromParent(); }, 6000); }
 defMission({
   cardAt: 'manual', id: 'm10a', act: '3막 · 반격', num: '미션 9', title: '상실',
-  dateText: '2032년 3월 20일 17:30', dateShort: '2032.03.20', place: '경인고속도로 · 서인천IC → 신월IC → 국회대로', placeShort: '경인고속도로', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
+  dateText: '2032년 3월 20일 17:30', dateShort: '2032.03.20', place: '경인고속도로 · 서인천IC', placeShort: '경인고속도로', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { ...CAP_ENV },
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
   bounds: [-60, GI.bank - 40, 60, 90],

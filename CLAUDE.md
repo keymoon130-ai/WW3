@@ -141,7 +141,7 @@
 | 1 | m2 | 잿빛 도시 | 01.01 06:40 회령 시가지 → 남쪽 언덕 (철수) | act1/m2-world.js(맵), m2-come.js(트럭 도착·사다리차·저격총), m2-roof.js(옥상·신호탄), m2-board.js(광고판), m2-mall.js(백화점·기울기), m2-out.js(우체국·트럭), m2-bomb.js(시가지 끝 폭격·무너지는 건물), m2.js(진행) |
 | 2 | m4 | 늑대의 이름 (잠입) | 01.05 무산 인근 적 전방 지휘소 (미 해병 셋: 에단 콜) | act1/m4-world.js(맵), m4-ghillie.js(길리슈트), m4-hall.js(공장 안·엿듣기), m4-sneak.js(잠입), m4-caught.js(들켰을 때), m4-rush.js(교신이 끊기면 본부가 몰려나옴), m4-take.js(제압·문서), m4-out.js(공장 돌파·치누크 탈출), m4.js(진행) |
 | 3 | m5 | 철의 겨울 (옛 「공백」을 합침, 2026-12-26) | 01.07 무산 고개 참호선 → 눈사태 → 폐광산 → 구조 헬기 | act1/m5-world.js(참호·산), m5-slide.js(전차·눈사태), m5-mine.js(갱도·업기), m5.js(진행) |
-| 4 | m7 | 남쪽으로 | 02.11 서울 광화문역 대피소 → 광장 → 세종대로 → 노량진역 (철수) | act2/m7.js(진행), m7-shelter.js(새 시작부: 역·광장·전차중대 전멸), m7-systems.js, m7-south.js(헬기·로프), m7-reunion.js(박도현 재회), m7-yongsan.js(반쯤 무너진 용산역), m7-steps.js(관리인 통로 문·계단 홀), m7-ride.js(K808 탈출·역 붕괴·캄캄한 차 안), m7-bridge.js(해치·차 지붕 달리기·하인드·다리 폭파), m7-wreck.js(추락한 하인드·시체), m7-noryangjin.js. 인트로 영상은 tools/m7-intro.py |
+| 4 | m7 | 남쪽으로 | 02.11 서울 광화문역 대피소 → 광장 → 세종대로 → 노량진역 (철수) | act2/m7.js(진행), m7-shelter.js(새 시작부: 계단을 메운 인파·전투기 격추 컷신·꺼진 도로·전차중대 전멸), m7-systems.js, m7-south.js(헬기·로프), m7-reunion.js(박도현 재회), m7-yongsan.js(반쯤 무너진 용산역), m7-steps.js(관리인 통로 문·계단 홀), m7-ride.js(K808 탈출·역 붕괴·캄캄한 차 안), m7-bridge.js(해치·차 지붕 달리기·하인드·다리 폭파), m7-wreck.js(추락한 하인드·시체), m7-noryangjin.js. 인트로 영상은 tools/m7-intro.py |
 | 5 | al | 홀로 남아 | 01.01 06:40 회령 남문시장 사거리 (**주인공이 박도현**. 「남쪽으로」 끝의 "과거"로 들어가 "현재" 「잠룡」으로 나옴. 구상 `docs/alone-mission.md`) | act2/al-world.js(맵), al-hand.js(손 장면), al-fight.js(첫 공격·전차), al-run.js(철수·추격·차), al.js(진행. 파일은 맨 뒤에 읽히고 목록에서는 m8 앞으로 옮김) |
 | 6 | m8 | 잠룡 | 03.10 평택 캠프 험프리스(원래 있던 주한미군 기지에 증원군·한국군 집결) | act2/m8-base.js(맵), m8-life.js(도착·일하는 사람들), m8-go.js(브리핑·출동), m8.js(진행) |
 | 7 | m9 | 작전명 쌍룡-인천 | 03.15 용유도 해변 상륙 → 인천공항 → 청라하늘대교 → 청라 | act3/m9-world.js(맵), m9-yongyu.js(진행), m9-blast.js(큰 폭발 `ygBlast`·미사일 회피·기갑 행렬 `ygBrigade`), m9-airport.js(공항), m9-strait.js(해협), m9-under.js(상판 아래 공병 엿보기) |
@@ -201,7 +201,7 @@ python build.py                  # (Windows) / python3 build.py
 | `src/world/props.js` | 공용 소품: `building`, `roadStrip`, `addBox`, `carProp`, `tankWreck`, `signBoard`, `waterPlane`, `MT.*` 재질 |
 | `src/world/gunship.js` | 공격 헬기 연출: `gsNew`(비행·탐조등·기총·로켓), `gsRkt`, 위협적인 로켓 소리 `gsRoar` |
 | `src/world/wake.js`, `ridges.js` | 배 물살 `shipWake`, 해안 뒤 산 `coastRidges`(고성) |
-| `src/world/seoul/01~09` | 서울 맵: 한강, 노선, 한강대로 1:1(`RT`, `rtAt`), 랜드마크, 도시 조립 `hgCity`, 헬기 탑승, 서울역, 63빌딩, 노량진역(`NY`). 04b 숭례문·광화문, 12 광화문역 `gwStation({state})`, 13 광장의 잔해 `gwPlazaWar`, **14·14b 실제 도로**(OSM 자료 `RDS`, `hgRealRoads`): 큰길 위에는 건물을 세우지 않음(`rdHit(x, z, w, d, yaw)`), 랜드마크는 `RD.keep = true` 안에서 지음 |
+| `src/world/seoul/01~09` | 서울 맵: 한강, 노선, 한강대로 1:1(`RT`, `rtAt`), 랜드마크, 도시 조립 `hgCity`, 헬기 탑승, 서울역, 63빌딩, 노량진역(`NY`). 04b 숭례문·광화문, 12 광화문역 `gwStation({state})`, 13 광장의 잔해 `gwPlazaWar`, **13b 세종대로 폐허 `gwRuin(state)`**(「남쪽으로」·「북쪽으로」가 같은 함수·같은 좌표를 씀. `hgCity({ ruin: true })`와 `ruGround()`가 먼저. 산을 넘어오는 포탄 `shellIn(p, fn)`), 14c 옛 동네 집·골목 `rlHouses`, **14·14b 실제 도로**(OSM 자료 `RDS`, `hgRealRoads`): 큰길 위에는 건물을 세우지 않음(`rdHit(x, z, w, d, yaw)`), 랜드마크는 `RD.keep = true` 안에서 지음 |
 | `src/game/01` | 무기 정의 `WEAPONS`, 플레이어 `P` |
 | `src/game/04` | 입력·플레이어 이동 |
 | `src/game/05` | 사격·피해, LD-1 표적지시기(`fireDesignator`, `navalSalvo`, `navalFlight`, `desigSupport`) |
@@ -282,7 +282,7 @@ python build.py                  # (Windows) / python3 build.py
 | 대사·자막 | `S.say(화자, 대사, {dur})`(대기), `S.sayBg`(안 기다림), `S.radio`(무전 레인), `S.chat`, `S.banter([[화자, 대사, {gap, laugh}], ...])`(분대원 드립: 앞 대사가 위에 남고 고개를 돌려 봄. 끝날 때까지 미션 카드는 기다림) |
 | 목표·표시 | `S.obj('목표')`, `S.mark`, `S.timer`, `S.stopTimer` |
 | 시간 흐름 | `S.wait(초)`, `S.later(초, fn)`, `S.every(초, fn)` → `S.stop(핸들)`, `S.until(조건)`(Promise), `S.tween` |
-| 연출 | `S.cut(async, { skip })`(컷신. **기본은 건너뛸 수 없음**(2026-12-30 사용자). `skip: true` = 늘 가능, `skip: '이름'` = 한 번 끝까지 본 뒤부터. 관리자는 늘 가능), `S.cam(pos, look, dur, ease)`(현재 카메라에서 블렌드), `S.camFov`, `S.fade(값, 초)`, `S.black`, `S.white`, `S.shake`, `S.blur`, `S.slowmo`, `S.music('sad' 등)`, `musicLoad(파일)`(build에서)·`musicCue(파일, 초)`(그 지점에서 바로 시작하는 함수를 돌려줌: 장면에 맞춰 곡을 넘길 때), `S.env(...)`, `S.credits` |
+| 연출 | `S.cut(async, { skip })`(컷신. **기본은 건너뛸 수 없음**(2026-12-30 사용자). `skip: true` = 늘 가능, `skip: '이름'` = 한 번 끝까지 본 뒤부터. 관리자 모드에서도 못 넘김: 2026-12-31), `S.cam(pos, look, dur, ease)`(현재 카메라에서 블렌드), `S.camFov`, `S.fade(값, 초)`, `S.black`, `S.white`, `S.shake`, `S.blur`, `S.slowmo`, `S.music('sad' 등)`, `musicLoad(파일)`(build에서)·`musicCue(파일, 초)`(그 지점에서 바로 시작하는 함수를 돌려줌: 장면에 맞춰 곡을 넘길 때), `S.env(...)`, `S.credits` |
 | 이동·도착 | `S.player(x, z, yaw)`, `S.reach(위치, 반경)`, `S.use(위치, 라벨)`(F 상호작용), `S.lead(key, 경로)`, `S.stopLead`, `S.route` |
 | 전투 | `S.pressure(...)`(적 지속 투입), `S.wave`, `S.killAll`, `S.threat('heli', {...})`, `S.arty`, `S.explode`, `S.armorPush`, `S.allyBMP` |
 | 장비 | `S.give('무기')`, `S.pickupWeapon`, `S.ammoCrate`, `S.nvg`, `S.flashlight` |
@@ -302,10 +302,11 @@ python build.py                  # (Windows) / python3 build.py
 - 미션이 바뀌면 `texRest()`가 같이 쓰는 그림을 그래픽카드에서 내림(이어서 하면 쌓였음). 미션 밖에 그림을 따로 보관하면 여기서 안 내려감.
 
 ### 미션 카드 (2026-12-01 사용자 지시)
+- 장소(`place`)에는 시작하는 곳만 적음. "A → B → C"처럼 앞으로 갈 길을 적지 않음(스포일러, 2026-12-31 사용자).
 - 미션 시작 때 화면을 멈추고 띄우지 않는다. **게임 중 오버레이**로 타이핑되며 뜨고 사라짐(조작·화면 안 멈춤). `G.cardShown`으로 미션당 1번(체크포인트 재시작이면 안 뜸).
 - **모든 미션: 시작 암전(검은 화면)이 걷히고 4초 뒤** (2026-12-08 사용자 "최소 4초 뒤", `cardAt: 'manual'` 미션은 제외) (`autoCard`: 영상·지도 브리핑이 끝나고 `#fade`가 0.15 아래로 내려가면, 컷신 중이어도). 2026-12-01 사용자 "모든 미션 다 검은 화면 끝났을 때" — 바로 전에 정했던 미션별 시점(잠룡 지도 후 2초, 인천 해치·전투기, 고성 해안 달리기, 북쪽으로 한강대교)은 이 규칙으로 대체됨. `S.missionCard(지연)`은 남아 있지만 지금은 쓰지 않음.
 - 테스트 도구는 CSS 암전 전환이 실제 시간으로 흘러 카드가 늦게 잡힐 수 있다(실제 플레이는 정상).
-- **예외: 인천(m9)** = `cardAt: 'manual'`, 서한준이 ACV 해치를 열고 밖을 볼 때 `S.missionCard(0.8)` (2026-12-01 사용자).
+- **예외: 남쪽으로(m7)** = 꺼진 도로에서 세종대로로 올라설 때. **인천(m9)** = `cardAt: 'manual'`, 서한준이 ACV 해치를 열고 밖을 볼 때 `S.missionCard(0.8)` (2026-12-01 사용자).
 
 ---
 

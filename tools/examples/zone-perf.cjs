@@ -7,6 +7,7 @@ const { open, start } = require('../_launch.cjs');
   const { browser, page } = await open(process.env.HD ? { width: 1920, height: 1080 } : {});
   page.on('pageerror', (e) => console.log('PAGEERR ' + e.message));
   page.on('console', (m) => { if (m.text().startsWith('PROBE')) console.log(m.text()); });
+  await page.evaluate((js) => __T.ev(js), 'runVideo=async()=>{};0'); /* the opening film would hold the phase back */
   await start(page, process.env.MI || 'm9', +(process.env.PH || 0));
   if (process.env.PRE) await page.evaluate((js) => __T.ev(js), process.env.PRE);
   const FROM = +(process.env.FROM || 8), SEC = +(process.env.SEC || 40);

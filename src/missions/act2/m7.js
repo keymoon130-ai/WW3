@@ -317,7 +317,7 @@ function m7RadioNet(S, items) {
 const M7L = { K: -9.0, B: -12.0, E1: 9.0, E2: 12.0 };
 defMission({
   id: 'm7', act: '2막 · 대후퇴', num: '미션 4', title: '남쪽으로',
-  dateText: '2032년 2월 11일 17:40', dateShort: '2032.02.11', place: '서울 · 세종대로 → 노량진역', placeShort: '서울 철수', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
+  dateText: '2032년 2월 11일 17:40', dateShort: '2032.02.11', place: '서울 · 광화문역', placeShort: '서울 철수', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
   env: { sky: [0x1c1416, 0x4e2a1c, 0xb2532a], glow: 0xff6a28, glowDir: [-0.85, 0.06, 0.35], fog: 0x4c3026, fogD: 0.0017, hemi: [0xb08070, 0x2c1e1a, 0.74], sun: [0xff8c48, 0.8], sunDir: [-0.85, 0.16, 0.35], exposure: 1.12, stars: false, snow: 0.3, ash: true, snowFall: 0.5, viewDist: 420, battle: 1, flashes: 0.3, windSnd: 0.3 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
   warm(W) { brWarm(W); W.truck(false, true); W.tex(...m7SkyTex()); W.mat(mat('m7leg', { map: 'rok' }), mat('m7debris', { map: 'concrete', color: 0x9a948a, rough: 0.95 }), mat('cargoC', { color: 0xb8b49c, rough: 0.9, side: THREE.DoubleSide }), mat('ply', { color: 0x8a7a58, rough: 0.85 })); },
@@ -424,7 +424,7 @@ defMission({
         mine.q = hgQ(mine.pos, M7.q0 - 100); const qm = () => (mine.q = hgQ(mine.pos, mine.q));
         const keep = S.every(0.25, () => { const tq = qm(); conv.forEach((v, i) => { if (!v.alive || v === mine || v.m7pin) return; v.q = hgQ(v.pos, v.q); const want = tq - (conv.length - 1 - i) * 22; v.speed = clamp(SP + (v.q - want) * 0.35, 8, 21); }); });
         const chasers = []; M7.chasers = chasers;
-        const chase = (type, delay, d) => S.later(delay, () => { if (G.m7hit) return; const q0 = mine.q + 170; const p = hgPath(q0, d); const v = new Vehicle(type, p.x, p.z, { target: 'veh', speed: SP, reload: type === 'tank' ? 7 : undefined, hp: type === 'tank' ? 600 : 380, acc: 1.6 });
+        const chase = (type, delay, d) => S.later(delay, () => { if (G.m7hit) return; let q0 = mine.q + 170; while (G.vehicles.some((o) => o.alive && !o.air && Math.hypot(o.pos.x - hgPath(q0, d).x, o.pos.z - hgPath(q0, d).z) < 15)) q0 += 8; const p = hgPath(q0, d); const v = new Vehicle(type, p.x, p.z, { target: 'veh', speed: SP, reload: type === 'tank' ? 7 : undefined, hp: type === 'tank' ? 600 : 380, acc: 1.6 });
           v.yaw = p.yaw + Math.PI; v.q = q0; route(v, d, q0, 1250); chasers.push(v); S.every(0.3, () => { if (!v.alive || G.m7hit) return true; v.q = hgQ(v.pos, v.q); const gap = v.q - mine.q; v.speed = gap > 70 ? SP + 4 : gap > 40 ? SP : SP - 5; }); });
         chase('bmp', 3, M7L.E1); chase('bmp', 6, M7L.E2); chase('bmp', 16, M7L.E1); chase('tank', 30, M7L.E2); chase('bmp', 52, M7L.E1);
         S.later(4.5, () => S.say('한지운 하사', '서한준! 뒤에 BMP 따라붙는다! 기관총으로 묶어!', { dur: 2.4 }));
@@ -558,11 +558,11 @@ defMission({
           for (let i = 0; i < 4; i++) setGameTimeout(() => tracer(g.clone(), aim.clone().add(v3(rand(-6, 6), rand(-6, 6), rand(-6, 6))), [1, 0.5, 0.25], 520), i * 0.08); });
         /* their column on 한강대로, out of the open door (it looks east across the avenue): a long line of tanks and BMPs ahead of us, which we
            overtake low and fast — no longer nine strays scattered over a kilometre */
-        { const qH = hgQ(H.pos, RT.sSta + HQ0 + 95), col = []; for (let i = 0; i < 16; i++) { const q = qH - 380 - i * rand(34, 46), ln = [7, 11, 3.5][i % 3] + rand(-0.6, 0.6), p = hgPath(q, ln), pts2 = []; for (let qq = q - 20; qq > q - 900; qq -= 20) { const e = hgPath(qq, ln); pts2.push([e.x, e.z]); }
+        { const qH = hgQ(H.pos, RT.sSta + HQ0 + 95), col = []; for (let i = 0; i < 16; i++) { const q = qH - 380 - i * 40 + rand(-6, 6), ln = [7.4, 12, 2.8][i % 3] + rand(-0.2, 0.2), p = hgPath(q, ln), pts2 = []; for (let qq = q - 20; qq > q - 900; qq -= 20) { const e = hgPath(qq, ln); pts2.push([e.x, e.z]); }
           const v = new Vehicle(i % 3 === 1 ? 'tank' : i % 3 === 2 ? 'bmp' : 'tank', p.x, p.z, { team: 'enemy', speed: rand(5.5, 7.5), armed: false, path: pts2 }); v.yaw = p.yaw + Math.PI; v.m.root.rotation.y = v.yaw; col.push(v); }
           /* and more of them parked nose to tail on both carriageways from 남영 to 삼각지, tanks and self-propelled guns, shelling the blocks
              either side as we go over: façades blown out, concrete coming down (2026-12-16 user) */
-          for (let i = 0; i < 26; i++) { const q = qH - 120 - i * rand(26, 34), ln = [-11, -4.5, 4.5, 11][i % 4] + rand(-0.8, 0.8), p = hgPath(q, ln), spg = i % 3 === 1; if (Math.hypot(p.x + 145, p.z + 1660) < 700) continue; /* none near 용산역: the roof fight is its own */
+          for (let i = 0; i < 26; i++) { const q = qH - 120 - i * 30 + rand(-4, 4), ln = [-11, -4.5][i % 2] + rand(-0.8, 0.8), p = hgPath(q, ln), spg = i % 3 === 1; if (Math.hypot(p.x + 145, p.z + 1660) < 700) continue; /* none near 용산역: the roof fight is its own */
             const v = new Vehicle('tank', p.x, p.z, { team: 'enemy', speed: 0, armed: false, spg, color: spg ? 0x666b62 : undefined }); v.yaw = p.yaw + (ln < 0 ? Math.PI : 0) + rand(-0.15, 0.15); v.m.root.rotation.y = v.yaw; v.stopped = true; if (spg) m7Spg(v); col.push(v); }
           const guns = m7AvenueGuns(S, H, col), sh = m7Shells(S, H, col, { every: 3 }); S.until(() => !P.ride || P.ride.obj !== H.root).then(() => { S.stop(guns); sh.stop(); }); }
         S.later(6, () => S.radio('헬릭스 2-1', '경부선 따라 남하 중. 지상 대공 사격 다수, 기동한다!', { dur: 3 }));
