@@ -343,7 +343,7 @@ class Vehicle {
     if (this.sndKind && !this.air && this.type !== 'drone') { const E = engineTick(this, dt), rid = P.ride && P.ride.obj === m.root; const d2 = this.pos.distanceToSquared(camera.position);
       if (!this.snd && d2 < 280 * 280 && this.alive && (d2 < 12 * 12 || engineRoom(d2))) { this.snd = makeLoop(this.sndKind); this.snd.own = this; } /* the nearest four engines (any within 12 m always) */ else if (this.snd && (d2 > 330 * 330 || !this.alive)) { this.snd.stop(); this.snd = null; }
       if (!this.snd) {} else if (d2 < 260 * 260) { this.snd.at(this.pos, rid ? 10 : 16, (0.55 + 0.45 * E.l) * (0.75 + 0.35 * E.r) * (rid ? 0.45 : 0.5)); /* quieter (2026-12-16 user: too loud) */ this.snd.eng(E.r, E.l, E.sp); } else this.snd.set(0, 0); }
-    else if (this.snd) this.snd.at(this.pos, this.air ? 70 : 30, this.type === 'drone' ? 0.25 : this.air ? 1.2 : 0.7, this.type === 'drone' ? 140 : moving ? 46 : 34);
+    else if (this.snd) this.snd.at(this.pos, this.air ? 70 : 30, this.type === 'drone' ? 0.25 : this.air ? (G.airQuiet && G.airQuiet === G.token && P.ride ? (P.ride.obj === m.root ? 0.6 : 0.3) : 1.2) : 0.7, this.type === 'drone' ? 140 : moving ? 46 : 34);
     // drone kamikaze
     if (this.type === 'drone' && this.o.dive) {
       const t = this.o.dive; if (this.pos.distanceTo(t) < 4) { this.alive = false; explode(this.pos.clone(), { radius: 9, dmg: 160, size: 1.5 }); this.remove(); if (this.o.onImpact) this.o.onImpact(this); return; }

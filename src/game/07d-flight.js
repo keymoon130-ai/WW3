@@ -221,13 +221,13 @@ function flyAuto(H, F, o = {}) {
     if (sp > 3) { const L0 = Math.hypot(H.vel.x, H.vel.z) || 1, ll = Math.min(clamp(sp * 1.2, 8, 40), d * 0.35); pts.push(v3(c.x + H.vel.x / L0 * ll, lerp(c.y, F.alt, 0.15), c.z + H.vel.z / L0 * ll)); }
     if (o.around && !F.noRoute) { const w = flyRoute(pts[pts.length - 1], goal, F.alt, Object.assign({ pad: Math.min(260, 60 + d * 0.4) }, o.around === true ? {} : o.around)); if (w) for (const q of w) pts.push(q); } /* round what stands as high as it flies, all the way to the goal (none: it climbs) */
     pts.push(goal); H.flyDone = false;
-    flyPath(H, pts, { speed: F.vmax, acc: Math.min(F.acc || 5, 4.2), dec: 3.5, endSpeed: Math.max(0.5, Math.min(tv.length(), F.vmax)), maxRate: Math.min(F.turn || 0.9, 0.5), turn: 1.3, weave: o.weave ?? 1 }).then(() => { if (H.flyId === id) H.flyDone = true; });
+    flyPath(H, pts, { speed: F.vmax, acc: Math.min(F.acc || 5, 4.2), dec: 3.5, endSpeed: Math.max(0.5, Math.min(tv.length(), F.vmax)), maxRate: Math.min(F.turn || 0.9, 0.5), turn: 1.3, weave: F.weave ?? o.weave ?? 1 }).then(() => { if (H.flyId === id) H.flyDone = true; });
     const id = H.flyId; mode = 'path'; hIn = false; planT = G.time; pT.copy(F.tgt); pAlt = F.alt; pV = F.vmax; };
   const hold = (dt) => {
     if (!hIn) { hIn = true; const c = H.cp || H.pos, W = H.wv; hp.copy(c); if (W && W.hd !== undefined) { hp.x -= Math.cos(W.hd) * W.w; hp.z += Math.sin(W.hd) * W.w; } hv.set(H.vel.x, 0, H.vel.z); if (hv.length() > 80) hv.set(0, 0, 0); vy = clamp(H.vel.y || 0, -4, 4); yawRate = H.yawRate || 0; aS.set(0, 0, 0); H.lift = 0; H.liftV = 0; H.liftClr = 0; H.vCap = 60; H.flying = false; cruise = null; }
     /* what stands under it and on its way (0 to 6 s ahead): the height it must keep; one it cannot climb over in time slows it, and
        when there is room beside it, it side-steps (the old way round, kept: 2026-12-10 user "건물마다 위아래로 튀지 말고 비켜 가라") */
-    let need = 0, slowK = 1, blk = null; if (f && !F.land) { flyBoxes(f); const bot = flyBottom(f); for (const t of [0, 1, 2.5, 4, 6, 8]) { const x = hp.x + hv.x * t, z = hp.z + hv.z * t, n = flyNeed(f, x, z, bot, false); need = Math.max(need, n); if (n > hp.y + 2) { const hs2 = Math.max(hv.length(), 1); slowK = Math.min(slowK, Math.max(0.1, (hs2 * t + 4) / ((n - hp.y) / 10 + 1.5) / hs2)); if (!blk) blk = [x, z, n]; } /* no faster than lets it climb the difference (7 m/s) before it gets there */ }
+    let need = 0, slowK = 1, blk = null; if (f && !F.land) { flyBoxes(f); const bot = flyBottom(f); for (const t of [0, 1, 2.5, 4, 6, 8]) { if (F.track && t && tv.length() < 1 && hv.length() * t > Math.hypot(F.tgt.x - hp.x, F.tgt.z - hp.z) + 8) break; /* what stands beyond the place it will stop at is no concern of its */ const x = hp.x + hv.x * t, z = hp.z + hv.z * t, n = flyNeed(f, x, z, bot, false); need = Math.max(need, n); if (n > hp.y + 2) { const hs2 = Math.max(hv.length(), 1); slowK = Math.min(slowK, Math.max(0.1, (hs2 * t + 4) / ((n - hp.y) / 10 + 1.5) / hs2)); if (!blk) blk = [x, z, n]; } /* no faster than lets it climb the difference (7 m/s) before it gets there */ }
       const hs1 = hv.length(); if (blk && hs1 > 2 && (H.ssT = (H.ssT || 0) - dt) <= 0) { H.ssT = 0.3; const px = -hv.z / hs1, pz = hv.x / hs1; H.ss = 0; for (const off of [18, 30, 44, 60]) { for (const sd of [1, -1]) if (!H.ss && flyNeed(f, blk[0] + px * sd * off, blk[1] + pz * sd * off, bot, false) < hp.y - 1 && flyNeed(f, hp.x + px * sd * off * 0.5, hp.z + pz * sd * off * 0.5, bot, false) < hp.y - 1) H.ss = sd; if (H.ss) break; } H.ssd = [px, pz]; }
       if (!blk) H.ss = 0; if (H.ss) slowK = Math.max(slowK, 0.7); }
     const aMax = Math.min(F.acc || 4, 3.5), gx = F.tgt.x - hp.x, gz = F.tgt.z - hp.z, dd = Math.hypot(gx, gz), s = Math.min(F.vmax, Math.sqrt(2 * aMax * 0.7 * dd));
@@ -245,9 +245,9 @@ function flyAuto(H, F, o = {}) {
     H.down = !!(F.land && hp.y < G.groundAt(hp.x, hp.z) + (F.wheel || 2) + 0.6);
     /* the nose: on the door's mark, the heading asked for, or where it is going */
     let wy = H.yaw; if (F.face) wy = Math.atan2(-(F.face.x - hp.x), -(F.face.z - hp.z)) - Math.PI / 2; else if (F.yaw != null) wy = F.yaw; else if (hs > 6) wy = Math.atan2(-hv.x, -hv.z);
-    if (kT > 0 && dd > 2) wy += angDiff(wy, Math.atan2(-gx, -gz)) * kT;
+    if (kT > 0 && dd > 2 && !F.track /* keeping station, the goal is a step away in any direction: turning to it spun her round (user, 2027-01-01) */) wy += angDiff(wy, Math.atan2(-gx, -gz)) * kT;
     const tr = Math.min(F.turn || 0.9, 0.45); yawRate = haSpring(F.ys || (F.ys = { x: yawRate, v: 0 }), clamp(angDiff(H.yaw, wy) * 1.8, -tr, tr), 3.0, 0.8, dt); H.yaw += yawRate * dt; H.yawRate = yawRate;
-    const p = tmp.copy(hp); flyWeave(H, dt, hs, hs > 3 ? Math.atan2(-hv.x, -hv.z) : H.yaw, p, f, 1);
+    const p = tmp.copy(hp); flyWeave(H, dt, hs, hs > 3 ? Math.atan2(-hv.x, -hv.z) : H.yaw, p, f, F.weave ?? 1);
     H.sp = hs; H.acc = -aS.x * Math.sin(H.yaw) - aS.z * Math.cos(H.yaw); H.vel.set(hv.x, vy, hv.z);
     pose(H, p.clone(), dt); };
   G.updaters.push((dt) => {

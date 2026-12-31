@@ -36,6 +36,13 @@ function sfxBuses() { AU.boom = softTop(0.7, AU.sfx); AU.guns = softTop(0.5, AU.
 function setVolumes() { if (!AU.ctx) return; AU.master.gain.value = SET.vol; AU.music.gain.value = SET.music * 0.5; }
 const _ad = v3();
 /* spatial params from world pos */
+/* from the door of a helicopter over a whole battle (G.airQuiet): a hundred shots and twenty blasts a second came to one roar (user, 2027-01-01). Of each kind
+   only so many a second are heard; what is close by always is, and our own gun is not touched (it has no place in the world) */
+const HUSH = { mg: 0.22, enemy: 0.3, rifle: 0.4, flak: 0.35, agl: 0.5, cannon: 0.5, boom: 0.65 }, HUSHT = {};
+function airHush(kind, pos) {
+  if (!G.airQuiet || G.airQuiet !== G.token || !P.ride || !pos || !HUSH[kind] || pos.distanceTo(camera.position) < 22) return false;
+  const gap = HUSH[kind] * (kind === 'boom' && G.time - (G.pShotT ?? -9) < 1.5 ? 0.5 : 1), t = HUSHT[kind] ?? -9; if (G.time >= t && G.time - t < gap) return true; HUSHT[kind] = G.time; return false;
+}
 function spatial(pos, ref = 18) {
   if (!pos) return { g: 1, pan: 0, lp: 20000, d: 0 };
   _ad.subVectors(pos, camera.position); const d = _ad.length();
@@ -112,7 +119,7 @@ function jetVoice() {
 }
 const SFX = {
   shot(kind, pos, wid) {
-    if (!AU.ctx) return; if (gunPlay(kind, pos, wid)) return; /* (an RPG / K-SAM launch too: the rendered launch, 08b) */ /* the rendered takes (08c), once ready */ const sp = spatial(pos, 25); const delay = pos ? sp.d / 340 : 0; const g = sp.g;
+    if (!AU.ctx || airHush(kind, pos)) return; if (gunPlay(kind, pos, wid)) return; /* (an RPG / K-SAM launch too: the rendered launch, 08b) */ /* the rendered takes (08c), once ready */ const sp = spatial(pos, 25); const delay = pos ? sp.d / 340 : 0; const g = sp.g;
     if (g < 0.01) return;
     if (kind === 'rifle') { noiseBurst({ t: delay, dur: 0.16, f: Math.min(5200, sp.lp), type: 'lowpass', gain: 0.9 * g, pan: sp.pan, wet: pos ? 0.5 : 0.35 }); tone({ t: delay, dur: 0.12, f: 140, f2: 45, type: 'sine', gain: 0.8 * g, pan: sp.pan }); noiseBurst({ t: delay, dur: 0.45, f: 700, type: 'lowpass', gain: 0.25 * g, pan: sp.pan, att: 0.01, wet: 0.6 }); }
     else if (kind === 'enemy') { noiseBurst({ t: delay, dur: 0.14, f: Math.min(3200, sp.lp), type: 'lowpass', gain: 0.75 * g, pan: sp.pan, wet: 0.55 }); tone({ t: delay, dur: 0.1, f: 120, f2: 50, gain: 0.45 * g, pan: sp.pan }); }
@@ -144,7 +151,7 @@ const SFX = {
     tone({ dur: 0.5, f: 95, f2: 40, type: 'sine', gain: 0.9 * sp.g, pan: sp.pan });
     noiseBurst({ t: 0.25, dur: 2.2, f: 600, f2: 150, type: 'lowpass', gain: 0.45 * sp.g, pan: sp.pan, att: 0.1, wet: 0.9, brown: true }); },
   explosion(pos, big = 1, delayed = true) {
-    if (!AU.ctx) return; const sp = spatial(pos, 60 * big); const delay = 0; void delayed; /* (2026-12 user) heard as it is seen, however far off */ const g = Math.min(1.6, sp.g * big);
+    if (!AU.ctx || airHush('boom', pos)) return; const sp = spatial(pos, 60 * big); const delay = 0; void delayed; /* (2026-12 user) heard as it is seen, however far off */ const g = Math.min(1.6, sp.g * big);
     if (g < 0.01) return;
     noiseBurst({ t: delay, dur: 1.6 + big * 0.6, f: Math.min(2600, sp.lp), f2: 90, gain: 1.2 * g, pan: sp.pan, att: 0.005, wet: 0.7, brown: false });
     noiseBurst({ t: delay, dur: 2.4, f: 260, type: 'lowpass', gain: 1.1 * g, pan: sp.pan, att: 0.01, brown: true, wet: 0.5 });
