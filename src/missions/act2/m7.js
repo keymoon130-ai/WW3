@@ -331,7 +331,7 @@ defMission({
     /* the city behind the avenue, filled out to ~520 m (it read as an empty plain past the first row): kept clear round the 서울역 LZ,
        the 용산역 square we fight over and 노량진; kept low where the helicopter flies the line and comes in to the roof */
     { const lz = rtAt(RT.sSta + 95, -50); fixedDice('fill', () => m10Fill({ ex: [[lz, 75], [RT.gatePos, 150], [v3(-112, 0, -1655), 95], [v3(-97, 0, -1705), 50], [v3(-45, 0, -1752), 50], [v3(-110, 0, 357), 110]], holds: [lz, v3(-200, 0, -1760)] })); }
-    G.camTilt = null; G.m7hit = false; G.m7wreck = null; G.m7heli = null; G.m7ch = null; M7.k3 = null; M7.chasers = null;
+    G.m7ArmOff = false; G.camTilt = null; G.m7hit = false; G.m7wreck = null; G.m7heli = null; G.m7ch = null; M7.k3 = null; M7.chasers = null;
     // a local frame at the 세종대로 barricade by 광화문역: x across the avenue (east +), z along it (south +)
     const q0 = M7.q0 = HQ0 + RT.V[4] + 760, L = M7.L = (x, z) => hgPath(q0 - z, x), Ls = M7.Ls = (x, z) => { const p = L(x, z); return [p.x, p.z]; };
     const S0 = L(0, 0); M7.yawS = S0.yaw + Math.PI; // facing south, down the avenue
@@ -346,15 +346,15 @@ defMission({
     for (const [z, kind, col] of slots) { const lane = kind === 'b' ? M7L.B : M7L.K, p = L(lane, z);
       if (kind === 'b') { const b = new Vehicle('bus', p.x, p.z, { team: 'ally', armed: false, invuln: true, speed: 0, yieldPeople: false, color: col, acc: 0.9 }); b.yaw = M7.yawS; b.m.root.rotation.y = b.yaw; b.m7lane = lane; for (const d of b.m.doors) d.set(1); G.buses.push(b); }
       else { const last = G.bmps.length === 4; const v = S.allyBMP(p.x, p.z, M7.yawS, { k808: last, sam: false, rpg: last, invuln: last, speed: 0, armed: true }); v.o.acc = 1.1; v.m7lane = lane; G.bmps.push(v); } }
+    m7ShBuild();
   },
   phases: [
     {
-      setup(S) { const p = M7.L(1, 5); S.player(p.x, p.z, M7.yawS + Math.PI); },
+      setup(S) { if (!S.cpGet()) { m7ShStart(S); return; } G.m7ArmOff = true; for (const v of G.m7Arm) { v.invuln = false; v.hp = 0; v.die(); } for (const v of [...G.buses, ...G.bmps]) v.o.yFn = () => 0; G.m7Sh.activate(); const p = M7.L(1, 5); S.player(p.x, p.z, M7.yawS + Math.PI); },
       async run(S) {
         const { L, Ls } = M7;
 
-        await S.say('윤성호 중사', '한 달 동안 밀리고 밀려서… 여기까지 왔습니다.');
-        await S.banter([['한지운 하사', '중사님, 그거 제 전투식량입니다.'], ['윤성호 중사', '이름 써 놨냐?'], ['한지운 하사', '봉지에 써 놨습니다.'], ['윤성호 중사', '봉지는 버렸는데.', { gap: 1 }]]);
+        if (!S.cpGet()) { await m7Shelter(S); S.cp(1); }
         await S.radio('수도방위사령부', '3분대, 광화문역에 대피한 시민들이 있다. 버스에 다 태울 때까지 세종대로를 막아라.', { dur: 3.6 });
         S.hint('K808 뒤쪽 열린 램프에서 <kbd>F</kbd> · 대공미사일과 판처파우스트를 꺼낼 수 있어요', 6);
         m7War(S);
@@ -373,8 +373,8 @@ defMission({
         S.obj('세종대로 사수 — 시민 탑승 엄호');
         // people come up out of 광화문역 and run for the buses; they bunch at the doors, push, hesitate, and squeeze in
         const door = (b, k, out) => { const lx = 1.82 + out, lz = k ? 1.35 : -6.5, c = Math.cos(b.yaw), s = Math.sin(b.yaw); return [b.pos.x + lx * c + lz * s, b.pos.z - lx * s + lz * c]; };
-        let sent = 0, tSent = 1e9; S.every(0.5, () => { if (sent >= NEED) return true; const b = G.buses[sent % 3], k = sent % 2, p = L(rand(-22.5, -20), rand(8, 30)), q = door(b, k, rand(1.2, 2.6)), lz = rand(-1.2, 1.2), c = Math.cos(b.yaw), sn = Math.sin(b.yaw);
-          civ(p.x, p.z, { goTo: [q[0] + lz * sn, q[1] + lz * c], then: door(b, k, 0.35), wait: rand(0.8, 3.5), vanish: true, speed: rand(5.2, 6.6), onRemove: () => { boarded++; } }); sent++; if (sent >= NEED) tSent = G.time; });
+        let sent = 0, tSent = 1e9; S.every(0.5, () => { if (sent >= NEED) return true; const b = G.buses[sent % 3], k = sent % 2, p = G.m7Sh.V(rand(-1.4, 1.4), 0, rand(-10.5, -8.6)), q = door(b, k, rand(1.2, 2.6)), lz = rand(-1.2, 1.2), c = Math.cos(b.yaw), sn = Math.sin(b.yaw);
+          civ(p.x, p.z, { goTo: [q[0] + lz * sn, q[1] + lz * c], then: door(b, k, 0.35), wait: rand(0.8, 3.5), vanish: true, speed: rand(5.2, 6.6), onRemove: () => { boarded++; } }).pos.y = G.m7Sh.floor(p.x, p.z) ?? 0; sent++; if (sent >= NEED) tSent = G.time; });
         const panic = S.every(2.6, () => { if (boarded >= NEED) return true; for (let i = 0; i < randi(2, 4); i++) { const a = L(rand(-23, -19), rand(-60, -30)), b = L(rand(-23, -19), 260); civ(a.x, a.z, { goTo: [b.x, b.z], vanish: 'hidden', speed: rand(5.5, 6.8) }); } });
         (async () => {
           await S.wait(12); if (boarded >= NEED) return;
@@ -389,7 +389,7 @@ defMission({
           await ht;
           if (boarded >= NEED) return; await S.wait(4); if (boarded >= NEED) return;
           const b0 = L(0, -230); await S.threat('bmp', { x: b0.x, z: b0.z, path: [Ls(0, -150), Ls(-3, -70)], line: '서한준! 정면 BMP! 로켓 쏴!', done: false });
-          S.zoneIntensity('sejong', 1, 4); if (boarded < NEED) S.zoneTruck('sejong', { path: [[0, -780], [0, -570], [-55, -460], [-40, -250], [-30, -140]], n: 8 }); /* from up the avenue behind 광화문, round its west side (clear of the fill blocks) */ /* after the BMP: a truckload down the west side */
+          S.zoneIntensity('sejong', 1, 4); if (boarded < NEED) S.zoneTruck('sejong', { path: [[0, -780], [0, -570], [0, -400], [1, -250], [0, -176]], n: 8 }); /* from up the avenue behind 광화문, round its west side (clear of the fill blocks) */ /* after the BMP: a truckload down the west side */
         })();
         await S.until(() => boarded >= NEED || G.time - tSent > 12);
         boarded = NEED;
