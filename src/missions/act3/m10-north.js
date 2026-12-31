@@ -131,7 +131,7 @@ defMission({
   loadout: { weapons: ['rifle', 'sniper', 'pistol'], nades: 4 },
   bounds: [-3600, -7400, 1400, 600],
   warm(W) { W.obj(makeBlackHawkMesh('rok', 'crew')); },
-  build(S) { k2Ready(); k8Ready(); hgCity({ ruin: true, stationDown: true, gate: 'charred', nyDown: true, sejong: 'charred' }); fixedDice('railtown', m10RailTown); fixedDice('westroofs', m10WestRoofs); fixedDice('fill', () => m10Fill()); fixedDice('houses', rlHouses); G.m10F = fixedDice('gwfront', m10Gwanghwamun); G.m10Q = fixedDice('sejongro', m10SjBuild); { const D = G.m10Sh = fixedDice('station', () => gwStation({ state: 'held' })); G.ruX = D.ex; G.ruZ = D.ez; ruGround(); fixedDice('live', () => gwLive(D)); m10PlugBuild(D); } hgRough(); fixedDice('plazawar', () => { gwPlazaWar('held'); gwRuin('held'); }); foleyLoad(); musicLoad('combat-high.mp3'); },
+  build(S) { k2Ready(); k8Ready(); hgCity({ ruin: true, stationDown: true, gate: 'charred', nyDown: true, sejong: 'charred' }); fixedDice('railtown', m10RailTown); fixedDice('westroofs', m10WestRoofs); fixedDice('fill', () => m10Fill()); fixedDice('houses', rlHouses); G.m10F = fixedDice('gwfront', m10Gwanghwamun); G.m10Q = fixedDice('sejongro', m10SjBuild); { const D = G.m10Sh = fixedDice('station', () => gwStation({ state: 'held' })); G.ruX = D.ex; G.ruZ = D.ez; ruGround(); fixedDice('live', () => gwLive(D)); m10PlugBuild(D); } hgRough(); fixedDice('plazawar', () => { gwPlazaWar('held'); gwRuin('held'); }); fixedDice('burn', m10Burn); foleyLoad(); musicLoad('combat-high.mp3'); },
   phases: [
     /* the ride: 노량진역 → 한강대교 → 한강대로 → 서울역 → 숭례문 → 시청 → 광화문, then down onto the plaza */
     { name: '한강 도하 (처음부터)',
@@ -140,7 +140,7 @@ defMission({
         { name: '경부선 이탈', obj: '경부선 선로변' }, { name: '서울역 합류', obj: '서울역에서 본대와' }, { name: '숭례문', obj: '숭례문' }, { name: '서울광장 착륙', obj: '서울광장 착륙' }],
       setup(S) { S.player(-30, 420, 0); },
       async run(S) {
-        G.menMul = 4.3; /* 2026-12-31: a far thicker field of targets all the way to 서울역; they never hit us up here (G.rideMiss) */
+        G.menMul = 5; /* 2026-12-31: a far thicker field of targets all the way to 서울역; they never hit us up here (G.rideMiss) */
         m10RadioNet(S); m10Retakes(S); m10CAS(S);
         await m10Flight(S);
         G.menMul = 1; G.hitMul = 1; G.viewAir = null; S.view({ fogD: 0.0034 }, 4); musicGain(0.3, 3);

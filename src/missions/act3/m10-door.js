@@ -193,7 +193,7 @@ function m10Fleet(S) {
   /* our own wash on the river */
   G.updaters.push((dt) => { if (G.token !== tok) return true; if (H.pos.y > 27 || H.pos.z < -880 || H.pos.z > 0) return; if (Math.random() < dt * 34) { const a = Math.random() * TAU, r = rand(4, 13); particle({ x: H.pos.x + Math.cos(a) * r, y: HG.water + 0.3, z: H.pos.z + Math.sin(a) * r - 3, vx: Math.cos(a) * 9, vy: rand(0.6, 2.2), vz: Math.sin(a) * 9, life: rand(0.7, 1.5), size: 0.9, size1: 3.8, alpha: 0.24, drag: 1.3, color: [0.8, 0.84, 0.86] }); } });
   /* what burns behind them: the rail bridge, a barge on the shoal, the bank */
-  for (const [x, y, z, w, h] of [[-128, 5, -250, 12, 170], [-150, 5, -520, 15, 210], [-132, 5, -770, 11, 150], [-430, -8, -330, 13, 150], [-560, 2, -860, 22, 280], [60, 2, -1010, 14, 190]]) { ygSmoke(x, y, z, { w, h, flames: 4, n: 13 }); if (w < 16) addEmitter(v3(x, y + 1, z), 'fire', 2.6, 16); }
+  for (const [x, y, z, w, h] of [[-128, 5, -250, 12, 170], [-150, 5, -520, 15, 210], [-132, 5, -770, 11, 150], [-430, -8, -330, 13, 150], [-560, 2, -860, 22, 280], [60, 2, -1010, 14, 190]]) { ygSmoke(x, y, z, { w, h, flames: 4, n: 22 }); if (w < 16) addEmitter(v3(x, y + 1, z), 'fire', 2.6, 16); }
   for (const [x, z, r] of [[-70, -300, 0.5], [-205, -610, -0.7]]) { const B = kgBag(), g = new THREE.Group(); g.position.set(x, HG.water - 0.5, z); g.rotation.set(0.1, r, 0.16); B.color(0x3a3f40).box(0, 0.8, 0, 7, 2.2, 26).color(0x2b2f30).box(0, 2.6, 7, 5, 2.4, 6).color(0x4a2a1c).box(0, 1.95, -4, 6.4, 0.12, 14).color(0x33383a).bar(v3(0, 3.6, 7), v3(0.6, 8, 7.6), 0.2, 0.2); B.mesh(kgWoodMat(), g); G.world.add(g); addEmitter(v3(x, HG.water + 2.4, z), 'fire', 1.8, 14); addEmitter(v3(x, HG.water + 5, z), 'smoke', 2.4, 2); }
 }
 
@@ -324,6 +324,7 @@ async function m10RailRun(S) {
   const engs = plan.map((b, i) => { const p = roof(b), tag = 'rr' + i; const men = m10Nest(tag, p.x, p.y, p.z, v3(m10RX(b.z), 0, b.z)); let zu = null;
     if (i % 2 === 1) { const other = town.find((o) => o !== b && !used.has(o) && Math.abs(o.z - b.z) < 90 && o.side === b.side); const q = other ? (used.add(other), roof(other)) : p.clone().add(v3(0, 0, 4)); zu = m10ZU(q.x + 2, q.y, q.z + 2, 0); for (let k = 0; k < 2; k++) zu.crew.push(enemy(q.x + rand(-1, 1) + 2, q.z + 3.5 + k, { tag, y: q.y, hold: true, view: 400, kind: 'rifle', noShoot: true })); m10ZUFire(S, zu); }
     const vx = rlAt(b.z, -61)[0]; m10Armor(tag, ['bmp', 'tank', 'truck', 'bmp', 'tank', 'bmp'][i % 6], vx, b.z + rand(-12, 12)); /* and armour in the street below it, between the block and the line */
+    m10Armor(tag, ['truck', 'bmp', 'bmp', 'truck', 'tank', 'bmp'][i % 6], rlAt(b.z + 46, -61)[0], b.z + 46);
     return { b, p, tag, men, zu }; });
   const calls = [['박도현 중위', '좌측 옥상, 기관총 진지! 쓸어버려!'], ['한지운 하사', '9시 방향 대공포! 저거부터 잡아!'], ['리선우 병장', '좌측 건물 옥상, 적 사수 다수입니다!'], ['리선우 병장', '대공포 또 있습니다! 10시 방향!'], ['박도현 중위', '왼쪽 옥상! 기관총!'], ['한지운 하사', '9시 대공포! 서한준, 갈겨!']];
   const done = ['진지 침묵!', '좋아, 정리됐다!', '대공포 격파!', '옥상 깨끗하다!', '다음!'];
@@ -337,6 +338,8 @@ async function m10RailRun(S) {
   /* the run (2026-12-17 user "다 잡아야 출발 말고, 대충 달리면서 다 쓸어버리게"): up the line without stopping, nose north, a little
      east of the tracks so the west-side roofs pass on the left, in the door. Each nest is called as it comes up; what we miss, the
      fast-movers and the column's guns take once we are past. Waypoints hop 120 m at a time, 240 m ahead */
+  /* and men on the roofs between the nests, so that there is always somebody under the gun */
+  { let k = 0; for (const b of town) { if (used.has(b) || b.side > 0) continue; const E = engs.reduce((m, e) => Math.abs(e.b.z - b.z) < Math.abs(m.b.z - b.z) ? e : m, engs[0]); if (!E) break; const y = roof(b).y; for (let i = 0; i < 3 + (k % 2); i++) E.men.push(enemy(b.x + b.w * 0.5 - 1.4 - rand(0, 3), b.z + rand(-0.4, 0.4) * b.d, { tag: E.tag, y, hold: true, view: 300, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.5 })); k++; } }
   for (const e of engs) e.men.push(...m10Street(e.tag, e.b.z)); /* and men in the street under each block */
   F.noRoute = true; F.face = null; F.yaw = null; F.vmax = 44; F.acc = 14; F.turn = 0.8; F.alt = 34; /* 24 -> 32 (2026-12-17 user "여전히 느려") */
   const zEnd = Rz.st + 260, put = () => { const z = Math.max(zEnd - 40, H.pos.z - 520); F.tgt.set(m10RX(z) + 6, 0, z); };
@@ -355,7 +358,7 @@ async function m10RailRun(S) {
   G.m10Sync = true; F.noRoute = false;
 }
 /* riflemen in the street below a nest's block, between it and the line: a few behind cars and doorways */
-function m10Street(tag, z0) { const out = []; for (let i = 0; i < Math.round(4 * (G.menMul || 1) / 2.4); i++) { const [x, z] = rlAt(z0 + rand(-25, 25), -rand(52, 71)); if (G.colliders.some((c) => c.max.y > 1.2 && x > c.min.x - 0.6 && x < c.max.x + 0.6 && z > c.min.z - 0.6 && z < c.max.z + 0.6)) continue; out.push(enemy(x, z, { tag, view: 300, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.4 })); } return out; }
+function m10Street(tag, z0) { const out = []; for (let i = 0; i < Math.round(8 * (G.menMul || 1) / 2.4); i++) { const [x, z] = rlAt(z0 + rand(-25, 25), -rand(52, 71)); if (G.colliders.some((c) => c.max.y > 1.2 && x > c.min.x - 0.6 && x < c.max.x + 0.6 && z > c.min.z - 0.6 && z < c.max.z + 0.6)) continue; out.push(enemy(x, z, { tag, view: 300, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.4 })); } return out; }
 /* where a point lies along the avenue: the nearest q and the offset from the middle (+: right of the northbound way) */
 function m10QLat(x, z, q0, q1) { let bq = q0, bd = 1e18, bl = 0; for (let q = q0; q <= q1; q += 4) { const p = rtAt(q), d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < bd) { bd = d; bq = q; bl = (x - p.x) * Math.cos(p.yaw) - (z - p.z) * Math.sin(p.yaw); } } return { q: bq, lat: bl }; }
 /* the sweep up the avenue (2026-12-17 user "대로 따라 가면 될 걸 돌아간다", "다 쓸어버리는 통쾌함"): straight up it, a little right of
@@ -395,7 +398,7 @@ async function m10MeetStation(S) {
   G.colStop = zq(SS - 70); m10ColSpeed(22);
   /* over the rail yard south of the station without stopping, men coming out of the sheds; then onto the avenue (a waypoint south of the
      station first, so we turn onto it moving, never on the spot) and up it with the station and its guns on the left */
-  { const zy = m10RailZ().st + 300, c = v3(m10RX(zy), 2, zy); m10Wave('yard', c, 70, 10); S.radio('한지운 하사', '서울역 남쪽 선로 구역, 적 병력 계속 나옵니다!', { dur: 2.4 }); }
+  { const zy = m10RailZ().st + 300, c = v3(m10RX(zy), 2, zy); m10Wave('yard', c, 70, 20); S.radio('한지운 하사', '서울역 남쪽 선로 구역, 적 병력 계속 나옵니다!', { dur: 2.4 }); }
   const w0 = rtAt(SS - 230, (G.m10Ln || (G.m10Ln = m10Line(() => 0)))(SS - 230)); F.noRoute = true; F.face = null; F.yaw = null; F.vmax = 30; F.acc = 10; F.alt = 36; F.tgt.set(w0.x, 0, w0.z);
   await S.until(() => Math.hypot(H.pos.x - w0.x, H.pos.z - w0.z) < 70 || G.mode !== 'play');
   const meet = rtAt(SS - 40, (G.m10Ln || (G.m10Ln = m10Line(() => 0)))(SS - 40)); G.m10Sync = true;
@@ -427,6 +430,7 @@ async function m10Gate(S) {
   wall([[15, -2], [27, -2], [31, 8], [31, 46]], 6.5, 2.4, 6); wall([[-15, -2], [-28, 0], [-40, 12]], 6.5, 3.2, 4);
   const gp = RT.gatePos || W(0, 0), g = m10QLat(gp.x, gp.z, RT.sSta, RT.V[4] + 200);
   hgMenQ('gate', 6, g.q - 120, g.q + 60, { d0: g.lat - 60, d1: g.lat - 15 }); /* and in the street on the gate's far side */
+  for (const [q, d, t] of [[-150, -30, 'bmp'], [-70, -26, 'truck'], [130, -27, 'tank'], [165, -30, 'bmp']]) { const p = rtAt(g.q + q, d); m10Armor('gate', t, p.x, p.z, { avoid: (px, pz) => Math.abs(m10QLat(px, pz, g.q + q - 40, g.q + q + 40).lat) < 21 }); }
   /* the line round it: out to 45 m right of the gate as we come abeam, back to the avenue after */
   /* the pass (2026-12-17 user "숭례문은 쏘지도 않네": the gate stands 70 m right of the avenue's line, out of the left door): out over the
      open rotary east of it to 38 m off its right side, down to 24 m and slowing to 14 m/s abeam so its walls fill the door, then back
@@ -435,7 +439,7 @@ async function m10Gate(S) {
   const lat = (q) => lerp(ln(q), g.lat + 35, sm(q, 190, 150)), vq = (q) => lerp(40, 13, sm(q, 130, 95)), altq = (q) => lerp(34, 19, sm(q, 165));
   let told = false;
   await m10Avenue(S, g.q + 200, { v: 40, alt: 34, lat, vq, altq, tick: (q) => { if (!told && q > g.q - 230) { told = true; men.forEach((a) => { a.marked = true; }); S.radio('박도현 중위', '성곽 위에 적 보병! 문루는 쏘지 마라, 성곽 위만 쓸어!', { dur: 2.8 }); } } });
-  S.later(4, () => { for (const a of aliveEnemies('gate')) S.later(rand(0.1, 1.5), () => a.alive && a.hurt(9999, null)); });
+  S.later(4, () => { for (const a of aliveEnemies('gate')) S.later(rand(0.1, 1.5), () => a.alive && a.hurt(9999, null)); for (const v of m10ArmorLeft('gate')) S.later(rand(0.5, 3), () => v.alive && v.hurt(1e6, 'explosive', null)); });
   S.radio('헬릭스 2-1', '숭례문 통과. 서울광장에 내린다!', { dur: 2.4 });
 }
 
@@ -443,13 +447,15 @@ async function m10Gate(S) {
    the column coming up it. Their guns hold the crossing further on, so nobody flies into 광화문 */
 async function m10Square(S) {
   const H = G.m11H, F = G.m10Fly, V4 = RT.V[4], lzQ = V4 + 118, lz = rtAt(lzQ, 74), hov = rtAt(V4 + 124, 92), colQ = HQ0 + V4 + 92;
-  hgMenQ('sc', 9, V4 + 70, V4 + 190, { d0: 18, d1: 74 }); hgMenQ('sc', 6, V4 + 40, V4 + 190, { d0: -24, d1: -17 }); G.colStop = zq(V4 + 92); m10ColSpeed(22);
+  hgMenQ('sc', 9, V4 + 70, V4 + 190, { d0: 18, d1: 74 }); hgMenQ('sc', 6, V4 + 40, V4 + 190, { d0: -24, d1: -17 }); hgMenQ('sc', 3, V4 - 150, V4 + 40, { d0: -26, d1: -17 });
+  for (const [q, d, t] of [[62, 34, 'bmp'], [78, 58, 'truck'], [172, 98, 'bmp'], [20, -24, 'tank'], [-90, -25, 'bmp']]) { const p = rtAt(V4 + q, d); m10Armor('sc', t, p.x, p.z, { avoid: (px, pz) => { const a = m10QLat(px, pz, V4 + q - 40, V4 + q + 40); return Math.hypot(px - lz.x, pz - lz.z) < 34 || a.lat > -21 && a.lat < 26 || a.q > V4 + 95 && a.lat < 88; } }); } /* clear of where we set down, of the way we go on foot and of the column */
+  G.colStop = zq(V4 + 92); m10ColSpeed(22);
   F.weave = 0.12; /* straight up the middle: swaying eight metres it came near the blocks and shot up to 90 m over them */
   let told = false; await m10Avenue(S, V4 + 40, { v: 26, alt: 30, near: true, tick: (q) => { if (!told && q > V4 - 190) { told = true; S.radio('리선우 병장', '서울광장에 적! 잔디밭입니다!', { dur: 2 }); for (const a of aliveEnemies('sc')) a.marked = true; } } });
   /* the square lies to the right and our door is on the left: nose up the avenue all the while, on past the corner block, then sideways over the grass to its far edge,
      so that all of it comes into the door. It used to turn about on the spot to look, and back again to land (user, 2027-01-01) */
   { const by = rtAt(V4 + 116, 6); F.track = true; F.yaw = lz.yaw; F.face = null; F.lat = 14; F.weave = 0.2; F.vmax = 24; F.acc = 4; F.alt = 24; F.tgt.set(by.x, 0, by.z); const t0 = G.time; await S.until(() => Math.hypot(H.pos.x - by.x, H.pos.z - by.z) < 16 || G.time - t0 > 12 || G.mode !== 'play'); F.vmax = 15; F.acc = 2.8; F.tgt.set(hov.x, 0, hov.z); }
-  { const t0 = G.time; await S.until(() => { if (G.mode !== 'play') return true; return (aliveEnemies('sc').length < 4 && G.time - t0 > 6) || G.time - t0 > 11; }); for (const a of aliveEnemies('sc')) S.later(rand(0.1, 1.5), () => a.alive && a.hurt(9999, null)); }
+  { const t0 = G.time; await S.until(() => { if (G.mode !== 'play') return true; return (aliveEnemies('sc').length < 4 && G.time - t0 > 6) || G.time - t0 > 11; }); for (const a of aliveEnemies('sc')) S.later(rand(0.1, 1.5), () => a.alive && a.hurt(9999, null)); for (const v of m10ArmorLeft('sc')) S.later(rand(0.2, 2), () => v.alive && v.hurt(1e6, 'explosive', null)); }
   const tok = G.token; G.m10Sync2 = true; const tLand = G.time + 13;
   S.every(0.25, () => { if (G.token !== tok || !G.m10Sync2) return true; const al = (G.colV || []).filter((v) => v.alive); if (!al.length) return true; const dc = colQ - Math.max(...al.map((v) => v.q)); if (dc < 10) return; m10ColSpeed(clamp(dc / Math.max(3, tLand - G.time), 5, 20)); });
   S.radio('헬릭스 2-1', '착륙한다. 내릴 준비!', { dur: 2 }); F.face = null; F.yaw = lz.yaw; F.vmax = 11; F.acc = 4; F.tgt.set(lz.x, 0, lz.z);
@@ -489,7 +495,7 @@ async function m10Flight(S) {
       if (p) ygSmoke(p.x, Math.max(0, G.groundAt(p.x, p.z)), p.z, { w, h, flames: 3, n: 14 }); }
   G.hgSkip = () => { for (const a of G.actors) if (a.alive && a.team === 'enemy') a.hurt(99999, PT); for (const v of G.vehicles) if (v.alive && v.team === 'enemy') v.hurt(999999, 'explosive', PT); toast('다음 구간으로 이동'); };
   G.onLeave = () => { hgWarn(null); clearTimeout(HGB.slow); G.timeScale = 1; G.rideRoll = 0; };
-  hgWarSky(S); m10ColGuard(S); /* the scripted lock-on beats (hgBeatA-D) are gone: their beeping, and you barely saw them. Instead their men and armour shoot at the column, which can be lost */
+  G.hgGs = []; hgWarSky(S); m10Passed(S); m10ColGuard(S); /* the scripted lock-on beats (hgBeatA-D) are gone: their beeping, and you barely saw them. Instead their men and armour shoot at the column, which can be lost */
   S.hint('마우스로 조준 · <kbd>좌클릭</kbd>을 누르고 있으면 40mm 유탄 연사 · 조준점에 떨어집니다', 7);
   m10RiverFight(S); m10FleetFire(S); m10CityFire(S); m10InSight(S); P.noFire = true; G.colStop = -740; m10ColSpeed(27); /* already on the move when the picture comes up, all of them */ for (const v of G.colV) { v.cs = 21; v.vel.set(0, 0, -21); } G.m11H.vel.set(0, 0, -21); G.m11H.sp = 21; /* 17, then 22: too slow over the river (user, 2027-01-01) */
   /* the column does not wait for us to finish talking: it rolls from the first moment, and what stands on the bridge stands further on */
@@ -660,17 +666,18 @@ function m10RiverFight(S) {
   const ok = (x, z) => m10FillTop(x, z, 4) <= 0 && G.groundAt(x, z) > -0.2 && !G.colliders.some((c) => c.max.y > 1.5 && x > c.min.x - 1 && x < c.max.x + 1 && z > c.min.z - 1 && z < c.max.z + 1);
   const man = (x, z, o = {}) => ok(x, z) ? enemy(x, z, Object.assign({ tag: 'rv', view: 170, hold: rnd() < 0.6, kind: rnd() < 0.35 ? 'heavy' : 'rifle', crouch: rnd() < 0.4 }, o)) : null;
   /* riverbanks and the island, east of the bridge where our door looks */
-  for (let i = 0; i < 16; i++) man(rand(30, 190), rand(-20, 25));
-  for (let i = 0; i < 18; i++) man(rand(25, 170), rand(-450, -560));
-  for (let i = 0; i < 18; i++) man(rand(30, 200), rand(-905, -960));
-  for (let i = 0; i < 6; i++) man(rand(-70, -25), rand(-450, -560));
+  for (let i = 0; i < 28; i++) man(rand(30, 190), rand(-20, 25));
+  for (let i = 0; i < 32; i++) man(rand(25, 170), rand(-450, -560));
+  for (let i = 0; i < 34; i++) man(rand(30, 200), rand(-905, -960)); for (let i = 0; i < 22; i++) man(rand(-190, -28), rand(-905, -965));
+  for (let i = 0; i < 16; i++) man(rand(-90, -22), rand(-450, -560));
   for (const [x, z] of [[85, -500], [150, -935]]) { const gx = ok(x, z) ? x : x - 30; const y = Math.max(0, G.groundAt(gx, z)); const zu = m10ZU(gx, y, z, Math.PI / 2);
     for (let k = 0; k < 2; k++) zu.crew.push(enemy(gx + rand(-1, 1), z + 2.5 + k, { tag: 'rv', y, hold: true, view: 400, kind: 'rifle', noShoot: true })); m10ZUFire(S, zu); }
   for (const [x, z] of [[11, -655], [7, -760]]) new Vehicle('bmp', x, z, { team: 'enemy', path: [[x, z + 20]], speed: 2.5, armed: true, range: 200, scale: 1.05 });
+  for (const [x, z, t] of [[-70, -975, 'bmp'], [-120, -990, 'tank'], [70, -985, 'truck'], [-45, -1010, 'truck']]) m10Armor('rv', t, x, z, { avoid: (px) => Math.abs(px) < 24 });
   /* reinforcements: every few seconds a handful run out onto the bank ahead of the column, from behind the buildings */
-  const tok = G.token; let n = 0; const h = S.every(3.2, () => { if (G.token !== tok || G.colFront < -1050 || n > 60) { S.stop(h); return; }
+  const tok = G.token; let n = 0; const h = S.every(3.2, () => { if (G.token !== tok || G.colFront < -1050 || n > 110) { S.stop(h); return; }
     const z = clamp(G.colFront - rand(80, 260), -980, 30), bank = z > -200 ? rand(-10, 20) : z < -700 ? rand(-960, -905) : rand(-560, -450);
-    for (let i = 0; i < 4; i++) { const x = rand(60, 220); const zz = z > -200 || z < -700 ? bank + rand(-8, 8) : bank; if (!hiddenFromView(v3(x, Math.max(0, G.groundAt(x, zz)), zz))) continue; /* never out of thin air in view */ const a = man(x, zz, { hold: false }); if (a) n++; } });
+    for (let i = 0; i < 6; i++) { const x = (i % 3 ? 1 : -1) * rand(60, 220); const zz = z > -200 || z < -700 ? bank + rand(-8, 8) : bank; if (!hiddenFromView(v3(x, Math.max(0, G.groundAt(x, zz)), zz))) continue; /* never out of thin air in view */ const a = man(x, zz, { hold: false }); if (a) n++; } });
 }
 
 /* the highest roof close beside us (cached per 2 s): in follow mode the aircraft stays above it, so men on the apartment roofs along
@@ -696,7 +703,7 @@ function m10WestRoofs() {
 function m10ColGuard(S) {
   const tok = G.token, MAX = 1000; G.colHP = MAX; G.colGuard = true;
   let flashT = 0; /* no bar on screen: the column's strength is unseen, felt through the radio and the burning vehicles */
-  const hurt = (d) => { if (!G.colGuard || G.token !== tok || G.cut) return; G.colHP = Math.max(0, G.colHP - d * 0.36); /* seven of them now, and driving on into it without a stop */ flashT = 0.35; };
+  const hurt = (d) => { if (!G.colGuard || G.token !== tok || G.cut) return; G.colHP = Math.max(0, G.colHP - d * 0.24 /* more of them shooting now (2027-01-01) */); /* seven of them now, and driving on into it without a stop */ flashT = 0.35; };
   for (const v of G.colV || []) { const h0 = v.hurt.bind(v); v.hurt = (d, k, src) => { if (src !== PT && v.team === 'ally') hurt(Math.min(60, d * 0.08)); return h0(d, k, src); }; }
   let warned = 0;
   S.every(0.5, () => { if (G.token !== tok || !G.colGuard) return true;

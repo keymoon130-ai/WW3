@@ -446,7 +446,8 @@ function ygSmoke(x, y, z, o = {}) {
   const n = o.n ?? 18, H = o.h ?? 320, W = o.w ?? 30, sp = o.speed ?? 9, fogC = new THREE.Color(G.env.fog), wd = v3(1, 0, -0.35).normalize(), col = { base: v3(x, y, z), parts: [], flames: [] };
   if (!G.ygBB || G.ygBB.token !== G.token || !G.ygBB.smoke.mesh.parent) G.ygBB = { token: G.token, smoke: bbBatch(YG_SMOKE_T), flame: bbBatch(YG_FLAME_T, true) }; /* every column in two draws */
   for (let i = 0; i < n; i++) { const s = G.ygBB.smoke.add(); s.rot = rand(0, TAU); col.parts.push({ s, p0: i / n + rand(-0.01, 0.01), j: v3(rand(-1, 1), 0, rand(-1, 1)), sp: rand(-0.04, 0.04) }); } /* (18 big sprites, not 30: they all overdraw) */
-  if (o.fire !== false) for (let i = 0; i < Math.min(5, o.flames ?? 5); i++) { const s = G.ygBB.flame.add(); col.flames.push({ s, ox: rand(-W * 0.45, W * 0.45), oz: rand(-W * 0.45, W * 0.45), ph: rand(0, 10), k: rand(0.5, 1.1) }); }
+  if (o.near) col.near = o.near; if (o.fl) for (const [fx, fy, fz, k] of o.fl) col.flames.push({ s: G.ygBB.flame.add(), at: [fx, fy, fz], ph: rand(0, 10), k }); /* o.fl: [x, y, z, size] flames set out by hand, on the face of a house; o.near: beyond this many metres nothing of it is worked out or drawn */
+  else if (o.fire !== false) for (let i = 0; i < Math.min(5, o.flames ?? 5); i++) { const s = G.ygBB.flame.add(); col.flames.push({ s, ox: rand(-W * 0.45, W * 0.45), oz: rand(-W * 0.45, W * 0.45), ph: rand(0, 10), k: rand(0.5, 1.1) }); }
   const lo = new THREE.Color(0.32, 0.1, 0.02), mid = new THREE.Color(0.008, 0.007, 0.006), hi = new THREE.Color(0.03, 0.03, 0.032), tmp = new THREE.Color();
   col.move = (nx, ny, nz) => { x = nx; y = ny; z = nz; };
   col.update = (t) => {
@@ -454,8 +455,8 @@ function ygSmoke(x, y, z, o = {}) {
       q.s.p.set(x + wd.x * drift + q.j.x * W * 0.25 * (1 + p * 2), y + hgt, z + wd.z * drift + q.j.z * W * 0.25 * (1 + p * 2)); q.s.sx = q.s.sy = sz; q.s.rot += q.sp * 0.016;
       if (p < 0.1) tmp.copy(lo).lerp(mid, p / 0.1); else tmp.copy(mid).lerp(hi, (p - 0.1) / 0.9); tmp.lerp(fogC, 0.03 + p * p * 0.18); q.s.r = tmp.r; q.s.g = tmp.g; q.s.b = tmp.b;
       q.s.a = Math.min(1, p / 0.04) * Math.pow(1 - p, 0.8) * (o.alpha ?? 0.95); }
-    for (const f of col.flames) { const fl = 0.75 + 0.25 * Math.sin(t * 9 + f.ph) * Math.sin(t * 5.3 + f.ph * 2); f.s.p.set(x + f.ox, y + W * 0.25 * f.k * fl, z + f.oz); f.s.sx = W * 0.7 * f.k * fl; f.s.sy = W * 0.95 * f.k * fl; f.s.a = 0.75 * fl; } };
-  if (!G.ygSmokes || G.ygSmokes.token !== G.token) { G.ygSmokes = []; G.ygSmokes.token = G.token; let t = 0; G.updaters.push((dt) => { if (G.mode !== 'play' && G.mode !== 'pause') return true; t += dt; for (const c of G.ygSmokes) c.update(t); G.ygBB.smoke.flush(); G.ygBB.flame.flush(); }); }
+    for (const f of col.flames) { const fl = 0.75 + 0.25 * Math.sin(t * 9 + f.ph) * Math.sin(t * 5.3 + f.ph * 2); if (f.at) { f.s.p.set(f.at[0], f.at[1] + f.k * 0.12 * fl, f.at[2]); f.s.sx = f.k * (0.85 + 0.15 * Math.sin(t * 7 + f.ph)); f.s.sy = f.k * 1.5 * fl; f.s.a = 0.8 * fl; continue; } f.s.p.set(x + f.ox, y + W * 0.25 * f.k * fl, z + f.oz); f.s.sx = W * 0.7 * f.k * fl; f.s.sy = W * 0.95 * f.k * fl; f.s.a = 0.75 * fl; } };
+  if (!G.ygSmokes || G.ygSmokes.token !== G.token) { G.ygSmokes = []; G.ygSmokes.token = G.token; let t = 0; G.updaters.push((dt) => { if (G.mode !== 'play' && G.mode !== 'pause') return true; t += dt; for (const c of G.ygSmokes) { if (c.near) { const d = Math.hypot(c.base.x - camera.position.x, c.base.z - camera.position.z); if (d > c.near) { if (!c.out) { c.out = true; for (const q of c.parts) q.s.a = 0; for (const f of c.flames) f.s.a = 0; } continue; } c.out = false; } c.update(t); } G.ygBB.smoke.flush(); G.ygBB.flame.flush(); }); }
   G.ygSmokes.push(col); col.update(0); return col;
 }
 

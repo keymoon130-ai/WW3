@@ -192,10 +192,10 @@ function hgWarSky(S) {
       const p = v3((c.min.x + c.max.x) / 2 + rand(-4, 4), c.max.y, (c.min.z + c.max.z) / 2 + rand(-4, 4)); if (rnd() < 0.5) addEmitter(p, 'fire', rand(0.8, 1.6), 10); addEmitter(p.clone().add(v3(0, 2, 0)), 'smoke', rand(1.6, 3), 2); } }
   // two gunships riding with us, ahead and to either side, shooting into the blocks
   for (const [dq, dd, h] of [[70, -12, 32], [-50, 12, 36]]) { // over the carriageway, above and ahead / behind us
-    const W = new Vehicle('aheli', H.pos.x + dd, H.pos.z - dq, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false }); let q = H.q + dq, gun = rand(2, 5), burst = 0, tgt = null, y = h;
+    const W = new Vehicle('aheli', H.pos.x + dd, H.pos.z - dq, { team: 'ally', armed: false, invuln: true, speed: 0, bob: false }); (G.hgGs ||= []).push(W); let q = H.q + dq, ty = 0, gun = rand(2, 5), burst = 0, tgt = null, y = h;
     G.updaters.push((dt) => { if (!H.alive || G.mode !== 'play') return true;
-      q = lerp(q, H.q + dq + Math.sin(G.time * 0.21 + dd) * 25, Math.min(1, dt * 0.6)); const p = hgPath(q, dd + Math.sin(G.time * 0.13 + dq) * 3);
-      const want = Math.max(h, hgTop(p.x, p.z, 14) + 10); y = lerp(y, want, Math.min(1, dt * 0.5)); W.pos.set(p.x, y, p.z); W.vel.set(0, 0, 0); W.yaw = p.yaw;
+      const J = W.job, q1 = J ? Math.min(q + 4, J.q - 95) : H.q + dq + Math.sin(G.time * 0.21 + dd) * 25; q += clamp((q1 - q) * 0.6, J ? -14 : -30, 44) * dt; /* a job (gsJob): it hangs back and lets the target come out ahead of it */ const p = hgPath(q, dd + Math.sin(G.time * 0.13 + dq) * 3);
+      const want = Math.max(h, hgTop(p.x, p.z, 14) + 10); y = lerp(y, want, Math.min(1, dt * 0.5)); W.pos.set(p.x, y, p.z); W.vel.set(0, 0, 0); { const a = J && !J.done ? clamp(angDiff(p.yaw, Math.atan2(-(J.v.pos.x - p.x), -(J.v.pos.z - p.z))), -1.1, 1.1) : 0; ty += clamp((a - ty) * 1.6, -0.7, 0.7) * dt; W.yaw = p.yaw + ty; if (J) gsJobRun(W, J, dt); }
       gun -= dt; if (gun <= 0 && burst <= 0) { const es = G.actors.filter((a) => a.alive && a.team === 'enemy' && !a.beat && a.pos.distanceTo(W.pos) < 220); tgt = es.length ? pick(es) : null; burst = tgt ? 1.2 : 0; gun = rand(3, 6); }
       if (burst > 0) { burst -= dt; if (tgt && rnd() < dt * 14) { const f = W.pos.clone().add(v3(0, -1.2, 0)); const t = tgt.pos.clone().add(v3(rand(-1.5, 1.5), 1, rand(-1.5, 1.5))); tracer(f, t, [1, 0.75, 0.4], 700); if (rnd() < 0.3) { SFX.shot('mg', f); FX.dust(t, 2, [0.5, 0.48, 0.45], 0.4); } if (tgt.alive && rnd() < 0.04) tgt.hurt(9999, null); } } });
   }
