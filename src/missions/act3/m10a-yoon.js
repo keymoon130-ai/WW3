@@ -180,7 +180,7 @@ async function cpSky(S, X) {
     S.later(2.6, () => { G.shake += 0.25; SFX.radio(); S.radio('항공 통제', '셋셋이 부른 좌표로 진입한다. 지상은 머리 숙여라. …셋셋, 잘 보고 있나?', { dur: 4.4 }); });
     X.sky = cpGuns(S, X);
   /* the recon company down the slip road, the way it always came: a K808 to lead, a K2, and ours last, nearest to us */
-  const rescue = [-1862, -1838, -1812].map((ze, i) => { const o = { path: [[-112 + i * 4, -1688], [-14, -1796], [-8, ze]] }, x = -166 - i * 19, z = -1629 + i * 21; const v = i === 1 ? new Vehicle('tank', x, z, { team: 'ally', armed: false, invuln: true, speed: 10, yaw: 2.4, path: o.path }) : S.allyBMP(x, z, 2.4, Object.assign({ k808: true, real: true, invuln: true, speed: 10, sam: false, rpg: false }, o)); v.o.yieldPeople = true; giArrivalFX(v); return v; });
+  const rescue = [-1862, -1838, -1812].map((ze, i) => { const o = { path: [[-112 + i * 4, -1687.5 - i * 4.43], [-14, -1796], [-8, ze]] }, x = -166 - i * 19, z = -1629 + i * 21; const v = i === 1 ? new Vehicle('tank', x, z, { team: 'ally', armed: false, invuln: true, speed: 10, yaw: 2.4, path: o.path }) : S.allyBMP(x, z, 2.4, Object.assign({ k808: true, real: true, invuln: true, speed: 10, sam: false, rpg: false }, o)); v.o.yieldPeople = true; giArrivalFX(v); return v; });
   X.rescue = rescue; return rescue;
 }
 

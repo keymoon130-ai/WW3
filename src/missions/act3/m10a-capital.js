@@ -258,13 +258,27 @@ function giTunnel() {
   { const far = [blue, pane, wallP].map((m) => { const L = []; for (const b of bays) for (const { m: q } of b.parts) if (q.material === m) { q.updateMatrix(); const h = q.geometry.index ? q.geometry.toNonIndexed() : q.geometry.clone(); h.applyMatrix4(q.matrix); L.push(h); } const f = new THREE.Mesh(concatGeos(L), m); G.world.add(f); return f; }); let on = null;
     const sw = () => { const want = P.pos.x < -450 ? 2 /* over in Yeouido: neither, it is behind the town */ : P.pos.z > GT.z0 + 190 ? 1 : 0; if (want === on) return; on = want; for (const f of far) f.visible = on === 1; for (const b of bays) for (const p of b.parts) p.m.visible = !on; }; sw(); const tk = G.token; G.updaters.push(() => { if (G.token !== tk) return true; sw(); }); }
   // the slip road from the left, joining just past the tunnel's mouth
-  const a = v3(-200, 0, -1590), b = v3(-14, 0, -1796), L = a.distanceTo(b), rot = Math.atan2(b.x - a.x, b.z - a.z); roadStrip((a.x + b.x) / 2, (a.z + b.z) / 2, 9, L, rot, undefined, { mat: MT.roadDiv(false) });
+  const b = v3(-14, 0, -1796), a = v3(-200, 0, -1590).addScaledVector(v3(-0.6702, 0, 0.7422), 52), L = a.distanceTo(b), rot = Math.atan2(b.x - a.x, b.z - a.z), slip = roadStrip((a.x + b.x) / 2, (a.z + b.z) / 2, 9, L, rot, undefined, { mat: MT.roadDiv(false) }); if (slip) slip.position.y += 0.02; /* clear of the main road's edge line it runs on to */
+  giSlip(rot);
   // past the mouth the road runs on between noise walls (open on the left only where the slip road comes in), up to the bend
   const wallLo = mat('noisewall', { color: 0x6a7a70, rough: 0.6, metal: 0.2 }), wallHi = mat('noiseclear', { color: 0x9db4bc, rough: 0.1, metal: 0.1, transparent: true, opacity: 0.32 });
   for (const sx of [-1, 1]) for (let z = GT.z1; z > -1944; z -= 22) { const c = z - 11; if (sx < 0 && c < -1770 && c > -1808) continue; /* only as wide as the slip road */
     addBox(sx * 19.3, 0, c, 0.4, 4.6, 22.2, wallLo, { tile: 2, cast: false }); addBox(sx * 19.31, 1.7, c, 0.12, 2.9, 22.0, wallHi, { collide: false, cast: false });
     for (let k = -2; k <= 2; k++) addBox(sx * 19.15, 0, c + k * 4.4, 0.22, 4.8, 0.22, MT.metal(), { collide: false }); }
   G.giTun = { bays, buried: [] };
+}
+/* the slip road past the tunnel is walled in on both sides too, as far as the underpass it comes out of, with the town behind it. It lay open: through the
+   gap where it joins one looked out over two hundred metres of bare field (user, twice: 2026-12-31, 2027-01-01) */
+function giSlip(rot) {
+  const o = v3(-200, 0, -1590), u = v3(0.6702, 0, -0.7422), n = v3(0.7422, 0, 0.6702), at = (s, k) => o.clone().addScaledVector(u, s).addScaledVector(n, k), HW = 7.2, S0 = -52, lo = mat('noisewall', { color: 0x6a7a70, rough: 0.6, metal: 0.2 }), hi = mat('noiseclear', { color: 0x9db4bc, rough: 0.1, metal: 0.1, transparent: true, opacity: 0.32 }), non = { collide: false, cast: false }, r = { ...non, rotY: rot };
+  for (const sd of [-1, 1]) { const S1 = (-19.3 - o.x - n.x * HW * sd) / u.x, N = Math.ceil((S1 - S0) / 11), w = (S1 - S0) / N;
+    for (let i = 0; i < N; i++) { const p = at(S0 + (i + 0.5) * w, HW * sd), q = at(S0 + (i + 0.5) * w, (HW - 0.01) * sd), y = Math.min(...[0, 0.5, 1].map((k) => { const e = at(S0 + (i + k) * w, HW * sd); return G.groundAt(e.x, e.z); })), top = Math.max(G.groundAt(p.x, p.z), y) + 4.6; addBox(p.x, y - 0.2, p.z, 0.4, top - y + 0.2, w + 0.05, lo, { tile: 2, ...r }); addBox(q.x, top - 2.9, q.z, 0.12, 2.9, w - 0.2, hi, r);
+      for (let k = 0; k < 3; k++) { const c = at(S0 + (i + k / 2.5 + 0.1) * w, (HW - 0.15) * sd); addBox(c.x, y - 0.2, c.z, 0.22, top - y + 0.4, 0.22, MT.metal(), r); }
+      for (let k = 0; k < 9; k++) { const c = at(S0 + (i + (k + 0.5) / 9) * w, HW * sd); addCollider(c.x - 0.55, y - 1, c.z - 0.55, c.x + 0.55, top, c.z + 0.55, {}); } } }
+  addBox(-19.3, 0, -1778.75, 0.4, 4.6, 1.7, lo, { tile: 2, cast: false });
+  /* the underpass at its far end: a road goes over, and it is black under there */
+  const e = at(S0 - 5, 0), y = G.groundAt(e.x, e.z), dk = mat('gislipdk', { color: 0x07080a, rough: 1 }), cc = MT.concrete(); addBox(e.x, y + 5, e.z, 70, 1.5, 10, cc, r); for (const f of [-1, 1]) { const q = at(S0 - 5 + f * 5, 0); addBox(q.x, y + 6.5, q.z, 70, 1.0, 0.25, cc, r); } for (const sd of [-1, 1]) { const q = at(S0 - 5, sd * 21.1); addBox(q.x, y - 1, q.z, 27.8, 6.2, 9.6, cc, r); } { const q = at(S0 - 9.6, 0); addBox(q.x, y - 1, q.z, 15, 6.2, 0.3, dk, r); }
+  for (const [x, z, w, d, h, hue] of [[-268, -1514, 46, 16, 34, 200], [-214, -1500, 22, 20, 26, 40], [-296, -1572, 18, 40, 40, 210], [-158, -1588, 34, 14, 24, 40], [-214, -1668, 26, 16, 30, 200], [-104, -1762, 30, 14, 20, 40], [-78, -1672, 24, 14, 26, 210], [-150, -1742, 18, 26, 34, 200]]) if (giSiteFree(x, z, w, d)) building(x, z, w, d, h, { hue, lit: 0.04, broken: 0.5 });
 }
 /* it comes down: bay by bay (the one over us first), every piece falls from where it stood to where it ends up, a roof shell folded
    down off the wall onto the heap or across a hull, the crown broken and dropped in a V or tented up, ribs bent and standing out of
