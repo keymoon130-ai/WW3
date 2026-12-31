@@ -130,6 +130,8 @@ async function m10Push(S) {
   for (const h of H) h.free(); g.removeFromParent(); if (slit) releaseLight(slit); for (const [k2, x] of [['park', -1.2], ['han', 1.1], ['lee', 0.2]]) { const c = S.sq[k2]; if (!c) continue; c.stay = false; const p = V(-98 + x, 0, -68.4 + (k2 === 'lee' ? 2 : 0)); c.pos.set(p.x, D.floor(p.x, p.z) ?? 0, p.z); c.yaw = 0; } P.yaw = 0; P.pitch = 0.05; S.flashlight && S.flashlight(false);
 }
 /* ---------------- the plaza ---------------- */
+/* a point of the station's frame as metres along and across the avenue */
+const m10QSd = (p) => { const q = m10QLat(p.x, p.z, RT.V[4] + 600, RT.total); return [q.q, q.lat]; };
 async function m10Plaza(S) {
   const D = G.m10Sh, Q = G.m10Q, F = G.m10F, T = RT.total; P.vel.set(0, 0, -1.5); G.hitMul = 0.6;
   /* light, noise, ours overhead: four fighters low from the south over the gate, helicopters behind them */
@@ -144,7 +146,7 @@ async function m10Plaza(S) {
   const en = (s, d, tag, o = {}) => { const p = sjW(s, d); return enemy(p.x, p.z, Object.assign({ tag, view: 130, kind: rnd() < 0.3 ? 'heavy' : 'rifle', crouch: rnd() < 0.5, hold: rnd() < 0.6 }, o)); };
   for (const [s, n, t] of [[4544, 8, 'gw1'], [4602, 5, 'gw1'], [4670, 9, 'gw2'], [4732, 8, 'gw2'], [4812, 6, 'gw3']]) for (let i = 0; i < n; i++) en(s + rand(-3, 9), pick([rand(-42, -34), rand(-64, -53)]), t);
   const mop = m10SjMop(S, ['gw1', 'gw2', 'gw3']), t1 = G.time; S.every(0.4, () => { if (G.cut || P.locked) return true; const q = m10QLat(P.pos.x, P.pos.z, RT.V[4] + 600, T).q; G.colStop = zq(Math.min(T - 92, Math.max(q + 30, 4470 + (G.time - t1) * 4.6))); m10ColSpeed(8); }); G.menMul = 1;
-  m10Over(S); await S.wait(1.6); await S.say('박도현 중위', '서한준. 깃대까지 간다! 앞으로!', { dur: 1.8, act: 'point' }); S.lead('park', [[4496, -40], [4530, -47], [4572, -44], [4590, -36], [4640, -46], [4676, -50], [4712, -47], [4756, -50], [4790, -60], [4848, -60], [4876, -50]].map(([s, d]) => { const p = sjW(s, d); return [p.x, p.z, { run: true }]; })); S.obj('광화문 앞 깃대까지');
+  m10Over(S); await S.wait(1.6); await S.say('박도현 중위', '서한준. 깃대까지 간다! 앞으로!', { dur: 1.8, act: 'point' }); S.lead('park', [...[[-98, -80], [-98, -93.5], [-84, -95], [-70, -93], [-58.5, -95], [-60, -110]].map(([x, z]) => m10QSd(D.V(x, 0, z))), [4504, -22], [4532, -36], [4572, -44], [4590, -36], [4640, -46], [4676, -50], [4712, -47], [4756, -50], [4790, -60], [4848, -60], [4876, -50]].map(([s, d]) => { const p = sjW(s, d); return [p.x, p.z, { run: true }]; })); S.obj('광화문 앞 깃대까지');
   await S.until(() => { const q = m10QLat(P.pos.x, P.pos.z, RT.V[4] + 600, T).q; return q > 4780 || G.time - t1 > 95 || G.mode !== 'play'; }); S.stopLead('park'); S.route('park', [[F.poleBase.x + 3.4, F.poleBase.z + 5, { run: true }]]); S.later(12, () => { for (const t of ['gw1', 'gw2', 'gw3']) for (const a of aliveEnemies(t)) S.later(rand(0, 4), () => a.alive && a.hurt(9999, S.sq.han)); }); void mop;
   await S.reach(F.poleBase, 3, '깃대로'); D.deactivate(); await m10Hoist(S);
 }

@@ -321,10 +321,10 @@ defMission({
   env: { sky: [0x1c1416, 0x4e2a1c, 0xb2532a], glow: 0xff6a28, glowDir: [-0.85, 0.06, 0.35], fog: 0x4c3026, fogD: 0.0017, hemi: [0xb08070, 0x2c1e1a, 0.74], sun: [0xff8c48, 0.8], sunDir: [-0.85, 0.16, 0.35], exposure: 1.12, stars: false, snow: 0.3, ash: true, snowFall: 0.5, viewDist: 420, battle: 1, flashes: 0.3, windSnd: 0.3 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
   warm(W) { brWarm(W); W.truck(false, true); W.tex(...m7SkyTex()); W.mat(mat('m7leg', { map: 'rok' }), mat('m7debris', { map: 'concrete', color: 0x9a948a, rough: 0.95 }), mat('cargoC', { color: 0xb8b49c, rough: 0.9, side: THREE.DoubleSide }), mat('ply', { color: 0x8a7a58, rough: 0.85 })); },
-  introVideo: { file: 'm7-broadcast.mp4', black: 1.2, fade: 0.05, hold: 2.2 }, // emergency broadcast, before the title card
+  cardAt: 'manual', introVideo: { file: 'm7-broadcast.mp4', black: 1.2, fade: 0.05, hold: 2.2 }, // emergency broadcast, before the title card
   bounds: [-3600, -7400, 1400, 700],
   build(S) {
-    k8Ready(); chReady(); YS.half = true; hgCity({ gate: 'burn', tower63: 'burn', sejong: 'burn' }); YS.half = false; foleyLoad(); musicLoad('combat-high.mp3');
+    k8Ready(); chReady(); YS.half = true; hgCity({ gate: 'burn', tower63: 'burn', sejong: 'burn', ruin: true }); YS.half = false; foleyLoad(); musicLoad('combat-high.mp3');
     { const SR = G.staticRoot, n = G.world.children.length, In = new THREE.Group(); G.staticRoot = In; ysBuild(); G.staticRoot = SR; ysPieces(In, G.world.children.slice(n)); } /* 용산역's front: comes down as we leave */
     brJam();
     m7Roof(); /* the station roof solid from the start: we are put down on it from the helicopter (before, it was only made solid after we were already standing there) */
@@ -350,7 +350,7 @@ defMission({
   },
   phases: [
     {
-      setup(S) { if (!S.cpGet()) { m7ShStart(S); return; } G.m7ArmOff = true; for (const v of G.m7Arm) { v.invuln = false; v.hp = 0; v.die(); } for (const v of [...G.buses, ...G.bmps]) v.o.yFn = () => 0; G.m7Sh.activate(); const p = M7.L(1, 5); S.player(p.x, p.z, M7.yawS + Math.PI); },
+      setup(S) { if (!S.cpGet()) { m7ShStart(S); return; } G.m7ArmOff = true; RU.jet.show(true); RU.shell.gone(); for (const v of G.m7Arm) { v.invuln = false; v.hp = 0; v.die(); } for (const v of [...G.buses, ...G.bmps]) v.o.yFn = () => 0; G.m7Sh.activate(); const p = M7.L(1, 5); S.player(p.x, p.z, M7.yawS + Math.PI); },
       async run(S) {
         const { L, Ls } = M7;
 
@@ -361,7 +361,7 @@ defMission({
         m7RadioNet(S, [{ id: 'r2' }, { id: 'r5' }]).next = G.time + 22;
         /* 세종대로 as a battle zone (9-4 step 6): their line up the avenue toward 광화문, 수방사's other squads on our flanks, squads coming
            in from behind the blocks, a truck after the BMP; burning wrecks, smoke, mortar rounds near the line, fire from windows */
-        S.battleZone('sejong', { L, front: -50, mortX: [-40, 12],
+        S.battleZone('sejong', { L, front: -50, mortX: [-40, 12], shellIn: true,
           enemy: { near: 18, far: G.bzFar ?? 70, activeCap: 14, killP: 0.03, nearBand: [[-38, 12, -35, -6]], farBand: [[-90, 12, -380, -50]] },
           ally: { far: 28, handoff: 22, killP: 0.2, band: [[-70, -27, 15, 75], [7, 13, 20, 60]] },
           srcBand: { enemy: [[-130, 120, -520, -60]], ally: [[-130, 120, 70, 190]] },
@@ -409,7 +409,7 @@ defMission({
     },
     {
       /* the run south down 세종대로 on the K808's hatch gun, to 숭례문 */
-      setup(S) { if (!P.ride) { const mine = G.bmps[4]; for (const k of ['lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) a.remove(); } P.ride = { obj: mine.m.root, off: [0.45, 2.05, 1.0] }; P.yaw = mine.yaw; P.pitch = -0.05; S.give('k21mg'); } },
+      setup(S) { if (RU.jet) { RU.jet.show(true); RU.shell.gone(); } if (!P.ride) { const mine = G.bmps[4]; for (const k of ['lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) a.remove(); } P.ride = { obj: mine.m.root, off: [0.45, 2.05, 1.0] }; P.yaw = mine.yaw; P.pitch = -0.05; S.give('k21mg'); } },
       async run(S) {
         const mine = G.bmps[4], SP = 15, QF = -400;
         for (const k of ['lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) a.remove(); }

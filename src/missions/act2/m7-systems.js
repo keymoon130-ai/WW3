@@ -39,15 +39,17 @@ function m7SkyTex() {
   tex.wrapS = THREE.RepeatWrapping;
   const gt = canvasTex(8, 256, (c, w, h) => { const g = c.createLinearGradient(0, h, 0, 0); g.addColorStop(0, 'rgba(255,140,50,.75)'); g.addColorStop(0.25, 'rgba(240,90,30,.45)'); g.addColorStop(0.6, 'rgba(180,50,20,.12)'); g.addColorStop(1, 'rgba(120,30,10,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); undither(c, w, h, 2); });
   const glowT = canvasTex(128, 64, (c, w, h) => { const g = c.createRadialGradient(w / 2, h, 0, w / 2, h, w / 2); g.addColorStop(0, 'rgba(255,170,70,.9)'); g.addColorStop(0.5, 'rgba(240,90,30,.4)'); g.addColorStop(1, 'rgba(200,60,20,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); });
-  m7SkyTex.tok = G.token; return (m7SkyTex.t = [tex, gt, glowT]);
+  /* the pall over the city, all round the horizon: rolling heads of black smoke, their edges lit from under */
+  const pall = canvasTex(2048, 256, (c, w, h) => { const top = (x) => 0.42 + 0.17 * Math.sin(x * TAU * 3 + 1) + 0.12 * Math.sin(x * TAU * 7 + 4) + 0.07 * Math.sin(x * TAU * 17); for (let i = 0; i < 1500; i++) { const x0 = Math.random() * w, u = Math.pow(i / 1500, 0.8), y = h * (1 - (1 - u) * (1 - top(x0 / w)) * rand(0.86, 1.02)), r = rand(16, 44) * (0.7 + 0.5 * u), lit = u * u, a = rand(0.3, 0.6); for (const x of [x0, x0 - w, x0 + w]) { if (x < -r || x > w + r) continue; const e = c.createRadialGradient(x, y - r * 0.25, r * 0.55, x, y, r); e.addColorStop(0, `rgba(${30 + lit * 60 | 0},${19 + lit * 20 | 0},${15 + lit * 6 | 0},${a})`); e.addColorStop(0.8, `rgba(${62 + lit * 90 | 0},${32 + lit * 32 | 0},${20 + lit * 8 | 0},${a * 0.4})`); e.addColorStop(1, 'rgba(110,50,26,0)'); c.fillStyle = e; c.fillRect(x - r, y - r, r * 2, r * 2); } } });
+  pall.wrapS = THREE.RepeatWrapping; m7SkyTex.tok = G.token; return (m7SkyTex.t = [tex, gt, glowT, pall]);
 }
 function m7Sky() {
-  if (G.m7sky) return; G.m7sky = true; const [tex, gt, glowT] = m7SkyTex();
+  if (G.m7sky) return; G.m7sky = true; const [tex, gt, glowT, pallT] = m7SkyTex();
   const dome = new THREE.Mesh(new THREE.SphereGeometry(2600, 48, 20, 0, TAU, 0, Math.PI * 0.52), new THREE.MeshBasicMaterial({ map: tex, depthWrite: false, fog: false, side: THREE.BackSide }));
   dome.renderOrder = -9; G.world.add(dome);
   const band = new THREE.Mesh(new THREE.CylinderGeometry(2350, 2350, 300, 64, 1, true), new THREE.MeshBasicMaterial({ map: gt, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide, blending: THREE.AdditiveBlending }));
-  band.renderOrder = -8; G.world.add(band);
-  G.updaters.push((dt) => { dome.position.set(camera.position.x, 0, camera.position.z); dome.rotation.y += dt * 0.0025; band.position.set(camera.position.x, 70, camera.position.z); band.material.opacity = 0.9 + 0.1 * Math.sin(G.time * 1.7); });
+  band.renderOrder = -8; G.world.add(band); const pall = new THREE.Mesh(new THREE.CylinderGeometry(2200, 2200, 620, 64, 1, true), new THREE.MeshBasicMaterial({ map: pallT, transparent: true, depthWrite: false, fog: false, side: THREE.BackSide })); pall.renderOrder = -7; G.world.add(pall);
+  G.updaters.push((dt) => { dome.position.set(camera.position.x, 0, camera.position.z); dome.rotation.y += dt * 0.0025; pall.position.set(camera.position.x, 262, camera.position.z); pall.rotation.y -= dt * 0.0012; band.position.set(camera.position.x, 70, camera.position.z); band.material.opacity = 0.9 + 0.1 * Math.sin(G.time * 1.7); });
   // plumes a kilometre and more high over the burning districts, their feet glowing
   for (let k = 0; k < 8; k++) { const q = rand(-300, M7.q0 + 200), d = pick([-1, 1]) * rand(950, 1800), p = hgPath(q, d);
     hgSmokeCol(v3(p.x, 0, p.z), { h: rand(1300, 1700), r: rand(120, 175), period: rand(70, 100), drift: [0.12, -0.08], color: new THREE.Color(0x3c2418), op: 0.85, fog: false });
@@ -58,7 +60,9 @@ function m7War(S) {
   m7Sky();
   const tall = G.colliders.filter((c) => c.max.y > 18 && (c.max.x - c.min.x) > 10 && (c.max.z - c.min.z) > 10);
   for (let i = 0; i < 150 && tall.length; i++) { const c = pick(tall), p = v3((c.min.x + c.max.x) / 2 + rand(-4, 4), c.max.y, (c.min.z + c.max.z) / 2 + rand(-4, 4)); if (Math.random() < 0.7) addEmitter(p, 'fire', rand(1.1, 2.2), 12); addEmitter(p.clone().add(v3(0, 2, 0)), 'smoke', rand(2.2, 3.6), 2); }
-  for (let i = 0; i < 24 && tall.length; i++) { const c = pick(tall); hgSmokeCol(v3((c.min.x + c.max.x) / 2, c.max.y, (c.min.z + c.max.z) / 2), { h: rand(280, 560), r: rand(24, 42), period: rand(30, 46), drift: [0.42, -0.24], color: new THREE.Color(0x24180f), op: 0.85, fog: true }); }
+  /* the pillars over the way we go: always the same towers, one every 150 m or so on either hand, near ones and some behind them (D7: thrown at random over the whole city they were seldom in sight) */
+  const way = []; fixedDice('m7smoke', () => { for (let q = -260, k = 0; q < M7.q0 + 420; q += 145, k++) { const e = (k % 2 ? 1 : -1) * (k % 3 === 2 ? rand(260, 430) : rand(75, 190)), g = hgPath(q + rand(-30, 30), e); let b = null, bd = 90; for (const c of tall) { const d = Math.hypot((c.min.x + c.max.x) / 2 - g.x, (c.min.z + c.max.z) / 2 - g.z); if (d < bd && !way.includes(c)) { bd = d; b = c; } } if (b) way.push(b); } });
+  for (const c of way) { hgSmokeCol(v3((c.min.x + c.max.x) / 2, c.max.y, (c.min.z + c.max.z) / 2), { h: rand(330, 640), r: rand(30, 52), period: rand(34, 50), drift: [0.42, -0.24], color: new THREE.Color(0x24180f), op: 0.9, fog: true }); }
   const far = (r0, r1) => { const a = rand(0, TAU), r = rand(r0, r1); return v3(P.pos.x + Math.sin(a) * r, 0, P.pos.z + Math.cos(a) * r); };
   const blast = (p, size) => { p.y = G.groundAt(p.x, p.z) + 0.5; explode(p, { noPlayer: true, size, dmg: 0, vdmg: 0, radius: 1 }); if (p.distanceTo(P.pos) > 120 || Math.random() < 0.3) addEmitter(p.clone().add(v3(0, 2, 0)), 'smoke', rand(1.8, 3), 1.5, 16); };
   // flight corridors: each its own heading and height band, never reused back to back, so formations never cross each other
@@ -91,7 +95,7 @@ function m7War(S) {
     if ((tTr -= dt) <= 0) { tTr = rand(13, 18); transport(); }
     if ((tAA -= dt) <= 0) { tAA = rand(0.5, 1.3); const g = far(300, 900), top = g.clone().add(v3(rand(-200, 200), rand(380, 700), rand(-200, 200))); g.y = G.groundAt(g.x, g.z) + 2; for (let i = 0; i < 4; i++) setGameTimeout(() => tracer(g.clone(), top.clone().add(v3(rand(-20, 20), rand(-20, 20), rand(-20, 20))), [1, 0.55, 0.25], 520), i * 0.09); }
     if ((tBoom -= dt) <= 0) { tBoom = rand(1.2, 3.2); blast(far(220, 900), rand(3, 5)); }
-    if (W.fight && (tShell -= dt) <= 0) { tShell = rand(2, 4.5); const p = far(26, 75); SFX.whistle(p); setGameTimeout(() => { blast(p, rand(2.5, 3.6)); if (p.distanceTo(P.pos) < 45) G.shake += 0.25; }, 1.1); }
+    if (W.fight && (tShell -= dt) <= 0) { tShell = rand(2, 4.5); const p = far(26, 75); p.y = G.groundAt(p.x, p.z) + 0.5; shellIn(p, () => { blast(p, rand(2.5, 3.6)); if (p.distanceTo(P.pos) < 45) G.shake += 0.25; }); }
     // paratroopers: out of the ramp at the transport's speed, a second of fall, the canopy opens, a drift down; on the ground they shed it and form up
     for (let i = paras.length - 1; i >= 0; i--) { const q = paras[i], g = q.g; q.t += dt; q.v.multiplyScalar(Math.exp(-dt * 1.8)); const wind = v3(1.6, 0, 0.4);
       const vy = q.t < 1.3 ? -9.8 * q.t : q.crate ? -7.2 : -5.6; g.position.x += (q.v.x + wind.x) * dt; g.position.z += (q.v.z + wind.z) * dt; g.position.y += vy * dt;

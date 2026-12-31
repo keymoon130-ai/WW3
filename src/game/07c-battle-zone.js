@@ -195,6 +195,7 @@ function bzDressTick(h, dt) { if (truceOn()) return;
   if (G.time > h.mortT) { h.mortT = G.time + rand(5, 11) / I;
     for (let k = 0; k < 6; k++) { const p = bzW(h, rand(...(h.o.mortX || [-40, 20])), rand(-25, 15)); p.y = G.groundAt(p.x, p.z); if (p.distanceTo(P.pos) < 28 || bzAvoid(h, p)) continue;
       if (Object.values((G.S && G.S.sq) || {}).some((a) => a && a.alive && a.pos.distanceTo(p) < 8)) continue;
+      if (h.o.shellIn) { shellIn(p, () => explode(p, { noPlayer: true, dmg: 0, vdmg: 0, radius: 3, size: 1.8 })); break; }
       if (p.distanceTo(camera.position) < 160) SFX.incoming(p, 1.1); setGameTimeout(() => { explode(p, { noPlayer: true, dmg: 0, vdmg: 0, radius: 3, size: 1.5 }); }, 1.15); break; } }
   if (G.time > h.winT && h.windows.length) { h.winT = G.time + rand(0.7, 1.8) / I; const w = pick(h.windows); if (w.distanceTo(camera.position) < 520) { const tgt = bzAim(h, 'enemy', true), n = randi(3, 6);
     for (let k = 0; k < n; k++) setGameTimeout(() => { const to = tgt === 'player' ? v3(P.pos.x + rand(-7, 7), P.pos.y + rand(0.5, 4), P.pos.z + rand(-7, 7)) : v3(tgt[0] + rand(-3, 3), tgt[1] + rand(0, 2), tgt[2] + rand(-3, 3));

@@ -1,6 +1,6 @@
 /* ---------- the whole city as one build, shared by the sample and the two Seoul missions ---------- */
 function hgCity(o = {}) {
-  G.groundAt = hgGround; G.waterY = HG.water;
+  G.groundAt = hgGround; G.waterY = HG.water; RU.on = !!o.ruin;
   /* 2026-12-23 (user): one Seoul, not a new one each time. Each part has its own dice, so leaving a part out does not shift the others */
   const f = fixedDice; f('river', hgRiver); f('yeouido', hgYeouido); f('bridge', hgBridge); f('avenue', hgAvenue); f('blocks', hgBlocks); RD.keep = true; f('yongsan', hgYongsan); RD.keep = false; f('route', hgRoute); RD.cut = []; f('noryangjin', hgNoryangjin); RD.keep = true; /* landmarks stand where they stand */ f('station', hgSeoulStation); f('gate', () => hgSungnyemun(o.gate)); f('cityhall', hgCityHall); f('gwanghwamun', hgGwanghwamun);
   f('sejong', () => hgSejongHall(o.sejong || 'intact')); f('63', () => hg63(o.tower63 || 'charred'));

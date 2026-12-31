@@ -214,6 +214,7 @@ world/seoul/10-sejong-hall.js
 world/seoul/11-yeouido-towers.js
 world/seoul/12-gwanghwamun-station.js
 world/seoul/13-plaza-war.js
+world/seoul/13b-ruin.js
 world/seoul/14-roads-data.js
 world/seoul/14b-roads.js
 world/seoul/14c-fabric.js
