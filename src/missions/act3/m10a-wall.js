@@ -79,22 +79,10 @@ function wlBuild() { fixedDice('wall', () => {
   G.wl.in = wlPanel(WL.in); G.wl.in.cols = [addCollider(-GI.wall - 0.2, 0, WL.in - 11, -GI.wall + 0.2, 4.6, WL.in + 11)]; G.wl.out = wlPanel(WL.out); G.wl.out.cols = []; wlTear(null, WL.out, G.wl.out, true);
   /* surface mines, a belt of them across all lanes */
   WL.mines = []; { const g = new THREE.CylinderGeometry(0.17, 0.19, 0.1, 14), p = new THREE.CylinderGeometry(0.08, 0.08, 0.04, 10), a = mat('wlmine', { color: 0x5a5a3c, rough: 0.7 }), L = []; for (let r = 0; r < 4; r++) for (let i = 0; i < 11; i++) { const x = -15 + i * 3 + (r % 2) * 1.4 + rand(-0.4, 0.4), z = -662 - r * 8 + rand(-1.4, 1.4); if (Math.abs(x) < 1) continue; const m = new THREE.Mesh(g, a); m.position.set(x, 0.05, z); G.world.add(m); const q = new THREE.Mesh(p, a); q.position.y = 0.06; m.add(q); WL.mines.push({ m, x, z }); } void L; }
-}); wlSeoul(); }
+}); }
 /* a camouflage net: strips of cloth tied into a mesh, holes between them */
 function wlNet() { return MATS.wlnet || (MATS.wlnet = (() => { const t = canvasTex(1024, 1024, (g, W, H) => { const R = fixedDiceRnd('wlnet'); g.clearRect(0, 0, W, H); g.strokeStyle = '#3c4030'; g.lineWidth = 3; for (let i = 0; i <= 26; i++) { g.beginPath(); g.moveTo(i * W / 26, 0); g.lineTo(i * W / 26, H); g.moveTo(0, i * H / 26); g.lineTo(W, i * H / 26); g.stroke(); } const C = ['#4d5535', '#5f6540', '#3a4028', '#6b6444', '#4a4a30']; for (let i = 0; i < 900; i++) { const x = R() * W, y = R() * H, a = R() * 6.3, l = 26 + R() * 50; g.strokeStyle = C[R() * 5 | 0]; g.lineWidth = 9 + R() * 13; g.lineCap = 'round'; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + Math.cos(a) * l, y + Math.sin(a) * l, x + Math.cos(a + 0.8) * l * 1.3, y + Math.sin(a + 0.8) * l * 1.3); g.stroke(); } }); const m = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.5, roughness: 1, side: THREE.DoubleSide }); m.userData.hgDone = true; return m; })()); }
 function wlPit(x, z, r) { const m = mat('wlpit', { color: 0x17150f, rough: 1, transparent: true, opacity: 0.86, map: 'dirt' }), g = new THREE.CircleGeometry(r, 18), p = g.attributes.position; for (let i = 1; i < p.count; i++) { const k = rand(0.8, 1.15); p.setXY(i, p.getX(i) * k, p.getY(i) * k); } g.rotateX(-Math.PI / 2); addMesh(g, m, x, 0.07, z, { cast: false }); const c = mat('wlslab', { color: 0x4a4a48, rough: 0.95 }); for (let i = 0; i < 11; i++) { const a = i / 11 * TAU + rand(-0.2, 0.2), q = r * rand(0.86, 1.12); addMesh(boxGeo(rand(0.5, 1.2), rand(0.12, 0.24), rand(0.4, 0.9)), c, x + Math.cos(a) * q, 0.12, z + Math.sin(a) * q, { rot: [rand(-0.35, 0.35), a, rand(-0.35, 0.35)] }); } }
-/* 서울, dead ahead down the road as it is on the map: 남산 and its tower with the city's towers in front of it, laid in the haze, hidden until we are past the interchange */
-function wlSeoul() {
-  const t = canvasTex(2048, 512, (g, W, H) => { g.clearRect(0, 0, W, H); const r = fixedDiceRnd('wlseoul'), base = H - 6, tower = (x, w, h, c) => { g.fillStyle = c; g.fillRect(x, base - h, w, h); for (let i = 0; i < h / 7; i++) for (let j = 1; j < w / 5; j++) if (r() < 0.05) { g.fillStyle = 'rgba(255,196,120,0.55)'; g.fillRect(x + j * 5 - 2, base - h + 4 + i * 7, 2, 3); } };
-    { const q = g.createLinearGradient(0, base - 230, 0, base); q.addColorStop(0, 'rgba(255,190,120,0)'); q.addColorStop(1, 'rgba(255,184,116,0.75)'); g.fillStyle = q; g.fillRect(0, base - 230, W, 230); } g.fillStyle = 'rgba(66,50,52,0.96)'; g.beginPath(); g.moveTo(0, base); for (let x = 0; x <= W; x += 8) g.lineTo(x, base - 40 - 26 * Math.sin(x * 0.004 + 1) - 12 * Math.sin(x * 0.013) - 96 * Math.exp(-(((x - 1100) / 190) ** 2))); g.lineTo(W, base); g.fill(); /* 북악 and 남산 */
-    g.fillStyle = 'rgba(44,34,38,0.98)'; const nx = 1104, ny = base - 172; g.fillRect(nx - 5, ny - 70, 10, 80); g.fillRect(nx - 17, ny - 84, 34, 9); g.fillRect(nx - 21, ny - 97, 42, 11); g.fillRect(nx - 14, ny - 108, 28, 11); g.fillRect(nx - 3, ny - 150, 6, 44); g.fillRect(nx - 1.5, ny - 190, 3, 42);
-    for (let i = 0; i < 150; i++) { const x = r() * W, w = 10 + r() * 26, h = 22 + r() * 58 + 40 * Math.exp(-(((x - 700) / 260) ** 2)); tower(x, w, h, `rgba(${46 + r() * 16 | 0},${36 + r() * 12 | 0},${38 + r() * 12 | 0},0.98)`); }
-    tower(560, 34, 168, 'rgba(40,32,36,0.99)'); tower(600, 30, 132, 'rgba(42,34,38,0.99)'); tower(652, 32, 146, 'rgba(40,32,36,0.99)'); tower(500, 34, 150, 'rgba(120,80,38,0.99)');
-    for (const [x, w] of [[300, 60], [820, 80], [1420, 70], [1700, 110]]) { const q = g.createLinearGradient(0, base, 0, base - 380); q.addColorStop(0, 'rgba(42,34,34,0.75)'); q.addColorStop(1, 'rgba(60,50,50,0)'); g.fillStyle = q; g.beginPath(); g.moveTo(x - 6, base - 30); g.bezierCurveTo(x, base - 160, x + w * 0.4, base - 240, x + w, base - 390); g.lineTo(x + w * 2, base - 370); g.bezierCurveTo(x + w * 1.1, base - 230, x + 30, base - 150, x + 14, base - 30); g.fill(); g.fillStyle = 'rgba(255,140,60,0.75)'; g.fillRect(x - 5, base - 40, 18, 12); } });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2300, 575), new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: 0, fog: false, depthWrite: false })); m.scale.setScalar(1.75); m.position.set(-138, 520, -2850); m.visible = false; m.renderOrder = -1; G.world.add(m); G.wlSeoul = m;
-}
-/* the haze over the road opens: the city stands in it for a while, and closes again as the blocks come up on both sides */
-function wlReveal(S, me) { const m = G.wlSeoul; if (!m) return; m.visible = true; S.every(0.033, () => { const k = smooth(clamp((me.s - 1096) / 46, 0, 1)) * (1 - smooth(clamp((me.s - 1330) / 80, 0, 1))); m.material.opacity = k; m.position.z = -me.s - 1500; if (me.s > 1420) { m.visible = false; return true; } }); }
 /* ---------------- their column ---------------- */
 function wlColumn(S) {
   const W = G.wl; if (W.col) return W.col; const L = []; [[830, 5, 'tank'], [856, 10.6, 'tank'], [884, 5, 'bmp'], [908, 10.6, 'bmp'], [936, 5, 'tank'], [962, 10.6, 'truck'], [986, 5, 'bmp'], [1012, 10.6, 'truck'], [1036, 5, 'tank'], [1060, 10.6, 'bmp']].forEach(([s, x, t], i) => { const s0 = s + 255, v = new Vehicle(t, x, -s0, { team: 'enemy', armed: false, invuln: true, speed: 0, yaw: Math.PI, hp: 9000, canvas: i % 2 === 0 }); v.unoverlap = v.unwall = () => {}; v.path = null; v.o.noDetour = true; L.push({ v, s: s0, to: s, x, sp: 15 + rand(-0.4, 0.4), ph: rand(0, 6) }); });
@@ -132,8 +120,8 @@ async function wlRun(S) { cpSun();
   /* the observers */
   const O = W.O = [enemy(-19.9, -784.2, { tag: 'obs', hold: true, view: 26, yaw: Math.PI, kind: 'rifle' }), enemy(-23.6, -782.4, { tag: 'obs', hold: true, view: 26, yaw: Math.PI, crouch: true }), enemy(-22.2, -774.2, { tag: 'obs', hold: true, view: 40, yaw: Math.PI, kind: 'heavy', crouch: true })]; W.dev = wlTripod(-19.55, -783.2);
   S.obj('뚫린 방음벽 뒤로 들어가라', v3(-19.6, 1.2, WL.in)); G.objPos = v3(-19.6, 1.2, WL.in);
-  S.sayBg('박도현 중위', '벽 뒤로! 벽을 끼고 돌아서 저놈들 옆구리로 간다!', { dur: 2.6 });
-  const lead = S.lead('park', [[-15.4, WL.in - 0.2, { run: true }], [-20.4, WL.in - 0.4, { run: true }], [-22.8, -622, { run: true }], [-23.4, -634, { fight: 'w1', leave: 1, fightMax: 9 }], [-22.4, -648, { run: true }], [-23.6, -661, { fight: 'w2', leave: 1, fightMax: 10, say: ['리선우 병장', '기관총! 블록 뒤입니다!'], bg: true }], [-21.6, -674, { run: true }], [-22.9, -690, { run: true }], [-23.4, -700, { run: true }], [-22.4, -717, { fight: 'w3', leave: 2, fightMax: 11 }], [-21.8, -731, { run: true }], [-23, -746, { fight: 'w3', leave: 0, fightMax: 8 }], [-22.2, -758, { run: true }], [-23.4, -768, { fight: 'obs', leave: 0, fightMax: 10 }]], { follow: ['han', 'lee', 'yoon'], label: '박도현 중위를 따라 방음벽 뒤로 전진하라', waitDist: 26 });
+  S.sayBg('박도현 중위', '벽 뒤로! 벽 따라가면서 관측병부터 찾는다!', { dur: 2.6 });
+  const lead = S.lead('park', [[-15.4, WL.in - 0.2, { run: true }], [-20.4, WL.in - 0.4, { run: true }], [-22.8, -622, { run: true }], [-23.4, -634, { fight: 'w1', leave: 1, fightMax: 9 }], [-22.4, -648, { run: true }], [-23.6, -661, { fight: 'w2', leave: 1, fightMax: 10, say: ['리선우 병장', '기관총! 블록 뒤입니다!'], bg: true }], [-21.6, -674, { run: true }], [-22.9, -690, { run: true }], [-23.4, -700, { run: true }], [-22.4, -717, { fight: 'w3', leave: 2, fightMax: 11 }], [-21.8, -731, { run: true }], [-23, -746, { fight: 'w3', leave: 0, fightMax: 8 }], [-22.2, -758, { run: true }], [-23.4, -768, { fight: 'obs', leave: 0, fightMax: 10 }]], { follow: ['han', 'lee', 'yoon'], label: '방음벽 뒤의 관측병을 찾아 제거하라', waitDist: 26 });
   S.until(() => P.pos.z < -640).then(() => S.sayBg('윤성호 중사', '포탄이 대열만 따라갑니다. 이 근처에서 보고 있습니다.', { dur: 2.4 }));
   /* under the leaning bays: their tank is just the other side of the wall */
   S.until(() => P.pos.z < -697).then(() => { if (W.t90.alive) { wlT90Shoot(S, v3(4, 0.3, -640), (p) => cpBurst(p, 0.8)); S.later(0.85, () => { G.shake = Math.max(G.shake, 1.1); for (let i = 0; i < 26; i++) particle({ x: P.pos.x + rand(-2, 2), y: 2.7, z: P.pos.z + rand(-4, 3), vy: rand(-1.4, -0.3), life: rand(1, 2.4), size: rand(0.03, 0.12), size1: 0.4, alpha: 0.5, color: [0.5, 0.46, 0.4], grav: 3 }); }); } });
@@ -147,28 +135,29 @@ function wlTripod(x, z) { const g = new THREE.Group(), k = mat('wltri', { color:
 /* ---------------- 4. their guns on their own column ---------------- */
 async function wlStrike(S, tk) {
   const W = G.wl, A = S.sq, L = wlColumn(S); W.t90 = W.t90 || wlT90(S);
-  S.sayBg('리선우 병장', '적 기갑입니다! 대로를 꽉 채우고 옵니다!', { dur: 2 });
-  await S.use(v3(-19.55, G.groundAt(-19.5, -783.2) + 1.2, -783.2), '관측병의 표적지시기 떼어 내기', 2.6); W.dev.visible = false; SFX.metal(P.pos.clone()); S.give('desig');
+  /* what stops us first, then what to do about it, then where the thing is (user, 2026-12-31) */
+  S.obj('관측병의 표적지시기를 집어라'); let got = false; (async () => { await S.sayBg('리선우 병장', '적 기갑입니다! 대로를 꽉 채우고 옵니다!', { dur: 1.8 }); if (got) return; await S.wait(0.3); await S.say('박도현 중위', '쏘지 마! 소총으로는 안 뚫린다!', { dur: 1.6 }); if (!got) await S.say('박도현 중위', '서한준! 지시기 잡고 전차에 조준해!', { dur: 2 }); await S.wait(7); if (!got) S.sayBg('박도현 중위', '관측병 옆에 있다! 집어!', { dur: 1.6 }); })().catch(() => {});
+  await S.use(v3(-19.55, G.groundAt(-19.5, -783.2) + 1.2, -783.2), '관측병의 표적지시기 떼어 내기', 2.6); got = true; W.dev.visible = false; SFX.metal(P.pos.clone()); S.give('desig'); wlPlough(S);
   for (const [k, x, z] of [['park', -21.6, -786.6], ['han', -19.6, -778.4], ['lee', -20.8, -775.6], ['yoon', -23.2, -783.4]]) { const a = A[k]; if (!a || !a.alive) continue; a.follow = null; S.route(a, [[x, z, { run: true }]]).then(() => { a.hold = true; a.wantCrouch = true; a.faceYaw = -0.4; }); }
   S.sayBg('박도현 중위', '놈들 포대는 아직 그게 제 편인 줄 안다. 서한준, 전차부터 비춰!', { dur: 3 });
   let marks = 0, last = -9; G.strikeMode = 'arty'; const dl = L[0].v; const mk = S.every(0.15, () => { const v = [W.t90, ...L.map((c) => c.v)].filter((q) => q && q.alive && q !== W.t90)[0]; G.objPos = v ? v.pos.clone().add(v3(0, 2.6, 0)) : null; }); void dl;
   S.obj('적의 표적지시기로 적 기갑 행렬을 비춰라 (우클릭 조준 · 좌클릭 지시)');
-  G.desigHook = (at) => { marks++; last = G.time; G.navalCd = G.time + 4.2; SFX.radio(); G.navalMark = { pos: at.clone(), t: G.time + 2.6 }; wlFireMission(S, at); if (marks === 1) S.later(2.3, () => S.sayBg('한지운 하사', '맞았다! 지들끼리 때린다!', { dur: 1.8 })); return true; };
+  G.desigHook = (at) => { marks++; last = G.time; G.navalCd = G.time + 4.2; SFX.radio(); G.navalMark = { pos: at.clone(), t: G.time + 2.6 }; wlFireMission(S, at); if (marks === 1) S.later(2.3, () => S.sayBg('한지운 하사', '맞았다! 뒤에 더 온다!', { dur: 1.8 })); return true; };
   { const t0 = G.time; let said = 0; await S.until(() => { const n = L.filter((c) => c.v.alive).length; if (!said && !marks && G.time - t0 > 12) { said = 1; S.sayBg('박도현 중위', '서한준! 저 전차들 비춰!', { dur: 1.6 }); } return (marks >= 3 && G.time - last > 2.5) || n <= 4 && G.time - last > 2.5 || G.time - t0 > 48; }); }
   G.desigHook = () => true; G.navalCd = G.time + 99; S.stop(mk); G.objPos = null;
   /* and then the whole battery, from the near end of the column to the far one */
-  S.obj(''); S.sayBg('윤성호 중사', '포대 전체가 쏩니다! 엎드리십시오!', { dur: 1.8 }); await S.wait(0.7); S.take('desig');
-  { const rest = [W.t90, ...L.map((c) => c.v)].filter((v) => v && v.alive), N = 16; for (let i = 0; i < N; i++) { const v = i < rest.length ? rest[i] : null, x = v ? v.pos.x : pick([3, 7.5, 12, -6]) + rand(-1.5, 1.5), z = v ? v.pos.z : -828 - i * 15; S.later(i * 0.24, () => cpShellIn(S, x, z, { t: 2.0, side: 0.7, k: 1.4, loud: 1.3, hit: (p) => { cpBurst(p, 1.4); if (v) wlBlow(v, true); } })); } for (const a of W.men || []) if (a.alive) S.later(rand(2, 3), () => a.alive && a.hurt(9999, null)); await S.wait(N * 0.24 + 2.6); }
+  S.obj(''); S.sayBg('윤성호 중사', '포대 전체가 쏩니다! 엎드리십시오!', { dur: 1.8 }); await S.wait(0.7); S.take('desig'); S.later(2.3, () => { W.go = true; });
+  { const rest = [W.t90, ...L.map((c) => c.v)].filter((v) => v && v.alive), N = 16; for (let i = 0; i < N; i++) { const v = i < rest.length ? rest[i] : null, x = v ? v.pos.x : pick([3, 7.5, 12, -6]) + rand(-1.5, 1.5), z = v ? v.pos.z : -828 - i * 15; S.later(i * 0.24, () => cpShellIn(S, x, z, { t: 2.0, side: 0.7, k: 1.4, loud: 1.3, hit: (p) => { cpBurst(p, 1.4); if (v) wlBlow(v, true); } })); } for (const a of W.men || []) if (a.alive) S.later(rand(2, 3), () => a.alive && a.hurt(9999, null)); await S.wait(N * 0.24 + 1.6); }
   for (const c of L) if (c.v.alive) wlBlow(c.v, true); S.stop(tk); await wlBreach(S);
 }
 /* ---------------- 5. the engineers' tank ---------------- */
-async function wlBreach(S) {
-  const W = G.wl, A = S.sq, me = G.cpMine, grid = G.cpGrid, K = grid.find((c) => c.v.m.plough), V = K.v, m = V.m; for (const c of grid) c.mute = true; G.cpFly = null;
-  S.radio('박도현 중위', '공병 전차, 앞으로! 길 열어!', { dur: 1.9 }); S.obj('공병 전차가 길을 여는 동안 남은 적을 막아라'); K.free = true; K.want = 7; K.acc = 2.4;
+/* it sets off while we are still at the designator, waits short of the wall until their tank in the gap is burning, and is through by the time the last of the column goes up */
+function wlPlough(S) {
+  const W = G.wl, A = S.sq, me = G.cpMine, grid = G.cpGrid, K = grid.find((c) => c.v.m.plough), V = K.v, m = V.m; void A; void me; K.mute = true; S.later(6, () => S.radio('박도현 중위', '공병 전차, 앞으로! 길 열어!', { dur: 1.9 })); K.free = true; K.want = 9; K.acc = 3;
   /* what is left of them on the road ahead: men out of the burning lorries, among the wrecks */
   for (const [x, z] of [[1.4, -838], [7.6, -852], [2.2, -866], [13.6, -846], [8, -872], [-14.6, -842], [-13.8, -858]]) { const a = enemy(x, z, { tag: 'left', view: 120, hold: true, yaw: Math.PI, acc: 0.7, crouch: Math.random() < 0.5 }); a.home = a.pos.clone(); }
   /* the plough goes down short of the belt; mines go off under it, one after another, the hull heaving */
-  const plough = S.every(0.033, () => { const nose = K.s + 5.4; if (K.s > 612 && K.s < 650) K.file = -9.2; else if (K.s >= 645) K.file = WL.seam; if (K.s > 636) { K.pl = Math.min(1, (K.pl || 0) + 0.02); m.set(smooth(K.pl)); K.want = K.s > 704 ? 6.5 : K.s > 688 ? 3.6 : 4.4; }
+  const plough = S.every(0.033, () => { const nose = K.s + 5.4; if (K.s > 560 && K.s < 664) { K.file = -8.6; K.quick = true; } else if (K.s >= 664) K.file = WL.seam; if (K.s > 636) { K.pl = Math.min(1, (K.pl || 0) + 0.02); m.set(smooth(K.pl)); K.want = K.s > 704 ? 8 : K.s > 688.5 ? (W.go ? 6.5 : 0) : 6; K.brk = 6; } else K.want = 9;
     if (K.pl > 0.3 && K.sp > 0.5 && nose < 712) for (let i = 0; i < 3; i++) particle({ x: V.pos.x + pick([-1, 1]) * rand(1.4, 2.3), y: 0.3, z: V.pos.z - rand(3.5, 5.4), vx: rand(-3, 3), vy: rand(0.5, 2.5), vz: rand(-1, 1), life: rand(0.8, 1.8), size: 0.5, size1: 2, alpha: 0.35, color: [0.42, 0.38, 0.32], drag: 1.5 });
     for (const q of WL.mines) if (!q.gone && nose > -q.z && Math.abs(q.x - V.pos.x) < 2.6) { q.gone = true; q.m.visible = false; const p = v3(q.x, 0.4, q.z); cpBurst(p, 0.9); K.jolt = 1; }
     K.jolt = Math.max(0, (K.jolt || 0) - 0.05); m.root.rotation.x = -0.05 * K.jolt * Math.sin(K.jolt * 9);
@@ -177,8 +166,11 @@ async function wlBreach(S) {
     if (k > (W.dk || 0)) { W.dk = k; for (const d of W.doors) d.h.rotation.y = d.sg * 1.28 * Math.sin(k * Math.PI / 2); if (Math.random() < 0.3) SFX.metal(v3(WL.seam + rand(-3, 3), 1.5, WL.box - 2)); for (let i = 0; i < 2; i++) { const d = pick(W.doors), a = d.h.rotation.y, p = v3(d.px + d.sg * Math.cos(a) * 5.8, 0.15, WL.box - Math.abs(Math.sin(a)) * 5.8); particle({ add: true, x: p.x, y: p.y, z: p.z, vx: rand(-3, 3), vy: rand(1, 4), vz: rand(-4, 1), life: 0.35, size: 0.09, color: [1, 0.75, 0.35], grav: 9 }); } }
     if (W.dk >= 1 && !W.dn) { W.dn = true; for (const d of W.doors) { const x = d.px + d.sg * 0.9; addCollider(x - 1.4, 0, WL.box - 6.2, x + 1.4, 2.6, WL.box + 1.2); } }
     if (K.s > 776) K.file = 5.2; /* on, and over to the right of the way to make room for the carriers */ if (K.s > 748) { K.pl = Math.max(0, K.pl - 0.03); m.set(smooth(K.pl)); } if (K.s > 812) { K.want = 0; if (K.sp < 0.05) return true; } });
-  await S.until(() => K.s > 652); S.sayBg('한지운 하사', '지뢰 밟고도 갑니다!', { dur: 1.6 }); await S.until(() => W.dn); S.sayBg('박도현 중위', '열렸다! 차 온다, 뛰어!', { dur: 1.8 });
-  for (const a of W.men) if (a.alive) a.hurt(9999, null); void plough;
+  void plough;
+}
+async function wlBreach(S) {
+  const W = G.wl; for (const c of G.cpGrid) c.mute = true; G.cpFly = null; W.go = true; S.obj('뚫린 길로 달려라'); await S.until(() => W.dn); S.sayBg('박도현 중위', '열렸다! 차 온다, 뛰어!', { dur: 1.8 });
+  for (const a of W.men) if (a.alive) a.hurt(9999, null);
   await wlRemount(S);
 }
 /* our carrier comes through the breach and past the hole in the wall with its ramp down, slowing but not stopping */

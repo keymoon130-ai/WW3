@@ -98,7 +98,7 @@ async function cpRide(S) { cpSun();
   $('fade').style.opacity = 1; await S.black(['2032년 3월 20일', '경인고속도로 · 서울 방향'], 2.6); S.fade(0, 1.2); S.missionCard(4.6);
   S.obj('경인고속도로를 돌파하라'); G.hitMul = 0.3; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2.5) P.hp = Math.min(100, P.hp + 5); });
   for (let i = 0; i < 2; i++) S.later(2.5 + i * 0.9, () => airPass('cobra', [-28 + i * 56, 30 + i * 6, 190], [-30 + i * 60, 34 + i * 6, -1000], { speed: 38 }));
-  S.later(1.4, () => S.radio('박도현 중위', '전 차량, 속도 늦추지 마라! 서울까지 안 선다!', { dur: 2.4 }));
+  S.later(1.4, () => S.radio('박도현 중위', '오늘 내에 서울에 닿는다. 알겠나?', { dur: 2.4 })); S.later(7.5, () => S.radio('2중대', '선두가 지뢰에 걸렸다! 뒤로 못 뺀다! 포가 계속 따라온다!', { dur: 3 }));
   const amb = ambushRun(S, mine.v, [{ x: -14.6, z: -212, n: 4, w: 1.4 }, { x: 14.8, z: -300, n: 5, w: 1.0 }, { x: 8, z: -380, y: 7.8, n: 6, w: 10 }, { x: -14.6, z: -462, n: 5, w: 1.4 }, { x: 14.6, z: -520, n: 4, w: 1.2 }]);
   S.hint('K808 해치 기관총 · 매복조를 하나라도 쓰러뜨리면 뒤 차량이 나머지를 처리해요', 6);
   /* what the tanks shoot at: the carriers first, then the men behind cover, then places off the road where somebody is firing from */
@@ -109,7 +109,7 @@ async function cpRide(S) { cpSun();
   const shell = (x, z, o) => { const T = (o && o.t) || 2.4, ok = all.every((c) => { const p = cpAt(c.s + c.sp * T, c.file); return Math.hypot(p.x - x, p.z - z) > 11; }); if (ok) cpShellIn(S, x, z, o); return ok; };
   let nx = G.time + 3; const guns = S.every(0.1, () => { if (mine.held) return true; if (G.time < nx) return; const a = clamp((mine.s - 90) / 420, 0, 1), w = lerp(74, 15, a), sd = pick([-1, 1]); nx = G.time + lerp(2.6, 1.05, a) * rand(0.8, 1.2); for (let i = 0; i < 4; i++) if (shell(clamp(sd * (w + rand(-6, 8)) + (a > 0.7 ? rand(-9, 9) : 0), -90, 90), -(mine.s + mine.sp * 2.4 + rand(26, 92)), { k: lerp(0.8, 1.1, a) })) break; });
   S.until(() => lead.s > 224).then(() => S.radio('박도현 중위', '앞 막혔다! 반대 차로로 넘어가!', { dur: 1.9 }));
-  S.until(() => mine.s > 318).then(() => S.sayBg('한지운 하사', '포탄이 점점 붙습니다!', { dur: 1.6 })); S.until(() => mine.s > 372).then(() => S.sayBg('윤성호 중사', '누가 보면서 고쳐 쏘는 겁니다! 어디 관측병이 있습니다!', { dur: 2.6 }));
+  S.until(() => mine.s > 318).then(() => S.sayBg('한지운 하사', '포탄이 점점 붙습니다!', { dur: 1.6 })); S.until(() => mine.s > 372).then(() => S.sayBg('윤성호 중사', '또 옵니다! 우리만 따라옵니다!', { dur: 1.8 }));
   S.until(() => lead.s > 410).then(() => S.radio('박도현 중위', '다시 왼쪽! 왼쪽으로 붙어!', { dur: 1.6 }));
   S.until(() => mine.s > 470).then(() => { const p = cpAt(mine.s + 58, mine.file + 9); cpShellIn(S, p.x, p.z, { t: 2.2, k: 1.3 }); });
   /* ---- the belt of mines, and the tank behind it ---- */
@@ -128,7 +128,7 @@ async function cpRide(S) { cpSun();
   await S.wait(2.4); S.radio('윤성호 중사', '컨테이너로 길을 통째로 막았습니다! 전차로 못 넘습니다!', { dur: 2.4 }); await S.wait(3.8);
   /* and one of them opens the way: the bay beside us goes */
   cpShellIn(S, -GI.wall + 0.6, WL.in, { t: 1.9, side: 1, k: 1.3, hit: (at) => { cpBurst(at, 1.35); wlTear(S, WL.in, G.wl.in); G.shake = Math.max(G.shake, 1.3); } }); await S.wait(2.5);
-  S.sayBg('박도현 중위', '왼쪽 벽 터졌다! 전원 하차! 벽 뒤로!', { dur: 2.2 }); S.stop(amb); S.stop(regen); S.stop(guns); S.stop(tk2); G.hitMul = 1; S.take('k21mg'); await giDismount(S, mine.v);
+  S.sayBg('박도현 중위', '이런... 누가 관측중인게 분명하다! 다 내려! 찾아내자!', { dur: 3 }); S.stop(amb); S.stop(regen); S.stop(guns); S.stop(tk2); G.hitMul = 1; S.take('k21mg'); await giDismount(S, mine.v);
   for (const a of aliveEnemies()) if (a.tag && a.tag.startsWith('amb')) a.remove(); for (const v of bmps) if (v.alive) v.die();
 }
 /* the last three spans, built with the world: deck, road, girders, parapets; each its own piece, hung from its near end */

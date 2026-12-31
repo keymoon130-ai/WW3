@@ -20,7 +20,7 @@ addEventListener('keydown', (e) => {
   if (e.code === 'KeyG') throwGrenade();
   if (e.code === 'KeyV') melee();
   if (e.code === 'KeyF') interact();
-  if (e.code === 'KeyC') P.crouchOn = !P.crouchOn;
+  if (e.code === 'KeyC' && !(P.prone > 0.2)) P.crouchOn = !P.crouchOn; /* flat on the ground there is nothing lower */
   if (e.code === 'KeyN' && G.nvgAvail) { G.nvg = !G.nvg; SFX.click(); }
   if (e.code === 'KeyH' && G.gunCamPod && P.ride && ['km19', 'm134'].includes(curId())) { G.gunCam = !G.gunCam; SFX.click(); }
   if (e.code.startsWith('Digit')) { const n = +e.code.slice(5); if (n >= 1 && n <= 4) selectSlot(n); }

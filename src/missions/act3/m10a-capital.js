@@ -261,7 +261,7 @@ function giTunnel() {
   const a = v3(-200, 0, -1590), b = v3(-14, 0, -1796), L = a.distanceTo(b), rot = Math.atan2(b.x - a.x, b.z - a.z); roadStrip((a.x + b.x) / 2, (a.z + b.z) / 2, 9, L, rot, undefined, { mat: MT.roadDiv(false) });
   // past the mouth the road runs on between noise walls (open on the left only where the slip road comes in), up to the bend
   const wallLo = mat('noisewall', { color: 0x6a7a70, rough: 0.6, metal: 0.2 }), wallHi = mat('noiseclear', { color: 0x9db4bc, rough: 0.1, metal: 0.1, transparent: true, opacity: 0.32 });
-  for (const sx of [-1, 1]) for (let z = GT.z1; z > -1944; z -= 22) { const c = z - 11; if (sx < 0 && c < -1766 && c > -1830) continue;
+  for (const sx of [-1, 1]) for (let z = GT.z1; z > -1944; z -= 22) { const c = z - 11; if (sx < 0 && c < -1770 && c > -1808) continue; /* only as wide as the slip road */
     addBox(sx * 19.3, 0, c, 0.4, 4.6, 22.2, wallLo, { tile: 2, cast: false }); addBox(sx * 19.31, 1.7, c, 0.12, 2.9, 22.0, wallHi, { collide: false, cast: false });
     for (let k = -2; k <= 2; k++) addBox(sx * 19.15, 0, c + k * 4.4, 0.22, 4.8, 0.22, MT.metal(), { collide: false }); }
   G.giTun = { bays, buried: [] };
@@ -334,6 +334,10 @@ function giRubble(vs) {
     if (Math.random() < 0.5) lump(h + rand(-0.7, 0.7), 0.03, z, rand(0.06, 0.16), conc, 0.5);
     addMesh(boxGeo(rand(0.3, 0.8), 0.03, rand(0.3, 0.8)), dusty, h + rand(-0.8, 0.8), 0.03, z + rand(-0.3, 0.3), { rot: [0, rand(0, 3), 0], cast: false, dynamic: true });
     if (Math.random() < 0.35) { const len = rand(0.25, 0.6); addMesh(boxGeo(0.035, len, 0.035), rust, h + rand(-0.6, 0.9), 0.95 - len / 2 + rand(-0.05, 0.1), z, { rot: [rand(-0.4, 0.4), 0, rand(-0.4, 0.4)], dynamic: true }); } }
+  /* shut in: broken slabs laid across it end to end, and what they lie on down both sides. A crack of light here and there, no way to look out */
+  { const M = [], q = new THREE.Object3D(), put = (x, y, z, w, h, d, r) => { q.position.set(x, y, z); q.rotation.set(...r); q.scale.set(w, h, d); q.updateMatrix(); M.push(q.matrix.clone()); }; let n = 0;
+    for (let z = GT.crawl[0][1] - 1.2; z > -1722.4; z -= 1.25, n++) { const h = gtHoleX(z); if (![15, 27].includes(n)) put(h + rand(-0.15, 0.15), 1.12 + rand(-0.05, 0.1), z, 3.1, rand(0.16, 0.3), 1.55, [rand(-0.09, 0.09), rand(-0.12, 0.12), rand(-0.1, 0.1)]); for (const s of [-1, 1]) { const w = rand(0.5, 0.9); put(h + s * (1.08 + w / 2), 0.5, z + rand(-0.1, 0.1), w, rand(1.05, 1.3), 1.5, [rand(-0.08, 0.08), rand(-0.12, 0.12), s * rand(-0.14, 0.02)]); if (Math.random() < 0.6) put(h + s * rand(0.85, 1.05), rand(0.05, 0.2), z + rand(-0.4, 0.4), rand(0.25, 0.5), rand(0.2, 0.4), rand(0.3, 0.6), [rand(-0.5, 0.5), rand(0, 3), rand(-0.5, 0.5)]); } }
+    const im = new THREE.InstancedMesh(boxGeo(1, 1, 1, 1), conc, M.length); M.forEach((m, i) => im.setMatrixAt(i, m)); im.receiveShadow = im.castShadow = true; im.frustumCulled = false; G.world.add(im); }
   for (const z of [-1697, -1711]) { const h = gtHoleX(z), pts = [v3(h - 2.4, 1.4, z + 1.1), v3(h - 0.6, 0.92, z + 0.3), v3(h + 0.9, 0.86, z - 0.4), v3(h + 2.6, 0.6, z - 1.2)]; addMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.11, 5), rib, 0, 0, 0, { dynamic: true }); } // a rib sagging across it, to get under
   // past the mouth: one more shell from the last bay, thrown out and leaning on the noise wall over the end of the hole
   { const pc = gtArcGeos().roof[0], h = gtHoleX(-1718), A = [-19.0, 2.4], B = gtTo(A, 0.1, gtArcGeos().L, 1), q = gtChordPose(pc, A, B, -1716.2, 0.05, 0.12) /* its near edge stops short of where we come out, so the sky opens over us */, m = new THREE.Mesh(pc.g, dusty); m.position.copy(q.p); m.rotation.set(...q.r); G.world.add(m);

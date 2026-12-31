@@ -334,7 +334,7 @@ class Vehicle {
       r.rotation.x += jx - (this.pvx || 0); r.rotation.z += jz - (this.pvz || 0); this.pvx = jx; this.pvz = jz; r.position.y += jy;
       if (piv && this.pos.distanceToSquared(camera.position) < 160 * 160) { this.pvT = (this.pvT || 0) - dt; if (this.pvT <= 0) { this.pvT = 0.07; const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), L = this.size[2] * 0.85, W = this.size[0] * 0.9, sg = Math.sign(this.yawRate);
           for (const [f, sd] of [[1, 1], [-1, -1], [1, -1], [-1, 1]]) { const x = this.pos.x + fx * L * f + -fz * W * sd, z = this.pos.z + fz * L * f + fx * W * sd; particle({ x, y: this.pos.y + 0.3, z, vx: rand(-1.5, 1.5) - fz * sd * sg * 2, vy: rand(0.6, 2), vz: rand(-1.5, 1.5) + fx * sd * sg * 2, life: rand(0.8, 1.6), size: 0.6, size1: 2.4, alpha: 0.35, color: G.env.snowGround ? [0.85, 0.87, 0.9] : [0.5, 0.46, 0.4], drag: 1.5 }); }
-          if (Math.random() < 0.12) SFX.metal(this.pos); } } }
+          if (Math.random() < 0.12) SFX.ricochet(this.pos, 0.6); } } }
     if (this.air && this.type !== 'drone') { m.rotor.rotation.y += dt * 28; m.tail.rotation.x += dt * 40;
       if (!this.o.manual) { const fly = this.alive && !this.falling, A = heliFeel(this, this.pos, dt, { calm: P.ride && P.ride.obj === m.root ? 0.75 : 1 });
         if (fly) { m.root.rotation.order = 'YXZ'; m.root.rotation.x = A.pitch; m.root.rotation.z += A.roll - (this.attR || 0); this.attR = A.roll; /* the bank as a change, so a scripted roll on top of it survives */ }

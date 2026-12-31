@@ -344,8 +344,8 @@ function hitscan(o, d, maxT, dmg, headMul, src) {
     G.gunHit = src === PT ? best : null; actor.hurt(dmg * (head ? headMul : 1) * (best > 120 ? 0.8 : 1), src, head); G.gunHit = null; // a kill with our own rounds (and at what range): the only kind the squad remarks on
     FX.blood(point); showHit(!actor.alive, head && !actor.alive); if (head && !actor.alive) SFX.head(); else SFX.hit();
   } else if (what && what.ref) {
-    const v = what.ref; if (v.isVehicle) { v.hurt(dmg, G.hmgShot ? 'hmg' : 'bullet', src); FX.sparks(point, 5); SFX.metal(point); if (v.type === 'truck' || v.air) showHit(false); }
-    else if (v.onShot) { v.onShot(point, src); FX.sparks(point, 4); SFX.metal(point); } /* a scripted prop that reacts to being shot (a chandelier's chain) */
+    const v = what.ref; if (v.isVehicle) { v.hurt(dmg, G.hmgShot ? 'hmg' : 'bullet', src); FX.sparks(point, 5); SFX.ricochet(point, 0.7); if (v.type === 'truck' || v.air) showHit(false); }
+    else if (v.onShot) { v.onShot(point, src); FX.sparks(point, 4); SFX.ricochet(point, 0.6); } /* a scripted prop that reacts to being shot (a chandelier's chain) */
   } else if (what) {
     if (what === 'ground') { if (G.env.snow || G.env.snowGround) FX.snowPuff(point); else FX.dust(point, 6); }
     else { FX.dust(point, 5, [0.55, 0.53, 0.5], 0.15); FX.sparks(point, 2); }

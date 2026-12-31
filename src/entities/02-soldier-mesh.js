@@ -400,7 +400,7 @@ const HELMG = helmGeo('ach').clone().translate(0, -0.205, -0.015); HELMG.userDat
 const FACES = {
   '박도현': { skin: 0xc99d7d, jaw: 1.0, long: 1.03, brow: 1.1, browA: 0.05, stub: 0.12, cheek: 0.9, nose: 1.0, hairC: 0x1a1714 },
   '신영재': { skin: 0xc99d7d, jaw: 0.9, long: 1.0, brow: 0.8, browA: -0.04, stub: 0, cheek: 0.85, nose: 0.92, hairC: 0x16130f },
-  '한지운': { skin: 0xb48664, jaw: 1.13, long: 0.98, brow: 1.6, browA: 0.2, stub: 0.75, cheek: 1.1, nose: 1.15, scar: true, hairC: 0x141210 },
+  '한지운': { skin: 0xbd8e6c, jaw: 1.04, long: 1.0, brow: 1.35, browA: 0.2, stub: 0.22, cheek: 0.95, nose: 1.04, scar: true, hairC: 0x141210 },
   '윤성호': { skin: 0xc79d7e, jaw: 0.92, long: 1.07, brow: 0.95, browA: 0.02, stub: 0.1, cheek: 1.18, nose: 1.02, glass: true, hairC: 0x181410 },
   '리선우': { skin: 0xc2946f, jaw: 0.93, long: 1.08, brow: 0.9, browA: 0.1, stub: 0.25, cheek: 1.3, nose: 1.0, hairC: 0x161311 },
   '강태현': { skin: 0xb38767, jaw: 1.09, long: 1.0, brow: 1.4, browA: 0.12, stub: 0.5, stubC: 0x6a645c, mus: true, musC: 0x55504a, cheek: 1.0, nose: 1.2, age: true, hairC: 0x5a5650 },
