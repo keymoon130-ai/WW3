@@ -7,18 +7,24 @@ function makePSystem(additive) {
   geo.setAttribute('pcolor', new THREE.BufferAttribute(col, 3).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('size', new THREE.BufferAttribute(size, 1).setUsage(THREE.DynamicDrawUsage));
   geo.setAttribute('alpha', new THREE.BufferAttribute(alpha, 1).setUsage(THREE.DynamicDrawUsage));
+  { const sd = new Float32Array(PMAX); for (let i = 0; i < PMAX; i++) sd[i] = (i * 0.61803398) % 1; geo.setAttribute('seed', new THREE.BufferAttribute(sd, 1)); }
   geo.boundingSphere = new THREE.Sphere(v3(), 1e6);
   geo.userData.keep = true;
   const m = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    uniforms: { uScale: { value: 500 }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 }, uSkyY: { value: 1e5 }, uSkyK: { value: 1 }, uVeil: { value: 0 } }, /* uVeil: 1 = inside a dust cloud, what the fog covers is gone altogether; */ /* uSkyY/uSkyK: sparks well above the camera take uSkyK of the fog (the sky war's o.see) */
-    vertexShader: `attribute float size; attribute float alpha; attribute vec3 pcolor; uniform float uScale; uniform float uSkyY;
+    uniforms: { uScale: { value: 500 }, fogColor: { value: new THREE.Color() }, fogDensity: { value: 0 }, uSkyY: { value: 1e5 }, uSkyK: { value: 1 }, uVeil: { value: 0 }, uLit: { value: new THREE.Vector3(1, 1, 1) } }, /* uLit: how much light falls on smoke and dust here (env.smokeLit) */ /* uVeil: 1 = inside a dust cloud, what the fog covers is gone altogether; */ /* uSkyY/uSkyK: sparks well above the camera take uSkyK of the fog (the sky war's o.see) */
+    vertexShader: `attribute float size; attribute float alpha; attribute float seed; varying float vS; varying float vPx; attribute vec3 pcolor; uniform float uScale; uniform float uSkyY;
       varying float vA; varying vec3 vC; varying float vD; varying float vSky;
-      void main(){ vA=alpha; vC=pcolor; vSky=smoothstep(uSkyY, uSkyY+40.0, position.y); vec4 mv=modelViewMatrix*vec4(position,1.); vD=-mv.z; gl_PointSize=min(size*uScale/max(-mv.z,0.1), 900.0); gl_Position=projectionMatrix*mv; }`,
-    fragmentShader: `uniform vec3 fogColor; uniform float fogDensity; uniform float uSkyK; uniform float uVeil; varying float vA; varying vec3 vC; varying float vD; varying float vSky;
+      void main(){ vA=alpha; vC=pcolor; vSky=smoothstep(uSkyY, uSkyY+40.0, position.y); vec4 mv=modelViewMatrix*vec4(position,1.); vD=-mv.z; gl_PointSize=min(size*uScale/max(-mv.z,0.1), 900.0); vPx=gl_PointSize; vS=seed; gl_Position=projectionMatrix*mv; }`,
+    fragmentShader: `uniform vec3 fogColor; uniform float fogDensity; uniform float uSkyK; uniform float uVeil; varying float vA; varying vec3 vC; varying float vD; varying float vSky; varying float vS; varying float vPx; uniform vec3 uLit;
+      float h2(vec2 p){ p=fract(p*vec2(0.1031,0.1030)); p+=dot(p,p.yx+33.33); return fract((p.x+p.y)*p.x); }
+      float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.0-2.0*f); return mix(mix(h2(i),h2(i+vec2(1.0,0.0)),f.x),mix(h2(i+vec2(0.0,1.0)),h2(i+vec2(1.0,1.0)),f.x),f.y); }
       void main(){ vec2 p=gl_PointCoord-0.5; float d=length(p); if(d>0.5) discard;
-        float a=vA*smoothstep(0.5,${additive ? '0.0' : '0.15'},d); float fd=fogDensity*mix(1.0,uSkyK,vSky); float f=1.0-exp(-fd*fd*vD*vD);
-        ${additive ? 'gl_FragColor=vec4(vC*a*(1.0-f),1.0);' : 'gl_FragColor=vec4(mix(vC,fogColor,f),a*(1.0-f*uVeil));'} }`,
+        ${additive ? 'float a=vA*smoothstep(0.5,0.0,d);' : `vec3 C=vC*uLit; float a;
+        /* a puff is not a disc: its edge is torn and its body billows, each its own; the top of it takes the light. A speck stays a speck */
+        float K=smoothstep(14.0,60.0,vPx); if(K>0.0){ float g=vS*6.2832,s=sin(g),c=cos(g); vec2 q=mat2(c,-s,s,c)*p*2.0+vec2(vS*91.0,vS*37.0+40.0); float w=n2(q*1.7); float n=n2(q*2.1+w*1.3)*0.52+n2(q*4.7+w*2.0)*0.3+n2(q*10.3)*0.18;
+          float e=d+(n-0.5)*0.62*K; a=vA*mix(smoothstep(0.5,0.15,d),smoothstep(0.46,0.08,e)*smoothstep(0.5,0.4,d)*(0.55+0.75*n),K); C*=mix(1.0,0.62+0.62*n-p.y*0.5,K); } else a=vA*smoothstep(0.5,0.15,d);`} float fd=fogDensity*mix(1.0,uSkyK,vSky); float f=1.0-exp(-fd*fd*vD*vD);
+        ${additive ? 'gl_FragColor=vec4(vC*a*(1.0-f),1.0);' : 'gl_FragColor=vec4(mix(C,fogColor,f),a*(1.0-f*uVeil));'} }`,
   });
   const pts = new THREE.Points(geo, m); pts.frustumCulled = false; pts.renderOrder = additive ? 5 : 4;
   scene.add(pts);

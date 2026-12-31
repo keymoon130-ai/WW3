@@ -41,7 +41,7 @@ function cpHead(v) { const T = v.m.turret || v.m.root, s = makeSoldierMesh('enem
 async function cpChase(S) { cpSun();
   P.bounds = null; G.armorFree = true; const H = G.cpChase && G.cpChase.tok === G.token ? G.cpChase : null; G.cpChase = null; G.cpNoFire = false; const at = (q, d) => (q ? -q.pos.z : d); if (!H && CP.tok === G.token) for (const c of [...CP.cars]) { c.v.remove(); cpDrop(c); }
   const lead = cpCar(S, at(H && H.lead, 1884), -8, { v: H && H.lead, type: 'k808' }), kc = cpCar(S, at(H && H.k2, 1860), -8, { v: H && H.k2, type: 'k2', armed: false }), me = cpCar(S, at(H && H.me, 1834), -8, { v: H && H.me, type: 'k808' }), K = cpK2(S, kc), V = kc.v; for (const c of [lead, kc, me]) c.free = true;
-  P.ride = { obj: me.v.m.root, off: CPO.slice() }; P.locked = false; P.noFire = false; P.hideVM = false; P.yawLim = null; P.speedMul = 1; P.noSprint = false; S.give('k21mg'); for (const k of ['park', 'lee', 'han', 'yoon']) if (S.sq[k]) S.sq[k].remove(); if (!H) { P.yaw = 0; P.pitch = 0; giTunnelCollapse(S, -1540, GT.z1, -1684, []); S.fade(0, 1.2); }
+  P.ride = { obj: me.v.m.root, off: CPO.slice() }; P.locked = false; P.noFire = false; P.hideVM = false; P.yawLim = null; P.speedMul = 1; P.noSprint = false; S.give('k21mg'); for (const k of ['park', 'lee', 'han', 'yoon']) if (S.sq[k]) S.sq[k].remove(); if (!H) { P.yaw = 0; P.pitch = 0; giTunnelCollapse(S, -1540, GT.z1, -1698, []); S.fade(0, 1.2); }
   G.hitMul = 0.5; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2) P.hp = Math.min(100, P.hp + 6); });
   /* them: well up the road and round the bend */
   const conv = [], add = (s, lat, type, o = {}) => { const c = cpCar(S, s, lat, { type, team: 'enemy', armed: type === 'bmp', reload: 5, canvas: false, hp: type === 'bmp' ? 620 : 950 }); c.fix = c.free = true; c.want = 0; c.v.invuln = !!o.inv; c.acc = 3; c.lat1 = Math.sign(lat) * 14.6; c.spin1 = pick([-1, 1]) * rand(0.2, 0.38); c.brk = 3.2; /* hit, it runs off on to the pavement: our lane stays ours */ conv.push(c); return c; };
@@ -138,7 +138,7 @@ const V3 = (x, y, z) => v3(x, y, z);
 /* ================= the steps ================= */
 async function cpHall(S) {
   if (AS.tour) return asTour(S);
-  cpSun(); cpBurning(S); const H = G.cpHall && G.cpHall.tok === G.token ? G.cpHall : null, cp = Math.max(S.cpGet ? S.cpGet() : 0, AS.from || 0); AS.from = 0; G.cpHall = null; G.cpNoFire = false; P.bounds = null; G.hitMul = 1; let V; lwSet(S);
+  cpSun(); cpBurning(S); const H = G.cpHall && G.cpHall.tok === G.token ? G.cpHall : null, cp = Math.max(S.cpGet ? S.cpGet() : 0, AS.from || 0); AS.from = 0; asFar(v3(AS.x, 0, AS.front), 520); G.cpHall = null; G.cpNoFire = false; P.bounds = null; G.hitMul = 1; let V; lwSet(S);
   
   if (H) { V = H.k2;
   /* down off the tank */

@@ -1,9 +1,11 @@
 /* ================= a smoke column seen from far: camera-facing puffs cycling up and drifting downwind =================
    (the particle emitters only run near the camera; this carries a fire's smoke to the horizon) */
+/* billowing noise, repeating every px cells across: what painted smoke is made of (round blots read as a cartoon) */
+function smNoise(x, y, px, oct = 5, sd = 0) { let s = 0, a = 0.5, t = 0; const h = (i, j, p) => { i = ((i % p) + p) % p; const q = Math.sin(i * 127.1 + j * 311.7 + sd * 74.7) * 43758.5453; return q - Math.floor(q); }; for (let o = 0; o < oct; o++) { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, f = u * u * (3 - 2 * u), g = v * v * (3 - 2 * v), A = h(i, j, px), B = h(i + 1, j, px), C = h(i, j + 1, px), D = h(i + 1, j + 1, px); s += a * (A + (B - A) * f + (C - A) * g + (A - B - C + D) * f * g); t += a; a *= 0.52; x *= 2; y *= 2; px *= 2; } return s / t; }
+function smPuff(c, w, h, l0, l1, sd) { const I = c.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const u = x / w * 2 - 1, v = y / h * 2 - 1, k = smNoise(u * 1.6 + 9, v * 1.6 + 9, 512, 2, sd + 3), n = smNoise(u * 2.4 + 20 + k, v * 2.4 + 20 + k, 512, 5, sd), d = Math.hypot(u, v), a = smooth(clamp((0.98 - d - (n - 0.5) * 1.15 - 0.12) / 0.6, 0, 1)) * smooth(clamp((1 - d) / 0.25, 0, 1)), l = lerp(l0, l1, clamp(n * 1.5 - 0.3 - v * 0.18, 0, 1)), i = (y * w + x) * 4; I.data[i] = I.data[i + 1] = I.data[i + 2] = l; I.data[i + 3] = a * 235; } c.putImageData(I, 0, 0); }
 function hgSmokeTex() {
   if (SS.smokeT) return SS.smokeT;
-  SS.smokeT = canvasTex(128, 128, (c, w, h) => { c.clearRect(0, 0, w, h);
-    for (let i = 0; i < 26; i++) { const x = w / 2 + rand(-26, 26), y = h / 2 + rand(-22, 22), r = rand(14, 34), g = c.createRadialGradient(x, y, 0, x, y, r); const l = randi(150, 230); g.addColorStop(0, `rgba(${l},${l},${l},${rand(0.25, 0.5)})`); g.addColorStop(1, `rgba(${l},${l},${l},0)`); c.fillStyle = g; c.fillRect(0, 0, w, h); } });
+  SS.smokeT = canvasTex(256, 256, (c, w, h) => smPuff(c, w, h, 95, 245, 1));
   return SS.smokeT;
 }
 /* every column's puffs go into one instanced draw (one for fogged columns, one for fog-free): a camera-facing quad per puff, its

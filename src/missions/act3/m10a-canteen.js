@@ -74,12 +74,17 @@ function cnCar(men, me) {
     snd: [[1.7, 'gulp', 0.35, -0.3], [2.3, 'gulp', 0.35, -0.3], [4.6, 'touch', 0.4, -0.2], [6.4, 'gulp', 0.4, 0], [7.0, 'gulp', 0.4, 0], [8.35, 'cloth', 0.4, 0.2], [8.85, 'cloth', 0.45, 0.2], [11.7, 'touch', 0.4, 0.2], [15.3, 'gulp', 0.35, 0.3], [15.9, 'gulp', 0.35, 0.3], [17.95, 'grip', 0.5, 0.1], [19.8, 'gulp', 0.9, 0], [20.3, 'gulp', 0.9, 0], [21, 'out', 0.35, 0], [22.3, 'touch', 0.5, -0.1]],
     says: [[8.4, '리선우 병장', '좁습니다. 좀 붙어 앉으십시오.', 1.9], [10.3, '윤성호 중사', '나랑 붙고 싶냐?', 1.4], [12.0, '리선우 병장', '…다리나 접으십시오.', 1.5], [13.6, '한지운 하사', '픕.', 0.9], [23.6, '윤성호 중사', '소대장님, 여의도 들어가면 탄부터—', 2.2]], marks: [[0, '한지운이 마신다'], [4.3, '윤성호에게'], [8.4, '좁습니다'], [11.2, '리선우에게'], [17.5, '나에게'], [22, '한지운에게'], [23.6, '탄부터—']] };
 }
-/* the ride with the hatch shut: cut to our eyes on the bench, the whole clip, and what ends it */
-async function cnRide(S, v, end) {
+/* the squad on their benches below us. They are there from well before the hatch is shut (cnReady): coming down off it we find them sitting there, breathing and swaying with the road, just as the clip opens; nobody appears */
+function cnReady(v) { if (v.cnR) return v.cnR;
   const ins = v.m.inside, rs = v.m.root.scale.x, low = rs < 1.25, sc = low ? 0.82 : 1; k808Empty(v); ins.visible = true; v.m.root.updateMatrixWorld(true);
   const seat = (name, s, z, k = 0.74) => ({ name, p: [s * k * rs, 0.64 * rs, z * rs], yaw: s * Math.PI / 2, sc }); const g = new THREE.Group(); g.scale.setScalar(1 / rs); ins.add(g);
-  const lamp = holdLight(); if (lamp) { lamp.color.set(0xffe6c4); lamp.distance = 6.5; lamp.decay = 1.4; lamp.intensity = 1.9; } const eye = [K8ME[0] * rs - 0.0, K8ME[1] * rs + (low ? 0.86 : 1.02), K8ME[2] * rs];
+  const lamp = holdLight(); if (lamp) { lamp.color.set(0xffe6c4); lamp.distance = 6.5; lamp.decay = 1.4; lamp.intensity = 0; } const eye = [K8ME[0] * rs - 0.0, K8ME[1] * rs + (low ? 0.86 : 1.02), K8ME[2] * rs];
   const C = cnClip(g, { seats: { han: seat('한지운 하사', 1, 1.33), yoon: seat('윤성호 중사', 1, 1.86), lee: seat('리선우 병장', 1, 2.39), park: seat('박도현 중위', -1, 0.8) }, me: { eye, yaw: -Math.PI / 2 }, script: cnCar, sway: (n, k) => (Math.sin(n * 2.1 + k.length) * 0.012 + Math.sin(n * 5.3) * 0.006) });
+  const R = v.cnR = { C, g, lamp, on: 0, live: true, light() { if (lamp) { v.m.root.localToWorld(lamp.position.set(0, 1.62, 1.75)); lamp.intensity = 1.9 * R.on; } } };
+  G.updaters.push((dt) => { if (!g.parent || !v.m.root.parent) return true; if (!R.live) { R.light(); return; } if (P.hatchDown) R.on = Math.min(1, R.on + dt / 1.4); C.idle += dt; C.at(0); R.light(); }); return R; }
+/* the ride with the hatch shut: our eyes on the bench, the whole clip, and what ends it */
+async function cnRide(S, v, end) {
+  const R = cnReady(v), { C, g, lamp } = R; R.live = false; R.on = 1; R.light();
   let t = 0; P.hideVM = true; const done = end || (() => {}); await S.cut(async () => { G.cut.follow = (dt) => { const was = t; t = Math.min(C.dur, t + dt); foleyRun(C.snd, was || -1, t); for (const [q, w, x, d] of C.says) if (q > was && q <= t) S.sayBg(w, x, { dur: d }); C.at(t); C.eye(t, G.cut.pos, G.cut.look); G.cut.fov = 62; if (lamp) v.m.root.localToWorld(lamp.position.set(0, 1.62, 1.75)); };
     await S.until(() => t > 25.15); await done(C); }); P.hideVM = false; C.off(); g.removeFromParent(); releaseLight(lamp); return C;
 }

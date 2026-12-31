@@ -441,7 +441,7 @@ function ygCountry() {
    up a column that leans downwind and spreads as it climbs, with a roaring orange base of flame where the fire is */
 let YG_SMOKE_T = null, YG_FLAME_T = null;
 function ygSmoke(x, y, z, o = {}) {
-  if (!YG_SMOKE_T) { YG_SMOKE_T = canvasTex(128, 128, (c, w, h) => { for (let i = 0; i < 14; i++) { const px = rand(34, 94), py = rand(34, 94), r = rand(18, 34), g = c.createRadialGradient(px, py, 0, px, py, r); g.addColorStop(0, 'rgba(255,255,255,.55)'); g.addColorStop(0.6, 'rgba(255,255,255,.22)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); } });
+  if (!YG_SMOKE_T) { YG_SMOKE_T = canvasTex(256, 256, (c, w, h) => smPuff(c, w, h, 150, 255, 2));
     YG_FLAME_T = canvasTex(64, 64, (c, w, h) => { const g = c.createRadialGradient(32, 36, 0, 32, 36, 30); g.addColorStop(0, 'rgba(255,240,200,1)'); g.addColorStop(0.35, 'rgba(255,160,50,.9)'); g.addColorStop(0.7, 'rgba(220,60,10,.45)'); g.addColorStop(1, 'rgba(120,20,0,0)'); c.fillStyle = g; c.fillRect(0, 0, w, h); }); }
   const n = o.n ?? 18, H = o.h ?? 320, W = o.w ?? 30, sp = o.speed ?? 9, fogC = new THREE.Color(G.env.fog), wd = v3(1, 0, -0.35).normalize(), col = { base: v3(x, y, z), parts: [], flames: [] };
   if (!G.ygBB || G.ygBB.token !== G.token || !G.ygBB.smoke.mesh.parent) G.ygBB = { token: G.token, smoke: bbBatch(YG_SMOKE_T), flame: bbBatch(YG_FLAME_T, true) }; /* every column in two draws */

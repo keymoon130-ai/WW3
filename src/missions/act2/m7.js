@@ -318,7 +318,7 @@ const M7L = { K: -9.0, B: -12.0, E1: 8.6, E2: 12.4 };
 defMission({
   id: 'm7', act: '2막 · 대후퇴', num: '미션 4', title: '남쪽으로',
   dateText: '2032년 2월 11일 17:40', dateShort: '2032.02.11', place: '서울 · 광화문역', placeShort: '서울 철수', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
-  env: { sky: [0x1c1416, 0x4e2a1c, 0xb2532a], glow: 0xff6a28, glowDir: [-0.85, 0.06, 0.35], fog: 0x4c3026, fogD: 0.0017, hemi: [0xb08070, 0x2c1e1a, 0.74], sun: [0xff8c48, 0.8], sunDir: [-0.85, 0.16, 0.35], exposure: 1.12, stars: false, snow: 0.3, ash: true, snowFall: 0.5, viewDist: 420, battle: 1, flashes: 0.3, windSnd: 0.3 },
+  env: { smokeLit: [0.52, 0.39, 0.33], sky: [0x1c1416, 0x4e2a1c, 0xb2532a], glow: 0xff6a28, glowDir: [-0.85, 0.06, 0.35], fog: 0x4c3026, fogD: 0.0017, hemi: [0xb08070, 0x2c1e1a, 0.74], sun: [0xff8c48, 0.8], sunDir: [-0.85, 0.16, 0.35], exposure: 1.12, stars: false, snow: 0.3, ash: true, snowFall: 0.5, viewDist: 420, battle: 1, flashes: 0.3, windSnd: 0.3 },
   loadout: { weapons: ['rifle', 'pistol'], nades: 4 },
   warm(W) { brWarm(W); W.truck(false, true); W.tex(...m7SkyTex()); W.mat(mat('m7leg', { map: 'rok' }), mat('m7debris', { map: 'concrete', color: 0x9a948a, rough: 0.95 }), mat('cargoC', { color: 0xb8b49c, rough: 0.9, side: THREE.DoubleSide }), mat('ply', { color: 0x8a7a58, rough: 0.85 })); },
   cardAt: 'manual', introVideo: { file: 'm7-broadcast.mp4', black: 1.2, fade: 0.05, hold: 2.2 }, // emergency broadcast, before the title card
@@ -660,24 +660,26 @@ defMission({
            open from the ramp for the people going aboard; the tail shut while the ramp is still up */
         await S.until(() => C.root.position.y < CY + 0.15); const walls = m7ChWalls(C, true);
         await C.rampDown; removeCollider(walls.pop()); /* the crew let the ramp down on the way to the ground */
-        const rampEnd = () => C.root.localToWorld(v3(0, -2.45, 9.2)), inC = () => C.root.localToWorld(v3(rand(-0.7, 0.7), -1.6, rand(1.5, 4.5)));
-        civList.forEach((c, i) => S.later(0.2 + i * 0.32, () => { if (!c.alive) return; const re = rampEnd(), ic = inC(); c.wantCrouch = false; c.o.then = [ic.x, ic.z]; c.o.vanish = true; c.goTo = v3(re.x + rand(-1, 1), 0, re.z - rand(0, 2)); }));
+        const rampEnd = () => C.root.localToWorld(v3(0, -2.45, 9.2));
+        /* the people first, two files, the far seats first: each one runs to the foot of the ramp and goes on up it on his own feet to a seat of his own (m7Boarder) */
+        const B0 = { file: [[], []], n: 0, sat: 0 };
+        [...civList].sort((a, b) => Math.hypot(a.pos.x, a.pos.z - LZ.z) - Math.hypot(b.pos.x, b.pos.z - LZ.z)).forEach((c, i) => S.later(0.1 + i * 0.3, () => { if (!c.alive) { B0.n++; B0.sat++; return; } const sd = i % 2 ? 1 : -1, re = C.root.localToWorld(v3(sd * 0.5, 0, 10.6)); c.wantCrouch = false; c.o.vanish = false; c.o.then = null; c.goTo = v3(re.x, 0, re.z); const t0 = G.time;
+          S.every(0.03, () => { if (!c.alive) { B0.n++; B0.sat++; return true; } if (Math.hypot(c.pos.x - re.x, c.pos.z - re.z) > 1.5 && G.time - t0 < 14) return; m7Boarder(C, c, sd, [sd * 1.25, -1.7, -3.7 + (i >> 1) * 0.58 + (sd > 0 ? -0.2 : 0)], B0); return true; }); }));
         S.later(0.8, () => S.sayBg('윤성호 중사', '민간인 먼저!', { dur: 1.3, act: 'beckon' }));
         /* the squad goes up the ramp to their seats straight away; 박도현 last, and he does not sit: he stands at the ramp, a hand on the frame, looking back */
         const SEATS = { han: ['한지운 하사', -1.25, -1.7, 3.2, -Math.PI / 2], lee: ['리선우 병장', -1.25, -1.7, 2.4, -Math.PI / 2], yoon: ['윤성호 중사', 1.25, -1.7, 2.0, Math.PI / 2] }; let park = null;
         let aboard = 0; for (const [k, dl] of [['han', 0.2], ['lee', 0.8], ['yoon', 3.2]]) S.later(dl, () => { const a = S.sq[k], st = SEATS[k]; const sit = () => { if (a && a.alive) a.remove(); m7Seated(C.m.inside, [st]); aboard++; };
           if (!a || !a.alive) { sit(); return; } const re = rampEnd(), fr = C.root.localToWorld(v3(st[1] * 0.45, 0, st[3])); a.follow = null; a.hold = false;
           let done = false; const go = () => { if (!done) { done = true; sit(); } }; S.route(a, [[re.x, re.z, { run: true }], [fr.x, fr.z]]).then(go); S.later(12, go); });
-        S.obj('CH-47 탑승 — 뒤 램프로'); G.objPos = rampEnd().add(v3(0, 1.2, 0)); await S.until(() => P.alive && Math.hypot(P.pos.x - rampEnd().x, P.pos.z - rampEnd().z) < 4.2); G.objPos = null;
+        { const t0 = G.time; S.obj('민간인부터 태우기'); await S.until(() => B0.n >= civList.length || G.time - t0 > 16); } S.obj('CH-47 탑승 — 뒤 램프로'); G.objPos = rampEnd().add(v3(0, 1.2, 0)); await S.until(() => P.alive && Math.hypot(P.pos.x - rampEnd().x, P.pos.z - rampEnd().z) < 4.2); G.objPos = null;
         S.later(1.4, () => { const a = S.sq.park; park = m7Stander(C, '박도현 중위', a && a.alive ? C.root.worldToLocal(a.pos.clone()) : null); if (a) a.remove(); aboard++; });
         /* up the ramp into the cabin, along to the troop seats, sit; the squad and the people opposite */
-        const seatsIn = m7Seated(C.m.inside, [['시민', -1.25, -1.7, 1.4, -Math.PI / 2], ['시민', -1.25, -1.7, 4.0, -Math.PI / 2], ['시민', 1.25, -1.7, 1.2, Math.PI / 2]]);
         { const r = C.root; r.updateMatrixWorld(true); const here = r.worldToLocal(P.pos.clone()); P.ride = { obj: r, off: [here.x, here.y, here.z] }; P.locked = true; P.noFire = true;
           const segs = [P.ride.off.slice(), [0, -2.3, 8.0], [0, -1.7, 5.4], [0.6, -1.7, 3.4], [1.05, -2.1, 3.1]], y0 = P.yaw, p0 = P.pitch;
           await S.tween(3.6, (k) => { const f = k * (segs.length - 1), i = Math.min(segs.length - 2, Math.floor(f)), u = smooth(f - i); for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(segs[i][j], segs[i + 1][j], u); P.yaw = y0 + angDiff(y0, C.yaw + (k < 0.7 ? 0 : Math.PI / 2)) * smooth(k); P.pitch = lerp(p0, -0.05, k); P.bob += 0.12; }, (k) => k);
           P.ride.off = [1.05, -2.1, 3.1]; P.locked = false; P.noFire = true; P.yawLim = null; }
         /* off as soon as the squad is in (2026-12-20 user) */
-        { const t0 = G.time; await S.until(() => aboard >= 4 && park && park.set && !civList.some((c) => c.alive && c.pos.distanceTo(C.root.position) < 14) || G.time - t0 > 9); }
+        { const t0 = G.time; await S.until(() => aboard >= 4 && park && park.set && B0.sat >= civList.length || G.time - t0 > 9); }
         for (const a of aliveEnemies()) a.remove();
         await S.cut(async () => {
           S.music('sad'); S.env({ fog: 0x2a1c18, fogD: 0.0009, viewDist: 1100 });
@@ -710,6 +712,16 @@ function m7ChCome(LZ, CY, near) { /* near: a start from the checkpoint, she is a
   if (G.m7ch && G.m7ch.root.parent) return G.m7ch; const C = m7HeliObj(m7Chinook(), { yaw: Math.PI }); C.root.userData.m7heli = true; G.m7ch = C; const P0 = near ? [v3(-52, 42, -20)] : [v3(-215, 58, -250), v3(-120, 44, -110), v3(-52, 32, 10)]; C.root.position.copy(P0[0]); C.yaw = Math.PI * 0.85; C.sp = near ? 17 : 48; /* already flying when we first see her */
   C.come = m7Fly(C, [...P0, v3(-22, 24, LZ.z - 72), v3(LZ.x, CY + 6, LZ.z), v3(LZ.x, CY + 2.4, LZ.z)], { speed: 52, acc: 7, dec: 4.2, faceEnd: Math.PI, faceDist: 120, endSpeed: 0.8 });
   C.rampDown = new Promise((res) => G.updaters.push(() => { if (C.root.position.y > CY + 7 || C.root.position.z < LZ.z - 30) return; m7ChRamp(C, true, 2.4).then(res); return true; })); return C; }
+/* one of the people aboard: the same body that ran across the road goes up the ramp and along the aisle behind whoever is in front, turns at the seat, lets himself down on to it and stays there */
+function m7Boarder(C, a, sd, seat, B0) {
+  const m = a.m, F = B0.file[sd > 0 ? 1 : 0], me = { s: 0, off: false }, from = C.root.worldToLocal(a.pos.clone()); from.y = -2.45; if (a._inst) actorNear(a); { const i = G.actors.indexOf(a); if (i >= 0) G.actors.splice(i, 1); } a.alive = false; const ry0 = m.root.rotation.y - C.yaw; C.m.inside.add(m.root); m.root.visible = true; m.root.position.copy(from); m.root.rotation.set(0, ry0, 0);
+  const x = sd * 0.36, pts = [from, v3(sd * 0.5, -2.36, 8.9), v3(x, -1.72, 6.2), v3(x, -1.72, seat[2] + 0.05), v3(sd * 0.72, -1.72, seat[2])], D = [0]; for (let i = 1; i < pts.length; i++) D.push(D[i - 1] + pts[i].distanceTo(pts[i - 1])); const L = D[D.length - 1], ahead = F[F.length - 1]; F.push(me); B0.n++; const v1 = rand(2.5, 3.1), t1 = rand(0.75, 1.05), id = rand(0, 9), z0 = pts[0].z; let v = 2.4, ph = rand(0, 6), sit = 0, turn = 0, done = false, wait = rand(0.05, 0.3), sw = 0; me.z = z0;
+  G.updaters.push((dt) => { if (!m.root.parent || !C.root.parent) return true; if (G.mode !== 'play') return; sw += dt;
+    if (me.s < L - 0.02) { let i = 1; while (i < D.length - 1 && me.s > D[i]) i++; const up = i === 2 ? 0.72 : 1, gap = ahead && !ahead.off ? me.z - ahead.z : 9; v = damp(v, gap < 0.95 ? 0 : Math.min(v1 * up, 0.7 + (L - me.s) * 2.2, (gap - 0.8) * 3.2), 7, dt); me.s = Math.min(L, me.s + v * dt); m.root.position.lerpVectors(pts[i - 1], pts[i], clamp((me.s - D[i - 1]) / Math.max(0.01, D[i] - D[i - 1]), 0, 1)); me.z = m.root.position.z; if (i === 4) me.off = true; const dx = pts[i].x - pts[i - 1].x, dz = pts[i].z - pts[i - 1].z; m.root.rotation.y += angDiff(m.root.rotation.y, i === 4 ? sd * Math.PI / 2 * -1 + Math.PI : Math.atan2(-dx, -dz)) * Math.min(1, dt * 7); ph += v * dt * 2.5; poseSoldier(m, { moving: v > 0.25, speed: v, crouch: i === 2 ? 0.22 : 0.08, aim: 0, walk: ph, pitch: 0, skipIK: true }, dt); bend(m.torso, 'x', i === 2 ? -0.16 : -0.05); bend(m.head, 'y', Math.sin(sw * 1.1 + id) * 0.2); return; }
+    /* his back to the wall, a hand behind him for the seat, down on to it, and back against the webbing */
+    me.off = true; const face = sd * Math.PI / 2; turn = Math.min(1, turn + dt / 0.6); m.root.rotation.y += angDiff(m.root.rotation.y, face) * Math.min(1, dt * 6); if (turn > 0.8 && (wait -= dt) < 0) sit = Math.min(1, sit + dt / t1); const k = smooth(sit); m.root.position.set(lerp(sd * 0.72, seat[0], k), seat[1], seat[2]);
+    poseSoldier(m, { moving: false, speed: 0, crouch: 0, aim: 0, walk: ph, pitch: 0, skipIK: true }, dt); m7Sit(m, k); bend(m.torso, 'x', -0.5 * Math.sin(Math.PI * k) + Math.sin(sw * 2.2 + id) * 0.012); bend(m.torso, 'z', Math.sin(sw * 1.5 + id) * 0.03 * k); bend(m.head, 'x', -(0.1 + 0.12 * Math.sin(sw * 0.5 + id)) * k); bend(m.head, 'y', Math.sin(sw * 0.37 + id * 1.7) * 0.3 * k); if (sit >= 1 && !done) { done = true; B0.sat++; } });
+}
 /* a man of ours up the ramp to its head, turned round, his left hand up on the frame, looking out over it */
 function m7Stander(C, name, from) {
   const m = makeSoldierMesh(G.allyStyle || 'rok', { face: faceOf(name) }), at = v3(0.52, -1.72, 5.6), P0 = [from ? from.clone() : v3(0.5, -2.4, 9.4), v3(0.45, -2.35, 8.9), v3(0.5, -1.72, 6.2), at], R = { set: false }, hold = v3(1.16, 0.06, 5.8), q = v3(); let L = 0; const D = P0.map((p, i) => (i ? (L += p.distanceTo(P0[i - 1])) : 0)); C.m.inside.add(m.root); let s = 0, ph = 0, t = 0, turn = 0, g = 0;

@@ -1,7 +1,7 @@
 /* 의사당 (user, 2026-12-31: 「수도」 is two missions, cut where the K2 comes off the 샛강 bridge). The road, the city and the building are the ones of
    m10a-capital.js; the gate, the lawn, the inside and the roof are in m10a-lawn.js, m10a-inside.js, m10a-roof.js. */
 async function asRide(S) {
-  cpSun(); P.bounds = null; G.armorFree = true; G.cpChase = null; G.cpNoFire = false; G.cpEnd = false; for (const c of [...CP.cars]) { c.v.remove(); cpDrop(c); }
+  cpSun(); P.bounds = null; G.armorFree = true; G.cpChase = null; G.cpNoFire = false; G.cpEnd = false; for (const c of [...CP.cars]) { c.v.remove(); cpDrop(c); } asFar(cpAt(2520, 0), 420);
   const kc = cpCar(S, 2520, -5.2, { type: 'k2', armed: false, sp: 12 }), K = cpK2(S, kc), V = kc.v; kc.free = true; kc.fix = false; kc.file = -5.2; kc.want = 12.4; kc.acc = 1.6; V.tc.sink = 0.01;
   G.hitMul = 0.4; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2) P.hp = Math.min(100, P.hp + 6); });
   squad(S, ['park', 'han', 'lee'].map((k, i) => ({ key: k, name: { park: '박도현 중위', han: '한지운 하사', lee: '리선우 병장' }[k], x: V.pos.x, z: V.pos.z + 6 + i }))); for (const k of ['park', 'han', 'lee']) cpHang(S, k, V);

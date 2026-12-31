@@ -258,6 +258,7 @@ python build.py                  # (Windows) / python3 build.py
 - **게임 중에 조명 수를 바꾸지 않는다**(`new PointLight`를 도중에 넣거나 빼면 모든 재질을 다시 만들어 1~2초 멈춤). 미션 시작 때 `reserveLamps(n)`(미션별 수 `LAMPS`)로 잡아 두고 `hostLamp(...)`로 빌려 쓴다. 어둡게 할 때는 `userData.I = 0`. **조명이 달린 물건을 통째로 `visible = false`로 숨기는 것도 같은 멈춤**을 일으키니, 조명은 두고 밝기만 0으로.
 - 텍스처·셰이더는 로딩 화면에서 미리 준비한다(`src/game/09b-warm.js`). 도중에 처음 나오는 것은 `defMission`의 `warm(W) { W.mat(재질); W.tex(텍스처); W.obj(모델); W.truck(적군 차, 불탐); }`와 `warmMen: [[종류, 옵션]]`에 적고, 지나가는 항공기는 `AIR_STOCK`(00-shared-landings.js)에 대수를 적는다. 그림을 새로 그리는 재질은 이름 붙은 함수(`t9NoMat`처럼)로 만들어 `warm`에서도 부를 수 있게 한다. 확인: `LIST='["id"]' node tools/hitch.cjs` → `late: textures 0`.
 - **화질**: 플레이어가 고른 값은 `SET.gfx`(기본 `auto`), 게임이 읽는 실제 값은 `SET.quality`. 바꿀 때는 `gfxSet`/`gfxApply`(11b-auto-quality.js). 테스트 도구는 `QUALITY=`로 고정됨. 설정 항목은 11-menus.js의 `OPTS` 표에 추가하고, 메뉴 크기는 `rem`만 쓴다.
+- `rayWorld`는 막힌 게 없어도 늘 물체를 돌려줌: 가림 검사는 `rayWorld(...).t >= 거리`로(`!rayWorld()`는 항상 거짓). 연기 색은 미션 `env.smokeLit`.
 - 매 순간 다시 그리는 화면(단말기 등)은 `canvasTex` 말고 `getContext('2d', { willReadFrequently: true })`로 만든 캔버스를 쓴다(안 그러면 도중에 0.15초 멈춤).
 - 손을 세계의 물체에 붙일 때는 손 모양 `hold`(`HANDS.hold2 = { R, L }`), 키보드는 `type`(`HANDS.key`). 손은 화각이 다른 카메라(`vmCam`)로 그려서 그 비율을 곱해야 맞는다.
 - 움직이는 탈것 안 컷신 카메라는 `G.cut.follow`(매 프레임 객실 좌표로 계산).

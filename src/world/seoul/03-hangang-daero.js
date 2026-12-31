@@ -203,6 +203,7 @@ function rtDist(x, z) { rtInit(); let m = 1e9; for (let i = 0; i < RT.X.length; 
 /* a building set at an angle: w along the street, d deep, faces the street on yaw */
 function hgBuildingR(x, z, w, d, h, kind, o = {}, yaw = 0) { if (DICE.fn && !o.own) return fixedDice('b' + x.toFixed(1) + ',' + z.toFixed(1), () => hgBuildingR(x, z, w, d, h, kind, { ...o, own: true }, yaw)); /* its trimmings, which differ with the graphics quality, must not move its neighbours */
   if (ruOut(x, z)) return; if (!RD.keep && rdHit(x, z, d, w, yaw)) { RD.cut.push([x, z, w, d, h]); return; }
+  (G.hgFoot ||= []).push([x, z, d, w, yaw, h, 'b']);
   const [tu, tv] = HGTILE[kind]; const fm = facadeMat(kind, o);
   let base = 0; if (o.shops) { base = 5.2; const sm = facadeShopMat(); hgMesh(hgBoxUV(d, base, w, 16, 6), sm, x, base / 2, z, { ry: yaw }); }
   hgMesh(hgBoxUV(d, h - base, w, tu, tv), fm, x, base + (h - base) / 2, z, { ry: yaw }); facadeDetail(x, z, d, w, base, h, kind, yaw, !!o.shops);

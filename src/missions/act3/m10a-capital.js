@@ -225,7 +225,7 @@ function giTrees() {
 const GT = { z0: -1500, z1: -1712, hw: 19, wall: 5, rise: 7.5, bay: 12, seg: 4 };
 /* the way out after it came down: not a passage anyone made, just the gap that happened to be left along the left shoulder where
    the roof shells fell leaning against the wall that held. GT.crawl is its centre line (it wanders where the wreckage pushed it) */
-GT.crawl = [[-10.7, -1681.2], [-12.1, -1684.6], [-13.6, -1689], [-14.3, -1694], /* from the hole torn in our K808's left side (it stands at -8, -1684) */ [-13.5, -1699], [-14.6, -1704.5], [-15.3, -1709], [-14.2, -1714], [-14.8, -1719], [-14.4, -1725.2]]; /* ends with the head just out past the last of the wreck */
+GT.crawl = [[-10.7, -1695.2], [-12.3, -1698.6], [-14.7, -1702.8], /* from beside our K808 (it stands at -8, -1698); 30 m of it, no more (user, 2026-12-31: it went on too long) */ [-12.9, -1707.2], [-15.0, -1711.8], [-13.1, -1716.3], [-15.0, -1720.6], [-14.4, -1725.2]]; /* ends with the head just out past the last of the wreck */
 function gtHoleX(z) { const P_ = GT.crawl; if (z > P_[0][1] + 1 || z < P_[P_.length - 1][1] - 1) return null; for (let i = 0; i < P_.length - 1; i++) { const [ax, az] = P_[i], [bx, bz] = P_[i + 1]; if (z >= bz || i === P_.length - 2) return ax + (bx - ax) * clamp((az - z) / (az - bz), 0, 1); } return null; }
 /* the shared pieces: a roof shell and a rib length per quarter of the arch, each centred on itself so it can fall and turn about its
    own middle; a and b are its two ends in the arch's frame (x across, y up from the wall tops), for laying it down end to end */
@@ -256,7 +256,7 @@ function giTunnel() {
     bays.push({ z: zc, parts, down: false }); addCollider(-GT.hw - 0.3, 0, z - GT.bay, -GT.hw + 0.3, GT.wall, z, { bullet: false }); addCollider(GT.hw - 0.3, 0, z - GT.bay, GT.hw + 0.3, GT.wall, z, { bullet: false }); /* clear panels */ }
   /* seen from the bridge end it is three meshes, not two hundred and fifty: the pieces take over well before anyone is under them */
   { const far = [blue, pane, wallP].map((m) => { const L = []; for (const b of bays) for (const { m: q } of b.parts) if (q.material === m) { q.updateMatrix(); const h = q.geometry.index ? q.geometry.toNonIndexed() : q.geometry.clone(); h.applyMatrix4(q.matrix); L.push(h); } const f = new THREE.Mesh(concatGeos(L), m); G.world.add(f); return f; }); let on = null;
-    const sw = () => { const want = P.pos.z > GT.z0 + 190; if (want === on) return; on = want; for (const f of far) f.visible = on; for (const b of bays) for (const p of b.parts) p.m.visible = !on; }; sw(); const tk = G.token; G.updaters.push(() => { if (G.token !== tk) return true; sw(); }); }
+    const sw = () => { const want = P.pos.x < -450 ? 2 /* over in Yeouido: neither, it is behind the town */ : P.pos.z > GT.z0 + 190 ? 1 : 0; if (want === on) return; on = want; for (const f of far) f.visible = on === 1; for (const b of bays) for (const p of b.parts) p.m.visible = !on; }; sw(); const tk = G.token; G.updaters.push(() => { if (G.token !== tk) return true; sw(); }); }
   // the slip road from the left, joining just past the tunnel's mouth
   const a = v3(-200, 0, -1590), b = v3(-14, 0, -1796), L = a.distanceTo(b), rot = Math.atan2(b.x - a.x, b.z - a.z); roadStrip((a.x + b.x) / 2, (a.z + b.z) / 2, 9, L, rot, undefined, { mat: MT.roadDiv(false) });
   // past the mouth the road runs on between noise walls (open on the left only where the slip road comes in), up to the bend
@@ -277,7 +277,7 @@ function giTunnelCollapse(S, fromZ, toZ, atZ, buried = [], ends = 0) { /* ends: 
   S.later(ends + 1.0, () => { for (const v of buried) { const i = G.vehicles.indexOf(v); if (i >= 0) G.vehicles.splice(i, 1); const r = v.m.root; r.position.y -= 0.2; r.rotation.z += rand(-0.07, 0.07); r.rotation.x += rand(-0.035, 0.035); } });
   const spanSup = (x0, x1, z) => { let y = 0; for (let k = 0; k <= 6; k++) y = Math.max(y, sup(lerp(x0, x1, k / 6), z)); return y; };
   for (const b of T.bays) { const z = b.z; if (z > fromZ || z < toZ) continue;
-    let hxMax = null; if (z < -1680) for (let dz = -6; dz <= 6; dz += 1) { const h = gtHoleX(clamp(z + dz, -1724, -1689)); /* the lean-to begins past the hull; by the hull the hull itself is the roof */ if (h != null) hxMax = hxMax == null ? h : Math.max(hxMax, h); }
+    let hxMax = null; if (z < -1694) for (let dz = -6; dz <= 6; dz += 1) { const h = gtHoleX(clamp(z + dz, -1724, -1702)); /* the lean-to begins past the hull; by the hull the hull itself is the roof */ if (h != null) hxMax = hxMax == null ? h : Math.max(hxMax, h); }
     const roof = [], rib = [];
     // where each quarter of the roof ends up (A = its end a, B = its end b, both world x, y)
     { let A0, B0, A3, B3;
@@ -336,16 +336,21 @@ function giRubble(vs) {
     if (Math.random() < 0.35) { const len = rand(0.25, 0.6); addMesh(boxGeo(0.035, len, 0.035), rust, h + rand(-0.6, 0.9), 0.95 - len / 2 + rand(-0.05, 0.1), z, { rot: [rand(-0.4, 0.4), 0, rand(-0.4, 0.4)], dynamic: true }); } }
   /* shut in: broken slabs laid across it end to end, and what they lie on down both sides. A crack of light here and there, no way to look out */
   { const M = [], q = new THREE.Object3D(), put = (x, y, z, w, h, d, r) => { q.position.set(x, y, z); q.rotation.set(...r); q.scale.set(w, h, d); q.updateMatrix(); M.push(q.matrix.clone()); }; let n = 0;
-    for (let z = GT.crawl[0][1] - 1.2; z > -1722.4; z -= 1.25, n++) { const h = gtHoleX(z); if (![15, 27].includes(n)) put(h + rand(-0.15, 0.15), 1.12 + rand(-0.05, 0.1), z, 3.1, rand(0.16, 0.3), 1.55, [rand(-0.09, 0.09), rand(-0.12, 0.12), rand(-0.1, 0.1)]); for (const s of [-1, 1]) { const w = rand(0.5, 0.9); put(h + s * (1.08 + w / 2), 0.5, z + rand(-0.1, 0.1), w, rand(1.05, 1.3), 1.5, [rand(-0.08, 0.08), rand(-0.12, 0.12), s * rand(-0.14, 0.02)]); if (Math.random() < 0.6) put(h + s * rand(0.85, 1.05), rand(0.05, 0.2), z + rand(-0.4, 0.4), rand(0.25, 0.5), rand(0.2, 0.4), rand(0.3, 0.6), [rand(-0.5, 0.5), rand(0, 3), rand(-0.5, 0.5)]); } }
+    for (let z = GT.crawl[0][1] - 1.2; z > -1722.4; z -= 1.25, n++) { const h = gtHoleX(z); if (![5, 13].includes(n)) { const lw = rand(2.7, 4.6), th = rand(0.14, 0.38); put(h + rand(-0.12, 0.6) * (lw - 2.6), 1.14 + th * 0.5 + rand(-0.06, 0.16), z, lw, th, rand(1.45, 2.3), [rand(-0.13, 0.13), rand(-0.4, 0.4), rand(-0.13, 0.13)]); } for (const s of [-1, 1]) { const w = rand(0.5, 1.7), ty = rand(-0.5, 0.5), hh = rand(0.75, 1.7); put(h + s * (1.02 + w / 2 + Math.abs(Math.sin(ty)) * 0.5), hh * 0.42, z + rand(-0.2, 0.2), w, hh, rand(1.2, 1.9), [rand(-0.16, 0.16), ty, s * rand(-0.3, 0.02)]); if (Math.random() < 0.6) put(h + s * rand(0.85, 1.05), rand(0.05, 0.2), z + rand(-0.4, 0.4), rand(0.25, 0.5), rand(0.2, 0.4), rand(0.3, 0.6), [rand(-0.5, 0.5), rand(0, 3), rand(-0.5, 0.5)]); } }
+    /* and the heap it is a gap in: broken wall base, slabs and roadway thrown down on both sides of it and on top of it, so that from outside there is no passage to be seen, only wreckage */
+    for (let z = GT.crawl[0][1] - 3; z > -1723; z -= 0.55) { const h = gtHoleX(z); for (const s of [-1, 1]) { const u = 2.3 + Math.pow(Math.random(), 1.4) * (s < 0 ? 3 : 9), x = h + s * u; if (x < -18.4) continue; const big = clamp(1.25 - u * 0.09, 0.4, 1.2), w = rand(0.7, 2.7) * big, hh = rand(0.25, 1.5) * big; put(x, hh * 0.3 + Math.max(0, 1.1 - u * 0.16) * Math.random(), z, w, hh, rand(0.8, 2.6) * big, [rand(-0.5, 0.5), rand(0, 3.1), rand(-0.5, 0.5)]); }
+      { /* broken roadway and plaster under our hands */ const w = rand(0.35, 1.3); put(h + rand(-0.85, 0.85), 0.015, z, w, rand(0.05, 0.11), rand(0.3, 1), [rand(-0.05, 0.05), rand(0, 3.1), rand(-0.05, 0.05)]); if (Math.random() < 0.6) { const r = rand(0.08, 0.2); put(h + pick([-1, 1]) * rand(0.6, 0.95), r * 0.3, z, r * 1.6, r, r * 1.3, [rand(-0.4, 0.4), rand(0, 3.1), rand(-0.4, 0.4)]); } }
+      if (Math.random() < 0.55) { const a = rand(-1.6, 1.8); put(h + a, 1.72 + rand(0, 0.35), z, rand(0.6, 2.2), rand(0.12, 0.45), rand(0.6, 1.8), [rand(-0.35, 0.35), rand(0, 3.1), rand(-0.35, 0.35)]); } }
+    for (let i = 0; i < 46; i++) { const x = rand(-9, 14), k = Math.random(), z = -1722.6 - k * k * 9, r = rand(0.12, 0.5) * (1 - k * 0.5); put(x, r * 0.25, z, r * rand(1, 2.4), r * rand(0.5, 1), r * rand(1, 2), [rand(-0.4, 0.4), rand(0, 3.1), rand(-0.4, 0.4)]); }
     const im = new THREE.InstancedMesh(boxGeo(1, 1, 1, 1), conc, M.length); M.forEach((m, i) => im.setMatrixAt(i, m)); im.receiveShadow = im.castShadow = true; im.frustumCulled = false; G.world.add(im); }
-  for (const z of [-1697, -1711]) { const h = gtHoleX(z), pts = [v3(h - 2.4, 1.4, z + 1.1), v3(h - 0.6, 0.92, z + 0.3), v3(h + 0.9, 0.86, z - 0.4), v3(h + 2.6, 0.6, z - 1.2)]; addMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.11, 5), rib, 0, 0, 0, { dynamic: true }); } // a rib sagging across it, to get under
+  for (const z of [-1700.5, -1709.6]) { const h = gtHoleX(z), pts = [v3(h - 2.4, 1.4, z + 1.1), v3(h - 0.6, 0.92, z + 0.3), v3(h + 0.9, 0.86, z - 0.4), v3(h + 2.6, 0.6, z - 1.2)]; addMesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 8, 0.11, 5), rib, 0, 0, 0, { dynamic: true }); } // a rib sagging across it, to get under
   // past the mouth: one more shell from the last bay, thrown out and leaning on the noise wall over the end of the hole
   { const pc = gtArcGeos().roof[0], h = gtHoleX(-1718), A = [-19.0, 2.4], B = gtTo(A, 0.1, gtArcGeos().L, 1), q = gtChordPose(pc, A, B, -1716.2, 0.05, 0.12) /* its near edge stops short of where we come out, so the sky opens over us */, m = new THREE.Mesh(pc.g, dusty); m.position.copy(q.p); m.rotation.set(...q.r); G.world.add(m);
     if (B[0] < h + 1.6) m.position.x += h + 1.6 - B[0]; }
   for (const { g, m, arr } of lists.values()) { const im = new THREE.InstancedMesh(g, m, arr.length); arr.forEach((mx, i) => im.setMatrixAt(i, mx)); im.castShadow = true; im.receiveShadow = true; G.world.add(im); }
   // cracks of daylight down into the hole
   const shaft = new THREE.MeshBasicMaterial({ color: 0xfff1d6, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false });
-  for (const z of [-1701, -1715.5]) { const h = gtHoleX(z); (G.noAO ||= []).push(addMesh(new THREE.CylinderGeometry(0.05, 0.4, 2.6, 8, 1, true), shaft, h + 0.4, 1.1, z, { rot: [0.25, 0, -0.35], cast: false, receive: false, dynamic: true })); }
+  for (const z of [-1702.7, -1712.7]) { const h = gtHoleX(z); (G.noAO ||= []).push(addMesh(new THREE.CylinderGeometry(0.05, 0.4, 2.6, 8, 1, true), shaft, h + 0.4, 1.1, z, { rot: [0.25, 0, -0.35], cast: false, receive: false, dynamic: true })); }
   // and what stops anyone walking over the pile: solid either side of the hole, solid all the way across behind it
   for (let z = Z0; z > Z1 - 0.8; z -= 0.8) { const h = gtHoleX(z - 0.4); if (h == null) { if (z > GT.crawl[0][1]) addCollider(-19, 0, z - 0.8, 19, 2.4, z); continue; } addCollider(-19, 0, z - 0.8, h - 1.05, 2.4, z); addCollider(h + 1.05, 0, z - 0.8, 19, 2.4, z); }
 }
@@ -382,9 +387,9 @@ function giCrawlers(S, names, hold0 = false) {
       const want = fin ? tot : clamp(sp + c.off, 0, tot), move = clamp(want - c.s, -1.4 * dt, 1.4 * dt); c.s += move; const p = at(c.s), a = pose(c, Math.abs(move) > 0.002, dt);
       m.root.position.set(p.x, 0.18 + Math.abs(a) * 0.02, p.z); m.root.rotation.set(-Math.PI / 2 + 0.05, p.yaw, Math.sin(c.ph) * 0.06); };
   G.updaters.push(upd);
-  return { tot, crew, go() { hold = false; }, finish() { fin = true; hold = false; },
+  return { tot, crew, slots, go() { hold = false; }, finish() { fin = true; hold = false; },
     async stand() { rise = true; releaseLight(lamp); for (const c of crew) if (!c.out) c.out = { x: c.m.root.position.x, z: c.m.root.position.z, done: true }; else c.out.done = true;
-      await S.until(() => crew.every((c) => c.up >= 1)); const out = crew.map((c) => ({ key: c.key, name: names[c.key], x: c.m.root.position.x, z: c.m.root.position.z })); for (const c of crew) G.world.remove(c.m.root); squad(S, out); } };
+      /* the one who stays down is not waited for (it waited for him, and the three on their feet stood there with nobody's orders) */ const L = crew.filter((c) => !c.own); await S.until(() => L.every((c) => c.up >= 1)); const out = L.map((c) => ({ key: c.key, name: names[c.key], x: c.m.root.position.x, z: c.m.root.position.z })); for (const c of L) G.world.remove(c.m.root); squad(S, out); } };
 }
 
 /* ---------------- arrivals, boarding, dismounting: nothing pops in, nobody teleports ---------------- */

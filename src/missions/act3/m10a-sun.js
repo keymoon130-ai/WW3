@@ -31,14 +31,16 @@ function csApply(k) {
   const own = G.csFog || (G.csFog = new Set([0x4e423b])); if (own.has(E.fog)) { own.add(fog); E.fog = fog; if (scene.fog) scene.fog.color.set(fog); for (const s of [PS.add, PS.norm]) s.mat.uniforms.fogColor.value.set(fog); }
   if (MATS.asPane) { for (const q of MATS.asPane) q.color.set(csMix(E.sky[1], E.sky[0], 0.45)).multiplyScalar(0.62); }
 }
+/* 「의사당」 goes on where 「상실」 stops: its two stages are the fifth and the sixth of the one evening (cut in two, it began the afternoon again: the sun came back up over the lawn and the rain broke off) */
+const csPh = () => (G.mission && G.mission.id === 'm10s' ? G.phaseI + 4 : G.phaseI);
 /* how far the afternoon has got, from where we are */
 function csWant() {
-  const p = P.pos, f = (a, b, t) => lerp(a, b, clamp(t, 0, 1)), t = G.time - G.csT0; switch (G.phaseI) {
+  const p = P.pos, f = (a, b, t) => lerp(a, b, clamp(t, 0, 1)), t = G.time - G.csT0; switch (csPh()) {
     case 0: return f(0, 0.2, (-60 - p.z) / 800); case 1: return f(0.2, 0.3, (-859 - p.z) / 215); case 2: return f(0.3, 0.46, (-1074 - p.z) / 650); case 3: return f(0.46, 0.58, t / 170);
-    case 4: return f(0.58, 0.88, ((-1834 - p.z) + (-8 - p.x)) / 1246); default: return f(0.88, 1, t / 110); }
+    case 4: if (G.mission.id === 'm10s') return f(0.8, 1, t / 26); return f(0.58, 0.88, ((-1834 - p.z) + (-8 - p.x)) / 1246); default: return G.mission.id === 'm10s' ? 1 : f(0.88, 1, t / 110); }
 }
 function cpSun() { const tok0 = G.token;
-  G.csT0 = G.time; G.csNight = 0; csRain(); G.updaters.push(() => { if (G.token !== tok0) { G.smokeDark = 0; return true; } G.smokeDark = G.csFire || 0; }); if (G.phaseI < 4) G.csFire = 0; else if (G.phaseI > 4) G.csFire = AS.from === 5 || (G.cpSub && G.cpSub.key === G.missionIdx + ':5' && G.cpSub.v >= 5) ? 0.2 : 1; const k0 = csWant(); G.csK = Math.max(G.csTok === G.token ? G.csK : 0, k0); csApply(G.csK); if (G.csTok === G.token) return; G.csTok = G.token; const tok = G.token; let t = 0;
+  G.csT0 = G.time; G.csNight = 0; csRain(); G.updaters.push(() => { if (G.token !== tok0) { G.smokeDark = 0; return true; } G.smokeDark = G.csFire || 0; }); if (csPh() < 4 || (csPh() === 4 && G.csTok !== G.token)) G.csFire = 0; else if (csPh() > 4) G.csFire = AS.from === 5 || (G.cpSub && G.cpSub.key === G.missionIdx + ':' + G.phaseI && G.cpSub.v >= 5) ? 0.85 : 1; const k0 = csWant(); G.csK = Math.max(G.csTok === G.token ? G.csK : 0, k0); csApply(G.csK); if (G.csTok === G.token) return; G.csTok = G.token; const tok = G.token; let t = 0;
   /* the glare: haze between us and the sun, gone as soon as something solid stands in front of it */
   const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: csGlare(), color: 0xff9a50, blending: THREE.AdditiveBlending, transparent: true, depthTest: false, depthWrite: false, fog: false, opacity: 0 })); gl.scale.set(900, 900, 1); gl.renderOrder = 5; gl.frustumCulled = false; G.world.add(gl); let vis = 0, see = 0, vt = 0; const d = v3();
   G.updaters.push((dt) => {
