@@ -141,13 +141,13 @@
 | 1 | m2 | 잿빛 도시 | 01.01 06:40 회령 시가지 → 남쪽 언덕 (철수) | act1/m2-world.js(맵), m2-come.js(트럭 도착·사다리차·저격총), m2-roof.js(옥상·신호탄), m2-board.js(광고판), m2-mall.js(백화점·기울기), m2-out.js(우체국·트럭), m2-bomb.js(시가지 끝 폭격·무너지는 건물), m2.js(진행) |
 | 2 | m4 | 늑대의 이름 (잠입) | 01.05 무산 인근 적 전방 지휘소 (미 해병 셋: 에단 콜) | act1/m4-world.js(맵), m4-ghillie.js(길리슈트), m4-hall.js(공장 안·엿듣기), m4-sneak.js(잠입), m4-caught.js(들켰을 때), m4-rush.js(교신이 끊기면 본부가 몰려나옴), m4-take.js(제압·문서), m4-out.js(공장 돌파·치누크 탈출), m4.js(진행) |
 | 3 | m5 | 철의 겨울 (옛 「공백」을 합침, 2026-12-26) | 01.07 무산 고개 참호선 → 눈사태 → 폐광산 → 구조 헬기 | act1/m5-world.js(참호·산), m5-slide.js(전차·눈사태), m5-mine.js(갱도·업기), m5.js(진행) |
-| 4 | m7 | 남쪽으로 | 02.11 서울 세종대로 → 노량진역 (철수) | act2/m7.js(진행), m7-systems.js, m7-south.js(헬기·로프), m7-reunion.js(박도현 재회), m7-yongsan.js(반쯤 무너진 용산역), m7-steps.js(관리인 통로 문·계단 홀), m7-ride.js(K808 탈출·역 붕괴·캄캄한 차 안), m7-bridge.js(해치·차 지붕 달리기·하인드·다리 폭파), m7-wreck.js(추락한 하인드·시체), m7-noryangjin.js. 인트로 영상은 tools/m7-intro.py |
+| 4 | m7 | 남쪽으로 | 02.11 서울 광화문역 대피소 → 광장 → 세종대로 → 노량진역 (철수) | act2/m7.js(진행), m7-shelter.js(새 시작부: 역·광장·전차중대 전멸), m7-systems.js, m7-south.js(헬기·로프), m7-reunion.js(박도현 재회), m7-yongsan.js(반쯤 무너진 용산역), m7-steps.js(관리인 통로 문·계단 홀), m7-ride.js(K808 탈출·역 붕괴·캄캄한 차 안), m7-bridge.js(해치·차 지붕 달리기·하인드·다리 폭파), m7-wreck.js(추락한 하인드·시체), m7-noryangjin.js. 인트로 영상은 tools/m7-intro.py |
 | 5 | al | 홀로 남아 | 01.01 06:40 회령 남문시장 사거리 (**주인공이 박도현**. 「남쪽으로」 끝의 "과거"로 들어가 "현재" 「잠룡」으로 나옴. 구상 `docs/alone-mission.md`) | act2/al-world.js(맵), al-hand.js(손 장면), al-fight.js(첫 공격·전차), al-run.js(철수·추격·차), al.js(진행. 파일은 맨 뒤에 읽히고 목록에서는 m8 앞으로 옮김) |
 | 6 | m8 | 잠룡 | 03.10 평택 캠프 험프리스(원래 있던 주한미군 기지에 증원군·한국군 집결) | act2/m8-base.js(맵), m8-life.js(도착·일하는 사람들), m8-go.js(브리핑·출동), m8.js(진행) |
 | 7 | m9 | 작전명 쌍룡-인천 | 03.15 용유도 해변 상륙 → 인천공항 → 청라하늘대교 → 청라 | act3/m9-world.js(맵), m9-yongyu.js(진행), m9-blast.js(큰 폭발 `ygBlast`·미사일 회피·기갑 행렬 `ygBrigade`), m9-airport.js(공항), m9-strait.js(해협), m9-under.js(상판 아래 공병 엿보기) |
 | 8 | m9h | 작전명 쌍룡-고성 | 03.15 강원 고성 거진 (미 해병: 블랙호크 헬기 상륙 → 마을 시가전 → 7번 국도 고가 폭파). 헬기 상륙만 자기 것이고 맵·뒤 페이즈는 m9b 것을 씀 | act3/m9h-heli.js, m9h-beach.js, m9h-wreck.js + m9b-world.js(맵), m9b-goseong.js(진행) |
-| 9 | m10a | 수도 | 03.20 경인고속도로 서인천IC → 신월IC → 국회대로 → 여의도 국회의사당 (윤성호 전사: 이 뒤 미션에는 안 나옴, 공용 무전은 `YOON()`) | act3/m10a-capital.js(맵·진행), m10a-column.js(대열·램프), m10a-yoon.js(터널), m10a-chase.js(추격·국회), m10a-yeouido.js(여의도 길·건물, OSM), m10a-assembly.js·hall.js(국회 겉·안), m10a-lawn.js(정문·잔디밭), m10a-inside.js(안 전투), m10a-roof.js(옥상·점등), m10a-sun.js(노을·폭풍·비) |
-| 10 | m10 | 북쪽으로 | 03.28 노량진역 → 한강대교 → 용산 → 경부선 → 서울역 → 숭례문 → 광화문 | act3/m10-north.js, m10-door.js, m10-plan.js, m10-shelter.js |
+| 9 | m10a | 수도 | 03.20 경인고속도로 서인천IC → 신월IC → 국회대로 → 여의도 국회의사당 (윤성호 전사: 이 뒤 미션에는 안 나옴, 공용 무전은 `YOON()`) | act3/m10a-capital.js(맵·진행), m10a-wall.js(방음벽 뒤 우회·공병 전차), m10a-canteen.js(수통), m10a-column.js(대열·램프), m10a-yoon.js(터널), m10a-chase.js(추격·국회), m10a-yeouido.js(여의도 길·건물, OSM), m10a-assembly.js·hall.js(국회 겉·안), m10a-lawn.js(정문·잔디밭), m10a-inside.js(안 전투), m10a-roof.js(옥상·점등), m10a-sun.js(노을·폭풍·비) |
+| 10 | m10 | 북쪽으로 | 03.21 한강 도하(헬기 14대) → 서울역 → 숭례문 → 서울광장 착륙 → 세종대로 → 광화문역 → 광화문 광장 | act3/m10-north.js(진행), m10-door.js(비행), m10-plan.js, m10-sejong.js(걸어서 싸우는 구간·역·국기) |
 | 11 | m10b | 평양 | 04.03 대동강 도하 → 대로 → 아파트 벽 뚫기 → 평양역 | act3/m10b-world.js·m10b-square.js(맵·시계탑), m10b-river.js(도하·강둑), m10b-apt.js(대로·아파트), m10b-air.js(블랙호크·아파치·하인드·폭격·깃발 뒤 헬기), m10b-station.js(광장·역), m10b-pyongyang.js(진행) |
 | 12 | m10c | 마지막 전문 | 04.07 밤 볼코프 사령부 (주인공이 다름: 러시아군 통신장교 알렉세이 소콜로프. 「해빙」에서 쳐들어가는 바로 그 건물 `hqBuild({calm:true})`) | act3/m10c-world.js(마당·사람·송신탑·단말기), m10c-telegram.js(진행) |
 | 13 | m11 | 해빙 | 04.09 두만강 국경 다리 터 | act3/m11-thaw.js |
@@ -200,7 +200,7 @@ python build.py                  # (Windows) / python3 build.py
 | `src/world/props.js` | 공용 소품: `building`, `roadStrip`, `addBox`, `carProp`, `tankWreck`, `signBoard`, `waterPlane`, `MT.*` 재질 |
 | `src/world/gunship.js` | 공격 헬기 연출: `gsNew`(비행·탐조등·기총·로켓), `gsRkt`, 위협적인 로켓 소리 `gsRoar` |
 | `src/world/wake.js`, `ridges.js` | 배 물살 `shipWake`, 해안 뒤 산 `coastRidges`(고성) |
-| `src/world/seoul/01~09` | 서울 맵: 한강, 노선, 한강대로 1:1(`RT`, `rtAt`), 랜드마크, 도시 조립 `hgCity`, 헬기 탑승, 서울역, 63빌딩, 노량진역(`NY`) |
+| `src/world/seoul/01~09` | 서울 맵: 한강, 노선, 한강대로 1:1(`RT`, `rtAt`), 랜드마크, 도시 조립 `hgCity`, 헬기 탑승, 서울역, 63빌딩, 노량진역(`NY`). 04b 숭례문·광화문, 12 광화문역 `gwStation({state})`, 13 광장의 잔해 `gwPlazaWar`, **14·14b 실제 도로**(OSM 자료 `RDS`, `hgRealRoads`): 큰길 위에는 건물을 세우지 않음(`rdHit(x, z, w, d, yaw)`), 랜드마크는 `RD.keep = true` 안에서 지음 |
 | `src/game/01` | 무기 정의 `WEAPONS`, 플레이어 `P` |
 | `src/game/04` | 입력·플레이어 이동 |
 | `src/game/05` | 사격·피해, LD-1 표적지시기(`fireDesignator`, `navalSalvo`, `navalFlight`, `desigSupport`) |
@@ -261,7 +261,7 @@ python build.py                  # (Windows) / python3 build.py
 - 손을 세계의 물체에 붙일 때는 손 모양 `hold`(`HANDS.hold2 = { R, L }`), 키보드는 `type`(`HANDS.key`). 손은 화각이 다른 카메라(`vmCam`)로 그려서 그 비율을 곱해야 맞는다.
 - 움직이는 탈것 안 컷신 카메라는 `G.cut.follow`(매 프레임 객실 좌표로 계산).
 
-- **묶어 그리기**(07c-fuse.js): `defMission`에 `fuse: true`면 안 움직이는 배경의 재질을 묶음. 도중에 색·밝기를 바꾸는 배경 재질은 `userData.live = true`(안 하면 안 바뀜). 켠 뒤에는 `tools/examples/fuse-cmp.cjs`로 전후 화면 비교.
+- **묶어 그리기**(07c-fuse.js): `defMission`에 `fuse: true`면 안 움직이는 배경의 재질을 묶음. 도중에 색·밝기를 바꾸는 배경 재질은 `userData.live = true`(안 하면 안 바뀜). 묶은 뒤에 할 일은 `G.afterFuse`(함수 목록)에. 켠 뒤에는 `tools/examples/fuse-cmp.cjs`로 전후 화면 비교.
 
 ### 모델
 - 모델 빌더는 `mk(parent, geo, mat, x,y,z, rx,ry,rz)`로 부품을 쌓고 `mergeLocal()`로 같은 재질끼리 합친다(드로콜 절약).
@@ -417,7 +417,7 @@ MI=10 PH=4 SHOTS=tools/examples/shots.js node tools/shots.cjs   # 조건 시점 
 
 ### 테스트 메모 (이 PC의 `shots/`, git에는 없음)
 - 「수도」는 `MI=m10a`(번호보다 id로 쓸 것: 2026-12-30에 「홀로 남아」가 들어가며 번호가 밀림), 국회는 `PH=4`(정문·안)~`5`(옥상).
-- `bash shots/rf.sh 촬영파일이름 "PRE 코드"`: 옥상부터 촬영. `shots/walk.js`(진짜 키로 옥상을 끝까지 진행)와 `shots/ltpre.js`(점등·전투기 시각 기록)를 PRE로 같이 넣음. `CH=6~10`은 한 번에 넘기는 양.
+- `bash shots/rf.sh 촬영파일이름 "PRE 코드"`: 옥상부터 촬영. `shots/walk.js`(진짜 키로 옥상을 끝까지 진행. 2026-12-31 옥상 순서가 바뀌어 낡음)와 `shots/ltpre.js`(점등·전투기 시각 기록)를 PRE로 같이 넣음. `CH=6~10`은 한 번에 넘기는 양.
 - `bash shots/roofperf.sh high 40 72`: 옥상~한강 성능. **단독으로** 돌릴 것. 다른 미션은 `bash shots/perf6.sh m10a "페이즈:시작:초"`.
 - `python shots/sheet.py 결과.png a,b,c`: 여러 장을 한 장으로. `shots/tilt.js`(허리 꺾임), `shots/subcut.js`(대사 씹힘), `shots/scan.js`(바닥 구멍) 검사.
 - 이전 빌드와 비교: 수정 전에 `cp dist/WW3.html shots/old.html`, 촬영 때 `FILE=../shots/old.html`.
