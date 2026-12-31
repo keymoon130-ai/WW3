@@ -314,7 +314,7 @@ function m7RadioNet(S, items) {
     R.q.splice(R.q.indexOf(it), 1); const [who, txt] = (it.tab || M7RADIO)[it.id]; const d = m7Dur(txt); S.sayBg(who, txt, { dur: d, radio: true, net: true }); R.next = G.time + d + rand(20, 30); });
   return R;
 }
-const M7L = { K: -9.0, B: -12.0, E1: 9.0, E2: 12.0 };
+const M7L = { K: -9.0, B: -12.0, E1: 8.6, E2: 12.4 };
 defMission({
   id: 'm7', act: '2막 · 대후퇴', num: '미션 4', title: '남쪽으로',
   dateText: '2032년 2월 11일 17:40', dateShort: '2032.02.11', place: '서울 · 광화문역', placeShort: '서울 철수', who: '서한준 이병 · 제12국경수비대 3분대', whoShort: '서한준',
