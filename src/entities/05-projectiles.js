@@ -60,7 +60,7 @@ class Proj {
     const seg = v3().subVectors(this.pos, prev); const L = seg.length(); if (L < 1e-5) return; seg.divideScalar(L);
     // water
     if (G.waterY > -900 && this.pos.y < G.waterY && prev.y >= G.waterY && !G.onDeck?.(this.pos)) { const t = (prev.y - G.waterY) / (prev.y - this.pos.y); this.boom(prev.clone().lerp(this.pos, t), true); return; }
-    const r = rayWorld(prev, seg, L, false, this.team === 'player' && this.age < 0.6 ? playerSkip() : null);
+    const r = rayWorld(prev, seg, L, false, this.team === 'player' ? (this.age < 0.6 ? playerSkip() : null) : G.vehicles.filter((v) => v === this.owner || (v.team === this.team && !v.air))); /* a shell never goes off on its own side's hulls */
     let hitT = r.c ? r.t : Infinity;
     if (r.c && r.c.ref && r.c.ref === this.owner) hitT = Infinity;
     // actors

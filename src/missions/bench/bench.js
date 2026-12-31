@@ -1,6 +1,6 @@
 /* ---------------- the motion bench (admin mode only): one scene on a desk, to be looked at slowly and from every side ----------------
    Space stop / run, 1-4 speed, left / right a frame, C the next camera, mouse turns the free one, R from the start */
-const MB = { t: 0, k: 1, run: true, cam: 0, yaw: 0.6, pit: 0.5, clip: null, n: 0, list: [['alone', (g) => alClip(g)], ['ramen', (g) => ramenClip(g)], ['reunion', (g) => rnBench(g)]] };
+const MB = { t: 0, k: 1, run: true, cam: 0, yaw: 0.6, pit: 0.5, clip: null, n: 0, list: [['alone', (g) => alClip(g)], ['ramen', (g) => ramenClip(g)], ['reunion', (g) => rnBench(g)], ['canteen', (g) => cnBench(g)], ['canteen-car', (g) => cnBench(g, true)]] };
 const MB_CAMS = [['내 눈', 37], ['오른쪽 옆', 34, [0.46, 0.13, 0.1], [0.02, 0.075, 0.0]], ['맞은편', 36, [-0.2, 0.26, -0.44], [0.01, 0.07, 0.01]], ['바로 위', 34, [0.02, 0.62, 0.03], [0.02, 0.05, 0.0]], ['손끝', 22, [0.34, 0.2, 0.34], [0.045, 0.085, 0.05]], ['자유', 38]];
 /* the wall behind the desk: a window on the night, a clock beside it; the fireworks are worked out from the clip's second (MB.zero = midnight) */
 const MB_FW = [[0.45, -0.75, 1.75, 0xffc861, 1.1], [1.05, 0.95, 2.0, 0xff5a48, 1.25], [1.5, -1.9, 1.9, 0x7fd0ff, 1], [1.95, 0.15, 2.15, 0xffe2a8, 1.6], [2.45, 1.75, 1.6, 0x8cff9a, 1], [2.75, -1.1, 2.1, 0xff8bd0, 1.2], [3.1, 0.7, 1.7, 0xffc861, 1.3], [4.3, -0.5, 2.0, 0xff5a48, 1.1], [5.6, 1.1, 1.8, 0x7fd0ff, 1.1], [7.2, -0.9, 1.9, 0xffc861, 1.1]];

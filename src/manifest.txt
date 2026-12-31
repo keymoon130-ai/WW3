@@ -48,6 +48,7 @@ models/06c-burke.js
 models/06d-lcac.js
 models/07-acv.js
 models/07b-k2.js
+models/07d-k600.js
 models/07c-k808.js
 models/08-assault-ship.js
 models/08b-makin-island.js
@@ -156,6 +157,8 @@ missions/act3/m9b-goseong.js
 missions/act3/m10a-capital.js
 missions/act3/m10a-yeouido.js
 missions/act3/m10a-column.js
+missions/act3/m10a-wall.js
+missions/act3/m10a-canteen.js
 missions/act3/m10a-yoon.js
 missions/act3/m10a-sun.js
 missions/act3/m10a-assembly.js

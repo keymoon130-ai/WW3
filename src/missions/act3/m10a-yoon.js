@@ -4,86 +4,52 @@
    eyes while we lie still. Then the sky he called in arrives, in the order it always did. */
 /* the ride up to it. jump: the admin key, a few seconds short of the tunnel */
 async function cpTunnel(S) { cpSun();
-  P.bounds = null; G.armorFree = true; const jump = G.m10aJump; G.m10aJump = false; if (jump) G.giTunJumped = G.token;
-  const old = (G.cpGrid || []).filter((c) => CP.tok === G.token && !c.dead && c.v.alive && c.v.m.root.parent);
-  let me = CP.tok === G.token && G.cpMine && !G.cpMine.dead && G.cpMine.v.alive ? G.cpMine : null; if (!me) me = cpCar(S, 1010, -8, { type: 'k808' }); me.free = false; me.file = -8; me.to = 1078; me.off = false;
-  /* who goes where, so that nobody has to pass through anybody: the tanks from those in front of us, the carriers from those behind; whoever else is in front leads on ahead, the rest close up behind */
-  const take = (t, s, lat) => { const f = t === 'k2', L = old.filter((c) => (c.v.type === 'tank') === f && (c.s > me.s) === f && Math.sign(c.file) === Math.sign(lat) || jump).sort((a, b) => b.s - a.s); let c = L[0]; if (c) { old.splice(old.indexOf(c), 1); c.off = false; } else c = cpCar(S, f ? s - 98 : Math.min(me.s, ...CP.cars.map((q) => q.s)) - 16, lat, { type: t }); c.file = lat; c.to = s; return c; };
-  const mine = me.v, tk = [take('k2', 1138, -5.6), take('k2', 1146, 5.6)], ca = [me, take('k808', 1062, 8), take('k808', 1050, -8), take('k808', 1040, 8)], tanks = tk.map((c) => c.v), arr = ca.map((c) => c.v), k21s = []; G.cpMine = me;
-  { const n = { '-1': 0, 1: 0 }, f = { '-1': 0, 1: 0 }; for (const c of old.sort((a, b) => b.s - a.s)) { const sd = Math.sign(c.file); c.off = false; c.free = false; if (c.s > me.s) { c.lead = true; c.to = 1236 - f[sd]++ * 16; } else c.to = 1016 - n[sd]++ * 16; } }
-  const on = S.every(0.2, () => { let n = 0; for (const c of old) { if (!c.lead || c.gone) continue; n++; if (!G.cpGo) continue; c.want = 16; if (c.s - me.s > 210) { c.gone = true; cpDrop(c); c.v.remove(); } } return !n; }); void on;
-  if (!S.sq.park || !S.sq.park.alive) squad(S, [{ key: 'park', name: '박도현 중위', x: P.pos.x + 2, z: P.pos.z - 2 }, { key: 'yoon', name: '윤성호 중사', x: P.pos.x + 3, z: P.pos.z + 1 }, { key: 'lee', name: '리선우 병장', x: P.pos.x - 1, z: P.pos.z + 2 }, { key: 'han', name: '한지운 하사', x: P.pos.x + 1, z: P.pos.z + 3 }]);
-  const all = [...tk, ...ca, ...old];
-  if (jump) { for (const c of all) c.free = true; tk[0].s = 1622; tk[1].s = 1634; ca.forEach((c, i) => { c.s = 1560 - [0, 14, 26, 38][i]; }); for (const c of [...tk, ...ca]) { c.lat = c.file; c.sp = 9; c.want = null; } for (const c of old) { cpDrop(c); c.v.remove(); } for (const k of ['park', 'yoon', 'lee', 'han']) if (S.sq[k]) S.sq[k].remove(); P.ride = { obj: mine.m.root, off: CPO.slice() }; P.yaw = 0; P.locked = false; P.noFire = false; }
-  else {
-    /* the road is open: the column comes through under the broken bridge and ours pulls in for us */
-    const pull = S.every(0.05, () => { if (G.cpGo) return true; let n = 0; for (const c of all) { if (c.off) continue; const left = c.to - c.s; c.want = left < 0.6 ? 0 : clamp(Math.sqrt(2 * 2.1 * Math.max(0, left)), 0.8, 11); if (left > 0.6) n++; } return !n; }); G.cpGo = false; void pull;
-    S.radio('박도현 중위', '램프 끝났다! 대열, 그대로 통과! 우리 차 앞으로 대!', { dur: 2.8 }); followMode(S, ['park', 'yoon', 'han', 'lee']);
-    S.sayBg('한지운 하사', '저 새끼들, 지들 있는 다리를 끊네…', { dur: 2.2 });
-    const near = giRear(mine); S.obj('K808에 다시 탑승하라', v3(-8, 1, -1078 + 6)); S.route('park', [[-26, -1082, { run: true }], [-11, -1070, { run: true }]]); void near;
-    await S.until(() => me.sp < 0.05 && me.s > 1070); for (const k of ['park', 'yoon', 'han', 'lee']) giEmbark(S, S.sq[k], mine);
-    await giBoard(S, mine, CPO.slice(), 'K808에 다시 탑승하라', ['박도현 중위', '윤성호 중사', '한지운 하사', '리선우 병장']); G.cpGo = true;
-    for (const k of ['park', 'lee', 'yoon', 'han']) { const a = S.sq[k]; if (a) a.remove(); }
-  }
-  S.give('k21mg'); G.hitMul = 0.6; const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2.5) P.hp = Math.min(100, P.hp + 5); });
-  /* the apartments go by on both sides: rifles on the shoulders, one in a window, the K2s answering the windows */
-  if (!jump) cpApts(S, tk);
-  CP.v = 11.5; for (const c of [...tk, ...ca]) { c.want = null; c.acc = c === me ? 2.4 : 2.6; }
-  const keep = S.every(0.1, () => { if (G.tunStep) return true; tk.forEach((c, i) => { if (!c.off) c.want = clamp(CP.v + (me.s + 62 + i * 12 - c.s) * 0.35, 3, 17); }); ca.slice(1).forEach((c, i) => { if (!c.off) c.want = clamp(CP.v + (me.s - [16, 28, 42][i] - c.s) * 0.35, 0, 16); }); }); G.tunStep = null; void keep;
-  S.obj('국회대로로 진격'); if (!G.cpSp.down) cpSpansDown();
-  if (!jump) { S.radio('박도현 중위', '신월IC 넘었다! 여의도까지 안 선다!', { dur: 2.4 }); S.until(() => me.s > 1180).then(() => S.radio('윤성호 중사', '좌우 아파트, 창문마다 있습니다! 전차가 먼저 칩니다!', { dur: 2.8 })); }
-  await S.until(() => me.s > 1590); for (const a of aliveEnemies()) a.remove();
-  await S.until(() => me.s > 1684 - me.sp * 0.4);
-  /* whoever is under it is brought up short where he is, ours at 1684 exactly: the gap in the wreck and the way we crawl are built round it there */
-  const skid = new Map(); for (const c of [...CP.cars]) { if (c.off || c.s < 1536 || c.s > -GT.z1 + 3) continue; const s0 = c.s, D = c === me ? 1684 - c.s : c.sp * 0.4, v0 = c.sp; skid.set(c.v, D); c.off = true; let t = 0; G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 0.8); c.sp = v0 * (1 - k); c.s = s0 + D * (1 - (1 - k) * (1 - k)); if (!c.v.m.root.parent) return true; cpPut(c, dt); return k >= 1; }); }
-  const X = { arr, k21s, tanks, mine, under: null, tok: G.token };
-    for (const v of [...arr, ...k21s]) { v.stopped = true; v.speed = 0; v.cs = 0; v.path = [v.pos.clone()]; v.pi = 1; }
-    const under = [...arr, ...k21s, ...tanks].filter((v) => v.pos.z < -1536 && v.pos.z > GT.z1 - 3); /* the K2s too, if they had not got clear of it */
-    for (const v of tanks) if (under.includes(v)) { v.stopped = true; v.speed = 0; v.cs = 0; v.path = [v.pos.clone()]; v.pi = 1; }
-    for (const v of [...arr, ...k21s]) if (!under.includes(v)) { v.armed = false; if (v.snd) { v.snd.stop(); v.snd = null; } v.sndKind = null; }
-    for (let i = 0; i < 10; i++) S.later(i * 0.18, () => { const p = v3(rand(-15, 15), GT.wall + GT.rise + rand(-1, 2), rand(-1560, -1700)); explode(p, { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); flashLight(p, 0xffa050, 120, 160, 0.3); });
-    /* no cut: we are in the hatch when it hits. A bang right overhead, the roof above us comes down first and the rest of the
-       tunnel folds in behind; slabs and ribs come straight down on top of us, and we are knocked half out under them:
-       the picture swims and dims and comes back with the ears ringing, and he comes round with a groan */
-    { const top = v3(mine.pos.x + 3, GT.wall + GT.rise, mine.pos.z - 10); explode(top, { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); flashLight(top, 0xffb060, 120, 120, 0.3); SFX.explosion(top, 3); }
-    G.shakeK = 1; S.later(5, () => { G.shakeK = 0.38; }); G.shake += 2.2; for (const v of under) v.pos.z -= skid.get(v) || 0; giTunnelCollapse(S, -1540, GT.z1, mine.pos.z, under); for (const v of under) v.pos.z += skid.get(v) || 0; handsSet('brace'); S.tween(0.9, (k) => { HANDS.k = k; });
-    { const over = G.giTun.bays.filter((b) => Math.abs(b.z - mine.pos.z) < 9), t0 = G.time; P.pitch = Math.max(P.pitch, 0.35); /* eyes go up to the bang */
-      // what comes down on us: slabs of panel and a bent rib dropping out of the roof right onto the hatch, the last one into our face
-      const heapM = mat('gtpaneD', { color: 0x8d8f8a, rough: 0.7, metal: 0.05, transparent: true, opacity: 0.88, side: THREE.DoubleSide }), ribM = mat('gtrib', { color: 0x2f5f90, rough: 0.6, metal: 0.4 }), cp = camera.position.clone(), fw = v3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), rt = v3(-fw.z, 0, fw.x);
-      [[1.6, -1.2, 0.1, 0, 2.6, 0.12, 1.8, heapM], [2.2, 1.4, -0.3, 0.12, 3.2, 0.12, 2.2, heapM], [1.2, 0.3, 0.05, 0.28, 0.2, 0.2, 4.2, ribM], [0.75, -0.2, 0.35, 0.5, 2.4, 0.1, 1.6, heapM]].forEach(([f, r, endY, dl, w, h, d, m]) => S.later(dl, () => {
-        const msh = new THREE.Mesh(boxGeo(w, h, d), m), end = cp.clone().addScaledVector(fw, f).addScaledVector(rt, r); end.y += endY; msh.position.copy(end).add(v3(0, 7, 0)); msh.rotation.set(rand(-0.6, 0.6), P.yaw + rand(-0.5, 0.5), rand(-0.6, 0.6)); G.world.add(msh); let t = 0;
-        G.updaters.push((dt) => { t += dt; const e = Math.min(1, t * t * 3.4); msh.position.y = end.y + 7 * (1 - e); if (e >= 1) { G.shake += 0.6; SFX.metal(end); FX.dust(end, 4, [0.55, 0.52, 0.48], 0.8); return true; } }); }));
-      await S.until(() => over.every((b) => b.down) || G.time - t0 > 1.8); }
-    // the blow: the view swims, dims and comes back, the ears ring and the sound goes thin; slumped down into the hatch
-    G.shake += 1.8; SFX.metal(mine.pos.clone().add(v3(0, 3, 0))); handsSet(null); P.locked = true; P.noFire = true;
-    const env0 = Object.assign({}, G.env); S.env({ fogD: 0.012, fog: 0x8a8174, exposure: (env0.exposure ?? 1) * 0.55 }); /* the air full of dust, the light cut off by the wreck on top of us */
-    S.fade(0.68, 0.12); S.blur(9, 0.2); SFX.ring(7); G.ringT = 6;
-    /* the blow knocks us down through the hatch into the hull: a drop, and we are flat on the compartment floor looking up at the roof
-       caving in, the hatch slammed shut and buried, the dome light hanging and sparking, a slab of the tunnel through the left side */
-    const hull = mine.m, ins = hull.inside; S.take('k21mg'); P.hideVM = true; /* torn off the gun as we go down */ if (ins) { ins.visible = true; k808Hatch(mine, false, 0.15); giHullWreck(mine); }
-    { const o0 = P.ride.off.slice(), fall = [0.25, 0.62, 1.35]; P.prone = 0; S.tween(0.45, (k) => { for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(o0[j], fall[j], k * k); P.prone = k; }, (k) => k).then(() => { G.shake += 1.2; SFX.impact(P.pos.clone()); SFX.metal(P.pos.clone()); }); }
-    { const y0 = P.yaw, p0 = P.pitch, yT = mine.yaw + 0.4; let t = 0; const daze = (dt) => { t += dt; const k = Math.min(1, t / 5), w = (1 - k) * 0.09;
-        P.yaw = y0 + angDiff(y0, yT) * smooth(k) + Math.sin(t * 1.3) * w; P.pitch = lerp(p0, 1.05, smooth(k)) + Math.sin(t * 0.9 + 1) * w * 0.7; if (t >= 5) return true; }; G.updaters.push(daze); }
-    await S.wait(1.1); S.fade(0.3, 0.9); await S.wait(1.0); S.fade(0.6, 0.8); S.blur(6, 1.5); await S.wait(0.9);
-    S.fade(0.2, 1.1); S.blur(3, 1.5); await S.say('서한준 이병', '으...', { dur: 1.8 });
-    S.fade(0, 1.4); S.blur(0, 2.2); await S.wait(1.0);
-    await S.say('박도현 중위', '콜록... 콜록... 전원 살아있나?! 해치 막혔다, 옆구리 뚫린 데로 기어 나와!', { dur: 3.6 }); /* from outside, through the hole */
-    const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤성호 중사', han: '한지운 하사' };
-    for (const k of ['park', 'han', 'yoon', 'lee']) { const a = S.sq[k]; if (a) a.remove(); }
-    G.tunStep = 'crawl'; for (const c of [...CP.cars]) cpDrop(c); const crawl = giCrawlers(S, names, true); /* our four are already down there in the gap, coughing, getting their breath: they wait for the order */
-    /* out through the hole: roll over, eyes on the light coming in at the torn side, and drag ourselves on the forearms under the
-       wrecked bench and out through the gap in the hull plating, down onto the road under the slabs, where the gap begins */
-    P.hideVM = false; P.locked = true; handsSet('crawl'); P.crouchOn = true;
-    { const yw0 = P.yaw, pt0 = P.pitch; await S.tween(1.2, (k) => { P.yaw = yw0 + angDiff(yw0, mine.yaw + Math.PI / 2) * smooth(k); P.pitch = lerp(pt0, -0.08, smooth(k)); }); }
-    S.later(2.6, () => S.env({ exposure: (env0.exposure ?? 1) * 0.42, fogD: 0.03, fog: 0x5e5850 })); /* the dark of the gap comes with getting into it, before anyone speaks */
-    { const root = hull.root, to = root.worldToLocal(v3(GT.crawl[0][0], G.groundAt(GT.crawl[0][0], GT.crawl[0][1]), GT.crawl[0][1])), way = [P.ride.off.slice(), [-0.6, 0.62, 1.9], [-1.12, 0.64, 2.05], [-1.7, (0.64 + to.y) / 2, 2.05], [to.x, to.y, to.z]];
-      await S.tween(4.2, (k) => { HANDS.k = (k * 6) % 1; const f = k * (way.length - 1), i = Math.min(way.length - 2, Math.floor(f)), t = smooth(f - i); for (let jj = 0; jj < 3; jj++) P.ride.off[jj] = lerp(way[i][jj], way[i + 1][jj], t); P.yaw = mine.yaw + Math.PI / 2 - smooth(Math.max(0, (k - 0.6) / 0.4)) * (Math.PI / 2 - Math.atan2(-(GT.crawl[1][0] - GT.crawl[0][0]), -(GT.crawl[1][1] - GT.crawl[0][1])) + mine.yaw); if (Math.random() < 0.05) SFX.metal(P.pos.clone()); }, (k) => k); }
-    if (ins) ins.visible = false; S.later(0.2, () => { if (hull.giWreck) hull.giWreck(); });
-    P.ride = null; P.locked = false; P.prone = 1; P.speedMul = 0; handsSet(null);
+  P.bounds = null; G.armorFree = true; const jump = G.m10aJump; G.m10aJump = false; if (jump) G.giTunJumped = G.token; const fresh = CP.tok !== G.token || !G.cpMine || G.cpMine.dead || !G.cpMine.v.alive;
+  if (fresh && !jump) { const W = G.wl; wlTear(S, WL.in, W.in, true); W.shove = true; for (const d of W.doors) { removeCollider(d.col); d.h.rotation.y = d.sg * 1.28; } for (const m of WL.mines) if (Math.abs(m.x - WL.seam) < 2.6) { m.gone = true; m.m.visible = false; } wlT90(S); for (const a of W.men) a.remove(); wlColumn(S).forEach((c) => { c.s = c.to; c.sp = 0; c.v.pos.set(c.x, G.groundAt(c.x, -c.to), -c.to); c.v.m.root.position.copy(c.v.pos); c.v.invuln = false; c.v.die(); addEmitter(c.v.pos.clone().setY(1.6), 'smoke', 2.4, 3.2, 90); }); W.t90.invuln = false; W.t90.die(); } /* from here on its own: the road as we left it */
+  let me = fresh ? cpCar(S, jump ? 1560 : 812, -10.2, { type: 'k808' }) : G.cpMine; G.cpMine = me; me.free = me.off = false; me.file = -8.4;
+  const old = (G.cpGrid || []).filter((c) => CP.tok === G.token && c !== me && !c.dead && !c.v.m.plough && c.v.alive && c.v.m.root.parent), tq = old.filter((c) => c.v.type === 'tank').sort((a, b) => b.s - a.s), kq = old.filter((c) => c.v.k808 || c.v.type !== 'tank').sort((a, b) => b.s - a.s);
+  const get = (L, i, s, lat, type) => { const c = L[i] || cpCar(S, s, lat, { type, armed: false }); c.free = c.off = false; c.fix = false; c.file = lat; return c; };
+  const tk = [get(tq, 0, me.s + 92, -5.4, 'k2'), get(tq, 1, me.s + 50, -10.4, 'k2')], ca = [me, get(kq, 0, me.s - 44, -5, 'k808'), get(kq, 1, me.s - 68, -10.2, 'k808')]; for (const c of old) if (!tk.includes(c) && !ca.includes(c)) { c.free = false; c.last = true; } const rest = old.filter((c) => c.last);
+  const mine = me.v, tanks = tk.map((c) => c.v), arr = ca.map((c) => c.v), k21s = [];
+  if (fresh) { for (const k of ['park', 'yoon', 'lee', 'han']) if (S.sq[k]) S.sq[k].remove(); P.ride = { obj: mine.m.root, off: CPO.slice() }; P.yaw = 0; P.pitch = -0.02; P.locked = false; } P.noFire = true; P.hideVM = true; G.cpGo = true; G.hitMul = 0.6;
+  const regen = S.every(0.5, () => { if (P.alive && P.hp < 100 && G.time - P.lastHit > 2.5) P.hp = Math.min(100, P.hp + 5); });
+  CP.v = jump ? 13 : 15; for (const c of [...tk, ...ca, ...rest]) { c.want = null; c.acc = c === me ? 2.2 : 2.8; c.brk = 5; } G.tunStep = null;
+  const gap = [26, 44], keep = S.every(0.1, () => { if (G.tunStep) return true; tk.forEach((c, i) => { if (!c.off) c.want = clamp(CP.v + (me.s + (me.s > 1560 ? [58, 50][i] : [94, 52][i]) - c.s) * 0.3, 2, 19); }); ca.slice(1).forEach((c, i) => { if (!c.off) c.want = clamp(CP.v + (me.s - gap[i] - c.s) * 0.3, 0, 19); }); rest.forEach((c, i) => { if (!c.off) c.want = clamp(CP.v + (me.s - 78 - i * 24 - c.s) * 0.3, 0, me.s > 1400 ? 9 : 19); }); }); void keep;
+  if (!jump) {
+    /* what is left of their column goes by on our right, burning; then the interchange, and the haze opens on the city */
+    S.obj('국회대로로 진격'); wlReveal(S, me); await S.until(() => me.s > 1010); S.radio('박도현 중위', '남부순환로 넘는다! 여의도까지 안 선다!', { dur: 2.2 });
+    await S.until(() => me.s > 1172); S.sayBg('리선우 병장', '…서울입니다.', { dur: 1.8 }); await S.until(() => me.s > 1325); S.sayBg('박도현 중위', '시가지다. 해치 닫아!', { dur: 1.5 }); await S.wait(0.6);
+    /* down off the hatch and on to the bench */
+    P.locked = true; P.noFire = true; P.hideVM = true; mine.m.inside.visible = true; const y0 = P.yaw, p0 = P.pitch, o0 = P.ride.off.slice(), way = [o0, [0.45, 1.3, 1.02], [0.42, 0.66, 1.25], [-0.1, 0.66, 1.7], K8ME]; S.later(0.7, () => k808Hatch(mine, false)); await S.tween(2.3, (k) => { const f = k * 4, i = Math.min(3, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(way[i][j], way[i + 1][j], u); const e = smooth(clamp(k * 1.25 - 0.25, 0, 1)); P.yaw = y0 + angDiff(y0, mine.yaw - Math.PI / 2 + 0.35) * e; P.pitch = lerp(p0, -0.08, e); if (k > 0.3) P.crouchOn = true; }, (k) => k);
+    S.obj(''); { const t0 = G.time, T = 25.2; S.every(0.1, () => { if (G.tunStep) return true; const left = T - (G.time - t0); if (left > 0.4) CP.v = clamp((1662 - me.s) / left, 8, 16.5); }); }
+    await cnRide(S, mine, async (C) => { await cpHalt(S, me, tk, ca); await S.wait(0.35); void C; });
+  } else { me.s = 1600; tk[0].s = 1662; tk[1].s = 1650; ca[1].s = 1572; ca[2].s = 1552; for (const c of [...tk, ...ca]) { c.lat = c.file; c.sp = 13; } for (const c of rest) { cpDrop(c); c.v.remove(); } mine.m.inside.visible = true; P.ride.off = K8ME.slice(); P.crouchOn = true; P.locked = true; P.noFire = true; P.yaw = mine.yaw - Math.PI / 2; k808Hatch(mine, false, 0.1); await S.until(() => me.s > 1662); await cpHalt(S, me, tk, ca); }
+  const X = { arr, k21s, tanks, mine, under: null, tok: G.token }; for (const c of rest) { cpDrop(c); if (c.s > 1500 || hiddenFromView(c.v.pos)) c.v.remove(); }
+  /* out by the ramp into the tunnel: light at both ends, theirs waiting at the far one */
+  P.ride = { obj: mine.m.root, off: K8ME.slice() }; P.locked = true; P.noFire = true; P.crouchOn = true; P.yaw = mine.yaw - Math.PI / 2; P.pitch = -0.02; S.sayBg('박도현 중위', '출구가 막혔다! 여기 있으면 다 묻힌다, 하차!', { dur: 2.2 }); k808Ramp(mine, true, 0.8);
+  { const y0 = P.yaw, out = mine.m.root.worldToLocal(giRear(mine, 1.2).setY(G.groundAt(0, -1680))), way = [K8ME, [-0.1, 0.66, 2.3], [0.15, 0.66, 3.3], [0.15, 0.1, 4.6], [out.x, out.y, out.z]]; await S.tween(2.5, (k) => { const f = k * 4, i = Math.min(3, Math.floor(f)), u = f - i; for (let j = 0; j < 3; j++) P.ride.off[j] = lerp(way[i][j], way[i + 1][j], u); P.yaw = y0 + angDiff(y0, mine.yaw + Math.PI) * smooth(Math.min(1, k * 1.6)); }, (k) => k); }
+  { const q = giRear(mine, 1.2); P.ride = null; P.crouchOn = false; setPlayer(q.x, q.z, mine.yaw + Math.PI); P.vel.set(0, 0, 0); P.locked = false; P.noFire = false; } mine.m.inside.visible = false;
+  squad(S, [{ key: 'park', name: '박도현 중위', x: -11.2, z: -1677.6 }, { key: 'yoon', name: '윤성호 중사', x: -12.6, z: -1680.4 }, { key: 'lee', name: '리선우 병장', x: -10.6, z: -1674.8 }, { key: 'han', name: '한지운 하사', x: -13.4, z: -1676.6 }]); for (const k in S.sq) { const a = S.sq[k]; a.invuln = true; a.keepUp = true; }
+  const under = [...arr, ...tanks].filter((v) => v.pos.z < -1536 && v.pos.z > GT.z1 - 3); for (const c of [...CP.cars]) if (under.includes(c.v)) { c.off = true; c.v.stopped = true; c.v.speed = c.v.cs = 0; }
+  S.obj('왼쪽 벽 밑으로 피하라', v3(GT.crawl[0][0], 1.2, GT.crawl[0][1])); G.objPos = v3(GT.crawl[0][0], 1.2, GT.crawl[0][1]); [['park', -11.6, -1684.4], ['yoon', -13.2, -1686.2], ['lee', -11.8, -1681.6], ['han', -13.2, -1683]].forEach(([k, x, z], i) => S.later(0.3 + i * 0.25, () => S.route(S.sq[k], [[x, z, { run: true }]])));
+  /* rockets into both mouths, and the roof comes in from the ends towards us, bay after bay */
+  await S.wait(0.8); S.sayBg('한지운 하사', '로켓! 양쪽 다입니다!', { dur: 1.4 }); G.shakeK = 1; S.later(9, () => { G.shakeK = 0.38; });
+  for (const [z, n] of [[GT.z1 + 4, 5], [-1552, 5]]) for (let i = 0; i < n; i++) cpRocket(S, rand(-12, 12), z + rand(-5, 5), 1 + i * 0.22, (p) => { const q = p.clone().setY(GT.wall + GT.rise - 1); explode(q, { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); SFX.explosion(q, 2.4); G.shake += 0.4; }, { y: GT.wall + GT.rise });
+  await S.wait(1.5); const T = 4.4; giTunnelCollapse(S, -1540, GT.z1, mine.pos.z, under, T); S.later(1.2, () => S.sayBg('박도현 중위', '지붕 온다! 벽에 붙어!', { dur: 1.5 }));
+  await S.wait(T + 0.25); G.objPos = null; S.obj(null);
+  /* the last of it is the piece over our own heads: knocked flat, half out under it */
+  const env0 = Object.assign({}, G.env); P.locked = true; P.noFire = true; P.vel.set(0, 0, 0); G.shake += 2.4; SFX.metal(P.eyePos.clone()); SFX.explosion(P.eyePos.clone().add(v3(1, 4, 0)), 3); S.env({ fogD: 0.012, fog: 0x8a8174, exposure: (env0.exposure ?? 1) * 0.55 });
+  S.fade(1, 0.16); S.blur(9, 0.2); SFX.ring(7); G.ringT = 6; { const a = P.pos.clone(), y0 = P.yaw; S.tween(0.3, (k) => { P.pos.x = lerp(a.x, GT.crawl[0][0], k); P.pos.z = lerp(a.z, GT.crawl[0][1], k); P.prone = k; P.yaw = y0 + 0.5 * k; }); } P.hideVM = true; await S.wait(1.5);
+  { const names = { park: '박도현 중위', lee: '리선우 병장', yoon: '윤성호 중사', han: '한지운 하사' }; for (const k of ['park', 'han', 'yoon', 'lee']) { const a = S.sq[k]; if (a) a.remove(); }
+    G.tunStep = 'crawl'; for (const c of [...CP.cars]) cpDrop(c); var crawl = giCrawlers(S, names, true); }
+  const c0 = GT.crawl[0], c1 = GT.crawl[1], yT = Math.atan2(-(c1[0] - c0[0]), -(c1[1] - c0[1])); setPlayer(c0[0], c0[1], yT - 0.7); P.prone = 1; P.crouchOn = true; P.pitch = 0.75; P.roll = 0; S.env({ exposure: (env0.exposure ?? 1) * 0.42, fogD: 0.03, fog: 0x5e5850 });
+  { let t = 0; const y0 = P.yaw; G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / 5.2), w = (1 - k) * 0.08; P.yaw = y0 + angDiff(y0, yT) * smooth(clamp(k * 1.5 - 0.5, 0, 1)) + Math.sin(t * 1.3) * w; P.pitch = lerp(0.75, 0.02, smooth(k)) + Math.sin(t * 0.9 + 1) * w * 0.7; return t >= 5.2; }); }
+  S.fade(0.5, 0.9); await S.wait(1.0); S.fade(0.75, 0.7); S.blur(6, 1.5); await S.wait(0.8); S.fade(0.2, 1.1); S.blur(3, 1.5); await S.say('서한준 이병', '으...', { dur: 1.6 }); S.fade(0, 1.3); S.blur(0, 2); await S.wait(0.4);
+  await S.say('박도현 중위', '콜록… 전원 살아있나?!', { dur: 1.9 }); P.hideVM = false; handsSet('crawl'); P.locked = false; P.speedMul = 0;
     for (let i = 0; i < 24; i++) particle({ x: P.pos.x + rand(-3, 3), y: rand(0.3, 2), z: P.pos.z + rand(0.5, 4), vx: rand(-0.5, 0.5), vy: rand(0, 0.6), vz: rand(-0.5, 0.5), life: rand(4, 7), size: 0.8, size1: 2.6, alpha: 0.25, color: [0.55, 0.52, 0.48], drag: 1 });
 
     SFX.radio(); await S.radio('수도방위사령부', '치직-... 선봉 제대... 치직-... 방음터널 구역 피탄... 2차 포격 경보... 치직-...!', { dur: 4 });
-    await S.say('박도현 중위', '철골 때문에 무전 안 터진다. 왼쪽 벽 밑에 틈 있다, 낮은 포복으로 빠져나간다!', { dur: 3.8 });
+    await S.say('박도현 중위', '무전 안 터진다. 벽 밑에 틈 있다, 기어서 나간다!', { dur: 3.8 });
     // the crawl: flat on the forearms in the gap under the shells leaning on the left wall, out towards the light
     P.crouchOn = true; P.speedMul = 0.24; P.noSprint = true; P.noFire = true; handsSet('crawl'); crawl.go();
     // no light down here: only the dust, hanging and drifting, the wreckage settling and ticking overhead
@@ -94,17 +60,18 @@ async function cpTunnel(S) { cpSun();
     await S.reach(GT.crawl[GT.crawl.length - 1], 1.8, '잔해 틈으로 기어 나가라'); S.stop(dust);
 }
 /* the blocks either side, on the move: nobody gets out here */
-function cpApts(S, tk) {
-  for (const [z, sd, n] of [[-1166, -1, 4], [-1204, 1, 4], [-1262, -1, 4], [-1318, 1, 4], [-1376, -1, 5], [-1410, 1, 3]]) for (let i = 0; i < n; i++) enemy(sd * rand(13.6, 16.2), z - i * 2.2 + rand(-0.6, 0.6), { tag: 'apt', hold: true, view: 120, crouch: Math.random() < 0.6, kind: i === 0 ? 'heavy' : 'rifle' });
-  const sn = GI.snipers.map(([x, z, h]) => { const a = enemy(x * 31.8, z, { tag: 'snip', hold: true, view: 200, acc: 0.8, y: h, yaw: x < 0 ? -Math.PI / 2 : Math.PI / 2 }); return { a, x, z, h, hit: false }; });
-  S.every(0.2, () => { for (const q of sn) { if (q.hit) continue; const c = tk.find((t) => !t.dead && Math.abs(-t.s - q.z) < 52 && -t.s > q.z + 18); if (!c) continue; q.hit = true; const v = c.v, m = v.m, at = v3(q.x * 33, q.h + 1.2, q.z), K = c.K || (c.K = { v, kick: 0 }); S.later(0.9, () => { if (!v.alive) return; cpFire(K, at); explode(at, { noPlayer: true, noAlly: true, size: 3.4, dmg: 0, vdmg: 0 }); SFX.explosion(at, 2.2); flashLight(at, 0xffa040, 120, 80, 0.35); if (q.a.alive) q.a.hurt(9999, null); cpFace(at, q.x); }); void m; } return sn.every((q) => q.hit); });
-}
 /* a corner of an apartment front comes away: slabs, window frames, a sheet of dust down the face */
 function cpFace(at, sd) {
   const con = MT.concrete(), mv = []; for (let i = 0; i < 16; i++) { const b = i < 6, m = new THREE.Mesh(boxGeo(b ? rand(0.8, 2.2) : rand(0.3, 0.8), b ? rand(0.5, 1.6) : 0.3, rand(0.3, 1.6), 2), con); m.position.set(at.x, at.y + rand(-1.5, 1.5), at.z + rand(-3, 3)); m.castShadow = true; G.world.add(m); mv.push({ m, v: v3(-sd * rand(2, 8), rand(1, 7), rand(-3, 3)), w: v3(rand(-4, 4), rand(-4, 4), rand(-4, 4)), t: 0 }); }
   for (let i = 0; i < 26; i++) particle({ x: at.x - sd * rand(0, 2), y: at.y - rand(0, at.y * 0.8), z: at.z + rand(-4, 4), vx: -sd * rand(0.5, 2.5), vy: rand(-3, 0.5), vz: rand(-1, 1), life: rand(3, 6), size: 2, size1: 7, alpha: 0.4, color: [0.6, 0.58, 0.54], drag: 0.8 });
   addEmitter(at.clone(), 'smoke', 1.8, 3, 60); addEmitter(at.clone(), 'fire', 1.2, 12, 60);
   G.updaters.push((dt) => { let n = 0; for (const q of mv) { if (q.dn) continue; n++; q.v.y -= 9.8 * dt; q.m.position.addScaledVector(q.v, dt); q.m.rotation.x += q.w.x * dt; q.m.rotation.z += q.w.z * dt; const g = G.groundAt(q.m.position.x, q.m.position.z) + 0.25; if (q.m.position.y < g) { q.m.position.y = g; q.dn = true; if (Math.random() < 0.3) SFX.impact(q.m.position); } } return !n; });
+}
+/* the first tank is out of the mouth and hit; everything behind it brakes, ours at 1684 exactly: the gap in the wreck and the way we crawl are built round it there */
+async function cpHalt(S, me, tk, ca) {
+  G.tunStep = 'halt'; const p = tk[0].v.pos.clone().add(v3(0.6, 1.4, -4)); cpBurst(p, 1.6); SFX.explosion(p, 3); flashLight(p, 0xffb060, 140, 160, 0.35); G.shake += 1.6; S.fade(0.35, 0.06); S.later(0.1, () => S.fade(0, 0.5));
+  const to = new Map([[me, 1684], [tk[0], Math.max(tk[0].s + 5, 1740)], [tk[1], Math.max(tk[1].s + 5, 1724)], [ca[1], 1660], [ca[2], 1642]]); for (const [c, s1] of to) { c.off = true; const s0 = c.s, D = Math.max(0.5, s1 - s0), v0 = Math.max(4, c.sp), T = 2 * D / v0; let t = 0; G.updaters.push((dt) => { t += dt; const k = Math.min(1, t / T); c.sp = v0 * (1 - k); c.s = s0 + D * (1 - (1 - k) * (1 - k)); if (!c.v.m.root.parent) return true; cpPut(c, dt); return k >= 1; }); }
+  S.later(0.5, () => S.radio('K2 1호차', '출구에 적 전차 넷! 막혔다, 막혔다!', { dur: 2 })); await S.until(() => me.s > 1683.9); G.shake += 0.5; await S.wait(0.4);
 }
 /* what is waiting outside, put there while we are still down in the hole */
 function cpField(S, X) {
@@ -211,7 +178,7 @@ async function cpSky(S, X) {
       /* and their two other gunships are taken out of the sky by our attack helicopters' missiles, one, then the other */
       escorts.forEach((o, i) => S.later(2.6 + i * 1.5, () => { const sh = X.guns && X.guns[i], a = sh ? sh.p.clone().add(v3(i ? 2 : -2, -0.8, -3)) : wave[i].pos.clone(); gsRoar(a, o.v.pos, 1.4, 0.8); const pr = new Proj('missile', a, v3(0, -4, -120), { team: 'ally', guide: () => o.v.pos.clone(), turn: 7, accel: 260, vmax: 480, life: 6, noPlayer: true });
         S.until(() => !pr.alive || pr.pos.distanceTo(o.v.pos) < 5).then(() => { o.on = false; o.v.invuln = false; o.v.die(); explode(o.v.pos.clone(), { noPlayer: true, size: 4, dmg: 0, vdmg: 0 }); SFX.explosion(o.v.pos, 2.5); }); })); });
-    S.later(2.6, () => { G.shake += 0.25; SFX.radio(); S.radio('항공 통제', '둘하나가 부른 좌표로 진입한다. 지상은 머리 숙여라. …둘하나, 잘 보고 있나?', { dur: 4.4 }); });
+    S.later(2.6, () => { G.shake += 0.25; SFX.radio(); S.radio('항공 통제', '셋셋가 부른 좌표로 진입한다. 지상은 머리 숙여라. …셋셋, 잘 보고 있나?', { dur: 4.4 }); });
     X.sky = cpGuns(S, X);
   /* the recon company down the slip road, the way it always came: a K808 to lead, a K2, and ours last, nearest to us */
   const rescue = [-1862, -1838, -1812].map((ze, i) => { const o = { path: [[-112 + i * 4, -1688], [-14, -1796], [-8, ze]] }, x = -166 - i * 19, z = -1629 + i * 21; const v = i === 1 ? new Vehicle('tank', x, z, { team: 'ally', armed: false, invuln: true, speed: 10, yaw: 2.4, path: o.path }) : S.allyBMP(x, z, 2.4, Object.assign({ k808: true, real: true, invuln: true, speed: 10, sam: false, rpg: false }, o)); v.o.yieldPeople = true; giArrivalFX(v); return v; });
@@ -242,16 +209,8 @@ function cpBoot(p, sp = 1.4) { if (!AU.ctx) return; const s = spatial(p, 9), g =
 /* his radio, squawking on the road beside him */
 function cpSquelch(p, dur = 0.3, k = 1) { if (!AU.ctx) return; const s = spatial(p, 8); noiseBurst({ dur, f: 2400, f2: 1700, type: 'bandpass', q: 2.2, gain: 0.5 * k, pan: s.pan || 0, wet: 0.1 }); }
 function cpRadioSet() { const g = new THREE.Group(), k = mat('cprad', { color: 0x2c3128, rough: 0.7 }), d = mat('gunM', { color: 0x1a1b1c }); mk(g, sboxG(0.075, 0.05, 0.19), k, 0, 0.026, 0); mk(g, new THREE.CylinderGeometry(0.006, 0.009, 0.24, 8), d, 0.022, 0.034, -0.21, Math.PI / 2); mk(g, new THREE.CylinderGeometry(0.011, 0.011, 0.02, 10), d, -0.018, 0.034, -0.1, Math.PI / 2); mk(g, boxGeo(0.045, 0.004, 0.05), mat('cplcd', { color: 0x7fae72, emissive: 0x35502c, ei: 0.7 }), 0, 0.052, -0.03); mk(g, boxGeo(0.05, 0.004, 0.06), d, 0, 0.052, 0.045); return g; }
-/* what a heel leaves of it, and it stays there: the case split in two halves lying apart, the board and its wires between them, the battery
-   knocked out, the aerial bent over, the glass in splinters */
-function cpRadioWreck(rs) {
-  const k = mat('cprad'), d = mat('gunM'), w = mat('cpwire', { color: 0x9a3a20, rough: 0.6 }), pcb = mat('cppcb', { color: 0x23512f, rough: 0.5 }); for (const c of [...rs.children]) rs.remove(c); rs.position.y = 0.004; rs.rotation.set(0, rs.rotation.y, 0);
-  const b = (g, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const q = mk(rs, g, m, x, y, z, rx, ry, rz); q.castShadow = q.receiveShadow = true; return q; };
-  b(sboxG(0.075, 0.022, 0.12), k, -0.045, 0.011, 0.03, 0, 0.5, 0.12); b(sboxG(0.075, 0.02, 0.085), k, 0.06, 0.01, -0.035, 0.08, -0.7, -0.2); b(boxGeo(0.06, 0.004, 0.13), pcb, 0.012, 0.018, 0.03, 0.1, -0.25, 0.16); b(sboxG(0.05, 0.028, 0.065), d, 0.13, 0.014, 0.09, 0, 0.9, 0); b(new THREE.CylinderGeometry(0.006, 0.008, 0.11, 8), d, -0.02, 0.012, -0.12, Math.PI / 2, 0, 0.3); b(new THREE.CylinderGeometry(0.004, 0.006, 0.12, 8), d, 0.035, 0.03, -0.215, 1.15, 0, -0.75); b(boxGeo(0.03, 0.003, 0.04), mat('cplcd'), -0.12, 0.003, 0.0, 0, 0.8, 0);
-  for (let i = 0; i < 5; i++) b(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([v3(-0.02 + i * 0.012, 0.018, 0.02), v3(rand(-0.03, 0.05), rand(0.03, 0.06), rand(-0.03, 0.03)), v3(rand(0.02, 0.09), 0.01, rand(-0.06, 0.03))]), 8, 0.0016, 5), i % 2 ? w : d, 0, 0, 0);
-  for (let i = 0; i < 26; i++) b(boxGeo(rand(0.006, 0.03), rand(0.003, 0.009), rand(0.006, 0.026)), i % 4 ? k : mat('cplcd'), rand(-0.22, 0.24), 0.004, rand(-0.24, 0.2), rand(-0.3, 0.3), rand(0, 6), rand(-0.3, 0.3));
-  for (let i = 0; i < 10; i++) particle({ add: true, x: rs.position.x, y: 0.04, z: rs.position.z, vx: rand(-1.4, 1.4), vy: rand(0.6, 2.2), vz: rand(-1.4, 1.4), life: rand(0.15, 0.4), size: 0.03, color: [1, 0.8, 0.5], grav: 9 });
-}
+/* it hangs at an officer's shoulder from now on: over the tunnel, up the road, on the roof */
+function cpRadioOn(m) { const r = cpRadioSet(); r.position.set(-0.2, 0.33, -0.17); r.rotation.set(Math.PI / 2 - 0.12, 0, 0.1); m.torso.add(r); return r; }
 /* an officer's peaked cap on a bare head */
 function cpCap(m) { const c = mat('cpcap', { color: 0x4a5340, rough: 0.85 }), b = mat('cpcapb', { color: 0x7a1c18, rough: 0.7 }), v = mat('cpvis', { color: 0x0d0d0d, rough: 0.25, metal: 0.2 }), g = new THREE.Group(); mk(g, new THREE.CylinderGeometry(0.112, 0.106, 0.045, 26), b, 0, 0, 0); { const t = new THREE.CylinderGeometry(0.15, 0.113, 0.05, 28); mk(g, t, c, 0, 0.046, 0); mk(g, new THREE.SphereGeometry(0.15, 26, 8, 0, TAU, 0, Math.PI / 2), c, 0, 0.068, 0).scale.y = 0.18; } { const q = new THREE.CylinderGeometry(0.118, 0.118, 0.008, 20, 1, false, Math.PI * 0.72, Math.PI * 0.56), e = mk(g, q, v, 0, -0.026, -0.036, 0.32); e.scale.z = 1.25; } mk(g, new THREE.CylinderGeometry(0.016, 0.016, 0.008, 10), mat('cpbadge', { color: 0xd8b23a, rough: 0.3, metal: 0.6 }), 0, 0.03, -0.126, Math.PI / 2 - 0.3); for (const q of g.children) q.castShadow = true; g.position.set(0, 0.185, 0.004); g.rotation.x = 0.06; m.head.add(g); return g; }
 FACES['그 장교'] = { skin: 0xc79c78, jaw: 0.96, long: 1.1, brow: 1.2, browA: 0.16, stub: 0.1, cheek: 1.35, nose: 1.0, hairC: 0x15120f, scar: true };
@@ -295,13 +254,13 @@ async function cpYoon(S) { cpSun();
   const rs = cpRadioSet(); G.world.add(rs); const inHand = () => { Y.m.elL.updateWorldMatrix(true, false); return Y.m.elL.localToWorld(v3(0, -0.3, -0.03)); }; let held = true; Y.L = () => { const h = Y.m.head.getWorldPosition(v3()); return h.add(v3(-0.09, -0.03, -0.12)); }; Y.look = () => v3(2, 4, -1800);
   G.updaters.push(() => { if (!rs.parent) return true; if (!held) return; rs.position.copy(inHand()); rs.rotation.set(1.2, 0.4, 0); });
   turn(-0.3, 0.05, 1.4); S.obj('엎드린 채 대기'); await S.wait(0.6); SFX.radio();
-  S.radio('윤성호 중사', '여기는 둘하나. 방음터널 북쪽 출구. 적 전차 넷, 공격헬기 셋, 보병 일개 중대. 화력 요청.', { dur: 4.6 }); await S.wait(3.2);
+  S.radio('윤성호 중사', '여기는 셋셋. 방음터널 북쪽 출구. 적 전차 넷, 공격헬기 셋, 보병 일개 중대. 화력 요청.', { dur: 4.6 }); await S.wait(3.2);
   S.sayBg('한지운 하사', '12시, 적 공격헬기!', { dur: 1.6 }); await cpK2a(S, X);
   /* with our tank burning, theirs come on: up from behind the armour one after another, at a run, then slower the nearer they get */
   X.go = G.time; X.W.forEach((w, i) => { w.wait = 0.3 + i * 0.55; w.cr = 0; }); S.later(1.6, () => { X.O.go = [[-9.6, -1800], [-9.8, -1756], [-12.7, -1737], [-12.9, -1734.6]]; X.O.sp = 3.6; S.until(() => X.O.p.z > -1764).then(() => { X.O.sp = 1.6; }); }); await S.wait(1.6);
   { const f = foes[0], a = k2b.pos.clone().add(v3(-0.6, 1.7, -2.2)); if (f.alive) cpFire({ v: f, kick: 0 }, a); await S.wait(0.25); k2b.invuln = false; k2b.die(); explode(a, { noPlayer: true, size: 5, dmg: 0, vdmg: 0 }); SFX.explosion(a, 3); flashLight(a, 0xffa040, 150, 90, 0.4); G.shake = Math.max(G.shake, 0.8); } hv.to.set(20, 30, -1840); hv.look.set(0, 0, -1760); hv.sp = 9;
   await S.wait(1.4); turn(toY() * 0.6, 0.02, 1.4); S.radio('윤성호 중사', '좌표, 터널 출구에서 북쪽 백에서 이백. 도로 위 전부 적입니다. …전부입니다.', { dur: 4.2 }); await S.wait(4.4);
-  SFX.radio(); await S.radio('상황실', '둘하나, 수신했다. 확인 중이다. 대기하라.', { dur: 2.4 });
+  SFX.radio(); await S.radio('상황실', '셋셋, 수신했다. 확인 중이다. 대기하라.', { dur: 2.4 });
   /* the tank burning ten metres off is the light all this happens in */
   const glow = holdLight(); if (glow) { glow.color.set(0xff9a50); glow.distance = 17; glow.decay = 1.3; S.every(0.03, () => { glow.position.set(-13.2 + Math.sin(G.time * 7) * 0.1, 2.3, -1730.6); glow.intensity = 11 + Math.sin(G.time * 11) * 1.6 + Math.sin(G.time * 23) * 1.0; if (G.tunStep === 'wave' || G.tunStep === 'crash') { releaseLight(glow); return true; } }); }
   /* they come to look */
@@ -317,7 +276,7 @@ async function cpYoon(S) { cpSun();
   await S.until(() => (X.O.go !== undefined && !O.go) || dead); if (dead) return new Promise(() => {}); O.look = () => k2a.pos.clone().setY(1.5); O.face = () => 0.35; await S.wait(1.6);
   await S.until(() => W[1].i >= 5); await S.wait(1.2); O.look = null; O.go = [[-11.3, -1738.6]]; await S.wait(0.9);
   /* and then it speaks */
-  cpSquelch(rs.position, 0.35, 1.1); await S.wait(0.3); S.sayBg('윤성호의 무전기', '둘하나. 둘하나. 좌표 확인했다. 항공 출격했다. …둘하나, 응답하라.', { dur: 4.4 }); { let n = 0; const q = S.every(0.16, () => { if (n++ > 24 || X.crush) return true; cpSquelch(rs.position, rand(0.06, 0.16), rand(0.3, 0.8)); }); void q; }
+  cpSquelch(rs.position, 0.35, 1.1); await S.wait(0.3); S.sayBg('윤성호의 무전기', '셋셋. 셋셋. 좌표 확인했다. 항공 출격했다. …셋셋, 응답하라.', { dur: 4.4 }); { let n = 0; const q = S.every(0.16, () => { if (n++ > 24 || X.crush) return true; cpSquelch(rs.position, rand(0.06, 0.16), rand(0.3, 0.8)); }); void q; }
   await S.wait(0.35); O.go = null; O.q = { ty: 0.5 }; O.look = () => rs.position; for (const w of W) { w.wait = 0; } W[1].pts.push([-10.6, -1733.2]); W[0].look = W[5].look = () => Y.p; await S.wait(0.9); O.q = {}; O.sp = 1.15; O.go = [[-13.6, -1732.6], [-15.0, -1729.4], [-15.35, -1728.55]]; pT = 1; duckSfx(0.35, 2);
   S.tween(1.6, (k) => { P.yawLim[0] = lerp(0.42, 0.72, k); P.yawLim[1] = lerp(0.95, 0.6, k); }); const y1 = P.yaw; if (Math.abs(angDiff(P.yaw, 0.9)) > 0.45) S.tween(1.5, () => { P.yaw += angDiff(P.yaw, 0.86) * 0.05; }); void y1;
   /* his eyes find ours. A small shake of the head: no */
@@ -328,9 +287,12 @@ async function cpYoon(S) { cpSun();
   O.hands = 3.2; O.R = () => O.p.clone().add(v3(-0.34, 1.22, 0.62)); await S.wait(1.5);
   { const z = cpPt(O, 0, 0, 0).set(O.p.x - 0.42, 1.15, O.p.z + 0.86); SFX.shot('pistol', O.p.clone().setY(1.2)); flashLight(z, 0xffc070, 26, 9, 0.06); FX.muzzle(z, v3(-0.3, -0.6, 0.75).normalize(), 0.6); G.shake = Math.max(G.shake, 0.16); O.hands = 14; O.R = () => O.p.clone().add(v3(-0.32, 1.32, 0.56)); S.later(0.12, () => { O.hands = 4; O.R = () => O.p.clone().add(v3(-0.34, 1.2, 0.6)); }); }
   Y.rate = 10; Y.look = null; Y.br = 0; Y.hands = 4; Y.q = { rx: -1.55, hy: 0.95, up: 0.15, tx: -0.03, lL: 0.05, lR: 0.02, kL: -0.05, kR: -0.05, hx: 0.42, hh: 0.62 }; Y.L = () => v3(-16.55, 0.05, -1726.85); Y.R = () => v3(-15.6, 0.05, -1726.75); SFX.ring && SFX.ring(1.6); duckSfx(0.12, 0.3); pT = 1.0; S.tween(0.12, () => { G.shake = Math.max(G.shake, 0.08); }); dlGasp(0.5, true);
-  await S.wait(2.4); /* the case, rolling; the static, still going */ if (AU.ctx) for (const t of [0, 0.16, 0.27, 0.35]) tone({ t, dur: 0.05, f: 4200 - t * 900, type: 'triangle', gain: 0.05, wet: 0.2 }); cpSquelch(rs.position, 0.9, 0.7); S.sayBg('윤성호의 무전기', '둘하나, 응답하라. 둘하나.', { dur: 1.8 }); O.hands = 4; O.R = null; O.look = () => rs.position; await S.wait(1.0);
-  /* his heel on it */
-  { const d = Math.atan2(-(rs.position.x - O.p.x), -(rs.position.z - O.p.z)); O.face = () => d; O.rate = 6; const p0 = O.p.clone(), f = v3(-Math.sin(d), 0, -Math.cos(d)); S.tween(0.8, (k) => { O.p.copy(p0).addScaledVector(f, k * 0.72); }); O.q = { lR: 1.0, kR: -1.15, tx: -0.08 }; await S.wait(0.85); O.rate = 26; O.q = { lR: 0.34, kR: -0.2, tx: -0.2 }; await S.wait(0.1); X.crush = true; SFX.impact(rs.position); if (AU.ctx) { noiseBurst({ dur: 0.12, f: 2600, f2: 900, gain: 0.9, wet: 0.1 }); noiseBurst({ t: 0.09, dur: 0.22, f: 5200, f2: 2600, type: 'bandpass', q: 1.4, gain: 0.5, wet: 0.1 }); } cpRadioWreck(rs); O.rate = 6; await S.wait(0.7); O.q = { ty: 0.1 }; }
+  await S.wait(2.4); /* the case, rolling; the static, still going */ if (AU.ctx) for (const t of [0, 0.16, 0.27, 0.35]) tone({ t, dur: 0.05, f: 4200 - t * 900, type: 'triangle', gain: 0.05, wet: 0.2 }); cpSquelch(rs.position, 0.9, 0.7); S.sayBg('윤성호의 무전기', '셋셋, 응답하라. 셋셋.', { dur: 1.8 }); O.hands = 4; O.R = null; O.look = () => rs.position; await S.wait(1.0);
+  /* he goes down on one knee, picks it up, and listens to it for a while. Then he turns it down and hangs it at his own shoulder */
+  { const d = Math.atan2(-(rs.position.x - O.p.x), -(rs.position.z - O.p.z)); O.face = () => d; O.rate = 5; const p0 = O.p.clone(), f = v3(-Math.sin(d), 0, -Math.cos(d)); S.tween(0.8, (k) => { O.p.copy(p0).addScaledVector(f, k * 0.62); }); await S.wait(0.6); O.rate = 4; O.hands = 5; O.look = () => rs.position; O.q = { hy: 0.56, tx: -0.42, lL: 1.35, kL: -1.5, lR: 0.1, kR: -1.55 }; await S.wait(0.5); O.L = () => rs.position.clone().setY(0.1); await S.wait(0.65); SFX.metal(rs.position);
+    let on = true; const at = v3(), q0 = rs.quaternion.clone(), q1 = new THREE.Quaternion(), hd = () => { O.m.elL.updateWorldMatrix(true, false); return O.m.elL.localToWorld(at.set(0, -0.3, -0.03)); }; let u = 0; G.updaters.push((dt) => { if (!on || !rs.parent) return true; u += dt; rs.position.lerp(hd(), smooth(clamp(u / 0.25, 0, 1))); O.m.root.getWorldQuaternion(q1).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(1.35, 0.2, 0))); rs.quaternion.slerpQuaternions(q0, q1, smooth(clamp(u / 0.6, 0, 1))); });
+    O.L = () => O.p.clone().add(v3(-Math.sin(O.yaw) * 0.34 - Math.cos(O.yaw) * 0.12, 1.3, -Math.cos(O.yaw) * 0.34 + Math.sin(O.yaw) * 0.12)); O.q = { tx: -0.06, hx: -0.12 }; O.look = null; await S.wait(1.2); O.q = { tx: -0.04, hx: -0.3, hh: 0.12 }; cpSquelch(rs.position, 0.5, 0.8); S.sayBg('윤성호의 무전기', '셋셋, 응답하라. 셋셋.', { dur: 1.9 }); await S.wait(2.2); X.crush = true; tone({ dur: 0.03, f: 2600, type: 'square', gain: 0.05, wet: 0.1 }); await S.wait(0.35);
+    O.L = () => O.m.torso.localToWorld(v3(-0.19, 0.34, -0.2)); O.q = { tx: 0 }; await S.wait(0.6); on = false; rs.removeFromParent(); X.rad = cpRadioOn(O.m); SFX.metal(O.p); await S.wait(0.25); O.L = null; O.q = {}; }
   /* his face goes along the row of us. It stays on ours a little too long */
   O.look = () => cP.m.head.getWorldPosition(v3()); O.face = () => Math.atan2(-(-12.4 - O.p.x), -(-1726.4 - O.p.z)); await S.wait(1.3); O.look = () => P.eyePos; O.face = () => Math.atan2(-(P.pos.x - O.p.x), -(P.pos.z - O.p.z)); await S.wait(2.2);
   S.sayBg('적 병사', '대대장님! 철수 차량 준비됐습니다!', { dur: 2 }); await S.wait(0.5); O.look = null; O.face = null; O.sp = 1.5; O.go = [[-13.2, -1731.4], [-10.6, -1740], [-5, -1752], [-2.2, -1775], [2, -1800]]; for (const [i, w] of W.entries()) { w.wait = 0.3 + i * 0.25; w.v = 2.1; w.back = true; w.pts = [[w.p.x, w.p.z], [w.p.x * 0.7 + 1, w.p.z - 16], [rand(-6, 5), -1778], [rand(-4, 5), -1802]]; w.i = 1; w.look = null; w.aim = 0.25; }

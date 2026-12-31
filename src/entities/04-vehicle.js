@@ -22,6 +22,16 @@ function turretToss(m) {
   G.updaters.push((dt) => { u += dt; const k = Math.min(1, u / T), rock = u > T ? Math.exp(-(u - T) * 5) * Math.sin((u - T) * 17) * 0.035 : 0;
     t.position.set(x0 + dx * k, y0 + rest * k + 4 * h * k * (1 - k), z0 + dz * k); t.rotation.y = r0 + turn * k; t.rotation.z = tilt * k + Math.sin(k * Math.PI) * tilt * 1.6 + rock; if (m.barrel) m.barrel.rotation.x = lerp(b0, -0.05, k); return u > T + 1.2; });
 }
+/* is the gun's line from a to b free of our own? Hulls of v's side anywhere along it; for our side, the men and the player too */
+function fireClear(v, a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z, L = Math.hypot(dx, dz); if (L < 1) return true;
+  for (const w of G.vehicles) { if (w === v || !w.size || w.air || w.team !== v.team || !w.m.root.parent) continue; const px = w.pos.x - a.x, pz = w.pos.z - a.z, t = (px * dx + pz * dz) / (L * L); if (t < 0 || t > 1.02 || Math.abs(px * dz - pz * dx) / L > w.size[2] + 1) continue;
+    if (a.y + dy * t > w.pos.y + w.size[1] * 2 + 0.35) continue; const c = Math.cos(w.yaw), s = Math.sin(w.yaw), ox = -px * c + pz * s, oz = -px * s - pz * c, ux = dx * c - dz * s, uz = dx * s + dz * c; let t0 = 0, t1 = 1; /* the segment against the hull's own box */
+    for (const [o, u, h] of [[ox, ux, w.size[0] + 0.4], [oz, uz, w.size[2] + 0.4]]) { if (Math.abs(u) < 1e-6) { if (Math.abs(o) > h) { t0 = 2; break; } continue; } const p = (-h - o) / u, q = (h - o) / u; t0 = Math.max(t0, Math.min(p, q)); t1 = Math.min(t1, Math.max(p, q)); } if (t0 <= t1) return false; }
+  if (v.team !== 'ally') return true;
+  const man = (p) => { const px = p.x - a.x, pz = p.z - a.z, t = (px * dx + pz * dz) / (L * L); return t > 0 && t < 0.99 && Math.abs(px * dz - pz * dx) / L < 0.9 && a.y + dy * t < p.y + 2.1; };
+  if (!P.ride && man(P.pos)) return false; for (const q of G.actors) if (q.alive && q.team === 'ally' && man(q.pos)) return false; return true;
+}
 class Vehicle {
   constructor(type, x, z, o = {}) {
     this.type = type; this.o = o; this.isVehicle = true; this.team = o.team || 'enemy';
@@ -35,7 +45,8 @@ class Vehicle {
     if (type === 'tank' && this.team === 'ally' && o.k2 === undefined) o.k2 = true; /* every tank of ours is a K2; k9: true for the howitzers */
     let far = null; if (o.k9) { o.k2 = false; o.scale ??= 1; }
     let mesh;
-    if (type === 'tank' && o.k2) { mesh = makeK2Mesh(); far = 'k2'; this.size = [1.8, 1.25, 3.75]; }
+    if (type === 'tank' && o.k600) { mesh = makeK600Mesh(); far = 'k600'; o.k2 = true; this.size = [1.9, 1.45, 4.1]; }
+    else if (type === 'tank' && o.k2) { mesh = makeK2Mesh(); far = 'k2'; this.size = [1.8, 1.25, 3.75]; }
     else if (type === 'tank' && o.k9) { mesh = makeK9Mesh(o); far = 'k9'; this.size = [1.7, 1.6, 3.55]; }
     else if (type === 'tank' && this.team === 'enemy' && !o.spg && t90Foe()) { mesh = makeT90Mesh({ dark: !!o.command }); far = 't90' + (o.command ? 1 : 0); this.size = [1.85, 1.35, 3.43]; } /* the Russians' and the Chinese missions' tanks are all T-90Ms; only the 2031 Pyongyang guard keeps the older hull */
     else if (type === 'tank') { mesh = makeTankMesh(o.color ?? (this.team === 'enemy' ? 0x6a6e66 : 0x4f5539), false, { command: o.command, style: this.team === 'ally' ? 'ally' : undefined }); this.size = [1.9, 1.4, 3.5]; }
@@ -210,6 +221,7 @@ class Vehicle {
     for (const t of cand) {
       if (t.isPlayer && !P.alive) continue;
       const tp = t.isPlayer ? P.eyePos : t.isVehicle ? t.pos.clone().setY(t.pos.y + 2.2) : t.chest(v3());
+      if ((this.type === 'tank' || this.type === 'bmp') && this.m.turret && !fireClear(this, from.clone().setY(this.pos.y + 2.1), tp)) continue; /* one of our own is in the way: somebody else, or nobody for now */
       let d = from.distanceTo(tp); if (t.isPlayer) d *= 0.7; if (t.isVehicle && (this.type === "tank" || this.type === "bmp")) d *= 0.55;
       if (d < bd) { if (hasLOS(from, tp, [this, t])) { bd = d; best = t; } else if (!blind || d < blindD) { blind = t; blindD = d; } }
     }
@@ -347,6 +359,7 @@ class Vehicle {
       const cur = m.turret.rotation.y; const dd = angDiff(cur, want); m.turret.rotation.y = cur + clamp(dd, -0.7 * dt, 0.7 * dt);
       const pitch = Math.atan2(tp.y - wp.y, Math.hypot(tp.x - wp.x, tp.z - wp.z)); m.barrel.rotation.x = damp(m.barrel.rotation.x, pitch, 3, dt);
       this.fireCd -= dt;
+      if ((this.type === 'tank' || this.type === 'bmp') && this.fireCd <= 0 && Math.abs(dd) < 0.1 && !fireClear(this, m.muzzle.getWorldPosition(v3()), tp)) { this.fireCd = 0.35; this.acBurst = 0; this.thinkT = 0; } /* it holds its fire till they are past */
       if (this.type === 'tank' && this.fireCd <= 0 && Math.abs(dd) < 0.06) {
         this.fireCd = this.o.reload ?? rand(6, 9);
         const mz = m.muzzle.getWorldPosition(v3()); const dir = v3().subVectors(tp, mz); const L = dir.length(); dir.normalize();
