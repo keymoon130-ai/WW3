@@ -372,7 +372,7 @@ function hrOff(z) { if (z >= 0) return 0; if (!HRT) hrBuild(); const f = Math.mi
 function hrYaw(z) { return Math.atan(-(hrOff(z - 1) - hrOff(z))); }
 /* x of a line laid at x0 on the river alignment, carried round the bends at its true spacing */
 function hrX(x0, z) { return -143.5 + hrOff(z) + (x0 + 143.5) / Math.cos(hrYaw(z)); }
-/* the river in a wind (「북쪽으로」): steep short waves crossing one another, their backs dark, the light broken on their faces, foam where they topple. Worked
+/* the river in a wind (「남쪽으로」, 「북쪽으로」): steep short waves crossing one another, their backs dark, the light broken on their faces, foam where they topple. Worked
    out from the place on the water, so it stays sharp at ten metres and melts into the flat river beyond a few hundred */
 function hgRough() {
   const m = G.waterMat; if (!m) return; const T = { value: 0 }, tok = G.token; m.roughness = 0.26; m.color.set(0x33413f);

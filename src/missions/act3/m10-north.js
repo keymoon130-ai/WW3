@@ -111,8 +111,8 @@ function m11Air(S, z0) {
   S.every(0.25, () => { for (const v of colV) if (v.alive) v.stopped = v.pos.z < G.colStop + v.rank * 15; const al = colV.filter((v) => v.alive); G.colFront = al.length ? Math.min(...al.map((v) => v.pos.z)) : G.colStop; if (G.heliT.follow) G.heliT.z = G.colFront + 30; });
 }
 /* a stretch of the advance: the column halts short of the position until the guns have worked it over (or long enough has passed), then the tanks finish it */
-async function m11Seg(S, stopZ, tag, label, cap = 24) {
-  G.colStop = stopZ; S.obj(label); const t0 = G.time;
+async function m11Seg(S, stopZ, tag, label, cap = 24, on = 0) { /* on: how far past the end of the stretch the column may roll, so it does not halt while we talk */
+  G.colStop = stopZ - on; S.obj(label); const t0 = G.time;
   const armor = () => G.vehicles.filter((v) => v.alive && v.m10tag === tag); /* armour tagged for this stretch (북쪽으로) waits for it too */
   /* nothing waits for them to die (2026-12-17 user "다 잡아야 출발 말고 달리면서 쓸어버리게"): the column rolls on to the end of the stretch; what we leave, its guns take a few seconds later */
   await S.until(() => G.colFront < stopZ + 25 || G.time - t0 > cap);

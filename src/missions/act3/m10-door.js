@@ -215,7 +215,9 @@ function m10Air(S, z0) {
     const T = G.heliT; H.q = hgQ(H.pos, H.q);
     if (F.mode === 'follow') { /* over the river it swings out east and flies along the water beside 한강대교, door on the column crossing it; back over the avenue on the north bank */
       const riv = smooth(clamp((220 - T.z) / 200, 0, 1)) * smooth(clamp((T.z + 1000) / 180, 0, 1)); rivS = damp(rivS, riv, 0.8, dt);
-      const p = hgPath(-T.z, F.side + 72 * rivS + (T.x || 0) + 5 * Math.sin(G.time * TAU / 38)); F.tgt.set(p.x, 0, p.z); F.vmax = 34; F.acc = 7; F.yaw = p.yaw; F.alt = Math.max(lerp(T.alt, 17, rivS), m10NearRoof(H.pos.x, H.pos.z) + 7); /* low over the water: the horizon, not the ground, fills the door; over the avenue above the nearest roof it watches */
+      /* the column's place is read four times a second; between readings the slot moves on at its speed. Stepping, it looked like a new, standing goal each time, and the autopilot braked for it all the way over the river */
+      { const w = (G.colV || []).find((v) => v.alive); F.zs = F.zs == null || Math.abs(F.zs - T.z) > 60 ? T.z : F.zs - (w && T.follow ? Math.hypot(w.vel.x, w.vel.z) : 0) * dt + (T.z - F.zs) * Math.min(1, dt * 1.5); }
+      const p = hgPath(-Math.max(F.zs, -1090) /* no further up the avenue than the crossroads: past it the blocks send it round behind the column's back */, F.side + 72 * rivS + (T.x || 0) + 5 * Math.sin(G.time * TAU / 38)); F.tgt.set(p.x, 0, p.z); F.vmax = 42; F.acc = 9; F.lat = 36; /* sideways too: it fell a hundred metres behind the column, door on it */ F.track = T.z > -900; F.noLead = !F.track; F.yaw = p.yaw; F.alt = Math.max(lerp(T.alt, 17, rivS), m10NearRoof(H.pos.x, H.pos.z) + 7); /* low over the water: the horizon, not the ground, fills the door; over the avenue above the nearest roof it watches */
       if (rivS > 0.35 && G.colFront != null) { const c = hgPath(-(G.colFront - 30), 0); /* just ahead of the lead tank: the bridge runs left to right across the door, the north bank behind it */ F.face = rivFace.set(c.x, 2, c.z); } else F.face = null; }
     if (rivS > 0.3 && !rivLook && P.ride && P.ride.obj === H.m.root) rivLook = G.time; if (rivLook && G.time - rivLook < 2.4) P.pitch = damp(P.pitch, -0.05, 1.8, dt); /* the gunner lifts his eyes to the river as it opens up */
     H.rollAdd = (T.roll || 0) * 0.5; const riding = P.ride && P.ride.obj === H.m.root;
@@ -303,7 +305,7 @@ function m10Nest(tag, x, y, z, face) {
 /* enemy armour for the door gun (2026-12-17 user "기갑차량 더 추가"): parked where nothing stands (a free spot searched around the mark),
    turret on the column, tagged so its stretch waits for it. Never on the column's own carriageway */
 function m10Armor(tag, type, x, z, o = {}) {
-  const free = (px, pz) => !G.colliders.some((c) => c.max.y > 1.2 && px > c.min.x - 4 && px < c.max.x + 4 && pz > c.min.z - 4 && pz < c.max.z + 4) && m10FillTop(px, pz, 4) <= 0 && Math.abs(G.groundAt(px, pz) - G.groundAt(x, z)) < 2;
+  const free = (px, pz) => G.groundAt(px, pz) > HG.water + 1 /* never on the river (user, 2027-01-01: a truck stood on the water) */ && !G.colliders.some((c) => c.max.y > 1.2 && px > c.min.x - 4 && px < c.max.x + 4 && pz > c.min.z - 4 && pz < c.max.z + 4) && m10FillTop(px, pz, 4) <= 0 && Math.abs(G.groundAt(px, pz) - G.groundAt(x, z)) < 2;
   let at = null; for (let r = 0; r <= 24 && !at; r += 3) for (let k = 0; k < 8 && !at; k++) { const a = k * TAU / 8, px = x + Math.cos(a) * r, pz = z + Math.sin(a) * r; if ((o.avoid ? !o.avoid(px, pz) : true) && free(px, pz)) at = [px, pz]; }
   if (!at) return null;
   const v = new Vehicle(type, at[0], at[1], { team: 'enemy', path: [[at[0], at[1] - 1]], speed: 0.6, armed: o.armed ?? (type !== 'truck'), range: o.range ?? 200, reload: 4, scale: 1.05, noDetour: true, spg: o.spg });
@@ -325,12 +327,12 @@ async function m10RailRun(S) {
   const calls = [['박도현 중위', '좌측 옥상, 기관총 진지! 쓸어버려!'], ['한지운 하사', '9시 방향 대공포! 저거부터 잡아!'], ['리선우 병장', '좌측 건물 옥상, 적 사수 다수입니다!'], ['리선우 병장', '대공포 또 있습니다! 10시 방향!'], ['박도현 중위', '왼쪽 옥상! 기관총!'], ['한지운 하사', '9시 대공포! 서한준, 갈겨!']];
   const done = ['진지 침묵!', '좋아, 정리됐다!', '대공포 격파!', '옥상 깨끗하다!', '다음!'];
   const lineYaw = (z) => Math.atan2(-(m10RX(z - 12) - m10RX(z)), 12); /* nose up the line, northbound */
-  F.mode = 'goto'; G.heliT.follow = false;
+  F.mode = 'goto'; F.track = F.noLead = false; F.lat = 0; G.heliT.follow = false;
   /* off the avenue onto the line (2026-12-17 user "경부선 쪽으로 빠질 때 너무 높게 올라간다"): west along the low blocks north of
      the 용산 towers, then onto the tracks, never over the 98-137 m towers by 용산역 */
   for (const w of [v3(-70, 0, -1330), v3(m10RX(-1440) + 10, 0, -1440)]) { if (w.z > H.pos.z + 30) continue;
     F.face = null; F.yaw = null; F.vmax = 46; F.acc = 12; F.turn = 0.8; F.alt = 38; F.tgt.copy(w);
-    await S.until(() => Math.hypot(H.pos.x - w.x, H.pos.z - w.z) < 45 || G.mode !== 'play'); }
+    await S.until(() => Math.hypot(H.pos.x - w.x, H.pos.z - w.z) < 100 || G.mode !== 'play'); } /* on to the next before it brakes for this one */
   /* the run (2026-12-17 user "다 잡아야 출발 말고, 대충 달리면서 다 쓸어버리게"): up the line without stopping, nose north, a little
      east of the tracks so the west-side roofs pass on the left, in the door. Each nest is called as it comes up; what we miss, the
      fast-movers and the column's guns take once we are past. Waypoints hop 120 m at a time, 240 m ahead */
@@ -485,10 +487,10 @@ async function m10Flight(S) {
   G.onLeave = () => { hgWarn(null); clearTimeout(HGB.slow); G.timeScale = 1; G.rideRoll = 0; };
   hgWarSky(S); m10ColGuard(S); /* the scripted lock-on beats (hgBeatA-D) are gone: their beeping, and you barely saw them. Instead their men and armour shoot at the column, which can be lost */
   S.hint('마우스로 조준 · <kbd>좌클릭</kbd>을 누르고 있으면 40mm 유탄 연사 · 조준점에 떨어집니다', 7);
-  m10RiverFight(S); m10FleetFire(S); m10CityFire(S); m10InSight(S); P.noFire = true; G.colStop = -440; m10ColSpeed(17); S.later(11, () => m10ColSpeed(22));
+  m10RiverFight(S); m10FleetFire(S); m10CityFire(S); m10InSight(S); P.noFire = true; G.colStop = -740; m10ColSpeed(27); /* already on the move when the picture comes up, all of them */ for (const v of G.colV) { v.cs = 21; v.vel.set(0, 0, -21); } G.m11H.vel.set(0, 0, -21); G.m11H.sp = 21; /* 17, then 22: too slow over the river (user, 2027-01-01) */
   /* the column does not wait for us to finish talking: it rolls from the first moment, and what stands on the bridge stands further on */
   hgMen('h1', 10, -340, -410, { w: 15 }); hgMen('h1', 4, -320, -390, { w0: 16, w: 24 }); new Vehicle('bmp', 8, -430, { team: 'enemy', path: [[8, -405]], speed: 3, armed: true, range: 160, scale: 1.05 });
-  m10Armor('h1', 'tank', -27, -440, { avoid: (px) => Math.abs(px) < 22 }); m10Armor('h1', 'truck', 26, -400, { avoid: (px) => Math.abs(px) < 22 });
+  m10Armor('h1', 'tank', 14, -452, { avoid: (px) => px < 5 || px > 15.5 }); m10Armor('h1', 'truck', 15, -396, { avoid: (px) => px < 5 || px > 15.5 }); /* on the bridge, in the other carriageway */
   await S.wait(0.6); musicGain(0, 0.01); S.music('combat-high.mp3'); musicGain(0.16, 2.5); S.fade(0, 5); /* the music comes in at once, and stays small */
   await S.wait(4.6);
   await S.say('한지운 하사', '한 달 반 전에 저 다리를 건너서 도망쳤다.', { dur: 2.6 });
@@ -498,29 +500,28 @@ async function m10Flight(S) {
   hgMen('h2', 7, -470, -540, { w: 15 }); for (let i = 0; i < 6; i++) enemy(rand(25, 110), rand(-460, -525), { tag: 'h2', view: 160, hold: true, kind: rnd() < 0.4 ? 'heavy' : 'rifle' });
   new Vehicle('tank', 7, -560, { team: 'enemy', path: [[7, -540]], speed: 2.5, armed: true, range: 180, scale: 1.05 });
   m10Armor('h2', 'bmp', 45, -505, { avoid: (px) => Math.abs(px) < 28 });
-  await m11Seg(S, -440, 'h1', '한강대교 아치 구간 바리케이드 제압', 9);
+  await m11Seg(S, -440, 'h1', '한강대교 아치 구간 바리케이드 제압', 9, 300);
   S.radio('한지운 하사', '노들섬에 적 보병, 교량 위에 전차 한 대!', { dur: 2.6 });
   hgMen('h3', 9, -1020, -1060, { w: 16 }); for (let i = 0; i < 5; i++) enemy(rand(-60, 60), rand(-960, -1000), { tag: 'h3', y: -7, view: 160, hold: true });
   for (const x of [-21, 10]) new Vehicle('bmp', x, -1080, { team: 'enemy', path: [[x, -1060]], speed: 2.5, armed: true, range: 160, scale: 1.05 });
   m10Armor('h3', 'tank', -28, -1110, { avoid: (px) => Math.abs(px) < 22 }); m10Armor('h3', 'truck', 27, -1045, { avoid: (px) => Math.abs(px) < 22 });
-  await m11Seg(S, -860, 'h2', '노들섬 적 진지 제압', 10);
+  const ord = (async () => { await S.until(() => G.colFront < -740);
+  await S.radio('대대 작전과', '헬릭스 2-1, 여기는 대대 작전과. 경부선 선로변 건물 옥상에 적 기관총 진지와 대공포 다수. 본대 왼쪽 측방을 치고 있다.', { dur: 5.2 });
+  await S.wait(0.4);
+  await S.radio('대대 작전과', '귀기는 본대에서 이탈, 경부선 선로를 따라 북상하며 진지를 소탕하라. 본대와는 서울역에서 합류한다.', { dur: 5 });
+  await S.say('박도현 중위', '수신. …우리만 간다. 기장, 선로 쪽으로 빼!', { dur: 2.6, act: 'radio' });
+  await S.radio('박도현 중위', '아파트 옥상! 왼쪽 옥상에 기관총이다! 길가에 장갑차도 있다!', { dur: 2.6 });
+  })();
+  await m11Seg(S, -860, 'h2', '노들섬 적 진지 제압', 10, 270);
   hgMen('h4', 10, -1300, -1500, { w: 16 }); hgMen('h4', 6, -1300, -1500, { w0: 20, w: 30 }); for (const e of [G.m10Roofs[0], G.m10Roofs[2], G.m10Roofs[3]]) { enemy(e.x, e.z, { tag: 'h4', y: e.y, view: 220, hold: true, kind: 'heavy', acc: 1.2 }); }
   m10Armor('h4', 'bmp', -26, -1390, { avoid: (px) => Math.abs(px) < 22 }); m10Armor('h4', 'bmp', 27, -1460, { avoid: (px) => Math.abs(px) < 22 }); m10Armor('h4', 'tank', -28, -1530, { avoid: (px) => Math.abs(px) < 22 });
-  await m11Seg(S, -1130, 'h3', '한강대교 북단 교차로 확보', 9);
-  S.radio('박도현 중위', '아파트 옥상! 왼쪽 옥상에 기관총이다! 길가에 장갑차도 있다!', { dur: 2.6 });
+  await m11Seg(S, -1130, 'h3', '한강대교 북단 교차로 확보', 9, 160);
   /* 용산역 is the column's: its guns take what stands there. We are off the avenue before the tall blocks by the station begin (user, 2026-12-31: another way, not a higher one) */
   hgMen('h5', 10, -1680, -1760, { w: 16 }); for (let i = 0; i < 7; i++) enemy(rand(-88, -32), rand(-1640, -1570), { tag: 'h5', view: 160, hold: true });
   new Vehicle('tank', 16, -1790, { team: 'enemy', path: [[16, -1760]], speed: 2.5, armed: true, range: 180, scale: 1.05 });
   m10Armor('h5', 'bmp', -27, -1720, { avoid: (px) => Math.abs(px) < 22 }); m10Armor('h5', 'truck', 26, -1700, { avoid: (px) => Math.abs(px) < 22 });
   if (G.m7radio) G.m7radio.next = Math.max(G.m7radio.next, G.time + 30);
-  const ord = (async () => { await S.wait(3.2);
-  await S.radio('대대 작전과', '헬릭스 2-1, 여기는 대대 작전과. 경부선 선로변 건물 옥상에 적 기관총 진지와 대공포 다수. 본대 왼쪽 측방을 치고 있다.', { dur: 5.2 });
-  await S.wait(0.4);
-  await S.radio('대대 작전과', '귀기는 본대에서 이탈, 경부선 선로를 따라 북상하며 진지를 소탕하라. 본대와는 서울역에서 합류한다.', { dur: 5 });
-  await S.say('박도현 중위', '수신. …우리만 간다. 기장, 선로 쪽으로 빼!', { dur: 2.6, act: 'radio' });
-  await S.radio('헬릭스 2-1', '알았다, 본대 이탈. 선로로 붙는다!', { dur: 2.2 });
-  })();
-  await m11Seg(S, -1290, 'h4', '한강대로 · 옥상 기관총 제압', 12); await ord; for (const a of aliveEnemies('h5')) S.later(rand(3, 9), () => a.alive && a.hurt(9999, null)); for (const v of m10ArmorLeft('h5')) S.later(rand(4, 9), () => v.alive && v.hurt(1e6, 'explosive', null));
+  await m11Seg(S, -1290, 'h4', '한강대로 · 옥상 기관총 제압', 12); await ord; S.radio('헬릭스 2-1', '알았다, 본대 이탈. 선로로 붙는다!', { dur: 2.2 }); for (const a of aliveEnemies('h5')) S.later(rand(3, 9), () => a.alive && a.hurt(9999, null)); for (const v of m10ArmorLeft('h5')) S.later(rand(4, 9), () => v.alive && v.hurt(1e6, 'explosive', null));
   G.colStop = zq(RT.sSta - 330); m10ColSpeed(24);
   S.obj('경부선 선로변 적 진지·대공포 격파 → 서울역에서 본대 합류');
   S.later(3, () => S.sayBg('한지운 하사', '우리만 따로? …좋지. 실컷 갈겨 보자.', { dur: 2.6 })); S.later(6.4, () => S.banter([['한지운 하사', '선우야, 너 서울 지리 좀 아냐?'], ['리선우 병장', '지도로는 매일 봤습니다.'], ['한지운 하사', '왜?', { dur: 1.2 }], ['리선우 병장', '포병이었습니다.', { gap: 0.9 }]]));

@@ -216,7 +216,7 @@ function flyAuto(H, F, o = {}) {
   const tok = G.token; if (!H.root) H.root = H.m.root; H.root.userData.flyEarly = true; const f = H.root.userData.fly, pose = H.pose || m7HeliPose; H.yawRate = H.yawRate || 0; H.sp = H.sp || 0; H.acc = H.acc || 0; H.lift = H.lift || 0; H.roll = H.roll || 0; H.pitch = H.pitch || 0;
   let mode = 'hold', planT = -9, pAlt = 0, pV = 0, vy = 0, cruise = null, lowT = 0, hIn = false, yawRate = 0;
   const pT = v3(1e9, 0, 1e9), lastT = F.tgt.clone(), tv = v3(), hv = v3(), aS = v3(), cmd = v3(), want = v3(), hp = v3(), tmp = v3();
-  const plan = () => { const c = (H.cp || H.pos).clone().setY((H.cp || H.pos).y - (H.lift || 0)) /* the route's own height: what it is lifted by over things stays the lift, not counted twice */, sp = H.sp || 0, d = Math.hypot(F.tgt.x - c.x, F.tgt.z - c.z), lead = tv.length() > 1 ? Math.min(5, d / Math.max(F.vmax, 8)) : 0;
+  const plan = () => { const c = (H.cp || H.pos).clone().setY((H.cp || H.pos).y - (H.lift || 0)) /* the route's own height: what it is lifted by over things stays the lift, not counted twice */, sp = H.sp || 0, d = Math.hypot(F.tgt.x - c.x, F.tgt.z - c.z), lead = !F.noLead && tv.length() > 1 ? Math.min(5, d / Math.max(F.vmax, 8)) : 0;
     const goal = v3(F.tgt.x + tv.x * lead, F.alt, F.tgt.z + tv.z * lead), pts = [c];
     if (sp > 3) { const L0 = Math.hypot(H.vel.x, H.vel.z) || 1, ll = Math.min(clamp(sp * 1.2, 8, 40), d * 0.35); pts.push(v3(c.x + H.vel.x / L0 * ll, lerp(c.y, F.alt, 0.15), c.z + H.vel.z / L0 * ll)); }
     if (o.around && !F.noRoute) { const w = flyRoute(pts[pts.length - 1], goal, F.alt, Object.assign({ pad: Math.min(260, 60 + d * 0.4) }, o.around === true ? {} : o.around)); if (w) for (const q of w) pts.push(q); } /* round what stands as high as it flies, all the way to the goal (none: it climbs) */
@@ -233,7 +233,7 @@ function flyAuto(H, F, o = {}) {
     const aMax = Math.min(F.acc || 4, 3.5), gx = F.tgt.x - hp.x, gz = F.tgt.z - hp.z, dd = Math.hypot(gx, gz), s = Math.min(F.vmax, Math.sqrt(2 * aMax * 0.7 * dd));
     want.set(tv.x + (dd > 0.2 ? gx / dd * s : 0), 0, tv.z + (dd > 0.2 ? gz / dd * s : 0)); want.clampLength(0, Math.max(F.vmax, tv.length())); if (slowK < 1) want.multiplyScalar(slowK); if (H.ss) { want.x += H.ssd[0] * H.ss * 7; want.z += H.ssd[1] * H.ss * 7; }
     const hs0 = want.length(), kT = smooth(clamp((hs0 - 6) / 8, 0, 1)), hx = -Math.sin(H.yaw), hz = -Math.cos(H.yaw);
-    { const fwd = want.x * hx + want.z * hz, lat = want.x * -hz + want.z * hx, f2 = Math.max(fwd, -3), l2 = clamp(lat, -5 - 20 * kT, 5 + 20 * kT); want.set(hx * f2 + -hz * l2, 0, hz * f2 + hx * l2); } /* nose first: sideways and backwards only a little, unless it is turning to go somewhere */
+    { const fwd = want.x * hx + want.z * hz, lat = want.x * -hz + want.z * hx, f2 = Math.max(fwd, -3), l2 = clamp(lat, -5 - (F.lat || 20) * kT, 5 + (F.lat || 20) * kT); want.set(hx * f2 + -hz * l2, 0, hz * f2 + hx * l2); } /* nose first: sideways and backwards only a little, unless it is turning to go somewhere */
     cmd.copy(want).sub(hv).divideScalar(1.2).clampLength(0, aMax); aS.lerp(cmd, 1 - Math.exp(-dt / 0.25)); hv.addScaledVector(aS, dt); hp.x += hv.x * dt; hp.z += hv.z * dt;
     const hs = hv.length();
     /* height: what is asked, never under what stands here and on the way (0 to 4 s ahead); up when it has to, down only after 5 s clear;
@@ -258,9 +258,9 @@ function flyAuto(H, F, o = {}) {
     const c = H.cp || H.pos, d = Math.hypot(F.tgt.x - c.x, F.tgt.z - c.z);
     if (mode === 'path') {
       if (H.flyDone) mode = 'hold';
-      else if (F.land || (d < 30 && F.vmax < 16) || d < 12) { H.flyId = (H.flyId || 0) + 1; mode = 'hold'; } /* slow work near the goal: held, not routed */
+      else if (F.track || F.land || (d < 30 && F.vmax < 16) || d < 12) { H.flyId = (H.flyId || 0) + 1; mode = 'hold'; } /* slow work near the goal: held, not routed */
       else { const mv = Math.hypot(F.tgt.x - pT.x, F.tgt.z - pT.z); if (mv > Math.max(8, d * 0.15) || Math.abs(F.alt - pAlt) > 5 || Math.abs(F.vmax - pV) > 4 || (G.time - planT > 1.2 && mv > 2)) plan(); } } /* a goal that stays put keeps its route (planned round every block on the way): a fresh plan could swing to the other side of a tower close ahead */
-    else if (!F.land && d > 45 && (F.vmax >= 16 || d > 90)) plan();
+    else if (!F.track /* keeping station on something that never stops: a fresh route twice a second cost it its speed each time */ && !F.land && d > 45 && (F.vmax >= 16 || d > 90)) plan();
     if (mode === 'hold') hold(dt);
   });
 }
